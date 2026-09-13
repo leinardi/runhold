@@ -22,45 +22,50 @@ import { ref, computed, watch, onBeforeUnmount, useTemplateRef, type ComponentPu
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, Eye, EyeOff, FilterX, RefreshCw, Loader, Check, Lock, Share2, Shield } from '@lucide/vue'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FilterX, Check, Lock } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
-import { imageKeys, listImages, type Image } from '@/api/images'
+import { imageKeys, listImages } from '@/api/images'
 import { checkImage } from '@/api/mutations'
 import { useToast } from '@/composables/useToast'
-import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import FilterChip from '@/components/FilterChip.vue'
-import SafeToRemoveCell from '@/components/SafeToRemoveCell.vue'
 import ResourceDrawer from '@/components/ResourceDrawer.vue'
 import type { ResourceTarget } from '@/components/ResourceDrawer.vue'
-import BlockedBtn from '@/components/BlockedBtn.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import SortTh from '@/components/SortTh.vue'
-import TableScrollWrap from '@/components/TableScrollWrap.vue'
-import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import ImagesTable, { type CheckState } from '@/components/resources/ImagesTable.vue'
+import ResourceTable from '@/components/resources/ResourceTable.vue'
+import { useListRowFocus } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import type { components } from '@/api/types.gen'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
-import { formatDateTime, formatRelative } from '@/composables/useTimeFormat'
+import { formatRelative } from '@/composables/useTimeFormat'
 import { sortResourceRows, sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
-import { formatBytes } from '@/lib/pruneFormat'
-import { releaseStatusLabelKey } from '@/lib/releaseStatus'
+import {
+  CONFIGS,
+  IMAGES,
+  matchesSearch,
+  NETWORKS,
+  REMOVABLE_KINDS,
+  SECRETS,
+  VOLUMES,
+  type RemovableKind,
+  type RemovableRow,
+  type ResTab,
+  type ResourceKindBase,
+  type SafeToRemove,
+} from '@/pages/resources/kinds'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
 const toast = useToast()
 const { isAdmin } = useSession()
 const removal = useResourceRemoval()
-
-type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
 const RES_TABS: { id: ResTab; icon: typeof Network }[] = [
   { id: 'networks', icon: Network },
@@ -134,27 +139,9 @@ function openResource(target: ResourceTarget, mode: 'consumers' | 'inspect') {
   drawerMode.value = mode
 }
 
-// An image's consumers are recorded as ids, which is all /api/images carries — no safety verdict
-// either, because an image is never removed from this view. The drawer shows what is known rather
-// than inventing names for it.
-function imageTarget(img: Image): ResourceTarget {
-  return {
-    kind: 'image',
-    id: img.imageRef,
-    name: img.imageRef,
-    subline: img.registry,
-    consumers: [
-      ...(img.usedByServices ?? []).map((id) => ({ type: 'service' as const, id, name: id })),
-      ...(img.usedByContainers ?? []).map((id) => ({ type: 'container' as const, id, name: id })),
-    ],
-  }
-}
-
 // A check reads the registry and changes nothing on any node, so it needs no confirmation and its
 // progress belongs on the button rather than in a modal: idle -> checking -> done, and back to idle
 // so it can be run again. states.md.
-type CheckState = 'running' | 'done'
-
 const checkStates = ref<Record<string, CheckState>>({})
 const DONE_LINGER_MS = 2600
 const doneTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -211,31 +198,6 @@ async function handleRecheckImage(imageRef: string) {
   }
 }
 
-// The evidence behind the Update verdict. Same-as-running is deliberately quiet; a differing digest
-// carries the warn tone the forensics vocabulary uses; and no answer at all — the policy skipped the
-// check, or it failed — reads as absent, never as "same".
-function remoteDigestCell(img: Image): { text: string, cls: string, title: string } {
-  if (!img.remoteDigest) {
-    return {
-      text: '—',
-      cls: 'dg none',
-      title: img.failureDetail
-        ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail })
-        : t('resources.images.remoteNotResolved'),
-    }
-  }
-
-  const differs = img.remoteDigest !== img.runningDigest
-
-  return {
-    text: differs ? img.remoteDigest.slice(0, 19) : t('resources.images.remoteSame'),
-    cls: differs ? 'dg diff' : 'dg',
-    title: differs
-      ? t('resources.images.remoteDiffTitle')
-      : t('resources.images.remoteSameTitle'),
-  }
-}
-
 const { data: networksData } = useQuery({
   queryKey: networkKeys.list(),
   queryFn: ({ signal }) => listNetworks(signal),
@@ -276,12 +238,7 @@ const failedCount = computed(() => images.value.filter((img) => !!img.failureCla
 
 const filteredImages = computed(() =>
   images.value.filter(
-    (img) =>
-      (!failedOnly.value || !!img.failureClass) &&
-      (!ql.value ||
-        img.imageRef.toLowerCase().includes(ql.value) ||
-        (img.updateState ?? '').toLowerCase().includes(ql.value) ||
-        (img.policySource ?? '').toLowerCase().includes(ql.value)),
+    (img) => (!failedOnly.value || !!img.failureClass) && matchesSearch(img, IMAGES.searchFields, ql.value),
   ),
 )
 
@@ -292,30 +249,7 @@ const imageRows = computed(() =>
   filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '' })),
 )
 
-// The label for a release state, from the same message group every other release surface reads.
-// An unknown status is shown verbatim: this build can be older than the controller that sent it.
-function releaseLabel(status: string): string {
-  const key = releaseStatusLabelKey(status)
-
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return key ? t(key) : status
-}
-
-// Violet for the states that name a newer version, neutral for the ones that explain why there is
-// none: the --release family is release *awareness*, and "detection is off" is not that.
-const RELEASE_AVAILABLE_STATES = new Set([
-  'patch-available',
-  'minor-available',
-  'major-available',
-])
-
-function releasePillClass(status: string): string {
-  return RELEASE_AVAILABLE_STATES.has(status) ? 'pill release' : 'pill neutral'
-}
-
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
-
-type SafeToRemove = components['schemas']['SafeToRemove']
 
 // The chip shows only resources nothing is using. `unknown` is deliberately excluded: it means the
 // evidence needed to prove nothing is using the resource was missing, so including it would be the
@@ -337,33 +271,22 @@ const safeCounts = computed(() => ({
   secrets: secrets.value.filter(isSafe).length,
 }))
 
-const supportsSafeFilter = computed(() => activeTab.value !== 'images')
+
 
 const filteredNetworks = computed(() =>
-  bySafety(networks.value).filter(
-    (n) =>
-      !ql.value ||
-      n.name.toLowerCase().includes(ql.value) ||
-      n.driver.toLowerCase().includes(ql.value) ||
-      n.scope.toLowerCase().includes(ql.value),
-  ),
+  bySafety(networks.value).filter((row) => matchesSearch(row, NETWORKS.searchFields, ql.value)),
 )
 
 const filteredVolumes = computed(() =>
-  bySafety(volumes.value).filter(
-    (v) =>
-      !ql.value ||
-      v.volumeName.toLowerCase().includes(ql.value) ||
-      v.driver.toLowerCase().includes(ql.value),
-  ),
+  bySafety(volumes.value).filter((row) => matchesSearch(row, VOLUMES.searchFields, ql.value)),
 )
 
 const filteredConfigs = computed(() =>
-  bySafety(configs.value).filter((c) => !ql.value || c.name.toLowerCase().includes(ql.value)),
+  bySafety(configs.value).filter((row) => matchesSearch(row, CONFIGS.searchFields, ql.value)),
 )
 
 const filteredSecrets = computed(() =>
-  bySafety(secrets.value).filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
+  bySafety(secrets.value).filter((row) => matchesSearch(row, SECRETS.searchFields, ql.value)),
 )
 
 const sortedNetworks = computed(() =>
@@ -385,18 +308,40 @@ const sortedImages = computed(() =>
     : imageRows.value,
 )
 
+// Each tab's registry entry beside the rows the page already fetched, filtered and sorted for it.
+// Read through getters so only the showing tab's rows are computed, as before.
+interface TabRows<Row> {
+  kind: Pick<ResourceKindBase<Row>, 'rowId' | 'supportsSafeFilter'>
+  filtered: () => Row[]
+  sorted: () => Row[]
+}
+
+interface RemovableTabRows extends TabRows<RemovableRow> {
+  kind: Omit<RemovableKind<RemovableRow>, 'searchFields'>
+}
+
+const REMOVABLE_TAB_ROWS: Record<Exclude<ResTab, 'images'>, RemovableTabRows> = {
+  networks: { kind: NETWORKS, filtered: () => filteredNetworks.value, sorted: () => sortedNetworks.value },
+  volumes: { kind: VOLUMES, filtered: () => filteredVolumes.value, sorted: () => sortedVolumes.value },
+  configs: { kind: CONFIGS, filtered: () => filteredConfigs.value, sorted: () => sortedConfigs.value },
+  secrets: { kind: SECRETS, filtered: () => filteredSecrets.value, sorted: () => sortedSecrets.value },
+}
+
+const TAB_ROWS: Record<ResTab, TabRows<unknown>> = {
+  ...REMOVABLE_TAB_ROWS,
+  images: { kind: IMAGES, filtered: () => filteredImages.value, sorted: () => sortedImages.value },
+}
+
+const removableTab = computed(() => (activeTab.value === 'images' ? null : REMOVABLE_TAB_ROWS[activeTab.value]))
+
+const supportsSafeFilter = computed(() => TAB_ROWS[activeTab.value].kind.supportsSafeFilter)
+
 // j/k walk the rows of whichever tab is showing. Enter expands an image row — the only thing a
 // resource row opens, since resources have no detail page of their own.
-// fallow-ignore-next-line complexity
 const currentRowIds = computed<string[]>(() => {
-  switch (activeTab.value) {
-    case 'networks': return sortedNetworks.value.map((row) => row.networkId)
-    case 'volumes': return sortedVolumes.value.map((row) => row.volumeName)
-    case 'configs': return sortedConfigs.value.map((row) => row.configId)
-    case 'secrets': return sortedSecrets.value.map((row) => row.secretId)
-    case 'images': return sortedImages.value.map((row) => row.imageRef)
-    default: return []
-  }
+  const tab = TAB_ROWS[activeTab.value]
+
+  return tab.sorted().map((row) => tab.kind.rowId(row))
 })
 
 const { focusedId, rowTabIndex } = useListRowFocus({
@@ -423,17 +368,7 @@ useShortcutContext().registerSearchInput(
   () => searchRef.value?.$el?.querySelector('input') ?? null,
 )
 
-// fallow-ignore-next-line complexity
-const currentRows = computed(() => {
-  switch (activeTab.value) {
-    case 'networks': return filteredNetworks.value.length
-    case 'volumes': return filteredVolumes.value.length
-    case 'configs': return filteredConfigs.value.length
-    case 'secrets': return filteredSecrets.value.length
-    case 'images': return filteredImages.value.length
-    default: return 0
-  }
-})
+const currentRows = computed(() => TAB_ROWS[activeTab.value].filtered().length)
 
 const totalRows = computed(() => tabCounts.value[activeTab.value])
 
@@ -445,76 +380,10 @@ function changeTab(id: ResTab) {
   void router.push(`/resources/${id}`)
 }
 
-// The Used by count is only meaningful when the evidence behind it was complete. Under `unknown`
-// the list may be missing entries, so a bare "0" beside an "Unknown" verdict would read as a
-// settled answer; show an em dash instead and let the popover carry the detail.
-function usedByLabel(row: { usedBy: unknown[]; safeToRemove: SafeToRemove }): string {
-  return row.safeToRemove === 'unknown' ? '—' : String(row.usedBy.length)
-}
-
-// How many consumer names the Remove tooltip spells out before summarising the rest.
-const NAMED_CONSUMERS = 3
-
-// Why the Remove button is disabled, most specific reason first. The resource-level reason is the
-// useful answer: an operator who sees "in use" learns something a generic message would hide. The
-// protect label is deliberately absent — a protected resource still offers the action, and the
-// preflight explains what overriding it would mean.
-function removeBlockedReason(row: {
-  safeToRemove: SafeToRemove
-  usedBy: { id: string; name: string }[]
-  unknownReason?: string | null
-  removalEligible: boolean
-  removalBlockedReason?: string | null
-}): string {
-  // Role first: a viewer cannot remove anything, whatever the resource's own state says.
-  if (!isAdmin.value) return t('resources.action.removeAdminOnly')
-
-  if (!row.removalEligible) {
-    return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
-  }
-  if (row.safeToRemove === 'in-use') {
-    const names = row.usedBy.map((consumer) => consumer.name || consumer.id)
-    if (names.length) {
-      const shown = names.slice(0, NAMED_CONSUMERS).join(', ')
-      const rest = names.length - NAMED_CONSUMERS
-      return t('resources.action.removeBlockedInUseNamed', {
-        names: rest > 0 ? t('resources.consumers.andMore', { names: shown, count: rest }) : shown,
-      })
-    }
-    return t('resources.action.removeBlockedInUse')
-  }
-  if (row.safeToRemove === 'unknown') return t('resources.action.removeBlockedUnknown')
-  return t('resources.action.removeNotYetAvailable')
-}
-
-// The protect label as the API returns it: raw label JSON on networks, configs and secrets, and a
-// computed flag on volumes (where it is part of the reclaim verdict).
-function isProtectedByLabel(labels: Record<string, string> | null | undefined): boolean {
-  return labels?.['runhold.prune.protect'] === 'true'
-}
-
-// Who gets the Remove button at all. Only an admin: every removal endpoint is admin-only, so
-// offering a viewer a destructive button that ends in a 403 after a full preflight is worse than
-// telling them up front why it is unavailable.
-//
-// Safety and the protect label are deliberately not part of this. Both block *inside* the
-// preflight, where the operator can read the consumers or the server's own reason — which is what
-// the canonical preflight is for. Hiding the action would leave them with the answer "no" and no
-// way to learn why.
-function canAttemptRemoval(): boolean {
-  return isAdmin.value
-}
-
 // The removal's blocking reason, phrased as the preflight will show it, or null when nothing
 // blocks. Distinct from the tooltip: this one an operator reads with the resource's consumers in
 // front of them.
-function removalBlock(row: {
-  safeToRemove: SafeToRemove
-  usedBy: { id: string; name: string }[]
-  unknownReason?: string | null
-  removalEligible: boolean
-  removalBlockedReason?: string | null
-}): string | null {
+function removalBlock(row: RemovableRow): string | null {
   if (!row.removalEligible) {
     return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
   }
@@ -526,33 +395,13 @@ function removalBlock(row: {
   return null
 }
 
-// What the preflight will say the removal affects. Swarm-scoped objects — overlay networks,
-// configs and secrets — are gone everywhere at once; a local network or a volume is gone on one
-// node, and another node may hold a different resource of the same name.
-function removalScope(kind: ResourceKind, dockerScope?: string): 'cluster' | 'node' {
-  if (kind === 'config' || kind === 'secret') return 'cluster'
-  if (kind === 'network') return dockerScope === 'swarm' ? 'cluster' : 'node'
-
-  return 'node'
-}
-
 function openRemoval(target: RemovalTarget): void {
   removal.open(target)
 }
 
-// Literal keys rather than an interpolated one: the i18n linter can only verify keys it can see,
-// and a dynamic key is exactly how a translation goes missing unnoticed.
+// The noun a removal target's kind reads as, from that kind's registry entry.
 function kindNoun(kind: ResourceKind): string {
-  switch (kind) {
-    case 'network':
-      return t('resources.removal.kind.network')
-    case 'volume':
-      return t('resources.removal.kind.volume')
-    case 'config':
-      return t('resources.removal.kind.config')
-    case 'secret':
-      return t('resources.removal.kind.secret')
-  }
+  return REMOVABLE_KINDS[kind].kindNoun(t)
 }
 
 // The dialog's own copy needs a resource-kind noun; the rest of its content is per-row.
@@ -598,13 +447,6 @@ const removalConsequences = computed(() => {
 
   return items
 })
-
-// Accepts null as well as undefined: the API emits `labels: null` for a resource that has none,
-// which the schema now declares nullable.
-function fmtLabels(labels: Record<string, string> | null | undefined): string[] {
-  if (!labels) return []
-  return Object.entries(labels).map(([k, v]) => `${k}=${v}`)
-}
 </script>
 
 <template>
@@ -679,11 +521,14 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
       </FilterChip>
     </FilterBar>
 
-    <!-- Networks -->
-    <template v-if="activeTab === 'networks'">
+    <!-- Networks, volumes, configs and secrets: one table per kind, drawn from its registry entry.
+         Keyed by tab so a tab switch mounts a fresh table rather than patching one kind's rows into
+         another's. -->
+    <template v-if="removableTab">
       <EmptyState
-        v-if="!filteredNetworks.length"
-        :heading="t('resources.empty.networks')"
+        v-if="!removableTab.filtered().length"
+        :key="`${activeTab}-empty`"
+        :heading="removableTab.kind.emptyHeading(t)"
         :cta-label="t('resources.empty.clearFilters')"
         @cta="clearFilters"
       >
@@ -691,723 +536,18 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
           <FilterX :size="20" />
         </template>
       </EmptyState>
-      <div
+      <ResourceTable
         v-else
-        class="card resource-table-card"
-      >
-        <TableScrollWrap>
-          <table class="tbl flip">
-            <thead>
-              <tr>
-                <SortTh
-                  sort-key="name"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.networks.name') }}
-                </SortTh>
-                <SortTh
-                  sort-key="driver"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.networks.driver') }}
-                </SortTh>
-                <th>{{ t('resources.table.networks.scope') }}</th>
-                <th>{{ t('resources.table.networks.attachable') }}</th>
-                <th>{{ t('resources.table.networks.internal') }}</th>
-                <SortTh
-                  sort-key="usedBy"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  numeric
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.networks.usedBy') }}
-                </SortTh>
-                <th>{{ t('resources.table.networks.safeToRemove') }}</th>
-                <th class="col-actions">
-                  {{ t('resources.table.networks.actions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="n in sortedNetworks"
-                :key="n.networkId"
-                v-bind="{ [SHORTCUT_ROW_ATTR]: n.networkId }"
-                :tabindex="rowTabIndex(n.networkId)"
-              >
-                <th
-                  scope="row"
-                  class="rowhead"
-                >
-                  {{ n.name }}
-                </th>
-                <td
-                  :data-label="t('resources.table.networks.driver')"
-                  class="subtle"
-                >
-                  {{ n.driver }}
-                </td>
-                <td
-                  :data-label="t('resources.table.networks.scope')"
-                  class="subtle"
-                >
-                  {{ n.scope }}
-                </td>
-                <td :data-label="t('resources.table.networks.attachable')">
-                  <span class="subtle">{{ n.attachable ? t('common.yes') : t('common.no') }}</span>
-                </td>
-                <td :data-label="t('resources.table.networks.internal')">
-                  <span class="subtle">{{ n.internal ? t('common.yes') : t('common.no') }}</span>
-                </td>
-                <td
-                  :data-label="t('resources.table.networks.usedBy')"
-                  class="num"
-                >
-                  {{ usedByLabel(n) }}
-                </td>
-                <td :data-label="t('resources.table.networks.safeToRemove')">
-                  <SafeToRemoveCell
-                    :safe-to-remove="n.safeToRemove"
-                    :unknown-reason="n.unknownReason"
-                  />
-                </td>
-                <td
-                  :data-label="t('resources.table.networks.actions')"
-                  class="col-actions"
-                >
-                  <div
-                    class="qa"
-                    role="toolbar"
-                    :aria-label="t('resources.table.actionsAriaLabel')"
-                  >
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.inspect')"
-                      :title="t('resources.action.inspect')"
-                      @click="openResource({
-                        kind: 'network',
-                        id: n.networkId,
-                        name: n.name,
-                        subline: n.driver,
-                        consumers: n.usedBy,
-                        safeToRemove: n.safeToRemove,
-                        unknownReason: n.unknownReason,
-                      }, 'inspect')"
-                    >
-                      <FileJson :size="15" />
-                    </button>
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.showConsumers')"
-                      :title="t('resources.action.showConsumers')"
-                      @click="openResource({
-                        kind: 'network',
-                        id: n.networkId,
-                        name: n.name,
-                        subline: n.driver,
-                        consumers: n.usedBy,
-                        safeToRemove: n.safeToRemove,
-                        unknownReason: n.unknownReason,
-                      }, 'consumers')"
-                    >
-                      <Share2 :size="15" />
-                    </button>
-                    <button
-                      v-if="canAttemptRemoval()"
-                      class="iconact iconact--danger"
-                      :aria-label="t('resources.action.remove')"
-                      :title="t('resources.action.remove')"
-                      @click="openRemoval({
-                        kind: 'network',
-                        id: n.networkId,
-                        name: n.name,
-                        scope: removalScope('network', n.scope),
-                        usedBy: n.usedBy,
-                        safeToRemove: n.safeToRemove,
-                        unknownReason: n.unknownReason,
-                        blockedReason: removalBlock(n),
-                        protectedByLabel: isProtectedByLabel(n.labels),
-                      })"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
-                    <BlockedBtn
-                      v-else
-                      :reason="removeBlockedReason(n)"
-                      tip-end
-                    >
-                      <button
-                        class="iconact"
-                        aria-disabled="true"
-                        :aria-label="t('resources.action.remove')"
-                      >
-                        <Trash2 :size="15" />
-                      </button>
-                    </BlockedBtn>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScrollWrap>
-      </div>
-    </template>
-
-    <!-- Volumes -->
-    <template v-else-if="activeTab === 'volumes'">
-      <EmptyState
-        v-if="!filteredVolumes.length"
-        :heading="t('resources.empty.volumes')"
-        :cta-label="t('resources.empty.clearFilters')"
-        @cta="clearFilters"
-      >
-        <template #icon>
-          <FilterX :size="20" />
-        </template>
-      </EmptyState>
-      <div
-        v-else
-        class="card resource-table-card"
-      >
-        <TableScrollWrap>
-          <table class="tbl flip">
-            <thead>
-              <tr>
-                <SortTh
-                  sort-key="volumeName"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.volumes.name') }}
-                </SortTh>
-                <th>{{ t('resources.table.volumes.driver') }}</th>
-                <th>{{ t('resources.table.volumes.scope') }}</th>
-                <th>{{ t('resources.table.volumes.mountpoint') }}</th>
-                <SortTh
-                  sort-key="usedBy"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  numeric
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.volumes.usedBy') }}
-                </SortTh>
-                <th>{{ t('resources.table.volumes.lastSeenUsed') }}</th>
-                <th>{{ t('resources.table.volumes.protected') }}</th>
-                <th>{{ t('resources.table.volumes.reclaimCandidate') }}</th>
-                <th class="col-actions">
-                  {{ t('resources.table.volumes.actions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="v in sortedVolumes"
-                :key="v.volumeName"
-                v-bind="{ [SHORTCUT_ROW_ATTR]: v.volumeName }"
-                :tabindex="rowTabIndex(v.volumeName)"
-              >
-                <th
-                  scope="row"
-                  class="rowhead"
-                >
-                  {{ v.volumeName }}
-                </th>
-                <td
-                  :data-label="t('resources.table.volumes.driver')"
-                  class="subtle"
-                >
-                  {{ v.driver }}
-                </td>
-                <td
-                  :data-label="t('resources.table.volumes.scope')"
-                  class="subtle"
-                >
-                  {{ v.scope }}
-                </td>
-                <td
-                  :data-label="t('resources.table.volumes.mountpoint')"
-                  class="subtle mono res-path"
-                >
-                  {{ v.mountPoint ?? '—' }}
-                </td>
-                <td
-                  :data-label="t('resources.table.volumes.usedBy')"
-                  class="num"
-                >
-                  <!-- Volumes carry no separate safety column (Protected? and Reclaim candidate? are
-                       their safety surface), so the Unknown state has to be explicit here or it would
-                       be indistinguishable from a genuinely unused volume. -->
-                  <SafeToRemoveCell
-                    v-if="v.safeToRemove === 'unknown'"
-                    :safe-to-remove="v.safeToRemove"
-                    :unknown-reason="v.unknownReason"
-                  />
-                  <template v-else>
-                    {{ usedByLabel(v) }}
-                  </template>
-                </td>
-                <td
-                  :data-label="t('resources.table.volumes.lastSeenUsed')"
-                  class="subtle"
-                >
-                  {{ formatDateTime(v.lastSeenUsedAt, { dateOnly: true }) }}
-                </td>
-                <td :data-label="t('resources.table.volumes.protected')">
-                  <span
-                    v-if="v.protected"
-                    class="safe no"
-                  >
-                    <Shield :size="13" />
-                    {{ t('resources.table.volumes.protectedYes') }}
-                  </span>
-                  <span
-                    v-else
-                    class="subtle"
-                  >—</span>
-                </td>
-                <td :data-label="t('resources.table.volumes.reclaimCandidate')">
-                  <span
-                    v-if="v.reclaimCandidate"
-                    class="ubadge u-avail"
-                  >
-                    <Trash2 :size="12" />
-                    {{ t('resources.table.volumes.reclaimCandidateYes') }}
-                  </span>
-                  <span
-                    v-else
-                    class="subtle"
-                  >—</span>
-                </td>
-                <td
-                  :data-label="t('resources.table.volumes.actions')"
-                  class="col-actions"
-                >
-                  <div
-                    class="qa"
-                    role="toolbar"
-                    :aria-label="t('resources.table.actionsAriaLabel')"
-                  >
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.inspect')"
-                      :title="t('resources.action.inspect')"
-                      @click="openResource({
-                        kind: 'volume',
-                        id: v.volumeName,
-                        name: v.volumeName,
-                        subline: v.driver,
-                        agentId: v.agentId ?? undefined,
-                        consumers: v.usedBy,
-                        safeToRemove: v.safeToRemove,
-                        unknownReason: v.unknownReason,
-                      }, 'inspect')"
-                    >
-                      <FileJson :size="15" />
-                    </button>
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.showConsumers')"
-                      :title="t('resources.action.showConsumers')"
-                      @click="openResource({
-                        kind: 'volume',
-                        id: v.volumeName,
-                        name: v.volumeName,
-                        subline: v.driver,
-                        agentId: v.agentId ?? undefined,
-                        consumers: v.usedBy,
-                        safeToRemove: v.safeToRemove,
-                        unknownReason: v.unknownReason,
-                      }, 'consumers')"
-                    >
-                      <Share2 :size="15" />
-                    </button>
-                    <button
-                      v-if="canAttemptRemoval()"
-                      class="iconact iconact--danger"
-                      :aria-label="t('resources.action.remove')"
-                      :title="t('resources.action.remove')"
-                      @click="openRemoval({
-                        kind: 'volume',
-                        id: v.volumeName,
-                        name: v.volumeName,
-                        agentId: v.agentId,
-                        scope: removalScope('volume'),
-                        usedBy: v.usedBy,
-                        safeToRemove: v.safeToRemove,
-                        unknownReason: v.unknownReason,
-                        blockedReason: removalBlock(v),
-                        protectedByLabel: v.protected,
-                        lastSeenUsedAt: v.lastSeenUsedAt,
-                      })"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
-                    <BlockedBtn
-                      v-else
-                      :reason="removeBlockedReason(v)"
-                      tip-end
-                    >
-                      <button
-                        class="iconact"
-                        aria-disabled="true"
-                        :aria-label="t('resources.action.remove')"
-                      >
-                        <Trash2 :size="15" />
-                      </button>
-                    </BlockedBtn>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScrollWrap>
-      </div>
-    </template>
-
-    <!-- Configs -->
-    <template v-else-if="activeTab === 'configs'">
-      <EmptyState
-        v-if="!filteredConfigs.length"
-        :heading="t('resources.empty.configs')"
-        :cta-label="t('resources.empty.clearFilters')"
-        @cta="clearFilters"
-      >
-        <template #icon>
-          <FilterX :size="20" />
-        </template>
-      </EmptyState>
-      <div
-        v-else
-        class="card resource-table-card"
-      >
-        <TableScrollWrap>
-          <table class="tbl flip">
-            <thead>
-              <tr>
-                <SortTh
-                  sort-key="name"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.configs.name') }}
-                </SortTh>
-                <th>{{ t('resources.table.configs.created') }}</th>
-                <SortTh
-                  sort-key="usedBy"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  numeric
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.configs.usedBy') }}
-                </SortTh>
-                <th>{{ t('resources.table.configs.labels') }}</th>
-                <th>{{ t('resources.table.configs.safeToRemove') }}</th>
-                <th class="col-actions">
-                  {{ t('resources.table.configs.actions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="c in sortedConfigs"
-                :key="c.configId"
-                v-bind="{ [SHORTCUT_ROW_ATTR]: c.configId }"
-                :tabindex="rowTabIndex(c.configId)"
-              >
-                <th
-                  scope="row"
-                  class="rowhead"
-                >
-                  {{ c.name }}
-                </th>
-                <td
-                  :data-label="t('resources.table.configs.created')"
-                  class="subtle"
-                >
-                  {{ formatDateTime(c.createdAt, { dateOnly: true }) }}
-                </td>
-                <td
-                  :data-label="t('resources.table.configs.usedBy')"
-                  class="num"
-                >
-                  {{ usedByLabel(c) }}
-                </td>
-                <td :data-label="t('resources.table.configs.labels')">
-                  <template v-if="fmtLabels(c.labels).length">
-                    <span
-                      v-for="l in fmtLabels(c.labels)"
-                      :key="l"
-                      class="label-chip mono"
-                    >{{ l }}</span>
-                  </template>
-                  <span
-                    v-else
-                    class="subtle"
-                  >—</span>
-                </td>
-                <td :data-label="t('resources.table.configs.safeToRemove')">
-                  <SafeToRemoveCell
-                    :safe-to-remove="c.safeToRemove"
-                    :unknown-reason="c.unknownReason"
-                  />
-                </td>
-                <td
-                  :data-label="t('resources.table.configs.actions')"
-                  class="col-actions"
-                >
-                  <div
-                    class="qa"
-                    role="toolbar"
-                    :aria-label="t('resources.table.actionsAriaLabel')"
-                  >
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.inspect')"
-                      :title="t('resources.action.inspect')"
-                      @click="openResource({
-                        kind: 'config',
-                        id: c.configId,
-                        name: c.name,
-                        subline: undefined,
-                        consumers: c.usedBy,
-                        safeToRemove: c.safeToRemove,
-                        unknownReason: c.unknownReason,
-                      }, 'inspect')"
-                    >
-                      <FileJson :size="15" />
-                    </button>
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.showConsumers')"
-                      :title="t('resources.action.showConsumers')"
-                      @click="openResource({
-                        kind: 'config',
-                        id: c.configId,
-                        name: c.name,
-                        subline: undefined,
-                        consumers: c.usedBy,
-                        safeToRemove: c.safeToRemove,
-                        unknownReason: c.unknownReason,
-                      }, 'consumers')"
-                    >
-                      <Share2 :size="15" />
-                    </button>
-                    <button
-                      v-if="canAttemptRemoval()"
-                      class="iconact iconact--danger"
-                      :aria-label="t('resources.action.remove')"
-                      :title="t('resources.action.remove')"
-                      @click="openRemoval({
-                        kind: 'config',
-                        id: c.configId,
-                        name: c.name,
-                        scope: removalScope('config'),
-                        usedBy: c.usedBy,
-                        safeToRemove: c.safeToRemove,
-                        unknownReason: c.unknownReason,
-                        blockedReason: removalBlock(c),
-                        protectedByLabel: isProtectedByLabel(c.labels),
-                      })"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
-                    <BlockedBtn
-                      v-else
-                      :reason="removeBlockedReason(c)"
-                      tip-end
-                    >
-                      <button
-                        class="iconact"
-                        aria-disabled="true"
-                        :aria-label="t('resources.action.remove')"
-                      >
-                        <Trash2 :size="15" />
-                      </button>
-                    </BlockedBtn>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScrollWrap>
-      </div>
-    </template>
-
-    <!-- Secrets -->
-    <template v-else-if="activeTab === 'secrets'">
-      <EmptyState
-        v-if="!filteredSecrets.length"
-        :heading="t('resources.empty.secrets')"
-        :cta-label="t('resources.empty.clearFilters')"
-        @cta="clearFilters"
-      >
-        <template #icon>
-          <FilterX :size="20" />
-        </template>
-      </EmptyState>
-      <div
-        v-else
-        class="card resource-table-card"
-      >
-        <div class="res-note">
-          <EyeOff
-            :size="14"
-            :stroke-width="1.75"
-          />
-          {{ t('resources.table.secrets.metadataOnly') }}
-        </div>
-        <TableScrollWrap>
-          <table class="tbl flip">
-            <thead>
-              <tr>
-                <SortTh
-                  sort-key="name"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.secrets.name') }}
-                </SortTh>
-                <th>{{ t('resources.table.secrets.created') }}</th>
-                <SortTh
-                  sort-key="usedBy"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  numeric
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.secrets.usedBy') }}
-                </SortTh>
-                <th>{{ t('resources.table.secrets.labels') }}</th>
-                <th>{{ t('resources.table.secrets.safeToRemove') }}</th>
-                <th class="col-actions">
-                  {{ t('resources.table.secrets.actions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="s in sortedSecrets"
-                :key="s.secretId"
-                v-bind="{ [SHORTCUT_ROW_ATTR]: s.secretId }"
-                :tabindex="rowTabIndex(s.secretId)"
-              >
-                <th
-                  scope="row"
-                  class="rowhead"
-                >
-                  {{ s.name }}
-                </th>
-                <td
-                  :data-label="t('resources.table.secrets.created')"
-                  class="subtle"
-                >
-                  {{ formatDateTime(s.createdAt, { dateOnly: true }) }}
-                </td>
-                <td
-                  :data-label="t('resources.table.secrets.usedBy')"
-                  class="num"
-                >
-                  {{ usedByLabel(s) }}
-                </td>
-                <td :data-label="t('resources.table.secrets.labels')">
-                  <span class="subtle">—</span>
-                </td>
-                <td :data-label="t('resources.table.secrets.safeToRemove')">
-                  <SafeToRemoveCell
-                    :safe-to-remove="s.safeToRemove"
-                    :unknown-reason="s.unknownReason"
-                  />
-                </td>
-                <td
-                  :data-label="t('resources.table.secrets.actions')"
-                  class="col-actions"
-                >
-                  <div
-                    class="qa"
-                    role="toolbar"
-                    :aria-label="t('resources.table.actionsAriaLabel')"
-                  >
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.inspect')"
-                      :title="t('resources.action.inspect')"
-                      @click="openResource({
-                        kind: 'secret',
-                        id: s.secretId,
-                        name: s.name,
-                        subline: undefined,
-                        consumers: s.usedBy,
-                        safeToRemove: s.safeToRemove,
-                        unknownReason: s.unknownReason,
-                      }, 'inspect')"
-                    >
-                      <FileJson :size="15" />
-                    </button>
-                    <button
-                      class="iconact"
-                      :aria-label="t('resources.action.showConsumers')"
-                      :title="t('resources.action.showConsumers')"
-                      @click="openResource({
-                        kind: 'secret',
-                        id: s.secretId,
-                        name: s.name,
-                        subline: undefined,
-                        consumers: s.usedBy,
-                        safeToRemove: s.safeToRemove,
-                        unknownReason: s.unknownReason,
-                      }, 'consumers')"
-                    >
-                      <Share2 :size="15" />
-                    </button>
-                    <button
-                      v-if="canAttemptRemoval()"
-                      class="iconact iconact--danger"
-                      :aria-label="t('resources.action.remove')"
-                      :title="t('resources.action.remove')"
-                      @click="openRemoval({
-                        kind: 'secret',
-                        id: s.secretId,
-                        name: s.name,
-                        scope: removalScope('secret'),
-                        usedBy: s.usedBy,
-                        safeToRemove: s.safeToRemove,
-                        unknownReason: s.unknownReason,
-                        blockedReason: removalBlock(s),
-                        protectedByLabel: isProtectedByLabel(s.labels),
-                      })"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
-                    <BlockedBtn
-                      v-else
-                      :reason="removeBlockedReason(s)"
-                      tip-end
-                    >
-                      <button
-                        class="iconact"
-                        aria-disabled="true"
-                        :aria-label="t('resources.action.remove')"
-                      >
-                        <Trash2 :size="15" />
-                      </button>
-                    </BlockedBtn>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScrollWrap>
-      </div>
+        :key="activeTab"
+        :kind="removableTab.kind"
+        :rows="removableTab.sorted()"
+        :sort-key="sortKey"
+        :sort-dir="sortDir"
+        :row-tab-index="rowTabIndex"
+        @sort="handleSort"
+        @open="(row, mode) => openResource(removableTab!.kind.drawerTarget(row), mode)"
+        @remove="(row) => openRemoval(removableTab!.kind.removalTarget(row, removalBlock(row)))"
+      />
     </template>
 
     <!-- Images -->
@@ -1433,359 +573,19 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
           </template>
         </EmptyState>
       </div>
-      <div
+      <ImagesTable
         v-else
-        class="card resource-table-card"
-      >
-        <!-- Said once, above the table, rather than on every re-check button: the whole tab is
-             read-only, and a check that changed something would be the one thing it must not do. -->
-        <div class="res-note">
-          <Eye
-            :size="14"
-            :stroke-width="1.75"
-          />
-          {{ t('resources.images.monitorOnly') }}
-        </div>
-        <TableScrollWrap>
-          <table class="tbl flip imgtbl">
-            <thead>
-              <tr>
-                <SortTh
-                  sort-key="imageRef"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.imageRef') }}
-                </SortTh>
-                <SortTh
-                  sort-key="registry"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.registry') }}
-                </SortTh>
-                <SortTh
-                  sort-key="updateState"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.updateState') }}
-                </SortTh>
-                <SortTh
-                  sort-key="releaseStatus"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.release') }}
-                </SortTh>
-                <SortTh
-                  sort-key="sizeBytes"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.size') }}
-                </SortTh>
-                <SortTh
-                  sort-key="failureClass"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.failureClass') }}
-                </SortTh>
-                <SortTh
-                  sort-key="policySource"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.policySource') }}
-                </SortTh>
-                <SortTh
-                  sort-key="runningDigest"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.runningDigest') }}
-                </SortTh>
-                <SortTh
-                  sort-key="remoteDigest"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.remoteDigest') }}
-                </SortTh>
-                <SortTh
-                  sort-key="lastCheckAt"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.images.col.lastCheckAt') }}
-                </SortTh>
-                <th class="num">
-                  {{ t('resources.images.col.usedBy') }}
-                </th>
-                <th class="col-actions">
-                  {{ t('resources.images.col.actions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <template
-                v-for="img in sortedImages"
-                :key="img.imageRef"
-              >
-                <tr
-                  v-bind="{ [SHORTCUT_ROW_ATTR]: img.imageRef }"
-                  :tabindex="rowTabIndex(img.imageRef)"
-                >
-                  <th
-                    scope="row"
-                    class="rowhead mono"
-                  >
-                    <button
-                      v-if="img.nodes && img.nodes.length > 1"
-                      class="expand-btn"
-                      :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
-                      @click.stop="toggleImageExpand(img.imageRef)"
-                    >
-                      {{ img.imageRef }}
-                      <span class="expand-hint faint">{{ expandedImageRefs.has(img.imageRef) ? t('resources.images.multiArchCollapse', { n: img.nodes.length }) : t('resources.images.multiArchExpand', { n: img.nodes.length }) }}</span>
-                    </button>
-                    <span v-else>{{ img.imageRef }}</span>
-                  </th>
-                  <td
-                    :data-label="t('resources.images.col.registry')"
-                    class="faint"
-                  >
-                    {{ img.registry ?? '—' }}
-                    <TooltipProvider
-                      v-if="img.anonymous"
-                      :delay-duration="150"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <span
-                            class="label-chip"
-                            tabindex="0"
-                          >{{ t('resources.images.anonymousLabel') }}</span>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">
-                          {{ t('resources.images.anonymousTooltip') }}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </td>
-                  <td :data-label="t('resources.images.col.updateState')">
-                    <UpdateBadge
-                      :update-status="img.updateState ?? undefined"
-                      :decision="img.decision ?? undefined"
-                      :reason="img.reason ?? undefined"
-                    />
-                  </td>
-                  <td :data-label="t('resources.images.col.release')">
-                    <span
-                      v-if="img.releaseStatus"
-                      :class="releasePillClass(img.releaseStatus)"
-                    >
-                      <span class="d" />
-                      {{ releaseLabel(img.releaseStatus) }}
-                    </span>
-                    <span
-                      v-else
-                      class="faint"
-                    >—</span>
-                  </td>
-                  <td
-                    :data-label="t('resources.images.col.size')"
-                    class="num faint"
-                  >
-                    <!-- Absent is not zero: nothing has sized this reference, and a 0 B here would
-                         claim an empty image. -->
-                    {{ img.sizeBytes == null ? '—' : formatBytes(img.sizeBytes) }}
-                  </td>
-                  <td :data-label="t('resources.images.col.failureClass')">
-                    <span
-                      v-if="img.failureClass"
-                      class="failure-chip"
-                    >{{ img.failureClass }}</span>
-                    <span
-                      v-else
-                      class="faint"
-                    >—</span>
-                  </td>
-                  <td
-                    :data-label="t('resources.images.col.policySource')"
-                    class="faint"
-                  >
-                    {{ img.policySource ?? '—' }}
-                  </td>
-                  <td
-                    :data-label="t('resources.images.col.runningDigest')"
-                    class="mono faint"
-                  >
-                    {{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}
-                  </td>
-                  <td :data-label="t('resources.images.col.remoteDigest')">
-                    <span
-                      :class="remoteDigestCell(img).cls"
-                      :title="remoteDigestCell(img).title"
-                    >{{ remoteDigestCell(img).text }}</span>
-                  </td>
-                  <td :data-label="t('resources.images.col.lastCheckAt')">
-                    <span
-                      v-if="checkStates[img.imageRef] === 'running'"
-                      class="lc checking"
-                      aria-live="polite"
-                    >
-                      <Loader
-                        :size="12"
-                        class="m-spin"
-                        aria-hidden="true"
-                      />{{ t('resources.images.checking') }}
-                    </span>
-                    <template v-else-if="img.lastCheckAt">
-                      <!-- Toned by the LAST check's outcome, not by whether one ever succeeded: a
-                           timestamp that reads as fresh while the check behind it failed is how an
-                           operator concludes there is no update when nobody knows. -->
-                      <div :class="['lc', { fail: !!img.failureClass }]">
-                        {{ new Date(img.lastCheckAt).toLocaleString() }}
-                      </div>
-                      <div class="last-success-sub">
-                        {{ img.lastSuccessAt
-                          ? t('resources.images.lastSuccessAtTooltip', { when: new Date(img.lastSuccessAt).toLocaleString() })
-                          : t('resources.images.lastSuccessAtNever') }}
-                      </div>
-                    </template>
-                    <span
-                      v-else
-                      class="lc none"
-                    >—</span>
-                  </td>
-                  <td
-                    :data-label="t('resources.images.col.usedBy')"
-                    class="num faint"
-                  >
-                    {{ (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) }}
-                  </td>
-                  <td
-                    :data-label="t('resources.images.col.actions')"
-                    class="col-actions"
-                  >
-                    <div
-                      class="qa"
-                      role="toolbar"
-                      :aria-label="t('resources.actionsForAriaLabel', { name: img.imageRef })"
-                    >
-                      <button
-                        v-if="checkStates[img.imageRef] === 'running'"
-                        class="iconact is-running"
-                        disabled
-                        aria-live="polite"
-                        :title="t('resources.images.recheckRunning')"
-                        :aria-label="t('resources.images.recheckRunningLabel')"
-                      >
-                        <Loader
-                          :size="15"
-                          class="m-spin"
-                        />
-                      </button>
-                      <button
-                        v-else-if="checkStates[img.imageRef] === 'done'"
-                        class="iconact is-done"
-                        disabled
-                        :title="t('resources.images.recheckDone')"
-                        :aria-label="t('resources.images.recheckDone')"
-                      >
-                        <Check :size="15" />
-                      </button>
-                      <button
-                        v-else
-                        class="iconact"
-                        :title="img.updateState === 'pinned'
-                          ? t('resources.images.recheckPinnedTitle')
-                          : t('resources.images.recheckTitle')"
-                        :aria-label="t('resources.images.recheck')"
-                        @click.stop="handleRecheckImage(img.imageRef)"
-                      >
-                        <RefreshCw :size="15" />
-                      </button>
-                      <button
-                        class="iconact"
-                        :aria-label="t('resources.action.inspect')"
-                        :title="t('resources.action.inspect')"
-                        @click.stop="openResource(imageTarget(img), 'inspect')"
-                      >
-                        <FileJson :size="15" />
-                      </button>
-                      <button
-                        class="iconact"
-                        :aria-label="t('resources.action.showConsumers')"
-                        :title="t('resources.action.showConsumers')"
-                        @click.stop="openResource(imageTarget(img), 'consumers')"
-                      >
-                        <Share2 :size="15" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <!-- Multi-arch expansion row -->
-                <tr
-                  v-if="expandedImageRefs.has(img.imageRef) && img.nodes && img.nodes.length"
-                  class="multiarch-row"
-                >
-                  <td
-                    :data-label="t('resources.images.platforms')"
-                    :colspan="12"
-                  >
-                    <div class="multiarch-wrap">
-                      <div
-                        v-if="img.indexDigest"
-                        class="multiarch-index mono faint"
-                      >
-                        {{ t('resources.images.indexDigest') }}: {{ img.indexDigest.slice(0, 19) }}
-                      </div>
-                      <table class="multiarch-tbl">
-                        <thead>
-                          <tr>
-                            <th>{{ t('resources.images.platform') }}</th>
-                            <th>{{ t('resources.images.node') }}</th>
-                            <th>{{ t('resources.images.digest') }}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr
-                            v-for="nd in img.nodes"
-                            :key="nd.nodeId + nd.platform"
-                          >
-                            <td class="mono">
-                              {{ nd.platform }}
-                            </td>
-                            <td class="faint">
-                              {{ nd.nodeId.slice(0, 12) }}
-                            </td>
-                            <td class="mono faint">
-                              {{ nd.digest ? nd.digest.slice(0, 19) : '—' }}
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-        </TableScrollWrap>
-      </div>
+        :rows="sortedImages"
+        :sort-key="sortKey"
+        :sort-dir="sortDir"
+        :row-tab-index="rowTabIndex"
+        :expanded="expandedImageRefs"
+        :check-states="checkStates"
+        @sort="handleSort"
+        @toggle-expand="toggleImageExpand"
+        @recheck="handleRecheckImage"
+        @open="openResource"
+      />
     </template>
   </div>
   <ConfirmDangerDialog
@@ -1824,21 +624,6 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
 </template>
 
 <style scoped>
-/* A row reached with j/k takes real focus, so it shows the same ring every other focusable surface
-   in the console does. Rows are only focusable while the keyboard is walking them (roving
-   tabindex), so this never fires for a mouse user. */
-.tbl tbody tr:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-/* The one action on this page that destroys something reads as destructive on hover, rather than
-   looking like the neutral icon buttons beside it. */
-.iconact--danger:hover {
-  color: var(--danger);
-  border-color: var(--danger-border, var(--danger));
-}
-
 .resources {
   display: flex;
   flex-direction: column;
@@ -1881,17 +666,8 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
   color: var(--fg-faint);
 }
 
-.last-success-sub {
-  font-size: var(--text-sm);
-  color: var(--fg-faint);
-}
-
 .mono {
   font-family: var(--font-mono);
-}
-
-.subtle {
-  color: var(--fg-subtle);
 }
 
 .filterbar {
@@ -1906,112 +682,4 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
   font-size: var(--text-caption);
   color: var(--fg-faint);
   margin-left: auto;
-}
-
-.resource-table-card {
-  overflow: hidden;
-}
-
-.label-chip {
-  display: inline-flex;
-  font-size: var(--text-micro);
-  color: var(--fg-muted);
-  background: var(--surface-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  padding: 1px var(--space-1-5);
-  margin-right: var(--space-1);
-}
-
-.res-path {
-  font-size: var(--text-caption);
-}
-
-.failure-chip {
-  display: inline-block;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-xs);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.expand-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-  padding: 0;
-  text-align: left;
-}
-
-/* Digest evidence. Same-as-running is quiet on purpose; a differing digest borrows the warn tone
-   the forensics vocabulary uses for a diff; and an absent answer is faint, never "same". */
-.imgtbl .dg {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  white-space: nowrap;
-}
-
-.imgtbl .dg.diff {
-  color: var(--warn-fg);
-}
-
-.imgtbl .dg.none {
-  color: var(--fg-faint);
-}
-
-.imgtbl .lc {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  font-size: var(--text-caption);
-  color: var(--fg-subtle);
-  white-space: nowrap;
-}
-
-.imgtbl .lc.fail {
-  color: var(--danger-fg);
-}
-
-.imgtbl .lc.none {
-  color: var(--fg-faint);
-}
-
-.multiarch-row td {
-  background: var(--surface-2);
-  padding: 0;
-}
-
-.multiarch-wrap {
-  padding: var(--space-2) var(--space-4);
-}
-
-.multiarch-index {
-  font-size: var(--text-caption);
-  margin-bottom: var(--space-2);
-}
-
-.multiarch-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-caption);
-}
-
-.multiarch-tbl th,
-.multiarch-tbl td {
-  padding: 2px var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.multiarch-tbl th {
-  font-weight: var(--weight-medium);
-  color: var(--fg-muted);
-}
-</style>
+}</style>

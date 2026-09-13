@@ -1,0 +1,303 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// The per-kind presentation of the Resources page: what identifies a row, which columns a kind's
+// table shows, what the search box matches, and how a row reads as a drawer or removal target. It
+// is presentation only. The page still owns every query, the filters and the sort; the registry
+// only turns rows the page already fetched into ids, cells and targets.
+
+import type { components } from '@/api/types.gen'
+import type { Image } from '@/api/images'
+import type { Volume } from '@/api/volumes'
+import type { ResourceTarget } from '@/components/ResourceDrawer.vue'
+import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
+
+type Network = components['schemas']['Network']
+type SwarmConfig = components['schemas']['SwarmConfig']
+type SwarmSecret = components['schemas']['SwarmSecret']
+
+export type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
+
+export type SafeToRemove = components['schemas']['SafeToRemove']
+
+/** The translate function a kind's copy is read through, so every key stays a literal here. */
+export type Translate = (key: string) => string
+
+/** A row of one of the four removable kinds: the consumer-safety facts every such table shows. */
+export interface RemovableRow {
+  usedBy: components['schemas']['ResourceConsumer'][]
+  safeToRemove: SafeToRemove
+  unknownReason?: string | null
+  removalEligible: boolean
+  removalBlockedReason?: string | null
+}
+
+interface ColumnBase {
+  label: (t: Translate) => string
+}
+
+/** One column of a removable kind's table, by what its cell renders. */
+export type ResourceColumn<Row> = ColumnBase & (
+  | { cell: 'rowhead'; sortKey: string; text(row: Row): string }
+  | { cell: 'text'; sortKey?: string; text(row: Row): string; class: string }
+  | { cell: 'yesNo'; flag(row: Row): boolean }
+  | { cell: 'usedBy'; sortKey: string; unknownInCell?: boolean }
+  | { cell: 'date'; date(row: Row): string | null | undefined }
+  | { cell: 'labels'; labels(row: Row): string[] }
+  | { cell: 'safeToRemove' }
+  | { cell: 'protected'; flag(row: Row): boolean }
+  | { cell: 'reclaim'; flag(row: Row): boolean }
+  | { cell: 'actions' }
+)
+
+/** What every tab, Images included, answers from the registry. */
+export interface ResourceKindBase<Row> {
+  key: ResTab
+  rowId(row: Row): string
+  searchFields: readonly (keyof Row & string)[]
+  supportsSafeFilter: boolean
+}
+
+/** A removable kind: networks, volumes, configs and secrets. */
+export interface RemovableKind<Row extends RemovableRow> extends ResourceKindBase<Row> {
+  resourceKind: ResourceKind
+  columns: readonly ResourceColumn<Row>[]
+  kindNoun: (t: Translate) => string
+  emptyHeading: (t: Translate) => string
+  /** Secrets say once, above the table, that only their metadata is shown. */
+  metadataOnlyNote: boolean
+  /** What the removal affects: the whole cluster, or the one node the resource lives on. */
+  removalScope(row: Row): 'cluster' | 'node'
+  drawerTarget(row: Row): ResourceTarget
+  removalTarget(row: Row, blockedReason: string | null): RemovalTarget
+}
+
+/** True when the row matches the lowercased search query on any of the kind's search fields. */
+export function matchesSearch<Row>(row: Row, fields: readonly (keyof Row & string)[], query: string): boolean {
+  if (!query) return true
+
+  return fields.some((field) => String(row[field] ?? '').toLowerCase().includes(query))
+}
+
+// The protect label as the API returns it: raw label JSON on networks, configs and secrets, and a
+// computed flag on volumes (where it is part of the reclaim verdict).
+function isProtectedByLabel(labels: Record<string, string> | null | undefined): boolean {
+  return labels?.['runhold.prune.protect'] === 'true'
+}
+
+// Accepts null as well as undefined: the API emits `labels: null` for a resource that has none,
+// which the schema now declares nullable.
+function fmtLabels(labels: Record<string, string> | null | undefined): string[] {
+  if (!labels) return []
+  return Object.entries(labels).map(([k, v]) => `${k}=${v}`)
+}
+
+const actions = { cell: 'actions' } as const
+
+export const NETWORKS: RemovableKind<Network> = {
+  key: 'networks',
+  resourceKind: 'network',
+  rowId: (row) => row.networkId,
+  searchFields: ['name', 'driver', 'scope'],
+  supportsSafeFilter: true,
+  metadataOnlyNote: false,
+  columns: [
+    { cell: 'rowhead', label: (t) => t('resources.table.networks.name'), sortKey: 'name', text: (row) => row.name },
+    { cell: 'text', label: (t) => t('resources.table.networks.driver'), sortKey: 'driver', text: (row) => row.driver, class: 'subtle' },
+    { cell: 'text', label: (t) => t('resources.table.networks.scope'), text: (row) => row.scope, class: 'subtle' },
+    { cell: 'yesNo', label: (t) => t('resources.table.networks.attachable'), flag: (row) => !!row.attachable },
+    { cell: 'yesNo', label: (t) => t('resources.table.networks.internal'), flag: (row) => !!row.internal },
+    { cell: 'usedBy', label: (t) => t('resources.table.networks.usedBy'), sortKey: 'usedBy' },
+    { cell: 'safeToRemove', label: (t) => t('resources.table.networks.safeToRemove') },
+    { ...actions, label: (t) => t('resources.table.networks.actions') },
+  ],
+  kindNoun: (t) => t('resources.removal.kind.network'),
+  emptyHeading: (t) => t('resources.empty.networks'),
+  // Swarm-scoped objects — overlay networks, configs and secrets — are gone everywhere at once; a
+  // local network or a volume is gone on one node, and another node may hold a different resource
+  // of the same name.
+  removalScope: (row) => (row.scope === 'swarm' ? 'cluster' : 'node'),
+  drawerTarget: (row) => ({
+    kind: 'network',
+    id: row.networkId,
+    name: row.name,
+    subline: row.driver,
+    consumers: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+  }),
+  removalTarget: (row, blockedReason) => ({
+    kind: 'network',
+    id: row.networkId,
+    name: row.name,
+    scope: NETWORKS.removalScope(row),
+    usedBy: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+    blockedReason,
+    protectedByLabel: isProtectedByLabel(row.labels),
+  }),
+}
+
+export const VOLUMES: RemovableKind<Volume> = {
+  key: 'volumes',
+  resourceKind: 'volume',
+  rowId: (row) => row.volumeName,
+  searchFields: ['volumeName', 'driver'],
+  supportsSafeFilter: true,
+  metadataOnlyNote: false,
+  columns: [
+    { cell: 'rowhead', label: (t) => t('resources.table.volumes.name'), sortKey: 'volumeName', text: (row) => row.volumeName },
+    { cell: 'text', label: (t) => t('resources.table.volumes.driver'), text: (row) => row.driver, class: 'subtle' },
+    { cell: 'text', label: (t) => t('resources.table.volumes.scope'), text: (row) => row.scope, class: 'subtle' },
+    { cell: 'text', label: (t) => t('resources.table.volumes.mountpoint'), text: (row) => row.mountPoint ?? '—', class: 'subtle mono res-path' },
+    // Volumes carry no separate safety column (Protected? and Reclaim candidate? are their safety
+    // surface), so the Unknown state has to be explicit in Used by or it would be indistinguishable
+    // from a genuinely unused volume.
+    { cell: 'usedBy', label: (t) => t('resources.table.volumes.usedBy'), sortKey: 'usedBy', unknownInCell: true },
+    { cell: 'date', label: (t) => t('resources.table.volumes.lastSeenUsed'), date: (row) => row.lastSeenUsedAt },
+    { cell: 'protected', label: (t) => t('resources.table.volumes.protected'), flag: (row) => !!row.protected },
+    { cell: 'reclaim', label: (t) => t('resources.table.volumes.reclaimCandidate'), flag: (row) => !!row.reclaimCandidate },
+    { ...actions, label: (t) => t('resources.table.volumes.actions') },
+  ],
+  kindNoun: (t) => t('resources.removal.kind.volume'),
+  emptyHeading: (t) => t('resources.empty.volumes'),
+  removalScope: () => 'node',
+  drawerTarget: (row) => ({
+    kind: 'volume',
+    id: row.volumeName,
+    name: row.volumeName,
+    subline: row.driver,
+    agentId: row.agentId ?? undefined,
+    consumers: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+  }),
+  removalTarget: (row, blockedReason) => ({
+    kind: 'volume',
+    id: row.volumeName,
+    name: row.volumeName,
+    agentId: row.agentId,
+    scope: VOLUMES.removalScope(row),
+    usedBy: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+    blockedReason,
+    protectedByLabel: row.protected,
+    lastSeenUsedAt: row.lastSeenUsedAt,
+  }),
+}
+
+export const CONFIGS: RemovableKind<SwarmConfig> = {
+  key: 'configs',
+  resourceKind: 'config',
+  rowId: (row) => row.configId,
+  searchFields: ['name'],
+  supportsSafeFilter: true,
+  metadataOnlyNote: false,
+  columns: [
+    { cell: 'rowhead', label: (t) => t('resources.table.configs.name'), sortKey: 'name', text: (row) => row.name },
+    { cell: 'date', label: (t) => t('resources.table.configs.created'), date: (row) => row.createdAt },
+    { cell: 'usedBy', label: (t) => t('resources.table.configs.usedBy'), sortKey: 'usedBy' },
+    { cell: 'labels', label: (t) => t('resources.table.configs.labels'), labels: (row) => fmtLabels(row.labels) },
+    { cell: 'safeToRemove', label: (t) => t('resources.table.configs.safeToRemove') },
+    { ...actions, label: (t) => t('resources.table.configs.actions') },
+  ],
+  kindNoun: (t) => t('resources.removal.kind.config'),
+  emptyHeading: (t) => t('resources.empty.configs'),
+  removalScope: () => 'cluster',
+  drawerTarget: (row) => ({
+    kind: 'config',
+    id: row.configId,
+    name: row.name,
+    subline: undefined,
+    consumers: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+  }),
+  removalTarget: (row, blockedReason) => ({
+    kind: 'config',
+    id: row.configId,
+    name: row.name,
+    scope: CONFIGS.removalScope(row),
+    usedBy: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+    blockedReason,
+    protectedByLabel: isProtectedByLabel(row.labels),
+  }),
+}
+
+export const SECRETS: RemovableKind<SwarmSecret> = {
+  key: 'secrets',
+  resourceKind: 'secret',
+  rowId: (row) => row.secretId,
+  searchFields: ['name'],
+  supportsSafeFilter: true,
+  metadataOnlyNote: true,
+  columns: [
+    { cell: 'rowhead', label: (t) => t('resources.table.secrets.name'), sortKey: 'name', text: (row) => row.name },
+    { cell: 'date', label: (t) => t('resources.table.secrets.created'), date: (row) => row.createdAt },
+    { cell: 'usedBy', label: (t) => t('resources.table.secrets.usedBy'), sortKey: 'usedBy' },
+    // A secret's labels are never listed: the column is kept for the shape the other kinds share.
+    { cell: 'labels', label: (t) => t('resources.table.secrets.labels'), labels: () => [] },
+    { cell: 'safeToRemove', label: (t) => t('resources.table.secrets.safeToRemove') },
+    { ...actions, label: (t) => t('resources.table.secrets.actions') },
+  ],
+  kindNoun: (t) => t('resources.removal.kind.secret'),
+  emptyHeading: (t) => t('resources.empty.secrets'),
+  removalScope: () => 'cluster',
+  drawerTarget: (row) => ({
+    kind: 'secret',
+    id: row.secretId,
+    name: row.name,
+    subline: undefined,
+    consumers: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+  }),
+  removalTarget: (row, blockedReason) => ({
+    kind: 'secret',
+    id: row.secretId,
+    name: row.name,
+    scope: SECRETS.removalScope(row),
+    usedBy: row.usedBy,
+    safeToRemove: row.safeToRemove,
+    unknownReason: row.unknownReason,
+    blockedReason,
+    protectedByLabel: isProtectedByLabel(row.labels),
+  }),
+}
+
+// Images have no consumer-safety verdict and are never removed from this view, so they answer only
+// what every tab does: their row id and what the search box matches.
+export const IMAGES: ResourceKindBase<Image> = {
+  key: 'images',
+  rowId: (row) => row.imageRef,
+  searchFields: ['imageRef', 'updateState', 'policySource'],
+  supportsSafeFilter: false,
+}
+
+/** The removable kinds by the kind name a removal target carries. */
+export const REMOVABLE_KINDS: Record<ResourceKind, Pick<RemovableKind<RemovableRow>, 'kindNoun'>> = {
+  network: NETWORKS,
+  volume: VOLUMES,
+  config: CONFIGS,
+  secret: SECRETS,
+}
