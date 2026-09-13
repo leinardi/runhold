@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
@@ -36,10 +36,11 @@ import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import { facetOptions } from '@/lib/facets'
-import { useNodeNames } from '@/composables/useNodeHostname'
+import { useNodeNames } from '@/composables/useNodeNames'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
+import { useResourceFilters } from '@/composables/useResourceFilters'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -47,12 +48,18 @@ const { nameOf } = useNodeNames()
 
 type Filter = 'all' | 'running' | 'not-running'
 
-const searchQuery = ref('')
-const activeFilter = ref<Filter>('all')
-// Seeded from ?node=, which is what "View containers on this node" links to from Node Detail:
-// the jump and the facet are the same filter, so arriving by link leaves the bar showing why the
-// list is narrowed rather than silently hiding most of it.
-const nodeFilter = ref(typeof route.query.node === 'string' ? route.query.node : '')
+// The node facet is seeded from ?node=, which is what "View containers on this node" links to from
+// Node Detail: the jump and the facet are the same filter, so arriving by link leaves the bar
+// showing why the list is narrowed rather than silently hiding most of it.
+const {
+  searchQuery,
+  facets: { status: activeFilter, node: nodeFilter },
+  hasFilters: isFiltered,
+  clearFilters,
+} = useResourceFilters({
+  facets: { status: 'all' as Filter, node: '' },
+  initial: { node: typeof route.query.node === 'string' ? route.query.node : '' },
+})
 
 const { data, isPending, isError } = useQuery({
   queryKey: containerKeys.list(),
@@ -193,10 +200,6 @@ const nodeOptions = computed(() =>
   ),
 )
 
-const isFiltered = computed(
-  () => searchQuery.value !== '' || activeFilter.value !== 'all' || nodeFilter.value !== '',
-)
-
 // What the collapsed mobile trigger counts: the controls inside the sheet, not the search beside it.
 const activeSheetFilters = computed(
   () => (activeFilter.value !== 'all' ? 1 : 0) + (nodeFilter.value !== '' ? 1 : 0),
@@ -236,12 +239,6 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
     }
   }
   return { id: baseWorkloadName(container.name), type: 'standalone' }
-}
-
-function clearFilters() {
-  searchQuery.value = ''
-  activeFilter.value = 'all'
-  nodeFilter.value = ''
 }
 </script>
 

@@ -41,14 +41,15 @@ import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
+import { useResourceFilters } from '@/composables/useResourceFilters'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { components } from '@/api/types.gen'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
-import { formatRelative } from '@/composables/useTimeFormat'
-import { sortRows } from '@/lib/sortRows'
+import { formatDateTime, formatRelative } from '@/composables/useTimeFormat'
+import { sortResourceRows, sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseStatusLabelKey } from '@/lib/releaseStatus'
@@ -77,21 +78,24 @@ function tabFromRouteParam(value: unknown): ResTab {
   return RES_TABS.some((tab) => tab.id === raw) ? raw as ResTab : 'networks'
 }
 
-// Command palette deep link (?q=) prefills the search box so a resource found
-// in the palette lands pre-filtered on this page (command-search.md).
-function searchQueryFromRoute(): string {
-  const raw = route.query?.['q']
-  return typeof raw === 'string' ? raw : ''
-}
-
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
-const searchQuery = ref(searchQueryFromRoute())
-// Safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
+// Command palette deep link (?q=) prefills the search box so a resource found in the palette lands
+// pre-filtered on this page (command-search.md), and a later ?q= link re-scopes it.
+// safe: the safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
 // removability there from Used by and Policy instead (resources.md).
-const safeOnly = ref(false)
-// Check-failed filter, Images only: a failed check is the row an operator is looking for on a tab
-// long enough that scanning the Failure column for one is not a plan.
-const failedOnly = ref(false)
+// failed: the check-failed filter, Images only: a failed check is the row an operator is looking
+// for on a tab long enough that scanning the Failure column for one is not a plan.
+const {
+  searchQuery,
+  facets: { safe: safeOnly, failed: failedOnly },
+  hasFilters,
+  clearFilters,
+  syncSearchFromRoute,
+} = useResourceFilters({
+  facets: { safe: false, failed: false },
+  searchRouteKey: 'q',
+  followRoute: true,
+})
 const sortKey = ref<string | null>(null)
 const sortDir = ref<SortDir>(null)
 
@@ -99,18 +103,11 @@ watch(
   () => route.params['type'],
   (value) => {
     activeTab.value = tabFromRouteParam(value)
-    searchQuery.value = searchQueryFromRoute()
+    syncSearchFromRoute()
     safeOnly.value = false
     failedOnly.value = false
     sortKey.value = null
     sortDir.value = null
-  },
-)
-
-watch(
-  () => route.query?.['q'],
-  () => {
-    searchQuery.value = searchQueryFromRoute()
   },
 )
 
@@ -369,22 +366,6 @@ const filteredSecrets = computed(() =>
   bySafety(secrets.value).filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
 )
 
-// "Used by" is a count, and sortRows compares stringified values — String([]) and
-// String([{…}]) are both useless for ordering. Sort that one column on the array length instead,
-// so the canonical numeric SortTh behaves as the prototype specifies.
-function sortResourceRows<T extends { usedBy: unknown[] }>(
-  rows: T[],
-  key: string | null,
-  dir: SortDir,
-): T[] {
-  if (!key || !dir) return rows
-  if (key === 'usedBy') {
-    const factor = dir === 'asc' ? 1 : -1
-    return [...rows].sort((a, b) => (a.usedBy.length - b.usedBy.length) * factor)
-  }
-  return sortRows(rows, key as keyof T, dir)
-}
-
 const sortedNetworks = computed(() =>
   sortResourceRows(filteredNetworks.value, sortKey.value, sortDir.value),
 )
@@ -463,14 +444,6 @@ function changeTab(id: ResTab) {
   failedOnly.value = false
   void router.push(`/resources/${id}`)
 }
-
-function clearFilters() {
-  searchQuery.value = ''
-  safeOnly.value = false
-  failedOnly.value = false
-}
-
-const hasFilters = computed(() => searchQuery.value !== '' || safeOnly.value || failedOnly.value)
 
 // The Used by count is only meaningful when the evidence behind it was complete. Under `unknown`
 // the list may be missing entries, so a bare "0" beside an "Unknown" verdict would read as a
@@ -625,11 +598,6 @@ const removalConsequences = computed(() => {
 
   return items
 })
-
-function fmtDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString()
-}
 
 // Accepts null as well as undefined: the API emits `labels: null` for a resource that has none,
 // which the schema now declares nullable.
@@ -989,7 +957,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   :data-label="t('resources.table.volumes.lastSeenUsed')"
                   class="subtle"
                 >
-                  {{ fmtDate(v.lastSeenUsedAt) }}
+                  {{ formatDateTime(v.lastSeenUsedAt, { dateOnly: true }) }}
                 </td>
                 <td :data-label="t('resources.table.volumes.protected')">
                   <span
@@ -1165,7 +1133,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   :data-label="t('resources.table.configs.created')"
                   class="subtle"
                 >
-                  {{ fmtDate(c.createdAt) }}
+                  {{ formatDateTime(c.createdAt, { dateOnly: true }) }}
                 </td>
                 <td
                   :data-label="t('resources.table.configs.usedBy')"
@@ -1343,7 +1311,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   :data-label="t('resources.table.secrets.created')"
                   class="subtle"
                 >
-                  {{ fmtDate(s.createdAt) }}
+                  {{ formatDateTime(s.createdAt, { dateOnly: true }) }}
                 </td>
                 <td
                   :data-label="t('resources.table.secrets.usedBy')"

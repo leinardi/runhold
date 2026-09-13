@@ -36,6 +36,7 @@ import {
   type TimeValue,
   withTime,
 } from '@/lib/pickers'
+import { usePickerPopover } from '@/composables/usePickerPopover'
 
 const props = withDefaults(defineProps<{
   modelValue?: DateRangeValue | null
@@ -145,7 +146,7 @@ function cancel() {
   draft.value = committed.value ?? { from: null, to: null }
   activePreset.value = committedPreset.value
   closePicker()
-  trigger.value?.focus()
+  returnFocus()
 }
 
 function commit(value = draft.value, presetKey = activePreset.value) {
@@ -157,7 +158,7 @@ function commit(value = draft.value, presetKey = activePreset.value) {
   emit('update:modelValue', committed.value)
   emit('change', committed.value, presetKey)
   closePicker()
-  trigger.value?.focus()
+  returnFocus()
 }
 
 function clearAll() {
@@ -216,22 +217,16 @@ function placePopover() {
   }
 }
 
-function onOutside(event: MouseEvent) {
-  const target = event.target as Node
-  if (trigger.value?.contains(target) || popover.value?.contains(target)) return
-  cancel()
-}
+// A press outside or Escape cancels the draft rather than committing it.
+const { returnFocus } = usePickerPopover({
+  open,
+  inside: () => [trigger.value, popover.value],
+  dismiss: cancel,
+  escape: true,
+  focusTarget: () => trigger.value,
+})
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return
-  event.preventDefault()
-  cancel()
-}
-
-const _docTarget = computed(() => open.value ? document : null)
 const _winTarget = computed(() => open.value ? window : null)
-useEventListener(_docTarget, 'mousedown', onOutside)
-useEventListener(_docTarget, 'keydown', onKeydown, { capture: true })
 useEventListener(_winTarget, 'resize', placePopover)
 useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
 </script>

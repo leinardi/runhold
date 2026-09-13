@@ -20,7 +20,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { useConfirmDeepLink } from './useConfirmDeepLink'
+import { useDeepLinkActions } from './useDeepLinkActions'
 
 const routerMocks = vi.hoisted(() => ({
   query: {} as Record<string, string>,
@@ -32,23 +32,29 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: routerMocks.replace }),
 }))
 
-// fallow-ignore-next-line vue/one-component-per-file
-function mountConsumer(ready: boolean) {
+// Mounts one consumer of the composable, so the watch runs inside a component as it does on a page.
+function mountWith(setup: (links: ReturnType<typeof useDeepLinkActions>, onMatch: (value: string) => void) => void) {
   const onMatch = vi.fn()
-  const readyRef = ref(ready)
   mount(
     defineComponent({
       setup() {
-        const { watchQueryAction } = useConfirmDeepLink()
-        watchQueryAction('confirm', (raw) => (raw === 'restart' ? 'restart' : null), readyRef, onMatch)
+        setup(useDeepLinkActions(), onMatch)
         return () => null
       },
     }),
   )
+  return { onMatch }
+}
+
+function mountConsumer(ready: boolean) {
+  const readyRef = ref(ready)
+  const { onMatch } = mountWith((links, match) => {
+    links.watchQueryAction('confirm', (raw) => (raw === 'restart' ? 'restart' : null), readyRef, match)
+  })
   return { onMatch, readyRef }
 }
 
-describe('useConfirmDeepLink', () => {
+describe('useDeepLinkActions', () => {
   it('does nothing when the query param is absent', () => {
     routerMocks.query = {}
     const { onMatch } = mountConsumer(true)
@@ -75,5 +81,33 @@ describe('useConfirmDeepLink', () => {
     const { onMatch } = mountConsumer(true)
     expect(onMatch).not.toHaveBeenCalled()
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+})
+
+describe('useDeepLinkActions fixed-list params', () => {
+  it('opens a listed confirm action and strips the param', () => {
+    routerMocks.query = { confirm: 'stop' }
+    routerMocks.replace.mockClear()
+    const { onMatch } = mountWith((links, match) => links.watchConfirmAction(['restart', 'stop'], true, match))
+    expect(onMatch).toHaveBeenCalledWith('stop')
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('ignores a confirm action the page does not list', () => {
+    routerMocks.query = { confirm: 'remove' }
+    const { onMatch } = mountWith((links, match) => links.watchConfirmAction(['restart', 'stop'], true, match))
+    expect(onMatch).not.toHaveBeenCalled()
+  })
+
+  it('reads the runtime param as one of the three drawer tabs', () => {
+    routerMocks.query = { runtime: 'terminal' }
+    const { onMatch } = mountWith((links, match) => links.watchRuntimeAction(true, match))
+    expect(onMatch).toHaveBeenCalledWith('terminal')
+  })
+
+  it('ignores a runtime value that names no drawer tab', () => {
+    routerMocks.query = { runtime: 'shell' }
+    const { onMatch } = mountWith((links, match) => links.watchRuntimeAction(true, match))
+    expect(onMatch).not.toHaveBeenCalled()
   })
 })

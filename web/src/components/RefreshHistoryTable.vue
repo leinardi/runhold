@@ -22,16 +22,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RefreshRun } from '@/api/services'
 import { formatDigest } from '@/lib/digest'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   runs: RefreshRun[]
 }>()
 
 const { t } = useI18n()
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleString()
-}
 
 const maxDetailLen = 60
 
@@ -89,7 +86,7 @@ function outcomeHint(outcome: string): string | undefined {
             class="mono"
             :data-label="t('workloads.refreshHistory.col.startedAt')"
           >
-            {{ fmtDate(run.startedAt) }}
+            {{ formatDateTime(run.startedAt) }}
           </td>
           <td :data-label="t('workloads.refreshHistory.col.outcome')">
             <span

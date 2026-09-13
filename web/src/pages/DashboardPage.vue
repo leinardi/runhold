@@ -35,6 +35,7 @@ import { formatBytes } from '@/lib/pruneFormat'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { useRelativeTime } from '@/composables/useTimeFormat'
+import { hostnamesOf } from '@/composables/useNodeNames'
 import { errorMessage } from '@/api/errors'
 import { showReleaseToast } from '@/lib/releaseToast'
 import InventoryStrip from '@/components/InventoryStrip.vue'
@@ -95,12 +96,11 @@ const containers = computed(() => containersData.value?.items ?? [])
 const agents = computed(() => agentsData.value ?? [])
 const refreshTargetNodeNames = computed(() => {
   if (!refreshTarget.value) return []
-  const nodeMap = new Map(nodes.value.map(node => [node.nodeId, node.hostname]))
   const nodeIds = (tasksData.value?.items ?? [])
     .filter(task => task.serviceId === refreshTarget.value?.serviceId && task.desiredState === 'running')
     .map(task => task.nodeId)
     .filter((nodeId): nodeId is string => !!nodeId)
-  return [...new Set(nodeIds)].map(nodeId => nodeMap.get(nodeId) ?? nodeId)
+  return hostnamesOf(nodes.value, [...new Set(nodeIds)])
 })
 
 const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)

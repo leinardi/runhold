@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Sheet,
@@ -26,6 +26,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useJsonInspect } from '@/composables/useJsonInspect'
 
 const props = defineProps<{
   open: boolean
@@ -44,48 +45,7 @@ const emit = defineEmits<{
 type Tab = 'pretty' | 'raw' | 'diff'
 const activeTab = ref<Tab>('pretty')
 
-const hasDiff = computed(() => {
-  if (!props.previousData || !props.data) return false
-  return JSON.stringify(props.previousData) !== JSON.stringify(props.data)
-})
-
-type DiffLine = { kind: 'added' | 'removed' | 'context'; text: string }
-
-// fallow-ignore-next-line complexity
-function computeDiff(prev: unknown, next: unknown): DiffLine[] {
-  const oldLines = JSON.stringify(prev, null, 2).split('\n')
-  const newLines = JSON.stringify(next, null, 2).split('\n')
-  const m = oldLines.length
-  const n = newLines.length
-  const lcs: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      lcs[i][j] = oldLines[i - 1] === newLines[j - 1]
-        ? lcs[i - 1][j - 1] + 1
-        : Math.max(lcs[i - 1][j], lcs[i][j - 1])
-    }
-  }
-  const result: DiffLine[] = []
-  let i = m; let j = n
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
-      result.unshift({ kind: 'context', text: oldLines[i - 1] })
-      i--; j--
-    } else if (j > 0 && (i === 0 || lcs[i][j - 1] >= lcs[i - 1][j])) {
-      result.unshift({ kind: 'added', text: `+ ${newLines[j - 1]}` })
-      j--
-    } else {
-      result.unshift({ kind: 'removed', text: `- ${oldLines[i - 1]}` })
-      i--
-    }
-  }
-  return result
-}
-
-const diffLines = computed<DiffLine[]>(() => {
-  if (!hasDiff.value || !props.previousData || !props.data) return []
-  return computeDiff(props.previousData, props.data)
-})
+const { hasDiff, diffLines } = useJsonInspect(() => props.previousData, () => props.data)
 
 watch(
   () => props.open,

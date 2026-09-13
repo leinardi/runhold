@@ -34,3 +34,19 @@ export function sortRows<T>(rows: T[], key: keyof T, dir: SortDir): T[] {
     return dir === 'asc' ? cmp : -cmp
   })
 }
+
+// "Used by" is a count, and sortRows compares stringified values — String([]) and
+// String([{…}]) are both useless for ordering. Sort that one column on the array length instead,
+// so the canonical numeric SortTh behaves as the prototype specifies.
+export function sortResourceRows<T extends { usedBy: unknown[] }>(
+  rows: T[],
+  key: string | null,
+  dir: SortDir,
+): T[] {
+  if (!key || !dir) return rows
+  if (key === 'usedBy') {
+    const factor = dir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => (a.usedBy.length - b.usedBy.length) * factor)
+  }
+  return sortRows(rows, key as keyof T, dir)
+}

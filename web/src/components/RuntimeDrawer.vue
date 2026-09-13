@@ -73,14 +73,10 @@ import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import TerminalSession from '@/components/TerminalSession.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
+import { tokenizeJson, useJsonInspect } from '@/composables/useJsonInspect'
+import type { RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
 
-type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
-
-interface JsonToken {
-  text: string
-  kind: 'plain' | 'key' | 'string' | 'number' | 'boolean' | 'null'
-}
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -157,48 +153,7 @@ const inspectText = computed(() => {
 
 const inspectTokens = computed(() => tokenizeJson(inspectText.value))
 
-const hasDiff = computed(() => {
-  if (!prevInspectData.value || !inspectData.value) return false
-  return JSON.stringify(prevInspectData.value) !== JSON.stringify(inspectData.value)
-})
-
-type DiffLine = { kind: 'added' | 'removed' | 'context'; text: string }
-
-// fallow-ignore-next-line complexity
-function computeDiff(prev: unknown, next: unknown): DiffLine[] {
-  const oldLines = JSON.stringify(prev, null, 2).split('\n')
-  const newLines = JSON.stringify(next, null, 2).split('\n')
-  const m = oldLines.length
-  const n = newLines.length
-  const lcs: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      lcs[i][j] = oldLines[i - 1] === newLines[j - 1]
-        ? lcs[i - 1][j - 1] + 1
-        : Math.max(lcs[i - 1][j], lcs[i][j - 1])
-    }
-  }
-  const result: DiffLine[] = []
-  let i = m; let j = n
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
-      result.unshift({ kind: 'context', text: oldLines[i - 1] })
-      i--; j--
-    } else if (j > 0 && (i === 0 || lcs[i][j - 1] >= lcs[i - 1][j])) {
-      result.unshift({ kind: 'added', text: `+ ${newLines[j - 1]}` })
-      j--
-    } else {
-      result.unshift({ kind: 'removed', text: `- ${oldLines[i - 1]}` })
-      i--
-    }
-  }
-  return result
-}
-
-const diffLines = computed<DiffLine[]>(() => {
-  if (!hasDiff.value || !prevInspectData.value || !inspectData.value) return []
-  return computeDiff(prevInspectData.value, inspectData.value)
-})
+const { hasDiff, diffLines } = useJsonInspect(prevInspectData, inspectData)
 
 const visibleLogLines = computed(() => {
   if (logsLineCap.value === 'all') return logsLines.value
@@ -436,31 +391,6 @@ async function copyJson() {
   } catch {
     inspectError.value = t('drawer.inspect.copyError')
   }
-}
-
-// fallow-ignore-next-line complexity
-function tokenizeJson(text: string): JsonToken[] {
-  if (!text) return []
-  const tokens: JsonToken[] = []
-  const re = /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"\s*:|"(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"|\btrue\b|\bfalse\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g
-  let last = 0
-  for (const match of text.matchAll(re)) {
-    const index = match.index ?? 0
-    if (index > last) tokens.push({ text: text.slice(last, index), kind: 'plain' })
-    const value = match[0]
-    tokens.push({ text: value, kind: jsonTokenKind(value) })
-    last = index + value.length
-  }
-  if (last < text.length) tokens.push({ text: text.slice(last), kind: 'plain' })
-  return tokens
-}
-
-// fallow-ignore-next-line complexity
-function jsonTokenKind(value: string): JsonToken['kind'] {
-  if (value.startsWith('"')) return value.trimEnd().endsWith(':') ? 'key' : 'string'
-  if (value === 'true' || value === 'false') return 'boolean'
-  if (value === 'null') return 'null'
-  return 'number'
 }
 
 function onKeyDown(event: KeyboardEvent) {

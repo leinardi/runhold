@@ -19,12 +19,20 @@
 
 import { watch, toValue, type MaybeRefOrGetter } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
+
+const RUNTIME_TABS: readonly RuntimeTab[] = ['logs', 'terminal', 'inspect']
+
+// A parser that accepts exactly the listed values and nothing else.
+function oneOf<const T extends string>(allowed: readonly T[]): (raw: string) => T | null {
+  return (raw) => ((allowed as readonly string[]).includes(raw) ? (raw as T) : null)
+}
 
 // Command-palette / notifier deep links land on a query param (`?confirm=restart`,
 // `?runtime=logs`, `?preview=prune`) that must open the same dialog/drawer/panel the page's own
 // action bar would open — never execute directly (command-search.md Palette Safety). Once
 // consumed, the param is stripped so back/refresh doesn't re-trigger it.
-export function useConfirmDeepLink() {
+export function useDeepLinkActions() {
   const route = useRoute()
   const router = useRouter()
 
@@ -48,5 +56,19 @@ export function useConfirmDeepLink() {
     )
   }
 
-  return { watchQueryAction }
+  // `?confirm=<action>` for a page whose confirmable actions are a fixed list.
+  function watchConfirmAction<const T extends string>(
+    actions: readonly T[],
+    ready: MaybeRefOrGetter<boolean>,
+    onMatch: (action: T) => void,
+  ): void {
+    watchQueryAction('confirm', oneOf(actions), ready, onMatch)
+  }
+
+  // `?runtime=logs|terminal|inspect`, the drawer tab a palette entry opens.
+  function watchRuntimeAction(ready: MaybeRefOrGetter<boolean>, onMatch: (tab: RuntimeTab) => void): void {
+    watchQueryAction('runtime', oneOf(RUNTIME_TABS), ready, onMatch)
+  }
+
+  return { watchQueryAction, watchConfirmAction, watchRuntimeAction }
 }

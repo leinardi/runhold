@@ -21,7 +21,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import {
   ChevronLeft,
   Boxes,
@@ -53,7 +53,6 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { serviceKeys, getService } from '@/api/services'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
-import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
@@ -84,7 +83,7 @@ import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuConte
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { useToast } from '@/composables/useToast'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { formatDateTime, formatRelative, formatUptime } from '@/composables/useTimeFormat'
 import {
   inspectEnvNames,
   inspectLogDriver,
@@ -95,7 +94,11 @@ import {
 } from '@/lib/containerInspect'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
-import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
+import { useActionGate } from '@/composables/useActionGate'
+import { useCopyId } from '@/composables/useCopyId'
+import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
@@ -105,17 +108,17 @@ const { t } = useI18n()
 
 const auditResultLabel = useAuditResultLabel()
 const router = useRouter()
-const queryClient = useQueryClient()
 const toast = useToast()
+const mutateWithFeedback = useMutateWithFeedback()
+const copyId = useCopyId()
 const { isAdmin } = useSession()
-const { watchQueryAction } = useConfirmDeepLink()
+const { watchConfirmAction, watchRuntimeAction } = useDeepLinkActions()
 
 const containerId = computed(() => route.params['containerId'] as string)
 const showRestartConfirm = ref(false)
 const showStopConfirm = ref(false)
 const showRemoveConfirm = ref(false)
-const showRuntime = ref(false)
-const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
+const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
 const showTaskDrawer = ref(false)
 const taskDrawerId = ref('')
 const taskDrawerTitle = ref('')
@@ -274,15 +277,13 @@ const isProtected = computed(() =>
 )
 // Sourced from the shared def like every other action here, so the terminal cannot be offered on
 // this page while the palette and the card refuse it.
-const terminalActionDef = containerActions.find((def) => def.id === 'terminal')!
-const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
-const terminalDisabled = computed(() => !!terminalReasonCode.value)
-const terminalReason = computed(() => {
-  if (terminalReasonCode.value === 'controllerUnreachable') {
+const actionGate = useActionGate(containerActions, actionTarget, actionCtx)
+const { blocked: terminalDisabled, reason: terminalReason } = actionGate('terminal', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('containers.detail.actionReason.controllerUnreachable')
   }
-  if (terminalReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-  if (terminalReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnly')
+  if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnly')
   return t('containers.detail.actionReason.notRunning')
 })
 
@@ -297,36 +298,30 @@ function actionTarget(): ContainerActionTarget {
 // Restart/stop/remove dispatch to admin-only endpoints (server.go's adminRouter group) —
 // gating sourced from the shared action def (actions/actionDefs.ts) so the bar and the command
 // palette never drift on when a viewer is blocked.
-const restartActionDef = containerActions.find((def) => def.id === 'restart')!
-const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
-const restartBlocked = computed(() => !!restartReasonCode.value || actionPending.value)
-const restartReason = computed(() => {
-  if (restartReasonCode.value === 'controllerUnreachable') {
+const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('containers.detail.actionReason.controllerUnreachable')
   }
-  if (restartReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-  if (restartReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
+  if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
   return undefined
 })
+const restartBlocked = computed(() => restartGateBlocked.value || actionPending.value)
 
-const stopActionDef = containerActions.find((def) => def.id === 'stop')!
-const stopReasonCode = computed(() => stopActionDef.blockedReason(actionTarget(), actionCtx()))
-const stopBlocked = computed(() => !!stopReasonCode.value || actionPending.value)
-const stopReason = computed(() => {
-  if (stopReasonCode.value === 'controllerUnreachable') {
+const { blocked: stopGateBlocked, reason: stopReason } = actionGate('stop', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('containers.detail.actionReason.controllerUnreachable')
   }
-  if (stopReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-  if (stopReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
+  if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
   return ''
 })
+const stopBlocked = computed(() => stopGateBlocked.value || actionPending.value)
 
-const removeActionDef = containerActions.find((def) => def.id === 'remove')!
-const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
 // The protect label is deliberately not part of this. Since v0.6 an admin may override it, with an
 // audited prune.protect_override event, and the decision belongs in the preflight where they can
-// read what they are overriding. A viewer is already blocked by removeReasonCode.
-const removeBlocked = computed(() => !!removeReasonCode.value)
+// read what they are overriding. A viewer is already blocked by the shared remove gate.
+const { blocked: removeBlocked } = actionGate('remove')
 
 // fallow-ignore-next-line complexity
 const swarmTask = computed(() =>
@@ -422,25 +417,6 @@ const platform = computed(() => {
   return [os, arch].filter(Boolean).join('/')
 })
 
-function fmtDate(d: string | null | undefined): string {
-  if (!d) return '—'
-  return new Date(d).toLocaleString()
-}
-
-// fallow-ignore-next-line complexity
-function fmtUptime(startedAt: string | null | undefined): string {
-  if (!startedAt) return '—'
-  const ms = Date.now() - new Date(startedAt).getTime()
-  if (ms < 0) return '—'
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
-  return `${Math.floor(h / 24)}d`
-}
-
 const ownerSignal = computed(() => {
   const o = owner.value
   if (o === 'Swarm') {
@@ -480,57 +456,43 @@ const signals = computed(() => {
   return result
 })
 
-// fallow-ignore-next-line complexity
-async function handleRestart() {
-  actionPending.value = true
-  try {
-    await restartContainer(containerId.value)
-    toast.success(t('toast.container.restartStarted', { name: container.value?.name ?? containerId.value }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.container.restartError', { name: container.value?.name ?? containerId.value })))
-  } finally {
-    actionPending.value = false
-  }
+// The name a toast gives the container, read when the toast is shown.
+function toastName() {
+  return { name: container.value?.name ?? containerId.value }
 }
 
-// fallow-ignore-next-line complexity
+async function handleRestart() {
+  await mutateWithFeedback({
+    run: () => restartContainer(containerId.value),
+    pending: actionPending,
+    success: () => t('toast.container.restartStarted', toastName()),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [containerKeys.detail(containerId.value)],
+    errorFallback: () => t('toast.container.restartError', toastName()),
+  })
+}
+
 async function handleStop() {
   showStopConfirm.value = false
-  actionPending.value = true
-  try {
-    await stopContainer(containerId.value)
-    toast.success(t('toast.container.stopSuccess', { name: container.value?.name ?? containerId.value }))
-    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.container.stopError', { name: container.value?.name ?? containerId.value })))
-  } finally {
-    actionPending.value = false
-  }
+  await mutateWithFeedback({
+    run: () => stopContainer(containerId.value),
+    pending: actionPending,
+    success: () => t('toast.container.stopSuccess', toastName()),
+    invalidate: () => [containerKeys.detail(containerId.value)],
+    errorFallback: () => t('toast.container.stopError', toastName()),
+  })
 }
 
-// fallow-ignore-next-line complexity
 async function handleRemove(override: boolean) {
   showRemoveConfirm.value = false
-  actionPending.value = true
-  try {
-    await deleteContainer(containerId.value, override)
-    toast.success(t('toast.container.removeSuccess', { name: container.value?.name ?? containerId.value }))
-    void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-    await router.push('/containers')
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.container.removeError', { name: container.value?.name ?? containerId.value })))
-  } finally {
-    actionPending.value = false
-  }
-}
-
-function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
-  runtimeTab.value = tab
-  showRuntime.value = true
+  await mutateWithFeedback({
+    run: () => deleteContainer(containerId.value, override),
+    pending: actionPending,
+    success: () => t('toast.container.removeSuccess', toastName()),
+    invalidate: () => [containerKeys.all],
+    after: () => router.push('/containers'),
+    errorFallback: () => t('toast.container.removeError', toastName()),
+  })
 }
 
 // The letter shortcuts for this container (docs/features/ui/keyboard-shortcuts.md). Bound rather
@@ -558,33 +520,19 @@ async function confirmRestart() {
   await handleRestart()
 }
 
-type ConfirmAction = 'restart' | 'stop' | 'remove'
-
-function parseConfirmAction(raw: string): ConfirmAction | null {
-  if (raw === 'restart' || raw === 'stop' || raw === 'remove') return raw
-  return null
-}
-
 // Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as
 // the action bar buttons, never execute directly (command-search.md). Every confirm action on
 // this page (restart/stop/remove) dispatches to an admin-only endpoint (server.go's adminRouter
 // group), so the whole watch is gated on isAdmin — a pasted/bookmarked link must not open a
 // confirmation a viewer's Confirm click would just 403 on.
-watchQueryAction('confirm', parseConfirmAction, () => !!container.value && isAdmin.value, (action) => {
+watchConfirmAction(['restart', 'stop', 'remove'], () => !!container.value && isAdmin.value, (action) => {
   if (action === 'restart' && !isOffline.value) showRestartConfirm.value = true
   if (action === 'stop' && !isOffline.value && isRunning.value) showStopConfirm.value = true
   if (action === 'remove') showRemoveConfirm.value = true
 })
 
-type RuntimeParam = 'logs' | 'terminal' | 'inspect'
-
-function parseRuntimeParam(raw: string): RuntimeParam | null {
-  if (raw === 'logs' || raw === 'terminal' || raw === 'inspect') return raw
-  return null
-}
-
 // Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
-watchQueryAction('runtime', parseRuntimeParam, () => !!container.value, (tab) => {
+watchRuntimeAction(() => !!container.value, (tab) => {
   if (tab === 'terminal' && terminalDisabled.value) return
   if (tab === 'logs' && isOffline.value) return
   openRuntime(tab)
@@ -592,8 +540,7 @@ watchQueryAction('runtime', parseRuntimeParam, () => !!container.value, (tab) =>
 
 async function handleCopyId() {
   if (!container.value) return
-  await navigator.clipboard.writeText(container.value.containerId)
-  toast.success(t('detail.copied'))
+  await copyId(container.value.containerId, t('detail.copied'))
 }
 
 function handleIdCopied() {
@@ -917,11 +864,11 @@ const runtimeRows = computed((): KVRow[] => {
             </template>
             <KV
               :rows="[
-                { k: t('containers.detail.fields.created'), v: fmtDate(container.createdAt), mono: true },
-                { k: t('containers.detail.fields.started'), v: fmtDate(container.startedAt), mono: true },
+                { k: t('containers.detail.fields.created'), v: formatDateTime(container.createdAt), mono: true },
+                { k: t('containers.detail.fields.started'), v: formatDateTime(container.startedAt), mono: true },
                 container.startedAt && !swarmTask?.finishedAt
-                  ? { k: t('containers.detail.fields.uptime'), v: fmtUptime(container.startedAt), mono: true }
-                  : { k: t('containers.detail.fields.finished'), v: fmtDate(swarmTask?.finishedAt), mono: true },
+                  ? { k: t('containers.detail.fields.uptime'), v: formatUptime(container.startedAt, { seconds: true }), mono: true }
+                  : { k: t('containers.detail.fields.finished'), v: formatDateTime(swarmTask?.finishedAt), mono: true },
               ]"
             />
           </Section>

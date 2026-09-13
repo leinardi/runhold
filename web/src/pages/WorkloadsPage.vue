@@ -47,6 +47,7 @@ import FacetChip from '@/components/FacetChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
+import { useResourceFilters } from '@/composables/useResourceFilters'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -80,12 +81,20 @@ type TypeFilter = '' | Workload['type']
 // this page exists to remove, moved to a larger number.
 const PAGE_SIZE = 60
 
-const searchQuery = ref('')
 const debouncedSearch = ref('')
-const activeChip = ref<WorkloadChip>(routeChip())
-const typeFilter = ref<TypeFilter>('')
-const projectFilter = ref('')
-const groupFilter = ref('')
+const {
+  searchQuery,
+  facets: { chip: activeChip, type: typeFilter, project: projectFilter, group: groupFilter },
+  hasFilters,
+  clearFilters,
+} = useResourceFilters({
+  facets: { chip: 'all' as WorkloadChip, type: '' as TypeFilter, project: '', group: '' },
+  initial: { chip: routeChip() },
+  trimSearch: true,
+  onClear: () => {
+    debouncedSearch.value = ''
+  },
+})
 
 // Server-side search means one request per keystroke without this.
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -242,23 +251,6 @@ const projectOptions = computed(() =>
 
 const groupOptions = computed(() => groups.value.map((group) => ({ value: group, label: group })))
 
-const hasFilters = computed(
-  () =>
-    !!searchQuery.value.trim() ||
-    activeChip.value !== 'all' ||
-    typeFilter.value !== '' ||
-    projectFilter.value !== '' ||
-    groupFilter.value !== '',
-)
-
-function clearFilters() {
-  searchQuery.value = ''
-  debouncedSearch.value = ''
-  activeChip.value = 'all'
-  typeFilter.value = ''
-  projectFilter.value = ''
-  groupFilter.value = ''
-}
 
 function selectProject(project: string) {
   projectFilter.value = projectFilter.value === project ? '' : project

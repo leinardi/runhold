@@ -21,7 +21,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import {
   ChevronLeft,
   ScrollText,
@@ -58,14 +58,13 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
-import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { refreshGate } from '@/lib/refreshGate'
 import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
-import { useToast } from '@/composables/useToast'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { formatDateTime, formatRelative, formatUptime } from '@/composables/useTimeFormat'
+import { hostnamesOf } from '@/composables/useNodeNames'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
@@ -92,6 +91,16 @@ import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
 import { formatDigest } from '@/lib/digest'
+import {
+  serviceConfigNames,
+  serviceConstraints,
+  serviceEnvNames,
+  serviceLogDriver,
+  serviceMounts,
+  serviceNetworks,
+  servicePorts,
+  serviceSecretNames,
+} from '@/lib/containerInspect'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
@@ -100,7 +109,11 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
-import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
+import { useActionGate } from '@/composables/useActionGate'
+import { useCopyId } from '@/composables/useCopyId'
+import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { useRuntimeDrawerTarget, type RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
 import { workloadActions } from '@/actions/actionDefs'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
@@ -110,10 +123,10 @@ const router = useRouter()
 const { t } = useI18n()
 
 const auditResultLabel = useAuditResultLabel()
-const queryClient = useQueryClient()
-const toast = useToast()
+const mutateWithFeedback = useMutateWithFeedback()
+const copyId = useCopyId()
 const { isAdmin } = useSession()
-const { watchQueryAction } = useConfirmDeepLink()
+const { watchConfirmAction, watchRuntimeAction } = useDeepLinkActions()
 
 const workloadId = computed(() => route.params['workloadId'] as string)
 
@@ -134,8 +147,7 @@ const showRemoveConfirm = ref(false)
 const showRefreshConfirm = ref(false)
 const showComposeRefresh = ref(false)
 const showForceRefreshConfirm = ref(false)
-const showRuntime = ref(false)
-const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
+const { showRuntime, runtimeTab, openRuntime: openServiceRuntime } = useRuntimeDrawerTarget()
 const showTaskDrawer = ref(false)
 const taskDrawerId = ref('')
 const taskDrawerTitle = ref('')
@@ -312,10 +324,7 @@ const taskNodeIds = computed(() =>
 )
 
 // Derive node hostnames for placement section
-const taskNodeNames = computed(() => {
-  const nodeMap = new Map(nodes.value.map(n => [n.nodeId, n]))
-  return taskNodeIds.value.map(id => nodeMap.get(id)?.hostname ?? id)
-})
+const taskNodeNames = computed(() => hostnamesOf(nodes.value, taskNodeIds.value))
 
 // Node IDs of the service's current allocation only (desiredState === 'running'). Retention
 // keeps shutdown/replaced tasks in the same list for 7 days; mirrors the backend's agent-offline
@@ -326,10 +335,7 @@ const reachableTaskNodeIds = computed(() =>
     tasks.value.filter(t => t.desiredState === 'running').map(t => t.nodeId).filter(Boolean) as string[],
   )]
 )
-const reachableTaskNodeNames = computed(() => {
-  const nodeMap = new Map(nodes.value.map(node => [node.nodeId, node.hostname]))
-  return reachableTaskNodeIds.value.map(id => nodeMap.get(id) ?? id)
-})
+const reachableTaskNodeNames = computed(() => hostnamesOf(nodes.value, reachableTaskNodeIds.value))
 
 // Backend-confirmed offline, independent of the client-side tasks/nodes queries below (it comes
 // straight off the service query) — must take priority over reachabilityUnknown: a query failure
@@ -454,46 +460,37 @@ const terminalReason = computed(() => {
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
 // sourced from the shared action def (actions/actionDefs.ts) so the bar and the command
 // palette never drift on when a viewer is blocked.
-const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
-const restartReasonCode = computed(() =>
-  restartActionDef.blockedReason(
-    { serviceId: serviceId.value, name: service.value?.name ?? '' },
-    { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
-  ),
+const actionGate = useActionGate(
+  workloadActions,
+  () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
+  () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value }),
 )
-const restartBlocked = computed(
-  () => swarmOnly.value || !!restartReasonCode.value || inFlight.value || actionPending.value,
-)
-const restartReason = computed(() => {
-  if (restartReasonCode.value === 'controllerUnreachable') {
+const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('workloads.detail.actionReason.controllerUnreachable')
   }
   if (swarmOnly.value) return swarmOnlyReason.value
-  if (restartReasonCode.value === 'agentOffline') {
+  if (code === 'agentOffline') {
     return blockedReason.value
   }
-  if (restartReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+  if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
   if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
   return undefined
 })
-
-const removeActionDef = workloadActions.find((def) => def.id === 'remove')!
-const removeReasonCode = computed(() =>
-  removeActionDef.blockedReason(
-    { serviceId: serviceId.value, name: service.value?.name ?? '' },
-    { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
-  ),
+const restartBlocked = computed(
+  () => swarmOnly.value || restartGateBlocked.value || inFlight.value || actionPending.value,
 )
-const removeBlocked = computed(() => swarmOnly.value || !!removeReasonCode.value)
-const removeReason = computed(() => {
-  if (removeReasonCode.value === 'controllerUnreachable') {
+
+const { blocked: removeGateBlocked, reason: removeReason } = actionGate('remove', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('workloads.detail.actionReason.controllerUnreachable')
   }
   if (swarmOnly.value) return swarmOnlyReason.value
-  if (removeReasonCode.value === 'agentOffline') return blockedReason.value
-  if (removeReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+  if (code === 'agentOffline') return blockedReason.value
+  if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
   return undefined
 })
+const removeBlocked = computed(() => swarmOnly.value || removeGateBlocked.value)
 
 // Force Refresh has no shared action-def entry (it's a Refresh-menu sub-action, not a
 // top-level workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the
@@ -547,120 +544,15 @@ const inFlight = computed(() => {
   return !!state && inFlightUpdateStates.has(state)
 })
 
-// Dig into inspect response safely
-// fallow-ignore-next-line complexity
-function inspectGet<T>(path: string[]): T | undefined {
-  if (!serviceInspect.value) return undefined
-  let cur: unknown = serviceInspect.value
-  for (const key of path) {
-    if (cur == null || typeof cur !== 'object') return undefined
-    cur = (cur as Record<string, unknown>)[key]
-  }
-  return cur as T
-}
-
-// Extract env names (no values) from inspect
-const envNames = computed((): string[] => {
-  const envArr = inspectGet<string[]>(['Spec', 'TaskTemplate', 'ContainerSpec', 'Env'])
-  if (!Array.isArray(envArr)) return []
-  return envArr.map(e => e.split('=')[0]).filter(Boolean)
-})
-
-// Placement constraints from inspect
-const constraints = computed((): string[] => {
-  const c = inspectGet<string[]>(['Spec', 'TaskTemplate', 'Placement', 'Constraints'])
-  return Array.isArray(c) ? c : []
-})
-
-// Log driver from inspect
-const logDriver = computed((): string | null => {
-  return inspectGet<string>(['Spec', 'TaskTemplate', 'LogDriver', 'Name']) ?? null
-})
-
-// Mounts from inspect
-const mounts = computed(() => {
-  const ms = inspectGet<unknown[]>(['Spec', 'TaskTemplate', 'ContainerSpec', 'Mounts']) ?? []
-  // fallow-ignore-next-line complexity
-  return ms.map((m: unknown) => {
-    const obj = m as Record<string, unknown>
-    return {
-      type: obj['Type'] as string | undefined,
-      src: obj['Source'] as string | undefined,
-      dest: obj['Target'] as string | undefined,
-      ro: !!(obj['ReadOnly'] as boolean | undefined),
-    }
-  })
-})
-
-// Ports from EndpointSpec
-const ports = computed(() => {
-  const ps = inspectGet<unknown[]>(['Spec', 'EndpointSpec', 'Ports']) ?? []
-  // fallow-ignore-next-line complexity
-  return ps.map((p: unknown) => {
-    const obj = p as Record<string, unknown>
-    return {
-      published: obj['PublishedPort'] as number | undefined,
-      target: obj['TargetPort'] as number | undefined,
-      proto: obj['Protocol'] as string | undefined,
-    }
-  })
-})
-
-// Networks — try TaskTemplate.Networks first, fall back to Spec.Networks
-const networks = computed(() => {
-  const tns = inspectGet<unknown[]>(['Spec', 'TaskTemplate', 'Networks']) ?? []
-  if (tns.length) {
-    return tns.map((n: unknown) => {
-      const obj = n as Record<string, unknown>
-      return { name: obj['Target'] as string ?? '—', ip: undefined }
-    })
-  }
-  return []
-})
-
-// Config/secret names (no values)
-const configNames = computed((): string[] => {
-  const cs = inspectGet<unknown[]>(['Spec', 'TaskTemplate', 'ContainerSpec', 'Configs']) ?? []
-  // fallow-ignore-next-line complexity
-  return cs.map((c: unknown) => {
-    const obj = c as Record<string, unknown>
-    const file = obj['File'] as Record<string, unknown> | undefined
-    const conf = obj['ConfigName'] as string | undefined
-    return file?.['Name'] as string | undefined ?? conf ?? '?'
-  })
-})
-
-const secretNames = computed((): string[] => {
-  const ss = inspectGet<unknown[]>(['Spec', 'TaskTemplate', 'ContainerSpec', 'Secrets']) ?? []
-  // fallow-ignore-next-line complexity
-  return ss.map((s: unknown) => {
-    const obj = s as Record<string, unknown>
-    const file = obj['File'] as Record<string, unknown> | undefined
-    const sname = obj['SecretName'] as string | undefined
-    return file?.['Name'] as string | undefined ?? sname ?? '?'
-  })
-})
-
-// Uptime / age formatting
-// fallow-ignore-next-line complexity
-function fmtUptime(startedAt: string | null | undefined): string {
-  if (!startedAt) return '—'
-  const ms = Date.now() - new Date(startedAt).getTime()
-  if (ms < 0) return '—'
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
-  return `${Math.floor(h / 24)}d`
-}
-
-// Format ISO date for display
-function fmtDate(d: string | null | undefined): string {
-  if (!d) return '—'
-  return new Date(d).toLocaleString()
-}
+// Runtime facts from the service's inspect document (lib/containerInspect.ts, service branch).
+const envNames = computed(() => serviceEnvNames(serviceInspect.value))
+const constraints = computed(() => serviceConstraints(serviceInspect.value))
+const logDriver = computed(() => serviceLogDriver(serviceInspect.value))
+const mounts = computed(() => serviceMounts(serviceInspect.value))
+const ports = computed(() => servicePorts(serviceInspect.value))
+const networks = computed(() => serviceNetworks(serviceInspect.value))
+const configNames = computed(() => serviceConfigNames(serviceInspect.value))
+const secretNames = computed(() => serviceSecretNames(serviceInspect.value))
 
 // Compute signals array (most-urgent first)
 // fallow-ignore-next-line complexity
@@ -698,7 +590,7 @@ const identityRows = computed(() => {
     // runhold.group, from the projection rather than the label blob: both say the same thing, and
     // reading the one the API lifted keeps the vocabulary in one place.
     workload.value?.group ? { k: t('workloads.detail.fields.group'), v: workload.value.group } : null,
-    { k: t('workloads.detail.fields.created'), v: fmtDate(svc.collectedAt), mono: true },
+    { k: t('workloads.detail.fields.created'), v: formatDateTime(svc.collectedAt), mono: true },
   ].filter(Boolean) as { k: string; v: string | null; mono?: boolean }[]
 })
 
@@ -812,11 +704,6 @@ const refreshRequiresOverride = computed(() => {
 
 type ConfirmAction = 'refresh-digest' | 'restart' | 'remove'
 
-function parseConfirmAction(raw: string): ConfirmAction | null {
-  if (raw === 'refresh-digest' || raw === 'restart' || raw === 'remove') return raw
-  return null
-}
-
 // Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as
 // the action bar buttons, never execute directly (command-search.md). Every confirm action on
 // this page (restart/remove/refresh-digest) dispatches to an admin-only endpoint (server.go's
@@ -842,21 +729,13 @@ function openDeepLinkedConfirm(action: ConfirmAction) {
 // as well for a Swarm workload, whose restart, remove and refresh all still read it. Waiting on the
 // service unconditionally would leave a Compose workload's refresh link doing nothing forever, since
 // no service is coming; not waiting on it at all is worse than it looks — the two queries race, and
-// a link that fires first opens nothing while useConfirmDeepLink strips the param regardless, so the
+// a link that fires first opens nothing while useDeepLinkActions strips the param regardless, so the
 // action is lost with no retry and a reload cannot repeat it.
-watchQueryAction(
-  'confirm',
-  parseConfirmAction,
+watchConfirmAction<ConfirmAction>(
+  ['refresh-digest', 'restart', 'remove'],
   () => !!workload.value && (!isSwarm.value || !!service.value) && isAdmin.value,
   openDeepLinkedConfirm,
 )
-
-type RuntimeParam = 'logs' | 'terminal' | 'inspect'
-
-function parseRuntimeParam(raw: string): RuntimeParam | null {
-  if (raw === 'logs' || raw === 'terminal' || raw === 'inspect') return raw
-  return null
-}
 
 // Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
 //
@@ -866,9 +745,7 @@ function parseRuntimeParam(raw: string): RuntimeParam | null {
 // and `?runtime=` sat in the URL doing nothing. Firing early is the opposite hazard: a link that
 // runs is consumed whether or not a guard below turns it away, so both kinds also wait on the
 // projection, which is where the stale flag those guards read comes from.
-watchQueryAction(
-  'runtime',
-  parseRuntimeParam,
+watchRuntimeAction(
   () => !!workload.value && (isSwarm.value ? !!service.value : !containerInstancesPending.value),
   (tab) => {
     if (tab === 'terminal' && terminalDisabled.value) return
@@ -900,24 +777,21 @@ const activityEvents = computed(() => auditEvents.value.slice(0, 5))
 
 const isProtected = computed(() => service.value?.labels?.['runhold.protect'] === 'true')
 
-// fallow-ignore-next-line complexity
+// The name a restart or remove toast gives the service, read when the toast is shown.
+function serviceToastName() {
+  return { name: service.value?.name ?? serviceId.value }
+}
+
 async function handleRestart() {
   if (inFlight.value) return
-  actionPending.value = true
-  try {
-    await restartService(serviceId.value)
-    toast.success(t('toast.workload.restartStarted', { name: service.value?.name ?? serviceId.value }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.restartError', { name: service.value?.name ?? serviceId.value })))
-  } finally {
-    actionPending.value = false
-  }
+  await mutateWithFeedback({
+    run: () => restartService(serviceId.value),
+    pending: actionPending,
+    success: () => t('toast.workload.restartStarted', serviceToastName()),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [serviceKeys.detail(serviceId.value), serviceKeys.timeline(serviceId.value), auditKeys.all],
+    errorFallback: () => t('toast.workload.restartError', serviceToastName()),
+  })
 }
 
 async function confirmRestart() {
@@ -925,25 +799,20 @@ async function confirmRestart() {
   await handleRestart()
 }
 
-// fallow-ignore-next-line complexity
 async function handleRemove() {
   showRemoveConfirm.value = false
-  actionPending.value = true
-  try {
-    await deleteService(serviceId.value)
-    toast.success(t('toast.workload.removeSuccess', { name: service.value?.name ?? serviceId.value }))
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-    await router.push('/workloads')
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.removeError', { name: service.value?.name ?? serviceId.value })))
-  } finally {
-    actionPending.value = false
-  }
+  await mutateWithFeedback({
+    run: () => deleteService(serviceId.value),
+    pending: actionPending,
+    success: () => t('toast.workload.removeSuccess', serviceToastName()),
+    invalidate: () => [serviceKeys.all],
+    after: () => router.push('/workloads'),
+    errorFallback: () => t('toast.workload.removeError', serviceToastName()),
+  })
 }
 
 const refreshName = computed(() => workload.value?.name ?? service.value?.name ?? workloadId.value)
 
-// fallow-ignore-next-line complexity
 async function handleRefreshDigest(override = false) {
   if (override) {
     showForceRefreshConfirm.value = false
@@ -951,34 +820,23 @@ async function handleRefreshDigest(override = false) {
     showRefreshConfirm.value = false
   }
   if (inFlight.value) return
-  actionPending.value = true
-  try {
+  await mutateWithFeedback({
     // Two operations behind one label: a Swarm refresh re-resolves the tag into the service spec
     // Docker then rolls out, a Compose one runs the pinned plugin on the node that owns the project.
     // A Compose workload's id resolves on no service endpoint, so the branch is not cosmetic.
-    if (gate.value?.kind === 'compose') {
-      await refreshWorkloadDigest(workloadId.value)
-    } else {
-      await refreshDigest(serviceId.value, override)
-    }
-
-    toast.success(t('toast.workload.digestRefresh.success', { name: refreshName.value }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-
-    if (serviceId.value) {
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
-    }
-
-    void queryClient.invalidateQueries({ queryKey: workloadKeys.detail(workloadId.value) })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: refreshName.value })))
-  } finally {
-    actionPending.value = false
-  }
+    run: () => (gate.value?.kind === 'compose'
+      ? refreshWorkloadDigest(workloadId.value)
+      : refreshDigest(serviceId.value, override)),
+    pending: actionPending,
+    success: () => t('toast.workload.digestRefresh.success', { name: refreshName.value }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [
+      ...(serviceId.value ? [serviceKeys.detail(serviceId.value), serviceKeys.timeline(serviceId.value)] : []),
+      workloadKeys.detail(workloadId.value),
+      auditKeys.all,
+    ],
+    errorFallback: () => t('toast.workload.digestRefresh.failed', { name: refreshName.value }),
+  })
 }
 
 // The Compose confirmation is a separate surface from the Swarm one: what it shows is the exact
@@ -1004,13 +862,13 @@ function openRefreshConfirm() {
 // is opened against that container id rather than the workload. The rows emit only 'logs' and
 // 'terminal'; 'inspect' arrives from the action bar of a sole-instance workload, which has the same
 // container to show.
-const instanceRuntime = ref<{ containerId: string; name: string; tab: RuntimeParam } | null>(null)
+const instanceRuntime = ref<{ containerId: string; name: string; tab: RuntimeTab } | null>(null)
 
-function openInstanceRuntime(payload: { containerId: string; name: string; tab: RuntimeParam }) {
+function openInstanceRuntime(payload: { containerId: string; name: string; tab: RuntimeTab }) {
   instanceRuntime.value = payload
 }
 
-function openRuntime(tab: RuntimeParam) {
+function openRuntime(tab: RuntimeTab) {
   // A container-backed workload with exactly one instance has a runtime target after all, and it is
   // that container — the service drawer would have nothing to open. Null for a Swarm workload by
   // construction, so the service path below is untouched.
@@ -1022,8 +880,7 @@ function openRuntime(tab: RuntimeParam) {
     return
   }
 
-  runtimeTab.value = tab
-  showRuntime.value = true
+  openServiceRuntime(tab)
 }
 
 // The letter shortcuts for this workload (docs/features/ui/keyboard-shortcuts.md). Bound rather
@@ -1053,8 +910,7 @@ useShortcutContext().bindActions(() => ({
 async function handleCopyId() {
   // The workload id, not the service id: for the two derived kinds the service id is empty, and
   // this id is what every link and future endpoint takes.
-  await navigator.clipboard.writeText(workloadId.value)
-  toast.success(t('toast.workload.idCopied'))
+  await copyId(workloadId.value, t('toast.workload.idCopied'))
 }
 
 </script>
@@ -1638,7 +1494,7 @@ async function handleCopyId() {
                       class="num"
                       data-label="Uptime"
                     >
-                      {{ fmtUptime(task.startedAt) }}
+                      {{ formatUptime(task.startedAt, { seconds: true }) }}
                     </td>
                     <td
                       class="mono dig"

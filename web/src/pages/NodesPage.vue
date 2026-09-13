@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX } from '@lucide/vue'
@@ -34,15 +34,19 @@ import { facetOptions } from '@/lib/facets'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useNodeDiskPressure } from '@/composables/useProblems'
 import { useShortcutContext } from '@/composables/useShortcutContext'
+import { useResourceFilters } from '@/composables/useResourceFilters'
 
 const { t } = useI18n()
 
 type AgentFilter = 'all' | 'online' | 'offline'
 
-const searchQuery = ref('')
-const agentFilter = ref<AgentFilter>('all')
 // '' is "no role filter" — the same empty-string convention every facet uses.
-const roleFilter = ref('')
+const {
+  searchQuery,
+  facets: { agent: agentFilter, role: roleFilter },
+  hasFilters: isFiltered,
+  clearFilters,
+} = useResourceFilters({ facets: { agent: 'all' as AgentFilter, role: '' } })
 
 // One projection answers for the whole grid: the cards render the verdict, the page fetches it.
 const { severityFor: diskPressureFor } = useNodeDiskPressure()
@@ -120,15 +124,6 @@ const roleOptions = computed(() =>
   ),
 )
 
-const isFiltered = computed(
-  () => searchQuery.value !== '' || agentFilter.value !== 'all' || roleFilter.value !== '',
-)
-
-function clearFilters() {
-  searchQuery.value = ''
-  agentFilter.value = 'all'
-  roleFilter.value = ''
-}
 </script>
 
 <template>

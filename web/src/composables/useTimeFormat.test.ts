@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative } from './useTimeFormat'
+import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime } from './useTimeFormat'
 
 describe('useTimeFormat utility and composables', () => {
   beforeEach(() => {
@@ -119,5 +119,66 @@ describe('useTimeFormat utility and composables', () => {
       baseTime.value = null
       expect(formatted.value).toBeNull()
     })
+  })
+})
+
+// Characterization of the local formatters these contracts replaced. Each column is the exact
+// output one former copy produced at 2026-06-07T12:00:00Z, captured by running that copy verbatim
+// before it was deleted, so the option each call site now passes is pinned to what it used to show:
+//   seconds uptime   — WorkloadDetailPage and ContainerDetailPage fmtUptime
+//   minutes uptime   — InstancesSection fmtUptime
+//   card uptime      — ContainerCard formatUptime
+//   seconds relative — NodeDetailPage formatRelative
+describe('time format contracts reproduce the former local copies', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-07T12:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const cases: Array<[string, string | null | undefined, string, string, string, string]> = [
+    // label, input, seconds uptime, minutes uptime, card uptime, seconds relative
+    ['null', null, '—', '—', '—', '—'],
+    ['undefined', undefined, '—', '—', '—', '—'],
+    ['empty', '', '—', '—', '—', '—'],
+    ['now', '2026-06-07T12:00:00Z', '0s', '0m', '0m', '0s ago'],
+    ['45 seconds', '2026-06-07T11:59:15Z', '45s', '0m', '0m', '45s ago'],
+    ['90 seconds', '2026-06-07T11:58:30Z', '1m', '1m', '1m', '1m ago'],
+    ['59m59s', '2026-06-07T11:00:01Z', '59m', '59m', '59m', '59m ago'],
+    ['3 hours', '2026-06-07T09:00:00Z', '3h', '3h', '3h', '3h ago'],
+    ['23h59m', '2026-06-06T12:01:00Z', '23h', '23h', '23h', '23h ago'],
+    ['2 days', '2026-06-05T12:00:00Z', '2d', '2d', '2d', '2d ago'],
+    ['30 seconds ahead', '2026-06-07T12:00:30Z', '—', '—', '-1m', '-30s ago'],
+    ['2 hours ahead', '2026-06-07T14:00:00Z', '—', '—', '-120m', '-7200s ago'],
+    ['unparseable', 'not-a-date', 'NaNd', 'NaNd', 'NaNm', 'NaNd ago'],
+  ]
+
+  it.each(cases)('%s', (_label, input, secondsUptime, minutesUptime, cardUptime, secondsRelative) => {
+    expect(formatUptime(input, { seconds: true })).toBe(secondsUptime)
+    expect(formatUptime(input)).toBe(minutesUptime)
+    expect(formatUptime(input, { future: 'minutes' })).toBe(cardUptime)
+    expect(formatRelative(input, Date.now(), { seconds: true })).toBe(secondsRelative)
+  })
+
+  // WorkloadDetailPage, ContainerDetailPage and RefreshHistoryTable fmtDate printed the locale date
+  // and time; ResourcesPage fmtDate the locale date alone. Both rendered a missing value as a dash.
+  it('formats absolute times the way the former fmtDate copies did', () => {
+    const iso = '2026-06-07T11:58:30Z'
+    expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString())
+    expect(formatDateTime(iso, { dateOnly: true })).toBe(new Date(iso).toLocaleDateString())
+    expect(formatDateTime(null)).toBe('—')
+    expect(formatDateTime(undefined, { dateOnly: true })).toBe('—')
+    expect(formatDateTime('')).toBe('—')
+  })
+
+  // The default relative age, unchanged: under a minute, and ahead of the base time, is "just now".
+  it('keeps "just now" for the default relative age', () => {
+    expect(formatRelative('2026-06-07T11:59:15Z')).toBe('just now')
+    expect(formatRelative('2026-06-07T12:00:30Z')).toBe('just now')
+    expect(formatRelative('not-a-date')).toBe('NaNd ago')
+    expect(formatRelative(null)).toBe('—')
   })
 })

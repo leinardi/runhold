@@ -61,6 +61,7 @@ import NetworksTable from './NetworksTable.vue'
 import PortsTable from './PortsTable.vue'
 import NodeChip from '../NodeChip.vue'
 import UpdateBadge from '../UpdateBadge.vue'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   workload: Workload
@@ -206,10 +207,6 @@ const imageRows = computed(() => {
 
 function openInstance(containerId: string) {
   void router.push({ name: 'container-detail', params: { containerId } })
-}
-
-function fmtEventTime(value: string): string {
-  return new Date(value).toLocaleString()
 }
 </script>
 
@@ -406,7 +403,7 @@ function fmtEventTime(value: string): string {
             :key="event.operationId"
             class="am-row"
           >
-            <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
+            <span class="am-t">{{ formatDateTime(event.startedAt) }}</span>
             <span class="am-action">{{ event.action }}</span>
             <span
               v-if="event.actor"

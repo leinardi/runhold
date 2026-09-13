@@ -18,11 +18,12 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock, X } from '@lucide/vue'
 import { formatTime, normalizeTime, parseTime, type TimeValue } from '@/lib/pickers'
+import { useParsedInput } from '@/composables/useParsedInput'
+import { usePickerPopover } from '@/composables/usePickerPopover'
 
 const props = withDefaults(defineProps<{
   modelValue?: TimeValue | Date | string | null
@@ -63,8 +64,6 @@ const inputId = useId()
 const popoverId = useId()
 
 const open = ref(false)
-const text = ref('')
-const parseError = ref(false)
 const root = ref<HTMLElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 
@@ -84,29 +83,27 @@ const selectedHour = computed(() => {
 })
 const selectedPeriod = computed(() => (selected.value?.h ?? 0) >= 12 ? 'PM' : 'AM')
 
-watch(selected, (value) => {
-  text.value = formatTime(value, props.format, props.showSeconds)
-}, { immediate: true })
+const { text, parseError, show, parseTyped } = useParsedInput({
+  source: () => selected.value,
+  format: (value) => formatTime(value, props.format, props.showSeconds),
+  parse: parseTime,
+  onEmpty: () => commit(null),
+  onParsed: (parsed) => commit({ h: parsed.h, m: parsed.m, s: props.showSeconds ? parsed.s ?? 0 : 0 }),
+})
+
+const { returnFocus } = usePickerPopover({
+  open,
+  inside: () => [root.value],
+  dismiss: () => {
+    open.value = false
+  },
+  focusTarget: () => input.value,
+})
 
 function commit(value: TimeValue | null) {
-  parseError.value = false
-  text.value = formatTime(value, props.format, props.showSeconds)
+  show(value)
   emit('update:modelValue', value)
   emit('change', value, formatTime(value, '24h', true))
-}
-
-// fallow-ignore-next-line complexity
-function parseTyped() {
-  if (!text.value.trim()) {
-    commit(null)
-    return
-  }
-  const parsed = parseTime(text.value)
-  if (!parsed) {
-    parseError.value = true
-    return
-  }
-  commit({ h: parsed.h, m: parsed.m, s: props.showSeconds ? parsed.s ?? 0 : 0 })
 }
 
 function setPart(part: keyof TimeValue, value: number) {
@@ -133,17 +130,8 @@ function clear(event: MouseEvent) {
   event.preventDefault()
   event.stopPropagation()
   commit(null)
-  input.value?.focus()
+  returnFocus()
 }
-
-function closeOnOutside(event: MouseEvent) {
-  if (!open.value) return
-  if (root.value?.contains(event.target as Node)) return
-  open.value = false
-}
-
-const _mousedownTarget = computed(() => open.value ? document : null)
-useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
 </script>
 
 <template>

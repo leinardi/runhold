@@ -54,6 +54,7 @@ import Section from './Section.vue'
 import NodeChip from '../NodeChip.vue'
 import StatusBadge from '../StatusBadge.vue'
 import ConfirmDangerDialog from '../ConfirmDangerDialog.vue'
+import { formatUptime } from '@/composables/useTimeFormat'
 
 type InstanceAction = 'restart' | 'stop' | 'remove'
 
@@ -412,21 +413,6 @@ function aggregateLabel(aggregate: RunAggregate): string {
   }
 }
 
-function fmtUptime(startedAt: string | null | undefined): string {
-  if (!startedAt) return '—'
-
-  const ms = Date.now() - new Date(startedAt).getTime()
-  if (ms < 0) return '—'
-
-  const mins = Math.floor(ms / 60000)
-  if (mins < 60) return `${mins}m`
-
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h`
-
-  return `${Math.floor(hours / 24)}d`
-}
-
 function instanceHealth(instance: Container): string {
   if (instance.healthStatus) return instance.healthStatus
   if (instance.restartCount > 0) {
@@ -521,7 +507,7 @@ const busy = computed(() => run.running.value)
               class="num"
               :data-label="t('workloads.detail.tableHeaders.uptime')"
             >
-              {{ fmtUptime(instance.startedAt) }}
+              {{ formatUptime(instance.startedAt) }}
             </td>
             <td
               class="mono dig"

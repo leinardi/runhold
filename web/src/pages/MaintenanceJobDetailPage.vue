@@ -39,7 +39,6 @@ import {
   History,
 } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, getMaintenanceRun, type Job } from '@/api/maintenance'
-import { useToast } from '@/composables/useToast'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
@@ -67,17 +66,18 @@ import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigg
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
+import { useCopyId } from '@/composables/useCopyId'
 
 const HISTORY_PAGE_SIZE = 3
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const toast = useToast()
+const copyId = useCopyId()
 const { isAdmin } = useSession()
 const { runJobNow } = useJobRun()
-const { watchQueryAction } = useConfirmDeepLink()
+const { watchQueryAction } = useDeepLinkActions()
 
 const jobName = computed(() => route.params['jobName'] as string)
 
@@ -301,8 +301,7 @@ function runNowFromSheet() {
 
 async function handleCopyId() {
   if (!job.value) return
-  await navigator.clipboard.writeText(job.value.name)
-  toast.success(t('maintenance.detail.toast.idCopied'))
+  await copyId(job.value.name, t('maintenance.detail.toast.idCopied'))
 }
 
 function goBack() {

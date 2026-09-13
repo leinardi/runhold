@@ -19,7 +19,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Calendar, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import {
@@ -35,6 +34,8 @@ import {
   startOfDay,
   toDate,
 } from '@/lib/pickers'
+import { useParsedInput } from '@/composables/useParsedInput'
+import { usePickerPopover } from '@/composables/usePickerPopover'
 
 const props = withDefaults(defineProps<{
   modelValue?: Date | string | number | null
@@ -78,8 +79,6 @@ const inputId = useId()
 const popoverId = useId()
 
 const open = ref(props.presentation === 'inline')
-const text = ref('')
-const parseError = ref(false)
 const root = ref<HTMLElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
@@ -94,8 +93,23 @@ const weekDays = computed(() => daysForWeek(props.firstDayOfWeek))
 const effectiveState = computed(() => parseError.value ? 'error' : props.state)
 const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.date.placeholder'))
 
+const { text, parseError, show, parseTyped } = useParsedInput({
+  source: () => selected.value,
+  format: (value) => formatDate(value),
+  parse: parseDate,
+  onEmpty: () => commit(null),
+  onParsed: (parsed) => choose(parsed),
+})
+
+// A press outside closes the popover; the inline calendar has none to close.
+const { returnFocus } = usePickerPopover({
+  open,
+  inside: () => [root.value],
+  dismiss: () => setOpen(false),
+  focusTarget: () => input.value,
+})
+
 watch(selected, (value) => {
-  text.value = formatDate(value)
   if (value) {
     viewMonth.value = new Date(value.getFullYear(), value.getMonth(), 1)
     focusDate.value = startOfDay(value)
@@ -118,8 +132,7 @@ function setOpen(value: boolean) {
 
 function commit(value: Date | null) {
   const clamped = value ? clampDate(value, minDate.value, maxDate.value) : null
-  parseError.value = false
-  text.value = formatDate(clamped)
+  show(clamped)
   emit('update:modelValue', clamped)
   emit('change', clamped, formatDate(clamped, 'YYYY-MM-DD'))
 }
@@ -128,27 +141,14 @@ function choose(value: Date) {
   if (disabledDate(value)) return
   commit(startOfDay(value))
   setOpen(false)
-  void nextTick(() => input.value?.focus())
+  returnFocus(true)
 }
 
 function clear(event: MouseEvent) {
   event.preventDefault()
   event.stopPropagation()
   commit(null)
-  input.value?.focus()
-}
-
-function parseTyped() {
-  if (!text.value.trim()) {
-    commit(null)
-    return
-  }
-  const parsed = parseDate(text.value)
-  if (!parsed) {
-    parseError.value = true
-    return
-  }
-  choose(parsed)
+  returnFocus()
 }
 
 function moveFocus(next: Date) {
@@ -204,15 +204,6 @@ function inRange(value: Date): boolean {
   const time = startOfDay(value).getTime()
   return time >= startOfDay(props.rangeFrom).getTime() && time <= startOfDay(props.rangeTo).getTime()
 }
-
-function closeOnOutside(event: MouseEvent) {
-  if (!open.value || props.presentation === 'inline') return
-  if (root.value?.contains(event.target as Node)) return
-  setOpen(false)
-}
-
-const _mousedownTarget = computed(() => open.value ? document : null)
-useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
 </script>
 
 <template>

@@ -21,7 +21,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import { Button } from '@/components/ui/button'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 import type { Container } from '@/api/containers'
@@ -29,8 +29,9 @@ import { containerKeys } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
-import { errorMessage } from '@/api/client'
-import { useToast } from '@/composables/useToast'
+import { useActionGate } from '@/composables/useActionGate'
+import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
 import { useSession } from '@/composables/useSession'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
@@ -39,6 +40,7 @@ import NodeChip from './NodeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
+import { formatUptime } from '@/composables/useTimeFormat'
 
 export interface CardWorkload {
   id: string
@@ -48,8 +50,6 @@ export interface CardWorkload {
   decision?: string
   reason?: string
 }
-
-type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -65,8 +65,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const router = useRouter()
-const queryClient = useQueryClient()
-const toast = useToast()
+const mutateWithFeedback = useMutateWithFeedback()
 const { isAdmin } = useSession()
 
 const { data: agentsData } = useQuery({
@@ -81,8 +80,7 @@ const agentHostname = computed(() => {
 })
 
 const showRestartConfirm = ref(false)
-const showRuntime = ref(false)
-const runtimeTab = ref<RuntimeTab>('inspect')
+const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
 const actionPending = ref(false)
 
 type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
@@ -98,17 +96,6 @@ const containerStatus = computed((): ContainerStatus => {
   return 'pending'
 })
 
-function formatUptime(startedAt: string | null | undefined): string {
-  if (!startedAt) return '—'
-  const diff = Date.now() - new Date(startedAt).getTime()
-  const mins = Math.floor(diff / 60_000)
-  const hours = Math.floor(diff / 3_600_000)
-  const days = Math.floor(diff / 86_400_000)
-  if (days > 0) return `${days}d`
-  if (hours > 0) return `${hours}h`
-  return `${mins}m`
-}
-
 // Shorten Swarm-task names: "service.slot.taskid25charhash" → "service.slot.taskid6"
 const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
 
@@ -119,7 +106,7 @@ function shortContainerName(name: string): string {
 }
 
 const displayName = computed(() => shortContainerName(props.container.name))
-const uptime = computed(() => formatUptime(props.container.startedAt))
+const uptime = computed(() => formatUptime(props.container.startedAt, { future: 'minutes' }))
 
 function navigateToWorkload() {
   // Swarm only, for now. `id` is a display label ("media/web") and pushing it produced a URL that
@@ -142,25 +129,14 @@ function onCardKeydown(e: KeyboardEvent) {
 
 async function handleRestart() {
   showRestartConfirm.value = false
-  actionPending.value = true
-  try {
-    await restartContainer(props.container.containerId)
-    toast.success(t('toast.container.restartStarted', { name: props.container.name }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(props.container.containerId) })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.container.restartError', { name: props.container.name })))
-  } finally {
-    actionPending.value = false
-  }
-}
-
-function openRuntime(tab: RuntimeTab) {
-  runtimeTab.value = tab
-  showRuntime.value = true
+  await mutateWithFeedback({
+    run: () => restartContainer(props.container.containerId),
+    pending: actionPending,
+    success: () => t('toast.container.restartStarted', { name: props.container.name }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [containerKeys.detail(props.container.containerId), auditKeys.all],
+    errorFallback: () => t('toast.container.restartError', { name: props.container.name }),
+  })
 }
 
 const actionsDisabled = computed(() => props.stale === true || actionPending.value)
@@ -192,31 +168,32 @@ function actionTarget(): ContainerActionTarget {
 
 // Restart dispatches to an admin-only endpoint (server.go's adminRouter group) — gating sourced
 // from the shared action def so the card and the command palette never drift.
-const restartActionDef = containerActions.find((def) => def.id === 'restart')!
-const restartIcon = restartActionDef.icon
-const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
-const restartDisabled = computed(() => !!restartReasonCode.value)
-const restartDisabledReason = computed(() => {
-  if (restartReasonCode.value === 'controllerUnreachable') {
+const actionGate = useActionGate(containerActions, actionTarget, actionCtx)
+const {
+  def: { icon: restartIcon },
+  blocked: restartDisabled,
+  reason: restartDisabledReason,
+} = actionGate('restart', (code) => {
+  if (code === 'controllerUnreachable') {
     return t('containers.card.actionReason.controllerUnreachable')
   }
-  if (restartReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
-  if (restartReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnlyAction')
+  if (code === 'agentOffline') return actionDisabledTooltip.value
+  if (code === 'adminOnly') return t('containers.card.actionReason.adminOnlyAction')
   return undefined
 })
 
-const terminalActionDef = containerActions.find((def) => def.id === 'terminal')!
-const terminalIcon = terminalActionDef.icon
-const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
-const terminalDisabled = computed(() => !!terminalReasonCode.value)
-const terminalDisabledReason = computed(() => {
+const {
+  def: { icon: terminalIcon },
+  blocked: terminalDisabled,
+  reason: terminalDisabledReason,
+} = actionGate('terminal', (code) => {
   // Stated before the fall-through: the tooltip's default is "container is not running", which
   // would be a factual claim about the container while the truth is that nothing can be asked.
-  if (terminalReasonCode.value === 'controllerUnreachable') {
+  if (code === 'controllerUnreachable') {
     return t('containers.card.actionReason.controllerUnreachable')
   }
-  if (terminalReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
-  if (terminalReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnly')
+  if (code === 'agentOffline') return actionDisabledTooltip.value
+  if (code === 'adminOnly') return t('containers.card.actionReason.adminOnly')
   return t('containers.card.actionReason.notRunning')
 })
 </script>

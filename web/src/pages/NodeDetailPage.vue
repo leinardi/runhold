@@ -21,7 +21,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/api/errors'
 import {
@@ -57,9 +57,11 @@ import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vu
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
-import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
+import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
 import { useSession } from '@/composables/useSession'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
+import { formatRelative } from '@/composables/useTimeFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,9 +69,9 @@ const { t } = useI18n()
 
 const auditResultLabel = useAuditResultLabel()
 const toast = useToast()
-const { watchQueryAction } = useConfirmDeepLink()
+const { watchQueryAction } = useDeepLinkActions()
+const mutateWithFeedback = useMutateWithFeedback()
 const { isAdmin } = useSession()
-const queryClient = useQueryClient()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
 const showPrune = ref(true)
@@ -183,19 +185,6 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   return 'offline'
 }
 
-// fallow-ignore-next-line complexity
-function formatRelative(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  const ms = Date.now() - new Date(dateStr).getTime()
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s ago`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  return `${Math.floor(h / 24)}d ago`
-}
-
 const localServiceIds = computed(() => {
   const tasks = tasksData.value?.items ?? []
   return new Set(tasks.filter((t) => t.nodeId === nodeId.value).map((t) => t.serviceId))
@@ -257,29 +246,20 @@ const pruneWhatWillHappen = computed(() => {
 
 async function confirmRunPrune(override: boolean) {
   showRunPruneConfirm.value = false
-  pruneRunning.value = true
-
-  try {
-    await pruneNode(nodeId.value, override)
-    toast.success(t('toast.node.pruneStarted', { name: node.value?.hostname ?? nodeId.value }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
+  await mutateWithFeedback({
+    run: () => pruneNode(nodeId.value, override),
+    pending: pruneRunning,
+    success: () => t('toast.node.pruneStarted', { name: node.value?.hostname ?? nodeId.value }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
     // The run lands in the same history as a scheduled prune, and the space it frees changes this
     // node's own telemetry — both are read from caches this page and the dashboard share.
     //
     // The run *list* is refreshed, not maintenanceKeys.all: the node's prune preview hangs off the
     // same prefix, and invalidating it here would re-dispatch a preview to the agent while the real
     // prune is still running, rendering a mid-prune snapshot as the plan.
-    void queryClient.invalidateQueries({ queryKey: maintenanceKeys.runs() })
-    void queryClient.invalidateQueries({ queryKey: maintenanceKeys.jobs() })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-    void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('nodes.detail.prune.failed')))
-  } finally {
-    pruneRunning.value = false
-  }
+    invalidate: () => [maintenanceKeys.runs(), maintenanceKeys.jobs(), auditKeys.all, nodeKeys.all],
+    errorFallback: () => t('nodes.detail.prune.failed'),
+  })
 }
 
 async function handleInspect() {
@@ -349,7 +329,7 @@ async function handleInspect() {
             <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
             <span>Docker <span class="mono">{{ node.engineVersion }}</span></span>
             <span class="faint">·</span>
-            <span>{{ t('nodes.detail.heartbeat') }} <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span></span>
+            <span>{{ t('nodes.detail.heartbeat') }} <span class="mono">{{ formatRelative(node.lastSeenAt, Date.now(), { seconds: true }) }}</span></span>
           </div>
         </div>
       </div>
@@ -366,7 +346,7 @@ async function handleInspect() {
           />
         </span>
         <div class="body">
-          {{ t('nodes.detail.offlineBanner', { relative: formatRelative(node.lastSeenAt) }) }}
+          {{ t('nodes.detail.offlineBanner', { relative: formatRelative(node.lastSeenAt, Date.now(), { seconds: true }) }) }}
         </div>
       </div>
 
@@ -436,7 +416,7 @@ async function handleInspect() {
             />
           </div>
           <div class="sub">
-            {{ t('nodes.detail.sumcard.lastSeen', { relative: formatRelative(node.lastSeenAt) }) }}
+            {{ t('nodes.detail.sumcard.lastSeen', { relative: formatRelative(node.lastSeenAt, Date.now(), { seconds: true }) }) }}
           </div>
         </div>
         <div class="sumcard">
@@ -677,7 +657,7 @@ async function handleInspect() {
               v-if="isOffline"
               class="subtle card-note card-note--compact"
             >
-              {{ t('nodes.detail.noEventsOffline', { relative: formatRelative(node.lastSeenAt) }) }}
+              {{ t('nodes.detail.noEventsOffline', { relative: formatRelative(node.lastSeenAt, Date.now(), { seconds: true }) }) }}
             </div>
             <div
               v-else-if="auditEvents.length"

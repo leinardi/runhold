@@ -32,8 +32,9 @@ import FilterBar from '@/components/FilterBar.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
-import { useNodeNames } from '@/composables/useNodeHostname'
+import { useNodeNames } from '@/composables/useNodeNames'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
+import { useResourceFilters } from '@/composables/useResourceFilters'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
@@ -58,18 +59,29 @@ function routeParam(key: string): string {
   return typeof raw === 'string' ? raw : ''
 }
 
-const searchQuery = ref(routeParam('q'))
 const limit = ref(PAGE_SIZE)
 
 // Every facet narrows server-side. The log is unbounded and paginated, so a filter applied to the
 // loaded page would describe the page rather than the log — an operator looking for last week's
-// failure would be told there is none.
-const targetTypeFilter = ref('')
-const nodeFilter = ref('')
-const actionFilter = ref('')
-const resultFilter = ref('')
-const triggerFilter = ref('')
-const rangeFilter = ref('')
+// failure would be told there is none. The search box is seeded from ?q= once, on arrival.
+const {
+  searchQuery,
+  facets: {
+    targetType: targetTypeFilter,
+    node: nodeFilter,
+    action: actionFilter,
+    result: resultFilter,
+    trigger: triggerFilter,
+    range: rangeFilter,
+  },
+  hasFilters: isFiltered,
+  clearFilters,
+} = useResourceFilters({
+  facets: { targetType: '', node: '', action: '', result: '', trigger: '', range: '' },
+  searchRouteKey: 'q',
+  extraActive: () => runIdFilter.value !== '',
+  onClear: clearRunIdFilter,
+})
 
 // The cutoff is captured when the range is chosen, not recomputed on every render: a `since` that
 // slides with the clock would change the query key continuously and refetch the list forever.
@@ -199,20 +211,6 @@ const activeSheetFilters = computed(
   () => facetFilters.value.filter((value) => value !== '').length + (runIdFilter.value ? 1 : 0),
 )
 
-const isFiltered = computed(
-  () => searchQuery.value !== '' || activeSheetFilters.value > 0,
-)
-
-function clearFilters() {
-  searchQuery.value = ''
-  targetTypeFilter.value = ''
-  nodeFilter.value = ''
-  actionFilter.value = ''
-  resultFilter.value = ''
-  triggerFilter.value = ''
-  rangeFilter.value = ''
-  clearRunIdFilter()
-}
 </script>
 
 <template>

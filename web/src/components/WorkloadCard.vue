@@ -21,7 +21,6 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQueryClient } from '@tanstack/vue-query'
 import { Box, Boxes, Copy, MoreHorizontal, RefreshCw } from '@lucide/vue'
 import { workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
 import {
@@ -39,9 +38,11 @@ import { taskKeys } from '@/api/tasks'
 import { auditKeys } from '@/api/audit'
 import { workloadKeys } from '@/api/workloads'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
-import { errorMessage } from '@/api/client'
 import { refreshGate } from '@/lib/refreshGate'
-import { useToast } from '@/composables/useToast'
+import { useActionGate } from '@/composables/useActionGate'
+import { useCopyId } from '@/composables/useCopyId'
+import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { useRuntimeDrawerTarget, type RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
 import { useSession } from '@/composables/useSession'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
@@ -53,8 +54,6 @@ import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
-
-type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -68,14 +67,13 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const router = useRouter()
-const queryClient = useQueryClient()
-const toast = useToast()
+const mutateWithFeedback = useMutateWithFeedback()
+const copyId = useCopyId()
 const { isAdmin } = useSession()
 
 const showConfirm = ref(false)
 const showComposeRefresh = ref(false)
-const showRuntime = ref(false)
-const runtimeTab = ref<RuntimeTab>('inspect')
+const { showRuntime, runtimeTab, openRuntime: openRuntimeTab } = useRuntimeDrawerTarget()
 
 // The server decides the type; the card no longer infers it from a service's mode and stack, which
 // could only ever describe Swarm services and guessed at the other two.
@@ -199,46 +197,33 @@ function handleKeyDown(e: KeyboardEvent) {
 async function handleRestart(e: Event) {
   e.stopPropagation()
   if (inFlight.value) return
-  try {
-    await restartService(serviceId.value)
-    toast.success(t('toast.workload.restartStarted', { name: props.workload.name }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.restartError', { name: props.workload.name })))
-  }
+  await mutateWithFeedback({
+    run: () => restartService(serviceId.value),
+    success: () => t('toast.workload.restartStarted', { name: props.workload.name }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [serviceKeys.detail(serviceId.value), auditKeys.all],
+    errorFallback: () => t('toast.workload.restartError', { name: props.workload.name }),
+  })
 }
 
 async function handleRemove() {
-  try {
-    await deleteService(serviceId.value)
-    toast.success(t('toast.workload.removeSuccess', { name: props.workload.name }), { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-    void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-    void queryClient.invalidateQueries({ queryKey: taskKeys.all })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.removeError', { name: props.workload.name })))
-  }
+  await mutateWithFeedback({
+    run: () => deleteService(serviceId.value),
+    success: () => t('toast.workload.removeSuccess', { name: props.workload.name }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [serviceKeys.all, containerKeys.all, taskKeys.all, auditKeys.all],
+    errorFallback: () => t('toast.workload.removeError', { name: props.workload.name }),
+  })
 }
 
 function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
-  runtimeTab.value = tab
-  showRuntime.value = true
+  openRuntimeTab(tab)
 }
 
 async function handleCopyId(e: Event) {
   e.stopPropagation()
-  try {
-    await navigator.clipboard.writeText(props.workload.id)
-    toast.success(t('toast.workload.idCopied'))
-  } catch {
-    toast.error(t('toast.workload.idCopyError'))
-  }
+  await copyId(props.workload.id, t('toast.workload.idCopied'), t('toast.workload.idCopyError'))
 }
 
 // force is the policy override, which is deliberately not gated on the refresh gate: the two policy
@@ -249,30 +234,22 @@ async function doRefreshDigest(force: boolean) {
 
   if (!force && refreshDigestBlocked.value) return
 
-  try {
+  await mutateWithFeedback({
     // Two operations behind one label. A Swarm refresh re-resolves the tag into the service spec
     // Docker then rolls out; a Compose one runs the pinned plugin on the node that owns the project,
     // and its id resolves on no service endpoint at all.
-    if (gate.value.kind === 'compose') {
-      await refreshWorkloadDigest(props.workload.id)
-    } else {
-      await refreshDigest(serviceId.value, force)
-    }
-
-    toast.success(t('toast.workload.digestRefresh.success', { name: props.workload.name }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-
-    if (serviceId.value) {
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
-    }
-
-    void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.workload.name })))
-  }
+    run: () => (gate.value.kind === 'compose'
+      ? refreshWorkloadDigest(props.workload.id)
+      : refreshDigest(serviceId.value, force)),
+    success: () => t('toast.workload.digestRefresh.success', { name: props.workload.name }),
+    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
+    invalidate: () => [
+      ...(serviceId.value ? [serviceKeys.detail(serviceId.value)] : []),
+      workloadKeys.all,
+      auditKeys.all,
+    ],
+    errorFallback: () => t('toast.workload.digestRefresh.failed', { name: props.workload.name }),
+  })
 }
 
 // A Compose refresh is confirmed first: it starts a child process on an operator's node against
@@ -317,33 +294,28 @@ function actionTarget(): WorkloadActionTarget {
 
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
 // sourced from the shared action def so the card and the command palette never drift.
-const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
-const restartIcon = restartActionDef.icon
-const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
-const restartDisabled = computed(
-  () => !isSwarm.value || !!restartReasonCode.value || inFlight.value,
-)
-const restartHint = computed(() => {
+const actionGate = useActionGate(workloadActions, actionTarget, actionCtx)
+const { def: { icon: restartIcon }, blocked: restartGateBlocked, reason: restartHint } = actionGate('restart', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
-  if (restartReasonCode.value === 'agentOffline') return staleTooltip
-  if (restartReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'agentOffline') return staleTooltip
+  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
   if (inFlight.value) return t('workloads.card.hint.inFlight')
   return undefined
 })
-
-const removeActionDef = workloadActions.find((def) => def.id === 'remove')!
-const removeIcon = removeActionDef.icon
-const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
-const removeBlocked = computed(
-  () => !isSwarm.value || !!removeReasonCode.value || isProtected.value,
+const restartDisabled = computed(
+  () => !isSwarm.value || restartGateBlocked.value || inFlight.value,
 )
-const removeHint = computed(() => {
+
+const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHint } = actionGate('remove', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
-  if (removeReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
-  if (removeReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
   if (isProtected.value) return t('workloads.card.hint.protected')
   return null
 })
+const removeBlocked = computed(
+  () => !isSwarm.value || removeGateBlocked.value || isProtected.value,
+)
 
 // Logs, Inspect and Terminal open RuntimeDrawer with target-type="service" and this card's
 // serviceId, which is empty for the two derived kinds. An empty service id is not a narrower
@@ -359,16 +331,13 @@ const inspectDisabled = computed(() => !isSwarm.value)
 
 // Terminal gating sourced from the shared action def (actions/actionDefs.ts) so the card and
 // the command palette never drift on when terminal access is blocked.
-const terminalActionDef = workloadActions.find((def) => def.id === 'terminal')!
-const terminalIcon = terminalActionDef.icon
-const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
-const terminalDisabled = computed(() => !isSwarm.value || !!terminalReasonCode.value)
-const terminalHint = computed(() => {
+const { def: { icon: terminalIcon }, blocked: terminalGateBlocked, reason: terminalHint } = actionGate('terminal', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
-  if (terminalReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
-  if (terminalReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
   return null
 })
+const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.value)
 </script>
 
 <template>
