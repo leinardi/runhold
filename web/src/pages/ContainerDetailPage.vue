@@ -36,15 +36,10 @@ import {
   IdCard,
   GitBranch,
   Server,
-  Clock,
-  Layers,
-  Network,
   HardDrive,
   Terminal,
   Gauge,
   Info,
-  Tags,
-  History,
 } from '@lucide/vue'
 import { containerKeys, getContainer, getContainerStats, inspectContainer, listContainers } from '@/api/containers'
 import { taskKeys, listTasks } from '@/api/tasks'
@@ -54,25 +49,24 @@ import { nodeKeys, listNodes } from '@/api/nodes'
 import { serviceKeys, getService } from '@/api/services'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
 import { toStatus } from '@/lib/statusMap'
-import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
 import { ownerType } from '@/components/detail/ownerType'
 import { composeWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
-import ReleasePanel from '@/components/detail/ReleasePanel.vue'
+import ContainerTimingSection from '@/components/detail/ContainerTimingSection.vue'
+import ContainerImageSection from '@/components/detail/ContainerImageSection.vue'
+import ContainerNetworkSection from '@/components/detail/ContainerNetworkSection.vue'
+import ContainerMetadataSection from '@/components/detail/ContainerMetadataSection.vue'
+import ActivitySection from '@/components/detail/ActivitySection.vue'
 import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
-import PortsTable from '@/components/detail/PortsTable.vue'
-import NetworksTable from '@/components/detail/NetworksTable.vue'
 import MountsTable from '@/components/detail/MountsTable.vue'
-import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import UpdateBadge from '@/components/UpdateBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
@@ -83,7 +77,7 @@ import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuConte
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { useToast } from '@/composables/useToast'
-import { formatDateTime, formatRelative, formatUptime } from '@/composables/useTimeFormat'
+import { formatRelative } from '@/composables/useTimeFormat'
 import {
   inspectEnvNames,
   inspectLogDriver,
@@ -101,12 +95,10 @@ import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
 import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 import { useShortcutContext } from '@/composables/useShortcutContext'
-import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
 const { t } = useI18n()
 
-const auditResultLabel = useAuditResultLabel()
 const router = useRouter()
 const toast = useToast()
 const mutateWithFeedback = useMutateWithFeedback()
@@ -858,89 +850,32 @@ const runtimeRows = computed((): KVRow[] => {
 
         <!-- Timing (col-6) -->
         <div class="col-6">
-          <Section :title="t('containers.detail.sections.timing')">
-            <template #icon>
-              <Clock :size="16" />
-            </template>
-            <KV
-              :rows="[
-                { k: t('containers.detail.fields.created'), v: formatDateTime(container.createdAt), mono: true },
-                { k: t('containers.detail.fields.started'), v: formatDateTime(container.startedAt), mono: true },
-                container.startedAt && !swarmTask?.finishedAt
-                  ? { k: t('containers.detail.fields.uptime'), v: formatUptime(container.startedAt, { seconds: true }), mono: true }
-                  : { k: t('containers.detail.fields.finished'), v: formatDateTime(swarmTask?.finishedAt), mono: true },
-              ]"
-            />
-          </Section>
+          <ContainerTimingSection
+            :container="container"
+            :finished-at="swarmTask?.finishedAt"
+          />
         </div>
 
         <!-- Image (col-6) -->
         <div class="col-6">
-          <Section :title="t('containers.detail.sections.image')">
-            <template #icon>
-              <Layers :size="16" />
-            </template>
-            <template
-              v-if="workloadUpdateState || hasDigestDrift"
-              #right
-            >
-              <UpdateBadge
-                v-if="workloadUpdateState"
-                :update-status="workloadUpdateState"
-                :decision="workloadDecision"
-                :reason="workloadReason"
-                :from="workloadRelease?.runningTag"
-                :to="workloadRelease?.latestMajor"
-              />
-              <span
-                v-if="hasDigestDrift"
-                class="update-badge update--warn"
-                :title="t('containers.detail.fields.digestDrift')"
-              >{{ t('badges.condition.imageDrift.label') }}</span>
-            </template>
-            <KV
-              :rows="[
-                { k: t('containers.detail.fields.image'), v: container.imageRef, mono: true },
-                { k: t('containers.detail.fields.imageId'), v: container.imageId?.slice(0, 20) ?? null, mono: true },
-                { k: t('containers.detail.fields.platform'), v: platform, mono: true },
-              ]"
-            />
-            <ReleasePanel :release="workloadRelease" />
-            <div
-              v-if="repoDigests.length"
-              class="digest-list"
-            >
-              <div class="section-label">
-                {{ t('containers.detail.fields.repoDigests') }}
-              </div>
-              <div class="chiplist">
-                <span
-                  v-for="d in repoDigests"
-                  :key="d"
-                  class="speckip"
-                >
-                  <span class="ck mono">{{ d.slice(0, 40) }}…</span>
-                </span>
-              </div>
-            </div>
-          </Section>
+          <ContainerImageSection
+            :container="container"
+            :platform="platform"
+            :workload-update-state="workloadUpdateState"
+            :workload-decision="workloadDecision"
+            :workload-reason="workloadReason"
+            :workload-release="workloadRelease"
+            :has-digest-drift="hasDigestDrift"
+            :repo-digests="repoDigests"
+          />
         </div>
 
         <!-- Network (col-6) -->
         <div class="col-6">
-          <Section :title="t('containers.detail.sections.network')">
-            <template #icon>
-              <Network :size="16" />
-            </template>
-            <div class="section-label">
-              {{ t('detail.networks.name') }}
-            </div>
-            <NetworksTable :networks="networks" />
-            <div class="section-label section-label--gap">
-              {{ t('detail.ports.published') }}
-            </div>
-            <PortsTable :ports="publishedPorts" />
-          </Section>
+          <ContainerNetworkSection
+            :networks="networks"
+            :published-ports="publishedPorts"
+          />
         </div>
 
         <!-- Storage (col-6) -->
@@ -1017,64 +952,19 @@ const runtimeRows = computed((): KVRow[] => {
 
         <!-- Metadata (col-6) -->
         <div class="col-6">
-          <Section :title="t('containers.detail.sections.metadata')">
-            <template #icon>
-              <Tags :size="16" />
-            </template>
-            <div class="section-label">
-              {{ t('containers.detail.fields.labels') }}
-            </div>
-            <ChipList
-              :items="container.labels ?? {}"
-              kind="label"
-              :empty="t('detail.empty.noLabels')"
-            />
-            <div class="section-label section-label--gap">
-              {{ t('containers.detail.fields.envVars') }}
-              <span class="faint">{{ t('containers.detail.fields.envRedacted') }}</span>
-            </div>
-            <ChipList
-              :items="envNames"
-              kind="env"
-              :redacted="true"
-              :empty="t('detail.empty.noEnv')"
-            />
-          </Section>
+          <ContainerMetadataSection
+            :labels="container.labels ?? {}"
+            :env-names="envNames"
+          />
         </div>
 
         <!-- Recent activity (col-6) -->
         <div class="col-6">
-          <Section :title="t('containers.detail.sections.activity')">
-            <template #icon>
-              <History :size="16" />
-            </template>
-            <div
-              v-if="auditEvents.length"
-              class="act-mini"
-            >
-              <div
-                v-for="event in auditEvents"
-                :key="event.operationId"
-                class="am-row"
-              >
-                <span
-                  class="am-dot"
-                  :class="eventKind(event.result)"
-                  role="img"
-                  :title="auditResultLabel(event.result)"
-                  :aria-label="auditResultLabel(event.result)"
-                />
-                <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
-                <span class="am-action">{{ event.action }}</span>
-              </div>
-            </div>
-            <p
-              v-else
-              class="spec-empty"
-            >
-              {{ t('containers.detail.noActivity') }}
-            </p>
-          </Section>
+          <ActivitySection
+            :title="t('containers.detail.sections.activity')"
+            :events="auditEvents"
+            :empty-text="t('containers.detail.noActivity')"
+          />
         </div>
       </div>
     </template>
@@ -1171,10 +1061,6 @@ const runtimeRows = computed((): KVRow[] => {
   font-family: var(--font-mono);
 }
 
-.faint {
-  color: var(--fg-faint);
-}
-
 .more-glyph {
   font-size: var(--text-xl);
   line-height: 1;
@@ -1187,30 +1073,6 @@ const runtimeRows = computed((): KVRow[] => {
 
 .item-danger:hover {
   background: var(--danger-bg);
-}
-
-.section-label {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  margin-bottom: var(--space-1);
-}
-
-.section-label--gap {
-  margin-top: var(--space-3);
-}
-
-.digest-list {
-  margin-top: var(--space-3);
-}
-
-.chiplist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-  margin-top: var(--space-1-5);
 }
 
 .typechip {
@@ -1234,8 +1096,4 @@ const runtimeRows = computed((): KVRow[] => {
   height: 22px;
 }
 
-.act-mini {
-  display: flex;
-  flex-direction: column;
-}
 </style>

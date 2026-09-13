@@ -1,0 +1,171 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { Layers } from '@lucide/vue'
+import type { Task } from '@/api/tasks'
+import { formatDigest } from '@/lib/digest'
+import { toStatus } from '@/lib/statusMap'
+import { formatUptime } from '@/composables/useTimeFormat'
+import Section from '@/components/detail/Section.vue'
+import NodeChip from '@/components/NodeChip.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+
+defineProps<{
+  serviceName: string
+  instances: Task[]
+}>()
+
+const emit = defineEmits<{ open: [task: Task] }>()
+
+const { t } = useI18n()
+</script>
+
+<template>
+  <Section
+    :title="t('workloads.detail.sections.instances')"
+    :count="instances.length"
+    :pad="false"
+  >
+    <template #icon>
+      <Layers :size="16" />
+    </template>
+    <div class="tbl-wrap">
+      <table class="tbl flip instances-tbl">
+        <thead>
+          <tr>
+            <th>{{ t('workloads.detail.tableHeaders.instance') }}</th>
+            <th>{{ t('workloads.detail.tableHeaders.node') }}</th>
+            <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
+            <th>{{ t('workloads.detail.tableHeaders.health') }}</th>
+            <th class="num">
+              {{ t('workloads.detail.tableHeaders.uptime') }}
+            </th>
+            <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="task in instances"
+            :key="task.taskId"
+            class="rowlink"
+            tabindex="0"
+            role="button"
+            @click="emit('open', task)"
+            @keydown.enter="emit('open', task)"
+            @keydown.space.prevent="emit('open', task)"
+          >
+            <th
+              scope="row"
+              class="rowhead mono"
+              data-label="Instance"
+            >
+              <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+              {{ serviceName }}.{{ task.slot ?? '?' }}
+              <span
+                v-if="!task.containerId"
+                class="inst-tag"
+                :title="t('workloads.detail.noTasks')"
+              >{{ t('workloads.detail.instances.taskBadge') }}</span>
+            </th>
+            <td data-label="Node">
+              <NodeChip
+                v-if="task.nodeId"
+                :node-id="task.nodeId"
+              />
+              <span
+                v-else
+                class="faint"
+              >—</span>
+            </td>
+            <td data-label="State">
+              <StatusBadge :status="toStatus(task.currentState)" />
+              <span
+                v-if="task.desiredState && task.desiredState !== task.currentState"
+                class="desired-diff"
+              >{{ t('workloads.detail.instances.desiredDiff', { state: task.desiredState }) }}</span>
+            </td>
+            <td data-label="Health">
+              <span
+                v-if="task.error"
+                class="mono err-text"
+              >{{ task.error }}</span>
+              <span
+                v-else-if="task.exitCode != null"
+                class="mono"
+              >{{ t('workloads.detail.instances.exitCode', { code: task.exitCode }) }}</span>
+              <span
+                v-else
+                class="faint"
+              >—</span>
+            </td>
+            <td
+              class="num"
+              data-label="Uptime"
+            >
+              {{ formatUptime(task.startedAt, { seconds: true }) }}
+            </td>
+            <td
+              class="mono dig"
+              data-label="Digest"
+            >
+              {{ formatDigest(task.imageDigest) }}
+            </td>
+          </tr>
+          <tr v-if="!instances.length">
+            <td
+              colspan="6"
+              class="empty-cell"
+            >
+              {{ t('workloads.detail.noTasks') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </Section>
+</template>
+
+<style scoped src="./detailSection.css"></style>
+
+<style scoped>
+.rowhead {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.dig {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-cell {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  padding: var(--space-6) var(--space-4) !important;
+}
+</style>

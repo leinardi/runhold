@@ -43,7 +43,7 @@ import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { serviceKeys, listServices } from '@/api/services'
 import { imageKeys, listImages } from '@/api/images'
-import { prunePlanForNode, pruneNode } from '@/api/mutations'
+import { pruneNode } from '@/api/mutations'
 import { maintenanceKeys } from '@/api/maintenance'
 import { formatBytes, prunePolicyNote } from '@/lib/pruneFormat'
 import { useNodeDiskPressure } from '@/composables/useProblems'
@@ -52,6 +52,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
+import Section from '@/components/detail/Section.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
@@ -59,6 +60,7 @@ import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { usePrunePreflight } from '@/composables/usePrunePreflight'
 import { useSession } from '@/composables/useSession'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { formatRelative } from '@/composables/useTimeFormat'
@@ -158,26 +160,17 @@ watchQueryAction('preview', (raw) => (raw === 'prune' ? 'prune' : null), () => !
 
 // Node-scoped prune preview — the single-node sibling of the prune job's own dry run
 // (ui/maintenance.md "Node detail's Prune preview"). Read-only: it loads as soon as the card is
-// visible rather than waiting for an explicit action click. `staleTime: Infinity` means toggling
-// the card's Show/Hide only re-renders cached data — it never re-dispatches the underlying
-// (audited) agent action just from the user re-opening the same page view.
+// visible rather than waiting for an explicit action click. The plan dispatches to the admin-only
+// POST /nodes/{id}/prune/plan — it must never fire for a viewer, regardless of showPrune's
+// default-open state.
 const {
-  data: prunePlan,
-  isPending: prunePending,
-  isError: prunePlanErrored,
-  error: prunePlanError,
-  refetch: refetchPrunePlan,
-} = useQuery({
-  queryKey: computed(() => maintenanceKeys.nodePrunePlan(nodeId.value)),
-  queryFn: () => prunePlanForNode(nodeId.value),
-  // Dispatches to the admin-only POST /nodes/{id}/prune/plan (server.go's adminRouter group) —
-  // must never fire for a viewer, regardless of showPrune's default-open state.
-  enabled: computed(() => showPrune.value && !isOffline.value && !!node.value && isAdmin.value),
-  staleTime: Infinity,
-  retry: false,
-})
-
-const pruneErrorMsg = computed(() => errorMessage(prunePlanError.value, t('nodes.detail.pruneError')))
+  prunePlan,
+  prunePending,
+  prunePlanErrored,
+  pruneErrorMsg,
+  refetchPrunePlan,
+  pruneWhatWillHappen,
+} = usePrunePreflight(nodeId, () => showPrune.value && !isOffline.value && !!node.value && isAdmin.value)
 
 type AgentStatus = 'online' | 'degraded' | 'offline'
 function toAgentStatus(s: string | null | undefined): AgentStatus {
@@ -209,39 +202,6 @@ const runPruneDisabledReason = computed(() => {
   if (pruneNotAdmin.value) return t('nodes.detail.prune.adminOnly')
 
   return t('nodes.detail.prune.inProgress')
-})
-
-// The plan *is* the target result, with the policy alongside it — one flattened shape, the same one
-// the prune job's own dry run reports per node.
-const pruneTarget = computed(() => prunePlan.value)
-
-// The plan is a preview and can be stale or absent — the card may never have loaded, or the node
-// may have changed since. Its absence disables nothing: the confirmation says so instead, because
-// refusing to prune because a preview failed would leave the operator with no way to act on a full
-// disk (ui/nodes.md).
-const pruneWhatWillHappen = computed(() => {
-  const lines: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> = []
-  const target = pruneTarget.value
-
-  // A failed preview's detail is an error string, not a deletion plan; rendering it as the blast
-  // radius would put "agent offline" where "what this will delete" belongs.
-  const planned = target?.result !== 'failed' && !!target?.detail
-
-  lines.push({
-    kind: 'destructive',
-    text: planned
-      ? t('nodes.detail.prune.confirm.plan', { detail: target.detail })
-      : t('nodes.detail.prune.confirm.planUnknown'),
-  })
-
-  if (prunePlan.value?.prunePolicy) {
-    lines.push({ kind: 'info', text: prunePolicyNote(prunePlan.value.prunePolicy) })
-  }
-
-  lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.neverTouches') })
-  lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.auditRecorded') })
-
-  return lines
 })
 
 async function confirmRunPrune(override: boolean) {
@@ -473,19 +433,19 @@ async function handleInspect() {
       <div class="detail-grid">
         <div class="left-col">
           <!-- Workloads card -->
-          <div class="card">
-            <div class="card-h">
-              <span class="ico">
-                <Boxes
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </span>
-              <span class="t">{{ t('nodes.detail.card.workloadsOnNode') }}</span>
-              <span
-                class="right subtle section-count"
-              >{{ t('nodes.detail.card.workloadCount', { n: nodeServices.length }) }}</span>
-            </div>
+          <Section
+            :title="t('nodes.detail.card.workloadsOnNode')"
+            :pad="false"
+          >
+            <template #icon>
+              <Boxes
+                :size="16"
+                :stroke-width="1.75"
+              />
+            </template>
+            <template #right>
+              <span class="subtle section-count">{{ t('nodes.detail.card.workloadCount', { n: nodeServices.length }) }}</span>
+            </template>
             <div class="tbl-wrap">
               <table class="tbl flip">
                 <thead>
@@ -542,32 +502,32 @@ async function handleInspect() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Section>
 
           <!-- Prune preview card -->
-          <div class="card">
-            <div class="card-h">
-              <span class="ico">
-                <Search
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </span>
-              <span class="t">{{ t('nodes.detail.card.prunePreview') }}</span>
-              <span
-                v-if="pruneToggleVisible"
-                class="right"
+          <Section
+            :title="t('nodes.detail.card.prunePreview')"
+            :pad="false"
+          >
+            <template #icon>
+              <Search
+                :size="16"
+                :stroke-width="1.75"
+              />
+            </template>
+            <template
+              v-if="pruneToggleVisible"
+              #right
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                class="toggle-btn"
+                @click="showPrune = !showPrune"
               >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  class="toggle-btn"
-                  @click="showPrune = !showPrune"
-                >
-                  {{ showPrune ? t('nodes.detail.action.hidePrune') : t('nodes.detail.action.showPrune') }}
-                </Button>
-              </span>
-            </div>
+                {{ showPrune ? t('nodes.detail.action.hidePrune') : t('nodes.detail.action.showPrune') }}
+              </Button>
+            </template>
             <div
               v-if="showPrune || isOffline || pruneNotAdmin"
               class="card-b"
@@ -636,20 +596,20 @@ async function handleInspect() {
                 </template>
               </template>
             </div>
-          </div>
+          </Section>
         </div>
 
         <!-- Recent node events -->
-        <div class="card">
-          <div class="card-h">
-            <span class="ico">
-              <History
-                :size="16"
-                :stroke-width="1.75"
-              />
-            </span>
-            <span class="t">{{ t('nodes.detail.card.recentNodeEvents') }}</span>
-          </div>
+        <Section
+          :title="t('nodes.detail.card.recentNodeEvents')"
+          :pad="false"
+        >
+          <template #icon>
+            <History
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </template>
           <div
             class="card-b card-b--compact"
           >
@@ -686,7 +646,7 @@ async function handleInspect() {
               {{ t('nodes.detail.noEvents') }}
             </p>
           </div>
-        </div>
+        </Section>
       </div>
     </template>
   </div>
@@ -934,34 +894,6 @@ async function handleInspect() {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.card {
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.card-h {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.card-h .t {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.card-h .ico {
-  color: var(--fg-subtle);
-}
-
-.card-h .right {
-  margin-left: auto;
 }
 
 .card-b {

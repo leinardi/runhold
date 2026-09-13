@@ -1,0 +1,43 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Rules the detail-page sections share. Each section includes this file as its own scoped style,
+   so every rule carries that section's scope id, as it carried the page's before the sections
+   were extracted from WorkloadDetailPage and ContainerDetailPage. */
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.section-label {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  margin-bottom: var(--space-1);
+}
+
+.section-label--gap {
+  margin-top: var(--space-3);
+}

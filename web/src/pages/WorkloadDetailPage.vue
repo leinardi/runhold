@@ -31,16 +31,8 @@ import {
   FileJson,
   Trash2,
   Copy,
-  Layers,
   Activity,
-  WifiOff,
-  MapPin,
-  Cpu,
-  Tags,
-  GitCommitHorizontal,
-  History,
   IdCard,
-  Info,
 } from '@lucide/vue'
 import {
   serviceKeys,
@@ -50,7 +42,7 @@ import {
   listServiceTimeline,
   getServiceStats,
 } from '@/api/services'
-import { taskKeys, listTasks } from '@/api/tasks'
+import { taskKeys, listTasks, type Task } from '@/api/tasks'
 import { getWorkload, workloadKeys } from '@/api/workloads'
 import { parseWorkloadId } from '@/lib/workloadId'
 import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
@@ -58,39 +50,34 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
-import { toStatus } from '@/lib/statusMap'
 import { refreshGate } from '@/lib/refreshGate'
-import { releaseStatusLabelKey } from '@/lib/releaseStatus'
-import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
-import { formatDateTime, formatRelative, formatUptime } from '@/composables/useTimeFormat'
+import { formatDateTime, formatRelative } from '@/composables/useTimeFormat'
 import { hostnamesOf } from '@/composables/useNodeNames'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
-import PortsTable from '@/components/detail/PortsTable.vue'
-import NetworksTable from '@/components/detail/NetworksTable.vue'
-import MountsTable from '@/components/detail/MountsTable.vue'
-import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
-import ReleasePanel from '@/components/detail/ReleasePanel.vue'
-import ReleaseBadge from '@/components/ReleaseBadge.vue'
+import ImageUpdateSection from '@/components/detail/ImageUpdateSection.vue'
+import PlacementSection from '@/components/detail/PlacementSection.vue'
+import RuntimeResourcesSection from '@/components/detail/RuntimeResourcesSection.vue'
+import ConfigurationSection from '@/components/detail/ConfigurationSection.vue'
+import TaskInstancesSection from '@/components/detail/TaskInstancesSection.vue'
+import ActivitySection from '@/components/detail/ActivitySection.vue'
+import TimelineSection from '@/components/detail/TimelineSection.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ConditionBadge from '@/components/ConditionBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
-import NodeChip from '@/components/NodeChip.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
-import { formatDigest } from '@/lib/digest'
 import {
   serviceConfigNames,
   serviceConstraints,
@@ -116,13 +103,11 @@ import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
 import { useRuntimeDrawerTarget, type RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
 import { workloadActions } from '@/actions/actionDefs'
 import { useShortcutContext } from '@/composables/useShortcutContext'
-import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
-const auditResultLabel = useAuditResultLabel()
 const mutateWithFeedback = useMutateWithFeedback()
 const copyId = useCopyId()
 const { isAdmin } = useSession()
@@ -274,48 +259,9 @@ const tasks = computed(() => tasksData.value?.items ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
 const timelineEntries = computed(() => timelineData.value?.items ?? [])
 
-// Lane label per entry source. Spelled out rather than interpolated: the i18n lint rule
-// rejects dynamic message keys, since they cannot be checked for missing translations.
-function timelineSourceLabel(source: string): string {
-  switch (source) {
-    case 'audit': return t('workloads.detail.timelineSource.audit')
-    case 'task': return t('workloads.detail.timelineSource.task')
-    case 'swarm': return t('workloads.detail.timelineSource.swarm')
-    case 'notify': return t('workloads.detail.timelineSource.notify')
-    default: return t('workloads.detail.timelineSource.docker')
-  }
-}
-
-// Human-readable label for a timeline entry's raw action token. The swarm lane's fixed set of
-// Docker rollout states gets exact operator-facing phrasing; every other lane (audit action
-// names, notification event names, ad hoc docker "type action" pairs) is open-ended, so those
-// fall back to a generic underscore/dot-to-space humanization rather than printing the machine
-// token verbatim (e.g. "rollback_started" -> "Rollback started", "service_restart" -> "service
-// restart").
-function timelineActionLabel(action: string): string {
-  switch (action) {
-    case 'updating': return t('workloads.detail.timelineAction.updating')
-    case 'paused': return t('workloads.detail.timelineAction.paused')
-    case 'completed': return t('workloads.detail.timelineAction.completed')
-    case 'rollback_started': return t('workloads.detail.timelineAction.rollbackStarted')
-    case 'rollback_paused': return t('workloads.detail.timelineAction.rollbackPaused')
-    case 'rollback_completed': return t('workloads.detail.timelineAction.rollbackCompleted')
-    default: return action.replace(/[_.]/g, ' ')
-  }
-}
 const nodes = computed(() => nodesData.value ?? [])
 const refreshRuns = computed(() => refreshHistoryData.value?.items ?? [])
 
-const policySourceLabels: Record<string, string> = {
-  label: 'Label',
-  inferred: 'Inferred',
-  config: 'Config',
-  default: 'Default',
-}
-const policySourceLabel = computed(() => {
-  const src = service.value?.policySource
-  return src ? (policySourceLabels[src] ?? src) : ''
-})
 
 // Unique node IDs from tasks, including retained shutdown/completed history — used for
 // placement display, where showing past locations is the point.
@@ -608,19 +554,6 @@ const placementRows = computed(() => {
   ]
 })
 
-// The release answer in one phrase, beside the update state it is deliberately separate from: one
-// says whether the tag this workload runs has moved, the other whether a different version exists.
-// An unknown status is shown verbatim rather than as a blank row — this build may simply be older
-// than the controller that sent it.
-const releaseStateLabel = computed(() => {
-  const status = service.value?.release?.status
-  if (!status) return null
-
-  const key = releaseStatusLabelKey(status)
-
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return key ? t(key) : status
-})
 
 // Whether the server's refusal is the major and nothing else. The state is read from the workload
 // projection rather than the service, so a Compose workload on major-available is told the same
@@ -774,6 +707,18 @@ const removeDialogLastSeen = computed<{ timestamp: string; relative: string } | 
 
 // Activity rows (top 5)
 const activityEvents = computed(() => auditEvents.value.slice(0, 5))
+
+// A task row opens its container's page when it has one, and the task inspector when it does not
+// (a task that never got a container, or whose container is gone).
+function openTaskInstance(task: Task) {
+  if (task.containerId) {
+    router.push({ name: 'container-detail', params: { containerId: task.containerId } })
+    return
+  }
+  taskDrawerId.value = task.taskId
+  taskDrawerTitle.value = `${service.value?.name}.${task.slot ?? '?'}`
+  showTaskDrawer.value = true
+}
 
 const isProtected = computed(() => service.value?.labels?.['runhold.protect'] === 'true')
 
@@ -1114,72 +1059,7 @@ async function handleCopyId() {
       <div class="wd-grid">
         <!-- Image & update (col-8) -->
         <div class="col-8">
-          <Section :title="t('workloads.detail.sections.imageUpdate')">
-            <template #icon>
-              <Layers :size="16" />
-            </template>
-            <template #right>
-              <UpdateBadge
-                :update-status="service.updateState ?? undefined"
-                :decision="service.decision ?? undefined"
-                :reason="service.reason ?? undefined"
-                :from="service.release?.runningTag"
-                :to="service.release?.latestMajor"
-              />
-              <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
-                   declared reference, the other only what upstream published. Suppressed for
-                   major-available, where the update badge already names the newer version. -->
-              <ReleaseBadge
-                v-if="service.updateState !== 'major-available'"
-                :release="service.release"
-              />
-            </template>
-            <div class="digest">
-              <div class="digline">
-                <span class="tag">{{ t('workloads.detail.fields.declaredRef') }}</span>
-                <span
-                  class="hash mono"
-                  :class="{ faint: !service.imageRef || service.imageRef === '—' }"
-                >{{ service.imageRef && service.imageRef !== '—' ? service.imageRef : t('workloads.detail.fields.noDeclaredRef') }}</span>
-              </div>
-              <div class="digline">
-                <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
-                <span class="hash mono faint">{{ formatDigest(service.imageDigest) }}</span>
-              </div>
-              <div
-                v-if="service.policySource"
-                class="digline"
-              >
-                <span class="tag">{{ t('workloads.detail.fields.policySource') }}</span>
-                <span class="hash faint">{{ policySourceLabel }}</span>
-              </div>
-              <div
-                v-if="service.reason"
-                class="digline"
-              >
-                <span class="tag">{{ t('workloads.detail.fields.reason') }}</span>
-                <span class="hash faint">{{ service.reason }}</span>
-              </div>
-              <div
-                v-if="releaseStateLabel"
-                class="digline"
-              >
-                <span class="tag">{{ t('workloads.detail.fields.releaseState') }}</span>
-                <span class="hash faint">{{ releaseStateLabel }}</span>
-              </div>
-            </div>
-            <ReleasePanel :release="service.release" />
-            <div
-              class="scope"
-              style="margin-top: var(--space-3-5)"
-            >
-              <WifiOff
-                :size="14"
-                style="color: var(--ok); flex: none; margin-top: 1px"
-              />
-              {{ t('workloads.detail.iacNote') }}
-            </div>
-          </Section>
+          <ImageUpdateSection :service="service" />
         </div>
 
         <!-- Identity & ownership (col-4) -->
@@ -1214,187 +1094,35 @@ async function handleCopyId() {
 
         <!-- Placement (col-4) -->
         <div class="col-4">
-          <Section :title="t('workloads.detail.sections.placement')">
-            <template #icon>
-              <MapPin :size="16" />
-            </template>
-            <KV :rows="placementRows" />
-            <!-- Node chips from task nodeIds -->
-            <div
-              v-if="taskNodeIds.length"
-              style="margin-top: var(--space-3)"
-            >
-              <div class="section-label">
-                {{ t('workloads.detail.fields.nodes') }}
-              </div>
-              <div
-                class="chiplist"
-                style="margin-top: var(--space-1-5)"
-              >
-                <NodeChip
-                  v-for="nodeId in taskNodeIds"
-                  :key="nodeId"
-                  :node-id="nodeId"
-                />
-              </div>
-            </div>
-            <!-- Constraints -->
-            <div
-              v-if="constraints.length"
-              style="margin-top: var(--space-3)"
-            >
-              <div class="section-label">
-                {{ t('workloads.detail.fields.constraints') }}
-              </div>
-              <div
-                class="chiplist"
-                style="margin-top: var(--space-1-5)"
-              >
-                <span
-                  v-for="c in constraints"
-                  :key="c"
-                  class="speckip"
-                ><span class="ck mono">{{ c }}</span></span>
-              </div>
-            </div>
-          </Section>
+          <PlacementSection
+            :rows="placementRows"
+            :task-node-ids="taskNodeIds"
+            :constraints="constraints"
+          />
         </div>
 
         <!-- Runtime resources (col-8) -->
         <div class="col-8">
-          <Section :title="t('workloads.detail.sections.runtime')">
-            <template #icon>
-              <Cpu :size="16" />
-            </template>
-            <!-- CPU/Mem: sampled on demand while this page is open (v0.5) -->
-            <div class="rt-summary">
-              <div class="rt-stat">
-                <div class="rk">
-                  {{ t('workloads.detail.fields.cpuPct') }}
-                  <StaleMarker
-                    v-if="statsStale"
-                    :stale="true"
-                    :last-seen-at="statsData?.sampledAt"
-                  />
-                </div>
-                <div
-                  class="rv mono"
-                  :class="{ faint: cpuText === '—' }"
-                >
-                  {{ cpuText }}
-                </div>
-              </div>
-              <div class="rt-stat">
-                <div class="rk">
-                  {{ t('workloads.detail.fields.memUsage') }}
-                  <StaleMarker
-                    v-if="statsStale"
-                    :stale="true"
-                    :last-seen-at="statsData?.sampledAt"
-                  />
-                </div>
-                <div
-                  class="rv mono"
-                  :class="{ faint: memText === '—' }"
-                >
-                  {{ memText }}
-                </div>
-              </div>
-              <div class="rt-stat">
-                <div class="rk">
-                  {{ t('workloads.detail.fields.ports') }}
-                </div>
-                <div class="rv mono">
-                  {{ ports.length || '—' }}
-                </div>
-              </div>
-              <div class="rt-stat">
-                <div class="rk">
-                  {{ t('workloads.detail.fields.mounts') }}
-                </div>
-                <div class="rv mono">
-                  {{ mounts.length || '—' }}
-                </div>
-              </div>
-            </div>
-            <div
-              v-if="statsNote"
-              class="spec-note"
-              style="margin-bottom: var(--space-3)"
-            >
-              <Info :size="13" />
-              <span>{{ statsNote }}</span>
-            </div>
-            <div class="rt-grid">
-              <div>
-                <div class="section-label">
-                  {{ t('detail.ports.published') }}
-                </div>
-                <PortsTable :ports="ports" />
-              </div>
-              <div>
-                <div class="section-label">
-                  {{ t('detail.networks.name') }}
-                </div>
-                <NetworksTable :networks="networks" />
-              </div>
-              <div class="rt-wide">
-                <div class="section-label">
-                  {{ t('detail.mounts.type') }}
-                </div>
-                <MountsTable :mounts="mounts" />
-              </div>
-            </div>
-          </Section>
+          <RuntimeResourcesSection
+            :cpu-text="cpuText"
+            :mem-text="memText"
+            :stats-stale="statsStale"
+            :stats-sampled-at="statsData?.sampledAt"
+            :stats-note="statsNote"
+            :ports="ports"
+            :networks="networks"
+            :mounts="mounts"
+          />
         </div>
 
         <!-- Configuration metadata (col-6) -->
         <div class="col-6">
-          <Section :title="t('workloads.detail.sections.configuration')">
-            <template #icon>
-              <Tags :size="16" />
-            </template>
-            <div class="section-label">
-              {{ t('workloads.detail.config.labelsHeading') }}
-            </div>
-            <ChipList
-              :items="service.labels ?? {}"
-              kind="label"
-              :empty="t('detail.empty.noLabels')"
-            />
-            <div
-              class="section-label"
-              style="margin-top: var(--space-3-5)"
-            >
-              {{ t('workloads.detail.config.envHeading') }} <span class="faint">{{ t('workloads.detail.config.envRedactedNote') }}</span>
-            </div>
-            <ChipList
-              :items="envNames"
-              kind="env"
-              :redacted="true"
-              :empty="t('detail.empty.noEnv')"
-            />
-            <template v-if="configNames.length || secretNames.length">
-              <div
-                class="section-label"
-                style="margin-top: var(--space-3-5)"
-              >
-                {{ t('workloads.detail.config.configsSecretsHeading') }} <span class="faint">{{ t('workloads.detail.config.configsSecretsNote') }}</span>
-              </div>
-              <div class="chiplist">
-                <span
-                  v-for="c in configNames"
-                  :key="c"
-                  class="speckip"
-                ><span class="ck mono">{{ c }}</span></span>
-                <span
-                  v-for="s in secretNames"
-                  :key="s"
-                  class="speckip"
-                ><span class="ck mono">{{ s }}</span></span>
-              </div>
-            </template>
-          </Section>
+          <ConfigurationSection
+            :labels="service.labels ?? {}"
+            :env-names="envNames"
+            :config-names="configNames"
+            :secret-names="secretNames"
+          />
         </div>
 
         <!-- Logs support (col-6) -->
@@ -1413,205 +1141,30 @@ async function handleCopyId() {
 
         <!-- Instances (col-12) -->
         <div class="col-12">
-          <Section
-            :title="t('workloads.detail.sections.instances')"
-            :count="instances.length"
-            :pad="false"
-          >
-            <template #icon>
-              <Layers :size="16" />
-            </template>
-            <div class="tbl-wrap">
-              <table class="tbl flip instances-tbl">
-                <thead>
-                  <tr>
-                    <th>{{ t('workloads.detail.tableHeaders.instance') }}</th>
-                    <th>{{ t('workloads.detail.tableHeaders.node') }}</th>
-                    <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
-                    <th>{{ t('workloads.detail.tableHeaders.health') }}</th>
-                    <th class="num">
-                      {{ t('workloads.detail.tableHeaders.uptime') }}
-                    </th>
-                    <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="task in instances"
-                    :key="task.taskId"
-                    class="rowlink"
-                    tabindex="0"
-                    role="button"
-                    @click="task.containerId ? router.push({ name: 'container-detail', params: { containerId: task.containerId } }) : (taskDrawerId = task.taskId, taskDrawerTitle = `${service.name}.${task.slot ?? '?'}`, showTaskDrawer = true)"
-                    @keydown.enter="task.containerId ? router.push({ name: 'container-detail', params: { containerId: task.containerId } }) : (taskDrawerId = task.taskId, taskDrawerTitle = `${service.name}.${task.slot ?? '?'}`, showTaskDrawer = true)"
-                    @keydown.space.prevent="task.containerId ? router.push({ name: 'container-detail', params: { containerId: task.containerId } }) : (taskDrawerId = task.taskId, taskDrawerTitle = `${service.name}.${task.slot ?? '?'}`, showTaskDrawer = true)"
-                  >
-                    <th
-                      scope="row"
-                      class="rowhead mono"
-                      data-label="Instance"
-                    >
-                      <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-                      {{ service.name }}.{{ task.slot ?? '?' }}
-                      <span
-                        v-if="!task.containerId"
-                        class="inst-tag"
-                        :title="t('workloads.detail.noTasks')"
-                      >{{ t('workloads.detail.instances.taskBadge') }}</span>
-                    </th>
-                    <td data-label="Node">
-                      <NodeChip
-                        v-if="task.nodeId"
-                        :node-id="task.nodeId"
-                      />
-                      <span
-                        v-else
-                        class="faint"
-                      >—</span>
-                    </td>
-                    <td data-label="State">
-                      <StatusBadge :status="toStatus(task.currentState)" />
-                      <span
-                        v-if="task.desiredState && task.desiredState !== task.currentState"
-                        class="desired-diff"
-                      >{{ t('workloads.detail.instances.desiredDiff', { state: task.desiredState }) }}</span>
-                    </td>
-                    <td data-label="Health">
-                      <span
-                        v-if="task.error"
-                        class="mono err-text"
-                      >{{ task.error }}</span>
-                      <span
-                        v-else-if="task.exitCode != null"
-                        class="mono"
-                      >{{ t('workloads.detail.instances.exitCode', { code: task.exitCode }) }}</span>
-                      <span
-                        v-else
-                        class="faint"
-                      >—</span>
-                    </td>
-                    <td
-                      class="num"
-                      data-label="Uptime"
-                    >
-                      {{ formatUptime(task.startedAt, { seconds: true }) }}
-                    </td>
-                    <td
-                      class="mono dig"
-                      data-label="Digest"
-                    >
-                      {{ formatDigest(task.imageDigest) }}
-                    </td>
-                  </tr>
-                  <tr v-if="!instances.length">
-                    <td
-                      colspan="6"
-                      class="empty-cell"
-                    >
-                      {{ t('workloads.detail.noTasks') }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Section>
+          <TaskInstancesSection
+            :service-name="service.name"
+            :instances="instances"
+            @open="openTaskInstance"
+          />
         </div>
 
         <!-- Recent activity (col-6) -->
         <div class="col-6">
-          <Section :title="t('workloads.detail.sections.activity')">
-            <template #icon>
-              <History :size="16" />
-            </template>
-            <div
-              v-if="activityEvents.length"
-              class="act-mini"
-            >
-              <div
-                v-for="event in activityEvents"
-                :key="event.operationId"
-                class="am-row"
-              >
-                <span
-                  class="am-dot"
-                  :class="eventKind(event.result)"
-                  role="img"
-                  :title="auditResultLabel(event.result)"
-                  :aria-label="auditResultLabel(event.result)"
-                />
-                <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
-                <span class="am-action">{{ event.action }}</span>
-                <span
-                  v-if="event.actor"
-                  class="am-detail"
-                >{{ event.actor }}</span>
-              </div>
-            </div>
-            <p
-              v-else
-              class="spec-empty"
-            >
-              {{ t('workloads.detail.noChanges') }}
-            </p>
-          </Section>
+          <ActivitySection
+            :title="t('workloads.detail.sections.activity')"
+            :events="activityEvents"
+            :empty-text="t('workloads.detail.noChanges')"
+            show-actor
+          />
         </div>
 
         <!-- Event timeline (col-6) -->
         <div class="col-6">
-          <Section :title="t('workloads.detail.sections.timeline')">
-            <template #icon>
-              <GitCommitHorizontal :size="16" />
-            </template>
-            <p
-              v-if="timelineErrored"
-              class="spec-empty"
-            >
-              {{ t('workloads.detail.timelineError') }}
-            </p>
-            <div
-              v-else-if="timelinePending"
-              class="timeline"
-              role="status"
-            >
-              <span class="sr-only">{{ t('workloads.detail.timelineLoading') }}</span>
-              <div
-                v-for="n in 4"
-                :key="n"
-                class="tl-row"
-                aria-hidden="true"
-              >
-                <Skeleton class="tl-skel-tm" />
-                <Skeleton class="tl-skel-dot" />
-                <Skeleton class="tl-skel-tx" />
-              </div>
-            </div>
-            <div
-              v-else-if="timelineEntries.length"
-              class="timeline"
-            >
-              <div
-                v-for="entry in timelineEntries"
-                :key="entry.id"
-                class="tl-row"
-                :class="entry.kind"
-              >
-                <span class="tm">{{ fmtEventTime(entry.at) }}</span>
-                <span class="dot" />
-                <span class="tx">
-                  {{ timelineActionLabel(entry.action) }}
-                  <template v-if="entry.summary"> · {{ entry.summary }}</template>
-                  <template v-if="entry.node"> · {{ entry.node }}</template>
-                  <span class="src">{{ timelineSourceLabel(entry.source) }}</span>
-                </span>
-              </div>
-            </div>
-            <p
-              v-else
-              class="spec-empty"
-            >
-              {{ t('workloads.detail.noTimeline') }}
-            </p>
-          </Section>
+          <TimelineSection
+            :timeline-entries="timelineEntries"
+            :timeline-pending="timelinePending"
+            :timeline-errored="timelineErrored"
+          />
         </div>
       </div>
     </template>
@@ -1726,27 +1279,6 @@ async function handleCopyId() {
   border-radius: var(--radius-md);
 }
 
-/* Mirrors .tl-row's column widths (.tm/.dot/.tx in main.css) so the loading state doesn't
-   shift layout once real entries render. */
-.tl-skel-tm {
-  width: 64px;
-  height: 12px;
-  flex: none;
-}
-
-.tl-skel-dot {
-  width: 7px;
-  height: 7px;
-  margin-top: var(--space-1);
-  flex: none;
-  border-radius: 50%;
-}
-
-.tl-skel-tx {
-  height: 14px;
-  flex: 1;
-}
-
 .skel-page {
   height: 200px;
   background: var(--surface-2);
@@ -1780,10 +1312,6 @@ async function handleCopyId() {
   font-family: var(--font-mono);
 }
 
-.faint {
-  color: var(--fg-faint);
-}
-
 .img {
   font-size: var(--text-caption);
   max-width: 240px;
@@ -1806,66 +1334,4 @@ async function handleCopyId() {
   background: var(--danger-bg);
 }
 
-.section-label {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  margin-bottom: var(--space-1);
-}
-
-.digest {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.digline {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2-5);
-}
-
-.digline .tag {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  white-space: nowrap;
-  min-width: 80px;
-}
-
-.digline .hash {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rowhead {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-}
-
-.dig {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-}
-
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.empty-cell {
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  text-align: center;
-  padding: var(--space-6) var(--space-4) !important;
-}
 </style>
