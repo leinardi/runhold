@@ -17,8 +17,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Terminal } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
 import {
   ArrowDown,
   ArrowLeft,
@@ -38,12 +36,14 @@ import {
   type TerminalStreamParams,
 } from '@/composables/useTerminalStream'
 import { useIsCompact } from '@/composables/useMediaQuery'
+import { useRememberedSession } from '@/composables/useRememberedSession'
 import { useSession } from '@/composables/useSession'
+import { useTerminalRetry } from '@/composables/useTerminalRetry'
 import { useToast } from '@/composables/useToast'
+import { useXterm } from '@/composables/useXterm'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import '@xterm/xterm/css/xterm.css'
 
 const props = defineProps<{
   containerId: string
@@ -85,20 +85,9 @@ const MANUAL_ONLY_CODES = new Set([
 /** Codes after which a remembered session ID is worthless and must not be offered again. */
 const FORGET_CODES = new Set(['session_not_found', 'not_owner', 'session_ending'])
 
-// Three attempts, doubling. Long enough to ride out a redeploy or a laptop lid; short enough that
-// a session that is really gone is reported rather than retried at forever.
-const RETRY_DELAYS_MS = [1000, 2000, 4000]
-
-const STORAGE_PREFIX = 'runhold.terminal.session'
-
 // Long enough to read, short enough that it does not read as a permanent condition — the chunk is
 // gone and the terminal carried on.
 const INPUT_DROPPED_NOTICE_MS = 6000
-
-interface RememberedSession {
-  sessionId: string
-  attachmentId: string
-}
 
 const { t } = useI18n()
 const toast = useToast()
@@ -117,7 +106,6 @@ const idleTimeoutMs = ref(0)
 const replayTruncated = ref(false)
 const inputDropped = ref(false)
 const manualCode = ref('')
-const remembered = ref<RememberedSession | null>(null)
 const endDialogOpen = ref(false)
 const endPending = ref(false)
 
@@ -130,12 +118,19 @@ const isCompact = useIsCompact()
 // then disarms itself — the modifier the operator can actually reach.
 const ctrlArmed = ref(false)
 
-let term: Terminal | null = null
-let fitAddon: FitAddon | null = null
 let handle: TerminalStreamHandle | null = null
-let resizeObserver: ResizeObserver | null = null
-let lastCols = 0
-let lastRows = 0
+
+const { remembered, readRemembered, remember, forgetSession } = useRememberedSession(user, () => props.containerId)
+const { clearRetryTimer, cancelRetries, resetAttempts, exhausted, schedule } = useTerminalRetry()
+
+// Armed Ctrl applies to the next key from any source, the soft keyboard included — which is the
+// whole point: the toolbar has no letters on it.
+const xterm = useXterm(termEl, {
+  onData: (data) => sendKey(data),
+  onResize: (cols, rows) => {
+    if (phase.value === 'running') handle?.sendResize(cols, rows)
+  },
+})
 
 /**
  * Every connect() takes the next generation, and every socket and timer callback carries the
@@ -145,8 +140,6 @@ let lastRows = 0
  * from.
  */
 let generation = 0
-let retryTimer: ReturnType<typeof setTimeout> | null = null
-let retryAttempt = 0
 let inputDroppedTimer: ReturnType<typeof setTimeout> | null = null
 
 // Set on unmount. Without it, a handleClose already awaiting /api/me would resume after teardown,
@@ -245,96 +238,6 @@ function formatDuration(ms: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h${rest}m`
 }
 
-// The key is scoped to the identity as well as the container: a different operator on the same
-// browser must not be offered a session they cannot attach to.
-function storageKey(): string | null {
-  if (!user.value) return null
-
-  return `${STORAGE_PREFIX}:${user.value.source}:${user.value.subject}:${props.containerId}`
-}
-
-function readRemembered(): RememberedSession | null {
-  const key = storageKey()
-  if (!key) return null
-
-  try {
-    const raw = window.sessionStorage.getItem(key)
-    if (!raw) return null
-
-    const parsed = JSON.parse(raw) as Partial<RememberedSession>
-    if (!parsed.sessionId) return null
-
-    // An empty attachment is meaningful: the session is still there, but the attachment it was
-    // last held with was taken away, so resuming has to claim it rather than reclaim it.
-    return { sessionId: parsed.sessionId, attachmentId: parsed.attachmentId ?? '' }
-  } catch {
-    return null
-  }
-}
-
-function remember(info: { sessionId: string; attachmentId: string }) {
-  const key = storageKey()
-  if (!key) return
-
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(info))
-  } catch {
-    // A browser with storage disabled loses the resume prompt, not the session.
-  }
-}
-
-function forgetSession() {
-  remembered.value = null
-
-  const key = storageKey()
-  if (!key) return
-
-  try {
-    window.sessionStorage.removeItem(key)
-  } catch {
-    // Nothing to do: the key either never existed or cannot be reached.
-  }
-}
-
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
-
-function buildTheme() {
-  return {
-    background: cssVar('--term-bg'),
-    foreground: cssVar('--term-fg'),
-    cursor: cssVar('--primary'),
-    selectionBackground: cssVar('--border-default'),
-  }
-}
-
-function fit() {
-  if (!term || !fitAddon) return
-  fitAddon.fit()
-  if (term.cols !== lastCols || term.rows !== lastRows) {
-    lastCols = term.cols
-    lastRows = term.rows
-    if (phase.value === 'running') handle?.sendResize(lastCols, lastRows)
-  }
-}
-
-/** Clears a pending retry without forgetting how many have been spent. */
-function clearRetryTimer() {
-  if (retryTimer) clearTimeout(retryTimer)
-  retryTimer = null
-}
-
-/**
- * Clears the retry timer and the attempt count. Called when the session is settled one way or the
- * other — attached, ended, or replaced by an operator's own choice — never between attempts, which
- * would let the three-attempt budget refill itself and reconnect forever.
- */
-function cancelRetries() {
-  clearRetryTimer()
-  retryAttempt = 0
-}
-
 /**
  * One connection's identity. The generation fences against a socket that has been replaced; the
  * session ID fences against a callback that belongs to a different session on the same generation,
@@ -366,12 +269,12 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
   phase.value = nextPhase
 
   if (!params.sessionId) {
-    term?.reset()
+    xterm.reset()
     replayTruncated.value = false
   }
 
   handle = useTerminalStream(
-    { ...params, cols: lastCols, rows: lastRows },
+    { ...params, cols: xterm.size().cols, rows: xterm.size().rows },
     {
       onStarted: (info) => {
         if (!isCurrent(conn)) return
@@ -386,7 +289,7 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
       },
       onStdout: (data) => {
         if (!isCurrent(conn)) return
-        term?.write(data)
+        xterm.write(data)
       },
       onExit: (code, reason) => {
         if (!isCurrent(conn)) return
@@ -417,7 +320,8 @@ function adoptSession(info: TerminalAttachInfo) {
 
   // The size may have changed while this tab was away, and the server sizes the PTY from what the
   // attach asked for.
-  if (lastCols > 0 && lastRows > 0) handle?.sendResize(lastCols, lastRows)
+  const { cols, rows } = xterm.size()
+  if (cols > 0 && rows > 0) handle?.sendResize(cols, rows)
 }
 
 /**
@@ -506,7 +410,7 @@ async function handleClose(conn: Connection) {
     return
   }
 
-  if (retryAttempt >= RETRY_DELAYS_MS.length) {
+  if (exhausted()) {
     phase.value = 'detached'
     manualCode.value = ''
 
@@ -529,25 +433,20 @@ async function handleClose(conn: Connection) {
     return
   }
 
-  const delay = RETRY_DELAYS_MS[retryAttempt]
   const resumeSession = sessionId.value
   const resumeAttachment = attachmentId.value
 
-  retryAttempt += 1
-  phase.value = 'reconnecting'
-
-  retryTimer = setTimeout(() => {
+  schedule(
     // Checked again inside the timer: the operator may have ended the session, unmounted the
     // drawer, or started another one while this was pending.
-    if (disposed || conn.gen !== generation || sessionId.value !== resumeSession) return
-
-    retryTimer = null
-
-    connect(
-      { sessionId: resumeSession, previousAttachmentId: resumeAttachment },
-      'reconnecting',
-    )
-  }, delay)
+    () => !disposed && conn.gen === generation && sessionId.value === resumeSession,
+    () =>
+      connect(
+        { sessionId: resumeSession, previousAttachmentId: resumeAttachment },
+        'reconnecting',
+      ),
+  )
+  phase.value = 'reconnecting'
 }
 
 /**
@@ -598,7 +497,7 @@ function resumeSession(takeover: boolean) {
       ? undefined
       : target.attachmentId
 
-  retryAttempt = 0
+  resetAttempts()
   manualCode.value = ''
 
   connect(
@@ -698,12 +597,12 @@ function sendKey(data: string) {
 // keep typing.
 function toolbarKey(data: string) {
   sendKey(data)
-  term?.focus()
+  xterm.focus()
 }
 
 function toggleCtrl() {
   ctrlArmed.value = !ctrlArmed.value
-  term?.focus()
+  xterm.focus()
 }
 
 function runCustomCommand() {
@@ -737,22 +636,8 @@ function beginWithIdentity() {
   startFresh()
 }
 
+// Registered after useXterm's own mount hook, so the terminal exists before anything connects.
 onMounted(() => {
-  term = new Terminal({ theme: buildTheme(), fontFamily: 'var(--font-mono)', cursorBlink: true })
-  fitAddon = new FitAddon()
-  term.loadAddon(fitAddon)
-  if (termEl.value) term.open(termEl.value)
-  fit()
-
-  // Armed Ctrl applies to the next key from any source, the soft keyboard included — which is the
-  // whole point: the toolbar has no letters on it.
-  term.onData((data) => {
-    sendKey(data)
-  })
-
-  resizeObserver = new ResizeObserver(() => fit())
-  if (termEl.value) resizeObserver.observe(termEl.value)
-
   if (!isSessionPending.value) beginWithIdentity()
 })
 
@@ -770,11 +655,11 @@ onBeforeUnmount(() => {
   if (inputDroppedTimer) clearTimeout(inputDroppedTimer)
   inputDroppedTimer = null
 
-  resizeObserver?.disconnect()
+  xterm.stopObserving()
   // Closing the socket detaches; it does not end the session. The PTY keeps running on its node
   // and this tab can resume it.
   handle?.close()
-  term?.dispose()
+  xterm.dispose()
 })
 </script>
 
