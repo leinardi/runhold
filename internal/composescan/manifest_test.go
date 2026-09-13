@@ -441,7 +441,7 @@ func manifestScopes(t *testing.T) map[string]map[string]composescan.Class {
 func switchCaseKeys(t *testing.T, function string) []string {
 	t.Helper()
 
-	const source = "composescan.go"
+	const source = "yamlwalk.go"
 
 	file, err := parser.ParseFile(token.NewFileSet(), source, nil, 0)
 	if err != nil {
