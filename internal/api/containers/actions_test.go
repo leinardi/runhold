@@ -24,14 +24,14 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/containers"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
@@ -47,40 +47,24 @@ func setupContainerDB(
 ) *db.Queries {
 	t.Helper()
 
-	ctx := context.Background()
-
 	queries := dbtest.Queries(t)
 
 	if agentID != "" {
-		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-		err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-			AgentID:       agentID,
-			TokenHash:     tokenHash,
-			Hostname:      "test-host",
-			OS:            "linux",
-			Arch:          "amd64",
-			EngineVersion: "27.0.0",
-			SwarmRole:     "worker",
-			EnrolledAt:    time.Now().UTC(),
-		})
-		if err != nil {
-			t.Fatalf("insert agent: %v", err)
-		}
+		apitest.SeedAgent(
+			t,
+			queries,
+			&db.InsertAgentParams{AgentID: agentID, Hostname: "test-host"},
+		)
 	}
 
-	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID: containerID,
 		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
 		Name:        name,
 		ImageRef:    "nginx:latest",
 		Status:      "running",
 		Labels:      labels,
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("upsert container: %v", err)
-	}
 
 	return queries
 }
@@ -96,7 +80,7 @@ func newContAdminCtx() context.Context {
 func TestContainerRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
-	hdl := containers.New(openTestDB(t), nil, nil, nil)
+	hdl := containers.New(dbtest.Queries(t), nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/containers/{id}/restart", hdl.Restart)
@@ -183,7 +167,7 @@ func TestContainerRemove_ProtectOverride_IsAudited(t *testing.T) {
 	}
 	queries := setupContainerDB(t, "agent-override", "c-override", "override-c", labels)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 
 	// A real dispatcher over a hub with no connected agent: the removal gets past the label check
 	// and then fails to reach an agent, which is a response rather than a panic — so this test can
@@ -212,7 +196,7 @@ func TestContainerRemove_ProtectOverride_IsAudited(t *testing.T) {
 		)
 	}
 
-	events := auditor.recorded()
+	events := auditor.Events()
 	if len(events) != 1 {
 		t.Fatalf("recorded %d events, want exactly one prune.protect_override", len(events))
 	}
@@ -241,7 +225,7 @@ func TestContainerRemove_ProtectedWithoutOverride_RecordsNothing(t *testing.T) {
 	}
 	queries := setupContainerDB(t, "agent-refused", "c-refused", "refused-c", labels)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	hdl := containers.New(queries, nil, auditor, nil)
 
 	router := chi.NewRouter()
@@ -257,45 +241,20 @@ func TestContainerRemove_ProtectedWithoutOverride_RecordsNothing(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status: got %d, want 409", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusConflict)
 
-	if events := auditor.recorded(); len(events) != 0 {
+	if events := auditor.Events(); len(events) != 0 {
 		t.Errorf("recorded %d events, want none: nothing was overridden", len(events))
 	}
 }
 
-// contNoopAuditor discards the dispatcher's own audit events, leaving recordingAuditor to see only
+// contNoopAuditor discards the dispatcher's own audit events, leaving the recorder to see only
 // what the handler records directly.
 type contNoopAuditor struct{}
 
 func (contNoopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
 
 func (contNoopAuditor) PublishAudit(_ *audit.Event) {}
-
-// recordingAuditor captures the events the handler records itself — the action's own event is
-// written by the dispatcher through its own auditor.
-type recordingAuditor struct {
-	mu     sync.Mutex
-	events []audit.Event
-}
-
-func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.events = append(a.events, *evt)
-
-	return nil
-}
-
-func (a *recordingAuditor) recorded() []audit.Event {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return append([]audit.Event(nil), a.events...)
-}
 
 func TestContainerRemove_SwarmManaged_WithOverride_BypassesCheck(t *testing.T) {
 	t.Parallel()

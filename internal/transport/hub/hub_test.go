@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -2439,11 +2440,16 @@ func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
 	// Closing the delivery session must reap the entry: proves owner == delivery session.
 	conn.CloseNow()
 
-	waitUntil(t, "the stream entry to be reaped with its owning session", func() bool {
-		_, ok := agentHub.StreamAgentID(streamID)
+	testsync.WaitFor(
+		t,
+		syncTimeout,
+		"the stream entry to be reaped with its owning session",
+		func() bool {
+			_, ok := agentHub.StreamAgentID(streamID)
 
-		return !ok
-	})
+			return !ok
+		},
+	)
 }
 
 // TestSendAndRegisterStream_NoAgentRegistersNothing proves a failed dispatch leaves no dangling

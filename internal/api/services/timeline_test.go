@@ -22,15 +22,16 @@ package services_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 type timelineEntry struct {
@@ -49,7 +50,7 @@ type timelineResponse struct {
 }
 
 func TestServicesTimeline_NotFound(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := services.New(queries, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
@@ -58,17 +59,15 @@ func TestServicesTimeline_NotFound(t *testing.T) {
 		"/api/services/nonexistent/timeline",
 		http.NoBody,
 	)
-	req = withChi(req, "nonexistent")
+	req = apitest.WithChiParam(req, "id", "nonexistent")
 	rec := httptest.NewRecorder()
 	hdl.Timeline(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
 }
 
 func TestServicesTimeline_MergesAllLanes(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)
 
 	resp := getTimeline(t, queries, "")
@@ -122,7 +121,7 @@ func TestServicesTimeline_MergesAllLanes(t *testing.T) {
 // just start+current: the services row only ever holds the current state, so the lane must be
 // built from the persisted service_update_transitions history, not derived from svc alone.
 func TestServicesTimeline_SwarmLaneShowsFullRolloutHistory(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)
 
 	ctx := context.Background()
@@ -195,7 +194,7 @@ func TestServicesTimeline_SwarmLaneShowsFullRolloutHistory(t *testing.T) {
 // service ID) leaking into the service timeline — target_id alone is not unique across resource
 // types, so the lookup must also scope by target_type.
 func TestServicesTimeline_AuditLaneScopedByTargetType(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)
 
 	err := queries.InsertAuditEvent(context.Background(), &db.InsertAuditEventParams{
@@ -226,7 +225,7 @@ func TestServicesTimeline_AuditLaneScopedByTargetType(t *testing.T) {
 // with a service ID) leaking into the service timeline — target_id alone is not unique across
 // resource types, so the lookup must also scope by target_type.
 func TestServicesTimeline_NotifyLaneScopedByTargetType(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)
 
 	err := queries.InsertNotificationDispatch(
@@ -256,7 +255,7 @@ func TestServicesTimeline_NotifyLaneScopedByTargetType(t *testing.T) {
 }
 
 func TestServicesTimeline_LimitApplies(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)
 
 	resp := getTimeline(t, queries, "?limit=1")
@@ -279,18 +278,14 @@ func TestServicesTimeline_LimitApplies(t *testing.T) {
 // transitioned ones — not an arbitrary slice of a long history. A wrong ORDER BY would drop
 // exactly the entries the operator came to look at.
 func TestServicesTimeline_TaskLaneKeepsNewestTransitions(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "web",
-		Mode:      "replicated",
 		ImageRef:  "nginx:1.27",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Same collected_at for every task — a snapshot timestamp says nothing about ordering.
 	for idx, finished := range []string{
@@ -298,7 +293,7 @@ func TestServicesTimeline_TaskLaneKeepsNewestTransitions(t *testing.T) {
 		"2026-01-02T15:10:00Z",
 		"2026-01-02T15:20:00Z",
 	} {
-		err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		err := queries.UpsertTask(ctx, &db.UpsertTaskParams{
 			TaskID:       "task-" + strconv.Itoa(idx),
 			ServiceID:    sql.NullString{String: "svc-1", Valid: true},
 			ImageRef:     "nginx:1.27",
@@ -335,22 +330,13 @@ func getTimeline(t *testing.T, queries *db.Queries, query string) timelineRespon
 		"/api/services/"+serviceID+"/timeline"+query,
 		http.NoBody,
 	)
-	req = withChi(req, serviceID)
+	req = apitest.WithChiParam(req, "id", serviceID)
 	rec := httptest.NewRecorder()
 	hdl.Timeline(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp timelineResponse
-
-	err := json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	return resp
+	return apitest.Decode[timelineResponse](t, rec)
 }
 
 // seedTimelineFixture writes one row into every lane the timeline merges: a node/agent pair for
@@ -361,46 +347,28 @@ func seedTimelineFixture(t *testing.T, queries *db.Queries) {
 
 	ctx := context.Background()
 
-	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{
 		NodeID:        "node-1",
 		Hostname:      "pollux",
-		Role:          "worker",
-		Availability:  "active",
-		Status:        "ready",
 		EngineVersion: "27.4.0",
-		OS:            "linux",
-		Arch:          "amd64",
 	})
-	if err != nil {
-		t.Fatalf("upsert node: %v", err)
-	}
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
 		AgentID:   "agent-1",
 		TokenHash: "hash",
 		Hostname:  "pollux",
-		OS:        "linux",
-		Arch:      "amd64",
-		SwarmRole: "worker",
 	})
-	if err != nil {
-		t.Fatalf("insert agent: %v", err)
-	}
 
-	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:       "svc-1",
 		Name:            "web",
-		Mode:            "replicated",
 		ImageRef:        "nginx:1.27",
 		UpdateState:     sql.NullString{String: "rollback_started", Valid: true},
 		UpdateMsg:       sql.NullString{String: "update paused: task failed", Valid: true},
 		UpdateStartedAt: sql.NullString{String: "2026-01-02T15:04:00Z", Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+	err := queries.UpsertTask(ctx, &db.UpsertTaskParams{
 		TaskID:       "task-1",
 		ServiceID:    sql.NullString{String: "svc-1", Valid: true},
 		NodeID:       sql.NullString{String: "node-1", Valid: true},

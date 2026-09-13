@@ -34,7 +34,11 @@ import (
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
+	"github.com/leinardi/runhold/internal/testsync"
 )
+
+// releaseWaitTimeout bounds how long a test waits for a goroutine to catch up.
+const releaseWaitTimeout = 2 * time.Second
 
 // fakeTagLister answers with a fixed tag list, counting the calls so a test can tell a fetch from
 // a cache hit, and can be made to block or fail.
@@ -218,7 +222,12 @@ func TestCheckReleases_DetectsNewerRelease(t *testing.T) {
 		t.Error("detection advanced the delivery watermark")
 	}
 
-	waitFor(t, func() bool { return len(events()) > 0 })
+	testsync.WaitFor(
+		t,
+		releaseWaitTimeout,
+		"a release event to be published",
+		func() bool { return len(events()) > 0 },
+	)
 
 	published := events()
 	if published[0].Kind != db.ReleaseKindMajor || published[0].LatestTag != "2.0.0" {
@@ -550,7 +559,12 @@ func TestCheckReleases_PublishesUntilTheWatermarkMoves(t *testing.T) {
 		t.Fatalf("first pass: %v", err)
 	}
 
-	waitFor(t, func() bool { return len(events()) == 1 })
+	testsync.WaitFor(
+		t,
+		releaseWaitTimeout,
+		"the first release event",
+		func() bool { return len(events()) == 1 },
+	)
 
 	// Nobody delivered anything, so the detection is still outstanding and is published again.
 	_, err = eng.CheckReleases(context.Background())
@@ -558,7 +572,12 @@ func TestCheckReleases_PublishesUntilTheWatermarkMoves(t *testing.T) {
 		t.Fatalf("second pass: %v", err)
 	}
 
-	waitFor(t, func() bool { return len(events()) == 2 })
+	testsync.WaitFor(
+		t,
+		releaseWaitTimeout,
+		"the second release event",
+		func() bool { return len(events()) == 2 },
+	)
 
 	// The notifier's mark is what stops it.
 	err = queries.MarkImageReleaseNotified(context.Background(), ref, db.ReleaseKindMajor, "2.0.0")
@@ -583,7 +602,12 @@ func TestCheckReleases_PublishesUntilTheWatermarkMoves(t *testing.T) {
 		t.Fatalf("forced targeted check: %v", err)
 	}
 
-	waitFor(t, func() bool { return len(events()) == 3 })
+	testsync.WaitFor(
+		t,
+		releaseWaitTimeout,
+		"the third release event",
+		func() bool { return len(events()) == 3 },
+	)
 
 	published := events()
 	if published[2].LatestTag != "3.0.0" {
@@ -626,7 +650,12 @@ func TestReleaseChecksNeverBlockDigestChecks(t *testing.T) {
 
 	// The tag lister is inside its blocking call before the digest check runs, so any coupling
 	// between the two would show up here as a hang rather than as a race.
-	waitFor(t, func() bool { return blocked.calls.Load() > 0 })
+	testsync.WaitFor(
+		t,
+		releaseWaitTimeout,
+		"the tag lister to block",
+		func() bool { return blocked.calls.Load() > 0 },
+	)
 
 	started := time.Now()
 
@@ -867,20 +896,4 @@ func TestReleaseExceedsWatermark(t *testing.T) {
 			}
 		})
 	}
-}
-
-// waitFor polls until cond holds, so a test never depends on how long a goroutine takes.
-func waitFor(t *testing.T, cond func() bool) {
-	t.Helper()
-
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	t.Fatal("condition not met within the deadline")
 }

@@ -22,14 +22,15 @@ package images_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/images"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 const sizeTestRef = "nginx:1.2.3"
@@ -57,18 +58,11 @@ func listImagesForSize(t *testing.T, queries *db.Queries) []sizeImageItem {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []sizeImageItem `json:"items"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	return resp.Items
 }
@@ -81,34 +75,22 @@ func seedSizeCluster(t *testing.T, queries *db.Queries, sizes map[string]sql.Nul
 	ctx := context.Background()
 	now := time.Now().UTC().Format(time.RFC3339)
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:   "svc-1",
 		Name:        "svc-1",
-		Mode:        "replicated",
 		ImageRef:    sizeTestRef,
 		CollectedAt: now,
 	})
-	if err != nil {
-		t.Fatalf("seed service: %v", err)
-	}
 
 	arches := map[string]string{"node-amd": "amd64", "node-arm": "arm64"}
 
 	for nodeID, arch := range arches {
-		nodeErr := queries.UpsertNode(ctx, &db.UpsertNodeParams{
-			NodeID:        nodeID,
-			Hostname:      nodeID,
-			Role:          "worker",
-			Availability:  "active",
-			Status:        "ready",
-			EngineVersion: "27.0.0",
-			OS:            "linux",
-			Arch:          arch,
-			CollectedAt:   now,
+		apitest.SeedNode(t, queries, &db.UpsertNodeParams{
+			NodeID:      nodeID,
+			Hostname:    nodeID,
+			Arch:        arch,
+			CollectedAt: now,
 		})
-		if nodeErr != nil {
-			t.Fatalf("seed node %q: %v", nodeID, nodeErr)
-		}
 
 		taskErr := queries.UpsertTask(ctx, &db.UpsertTaskParams{
 			TaskID:       "task-" + nodeID,
@@ -144,7 +126,7 @@ func seedSizeCluster(t *testing.T, queries *db.Queries, sizes map[string]sql.Nul
 func TestImagesList_SizeIsReportedPerNodePlatform(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedSizeCluster(t, queries, map[string]sql.NullInt64{
 		"linux/amd64": {Int64: 42_000_000, Valid: true},
@@ -188,7 +170,7 @@ func TestImagesList_SizeIsReportedPerNodePlatform(t *testing.T) {
 func TestImagesList_NodeSizesComeFromTheWinningService(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	seedSizeCluster(t, queries, map[string]sql.NullInt64{
@@ -197,22 +179,17 @@ func TestImagesList_NodeSizesComeFromTheWinningService(t *testing.T) {
 
 	// The second service declares the same reference but overrides to a different image, whose
 	// check carries a size of its own for the same platform.
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-2",
 		Name:      "svc-2",
-		Mode:      "replicated",
 		ImageRef:  sizeTestRef,
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/other:1.0.0"}`,
 			Valid:  true,
 		},
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("seed overriding service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:      "ghcr.io/org/other:1.0.0",
 		Platform:      "linux/amd64",
 		RemoteDigest:  sql.NullString{String: "sha256:other", Valid: true},
@@ -260,7 +237,7 @@ func TestImagesList_NodeSizesComeFromTheWinningService(t *testing.T) {
 func TestImagesList_UnsizedPlatformReportsNothing(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedSizeCluster(t, queries, map[string]sql.NullInt64{
 		"linux/amd64": {Int64: 42_000_000, Valid: true},

@@ -22,23 +22,16 @@ package problems_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/problems"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
-
-// openTestDB creates an in-memory SQLite DB with migrations applied.
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
 
 type listResponse struct {
 	Items []struct {
@@ -68,18 +61,9 @@ func list(t *testing.T, hdl *problems.Handler) listResponse {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body listResponse
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	return body
+	return apitest.Decode[listResponse](t, rec)
 }
 
 func thresholds() problems.Thresholds {
@@ -95,7 +79,7 @@ func thresholds() problems.Thresholds {
 func TestListEmpty(t *testing.T) {
 	t.Parallel()
 
-	hdl := problems.New(openTestDB(t), nil, thresholds())
+	hdl := problems.New(dbtest.Queries(t), nil, thresholds())
 
 	body := list(t, hdl)
 	if body.Total != 0 || len(body.Items) != 0 {
@@ -111,41 +95,23 @@ func nullInt(value int64) sql.NullInt64 {
 func TestListReportsSeededProblems(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	queries := openTestDB(t)
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	// Pre-computed bcrypt hash at MinCost — not a real credential.
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+	queries := dbtest.Queries(t)
 
 	const agentID = "22222222-2222-4222-8222-222222222222"
 
-	// InsertAgent enrolls offline, which is the problem this asserts on.
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       agentID,
-		TokenHash:     tokenHash,
-		Hostname:      "worker-1",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "none",
-		EnrolledAt:    time.Now().UTC(),
+	// A newly enrolled agent is offline, which is the problem this asserts on.
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID:   agentID,
+		Hostname:  "worker-1",
+		SwarmRole: "none",
 	})
-	if err != nil {
-		t.Fatalf("insert agent: %v", err)
-	}
 
-	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:       "svc-1",
 		Name:            "api",
-		Mode:            "replicated",
 		ImageRef:        "nginx:latest",
 		ReplicasDesired: nullInt(2),
-		CollectedAt:     now,
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := problems.New(queries, nil, thresholds())
 	body := list(t, hdl)

@@ -21,7 +21,6 @@ package stream_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -30,6 +29,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/eventbus"
 )
@@ -44,12 +44,7 @@ func TestWriteLogStreamResponse(t *testing.T) {
 		t.Errorf("status: got %d, want 200", rec.Code)
 	}
 
-	var body stream.LogStreamRequest
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	body := apitest.Decode[stream.LogStreamRequest](t, rec)
 
 	if body.StreamID != "test-stream-42" {
 		t.Errorf("streamId: got %q, want %q", body.StreamID, "test-stream-42")

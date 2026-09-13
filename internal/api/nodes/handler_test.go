@@ -22,15 +22,13 @@ package nodes_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/nodes"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
@@ -41,8 +39,6 @@ import (
 const (
 	testAgentID = "33333333-3333-4333-8333-333333333333"
 	testNodeID  = "node-telemetry"
-	// Pre-computed bcrypt hash at MinCost — not a real credential.
-	testTokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 )
 
 // telemetryJSON mirrors the handler's own nodeTelemetryJSON, which is unexported. Pointers
@@ -60,12 +56,6 @@ type nodeJSON struct {
 	Telemetry *telemetryJSON `json:"telemetry"`
 }
 
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
 // seedBoundNode creates an agent bound to a node, which is what makes a host reading reachable
 // from the node surface at all.
 func seedBoundNode(t *testing.T, queries *db.Queries) string {
@@ -74,36 +64,19 @@ func seedBoundNode(t *testing.T, queries *db.Queries) string {
 	ctx := context.Background()
 	now := time.Now().UTC().Format(time.RFC3339)
 
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       testAgentID,
-		TokenHash:     testTokenHash,
-		Hostname:      "worker-1",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "worker",
-		EnrolledAt:    time.Now().UTC(),
-	})
-	if err != nil {
-		t.Fatalf("insert agent: %v", err)
-	}
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID: testAgentID,
 
-	err = queries.UpsertNode(ctx, &db.UpsertNodeParams{
-		NodeID:        testNodeID,
-		Hostname:      "worker-1.local",
-		Role:          "worker",
-		Availability:  "active",
-		Status:        "ready",
-		EngineVersion: "27.0.0",
-		OS:            "linux",
-		Arch:          "amd64",
-		CollectedAt:   now,
+		Hostname: "worker-1",
 	})
-	if err != nil {
-		t.Fatalf("upsert node: %v", err)
-	}
 
-	_, err = queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{
+		NodeID:      testNodeID,
+		Hostname:    "worker-1.local",
+		CollectedAt: now,
+	})
+
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
 		AgentID:    testAgentID,
 		State:      db.AgentNodeBindingStateSwarmNode,
 		NodeID:     testNodeID,
@@ -130,18 +103,9 @@ func listNodes(t *testing.T, hdl *nodes.Handler) []nodeJSON {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body []nodeJSON
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	return body
+	return apitest.Decode[[]nodeJSON](t, rec)
 }
 
 func getNode(t *testing.T, hdl *nodes.Handler) nodeJSON {
@@ -154,33 +118,22 @@ func getNode(t *testing.T, hdl *nodes.Handler) nodeJSON {
 		http.NoBody,
 	)
 
-	routeCtx := chi.NewRouteContext()
-	routeCtx.URLParams.Add("id", testNodeID)
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx))
+	req = apitest.WithChiParam(req, "id", testNodeID)
 
 	rec := httptest.NewRecorder()
 
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body nodeJSON
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	return body
+	return apitest.Decode[nodeJSON](t, rec)
 }
 
 // A reading the agent could take reports a percentage against its own total.
 func TestNodeTelemetryReported(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	now := seedBoundNode(t, queries)
 
 	const (
@@ -244,7 +197,7 @@ func TestNodeTelemetryReported(t *testing.T) {
 func TestNodeTelemetryUnavailableIsNull(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	now := seedBoundNode(t, queries)
 
 	err := queries.UpsertAgentTelemetry(context.Background(), &db.UpsertAgentTelemetryParams{
@@ -275,7 +228,7 @@ func TestNodeTelemetryUnavailableIsNull(t *testing.T) {
 func TestNodeTelemetryZeroTotalIsNull(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	now := seedBoundNode(t, queries)
 
 	err := queries.UpsertAgentTelemetry(context.Background(), &db.UpsertAgentTelemetryParams{
@@ -300,7 +253,7 @@ func TestNodeTelemetryZeroTotalIsNull(t *testing.T) {
 func TestNodeTelemetryAbsentWhenNeverReported(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedBoundNode(t, queries)
 
 	rec := getNode(t, nodes.New(queries, nil, nil))
@@ -348,9 +301,7 @@ func postPrune(t *testing.T, hdl *nodes.Handler, body string) *httptest.Response
 		strings.NewReader(body),
 	)
 
-	routeCtx := chi.NewRouteContext()
-	routeCtx.URLParams.Add("id", testNodeID)
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx))
+	req = apitest.WithChiParam(req, "id", testNodeID)
 
 	rec := httptest.NewRecorder()
 	hdl.Prune(rec, req)
@@ -361,14 +312,9 @@ func postPrune(t *testing.T, hdl *nodes.Handler, body string) *httptest.Response
 func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Code string `json:"code"`
-	}
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode error envelope %q: %v", rec.Body.String(), err)
-	}
+	}](t, rec)
 
 	return body.Code
 }
@@ -378,24 +324,17 @@ func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 func TestNodePruneAcceptedReturnsTheRun(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
 	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":true}`)
 
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusAccepted)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		RunID  string `json:"runId"`
 		Status string `json:"status"`
-	}
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if body.RunID != "run-1" || body.Status != "running" {
 		t.Errorf("body = %+v, want the started run", body)
@@ -418,14 +357,12 @@ func TestNodePruneAcceptedReturnsTheRun(t *testing.T) {
 func TestNodePruneEmptyBodyIsNoOverride(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
 	rec := postPrune(t, nodes.New(queries, nil, planner), "")
 
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusAccepted)
 
 	if planner.opts.Override {
 		t.Error("a request that asked for nothing must not override the protect label")
@@ -447,7 +384,7 @@ func TestNodePruneConflictsAreDistinguished(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		queries := openTestDB(t)
+		queries := dbtest.Queries(t)
 		planner := &stubPlanner{runErr: tc.err}
 
 		rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
@@ -468,7 +405,7 @@ func TestNodePruneConflictsAreDistinguished(t *testing.T) {
 func TestNodePruneUnknownNodeIsNotFound(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	planner := &stubPlanner{runErr: sql.ErrNoRows}
 
 	rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
@@ -482,7 +419,7 @@ func TestNodePruneUnknownNodeIsNotFound(t *testing.T) {
 func TestNodePruneMalformedBodyIsRejected(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
 	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":`)

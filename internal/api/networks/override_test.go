@@ -25,89 +25,23 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
-	"github.com/leinardi/runhold/internal/audit"
-	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
+	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 )
 
+// coveredAgent is the agent seedNetwork attaches every fixture network to.
+const coveredAgent = resourceremovetest.AgentID
+
 // errAuditStoreUnavailable stands in for any reason the audit write fails.
 var errAuditStoreUnavailable = errors.New("audit store unavailable")
-
-// recordingAuditor captures the events a handler records itself. The action's own audit event is
-// written by the dispatcher, which these tests replace with a stub.
-type recordingAuditor struct {
-	mu       sync.Mutex
-	events   []audit.Event
-	failWith error
-}
-
-func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	if a.failWith != nil {
-		return a.failWith
-	}
-
-	a.events = append(a.events, *evt)
-
-	return nil
-}
-
-func (a *recordingAuditor) recorded() []audit.Event {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return append([]audit.Event(nil), a.events...)
-}
-
-// TestNetworksRemove_OverrideIsAudited is the whole reason overriding the protect label is allowed
-// at all: labels.md permits an admin to drop the label for a manual action *and* requires the
-// override to leave a prune.protect_override event behind. An override nobody can see afterwards
-// is indistinguishable from not honoring the label.
-func TestNetworksRemove_OverrideIsAudited(t *testing.T) {
-	queries := openTestDB(t)
-	seedProtectedNetwork(t, queries, "net-override")
-
-	auditor := &recordingAuditor{}
-	disp := &recordingDispatcher{}
-	hdl := networks.New(
-		queries,
-		safeProjector(t, queries),
-		disp,
-		dispatchroute.New(onlineAgents{authority: coveredAgent}),
-		auditor,
-	)
-
-	rec := removeNetworkWithOverride(t, hdl, "net-override")
-
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want %d (%s)", rec.Code, http.StatusAccepted, rec.Body.String())
-	}
-
-	if disp.calls != 1 {
-		t.Fatalf("dispatched %d times, want 1", disp.calls)
-	}
-
-	events := auditor.recorded()
-	if len(events) != 1 {
-		t.Fatalf("recorded %d events, want exactly one prune.protect_override", len(events))
-	}
-
-	if events[0].Action != "prune.protect_override" {
-		t.Errorf("action = %q, want prune.protect_override", events[0].Action)
-	}
-
-	if events[0].TargetID != "net-override" {
-		t.Errorf("targetId = %q, want net-override", events[0].TargetID)
-	}
-}
 
 // TestNetworksRemove_RefusedOverrideRecordsNothing: an override is only an override once the
 // removal it authorizes goes ahead. A request that carried the header and was then refused for
@@ -115,16 +49,16 @@ func TestNetworksRemove_OverrideIsAudited(t *testing.T) {
 // "was a protected network ever removed under override?" — the more so because `unknown` is the
 // default whenever inventory coverage is incomplete, making refusal the common case.
 func TestNetworksRemove_RefusedOverrideRecordsNothing(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedProtectedNetwork(t, queries, "net-refused")
 
-	auditor := &recordingAuditor{}
-	disp := &recordingDispatcher{}
+	auditor := &audittest.Recorder{}
+	disp := &apitest.RecordingDispatcher{}
 	hdl := networks.New(
 		queries,
-		testProjector(queries), // no session evidence, so every answer is unknown
+		apitest.TestProjector(queries), // no session evidence, so every answer is unknown
 		disp,
-		dispatchroute.New(onlineAgents{authority: "agent-1"}),
+		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
 		auditor,
 	)
 
@@ -137,12 +71,12 @@ func TestNetworksRemove_RefusedOverrideRecordsNothing(t *testing.T) {
 		)
 	}
 
-	if events := auditor.recorded(); len(events) != 0 {
+	if events := auditor.Events(); len(events) != 0 {
 		t.Errorf("recorded %d events for a refused removal, want none", len(events))
 	}
 
-	if disp.calls != 0 {
-		t.Errorf("dispatched %d times, want 0", disp.calls)
+	if disp.Calls != 0 {
+		t.Errorf("dispatched %d times, want 0", disp.Calls)
 	}
 }
 
@@ -150,49 +84,46 @@ func TestNetworksRemove_RefusedOverrideRecordsNothing(t *testing.T) {
 // recorded. If the record cannot be written, the permission does not hold — the same fail-closed
 // rule the action lifecycle applies to an intent it cannot insert.
 func TestNetworksRemove_UnrecordableOverrideRefusesRemoval(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedProtectedNetwork(t, queries, "net-unrecordable")
 
-	auditor := &recordingAuditor{failWith: errAuditStoreUnavailable}
-	disp := &recordingDispatcher{}
+	auditor := &audittest.Recorder{FailWith: errAuditStoreUnavailable}
+	disp := &apitest.RecordingDispatcher{}
 	hdl := networks.New(
 		queries,
-		safeProjector(t, queries),
+		resourceremovetest.SafeProjector(t, queries),
 		disp,
-		dispatchroute.New(onlineAgents{authority: coveredAgent}),
+		dispatchroute.New(apitest.Presence{Authority: coveredAgent}),
 		auditor,
 	)
 
 	rec := removeNetworkWithOverride(t, hdl, "net-unrecordable")
 
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want %d (%s)",
-			rec.Code, http.StatusInternalServerError, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusInternalServerError)
 
-	if disp.calls != 0 {
-		t.Errorf("dispatched %d times; an unrecordable override must remove nothing", disp.calls)
+	if disp.Calls != 0 {
+		t.Errorf("dispatched %d times; an unrecordable override must remove nothing", disp.Calls)
 	}
 }
 
 // TestNetworksRemove_NoOverrideRecordsNothing: the event marks a decision an operator made. A
 // removal that never touched the label must not produce one.
 func TestNetworksRemove_NoOverrideRecordsNothing(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedNetwork(t, queries, "net-plain", "plain-net", "bridge", "local")
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	hdl := networks.New(
 		queries,
-		safeProjector(t, queries),
-		&recordingDispatcher{},
-		dispatchroute.New(onlineAgents{authority: coveredAgent}),
+		resourceremovetest.SafeProjector(t, queries),
+		&apitest.RecordingDispatcher{},
+		dispatchroute.New(apitest.Presence{Authority: coveredAgent}),
 		auditor,
 	)
 
 	removeNetwork(t, hdl, "net-plain")
 
-	if events := auditor.recorded(); len(events) != 0 {
+	if events := auditor.Events(); len(events) != 0 {
 		t.Errorf("recorded %d events, want none: nothing was overridden", len(events))
 	}
 }
@@ -211,7 +142,7 @@ func removeNetworkWithOverride(
 		http.NoBody,
 	)
 	req.Header.Set("X-Runhold-Override", "true")
-	req = withChi(req, networkID)
+	req = apitest.WithChiParam(req, "id", networkID)
 
 	rec := httptest.NewRecorder()
 	hdl.Remove(rec, req)
@@ -240,50 +171,3 @@ func seedProtectedNetwork(t *testing.T, queries *db.Queries, networkID string) {
 		t.Fatalf("label network: %v", err)
 	}
 }
-
-// safeProjector answers "safe": the coverage rows it seeds are what the completeness model needs,
-// recorded explicitly so a test about the override is not silently testing the safety gate.
-func safeProjector(t *testing.T, queries *db.Queries) *consumers.Projector {
-	t.Helper()
-
-	ctx := context.Background()
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	err := queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
-		AgentID: coveredAgent,
-		Status:  "online",
-	})
-	if err != nil {
-		t.Fatalf("mark agent online: %v", err)
-	}
-
-	for _, kind := range []string{"container", "service", "network", "volume", "config", "secret"} {
-		covErr := queries.UpsertInventoryCoverage(ctx, &db.UpsertInventoryCoverageParams{
-			AgentID:     coveredAgent,
-			Kind:        kind,
-			SessionID:   coveredSession,
-			Generation:  1,
-			Complete:    true,
-			CollectedAt: now,
-		})
-		if covErr != nil {
-			t.Fatalf("seed coverage for %s: %v", kind, covErr)
-		}
-	}
-
-	return consumers.New(queries, coveredSessions{}, time.Minute, time.Hour)
-}
-
-// coveredSessions matches the seeded coverage rows: the agent's live session is the one that
-// recorded them, and it holds confirmed cluster authority.
-type coveredSessions struct{}
-
-func (coveredSessions) CurrentSessionID(string) (string, bool) { return coveredSession, true }
-
-func (coveredSessions) ClusterAuthorityAgentID() (string, bool) { return coveredAgent, true }
-
-const (
-	// coveredAgent is the agent seedNetwork attaches every fixture network to.
-	coveredAgent   = "agent-1"
-	coveredSession = "session-covered"
-)

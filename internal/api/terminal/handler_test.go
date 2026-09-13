@@ -35,6 +35,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	apiTerminal "github.com/leinardi/runhold/internal/api/terminal"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
@@ -159,51 +160,27 @@ func newStreamServerWithAuditor(
 ) (*httptest.Server, *stubHub, *terminal.Manager) {
 	t.Helper()
 
-	ctx := context.Background()
-
 	queries := dbtest.Queries(t)
 
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       testAgentID,
-		TokenHash:     "unused",
-		Hostname:      "stream-test",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "worker",
-		EnrolledAt:    time.Now().UTC(),
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID:   testAgentID,
+		TokenHash: "unused",
+		Hostname:  "stream-test",
 	})
-	if err != nil {
-		t.Fatalf("seed agent: %v", err)
-	}
 
-	err = queries.UpsertNode(ctx, &db.UpsertNodeParams{
-		NodeID:        testNodeID,
-		Hostname:      testNodeID + ".local",
-		Role:          "worker",
-		Availability:  "active",
-		Status:        "ready",
-		EngineVersion: "27.0.0",
-		OS:            "linux",
-		Arch:          "amd64",
-		CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{
+		NodeID:   testNodeID,
+		Hostname: testNodeID + ".local",
 	})
-	if err != nil {
-		t.Fatalf("seed node: %v", err)
-	}
 
-	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID: testContainerID,
 		AgentID:     sql.NullString{String: testAgentID, Valid: true},
 		NodeID:      sql.NullString{String: testNodeID, Valid: true},
 		Name:        "stream-test-container",
 		ImageRef:    "alpine:3",
 		Status:      "running",
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("seed container: %v", err)
-	}
 
 	cfg := config.TerminalConfig{
 		Enabled:             true,

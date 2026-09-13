@@ -22,7 +22,6 @@ package images_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -32,6 +31,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/images"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/logtest"
 )
 
 // noopChecker satisfies the images.Checker interface with no-op behavior.
@@ -72,29 +73,18 @@ func (noopChecker) CheckReleasesForRefs(
 
 func (noopChecker) Defaults() labels.Defaults { return labels.Defaults{} }
 
-// openTestDB creates an in-memory SQLite DB with migrations applied.
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
 // TestImagesList_SemverPinnedState verifies that deriveImageStateForService returns
 // StateSemverPinned (not the historical StatePinned mismap) for semver-pinned image refs.
 func TestImagesList_SemverPinnedState(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-semver",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:1.27.3", // semver-pinned
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, noopChecker{})
 	req := httptest.NewRequestWithContext(
@@ -106,18 +96,11 @@ func TestImagesList_SemverPinnedState(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -143,17 +126,13 @@ func TestImagesList_SemverPinnedState(t *testing.T) {
 func TestImagesList_DigestPinnedState(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-digest",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, noopChecker{})
 	req := httptest.NewRequestWithContext(
@@ -165,18 +144,11 @@ func TestImagesList_DigestPinnedState(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -203,40 +175,32 @@ func TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCross
 ) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	const declaredRef = "nginx:latest"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-a",
 		Name:      "app-a",
-		Mode:      "replicated",
 		ImageRef:  declaredRef,
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app-a:latest"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service A: %v", err)
-	}
 
-	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-b",
 		Name:      "app-b",
-		Mode:      "replicated",
 		ImageRef:  declaredRef,
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app-b:latest"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service B: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app-a:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -270,18 +234,11 @@ func TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCross
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	// Both services declare the same imageRef, so they aggregate into a single row; the
 	// higher-priority (failure) state must win, sourced from A's own check — never blended with
@@ -317,28 +274,24 @@ func TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCross
 func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	pinnedRef := "nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-pinned-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  pinnedRef,
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app:latest"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -357,18 +310,11 @@ func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) 
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -389,42 +335,31 @@ func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) 
 func TestImagesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	overrideRef := "ghcr.io/org/app@sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-floating-pinned-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"` + overrideRef + `"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, noopChecker{})
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/images", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -445,20 +380,16 @@ func TestImagesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing.T
 func TestImagesList_AnonymousFlag(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-anon",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:      "nginx:latest",
 		Platform:      "linux/amd64",
 		RemoteDigest:  sql.NullString{String: "sha256:anon1111", Valid: true},
@@ -475,18 +406,11 @@ func TestImagesList_AnonymousFlag(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -504,20 +428,16 @@ func TestImagesList_AnonymousFlag(t *testing.T) {
 func TestImagesList_LastSuccessAt(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-last-success",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:      "nginx:latest",
 		Platform:      "linux/amd64",
 		RemoteDigest:  sql.NullString{String: "sha256:success1111", Valid: true},
@@ -533,18 +453,11 @@ func TestImagesList_LastSuccessAt(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -564,20 +477,16 @@ func TestImagesList_LastSuccessAt(t *testing.T) {
 func TestImagesList_LastSuccessAt_NeverSucceeded(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-never-success",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "nginx:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "auth", Valid: true},
@@ -592,18 +501,11 @@ func TestImagesList_LastSuccessAt_NeverSucceeded(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -626,20 +528,16 @@ func TestImagesList_LastSuccessAt_NeverSucceeded(t *testing.T) {
 func TestImagesList_NoCredentialState(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-no-cred",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "ghcr.io/org/app:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -658,18 +556,11 @@ func TestImagesList_NoCredentialState(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one image item")
@@ -692,21 +583,17 @@ func TestImagesList_NoCredentialState(t *testing.T) {
 func TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-monitor-fail",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "ghcr.io/org/app:latest",
 		Labels:    sql.NullString{String: `{"runhold.update":"monitor-only"}`, Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -725,18 +612,11 @@ func TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -757,26 +637,22 @@ func TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.
 func TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-declared-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app:stable"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:stable",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -795,18 +671,11 @@ func TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testin
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -834,21 +703,17 @@ func TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testin
 func TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-img-multi-anon",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// t1: amd64 succeeds anonymously.
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:      "nginx:latest",
 		Platform:      "linux/amd64",
 		RemoteDigest:  sql.NullString{String: "sha256:amd64old0000000000000000000000", Valid: true},
@@ -889,18 +754,11 @@ func TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -931,24 +789,20 @@ func TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess(t *testing.T) {
 func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	const trackedRef = "ghcr.io/acme/orphaned-service-app:latest"
 
 	// No service declares trackedRef — only a container does.
-	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID: "c1",
 		Name:        "orphaned-app",
 		ImageRef:    trackedRef,
 		Status:      "running",
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("upsert container: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef: trackedRef,
 		Platform: "linux/amd64",
 		RemoteDigest: sql.NullString{
@@ -967,18 +821,11 @@ func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -1000,25 +847,21 @@ func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
 func TestCheckAll_FullSweep_PublishesImageCheckStale(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	const trackedRef = "ghcr.io/acme/app:latest"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  trackedRef,
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Pre-populate a stale row (never succeeded) — noopChecker's CheckAll is a no-op, so this row
 	// is what PublishStaleImageChecks must find and report; the test only needs CheckAll to
 	// *return* as if a scan happened, not to actually perform registry I/O.
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:    trackedRef,
 		Platform:    "linux/amd64",
 		LastCheckAt: 100,
@@ -1039,9 +882,7 @@ func TestCheckAll_FullSweep_PublishesImageCheckStale(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.CheckAll(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
 	deadline := time.Now().Add(2 * time.Second)
 
@@ -1077,70 +918,22 @@ func (failingChecker) Sweep(
 	return imagecheck.Summary{}, imagecheck.ReleaseSummary{}, errFailingCheckAll
 }
 
-// logCapture is a minimal slog.Handler that records every log record's message, letting a test
-// assert a warning fired without depending on log output formatting.
-type logCapture struct {
-	mu   sync.Mutex
-	msgs []string
-}
-
-func (*logCapture) Enabled(context.Context, slog.Level) bool { return true }
-
-//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
-func (lc *logCapture) Handle(_ context.Context, rec slog.Record) error {
-	lc.mu.Lock()
-	defer lc.mu.Unlock()
-
-	lc.msgs = append(lc.msgs, rec.Message)
-
-	return nil
-}
-
-func (lc *logCapture) WithAttrs(_ []slog.Attr) slog.Handler { return lc }
-func (lc *logCapture) WithGroup(_ string) slog.Handler      { return lc }
-
-func (lc *logCapture) messages() []string {
-	lc.mu.Lock()
-	defer lc.mu.Unlock()
-
-	return append([]string(nil), lc.msgs...)
-}
-
-func withCapturedLogs(t *testing.T) *logCapture {
-	t.Helper()
-
-	capture := &logCapture{}
-	original := logger.L()
-
-	logger.Set(slog.New(capture))
-
-	t.Cleanup(func() {
-		logger.Set(original)
-	})
-
-	return capture
-}
-
 // TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost locks in that the manual full-sweep branch of
 // POST /api/images/check also runs the unmatched-registry-host check (images.md §9.10.1), not only
 // image_check.stale — a manually triggered scan is "a scan run" for both end-of-scan-run
 // diagnostics, not a silent exception for either one.
 func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost(t *testing.T) {
-	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
-	capture := withCapturedLogs(t)
+	// Not t.Parallel(): logtest.Install mutates the process-wide logger.
+	capture := logtest.Install(t)
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, noopChecker{})
 	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
@@ -1149,13 +942,11 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.CheckAll(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Messages() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -1164,7 +955,7 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost(t *testing.T) {
 	if !found {
 		t.Errorf(
 			"expected an unmatched-registry-host warning from the full-sweep CheckAll branch, got: %v",
-			capture.messages(),
+			capture.Messages(),
 		)
 	}
 }
@@ -1174,21 +965,17 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost(t *testing.T) {
 // registry-host check — it does not depend on anything CheckAll itself produced, so a registry
 // failure must not also suppress this unrelated, local diagnostic.
 func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_EvenWhenCheckAllFails(t *testing.T) {
-	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
-	capture := withCapturedLogs(t)
+	// Not t.Parallel(): logtest.Install mutates the process-wide logger.
+	capture := logtest.Install(t)
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, failingChecker{})
 	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
@@ -1197,13 +984,11 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_EvenWhenCheckAllFails(t *
 	rec := httptest.NewRecorder()
 	hdl.CheckAll(rec, req)
 
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusInternalServerError)
-	}
+	apitest.RequireStatus(t, rec, http.StatusInternalServerError)
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Messages() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -1212,7 +997,7 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_EvenWhenCheckAllFails(t *
 	if !found {
 		t.Errorf(
 			"expected the unmatched-registry-host warning even though CheckAll failed, got: %v",
-			capture.messages(),
+			capture.Messages(),
 		)
 	}
 }
@@ -1260,20 +1045,20 @@ func (c orderTrackingChecker) CheckAll(ctx context.Context) (imagecheck.Summary,
 }
 
 // orderTrackingHandler is a slog.Handler that records "warn" into a shared orderRecorder whenever
-// the unmatched-host warning is logged, alongside whatever else logCapture already does.
+// the unmatched-host warning is logged, alongside whatever else logtest.Capture already does.
 type orderTrackingHandler struct {
-	*logCapture
+	*logtest.Capture
 
 	order *orderRecorder
 }
 
-//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+//nolint:gocritic,wrapcheck // slog.Handler signature; the capture's error passes through
 func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) error {
 	if strings.Contains(rec.Message, "matches no tracked image") {
 		oh.order.record("warn")
 	}
 
-	return oh.logCapture.Handle(ctx, rec)
+	return oh.Capture.Handle(ctx, rec)
 }
 
 // TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll locks in that the unmatched-
@@ -1281,21 +1066,17 @@ func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) err
 // images.md §9.10.1 means this attempt's actual outcome, not a snapshot taken before it started.
 func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll(t *testing.T) {
 	order := &orderRecorder{}
-	capture := withCapturedLogs(t)
-	logger.Set(slog.New(&orderTrackingHandler{logCapture: capture, order: order}))
+	capture := logtest.Install(t)
+	logger.Set(slog.New(&orderTrackingHandler{Capture: capture, order: order}))
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := images.New(queries, orderTrackingChecker{order: order})
 	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
@@ -1342,7 +1123,7 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll(t *testing.
 func TestRefreshHistoryFailed_ComposeTargetOmitsServiceID(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	err := queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
@@ -1381,7 +1162,7 @@ func TestRefreshHistoryFailed_ComposeTargetOmitsServiceID(t *testing.T) {
 
 	hdl.RefreshHistoryFailed(rec, req)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []struct {
 			ID         string  `json:"id"`
 			TargetType string  `json:"targetType"`
@@ -1389,12 +1170,7 @@ func TestRefreshHistoryFailed_ComposeTargetOmitsServiceID(t *testing.T) {
 			TargetName *string `json:"targetName"`
 			ServiceID  *string `json:"serviceId"`
 		} `json:"items"`
-	}
-
-	decErr := json.NewDecoder(rec.Body).Decode(&resp)
-	if decErr != nil {
-		t.Fatalf("decode response: %v", decErr)
-	}
+	}](t, rec)
 
 	byID := map[string]int{}
 	for idx := range resp.Items {

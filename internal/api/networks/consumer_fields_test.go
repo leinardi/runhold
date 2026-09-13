@@ -22,15 +22,15 @@ package networks_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // networkResponse mirrors only what this test asserts on.
@@ -48,23 +48,9 @@ func seedNetwork(t *testing.T, queries *db.Queries, networkID, name, driver, sco
 	t.Helper()
 
 	// networks.agent_id is a foreign key, so the owning agent must exist first.
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{AgentID: "agent-1", SwarmRole: "manager"})
 
-	err := queries.InsertAgent(context.Background(), &db.InsertAgentParams{
-		AgentID:       "agent-1",
-		TokenHash:     tokenHash,
-		Hostname:      "agent-1-host",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "manager",
-		EnrolledAt:    time.Now().UTC(),
-	})
-	if err != nil && !strings.Contains(err.Error(), "UNIQUE") {
-		t.Fatalf("insert agent: %v", err)
-	}
-
-	err = queries.UpsertNetwork(context.Background(), &db.UpsertNetworkParams{
+	err := queries.UpsertNetwork(context.Background(), &db.UpsertNetworkParams{
 		NetworkID:   networkID,
 		AgentID:     sql.NullString{String: "agent-1", Valid: true},
 		Name:        name,
@@ -82,29 +68,22 @@ func seedNetwork(t *testing.T, queries *db.Queries, networkID, name, driver, sco
 // consumer coverage fails and safeToRemove is unknown, while removalEligible is a pure driver/scope
 // policy question that is answerable regardless.
 func TestNetworksList_CarriesConsumerAndRemovalFields(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedNetwork(t, queries, "net-ok", "app_backend", "overlay", "swarm")
 	seedNetwork(t, queries, "net-plugin", "weave0", "weaveworks/net-plugin", "local")
 
-	hdl := networks.New(queries, testProjector(queries), nil, nil, nil)
+	hdl := networks.New(queries, apitest.TestProjector(queries), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/networks", http.NoBody,
 	)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []networkResponse `json:"items"`
-	}
-
-	err := json.Unmarshal(rec.Body.Bytes(), &body)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	byID := make(map[string]networkResponse, len(body.Items))
 	for _, item := range body.Items {

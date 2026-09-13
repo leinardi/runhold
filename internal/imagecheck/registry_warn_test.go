@@ -23,13 +23,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/logtest"
 )
 
 var (
@@ -54,65 +52,8 @@ func (st *listServicesStub) ListContainers(_ context.Context) ([]db.Container, e
 	return st.containers, st.containersErr
 }
 
-// captureHandler is a slog.Handler that records every log record's message, letting a test assert
-// on warning content without depending on log output formatting.
-type captureHandler struct {
-	mu   sync.Mutex
-	msgs []string
-}
-
-func (*captureHandler) Enabled(context.Context, slog.Level) bool { return true }
-
-//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
-func (ch *captureHandler) Handle(_ context.Context, rec slog.Record) error {
-	var line strings.Builder
-
-	line.WriteString(rec.Message)
-
-	rec.Attrs(func(attr slog.Attr) bool {
-		line.WriteByte(' ')
-		line.WriteString(attr.Key)
-		line.WriteByte('=')
-		line.WriteString(attr.Value.String())
-
-		return true
-	})
-
-	ch.mu.Lock()
-	defer ch.mu.Unlock()
-
-	ch.msgs = append(ch.msgs, line.String())
-
-	return nil
-}
-
-func (ch *captureHandler) WithAttrs(_ []slog.Attr) slog.Handler { return ch }
-func (ch *captureHandler) WithGroup(_ string) slog.Handler      { return ch }
-
-func (ch *captureHandler) messages() []string {
-	ch.mu.Lock()
-	defer ch.mu.Unlock()
-
-	return append([]string(nil), ch.msgs...)
-}
-
-func withCapturedLogs(t *testing.T) *captureHandler {
-	t.Helper()
-
-	capture := &captureHandler{}
-	original := logger.L()
-
-	logger.Set(slog.New(capture))
-
-	t.Cleanup(func() {
-		logger.Set(original)
-	})
-
-	return capture
-}
-
 func TestWarnUnmatchedRegistryHosts_WarnsOnUnmatchedHost(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{svcs: []db.Service{
 		{ServiceID: "s1", ImageRef: "nginx:latest"},
@@ -122,7 +63,7 @@ func TestWarnUnmatchedRegistryHosts_WarnsOnUnmatchedHost(t *testing.T) {
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -132,13 +73,13 @@ func TestWarnUnmatchedRegistryHosts_WarnsOnUnmatchedHost(t *testing.T) {
 		t.Errorf(
 			"expected a warning for unmatched host %q, got messages: %v",
 			"ghrc.io",
-			capture.messages(),
+			capture.Lines(),
 		)
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_NoWarningWhenMatched(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{svcs: []db.Service{
 		{ServiceID: "s1", ImageRef: "ghcr.io/acme/app:latest"},
@@ -146,15 +87,15 @@ func TestWarnUnmatchedRegistryHosts_NoWarningWhenMatched(t *testing.T) {
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, []string{"ghcr.io"})
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
-			t.Errorf("unexpected warning for a matched host: %v", capture.messages())
+			t.Errorf("unexpected warning for a matched host: %v", capture.Lines())
 		}
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_DockerHubAliasMatches(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{svcs: []db.Service{
 		{ServiceID: "s1", ImageRef: "nginx:latest"}, // bare ref resolves to docker.io
@@ -162,18 +103,18 @@ func TestWarnUnmatchedRegistryHosts_DockerHubAliasMatches(t *testing.T) {
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, []string{"index.docker.io"})
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			t.Errorf(
 				"unexpected warning: a Docker Hub alias must match a bare-ref service: %v",
-				capture.messages(),
+				capture.Lines(),
 			)
 		}
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_NoServicesTrackedYet_WarnsAnyway(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{svcs: nil}
 
@@ -181,7 +122,7 @@ func TestWarnUnmatchedRegistryHosts_NoServicesTrackedYet_WarnsAnyway(t *testing.
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -190,13 +131,13 @@ func TestWarnUnmatchedRegistryHosts_NoServicesTrackedYet_WarnsAnyway(t *testing.
 	if !found {
 		t.Errorf(
 			"expected every configured host to be reported unmatched when nothing is tracked yet, got: %v",
-			capture.messages(),
+			capture.Lines(),
 		)
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_DeclaredImageLabelOverridesRegistry(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	// The raw ImageRef resolves to docker.io (what the Images tab's tracked-image set is keyed
 	// on), while a runhold.declared-image label points the actual check target at ghcr.io. Both
@@ -214,12 +155,12 @@ func TestWarnUnmatchedRegistryHosts_DeclaredImageLabelOverridesRegistry(t *testi
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, []string{"ghcr.io", "docker.io"})
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			t.Errorf(
 				"both the raw ImageRef registry and the declared-image override target are"+
 					" genuine matches and must not warn: %v",
-				capture.messages(),
+				capture.Lines(),
 			)
 		}
 	}
@@ -228,7 +169,7 @@ func TestWarnUnmatchedRegistryHosts_DeclaredImageLabelOverridesRegistry(t *testi
 func TestWarnUnmatchedRegistryHosts_DeclaredImageLabelOverride_UnrelatedHostStillWarns(
 	t *testing.T,
 ) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	// Neither the raw ImageRef (docker.io) nor the override target (ghcr.io) is quay.io, so a
 	// quay.io host is still genuinely unmatched.
@@ -247,19 +188,19 @@ func TestWarnUnmatchedRegistryHosts_DeclaredImageLabelOverride_UnrelatedHostStil
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
 	}
 
 	if !found {
-		t.Errorf("expected quay.io to warn as genuinely unmatched, got: %v", capture.messages())
+		t.Errorf("expected quay.io to warn as genuinely unmatched, got: %v", capture.Lines())
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_DeclaredImageRefSpecOverridesRegistry(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	// Same override, but via the spec-level DeclaredImageRef rather than a label.
 	queries := &listServicesStub{svcs: []db.Service{
@@ -272,18 +213,18 @@ func TestWarnUnmatchedRegistryHosts_DeclaredImageRefSpecOverridesRegistry(t *tes
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, []string{"ghcr.io"})
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			t.Errorf(
 				"ghcr.io is the DeclaredImageRef override target and must not warn: %v",
-				capture.messages(),
+				capture.Lines(),
 			)
 		}
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_ContainerOnlyRegistryMatches(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	// No services at all — the registry is used only by a standalone/Compose container.
 	queries := &listServicesStub{containers: []db.Container{
@@ -292,18 +233,18 @@ func TestWarnUnmatchedRegistryHosts_ContainerOnlyRegistryMatches(t *testing.T) {
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, []string{"ghcr.io"})
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "matches no tracked image") {
 			t.Errorf(
 				"ghcr.io is used by a tracked container and must not warn: %v",
-				capture.messages(),
+				capture.Lines(),
 			)
 		}
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_ListServicesError(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{err: errListServicesStub}
 
@@ -311,19 +252,19 @@ func TestWarnUnmatchedRegistryHosts_ListServicesError(t *testing.T) {
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "check configured registry hosts against tracked images failed") {
 			found = true
 		}
 	}
 
 	if !found {
-		t.Errorf("expected a failure warning when ListServices errors, got: %v", capture.messages())
+		t.Errorf("expected a failure warning when ListServices errors, got: %v", capture.Lines())
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_ListContainersError(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{containersErr: errListContainersStub}
 
@@ -331,7 +272,7 @@ func TestWarnUnmatchedRegistryHosts_ListContainersError(t *testing.T) {
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Lines() {
 		if strings.Contains(msg, "check configured registry hosts against tracked images failed") {
 			found = true
 		}
@@ -340,13 +281,13 @@ func TestWarnUnmatchedRegistryHosts_ListContainersError(t *testing.T) {
 	if !found {
 		t.Errorf(
 			"expected a failure warning when ListContainers errors, got: %v",
-			capture.messages(),
+			capture.Lines(),
 		)
 	}
 }
 
 func TestWarnUnmatchedRegistryHosts_NoHostsConfigured(t *testing.T) {
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	queries := &listServicesStub{svcs: []db.Service{
 		{ServiceID: "s1", ImageRef: "nginx:latest"},
@@ -354,10 +295,10 @@ func TestWarnUnmatchedRegistryHosts_NoHostsConfigured(t *testing.T) {
 
 	WarnUnmatchedRegistryHosts(context.Background(), queries, nil)
 
-	if len(capture.messages()) != 0 {
+	if len(capture.Lines()) != 0 {
 		t.Errorf(
 			"expected no warnings when no registries are configured, got: %v",
-			capture.messages(),
+			capture.Lines(),
 		)
 	}
 }

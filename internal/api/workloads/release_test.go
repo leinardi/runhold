@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 func seedRelease(t *testing.T, queries *db.Queries, imageRef, status, latestMajor string) {
@@ -57,7 +58,7 @@ func seedRelease(t *testing.T, queries *db.Queries, imageRef, status, latestMajo
 func TestWorkloads_ReleaseChipCountsAndFilter(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedService(t, queries, &serviceSeed{
@@ -123,7 +124,7 @@ func TestWorkloads_ReleaseChipCountsAndFilter(t *testing.T) {
 func TestWorkloads_ReleasePolicyIsPerWorkload(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedService(t, queries, &serviceSeed{

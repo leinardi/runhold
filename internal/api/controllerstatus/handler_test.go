@@ -22,7 +22,6 @@ package controllerstatus_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -32,6 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/controllerstatus"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
@@ -113,10 +113,7 @@ func serve(t *testing.T, hdl *controllerstatus.Handler) (int, statusBody) {
 	rec := httptest.NewRecorder()
 	hdl.Status(rec, req)
 
-	var body statusBody
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	require.NoError(t, err)
+	body := apitest.Decode[statusBody](t, rec)
 
 	return rec.Code, body
 }

@@ -21,32 +21,17 @@ package audit_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	apiAudit "github.com/leinardi/runhold/internal/api/audit"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-func withChiParam(req *http.Request, key, val string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, val)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
 
 func insertEvent(
 	t *testing.T,
@@ -87,24 +72,15 @@ func listAudit(t *testing.T, queries *db.Queries, target string) auditListBody {
 
 	apiAudit.New(queries).List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body auditListBody
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	return body
+	return apitest.Decode[auditListBody](t, rec)
 }
 
 func TestList_ReturnsEvents(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC().Truncate(time.Second)
@@ -129,21 +105,14 @@ func TestList_ReturnsEvents(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Events []map[string]any `json:"events"`
 		Meta   struct {
 			Total int `json:"total"`
 		} `json:"meta"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	}](t, rec)
 
 	if body.Meta.Total != 2 {
 		t.Errorf("total: got %d, want 2", body.Meta.Total)
@@ -157,7 +126,7 @@ func TestList_ReturnsEvents(t *testing.T) {
 func TestList_FilterByActor(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()
@@ -177,21 +146,14 @@ func TestList_FilterByActor(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Events []map[string]any `json:"events"`
 		Meta   struct {
 			Total int `json:"total"`
 		} `json:"meta"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	}](t, rec)
 
 	if body.Meta.Total != 1 {
 		t.Errorf("total: got %d, want 1", body.Meta.Total)
@@ -209,7 +171,7 @@ func TestList_FilterByActor(t *testing.T) {
 func TestList_FilterByRunID(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()
@@ -243,21 +205,14 @@ func TestList_FilterByRunID(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Events []map[string]any `json:"events"`
 		Meta   struct {
 			Total int `json:"total"`
 		} `json:"meta"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	}](t, rec)
 
 	if body.Meta.Total != 1 {
 		t.Errorf("total: got %d, want 1", body.Meta.Total)
@@ -275,7 +230,7 @@ func TestList_FilterByRunID(t *testing.T) {
 func TestList_FilterBySince(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC().Truncate(time.Second)
@@ -297,21 +252,14 @@ func TestList_FilterBySince(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Events []map[string]any `json:"events"`
 		Meta   struct {
 			Total int `json:"total"`
 		} `json:"meta"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	}](t, rec)
 
 	if body.Meta.Total != 1 {
 		t.Errorf("total: got %d, want 1", body.Meta.Total)
@@ -321,7 +269,7 @@ func TestList_FilterBySince(t *testing.T) {
 func TestList_InvalidSince_Returns400(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := apiAudit.New(queries)
 
 	req := httptest.NewRequestWithContext(
@@ -342,7 +290,7 @@ func TestList_InvalidSince_Returns400(t *testing.T) {
 func TestGet_ReturnsEvent(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()
@@ -357,21 +305,14 @@ func TestGet_ReturnsEvent(t *testing.T) {
 		"/api/audit/op-xyz",
 		http.NoBody,
 	)
-	req = withChiParam(req, "operationId", "op-xyz")
+	req = apitest.WithChiParam(req, "operationId", "op-xyz")
 	rec := httptest.NewRecorder()
 
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body map[string]any
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	body := apitest.Decode[map[string]any](t, rec)
 
 	if body["operationId"] != "op-xyz" {
 		t.Errorf("operationId: got %v, want op-xyz", body["operationId"])
@@ -385,7 +326,7 @@ func TestGet_ReturnsEvent(t *testing.T) {
 func TestGet_NotFound_Returns404(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := apiAudit.New(queries)
 
 	req := httptest.NewRequestWithContext(
@@ -394,7 +335,7 @@ func TestGet_NotFound_Returns404(t *testing.T) {
 		"/api/audit/nonexistent",
 		http.NoBody,
 	)
-	req = withChiParam(req, "operationId", "nonexistent")
+	req = apitest.WithChiParam(req, "operationId", "nonexistent")
 	rec := httptest.NewRecorder()
 
 	hdl.Get(rec, req)
@@ -407,7 +348,7 @@ func TestGet_NotFound_Returns404(t *testing.T) {
 func TestList_NoPrevState_InResponse(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()
@@ -434,14 +375,9 @@ func TestList_NoPrevState_InResponse(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Events []map[string]any `json:"events"`
-	}
-
-	decErr := json.NewDecoder(rec.Body).Decode(&body)
-	if decErr != nil {
-		t.Fatalf("decode: %v", decErr)
-	}
+	}](t, rec)
 
 	if len(body.Events) == 0 {
 		t.Fatal("expected at least one event")
@@ -457,7 +393,7 @@ func TestList_NoPrevState_InResponse(t *testing.T) {
 func TestList_FilterByTrigger(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()
@@ -506,7 +442,7 @@ func TestList_FilterByTrigger(t *testing.T) {
 func TestList_FilterByNodeID(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	aud := audit.New(queries)
 
 	now := time.Now().UTC()

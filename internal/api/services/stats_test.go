@@ -22,13 +22,14 @@ package services_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // serviceStatsResponse mirrors the ServiceStats schema. The sums are pointers because "nothing
@@ -44,27 +45,25 @@ type serviceStatsResponse struct {
 }
 
 func TestServiceStats_NotFound(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := services.New(queries, nil, nil, nil, nil)
 
-	req := withChi(httptest.NewRequestWithContext(
+	req := apitest.WithChiParam(httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
 		"/api/services/nope/stats",
 		http.NoBody,
-	), "nope")
+	), "id", "nope")
 	rec := httptest.NewRecorder()
 	hdl.Stats(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
 }
 
 // A service with no running replica must still answer 200 with null readings: the Runtime tiles
 // render "—" for that, and an error page on a polling detail view would be worse than useless.
 func TestServiceStats_NoRunningContainers(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedService(t, queries, "svc-idle")
 	seedContainer(t, queries, containerSeed{
 		id:        "ctr-stopped",
@@ -86,7 +85,7 @@ func TestServiceStats_NoRunningContainers(t *testing.T) {
 // A running replica whose agent is unknown is counted but not sampled, so the response reports
 // a partial aggregate rather than pretending the service is idle.
 func TestServiceStats_RunningContainerWithoutAgent_CountedButNotSampled(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedService(t, queries, "svc-orphan")
 	seedContainer(t, queries, containerSeed{
 		id:        "ctr-running",
@@ -113,25 +112,18 @@ func requestServiceStats(t *testing.T, queries *db.Queries, serviceID string) se
 	t.Helper()
 
 	hdl := services.New(queries, nil, nil, nil, nil)
-	req := withChi(httptest.NewRequestWithContext(
+	req := apitest.WithChiParam(httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
 		"/api/services/"+serviceID+"/stats",
 		http.NoBody,
-	), serviceID)
+	), "id", serviceID)
 	rec := httptest.NewRecorder()
 	hdl.Stats(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body serviceStatsResponse
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	body := apitest.Decode[serviceStatsResponse](t, rec)
 
 	if body.ServiceID != serviceID {
 		t.Errorf("serviceId: got %q want %q", body.ServiceID, serviceID)
@@ -143,15 +135,11 @@ func requestServiceStats(t *testing.T, queries *db.Queries, serviceID string) se
 func seedService(t *testing.T, queries *db.Queries, serviceID string) {
 	t.Helper()
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: serviceID,
 		Name:      serviceID,
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 }
 
 type containerSeed struct {
@@ -163,7 +151,7 @@ type containerSeed struct {
 func seedContainer(t *testing.T, queries *db.Queries, seed containerSeed) {
 	t.Helper()
 
-	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID:    seed.id,
 		Name:           seed.id,
 		ImageRef:       "nginx:latest",
@@ -171,7 +159,4 @@ func seedContainer(t *testing.T, queries *db.Queries, seed containerSeed) {
 		SwarmServiceID: sql.NullString{String: seed.serviceID, Valid: true},
 		CollectedAt:    "2026-01-01T00:00:00Z",
 	})
-	if err != nil {
-		t.Fatalf("upsert container: %v", err)
-	}
 }

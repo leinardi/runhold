@@ -30,6 +30,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -38,10 +39,7 @@ import (
 // enough that it probably has. Each one names the hub behavior it relies on: if that behavior
 // changes, the helper times out and fails the test rather than letting it pass unexamined.
 
-const (
-	syncTimeout      = 5 * time.Second
-	syncPollInterval = 5 * time.Millisecond
-)
+const syncTimeout = 5 * time.Second
 
 var syncProbeSeq atomic.Int64
 
@@ -80,28 +78,13 @@ func syncSession(t *testing.T, ctx context.Context, agentHub *hub.Hub, conn *web
 	}
 }
 
-// waitUntil polls done until it reports true, failing the test after syncTimeout.
-func waitUntil(t *testing.T, what string, done func() bool) {
-	t.Helper()
-
-	deadline := time.Now().Add(syncTimeout)
-
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-
-		time.Sleep(syncPollInterval)
-	}
-}
-
 // waitSessionGone returns once agentID has no current session. becomeOfflineIfCurrent revokes the
 // session's cluster-wide authority and unregisters it under the same lock, so both are done when
 // this returns; the rest of the teardown (offline write, stream and sink sweeps) may still be running.
 func waitSessionGone(t *testing.T, agentHub *hub.Hub, agentID string) {
 	t.Helper()
 
-	waitUntil(t, "agent "+agentID+" to have no current session", func() bool {
+	testsync.WaitFor(t, syncTimeout, "agent "+agentID+" to have no current session", func() bool {
 		_, ok := agentHub.CurrentSessionID(agentID)
 
 		return !ok

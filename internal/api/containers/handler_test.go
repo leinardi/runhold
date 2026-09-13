@@ -25,15 +25,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/containers"
-	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 func TestContainersList_Empty(t *testing.T) {
-	hdl := containers.New(openTestDB(t), nil, nil, nil)
+	hdl := containers.New(dbtest.Queries(t), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -43,37 +41,20 @@ func TestContainersList_Empty(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 }
 
 func TestContainersGet_NotFound(t *testing.T) {
-	hdl := containers.New(openTestDB(t), nil, nil, nil)
+	hdl := containers.New(dbtest.Queries(t), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
 		"/api/containers/nope",
 		http.NoBody,
 	)
-	req = withChi(req, "id", "nope")
+	req = apitest.WithChiParam(req, "id", "nope")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-func withChi(req *http.Request, key, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
 }

@@ -25,14 +25,16 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// answeringDispatcher returns a document, which recordingDispatcher deliberately does not: an
+// answeringDispatcher returns a document, which apitest.RecordingDispatcher deliberately does not: an
 // inspect that comes back empty is a failure, so a test about routing needs a dispatcher that
 // actually answers.
 type answeringDispatcher struct {
@@ -66,7 +68,7 @@ func inspectNetwork(
 		"/api/networks/"+networkID+"/inspect",
 		http.NoBody,
 	)
-	req = withChi(req, networkID)
+	req = apitest.WithChiParam(req, "id", networkID)
 
 	rec := httptest.NewRecorder()
 	hdl.Inspect(rec, req)
@@ -77,9 +79,9 @@ func inspectNetwork(
 func inspectHandler(queries *db.Queries, disp *answeringDispatcher) *networks.Handler {
 	return networks.New(
 		queries,
-		testProjector(queries),
+		apitest.TestProjector(queries),
 		disp,
-		dispatchroute.New(onlineAgents{authority: "manager-1"}),
+		dispatchroute.New(apitest.Presence{Authority: "manager-1"}),
 		nil,
 	)
 }
@@ -87,15 +89,13 @@ func inspectHandler(queries *db.Queries, disp *answeringDispatcher) *networks.Ha
 // An inspect is a read: it hands back what the daemon said, and it must not take the lease that a
 // mutation on the same target would wait on.
 func TestNetworksInspect_ReturnsTheDaemonDocumentWithoutALease(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedNetwork(t, queries, "net-1", "audit-net", "bridge", "local")
 
 	disp := &answeringDispatcher{}
 	rec := inspectNetwork(t, inspectHandler(queries, disp), "net-1")
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
 	if rec.Body.String() != `{"Name":"audit-net"}` {
 		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
@@ -125,15 +125,13 @@ func TestNetworksInspect_RoutesByScope(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			queries := openTestDB(t)
+			queries := dbtest.Queries(t)
 			seedNetwork(t, queries, tc.networkID, tc.networkID, "bridge", tc.scope)
 
 			disp := &answeringDispatcher{}
 			rec := inspectNetwork(t, inspectHandler(queries, disp), tc.networkID)
 
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body.String())
-			}
+			apitest.RequireStatus(t, rec, http.StatusOK)
 
 			if disp.last.AgentID != tc.wantAgent {
 				t.Errorf("agent = %q, want %q", disp.last.AgentID, tc.wantAgent)
@@ -143,14 +141,12 @@ func TestNetworksInspect_RoutesByScope(t *testing.T) {
 }
 
 func TestNetworksInspect_UnknownNetworkIs404(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	disp := &answeringDispatcher{}
 	rec := inspectNetwork(t, inspectHandler(queries, disp), "missing")
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want 404 (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
 
 	if disp.calls != 0 {
 		t.Errorf("dispatched %d times for a network that does not exist", disp.calls)

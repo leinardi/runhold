@@ -21,76 +21,47 @@ package networks_test
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
+	"database/sql"
 	"testing"
-	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
-	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
-func TestNetworksList_Empty(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := networks.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/networks",
-		http.NoBody,
-	)
-	rec := httptest.NewRecorder()
-	hdl.List(rec, req)
+// TestNetworks_Conformance runs the handler cases shared by every removable resource kind. The
+// fixture is a local-scope bridge network, which routes to its owning node rather than a manager.
+func TestNetworks_Conformance(t *testing.T) {
+	resourceremovetest.Run(t, &resourceremovetest.Kind[*networks.Handler]{
+		New:      networks.New,
+		Seed:     seedNetworkWithLabels,
+		Resource: "networks",
+		IDPrefix: "net",
+		ParamKey: "id",
+		IDField:  "networkId",
+	})
+}
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+// seedNetworkWithLabels upserts one removal-eligible network owned by coveredAgent.
+func seedNetworkWithLabels(
+	tb testing.TB,
+	queries *db.Queries,
+	networkID string,
+	labels sql.NullString,
+) {
+	tb.Helper()
+
+	err := queries.UpsertNetwork(context.Background(), &db.UpsertNetworkParams{
+		NetworkID:   networkID,
+		AgentID:     sql.NullString{String: coveredAgent, Valid: true},
+		Name:        networkID,
+		Driver:      "bridge",
+		Scope:       "local",
+		Labels:      labels,
+		CollectedAt: apitest.Now(),
+	})
+	if err != nil {
+		tb.Fatalf("seed network %q: %v", networkID, err)
 	}
 }
-
-func TestNetworksGet_NotFound(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := networks.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/networks/nope",
-		http.NoBody,
-	)
-	req = withChi(req, "nope")
-	rec := httptest.NewRecorder()
-	hdl.Get(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-// withChi attaches the URL parameter this package's routes are keyed on ("id").
-func withChi(req *http.Request, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
-
-// testProjector builds the consumer projector these handlers now need. The sessions source reports
-// nothing, which is the fail-closed direction: every resource answers "unknown" unless a test sets
-// up real coverage, so a handler test can never accidentally assert on a spuriously "safe" answer.
-func testProjector(queries *db.Queries) *consumers.Projector {
-	return consumers.New(queries, noSessions{}, time.Minute, time.Hour)
-}
-
-type noSessions struct{}
-
-func (noSessions) CurrentSessionID(string) (string, bool)  { return "", false }
-func (noSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }

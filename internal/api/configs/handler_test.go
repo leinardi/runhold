@@ -21,114 +21,41 @@ package configs_test
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"database/sql"
 	"testing"
-	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/configs"
-	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
-// TestConfigsResponse_NoValueField verifies the configs list endpoint never
-// returns a value, data, or spec field in any item — metadata only.
-func TestConfigsResponse_NoValueField(t *testing.T) {
-	queries := openTestDB(t)
+// TestConfigs_Conformance runs the handler cases shared by every removable resource kind. Configs live
+// in the Raft store, so a removal also needs a confirmed manager.
+func TestConfigs_Conformance(t *testing.T) {
+	resourceremovetest.Run(t, &resourceremovetest.Kind[*configs.Handler]{
+		New:         configs.New,
+		Seed:        seedConfig,
+		Resource:    "configs",
+		IDPrefix:    "cfg",
+		ParamKey:    "id",
+		IDField:     "configId",
+		ManagerOnly: true,
+	})
+}
+
+// seedConfig upserts one config owned by resourceremovetest.AgentID.
+func seedConfig(tb testing.TB, queries *db.Queries, id string, labels sql.NullString) {
+	tb.Helper()
 
 	err := queries.UpsertConfig(context.Background(), &db.UpsertConfigParams{
-		ConfigID: "cfg-1",
-		Name:     "app.conf",
+		ConfigID:    id,
+		AgentID:     sql.NullString{String: resourceremovetest.AgentID, Valid: true},
+		Name:        id,
+		Labels:      labels,
+		CollectedAt: apitest.Now(),
 	})
 	if err != nil {
-		t.Fatalf("upsert: %v", err)
-	}
-
-	hdl := configs.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/configs",
-		http.NoBody,
-	)
-	rec := httptest.NewRecorder()
-	hdl.List(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp struct {
-		Items []map[string]any `json:"items"`
-		Total int              `json:"total"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	if resp.Total != 1 {
-		t.Fatalf("total: got %d want 1", resp.Total)
-	}
-
-	item := resp.Items[0]
-
-	for _, forbidden := range []string{"value", "data", "spec", "Value", "Data", "Spec"} {
-		if _, ok := item[forbidden]; ok {
-			t.Errorf("config response must not contain field %q", forbidden)
-		}
-	}
-
-	if item["configId"] != "cfg-1" {
-		t.Errorf("configId: got %v", item["configId"])
+		tb.Fatalf("seed config: %v", err)
 	}
 }
-
-func TestConfigsGet_NotFound(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := configs.New(queries, testProjector(queries), nil, nil, nil)
-
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/configs/nonexistent",
-		http.NoBody,
-	)
-	req = withChi(req, "id", "nonexistent")
-	rec := httptest.NewRecorder()
-	hdl.Get(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-func withChi(req *http.Request, key, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
-
-// testProjector builds the consumer projector these handlers now need. The sessions source reports
-// nothing, which is the fail-closed direction: every resource answers "unknown" unless a test sets
-// up real coverage, so a handler test can never accidentally assert on a spuriously "safe" answer.
-func testProjector(queries *db.Queries) *consumers.Projector {
-	return consumers.New(queries, noSessions{}, time.Minute, time.Hour)
-}
-
-type noSessions struct{}
-
-func (noSessions) CurrentSessionID(string) (string, bool)  { return "", false }
-func (noSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }

@@ -22,7 +22,6 @@ package services_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -30,15 +29,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 func TestServicesList_Empty(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := services.New(queries, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
@@ -50,19 +48,12 @@ func TestServicesList_Empty(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []any `json:"items"`
 		Total int   `json:"total"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if resp.Total != 0 {
 		t.Errorf("total: got %d want 0", resp.Total)
@@ -70,7 +61,7 @@ func TestServicesList_Empty(t *testing.T) {
 }
 
 func TestServicesGet_NotFound(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	hdl := services.New(queries, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
@@ -79,29 +70,23 @@ func TestServicesGet_NotFound(t *testing.T) {
 		"/api/services/nonexistent",
 		http.NoBody,
 	)
-	req = withChi(req, "nonexistent")
+	req = apitest.WithChiParam(req, "id", "nonexistent")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
 }
 
 func TestServicesList_WithData(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "web",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
 		ImageRef:      "nginx:latest",
 		Platform:      "linux/amd64",
 		RemoteDigest:  sql.NullString{String: "sha256:remote", Valid: true},
@@ -122,19 +107,12 @@ func TestServicesList_WithData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
 		Total int              `json:"total"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if resp.Total != 1 {
 		t.Errorf("total: got %d want 1", resp.Total)
@@ -154,23 +132,19 @@ func TestServicesList_WithData(t *testing.T) {
 // tie-break on platform name and silently pick whichever platform sorts first alphabetically),
 // the service reports the failure — never a success that hides a same-scan platform failure.
 func TestServicesList_MixedPlatformFailure_WorstStateWins(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-mixed-platform",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "ghcr.io/org/app:latest",
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// amd64 succeeds; arm64 fails with no_credential. Same last_check_at — "linux/amd64" sorts
 	// before "linux/arm64", so a naive first-row pick (ListImageChecks' platform ASC tie-break)
 	// would silently discard the arm64 failure.
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef: "ghcr.io/org/app:latest",
 		Platform: "linux/amd64",
 		RemoteDigest: sql.NullString{
@@ -203,18 +177,11 @@ func TestServicesList_MixedPlatformFailure_WorstStateWins(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -231,17 +198,13 @@ func TestServicesList_MixedPlatformFailure_WorstStateWins(t *testing.T) {
 }
 
 func TestServicesList_SemverPinnedState(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-semver",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:1.27.3",
 	})
-	if err != nil {
-		t.Fatalf("upsert: %v", err)
-	}
 
 	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
@@ -253,19 +216,12 @@ func TestServicesList_SemverPinnedState(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
 		Total int              `json:"total"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if resp.Total != 1 {
 		t.Fatalf("total: got %d want 1", resp.Total)
@@ -286,50 +242,35 @@ func TestServicesList_SemverPinnedState(t *testing.T) {
 // are lifted onto the payload so a client renders them without knowing the runhold.* vocabulary.
 // Read-only: the declaration owns them, and there is no endpoint that writes either.
 func TestServicesList_GroupAndDescriptionAreLifted(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-grouped",
 		Name:      "proxy",
-		Mode:      "replicated",
 		ImageRef:  "traefik:3",
 		Labels: sql.NullString{
 			String: `{"runhold.group":"edge","runhold.description":"Internal reverse proxy"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert grouped service: %v", err)
-	}
 
-	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-plain",
 		Name:      "worker",
-		Mode:      "replicated",
 		ImageRef:  "worker:1",
 	})
-	if err != nil {
-		t.Fatalf("upsert plain service: %v", err)
-	}
 
 	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	byName := map[string]map[string]any{}
 
@@ -362,28 +303,24 @@ func TestServicesList_GroupAndDescriptionAreLifted(t *testing.T) {
 // override by the engine, so it must not be reported as "pinned" (which would hide a recorded
 // failure entirely, since a pinned image is never re-checked).
 func TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	pinnedRef := "nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-pinned-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  pinnedRef,
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app:latest"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -402,18 +339,11 @@ func TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -433,42 +363,31 @@ func TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T
 // floating base reference whose declared-image override is itself digest-pinned must classify as
 // pinned, since that is what the engine actually resolves against and never re-checks.
 func TestServicesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
 	overrideRef := "ghcr.io/org/app@sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-floating-pinned-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"` + overrideRef + `"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -489,21 +408,17 @@ func TestServicesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing
 // service — monitor mode still runs checks and depends on registry connectivity, so hiding the
 // failure would silently defeat images.md §9.10.2's "no credential configured" visibility goal.
 func TestServicesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-monitor-fail",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "ghcr.io/org/app:latest",
 		Labels:    sql.NullString{String: `{"runhold.update":"monitor-only"}`, Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -522,18 +437,11 @@ func TestServicesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testin
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -552,26 +460,22 @@ func TestServicesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testin
 // no-credential reason names the registry actually resolved against (the runhold.declared-image
 // override), not the host parsed from svc.ImageRef, which can be a different registry entirely.
 func TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID: "svc-declared-override",
 		Name:      "app",
-		Mode:      "replicated",
 		ImageRef:  "nginx:latest",
 		Labels: sql.NullString{
 			String: `{"runhold.declared-image":"ghcr.io/org/app:stable"}`,
 			Valid:  true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
 	// not the declared svc.ImageRef — see resolvedImageRef).
-	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:stable",
 		Platform:     "linux/amd64",
 		FailureClass: sql.NullString{String: "no_credential", Valid: true},
@@ -590,18 +494,11 @@ func TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *test
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []map[string]any `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -621,38 +518,26 @@ func TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *test
 }
 
 func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{
 		NodeID:        "node-1",
 		Hostname:      "pollux",
-		Role:          "worker",
-		Availability:  "active",
-		Status:        "ready",
 		EngineVersion: "27.4.0",
-		OS:            "linux",
-		Arch:          "amd64",
 	})
-	if err != nil {
-		t.Fatalf("upsert node: %v", err)
-	}
 
-	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:       "svc-rollback",
 		Name:            "web",
-		Mode:            "replicated",
 		ImageRef:        "nginx:1.27",
 		UpdateState:     sql.NullString{String: "rollback_started", Valid: true},
 		UpdateMsg:       sql.NullString{String: "update failed: task rejected", Valid: true},
 		UpdateStartedAt: sql.NullString{String: "2026-01-02T15:04:05Z", Valid: true},
 		PreviousImage:   sql.NullString{String: "nginx:1.26", Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+	err := queries.UpsertTask(ctx, &db.UpsertTaskParams{
 		TaskID:       "task-1",
 		ServiceID:    sql.NullString{String: "svc-rollback", Valid: true},
 		NodeID:       sql.NullString{String: "node-1", Valid: true},
@@ -673,20 +558,13 @@ func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
 		"/api/services/svc-rollback",
 		http.NoBody,
 	)
-	req = withChi(req, "svc-rollback")
+	req = apitest.WithChiParam(req, "id", "svc-rollback")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp map[string]any
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	resp := apitest.Decode[map[string]any](t, rec)
 
 	forensics, ok := resp["forensics"].(map[string]any)
 	if !ok {
@@ -733,19 +611,15 @@ func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
 // The detail endpoint carries the sequence; the list endpoint deliberately does not, since that
 // would be one query per service for a panel only the detail page renders.
 func TestServicesGet_ForensicsTransitions(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:   "svc-transitions",
 		Name:        "web",
-		Mode:        "replicated",
 		ImageRef:    "nginx:1.27",
 		UpdateState: sql.NullString{String: "rollback_completed", Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	base := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
 	steps := []struct {
@@ -760,7 +634,7 @@ func TestServicesGet_ForensicsTransitions(t *testing.T) {
 	}
 
 	for idx, step := range steps {
-		err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+		err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
 			ServiceID:     "svc-transitions",
 			State:         step.state,
 			PreviousState: step.previous,
@@ -779,20 +653,13 @@ func TestServicesGet_ForensicsTransitions(t *testing.T) {
 		"/api/services/svc-transitions",
 		http.NoBody,
 	)
-	req = withChi(req, "svc-transitions")
+	req = apitest.WithChiParam(req, "id", "svc-transitions")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp map[string]any
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	resp := apitest.Decode[map[string]any](t, rec)
 
 	forensics, ok := resp["forensics"].(map[string]any)
 	if !ok {
@@ -836,24 +703,20 @@ func TestServicesGet_ForensicsTransitions(t *testing.T) {
 // The published contract says "up to the ten most recent". A service that rolls out often has more
 // than ten, and a panel is not a log.
 func TestServicesGet_ForensicsTransitionsCapped(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:   "svc-many",
 		Name:        "web",
-		Mode:        "replicated",
 		ImageRef:    "nginx:1.27",
 		UpdateState: sql.NullString{String: "completed", Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	base := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
 
 	for idx := range 12 {
-		err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+		err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
 			ServiceID:  "svc-many",
 			State:      fmt.Sprintf("state-%02d", idx),
 			OccurredAt: base.Add(time.Duration(idx) * time.Minute),
@@ -866,7 +729,7 @@ func TestServicesGet_ForensicsTransitionsCapped(t *testing.T) {
 	// A row with no state at all: the hub writes one whenever the collected state differs from the
 	// stored one, and Docker reporting no UpdateStatus makes that an empty string. It is not a step
 	// and must not be rendered as an arrow pointing at nothing.
-	err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+	err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
 		ServiceID:  "svc-many",
 		State:      "",
 		OccurredAt: base.Add(20 * time.Minute),
@@ -882,22 +745,17 @@ func TestServicesGet_ForensicsTransitionsCapped(t *testing.T) {
 		"/api/services/svc-many",
 		http.NoBody,
 	)
-	req = withChi(req, "svc-many")
+	req = apitest.WithChiParam(req, "id", "svc-many")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Forensics struct {
 			Transitions []struct {
 				State string `json:"state"`
 			} `json:"transitions"`
 		} `json:"forensics"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	// Ten read, one of them dropped for having no state — the cap is on what is read, not on what
 	// survives, so a stateless row costs a slot rather than being replaced by an older one.
@@ -920,21 +778,17 @@ func TestServicesGet_ForensicsTransitionsCapped(t *testing.T) {
 // TestServicesList_OmitsTransitions: one query per service for a panel the list never renders is
 // what this endpoint exists not to do.
 func TestServicesList_OmitsTransitions(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:   "svc-transitions",
 		Name:        "web",
-		Mode:        "replicated",
 		ImageRef:    "nginx:1.27",
 		UpdateState: sql.NullString{String: "completed", Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
-	err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+	err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
 		ServiceID:  "svc-transitions",
 		State:      "completed",
 		OccurredAt: time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC),
@@ -953,18 +807,13 @@ func TestServicesList_OmitsTransitions(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []struct {
 			Forensics struct {
 				Transitions []any `json:"transitions"`
 			} `json:"forensics"`
 		} `json:"items"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -973,19 +822,4 @@ func TestServicesList_OmitsTransitions(t *testing.T) {
 	if resp.Items[0].Forensics.Transitions != nil {
 		t.Errorf("list transitions: got %#v, want none", resp.Items[0].Forensics.Transitions)
 	}
-}
-
-// openTestDB creates an in-memory SQLite DB with migrations applied.
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-// withChi injects the chi "id" URL param into the request context.
-func withChi(req *http.Request, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }

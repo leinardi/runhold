@@ -20,77 +20,27 @@
 package volumes_test
 
 import (
-	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
-	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
 	"github.com/leinardi/runhold/internal/api/volumes"
-	"github.com/leinardi/runhold/internal/consumers"
-	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
-func TestVolumesList_Empty(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := volumes.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/volumes",
-		http.NoBody,
-	)
-	rec := httptest.NewRecorder()
-	hdl.List(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+// TestVolumes_Conformance runs the handler cases shared by every removable resource kind. A volume
+// name is not an identity, so every removal names the node, and the override event's target is
+// node-qualified: a bare volume name in it would say a protected volume called "data" was removed,
+// in a cluster where that names different data on every node.
+func TestVolumes_Conformance(t *testing.T) {
+	resourceremovetest.Run(t, &resourceremovetest.Kind[*volumes.Handler]{
+		New:  volumes.New,
+		Seed: seedVolume,
+		AuditTargetID: func(volumeName string) string {
+			return coveredAgent + ":" + volumeName
+		},
+		Resource:    "volumes",
+		IDPrefix:    "vol",
+		ParamKey:    "name",
+		IDField:     "volumeName",
+		RemoveQuery: "?agentId=" + coveredAgent,
+	})
 }
-
-func TestVolumesGet_NotFound(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := volumes.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/volumes/nope",
-		http.NoBody,
-	)
-	req = withChi(req, "nope")
-	rec := httptest.NewRecorder()
-	hdl.Get(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-// withChi attaches the URL parameter this package's routes are keyed on ("name").
-func withChi(req *http.Request, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("name", value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
-
-// testProjector builds the consumer projector these handlers now need. The sessions source reports
-// nothing, which is the fail-closed direction: every resource answers "unknown" unless a test sets
-// up real coverage, so a handler test can never accidentally assert on a spuriously "safe" answer.
-func testProjector(queries *db.Queries) *consumers.Projector {
-	return consumers.New(queries, noSessions{}, time.Minute, time.Hour)
-}
-
-type noSessions struct{}
-
-func (noSessions) CurrentSessionID(string) (string, bool)  { return "", false }
-func (noSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }

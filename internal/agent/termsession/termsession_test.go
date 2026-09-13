@@ -32,6 +32,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -309,22 +310,6 @@ func (rec *frameRecorder) outputCount() int {
 	return len(rec.output)
 }
 
-func waitFor(t *testing.T, cond func() bool) {
-	t.Helper()
-
-	deadline := time.Now().Add(testWaitTimeout)
-
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	t.Fatal("condition not met before deadline")
-}
-
 func TestManager_ProbesCandidatesInOrder_PicksFirstWorking(t *testing.T) {
 	t.Parallel()
 
@@ -340,7 +325,12 @@ func TestManager_ProbesCandidatesInOrder_PicksFirstWorking(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	if got := runner.calls(); len(got) != 2 || got[0] != "/bin/ash" || got[1] != "/bin/bash" {
 		t.Fatalf("start calls: got %v, want [/bin/ash /bin/bash]", got)
@@ -372,10 +362,20 @@ func TestManager_ExitCodeClassification_TriesNextCandidate(t *testing.T) {
 
 	// Give the first candidate time to be created, then mark it as having exited 127
 	// (command not found) before Manager's probe-delay inspect fires.
-	waitFor(t, func() bool { return len(runner.calls()) >= 1 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the runner to be called",
+		func() bool { return len(runner.calls()) >= 1 },
+	)
 	runner.setExited("exec-1-/bin/sh", 127)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	rec.mu.Lock()
 	shell := rec.started[0].Shell
@@ -404,7 +404,7 @@ func TestManager_AllCandidatesFail_SendsShellNotFound(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
 		end, ok := rec.lastEnd()
 
 		return ok && end.Reason != ""
@@ -447,10 +447,15 @@ func TestManager_CustomCommand_NoFallback(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return len(runner.calls()) >= 1 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the runner to be called",
+		func() bool { return len(runner.calls()) >= 1 },
+	)
 	runner.setExited("exec-1-"+wantKey, 127)
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
 		end, ok := rec.lastEnd()
 
 		return ok && end.Reason != ""
@@ -487,7 +492,12 @@ func TestManager_CustomCommand_WithArgs_Succeeds(t *testing.T) {
 		Rows: 24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	if got := runner.calls(); len(got) != 1 || got[0] != wantKey {
 		t.Fatalf("start calls: got %v, want [%q]", got, wantKey)
@@ -516,7 +526,12 @@ func TestManager_CustomCommand_WithArgs_Succeeds(t *testing.T) {
 
 	stream.push([]byte("hello\n"))
 
-	waitFor(t, func() bool { return rec.outputCount() >= 1 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"terminal output",
+		func() bool { return rec.outputCount() >= 1 },
+	)
 
 	rec.mu.Lock()
 	out := string(rec.output[0].Data)
@@ -533,7 +548,7 @@ func TestManager_CustomCommand_WithArgs_Succeeds(t *testing.T) {
 		t.Fatalf("close fake stream: %v", closeErr)
 	}
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
 		end, ok := rec.lastEnd()
 
 		return ok && end.Reason != ""
@@ -563,7 +578,12 @@ func TestManager_NaturalEOF_SendsExitCode(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	const execID = "exec-1-/bin/bash"
 
@@ -581,7 +601,7 @@ func TestManager_NaturalEOF_SendsExitCode(t *testing.T) {
 		t.Fatalf("close fake stream: %v", closeErr)
 	}
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
 		end, ok := rec.lastEnd()
 
 		return ok && end.Reason != ""
@@ -610,7 +630,12 @@ func TestManager_Output_ForwardsChunksInOrder(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	stream := runner.streamFor("exec-1-/bin/bash")
 	if stream == nil {
@@ -620,7 +645,12 @@ func TestManager_Output_ForwardsChunksInOrder(t *testing.T) {
 	stream.push([]byte("hello "))
 	stream.push([]byte("world"))
 
-	waitFor(t, func() bool { return rec.outputCount() >= 2 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"two output frames",
+		func() bool { return rec.outputCount() >= 2 },
+	)
 
 	rec.mu.Lock()
 	chunk0, chunk1 := string(rec.output[0].Data), string(rec.output[1].Data)
@@ -654,7 +684,12 @@ func TestManager_Output_SplitsAtChunkSize(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	stream := runner.streamFor("exec-1-/bin/bash")
 	if stream == nil {
@@ -670,7 +705,12 @@ func TestManager_Output_SplitsAtChunkSize(t *testing.T) {
 	// safe to call synchronously since pump() is already reading in the background.
 	stream.push(payload)
 
-	waitFor(t, func() bool { return rec.outputCount() >= 2 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"two output frames",
+		func() bool { return rec.outputCount() >= 2 },
+	)
 
 	rec.mu.Lock()
 	frame0, frame1 := rec.output[0].Data, rec.output[1].Data
@@ -710,7 +750,12 @@ func TestManager_Input_WritesToStream(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	mgr.Input("sess-6", []byte("ls -la\n"))
 	mgr.Input("unknown-session", []byte("noop")) // must not panic
@@ -720,11 +765,16 @@ func TestManager_Input_WritesToStream(t *testing.T) {
 		t.Fatal("no fake stream recorded")
 	}
 
-	waitFor(t, func() bool { return stream.writeCount() == 1 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the stdin write",
+		func() bool { return stream.writeCount() == 1 },
+	)
 
 	mgr.Stop("sess-6")
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
 		end, ok := rec.lastEnd()
 
 		return ok && end.Reason != ""
@@ -747,7 +797,12 @@ func TestManager_Start_AppliesStartSizeOnceRunning(t *testing.T) {
 		Rows:       43,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return runner.resizeCallCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"a resize call",
+		func() bool { return runner.resizeCallCount() > 0 },
+	)
 
 	got := runner.lastResize()
 
@@ -784,7 +839,12 @@ func TestManager_Resize_DuringNegotiationWinsOverStartSize(t *testing.T) {
 	// to resize yet.
 	mgr.Resize(context.Background(), "sess-late", 200, 50)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	if runner.resizeCallCount() != 1 {
 		t.Fatalf("resize calls: got %d, want 1", runner.resizeCallCount())
@@ -815,7 +875,12 @@ func TestManager_Start_NoStartSizeForFailedCandidate(t *testing.T) {
 		Rows:       43,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	if runner.resizeCallCount() != 1 {
 		t.Fatalf(
@@ -850,7 +915,12 @@ func TestManager_Resize_CallsRunnerWithExecID(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() > 0 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"the session to start",
+		func() bool { return rec.startedCount() > 0 },
+	)
 
 	// Resizing before the session is known must be a silent no-op, not a panic.
 	mgr.Resize(context.Background(), "unknown-session", 100, 40)
@@ -859,8 +929,10 @@ func TestManager_Resize_CallsRunnerWithExecID(t *testing.T) {
 
 	// The session applies the start size of its own accord, so wait for this resize rather than
 	// for the first one to arrive.
-	waitFor(
+	testsync.WaitFor(
 		t,
+		testWaitTimeout,
+		"the 120-column resize",
 		func() bool { return runner.resizeCallCount() > 0 && runner.lastResize().cols == 120 },
 	)
 
@@ -895,11 +967,16 @@ func TestManager_StopAll_EndsAllSessions(t *testing.T) {
 		Rows:       24,
 	}, rec.sendFn)
 
-	waitFor(t, func() bool { return rec.startedCount() >= 2 })
+	testsync.WaitFor(
+		t,
+		testWaitTimeout,
+		"both sessions to start",
+		func() bool { return rec.startedCount() >= 2 },
+	)
 
 	mgr.StopAll()
 
-	waitFor(t, func() bool {
+	testsync.WaitFor(t, testWaitTimeout, "both sessions to end", func() bool {
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
 

@@ -31,8 +31,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composelabels"
@@ -100,7 +99,7 @@ type listJSON struct {
 func TestWorkloads_GroupsComposeServicesAndExcludesInstances(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	// Two containers of one Compose service, one standalone, one Swarm task instance, one one-off.
@@ -162,7 +161,7 @@ func TestWorkloads_GroupsComposeServicesAndExcludesInstances(t *testing.T) {
 func TestWorkloads_MixedImagesBlockRefresh(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -209,7 +208,7 @@ func TestWorkloads_MixedImagesBlockRefresh(t *testing.T) {
 func TestWorkloads_StoppedComposeProjectIsExitedNotFailed(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -234,7 +233,7 @@ func TestWorkloads_StoppedComposeProjectIsExitedNotFailed(t *testing.T) {
 func TestWorkloads_ChipCountsCoverTheWholeFilteredSet(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	for _, spec := range []struct {
@@ -269,7 +268,7 @@ func TestWorkloads_ChipCountsCoverTheWholeFilteredSet(t *testing.T) {
 func TestWorkloads_SearchAndFiltersNarrowTheSet(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -313,7 +312,7 @@ func TestWorkloads_SearchAndFiltersNarrowTheSet(t *testing.T) {
 func TestWorkloads_GetReturnsOneAndMissesHonestly(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 	seedContainer(t, queries, &containerSeed{
 		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
@@ -324,9 +323,7 @@ func TestWorkloads_GetReturnsOneAndMissesHonestly(t *testing.T) {
 	standaloneID := listWorkloads(t, queries, "").Items[0].ID
 
 	found := getWorkload(t, queries, standaloneID)
-	if found.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (%s)", found.Code, found.Body.String())
-	}
+	apitest.RequireStatus(t, found, http.StatusOK)
 
 	missing := getWorkload(t, queries, "no-such-workload")
 	if missing.Code != http.StatusNotFound {
@@ -339,7 +336,7 @@ func TestWorkloads_GetReturnsOneAndMissesHonestly(t *testing.T) {
 func TestWorkloads_OfflineAgentMarksStale(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "offline")
 	seedContainer(t, queries, &containerSeed{
 		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
@@ -370,9 +367,9 @@ func TestWorkloads_OfflineAgentMarksStale(t *testing.T) {
 func TestWorkloads_SwarmServiceIgnoresRetainedTerminalTasks(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
@@ -427,10 +424,14 @@ func TestWorkloads_SwarmServiceIgnoresRetainedTerminalTasks(t *testing.T) {
 func TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online") // the reporting manager
 	seedNamedAgent(t, queries, "agent-worker", "worker-host", "offline")
-	seedNode(t, queries, "node-worker", "worker-host")
+	apitest.SeedNode(
+		t,
+		queries,
+		&db.UpsertNodeParams{NodeID: "node-worker", Hostname: "worker-host"},
+	)
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:1", desired: 1, running: 1,
@@ -457,9 +458,9 @@ func TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent(t *testing.T) {
 func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-global", name: "node-exporter", mode: "global", image: "exporter:1",
@@ -483,7 +484,7 @@ func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
 func TestWorkloads_ComposeDetailIsAddressable(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 	seedContainer(t, queries, &containerSeed{
 		id: "ctr-web", name: "media-web", project: "media", service: "web",
@@ -527,7 +528,7 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			queries := openTestDB(t)
+			queries := dbtest.Queries(t)
 			seedAgent(t, queries, "online")
 
 			for idx, status := range testCase.statuses {
@@ -557,10 +558,10 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 func TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-live", name: "live", mode: "replicated", image: "api:stable",
@@ -601,10 +602,10 @@ func TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks(t *testing.T) {
 func TestWorkloads_RolloutStateIsReportedSeparately(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
@@ -647,10 +648,10 @@ func TestWorkloads_RolloutStateIsReportedSeparately(t *testing.T) {
 func TestWorkloads_ProtectLabelIsProjected(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
@@ -700,9 +701,9 @@ func TestWorkloads_ProtectLabelIsProjected(t *testing.T) {
 func TestWorkloads_GroupAndDescriptionAreProjected(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
@@ -759,7 +760,7 @@ func TestWorkloads_GroupAndDescriptionAreProjected(t *testing.T) {
 func TestWorkloads_GroupFilterAndGroupList(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -805,7 +806,7 @@ func TestWorkloads_GroupFilterAndGroupList(t *testing.T) {
 func TestWorkloads_ProjectListIsNotLimitedToThePage(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -842,9 +843,9 @@ func TestWorkloads_ProjectListIsNotLimitedToThePage(t *testing.T) {
 func TestWorkloads_UpdateStateCarriesItsExplanation(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
-	seedNode(t, queries, "node-1", "agent-1-host")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
 
 	// Digest-pinned: there is no mutable tag to re-resolve, which is a state the projection can
 	// derive without any image check having run.
@@ -879,9 +880,13 @@ func TestWorkloads_UpdateStateCarriesItsExplanation(t *testing.T) {
 func TestWorkloads_NodesAreHostnames(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
-	seedNode(t, queries, "node-1", "worker-alpha-01")
+	apitest.SeedNode(
+		t,
+		queries,
+		&db.UpsertNodeParams{NodeID: "node-1", Hostname: "worker-alpha-01"},
+	)
 
 	seedService(t, queries, &serviceSeed{
 		id: "svc-1", name: "api", mode: "replicated", image: "api:stable", desired: 1, running: 1,
@@ -904,7 +909,7 @@ func TestWorkloads_NodesAreHostnames(t *testing.T) {
 func TestWorkloads_SameProjectOnTwoAgentsStaysSeparate(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedNamedAgent(t, queries, "agent-1", "host-1", "online")
 	seedNamedAgent(t, queries, "agent-2", "host-2", "online")
 
@@ -942,7 +947,7 @@ func TestWorkloads_SameProjectOnTwoAgentsStaysSeparate(t *testing.T) {
 func TestWorkloads_ProjectLabelOnlyIsStandalone(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -979,7 +984,7 @@ func TestWorkloads_ProjectLabelOnlyIsStandalone(t *testing.T) {
 func TestWorkloads_ChipFilteringSurvivesPagination(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	for _, spec := range []struct {
@@ -1050,17 +1055,9 @@ func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list workloads: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body listJSON
-
-	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
-		t.Fatalf("decode workload list: %s", rec.Body.String())
-	}
-
-	return body
+	return apitest.Decode[listJSON](t, rec)
 }
 
 func getWorkload(t *testing.T, queries *db.Queries, id string) *httptest.ResponseRecorder {
@@ -1071,10 +1068,7 @@ func getWorkload(t *testing.T, queries *db.Queries, id string) *httptest.Respons
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/workloads/"+id, http.NoBody,
 	)
-
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", id)
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	req = apitest.WithChiParam(req, "id", id)
 
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
@@ -1082,43 +1076,12 @@ func getWorkload(t *testing.T, queries *db.Queries, id string) *httptest.Respons
 	return rec
 }
 
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
 // seedAgent inserts the one agent every fixture in this file belongs to, in the given status.
 func seedAgent(t *testing.T, queries *db.Queries, status string) {
 	t.Helper()
 
-	const agentID = "agent-1"
-
-	ctx := context.Background()
-
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       agentID,
-		TokenHash:     tokenHash,
-		Hostname:      agentID + "-host",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "worker",
-		EnrolledAt:    time.Now().UTC(),
-	})
-	if err != nil {
-		t.Fatalf("insert agent: %v", err)
-	}
-
-	err = queries.UpdateAgentStatus(
-		ctx,
-		db.UpdateAgentStatusParams{AgentID: agentID, Status: status},
-	)
-	if err != nil {
-		t.Fatalf("set agent status: %v", err)
-	}
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{AgentID: apitest.DefaultAgentID})
+	apitest.SetAgentStatus(t, queries, apitest.DefaultAgentID, status)
 }
 
 func seedContainer(t *testing.T, queries *db.Queries, seed *containerSeed) {
@@ -1130,7 +1093,7 @@ func seedContainer(t *testing.T, queries *db.Queries, seed *containerSeed) {
 func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *containerSeed) {
 	t.Helper()
 
-	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID:    seed.id,
 		AgentID:        sql.NullString{String: agentID, Valid: true},
 		Name:           seed.name,
@@ -1144,11 +1107,7 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 			Valid:  seed.swarmServiceID != "",
 		},
 		SwarmTaskID: sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("seed container %q: %v", seed.id, err)
-	}
 }
 
 func namesOf(items []workloadJSON) []string {
@@ -1187,7 +1146,7 @@ type taskSeed struct {
 func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
 	t.Helper()
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:       seed.id,
 		AgentID:         sql.NullString{String: "agent-1", Valid: true},
 		Name:            seed.name,
@@ -1197,11 +1156,7 @@ func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
 		ImageRef:        seed.image,
 		Labels:          sql.NullString{String: seed.labels, Valid: seed.labels != ""},
 		UpdateState:     sql.NullString{String: seed.rollout, Valid: seed.rollout != ""},
-		CollectedAt:     time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("seed service %q: %v", seed.id, err)
-	}
 }
 
 func seedTask(t *testing.T, queries *db.Queries, seed *taskSeed) {
@@ -1224,53 +1179,11 @@ func seedTask(t *testing.T, queries *db.Queries, seed *taskSeed) {
 	}
 }
 
-func seedNode(t *testing.T, queries *db.Queries, nodeID, hostname string) {
-	t.Helper()
-
-	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
-		NodeID:        nodeID,
-		Hostname:      hostname,
-		Role:          "worker",
-		Availability:  "active",
-		Status:        "ready",
-		EngineVersion: "27.0.0",
-		OS:            "linux",
-		Arch:          "amd64",
-		CollectedAt:   time.Now().UTC().Format(time.RFC3339),
-	})
-	if err != nil {
-		t.Fatalf("seed node %q: %v", nodeID, err)
-	}
-}
-
 func seedNamedAgent(t *testing.T, queries *db.Queries, agentID, hostname, status string) {
 	t.Helper()
 
-	ctx := context.Background()
-
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       agentID,
-		TokenHash:     tokenHash,
-		Hostname:      hostname,
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "worker",
-		EnrolledAt:    time.Now().UTC(),
-	})
-	if err != nil {
-		t.Fatalf("insert agent %q: %v", agentID, err)
-	}
-
-	err = queries.UpdateAgentStatus(
-		ctx,
-		db.UpdateAgentStatusParams{AgentID: agentID, Status: status},
-	)
-	if err != nil {
-		t.Fatalf("set agent status: %v", err)
-	}
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{AgentID: agentID, Hostname: hostname})
+	apitest.SetAgentStatus(t, queries, agentID, status)
 }
 
 // TestComposeRefreshAvailability walks the answers a Compose workload's node can give about
@@ -1397,7 +1310,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			queries := openTestDB(t)
+			queries := dbtest.Queries(t)
 			seedAgent(t, queries, "online")
 			seedComposeCapabilityRow(t, queries, testCase.protocol,
 				testCase.capability, testCase.reportSession)
@@ -1450,7 +1363,7 @@ func eligibleCapability() *composecap.Capability {
 func TestComposeRefreshCommandIsTheOneThatWillRun(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 	seedComposeCapabilityRow(t, queries,
 		wire.ProtocolVersionComposeCapability, eligibleCapability(), "session-1")
@@ -1542,25 +1455,14 @@ func getWorkloadJSON(t *testing.T, hdl *workloads.Handler, id string) workloadJS
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/workloads/"+id, http.NoBody,
 	)
-
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", id)
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	req = apitest.WithChiParam(req, "id", id)
 
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("get workload: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body workloadJSON
-
-	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
-		t.Fatalf("decode workload: %s", rec.Body.String())
-	}
-
-	return body
+	return apitest.Decode[workloadJSON](t, rec)
 }
 
 // TestRefreshDigestRejectsANonComposeTarget: this endpoint is for Compose workloads. A Swarm
@@ -1570,7 +1472,7 @@ func getWorkloadJSON(t *testing.T, hdl *workloads.Handler, id string) workloadJS
 func TestRefreshDigestRejectsANonComposeTarget(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	for _, testCase := range []struct {
 		name string
@@ -1597,7 +1499,7 @@ func TestRefreshDigestRejectsANonComposeTarget(t *testing.T) {
 func TestRefreshDigestNeedsADispatcher(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	rec := postRefreshDigest(t, queries, workloadid.Compose("agent-1", "media", "web"))
 
@@ -1619,9 +1521,7 @@ func postRefreshDigest(
 		context.Background(), http.MethodPost, "/api/workloads/"+id+"/refresh-digest", http.NoBody,
 	)
 
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", id)
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	req = apitest.WithChiParam(req, "id", id)
 
 	rec := httptest.NewRecorder()
 	hdl.RefreshDigest(rec, req)

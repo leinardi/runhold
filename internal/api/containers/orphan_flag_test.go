@@ -25,8 +25,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/consumers/consumerstest"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // The badge these tests guard says "this container is a leftover, safe to delete". Every case here
@@ -202,7 +205,7 @@ func TestOrphanFlag_UnusableEnvelopesProveNothing(t *testing.T) {
 				complete: true,
 				projects: map[string][]string{"media": {"web"}},
 			})
-			world.sessions.current["agent-1"] = "session-reconnected"
+			world.sessions.Current["agent-1"] = "session-reconnected"
 		},
 	}, {
 		name: "agent has no live session",
@@ -211,7 +214,7 @@ func TestOrphanFlag_UnusableEnvelopesProveNothing(t *testing.T) {
 				complete: true,
 				projects: map[string][]string{"media": {"web"}},
 			})
-			delete(world.sessions.current, "agent-1")
+			delete(world.sessions.Current, "agent-1")
 		},
 	}, {
 		name: "agent offline",
@@ -220,7 +223,7 @@ func TestOrphanFlag_UnusableEnvelopesProveNothing(t *testing.T) {
 				complete: true,
 				projects: map[string][]string{"media": {"web"}},
 			})
-			world.setStatus("agent-1", "offline")
+			apitest.SetAgentStatus(world.t, world.queries, "agent-1", "offline")
 		},
 	}, {
 		name: "agent degraded",
@@ -229,7 +232,7 @@ func TestOrphanFlag_UnusableEnvelopesProveNothing(t *testing.T) {
 				complete: true,
 				projects: map[string][]string{"media": {"web"}},
 			})
-			world.setStatus("agent-1", "degraded")
+			apitest.SetAgentStatus(world.t, world.queries, "agent-1", "degraded")
 		},
 	}, {
 		name: "stale envelope",
@@ -277,24 +280,6 @@ const (
 	testReclaimAfter = 30 * 24 * time.Hour
 )
 
-// fakeSessions stands in for the hub's live connection state — the facts the freshness rules cannot
-// read from the database (see consumers.SessionSource).
-type fakeSessions struct {
-	current map[string]string
-}
-
-func (f *fakeSessions) CurrentSessionID(agentID string) (string, bool) {
-	sessionID, ok := f.current[agentID]
-
-	return sessionID, ok
-}
-
-// No test here needs a cluster authority: orphan classification is per node, and the leader-only
-// evidence that method serves belongs to the resource projection.
-func (*fakeSessions) ClusterAuthorityAgentID() (string, bool) {
-	return "", false
-}
-
 // declaration is one Compose declaration envelope, as an agent would publish it.
 type declaration struct {
 	complete bool
@@ -307,7 +292,7 @@ type orphanWorld struct {
 	t        *testing.T
 	ctx      context.Context //nolint:containedctx // one test's context, held for the helpers
 	queries  *db.Queries
-	sessions *fakeSessions
+	sessions *consumerstest.FakeSessions
 }
 
 func newOrphanWorld(t *testing.T) *orphanWorld {
@@ -316,8 +301,8 @@ func newOrphanWorld(t *testing.T) *orphanWorld {
 	return &orphanWorld{
 		t:        t,
 		ctx:      context.Background(),
-		queries:  openTestDB(t),
-		sessions: &fakeSessions{current: map[string]string{}},
+		queries:  dbtest.Queries(t),
+		sessions: &consumerstest.FakeSessions{Current: map[string]string{}},
 	}
 }
 
@@ -338,20 +323,8 @@ func (w *orphanWorld) addComposeContainer(
 		createdAt: time.Now().UTC(),
 	})
 
-	w.setStatus(agentID, "online")
-	w.sessions.current[agentID] = sessionFor(agentID)
-}
-
-func (w *orphanWorld) setStatus(agentID, status string) {
-	w.t.Helper()
-
-	err := w.queries.UpdateAgentStatus(w.ctx, db.UpdateAgentStatusParams{
-		AgentID: agentID,
-		Status:  status,
-	})
-	if err != nil {
-		w.t.Fatalf("set agent %q status: %v", agentID, err)
-	}
+	apitest.SetAgentStatus(w.t, w.queries, agentID, "online")
+	w.sessions.Current[agentID] = sessionFor(agentID)
 }
 
 // declare applies one envelope for an agent, under the session that agent is currently connected on.

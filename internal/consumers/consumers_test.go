@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/consumers/consumerstest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/labels"
@@ -45,29 +46,12 @@ const (
 	sessB  = "sess-b"
 )
 
-// fakeSessions stands in for the hub's live state — the two facts the coverage algorithm cannot
-// read from the database (see consumers.SessionSource).
-type fakeSessions struct {
-	current   map[string]string
-	authority string
-}
-
-func (f *fakeSessions) CurrentSessionID(agentID string) (string, bool) {
-	sessionID, ok := f.current[agentID]
-
-	return sessionID, ok
-}
-
-func (f *fakeSessions) ClusterAuthorityAgentID() (string, bool) {
-	return f.authority, f.authority != ""
-}
-
 // world builds a small deployment fixture and hands back the pieces a test needs to vary.
 type world struct {
 	t        *testing.T
 	ctx      context.Context //nolint:containedctx // fixture convenience; scoped to one test
 	queries  *db.Queries
-	sessions *fakeSessions
+	sessions *consumerstest.FakeSessions
 	now      time.Time
 }
 
@@ -82,7 +66,7 @@ func newWorld(t *testing.T) *world {
 		t:        t,
 		ctx:      ctx,
 		queries:  db.New(sqlDB),
-		sessions: &fakeSessions{current: map[string]string{}},
+		sessions: &consumerstest.FakeSessions{Current: map[string]string{}},
 		now:      time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC),
 	}
 }
@@ -134,7 +118,7 @@ func (w *world) addAgent(agentID, status, sessionID string) {
 	}
 
 	if sessionID != "" {
-		w.sessions.current[agentID] = sessionID
+		w.sessions.Current[agentID] = sessionID
 	}
 }
 
@@ -455,7 +439,7 @@ func TestProject_StoppedContainerStillConsumes(t *testing.T) {
 // them would break it the moment it scales up.
 func TestProject_ScaledToZeroServiceStillHoldsConfigAndSecret(t *testing.T) {
 	w := fullyCoveredSingleHost(t)
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.addConfig("cfg-1", "nginx-conf")
 	w.addSecret("sec-1", "db-password")
 	w.addService("svc-zero", "zero", nil,
@@ -478,7 +462,7 @@ func TestProject_ScaledToZeroServiceStillHoldsConfigAndSecret(t *testing.T) {
 // controller has authoritatively concluded no longer exists.
 func TestProject_TombstonedServiceDoesNotSustainInUse(t *testing.T) {
 	w := fullyCoveredSingleHost(t)
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.addConfig("cfg-ghost", "ghost-conf")
 	w.addService("svc-ghost", "ghost", nil,
 		[]wire.ObjectRef{{ID: "cfg-ghost"}}, nil)
@@ -542,7 +526,7 @@ func TestProject_ReconnectInvalidatesCoverage(t *testing.T) {
 	w.addNetwork("net-reconnect", "idle", agentA)
 
 	// The agent reconnected: the hub minted a new session, and the stored rows name the old one.
-	w.sessions.current[agentA] = sessB
+	w.sessions.Current[agentA] = sessB
 
 	if got := w.project().Networks["net-reconnect"]; got.SafeToRemove != consumers.SafetyUnknown {
 		t.Errorf("after reconnect: got %q, want unknown", got.SafeToRemove)
@@ -554,7 +538,7 @@ func TestProject_ReconnectInvalidatesCoverage(t *testing.T) {
 func TestProject_NoLiveSessionYieldsUnknown(t *testing.T) {
 	w := fullyCoveredSingleHost(t)
 	w.addNetwork("net-nosession", "idle", agentA)
-	delete(w.sessions.current, agentA)
+	delete(w.sessions.Current, agentA)
 
 	if got := w.project().Networks["net-nosession"]; got.SafeToRemove != consumers.SafetyUnknown {
 		t.Errorf("no live session: got %q, want unknown", got.SafeToRemove)
@@ -609,7 +593,7 @@ func TestProject_FailedCoverageFlipsInUseToUnknown(t *testing.T) {
 	}
 
 	// The agent stops: its session is gone and the hub marked it offline.
-	delete(w.sessions.current, agentA)
+	delete(w.sessions.Current, agentA)
 
 	err := w.queries.UpdateAgentStatus(w.ctx, db.UpdateAgentStatusParams{
 		AgentID: agentA, Status: "offline",
@@ -672,7 +656,7 @@ func TestProject_LocalNetworkUsesOwningAgentEvidence(t *testing.T) {
 func TestProject_MissingSecretInventoryDoesNotAffectNetworks(t *testing.T) {
 	w := newWorld(t)
 	w.addAgent(agentA, "online", sessA)
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	// Everything except the secret kind.
 	w.cover(agentA, sessA,
 		wire.KindContainer, wire.KindNetwork, wire.KindVolume,
@@ -701,7 +685,7 @@ func TestProject_MissingSecretInventoryDoesNotAffectNetworks(t *testing.T) {
 func TestProject_MemberNodeWithNoBoundAgentIsUncovered(t *testing.T) {
 	w := newWorld(t)
 	w.addAgent(agentA, "online", sessA)
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.cover(agentA, sessA,
 		wire.KindContainer, wire.KindNetwork, wire.KindVolume,
 		wire.KindService, wire.KindConfig, wire.KindSecret)
@@ -740,7 +724,7 @@ func TestProject_DepartedNodeDoesNotBlockCoverage(t *testing.T) {
 	w := newWorld(t)
 	w.addAgent(agentA, "online", sessA)
 	w.addAgent(agentB, "offline", "")
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.cover(agentA, sessA,
 		wire.KindContainer, wire.KindNetwork, wire.KindVolume,
 		wire.KindService, wire.KindConfig, wire.KindSecret)
@@ -783,7 +767,7 @@ func TestProject_DepartedNodeDoesNotBlockCoverage(t *testing.T) {
 func (w *world) bind(agentID, nodeID string) {
 	w.t.Helper()
 
-	w.applyBinding(agentID, db.AgentNodeBindingStateSwarmNode, nodeID, w.sessions.current[agentID])
+	w.applyBinding(agentID, db.AgentNodeBindingStateSwarmNode, nodeID, w.sessions.Current[agentID])
 }
 
 // bindNonSwarm records the definitive "this host is not in a Swarm" report a v0.6 agent sends once
@@ -793,7 +777,7 @@ func (w *world) bind(agentID, nodeID string) {
 func (w *world) bindNonSwarm(agentID string) {
 	w.t.Helper()
 
-	w.applyBinding(agentID, db.AgentNodeBindingStateNonSwarm, "", w.sessions.current[agentID])
+	w.applyBinding(agentID, db.AgentNodeBindingStateNonSwarm, "", w.sessions.Current[agentID])
 }
 
 func (w *world) applyBinding(agentID, state, nodeID, sessionID string) {
@@ -818,7 +802,7 @@ func TestProject_SwarmAbsentCoversLeaderEvidenceVacuously(t *testing.T) {
 	w.addNetwork("net-compose", "idle", agentA)
 
 	// No authority holder, and no nodes or Swarm bindings anywhere.
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 
 	if got := w.project().Networks["net-compose"]; got.SafeToRemove != consumers.SafetySafe {
 		t.Errorf("non-Swarm host: got %q (%s), want safe", got.SafeToRemove, got.UnknownReason)
@@ -853,7 +837,7 @@ func TestProject_SwarmPresentWithNoAuthorityYieldsUnknown(t *testing.T) {
 		t.Fatalf("apply membership: %v", err)
 	}
 
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 
 	if got := w.project().Networks["net-no-leader"]; got.SafeToRemove != consumers.SafetyUnknown {
 		t.Errorf("Swarm with no authority holder: got %q, want unknown", got.SafeToRemove)
@@ -891,7 +875,7 @@ func TestProject_DepartedSwarmDoesNotRequireLeaderForever(t *testing.T) {
 	}
 
 	// No authority holder — there is no Swarm any more.
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 
 	projection := w.project()
 
@@ -915,7 +899,7 @@ func TestProject_ConfigRowAloneEstablishesSwarm(t *testing.T) {
 	w.cover(agentA, sessA, wire.KindContainer, wire.KindNetwork, wire.KindVolume)
 	w.addConfig("cfg-swarm-proof", "conf")
 	w.addNetwork("net-swarm-proof", "overlay", agentA)
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 
 	projection := w.project()
 
@@ -982,7 +966,7 @@ func TestProject_UnreportedSwarmStateIsUnknownNotAbsent(t *testing.T) {
 		wire.KindContainer, wire.KindNetwork, wire.KindVolume,
 		wire.KindService, wire.KindConfig, wire.KindSecret)
 	w.addNetwork("net-unreported", "overlay", agentA)
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 	// Deliberately no binding report at all.
 
 	got := w.project().Networks["net-unreported"]
@@ -1010,7 +994,7 @@ func TestProject_StaleBindingIsNotCurrentSwarmEvidence(t *testing.T) {
 
 	// A swarm_node binding from a session that has since been superseded.
 	w.applyBinding(agentA, db.AgentNodeBindingStateSwarmNode, "node-old", "sess-superseded")
-	w.sessions.authority = ""
+	w.sessions.Authority = ""
 
 	// The local network is owner-scoped, so it is answerable regardless — the point is that the
 	// stale binding neither establishes a Swarm nor is trusted as the agent's current state.
@@ -1058,7 +1042,7 @@ func TestProject_FutureCollectedAtIsNotFresh(t *testing.T) {
 // with the network inventory in hand, can an ID-or-name target be settled.
 func TestProject_UndecidableNetworkTargetResolvesBothWays(t *testing.T) {
 	w := fullyCoveredSingleHost(t)
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.addNetwork("net-by-id", "alpha", agentA)
 	w.addNetwork("net-by-name-id", "beta", agentA)
 	w.addService("svc-targets", "targets",
@@ -1364,7 +1348,7 @@ func TestProject_ComposeDeclarationsMatchASwarmScopedNetworkClusterWide(t *testi
 		t.Fatalf("apply membership: %v", err)
 	}
 
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 
 	// An `overlay` network a Compose project created on a Swarm host: swarm-scoped, so its agent
 	// column names only the last agent to report it — here the worker, which has nothing to do with
@@ -1606,7 +1590,7 @@ func TestProject_ADepartedNodesAgentDoesNotPinSwarmNetworksToUnknown(t *testing.
 		t.Fatalf("apply membership: %v", err)
 	}
 
-	w.sessions.authority = agentA
+	w.sessions.Authority = agentA
 	w.addNetwork("net-overlay", "idle", agentA)
 	w.declareCompose(agentA, sessA, 1, true)
 

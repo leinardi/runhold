@@ -38,6 +38,10 @@ import (
 var errTestDBDown = errors.New("db down")
 
 // recordingAuditor is a test inner Auditor that captures events and can be forced to fail.
+//
+// It stays local rather than using audittest.Recorder: this file is package audit because it tests
+// unexported sink internals (sinkPayload, newSinkPayload, newWebhookSink, parseSyslogAddress), and
+// audittest imports audit, so importing it here would be an import cycle.
 type recordingAuditor struct {
 	mu     sync.Mutex
 	events []Event

@@ -21,15 +21,17 @@ package workloads_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/consumers/consumerstest"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 const (
@@ -47,7 +49,7 @@ const (
 func TestWorkloads_ComposeOrphanFlag(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -80,7 +82,7 @@ func TestWorkloads_ComposeOrphanFlag(t *testing.T) {
 func TestWorkloads_ComposeOrphanFlagNeedsAuthority(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedAgent(t, queries, "online")
 
 	seedContainer(t, queries, &containerSeed{
@@ -105,7 +107,7 @@ func TestWorkloads_ComposeOrphanFlagNeedsAuthority(t *testing.T) {
 func workloadFlags(t *testing.T, queries *db.Queries) map[string][]string {
 	t.Helper()
 
-	sessions := &fakeSessions{current: map[string]string{testAgentID: testSessionID}}
+	sessions := &consumerstest.FakeSessions{Current: map[string]string{testAgentID: testSessionID}}
 	hdl := workloads.New(
 		queries,
 		nil,
@@ -118,15 +120,9 @@ func workloadFlags(t *testing.T, queries *db.Queries) map[string][]string {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list workloads: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body listJSON
-
-	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
-		t.Fatalf("decode workload list: %s", rec.Body.String())
-	}
+	body := apitest.Decode[listJSON](t, rec)
 
 	flags := make(map[string][]string, len(body.Items))
 	for idx := range body.Items {
@@ -166,20 +162,4 @@ func declareProject(t *testing.T, queries *db.Queries, project string, services 
 	if !applied {
 		t.Fatalf("declarations were rejected as stale")
 	}
-}
-
-// fakeSessions stands in for the hub's live connection state — the facts the freshness rules cannot
-// read from the database (see consumers.SessionSource).
-type fakeSessions struct {
-	current map[string]string
-}
-
-func (f *fakeSessions) CurrentSessionID(agentID string) (string, bool) {
-	sessionID, ok := f.current[agentID]
-
-	return sessionID, ok
-}
-
-func (*fakeSessions) ClusterAuthorityAgentID() (string, bool) {
-	return "", false
 }

@@ -22,7 +22,6 @@ package containers_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -30,9 +29,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/containers"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // TestContainerFlags_StoppedComposeProjectIsNotOrphaned covers the v0.5 defect this item fixes.
@@ -49,7 +50,7 @@ import (
 func TestContainerFlags_StoppedComposeProjectIsNotOrphaned(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	seedComposeContainer(t, queries, &composeSeed{
 		agentID:   "agent-1",
 		id:        "ctr-stopped",
@@ -77,7 +78,7 @@ func TestContainerFlags_StoppedComposeProjectIsNotOrphaned(t *testing.T) {
 func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedComposeContainer(t, queries, &composeSeed{
 		agentID: "agent-1", id: "ctr-a", name: "media-web-a", project: "media",
@@ -108,7 +109,7 @@ func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 func TestContainersList_ComposeFiltersNarrowByIdentity(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	now := time.Now().UTC()
 	seedComposeContainer(t, queries, &composeSeed{
@@ -157,7 +158,7 @@ func TestContainersList_ComposeFiltersNarrowByIdentity(t *testing.T) {
 func TestContainersList_ComposeFilterCountsBeforePagination(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	now := time.Now().UTC()
 	for _, id := range []string{"ctr-a", "ctr-b", "ctr-c"} {
@@ -189,7 +190,7 @@ func TestContainersList_ComposeFilterCountsBeforePagination(t *testing.T) {
 func TestContainersList_AcceptsBothParamSpellings(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	now := time.Now().UTC()
 	seedComposeContainer(t, queries, &composeSeed{
@@ -226,17 +227,9 @@ func listContainers(t *testing.T, queries *db.Queries, query string) containerLi
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list containers: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body containerListJSON
-
-	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
-		t.Fatalf("decode container list: %s", rec.Body.String())
-	}
-
-	return body
+	return apitest.Decode[containerListJSON](t, rec)
 }
 
 func containerIDs(body containerListJSON) []string {
@@ -277,20 +270,14 @@ func containerFlagsFor(
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list containers: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []struct {
 			ContainerID string   `json:"containerId"`
 			Flags       []string `json:"flags"`
 		} `json:"items"`
-	}
-
-	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
-		t.Fatalf("decode container list: %s", rec.Body.String())
-	}
+	}](t, rec)
 
 	for _, item := range body.Items {
 		if item.ContainerID == containerID {
@@ -306,26 +293,14 @@ func containerFlagsFor(
 func seedComposeContainer(t *testing.T, queries *db.Queries, seed *composeSeed) {
 	t.Helper()
 
-	ctx := context.Background()
-
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-		AgentID:       seed.agentID,
-		TokenHash:     tokenHash,
-		Hostname:      seed.agentID + "-host",
-		OS:            "linux",
-		Arch:          "amd64",
-		EngineVersion: "27.0.0",
-		SwarmRole:     "worker",
-		EnrolledAt:    seed.createdAt,
+	// A duplicate agent is expected when a test seeds two containers on one node; SeedAgent
+	// tolerates it.
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID:    seed.agentID,
+		EnrolledAt: seed.createdAt,
 	})
-	// A duplicate agent is expected when a test seeds two containers on one node.
-	if err != nil && !strings.Contains(err.Error(), "UNIQUE") {
-		t.Fatalf("insert agent: %v", err)
-	}
 
-	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
 		ContainerID:    seed.id,
 		AgentID:        sql.NullString{String: seed.agentID, Valid: true},
 		Name:           seed.name,
@@ -335,7 +310,4 @@ func seedComposeContainer(t *testing.T, queries *db.Queries, seed *composeSeed) 
 		ComposeService: sql.NullString{String: seed.service, Valid: seed.service != ""},
 		CollectedAt:    seed.createdAt.Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("seed container: %v", err)
-	}
 }

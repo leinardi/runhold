@@ -22,14 +22,15 @@ package images_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/images"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // releaseTestRef is the one reference every service in these tests runs.
@@ -58,18 +59,11 @@ func listImagesForRelease(t *testing.T, queries *db.Queries) []releaseImageItem 
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []releaseImageItem `json:"items"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
+	}](t, rec)
 
 	return resp.Items
 }
@@ -97,17 +91,12 @@ func seedReleaseRow(t *testing.T, queries *db.Queries) {
 func seedReleaseService(t *testing.T, queries *db.Queries, id, labelsJSON string) {
 	t.Helper()
 
-	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
-		ServiceID:   id,
-		Name:        id,
-		Mode:        "replicated",
-		ImageRef:    releaseTestRef,
-		Labels:      sql.NullString{String: labelsJSON, Valid: labelsJSON != ""},
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: id,
+		Name:      id,
+		ImageRef:  releaseTestRef,
+		Labels:    sql.NullString{String: labelsJSON, Valid: labelsJSON != ""},
 	})
-	if err != nil {
-		t.Fatalf("seed service %q: %v", id, err)
-	}
 }
 
 // TestImagesList_ReleaseFoldsAcrossUsers is the Images-tab half of the same fixture the services
@@ -120,7 +109,7 @@ func seedReleaseService(t *testing.T, queries *db.Queries, id, labelsJSON string
 func TestImagesList_ReleaseFoldsAcrossUsers(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedReleaseService(t, queries, "svc-off", `{"runhold.release-check":"off"}`)
 	seedReleaseService(
@@ -159,7 +148,7 @@ func TestImagesList_ReleaseFoldsAcrossUsers(t *testing.T) {
 func TestImagesList_ReleaseDisabledWhenEveryUserOptedOut(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedReleaseService(t, queries, "svc-off-a", `{"runhold.release-check":"off"}`)
 	seedReleaseService(t, queries, "svc-off-b", `{"runhold.update":"disabled"}`)
@@ -195,7 +184,7 @@ func TestImagesList_ReleaseDisabledWhenEveryUserOptedOut(t *testing.T) {
 func TestImagesList_MajorAvailableMatchesTheOtherSurfaces(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedReleaseService(t, queries, "svc-default", "")
 	seedReleaseRow(t, queries)
@@ -216,7 +205,7 @@ func TestImagesList_MajorAvailableMatchesTheOtherSurfaces(t *testing.T) {
 func TestImagesList_MajorAvailableRespectsAnOptedOutUser(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedReleaseService(t, queries, "svc-off", `{"runhold.release-check":"off"}`)
 	seedReleaseRow(t, queries)
@@ -237,7 +226,7 @@ func TestImagesList_MajorAvailableRespectsAnOptedOutUser(t *testing.T) {
 func TestImagesList_ReleaseAbsentWithoutARow(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	seedReleaseService(t, queries, "svc-unchecked", "")
 

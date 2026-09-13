@@ -31,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/consumers/consumerstest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/maintenance"
@@ -297,7 +298,12 @@ func TestRunner_ComposeTargetsAreOnlyEvaluatedWhenEnabled(t *testing.T) {
 				maintenance.NewLockManager(),
 				composeJobs(t, testCase.swarm, testCase.compose),
 			)
-			runner.SetComposeInputs(nil, fakeSessions{composeAgentID: "session-1"})
+			runner.SetComposeInputs(
+				nil,
+				&consumerstest.FakeSessions{
+					Current: map[string]string{composeAgentID: "session-1"},
+				},
+			)
 
 			report, err := runner.Run(
 				context.Background(),
@@ -367,7 +373,12 @@ func TestRunner_ComposeTargetSelector(t *testing.T) {
 				maintenance.NewLockManager(),
 				jobs,
 			)
-			runner.SetComposeInputs(fakeDefaults{}, fakeSessions{composeAgentID: "session-1"})
+			runner.SetComposeInputs(
+				fakeDefaults{},
+				&consumerstest.FakeSessions{
+					Current: map[string]string{composeAgentID: "session-1"},
+				},
+			)
 
 			report, err := runner.Run(
 				context.Background(),
@@ -410,7 +421,10 @@ func composeRunner(
 		composeJobs(t, false, true),
 	)
 
-	runner.SetComposeInputs(fakeDefaults{}, fakeSessions{composeAgentID: session})
+	runner.SetComposeInputs(
+		fakeDefaults{},
+		&consumerstest.FakeSessions{Current: map[string]string{composeAgentID: session}},
+	)
 
 	return runner
 }
@@ -662,12 +676,3 @@ func composeWorkloadID() string {
 type fakeDefaults struct{}
 
 func (fakeDefaults) Defaults() labels.Defaults { return labels.Defaults{} }
-
-// fakeSessions answers which session an agent is connected on.
-type fakeSessions map[string]string
-
-func (s fakeSessions) CurrentSessionID(agentID string) (string, bool) {
-	session, connected := s[agentID]
-
-	return session, connected
-}

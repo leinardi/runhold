@@ -22,14 +22,15 @@ package services_test
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // TestServicesList_ReleasePerTargetPolicy: one release row, three services running the reference,
@@ -40,7 +41,7 @@ import (
 // about a release it asked not to hear about, and would credit its policy source to whichever
 // service happened to be looked at first.
 func TestServicesList_ReleasePerTargetPolicy(t *testing.T) {
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
 
@@ -54,17 +55,12 @@ func TestServicesList_ReleasePerTargetPolicy(t *testing.T) {
 	}
 
 	for _, seed := range seeds {
-		err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		apitest.SeedService(t, queries, &db.UpsertServiceParams{
 			ServiceID:   seed.id,
-			Name:        seed.id,
-			Mode:        "replicated",
 			ImageRef:    "nginx:1.2.3",
 			Labels:      sql.NullString{String: seed.labels, Valid: seed.labels != ""},
 			CollectedAt: now.Format(time.RFC3339),
 		})
-		if err != nil {
-			t.Fatalf("seed service %q: %v", seed.id, err)
-		}
 	}
 
 	err := queries.UpsertImageReleaseCheck(ctx, &db.UpsertImageReleaseCheckParams{
@@ -92,11 +88,9 @@ func TestServicesList_ReleasePerTargetPolicy(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []struct {
 			ServiceID   string  `json:"serviceId"`
 			UpdateState *string `json:"updateState"`
@@ -106,12 +100,7 @@ func TestServicesList_ReleasePerTargetPolicy(t *testing.T) {
 				LatestMajor  string `json:"latestMajor"`
 			} `json:"release"`
 		} `json:"items"`
-	}
-
-	decErr := json.NewDecoder(rec.Body).Decode(&resp)
-	if decErr != nil {
-		t.Fatalf("decode: %v", decErr)
-	}
+	}](t, rec)
 
 	byID := make(map[string]int, len(resp.Items))
 	for idx := range resp.Items {

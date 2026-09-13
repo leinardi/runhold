@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +34,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
@@ -48,36 +48,6 @@ type noopAuditor struct{}
 
 func (noopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
 func (noopAuditor) PublishAudit(_ *audit.Event)                    {}
-
-// recordingAuditor captures every event the dispatcher announces.
-//
-// The dispatcher appends its audit rows inside the settle transaction rather than through an
-// Auditor, so what this observes is the publication hook — which is what reaches the browser
-// stream, and is published only after a successful claim.
-type recordingAuditor struct {
-	mu     sync.Mutex
-	events []*audit.Event
-}
-
-func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
-	a.PublishAudit(evt)
-
-	return nil
-}
-
-func (a *recordingAuditor) PublishAudit(evt *audit.Event) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.events = append(a.events, evt)
-}
-
-func (a *recordingAuditor) recorded() []*audit.Event {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return append([]*audit.Event(nil), a.events...)
-}
 
 // setupQueries returns a migrated in-memory store, for tests that exercise the action-lifecycle
 // tables directly and never dispatch through a hub.
@@ -263,7 +233,7 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
@@ -314,7 +284,7 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	events := auditor.recorded()
+	events := auditor.Pointers()
 	if len(events) != 1 {
 		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
@@ -333,7 +303,7 @@ func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
 	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
@@ -380,7 +350,7 @@ func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	events := auditor.recorded()
+	events := auditor.Pointers()
 	if len(events) != 1 {
 		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
@@ -407,7 +377,7 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
@@ -458,8 +428,8 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 		t.Errorf("status: got %q want success", result.Status)
 	}
 
-	if len(auditor.recorded()) != 0 {
-		t.Errorf("audit events: got %d want 0", len(auditor.recorded()))
+	if len(auditor.Pointers()) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.Pointers()))
 	}
 }
 
@@ -470,7 +440,7 @@ func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 
 	_, agentHub, agentID, queries := setupHub(t)
 
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
 
 	_, err := disp.Call(context.Background(), &dispatcher.CallOptions{
@@ -483,8 +453,8 @@ func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 		t.Fatal("expected an error when the agent is not connected")
 	}
 
-	if len(auditor.recorded()) != 0 {
-		t.Errorf("audit events: got %d want 0", len(auditor.recorded()))
+	if len(auditor.Pointers()) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.Pointers()))
 	}
 }
 

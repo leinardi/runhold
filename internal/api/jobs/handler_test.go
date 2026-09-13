@@ -21,7 +21,6 @@ package jobs_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -29,10 +28,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	apiJobs "github.com/leinardi/runhold/internal/api/jobs"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
@@ -87,19 +86,6 @@ func (f *fakeScheduler) NextRun(jobName string) (time.Time, bool) {
 	return t, ok
 }
 
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-func withChiParam(req *http.Request, key, val string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, val)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
-
 func insertOpsRun(t *testing.T, queries *db.Queries, params *db.InsertOpsRunParams) {
 	t.Helper()
 
@@ -110,7 +96,7 @@ func insertOpsRun(t *testing.T, queries *db.Queries, params *db.InsertOpsRunPara
 func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	started := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	insertOpsRun(t, queries, &db.InsertOpsRunParams{
@@ -151,9 +137,9 @@ func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []struct {
 			Name    string  `json:"name"`
 			Enabled bool    `json:"enabled"`
@@ -164,9 +150,7 @@ func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 			} `json:"lastRun"`
 		} `json:"items"`
 		Total int `json:"total"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	require.Equal(t, 2, body.Total)
 	require.Len(t, body.Items, 2)
 
@@ -187,7 +171,7 @@ func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	rnr := &fakeRunner{
 		jobs: []maintenance.JobDefinition{
@@ -228,9 +212,9 @@ func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []struct {
 			Name        string `json:"name"`
 			TargetNodes []struct {
@@ -239,9 +223,7 @@ func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 				AgentState string `json:"agentState"`
 			} `json:"targetNodes"`
 		} `json:"items"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	require.Len(t, body.Items, 3)
 
 	byName := make(map[string]int, len(body.Items))
@@ -266,7 +248,7 @@ func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	rnr := &fakeRunner{jobs: []maintenance.JobDefinition{
 		{
@@ -300,9 +282,9 @@ func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {
 
 	hdl.List(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []struct {
 			Name        string `json:"name"`
 			PrunePolicy *struct {
@@ -311,9 +293,7 @@ func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {
 				Volumes    bool   `json:"volumes"`
 			} `json:"prunePolicy"`
 		} `json:"items"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	require.Len(t, body.Items, 2)
 
 	assert.Nil(t, body.Items[0].PrunePolicy, "digest-refresh must not echo a prune policy")
@@ -345,26 +325,24 @@ func TestRun_DryRun_Returns200WithReport(t *testing.T) {
 		},
 	}}
 
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run",
 		strings.NewReader(`{"dryRun":true}`),
 	)
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	rec := httptest.NewRecorder()
 
 	hdl.Run(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		RunID   string                     `json:"runId"`
 		DryRun  bool                       `json:"dryRun"`
 		Targets []maintenance.TargetResult `json:"targets"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	assert.Equal(t, "dry-1", body.RunID)
 	assert.True(t, body.DryRun)
 	require.Len(t, body.Targets, 1)
@@ -381,25 +359,23 @@ func TestRun_DryRun_ChunkedBody_StillHonored(t *testing.T) {
 		RunID: "dry-chunked", JobName: "digest-refresh", Status: "completed", DryRun: true,
 	}}
 
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run",
 		strings.NewReader(`{"dryRun":true}`),
 	)
 	req.ContentLength = -1 // simulate Transfer-Encoding: chunked
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	rec := httptest.NewRecorder()
 
 	hdl.Run(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		RunID string `json:"runId"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	assert.Equal(t, "dry-chunked", body.RunID)
 }
 
@@ -410,24 +386,22 @@ func TestRun_Real_Returns202(t *testing.T) {
 		RunID: "async-1", JobName: "digest-refresh", Status: "running",
 	}}
 
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
 	)
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	rec := httptest.NewRecorder()
 
 	hdl.Run(rec, req)
 
-	require.Equal(t, http.StatusAccepted, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusAccepted)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		RunID  string `json:"runId"`
 		Status string `json:"status"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	assert.Equal(t, "async-1", body.RunID)
 	assert.Equal(t, "running", body.Status)
 }
@@ -436,7 +410,7 @@ func TestRun_UnknownJob_Returns404(t *testing.T) {
 	t.Parallel()
 
 	rnr := &fakeRunner{asyncErr: fmt.Errorf("%w: %q", maintenance.ErrUnknownJob, "nope")}
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(),
@@ -444,7 +418,7 @@ func TestRun_UnknownJob_Returns404(t *testing.T) {
 		"/api/jobs/nope/run",
 		http.NoBody,
 	)
-	req = withChiParam(req, "jobName", "nope")
+	req = apitest.WithChiParam(req, "jobName", "nope")
 	rec := httptest.NewRecorder()
 
 	hdl.Run(rec, req)
@@ -456,12 +430,12 @@ func TestRun_Locked_Returns409(t *testing.T) {
 	t.Parallel()
 
 	rnr := &fakeRunner{asyncErr: maintenance.ErrJobLocked}
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
 	)
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	rec := httptest.NewRecorder()
 
 	hdl.Run(rec, req)
@@ -480,14 +454,14 @@ func TestRun_ViewerRole_Returns403(t *testing.T) {
 	rnr := &fakeRunner{asyncReport: maintenance.RunReport{
 		RunID: "async-1", JobName: "digest-refresh", Status: "running",
 	}}
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	protected := rbac.RequireRole(identity.RoleAdmin)(http.HandlerFunc(hdl.Run))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
 	)
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	req = req.WithContext(identity.NewContext(req.Context(), identity.Identity{
 		Actor: "viewer-1", Role: identity.RoleViewer, Source: "local_admin",
 	}))
@@ -506,14 +480,14 @@ func TestRun_AdminRole_PassesRBACAndReaches202(t *testing.T) {
 	rnr := &fakeRunner{asyncReport: maintenance.RunReport{
 		RunID: "async-1", JobName: "digest-refresh", Status: "running",
 	}}
-	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, dbtest.Queries(t))
 
 	protected := rbac.RequireRole(identity.RoleAdmin)(http.HandlerFunc(hdl.Run))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
 	)
-	req = withChiParam(req, "jobName", "digest-refresh")
+	req = apitest.WithChiParam(req, "jobName", "digest-refresh")
 	req = req.WithContext(identity.NewContext(req.Context(), identity.Identity{
 		Actor: "admin-1", Role: identity.RoleAdmin, Source: "local_admin",
 	}))
@@ -527,7 +501,7 @@ func TestRun_AdminRole_PassesRBACAndReaches202(t *testing.T) {
 func TestListRuns_FiltersAndPaginates(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	base := time.Now().UTC().Truncate(time.Second)
 	insertOpsRun(t, queries, &db.InsertOpsRunParams{
@@ -553,16 +527,14 @@ func TestListRuns_FiltersAndPaginates(t *testing.T) {
 
 	hdl.ListRuns(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Items []struct {
 			RunID string `json:"runId"`
 		} `json:"items"`
 		Total int64 `json:"total"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	require.EqualValues(t, 1, body.Total)
 	require.Len(t, body.Items, 1)
 	assert.Equal(t, "run-b", body.Items[0].RunID)
@@ -571,7 +543,7 @@ func TestListRuns_FiltersAndPaginates(t *testing.T) {
 func TestGetRun_ReturnsFullReportWithTargets(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	started := time.Now().UTC().Truncate(time.Second)
 	insertOpsRun(t, queries, &db.InsertOpsRunParams{
@@ -593,19 +565,17 @@ func TestGetRun_ReturnsFullReportWithTargets(t *testing.T) {
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodGet, "/api/maintenance/runs/run-full", http.NoBody,
 	)
-	req = withChiParam(req, "runId", "run-full")
+	req = apitest.WithChiParam(req, "runId", "run-full")
 	rec := httptest.NewRecorder()
 
 	hdl.GetRun(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		RunID   string                     `json:"runId"`
 		Targets []maintenance.TargetResult `json:"targets"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	assert.Equal(t, "run-full", body.RunID)
 	require.Len(t, body.Targets, 1)
 	assert.Equal(t, "svc-1", body.Targets[0].ServiceID)
@@ -624,7 +594,7 @@ func TestGetRun_ReturnsFullReportWithTargets(t *testing.T) {
 func TestGetRun_BackfillsTargetIdentityByJobType(t *testing.T) {
 	t.Parallel()
 
-	queries := openTestDB(t)
+	queries := dbtest.Queries(t)
 
 	started := time.Now().UTC().Truncate(time.Second)
 	insertOpsRun(t, queries, &db.InsertOpsRunParams{
@@ -648,18 +618,16 @@ func TestGetRun_BackfillsTargetIdentityByJobType(t *testing.T) {
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodGet, "/api/maintenance/runs/run-prune", http.NoBody,
 	)
-	req = withChiParam(req, "runId", "run-prune")
+	req = apitest.WithChiParam(req, "runId", "run-prune")
 	rec := httptest.NewRecorder()
 
 	hdl.GetRun(rec, req)
 
-	require.Equal(t, http.StatusOK, rec.Code)
+	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Targets []maintenance.TargetResult `json:"targets"`
-	}
-
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	}](t, rec)
 	require.Len(t, body.Targets, 2)
 
 	assert.Equal(t, "node", body.Targets[0].TargetType)
@@ -675,12 +643,12 @@ func TestGetRun_BackfillsTargetIdentityByJobType(t *testing.T) {
 func TestGetRun_NotFound_Returns404(t *testing.T) {
 	t.Parallel()
 
-	hdl := apiJobs.New(&fakeRunner{}, &fakeScheduler{}, openTestDB(t))
+	hdl := apiJobs.New(&fakeRunner{}, &fakeScheduler{}, dbtest.Queries(t))
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodGet, "/api/maintenance/runs/does-not-exist", http.NoBody,
 	)
-	req = withChiParam(req, "runId", "does-not-exist")
+	req = apitest.WithChiParam(req, "runId", "does-not-exist")
 	rec := httptest.NewRecorder()
 
 	hdl.GetRun(rec, req)

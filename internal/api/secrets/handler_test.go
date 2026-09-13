@@ -21,114 +21,41 @@ package secrets_test
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"database/sql"
 	"testing"
-	"time"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
 	"github.com/leinardi/runhold/internal/api/secrets"
-	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
-// TestSecretsResponse_NoValueField verifies the secrets list endpoint never
-// returns a value, data, or spec field in any item — the critical security invariant.
-func TestSecretsResponse_NoValueField(t *testing.T) {
-	queries := openTestDB(t)
+// TestSecrets_Conformance runs the handler cases shared by every removable resource kind. Secrets live
+// in the Raft store, so a removal also needs a confirmed manager.
+func TestSecrets_Conformance(t *testing.T) {
+	resourceremovetest.Run(t, &resourceremovetest.Kind[*secrets.Handler]{
+		New:         secrets.New,
+		Seed:        seedSecret,
+		Resource:    "secrets",
+		IDPrefix:    "sec",
+		ParamKey:    "id",
+		IDField:     "secretId",
+		ManagerOnly: true,
+	})
+}
+
+// seedSecret upserts one secret owned by resourceremovetest.AgentID.
+func seedSecret(tb testing.TB, queries *db.Queries, id string, labels sql.NullString) {
+	tb.Helper()
 
 	err := queries.UpsertSecret(context.Background(), &db.UpsertSecretParams{
-		SecretID: "sec-1",
-		Name:     "db-pass",
+		SecretID:    id,
+		AgentID:     sql.NullString{String: resourceremovetest.AgentID, Valid: true},
+		Name:        id,
+		Labels:      labels,
+		CollectedAt: apitest.Now(),
 	})
 	if err != nil {
-		t.Fatalf("upsert: %v", err)
-	}
-
-	hdl := secrets.New(queries, testProjector(queries), nil, nil, nil)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/secrets",
-		http.NoBody,
-	)
-	rec := httptest.NewRecorder()
-	hdl.List(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp struct {
-		Items []map[string]any `json:"items"`
-		Total int              `json:"total"`
-	}
-
-	err = json.NewDecoder(rec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	if resp.Total != 1 {
-		t.Fatalf("total: got %d want 1", resp.Total)
-	}
-
-	item := resp.Items[0]
-
-	for _, forbidden := range []string{"value", "data", "spec", "Value", "Data", "Spec"} {
-		if _, ok := item[forbidden]; ok {
-			t.Errorf("secret response must not contain field %q", forbidden)
-		}
-	}
-
-	if item["secretId"] != "sec-1" {
-		t.Errorf("secretId: got %v", item["secretId"])
+		tb.Fatalf("seed secret: %v", err)
 	}
 }
-
-func TestSecretsGet_NotFound(t *testing.T) {
-	queries := openTestDB(t)
-	hdl := secrets.New(queries, testProjector(queries), nil, nil, nil)
-
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/secrets/nonexistent",
-		http.NoBody,
-	)
-	req = withChi(req, "id", "nonexistent")
-	rec := httptest.NewRecorder()
-	hdl.Get(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
-
-func withChi(req *http.Request, key, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-}
-
-// testProjector builds the consumer projector these handlers now need. The sessions source reports
-// nothing, which is the fail-closed direction: every resource answers "unknown" unless a test sets
-// up real coverage, so a handler test can never accidentally assert on a spuriously "safe" answer.
-func testProjector(queries *db.Queries) *consumers.Projector {
-	return consumers.New(queries, noSessions{}, time.Minute, time.Hour)
-}
-
-type noSessions struct{}
-
-func (noSessions) CurrentSessionID(string) (string, bool)  { return "", false }
-func (noSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }

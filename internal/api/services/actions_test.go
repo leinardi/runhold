@@ -33,6 +33,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
@@ -59,40 +60,23 @@ func setupActionDB(
 ) *db.Queries {
 	t.Helper()
 
-	ctx := context.Background()
-
 	queries := dbtest.Queries(t)
 
 	if agentID != "" {
-		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-		err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-			AgentID:       agentID,
-			TokenHash:     tokenHash,
-			Hostname:      "test-host",
-			OS:            "linux",
-			Arch:          "amd64",
-			EngineVersion: "27.0.0",
-			SwarmRole:     "manager",
-			EnrolledAt:    time.Now().UTC(),
+		apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+			AgentID:   agentID,
+			Hostname:  "test-host",
+			SwarmRole: "manager",
 		})
-		if err != nil {
-			t.Fatalf("insert agent: %v", err)
-		}
 	}
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
-		ServiceID:   serviceID,
-		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
-		Name:        name,
-		Mode:        "replicated",
-		ImageRef:    "nginx:latest",
-		Labels:      svcLabels,
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: serviceID,
+		AgentID:   sql.NullString{String: agentID, Valid: agentID != ""},
+		Name:      name,
+		ImageRef:  "nginx:latest",
+		Labels:    svcLabels,
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	return queries
 }
@@ -276,40 +260,23 @@ func setupActionDBWithDigest(
 ) *db.Queries {
 	t.Helper()
 
-	ctx := context.Background()
-
 	queries := dbtest.Queries(t)
 
 	if agentID != "" {
-		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
-
-		err := queries.InsertAgent(ctx, &db.InsertAgentParams{
-			AgentID:       agentID,
-			TokenHash:     tokenHash,
-			Hostname:      "test-host",
-			OS:            "linux",
-			Arch:          "amd64",
-			EngineVersion: "27.0.0",
-			SwarmRole:     "manager",
-			EnrolledAt:    time.Now().UTC(),
+		apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+			AgentID:   agentID,
+			Hostname:  "test-host",
+			SwarmRole: "manager",
 		})
-		if err != nil {
-			t.Fatalf("insert agent: %v", err)
-		}
 	}
 
-	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:   serviceID,
 		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
 		Name:        serviceID,
-		Mode:        "replicated",
 		ImageRef:    "nginx:latest",
 		ImageDigest: sql.NullString{String: imageDigest, Valid: imageDigest != ""},
-		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		t.Fatalf("upsert service: %v", err)
-	}
 
 	return queries
 }
@@ -842,9 +809,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 	postRec := httptest.NewRecorder()
 	router.ServeHTTP(postRec, postReq)
 
-	if postRec.Code != http.StatusAccepted {
-		t.Fatalf("refresh-digest status: got %d, want 202", postRec.Code)
-	}
+	apitest.RequireStatus(t, postRec, http.StatusAccepted)
 
 	histReq := httptest.NewRequestWithContext(
 		context.Background(),
@@ -855,7 +820,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 	histRec := httptest.NewRecorder()
 	router.ServeHTTP(histRec, histReq)
 
-	var resp struct {
+	resp := apitest.Decode[struct {
 		Items []struct {
 			Outcome    string  `json:"outcome"`
 			Decision   string  `json:"decision"`
@@ -864,12 +829,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 			TargetName *string `json:"targetName"`
 			ServiceID  *string `json:"serviceId"`
 		} `json:"items"`
-	}
-
-	err := json.NewDecoder(histRec.Body).Decode(&resp)
-	if err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
+	}](t, histRec)
 
 	if len(resp.Items) == 0 {
 		t.Fatal("expected at least one history item")

@@ -21,52 +21,30 @@ package logs_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/logs"
-	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
-
-// openTestDB creates an in-memory SQLite DB with migrations applied.
-func openTestDB(t *testing.T) *db.Queries {
-	t.Helper()
-
-	return dbtest.Queries(t)
-}
 
 func decodeErrBody(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 
-	var body struct {
+	body := apitest.Decode[struct {
 		Code string `json:"code"`
-	}
-
-	err := json.NewDecoder(rec.Body).Decode(&body)
-	if err != nil {
-		t.Fatalf("decode error body: %v", err)
-	}
+	}](t, rec)
 
 	return body.Code
-}
-
-func withChiID(req *http.Request, value string) *http.Request {
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("id", value)
-
-	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
 
 func TestStartContainerLogs_InvalidBody(t *testing.T) {
 	t.Parallel()
 
-	hdl := logs.New(openTestDB(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -74,14 +52,12 @@ func TestStartContainerLogs_InvalidBody(t *testing.T) {
 		"/api/containers/c1/logs",
 		strings.NewReader("{not json"),
 	)
-	req = withChiID(req, "c1")
+	req = apitest.WithChiParam(req, "id", "c1")
 
 	rec := httptest.NewRecorder()
 	hdl.StartContainerLogs(rec, req)
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status: got %d, want %d", rec.Code, http.StatusBadRequest)
-	}
+	apitest.RequireStatus(t, rec, http.StatusBadRequest)
 
 	if code := decodeErrBody(t, rec); code != "invalid_body" {
 		t.Errorf("code: got %q, want %q", code, "invalid_body")
@@ -97,7 +73,7 @@ func TestStartContainerLogs_TrailingGarbage(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(openTestDB(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -105,14 +81,12 @@ func TestStartContainerLogs_TrailingGarbage(t *testing.T) {
 				"/api/containers/c1/logs",
 				strings.NewReader(body),
 			)
-			req = withChiID(req, "c1")
+			req = apitest.WithChiParam(req, "id", "c1")
 
 			rec := httptest.NewRecorder()
 			hdl.StartContainerLogs(rec, req)
 
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status: got %d, want %d", rec.Code, http.StatusBadRequest)
-			}
+			apitest.RequireStatus(t, rec, http.StatusBadRequest)
 
 			if code := decodeErrBody(t, rec); code != "invalid_body" {
 				t.Errorf("code: got %q, want %q", code, "invalid_body")
@@ -130,7 +104,7 @@ func TestStartContainerLogs_InvalidTail(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(openTestDB(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -138,14 +112,12 @@ func TestStartContainerLogs_InvalidTail(t *testing.T) {
 				"/api/containers/c1/logs",
 				strings.NewReader(body),
 			)
-			req = withChiID(req, "c1")
+			req = apitest.WithChiParam(req, "id", "c1")
 
 			rec := httptest.NewRecorder()
 			hdl.StartContainerLogs(rec, req)
 
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status: got %d, want %d", rec.Code, http.StatusBadRequest)
-			}
+			apitest.RequireStatus(t, rec, http.StatusBadRequest)
 
 			if code := decodeErrBody(t, rec); code != "invalid_param" {
 				t.Errorf("code: got %q, want %q", code, "invalid_param")
@@ -160,7 +132,7 @@ func TestStartContainerLogs_TailAll(t *testing.T) {
 	// "all" is a valid non-numeric tail value and must not be rejected by the
 	// numeric-tail validation. The container does not exist in the empty test DB,
 	// so a pass-through 404 (not a 400) proves validation succeeded.
-	hdl := logs.New(openTestDB(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -168,7 +140,7 @@ func TestStartContainerLogs_TailAll(t *testing.T) {
 		"/api/containers/c1/logs",
 		strings.NewReader(`{"tail":"all"}`),
 	)
-	req = withChiID(req, "c1")
+	req = apitest.WithChiParam(req, "id", "c1")
 
 	rec := httptest.NewRecorder()
 	hdl.StartContainerLogs(rec, req)
@@ -196,7 +168,7 @@ func TestStartContainerLogs_InvalidSinceUntil(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(openTestDB(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -204,14 +176,12 @@ func TestStartContainerLogs_InvalidSinceUntil(t *testing.T) {
 				"/api/containers/c1/logs",
 				strings.NewReader(body),
 			)
-			req = withChiID(req, "c1")
+			req = apitest.WithChiParam(req, "id", "c1")
 
 			rec := httptest.NewRecorder()
 			hdl.StartContainerLogs(rec, req)
 
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status: got %d, want %d", rec.Code, http.StatusBadRequest)
-			}
+			apitest.RequireStatus(t, rec, http.StatusBadRequest)
 
 			if code := decodeErrBody(t, rec); code != "invalid_param" {
 				t.Errorf("code: got %q, want %q", code, "invalid_param")
@@ -225,7 +195,7 @@ func TestStartContainerLogs_NoBody_DefaultsPreserved(t *testing.T) {
 
 	// An absent body must not be treated as an invalid one — validation should
 	// pass straight through to the container lookup (404, not 400).
-	hdl := logs.New(openTestDB(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -233,7 +203,7 @@ func TestStartContainerLogs_NoBody_DefaultsPreserved(t *testing.T) {
 		"/api/containers/missing/logs",
 		http.NoBody,
 	)
-	req = withChiID(req, "missing")
+	req = apitest.WithChiParam(req, "id", "missing")
 
 	rec := httptest.NewRecorder()
 	hdl.StartContainerLogs(rec, req)
@@ -251,7 +221,7 @@ func TestStartContainerLogs_NoBody_DefaultsPreserved(t *testing.T) {
 func TestStartServiceLogs_InvalidBody(t *testing.T) {
 	t.Parallel()
 
-	hdl := logs.New(openTestDB(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -259,14 +229,12 @@ func TestStartServiceLogs_InvalidBody(t *testing.T) {
 		"/api/services/s1/logs",
 		strings.NewReader("{not json"),
 	)
-	req = withChiID(req, "s1")
+	req = apitest.WithChiParam(req, "id", "s1")
 
 	rec := httptest.NewRecorder()
 	hdl.StartServiceLogs(rec, req)
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status: got %d, want %d", rec.Code, http.StatusBadRequest)
-	}
+	apitest.RequireStatus(t, rec, http.StatusBadRequest)
 
 	if code := decodeErrBody(t, rec); code != "invalid_body" {
 		t.Errorf("code: got %q, want %q", code, "invalid_body")

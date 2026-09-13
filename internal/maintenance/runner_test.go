@@ -33,12 +33,14 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/logtest"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -215,28 +217,6 @@ func insertTestService(
 type noopAuditor struct{}
 
 func (noopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
-
-// recordingAuditor captures every recorded event for RunID-linking assertions.
-type recordingAuditor struct {
-	mu     sync.Mutex
-	events []*audit.Event
-}
-
-func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.events = append(a.events, evt)
-
-	return nil
-}
-
-func (a *recordingAuditor) recorded() []*audit.Event {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return append([]*audit.Event(nil), a.events...)
-}
 
 func newTestJobs(t *testing.T) []maintenance.JobDefinition {
 	t.Helper()
@@ -1017,7 +997,7 @@ func TestRunner_Run_Success_AuditEventCarriesRunID(t *testing.T) {
 	queries := newTestQueries(t)
 
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	runner := maintenance.NewRunner(
 		queries, refresher, nil, auditor, nil, maintenance.NewLockManager(), newTestJobs(t),
 	)
@@ -1031,7 +1011,7 @@ func TestRunner_Run_Success_AuditEventCarriesRunID(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	events := auditor.recorded()
+	events := auditor.Pointers()
 	if len(events) != 1 {
 		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
@@ -1053,7 +1033,7 @@ func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
 	queries := newTestQueries(t)
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
 	locks := maintenance.NewLockManager()
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	runner := maintenance.NewRunner(
 		queries, refresher, nil, auditor, nil, locks, newTestJobs(t),
 	)
@@ -1076,7 +1056,7 @@ func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
 		t.Fatalf("expected ErrJobLocked, got %v", err)
 	}
 
-	events := auditor.recorded()
+	events := auditor.Pointers()
 	if len(events) != 1 {
 		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
@@ -1090,50 +1070,6 @@ func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
 	}
 }
 
-// logCapture is a minimal slog.Handler that records every log record's message, letting a test
-// assert a warning fired without depending on log output formatting.
-type logCapture struct {
-	mu   sync.Mutex
-	msgs []string
-}
-
-func (*logCapture) Enabled(context.Context, slog.Level) bool { return true }
-
-//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
-func (lc *logCapture) Handle(_ context.Context, rec slog.Record) error {
-	lc.mu.Lock()
-	defer lc.mu.Unlock()
-
-	lc.msgs = append(lc.msgs, rec.Message)
-
-	return nil
-}
-
-func (lc *logCapture) WithAttrs(_ []slog.Attr) slog.Handler { return lc }
-func (lc *logCapture) WithGroup(_ string) slog.Handler      { return lc }
-
-func (lc *logCapture) messages() []string {
-	lc.mu.Lock()
-	defer lc.mu.Unlock()
-
-	return append([]string(nil), lc.msgs...)
-}
-
-func withCapturedLogs(t *testing.T) *logCapture {
-	t.Helper()
-
-	capture := &logCapture{}
-	original := logger.L()
-
-	logger.Set(slog.New(capture))
-
-	t.Cleanup(func() {
-		logger.Set(original)
-	})
-
-	return capture
-}
-
 // TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning locks in that the
 // unmatched-registry-host check (images.md §9.10.1) runs for every scan-type run before target
 // discovery can fail and return early via failRun — not only on the success path. Target
@@ -1141,9 +1077,9 @@ func withCapturedLogs(t *testing.T) *logCapture {
 // fail also makes the warning check itself fail; what this test proves is that the warning check
 // was reached at all (its own failure is logged) despite the run going on to fail.
 func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t *testing.T) {
-	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger, which would race
+	// Not t.Parallel(): logtest.Install mutates the process-wide logger, which would race
 	// against every other parallel test in this package.
-	capture := withCapturedLogs(t)
+	capture := logtest.Install(t)
 
 	sqlDB, queries := newTestQueriesAndDB(t)
 
@@ -1157,7 +1093,7 @@ func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t 
 		queries,
 		refresher,
 		nil,
-		&recordingAuditor{},
+		&audittest.Recorder{},
 		nil,
 		maintenance.NewLockManager(),
 		newTestJobs(t),
@@ -1175,7 +1111,7 @@ func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t 
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Messages() {
 		if strings.Contains(msg, "check configured registry hosts against tracked images failed") {
 			found = true
 		}
@@ -1184,7 +1120,7 @@ func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t 
 	if !found {
 		t.Errorf(
 			"expected the unmatched-host check to have been attempted despite discovery failing, got: %v",
-			capture.messages(),
+			capture.Messages(),
 		)
 	}
 }
@@ -1195,8 +1131,8 @@ func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t 
 // that context before Run returns must not also prevent this diagnostic check's own (unrelated)
 // inventory reads from completing.
 func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *testing.T) {
-	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
-	capture := withCapturedLogs(t)
+	// Not t.Parallel(): logtest.Install mutates the process-wide logger.
+	capture := logtest.Install(t)
 
 	queries := newTestQueries(t)
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
@@ -1204,7 +1140,7 @@ func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *tes
 		queries,
 		refresher,
 		nil,
-		&recordingAuditor{},
+		&audittest.Recorder{},
 		nil,
 		maintenance.NewLockManager(),
 		newTestJobs(t),
@@ -1222,7 +1158,7 @@ func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *tes
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Messages() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -1231,7 +1167,7 @@ func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *tes
 	if !found {
 		t.Errorf(
 			"expected the unmatched-host warning despite a canceled caller context, got: %v",
-			capture.messages(),
+			capture.Messages(),
 		)
 	}
 }
@@ -1241,8 +1177,8 @@ func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *tes
 // the terminal-path placement covers the ordinary success case, not only discovery failure or a
 // lock-skipped attempt.
 func TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost(t *testing.T) {
-	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
-	capture := withCapturedLogs(t)
+	// Not t.Parallel(): logtest.Install mutates the process-wide logger.
+	capture := logtest.Install(t)
 
 	queries := newTestQueries(t)
 	insertTestService(t, queries, "svc-1", "agent-1", nil)
@@ -1252,7 +1188,7 @@ func TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost(t *testing.T) {
 		queries,
 		refresher,
 		nil,
-		&recordingAuditor{},
+		&audittest.Recorder{},
 		nil,
 		maintenance.NewLockManager(),
 		newTestJobs(t),
@@ -1274,7 +1210,7 @@ func TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost(t *testing.T) {
 
 	found := false
 
-	for _, msg := range capture.messages() {
+	for _, msg := range capture.Messages() {
 		if strings.Contains(msg, "matches no tracked image") {
 			found = true
 		}
@@ -1283,7 +1219,7 @@ func TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost(t *testing.T) {
 	if !found {
 		t.Errorf(
 			"expected the unmatched-host warning after a completed scan run, got: %v",
-			capture.messages(),
+			capture.Messages(),
 		)
 	}
 }
@@ -1323,9 +1259,9 @@ func (a *orderTrackingAuditor) Record(_ context.Context, _ *audit.Event) error {
 }
 
 // orderTrackingHandler is a slog.Handler that records "warn" into a shared orderRecorder whenever
-// the unmatched-host warning is logged, alongside whatever else logCapture already does.
+// the unmatched-host warning is logged, alongside whatever else logtest.Capture already does.
 type orderTrackingHandler struct {
-	*logCapture
+	*logtest.Capture
 
 	order *orderRecorder
 }
@@ -1336,7 +1272,7 @@ func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) err
 		oh.order.record("warn")
 	}
 
-	return oh.logCapture.Handle(ctx, rec)
+	return oh.Capture.Handle(ctx, rec) //nolint:wrapcheck // pass-through handler
 }
 
 // TestRunner_Run_ScanJob_Completes_WarnOrderedAfterTerminalBookkeeping locks in that the
@@ -1345,10 +1281,10 @@ func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) err
 // in the log after Run returns is not enough to prove it did not fire too early and potentially
 // delay or interleave with that bookkeeping.
 func TestRunner_Run_ScanJob_Completes_WarnOrderedAfterTerminalBookkeeping(t *testing.T) {
-	// Not t.Parallel(): mutates the process-wide logger via withCapturedLogs.
+	// Not t.Parallel(): mutates the process-wide logger via logtest.Install.
 	order := &orderRecorder{}
-	capture := withCapturedLogs(t)
-	logger.Set(slog.New(&orderTrackingHandler{logCapture: capture, order: order}))
+	capture := logtest.Install(t)
+	logger.Set(slog.New(&orderTrackingHandler{Capture: capture, order: order}))
 
 	queries := newTestQueries(t)
 	insertTestService(t, queries, "svc-1", "agent-1", nil)
@@ -1416,7 +1352,7 @@ func TestRunner_Run_Failed_AuditEventCarriesRunID(t *testing.T) {
 	}
 
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
-	auditor := &recordingAuditor{}
+	auditor := &audittest.Recorder{}
 	runner := maintenance.NewRunner(
 		queries, refresher, nil, auditor, nil, maintenance.NewLockManager(), newTestJobs(t),
 	)
@@ -1430,7 +1366,7 @@ func TestRunner_Run_Failed_AuditEventCarriesRunID(t *testing.T) {
 		t.Fatal("expected an error when target discovery fails")
 	}
 
-	events := auditor.recorded()
+	events := auditor.Pointers()
 	if len(events) != 1 {
 		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
@@ -1457,7 +1393,7 @@ func TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID(t *testing.T) {
 	disp := &fakeDispatcher{}
 	pruner := maintenance.NewPruner(disp)
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
-	// A real db-backed auditor, not recordingAuditor: this test checks OperationID
+	// A real db-backed auditor, not audittest.Recorder: this test checks OperationID
 	// auto-generation (audit.dbAuditor.Record), which a bare recorder never exercises.
 	auditor := audit.New(queries)
 
