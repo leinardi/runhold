@@ -163,3 +163,94 @@ func outcomeOfComposeResult(result *wire.ComposeRefreshResult) string {
 
 	return string(state.History)
 }
+
+// skipDetail says why a dispatched refresh did nothing.
+//
+// A refusal carries its own reason from the agent — a closed vocabulary value plus a sentence
+// built from validated facts — and that reason is the whole content of the report line: an
+// operator reading "skipped" needs to know whether the workload is current or whether Runhold
+// declined to touch it.
+func skipDetail(result *ApplyResult) string {
+	return composeSkipDetail(result.Result.ComposeRefresh)
+}
+
+// composeSkipDetail says why a dispatched Compose refresh did nothing, from the agent's own closed
+// vocabulary.
+//
+// One implementation for both the manual endpoint and the scheduler, because the two report the same
+// operation: "already current" and "the agent refused to run it" are both skips, and only the first
+// means the deployed digest is what the tag resolves to. Saying that of a refusal would describe a
+// workload that may be arbitrarily stale as up to date.
+func composeSkipDetail(compose *wire.ComposeRefreshResult) string {
+	if compose != nil && compose.Refusal != "" {
+		if compose.Detail != "" {
+			return "skipped: " + compose.Refusal + ": " + compose.Detail
+		}
+
+		return "skipped: " + compose.Refusal
+	}
+
+	return "no change: the deployed digest is already what the tag resolves to"
+}
+
+// attentionDetail is the sentence a target that needs looking at carries into the run report.
+//
+// An unresolved outcome is stated in words before anything else, because the mechanical text that
+// produced it — "agent action timed out" — is the one thing that does not say what an operator
+// needs to know: that the refresh may have taken effect anyway. Everything else prefers the
+// specific message over a generic sentence, since a real failure usually explains itself.
+func attentionDetail(result *ApplyResult, applyErr error) string {
+	if result.Outcome == OutcomeTimeout {
+		return "outcome unknown: the refresh may or may not have taken effect"
+	}
+
+	if result.Result.Error != nil && result.Result.Error.Message != "" {
+		return result.Result.Error.Message
+	}
+
+	if applyErr != nil {
+		return applyErr.Error()
+	}
+
+	if result.Outcome == OutcomePartial {
+		return "partially applied: some instances refreshed and some did not"
+	}
+
+	return "the refresh did not happen"
+}
+
+// quarantineSkipDetail is the run-report text for a target passed over because it is quarantined.
+func quarantineSkipDetail(reason string) string {
+	return "skipped: quarantined after an unresolved outcome (" + reason +
+		"); acknowledge it to unblock"
+}
+
+// registryFailureDetail returns the run-report detail text for a ClassRegistryFailure target.
+// no-credential uses reason verbatim — the engine's FailureReason already names the host
+// (images.md §9.10.2), and a generic "no credential configured" would drop exactly the
+// information an operator needs to act. Other states keep their fixed, shorter text.
+func registryFailureDetail(state, reason string) string {
+	switch state {
+	case imagecheck.StateAuthFailed:
+		return "registry auth failed"
+	case imagecheck.StateForbidden:
+		return "registry access forbidden"
+	case imagecheck.StateManifestMismatch:
+		return "manifest mismatch"
+	case imagecheck.StateNoCredential:
+		return reason
+	default:
+		return "registry error"
+	}
+}
+
+func policyBlockedDetail(state string) string {
+	switch state {
+	case imagecheck.StateSemverPinned:
+		return "semver-pinned"
+	case imagecheck.StateMonitor:
+		return "monitor-only"
+	default:
+		return "policy blocked"
+	}
+}
