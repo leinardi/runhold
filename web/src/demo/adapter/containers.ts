@@ -1,0 +1,177 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { DL } from '../dataset'
+import { containerId, getContainerName, paginate, parseDemoMem, CPU_FRACTION_TO_PERCENT, DEMO_MEM_LIMIT_BYTES, type Container, type ContainerStats } from './mappers'
+import { ALL_CONTAINERS, CONTAINER_BY_ID } from './indexes'
+
+export function listContainersData(params: URLSearchParams): { items: Container[]; total: number } {
+  const svcId = params.get('service_id') ?? params.get('serviceId')
+  const nId = params.get('node_id') ?? params.get('nodeId')
+  const aId = params.get('agent_id') ?? params.get('agentId')
+  const project = params.get('compose_project')
+  const service = params.get('compose_service')
+  let base = ALL_CONTAINERS
+  if (svcId) base = base.filter(c => c.serviceId === svcId)
+  if (nId) base = base.filter(c => c.nodeId === nId)
+  if (aId) base = base.filter(c => c.agentId === aId)
+  // The Compose filters narrow whatever the others returned, exactly as the server combines them:
+  // a workload's instances are (agent, project, service), and any looser answer is another
+  // workload's containers rendered as this one's.
+  if (project) base = base.filter(c => c.composeProject === project)
+  if (service) base = base.filter(c => c.composeService === service)
+  return paginate(base, params)
+}
+
+export function getContainerData(id: string): Container | undefined {
+  return CONTAINER_BY_ID.get(id)
+}
+
+function parseCpuQuota(cpuLimit?: string): number {
+  const cpuNum = cpuLimit ? parseFloat(cpuLimit) : 0
+  return isNaN(cpuNum) ? 0 : cpuNum * 100000
+}
+
+function parseMemLimit(limit?: string): number {
+  if (!limit || limit === '—') return 0
+  const m = limit.match(/^(\d+(?:\.\d+)?)\s*([GgMm])[Ii]?[Bb]/)
+  if (!m) return 0
+  const val = parseFloat(m[1])
+  const unit = m[2].toLowerCase()
+  if (unit === 'g') return val * 1024 * 1024 * 1024
+  if (unit === 'm') return val * 1024 * 1024
+  return 0
+}
+
+function buildPortBindings(publishedPorts?: { published: number; target: number; proto: string }[]): Record<string, unknown> {
+  const PortBindings: Record<string, unknown> = {}
+  if (publishedPorts) {
+    for (const p of publishedPorts) {
+      PortBindings[`${p.target}/${p.proto}`] = [{ HostPort: String(p.published) }]
+    }
+  }
+  return PortBindings
+}
+
+function mapContainerMounts(mounts?: { type: string; src: string; dest: string; ro: boolean }[]) {
+  if (!mounts) return []
+  return mounts.map(m => ({
+    Type: m.type,
+    Source: m.src,
+    Destination: m.dest,
+    RW: !m.ro,
+  }))
+}
+
+function mapContainerNetworks(networks?: { name: string; ip: string }[]) {
+  return networks ? Object.fromEntries(networks.map(n => [n.name, { IPAddress: n.ip }])) : {}
+}
+
+function buildContainerInspectState(status: string, src?: (typeof DL.containers)[number]) {
+  const running = status === 'running'
+  if (!src) {
+    return {
+      Status: status,
+      Running: running,
+      Pid: running ? 12345 : 0,
+      ExitCode: status === 'exited' ? 1 : 0,
+      Error: '',
+    }
+  }
+
+  const exitCode = src.exitCode ?? (status === 'exited' ? 1 : 0)
+  return {
+    Status: status,
+    Running: running,
+    Pid: running ? 12345 : 0,
+    ExitCode: exitCode,
+    Error: src.err || src.taskErr || '',
+  }
+}
+
+function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containers)[number]) {
+  return {
+    Image: imageRef,
+    Env: src?.envNames ? src.envNames.map(name => `${name}=`) : [],
+    Entrypoint: src?.entrypoint ?? null,
+    Cmd: src?.command ?? null,
+    WorkingDir: src?.workdir ?? '/',
+  }
+}
+
+function buildContainerInspectHostConfig(logDriver: string | undefined, cpuQuota: number, memBytes: number, PortBindings: Record<string, unknown>) {
+  return {
+    RestartPolicy: { Name: 'unless-stopped' },
+    LogConfig: { Type: logDriver ?? 'json-file' },
+    CpuQuota: cpuQuota,
+    CpuPeriod: 100000,
+    Memory: memBytes,
+    PortBindings,
+  }
+}
+
+function parsePlatform(platform?: string): [string, string] {
+  const [os, arch] = (platform ?? 'linux/amd64').split('/')
+  return [os ?? 'linux', arch ?? 'amd64']
+}
+
+export function inspectContainerData(id: string): Record<string, unknown> | undefined {
+  const c = CONTAINER_BY_ID.get(id)
+  if (!c) return undefined
+  const src = DL.containers.find(x => containerId(x.id) === id)
+
+  const cpuQuota = parseCpuQuota(src?.cpuLimit)
+  const memBytes = parseMemLimit(src?.memLimit)
+  const PortBindings = buildPortBindings(src?.publishedPorts)
+  const [os, arch] = parsePlatform(src?.platform)
+
+  return {
+    Id: c.containerId,
+    Name: '/' + (src?.name ?? c.containerId),
+    State: buildContainerInspectState(c.status, src),
+    Config: buildContainerInspectConfig(c.imageRef, src),
+    HostConfig: buildContainerInspectHostConfig(src?.logDriver, cpuQuota, memBytes, PortBindings),
+    Mounts: mapContainerMounts(src?.mounts),
+    NetworkSettings: {
+      Networks: mapContainerNetworks(src?.networks),
+    },
+    RepoDigests: src?.repoDigests ?? [],
+    Os: os,
+    Architecture: arch,
+  }
+}
+
+export function getContainerStatsData(id: string): ContainerStats {
+  const source = DL.containers.find(c => containerId(c.id) === id)
+  const workload = DL.workloads.find(w => w.id === source?.workload)
+  const replicas = Math.max(workload?.replicas?.[0] ?? 1, 1)
+  const serviceMem = workload ? parseDemoMem(workload.mem) : null
+  const sampled = source?.state === 'running' && workload !== undefined
+
+  return {
+    containerId: id,
+    name: source ? getContainerName(source) : undefined,
+    // The fixtures only describe the workload, so a replica gets an even share of it.
+    cpuPercent: sampled ? (workload.cpu * CPU_FRACTION_TO_PERCENT) / replicas : null,
+    memoryBytes: sampled && serviceMem != null ? Math.round(serviceMem / replicas) : null,
+    memoryLimitBytes: sampled && serviceMem != null ? DEMO_MEM_LIMIT_BYTES : null,
+    sampledAt: new Date().toISOString(),
+    error: sampled ? undefined : 'container is not running',
+  }
+}

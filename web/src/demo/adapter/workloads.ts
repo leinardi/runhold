@@ -1,0 +1,417 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import type { DLWorkloadForensics } from '../dataset'
+import { ApiError } from '@/api/errors'
+import { DL } from '../dataset'
+import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
+import { getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Workload, type ActionAccepted } from './mappers'
+import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
+import { demoActionData } from './server'
+
+// Mirrors internal/api/workloads: Swarm services, Compose services grouped by (agent, project,
+// service), and the standalone containers that back neither. Demo mode has to project it here for
+// the same reason the server does — there is no workloads table on either side.
+
+function nodeHostname(id: string | null | undefined): string {
+  if (!id) return ''
+
+  return NODE_BY_ID.get(id)?.hostname ?? id
+}
+
+function agentOffline(agentIds: string[]): boolean {
+  return agentIds.some(id => AGENT_BY_ID.get(id)?.status === 'offline')
+}
+
+function serviceWorkloadStatus(svc: Service): Workload['status'] {
+  const desired = svc.replicasDesired ?? 0
+  const running = svc.replicasRunning ?? 0
+  if (svc.mode === 'global') return running === 0 ? 'exited' : 'running'
+  if (desired === 0) return 'exited'
+  if (running === 0) return 'failed'
+
+  return running < desired ? 'pending' : 'running'
+}
+
+const CONTAINER_WORKLOAD_STATUS: Record<string, Workload['status']> = {
+  running: 'running',
+  restarting: 'restarting',
+  paused: 'paused',
+  created: 'pending',
+  exited: 'exited',
+  dead: 'failed',
+}
+
+// The catalog key is runhold.prune.protect (internal/labels), and the projection reads exactly it.
+function isProtectedFixture(labels?: Record<string, string> | null): boolean {
+  return labels?.['runhold.prune.protect'] === 'true'
+}
+
+// runhold.group and runhold.description, exactly as the server lifts them: the fixtures carry the
+// labels, and the projection reads them, so the demo shows the same thing a real cluster would.
+// Absent rather than empty when the label is unset.
+function declaredLabels(
+  labels?: Record<string, string> | null,
+): Pick<Workload, 'group' | 'description'> {
+  const result: Pick<Workload, 'group' | 'description'> = {}
+  const group = labels?.['runhold.group']
+  const description = labels?.['runhold.description']
+
+  if (group) result.group = group
+  if (description) result.description = description
+
+  return result
+}
+
+function uniqueStrings(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values)].filter((v): v is string => !!v)
+}
+
+// Where a service is actually running: its live tasks only, and the agent on the node executing
+// each one — not the manager that reported the task, which is what task.agentId names.
+function servicePlacement(svc: Service): { nodes: string[]; agentIds: string[] } {
+  const live = ALL_TASKS.filter(t => t.serviceId === svc.serviceId && t.desiredState === 'running')
+
+  return {
+    nodes: uniqueStrings(live.map(t => nodeHostname(t.nodeId))),
+    agentIds: uniqueStrings(live.map(t => ALL_AGENTS.find(a => a.nodeId === t.nodeId)?.agentId)),
+  }
+}
+
+// A Swarm service's image and update facts. rolloutState is Docker's own rollout status, which the
+// fixtures carry on the forensics block, and is a different question from image freshness.
+function serviceImageFacts(
+  svc: Service,
+): Pick<Workload, 'imageRef' | 'imageDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState'> {
+  return {
+    imageRef: svc.imageRef,
+    imageDigest: svc.imageDigest ?? null,
+    imageState: 'uniform',
+    updateState: svc.updateState ?? null,
+    // Release detection answers per image reference, so a workload reports its service's answer
+    // rather than one of its own.
+    release: svc.release,
+    rolloutState: (svc as { forensics?: DLWorkloadForensics }).forensics?.updateState ?? null,
+  }
+}
+
+function serviceToWorkload(svc: Service): Workload {
+  const { nodes, agentIds } = servicePlacement(svc)
+  const flags = svc.flags ?? []
+  const stale = flags.includes('agent-offline') || agentOffline(agentIds)
+
+  return {
+    ...serviceImageFacts(svc),
+    id: swarmWorkloadId(svc.serviceId),
+    type: 'swarm',
+    name: svc.name,
+    project: null,
+    status: serviceWorkloadStatus(svc),
+    replicasDesired: svc.replicasDesired ?? null,
+    replicasRunning: svc.replicasRunning ?? null,
+    refreshBlockedReason: stale ? 'an agent backing this workload is offline' : null,
+    flags,
+    nodes,
+    agentIds,
+    stale,
+    protected: isProtectedFixture(svc.labels),
+    ...declaredLabels(svc.labels),
+    createdAt: null,
+  }
+}
+
+// The identity of a container-backed workload: a Compose service is (agent, project, service), a
+// standalone container is (agent, container), and its name is the one an operator would recognise.
+function containerIdentity(cont: Container): Pick<Workload, 'id' | 'type' | 'name' | 'project'> {
+  if (cont.composeProject && cont.composeService) {
+    return {
+      id: composeWorkloadId(cont.agentId ?? '', cont.composeProject, cont.composeService),
+      type: 'compose',
+      name: cont.composeService,
+      project: cont.composeProject,
+    }
+  }
+
+  return {
+    id: standaloneWorkloadId(cont.agentId ?? '', cont.containerId),
+    type: 'standalone',
+    name: cont.name.replace(/^\//, ''),
+    project: null,
+  }
+}
+
+function groupStatus(cont: Container, group: Container[], running: number): Workload['status'] {
+  if (running === 0) return CONTAINER_WORKLOAD_STATUS[cont.status] ?? 'pending'
+
+  return running < group.length ? 'pending' : 'running'
+}
+
+// One image or a statement that there is not one. A group can run two references after a partial
+// up, and naming either of them would be a confident answer to a question with no answer.
+function groupImages(group: Container[]): Pick<Workload, 'imageRef' | 'imageState' | 'imageRefs'> {
+  const refs = uniqueStrings(group.map(c => c.imageRef))
+
+  if (refs.length > 1) return { imageRef: '', imageState: 'mixed', imageRefs: refs }
+
+  return { imageRef: refs[0] ?? '', imageState: 'uniform' }
+}
+
+// COMPOSE_REFRESH_UNCONFIGURED are the fixture projects the agent has no compose_projects entry
+// for, so the node reports it cannot refresh them.
+//
+// The refusal is per project rather than per node: an explicit configuration entry is the sole
+// identity gate (roadmap §16.6), and a project nobody configured stays fully observable with the
+// action disabled and its reason shown — which is the state most Compose projects are actually in.
+const COMPOSE_REFRESH_UNCONFIGURED = new Set(['infra'])
+
+// composeRefreshCommand is the argv the node would report for a configured project — the same shape
+// internal/composecli builds, since the dialog that authorizes a refresh shows exactly this.
+function composeRefreshCommand(project: string, service: string, scale: number): string[] {
+  return [
+    '/usr/local/lib/docker/cli-plugins/docker-compose',
+    '--project-name', project,
+    '--project-directory', `/srv/compose/${project}`,
+    '--file', `/srv/compose/${project}/compose.yaml`,
+    'up', '--detach', '--pull', 'always', '--no-deps', '--no-build',
+    '--scale', `${service}=${scale}`,
+    service,
+  ]
+}
+
+// composeRefreshAvailability answers, for a Compose workload, what the server's projection would:
+// either the sentence explaining why a refresh is unavailable, or the command a refresh would run.
+function composeRefreshAvailability(
+  workload: Pick<Workload, 'type' | 'project' | 'name' | 'imageState'>,
+  stale: boolean,
+  running: number,
+): Pick<Workload, 'refreshBlockedReason' | 'refreshCommand'> {
+  if (workload.imageState === 'mixed') {
+    return {
+      refreshBlockedReason:
+        'the backing instances run different images; there is no single current digest to refresh',
+    }
+  }
+
+  if (stale) return { refreshBlockedReason: 'an agent backing this workload is offline' }
+
+  if (workload.type !== 'compose' || !workload.project) {
+    // A standalone container has no declaration for a re-resolved digest to land in, so knowing its
+    // image moved is as far as Runhold goes.
+    return { refreshBlockedReason: 'digest refresh is not available for this workload type' }
+  }
+
+  if (COMPOSE_REFRESH_UNCONFIGURED.has(workload.project)) {
+    return { refreshBlockedReason: 'this node cannot refresh this Compose project' }
+  }
+
+  if (running < 1) {
+    // `--scale` is pinned to what is running, so there is nothing to pin and nothing to refresh —
+    // the same answer derive.go gives below one instance.
+    return { refreshBlockedReason: 'this workload has no running instance to refresh' }
+  }
+
+  return {
+    refreshBlockedReason: null,
+    refreshCommand: composeRefreshCommand(workload.project, workload.name, running),
+  }
+}
+
+// The image answers for a container-backed workload, from the fixture workload behind its group.
+// Mixed images have neither: release detection answers per image reference, and a group running
+// several has no single one to answer about.
+function containerImageAnswers(
+  declared: (typeof DL.workloads)[number] | undefined,
+  mixed: boolean,
+): Pick<Workload, 'updateState' | 'release'> {
+  if (mixed) return { updateState: null, release: undefined }
+
+  const update = declared?.update ?? ''
+
+  return {
+    updateState: overlayRelease(getServiceUpdateState('', update), declared?.release, update),
+    release: declared?.release,
+  }
+}
+
+function containerToWorkload(cont: Container, group: Container[]): Workload {
+  const agentIds = uniqueStrings(group.map(c => c.agentId))
+  const running = group.filter(c => c.status === 'running').length
+  const stale = agentOffline(agentIds)
+  const images = groupImages(group)
+  const identity = containerIdentity(cont)
+
+  // The fixture workload behind this group, which is where its image-policy state lives. As of
+  // v0.6 Phase 6.2 a Compose service and a standalone container both carry one, exactly as a Swarm
+  // service does — the scan builds a check target per distinct image, platform and policy.
+  const declared = DL_WORKLOAD_BY_CONTAINER_ID.get(cont.containerId)
+
+  return {
+    ...identity,
+    ...images,
+    ...composeRefreshAvailability(
+      { ...identity, imageState: images.imageState },
+      stale,
+      running,
+    ),
+    status: groupStatus(cont, group, running),
+    replicasDesired: group.length,
+    replicasRunning: running,
+    imageDigest: null,
+    ...containerImageAnswers(declared, images.imageState === 'mixed'),
+    rolloutState: null,
+    flags: stale ? ['agent-offline'] : [],
+    nodes: uniqueStrings(group.map(c => nodeHostname(c.nodeId))),
+    agentIds,
+    stale,
+    protected: group.some(c => isProtectedFixture(c.labels)),
+    // One instance's labels, the way the server reads them: they are the project's declaration and
+    // identical across replicas.
+    ...declaredLabels(cont.labels),
+    createdAt: cont.createdAt ?? null,
+  }
+}
+
+function containerWorkloads(): Workload[] {
+  const groups = new Map<string, Container[]>()
+  const result: Workload[] = []
+
+  for (const cont of ALL_CONTAINERS) {
+    // A container backing a Swarm task is an instance of a service already listed.
+    if (cont.serviceId || cont.taskId) continue
+
+    if (!cont.composeProject || !cont.composeService) {
+      result.push(containerToWorkload(cont, [cont]))
+      continue
+    }
+
+    const key = `${cont.agentId}\u0000${cont.composeProject}\u0000${cont.composeService}`
+    const bucket = groups.get(key)
+    if (bucket) bucket.push(cont)
+    else groups.set(key, [cont])
+  }
+
+  for (const group of groups.values()) result.push(containerToWorkload(group[0]!, group))
+
+  return result
+}
+
+// ALL_SERVICES holds Swarm fixtures only, so a Compose or standalone app is projected exactly once
+// — from its containers, the way the server does it.
+const ALL_WORKLOADS: Workload[] = [
+  ...ALL_SERVICES.map(serviceToWorkload),
+  ...containerWorkloads(),
+]
+
+function workloadMatchesSearch(w: Workload, search: string): boolean {
+  if (!search) return true
+  const needle = search.toLowerCase()
+
+  return [w.name, w.imageRef, ...w.nodes, ...(w.imageRefs ?? [])]
+    .some(v => v.toLowerCase().includes(needle))
+}
+
+const ACTIVE_ROLLBACK = new Set(['rollback_started', 'rollback_paused'])
+
+function workloadNeedsAttention(w: Workload): boolean {
+  return w.status === 'failed' || ACTIVE_ROLLBACK.has(w.rolloutState ?? '')
+}
+
+function workloadHasUpdate(w: Workload): boolean {
+  return w.updateState === 'update-available'
+}
+
+// Read from the release object rather than from updateState: a newer minor or patch never changes
+// the update state, so counting only major-available would undercount the chip.
+const RELEASE_AVAILABLE = new Set(['patch-available', 'minor-available', 'major-available'])
+
+function workloadHasRelease(w: Workload): boolean {
+  return RELEASE_AVAILABLE.has(w.release?.status ?? '')
+}
+
+export function listWorkloadsData(params: URLSearchParams): {
+  items: Workload[]
+  total: number
+  projects: string[]
+  groups: string[]
+  counts: {
+    all: number
+    needsAttention: number
+    updatesAvailable: number
+    releasesAvailable: number
+  }
+} {
+  const type = params.get('type')
+  const project = params.get('project')
+  const group = params.get('group')
+  const search = (params.get('search') ?? '').trim()
+
+  const narrowed = ALL_WORKLOADS.filter(w =>
+    (!type || w.type === type) &&
+    (!project || w.project === project) &&
+    (!group || w.group === group) &&
+    workloadMatchesSearch(w, search),
+  )
+
+  const counts = {
+    all: narrowed.length,
+    needsAttention: narrowed.filter(workloadNeedsAttention).length,
+    updatesAvailable: narrowed.filter(workloadHasUpdate).length,
+    releasesAvailable: narrowed.filter(workloadHasRelease).length,
+  }
+
+  const chip = params.get('chip')
+  let matched = narrowed
+  if (chip === 'needsAttention') matched = narrowed.filter(workloadNeedsAttention)
+  else if (chip === 'updatesAvailable') matched = narrowed.filter(workloadHasUpdate)
+  else if (chip === 'newRelease') matched = narrowed.filter(workloadHasRelease)
+
+  const sorted = [...matched].sort((a, b) => a.name.localeCompare(b.name))
+  const page = paginate(sorted, params)
+
+  const projects = [...new Set(ALL_WORKLOADS.map(w => w.project).filter(Boolean) as string[])].sort()
+  // The whole fixture set, not the page: the picker has to offer a group whose only workload is on
+  // a later page.
+  const groups = [...new Set(ALL_WORKLOADS.map(w => w.group).filter(Boolean) as string[])].sort()
+
+  return { items: page.items, total: page.total, projects, groups, counts }
+}
+
+export function getWorkloadData(id: string): Workload | undefined {
+  return ALL_WORKLOADS.find(w => w.id === id)
+}
+
+// The Compose refresh's 202 echoes back the argv the node will run, so the dialog that authorized
+// it and the response describing it cannot disagree.
+//
+// A workload the projection refuses is refused here too, with that same sentence and the same 409
+// the real endpoint answers — demo mode is where the refusal path is looked at, and answering
+// "accepted" for something the product declines would teach the wrong thing about it.
+export function demoComposeRefreshData(
+  workloadId: string,
+): ActionAccepted & { command?: string[] } {
+  const workload = getWorkloadData(workloadId)
+
+  if (!workload) throw new ApiError(404, 'not_found', `demo: workload '${workloadId}' not found`)
+
+  if (workload.refreshBlockedReason) {
+    throw new ApiError(409, 'refresh_blocked', workload.refreshBlockedReason)
+  }
+
+  return { ...demoActionData(), command: workload.refreshCommand }
+}
