@@ -58,7 +58,7 @@ func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) er
 }
 
 // UpsertTaskRows is UpsertTask's rows-affected variant: the returned count is 0 when the update
-// branch was skipped as stale (see UpsertTask), letting the caller — hub.go's upsertTask —
+// branch was skipped as stale (see UpsertTask), letting the caller — inventorystore's UpsertTask —
 // detect and skip the transition logic a stale write would otherwise trigger.
 //
 // wrappers around a generated rows-affected upsert, one per table.

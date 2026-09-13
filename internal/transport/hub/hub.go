@@ -45,6 +45,7 @@ import (
 	"github.com/leinardi/runhold/internal/composedecl"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/inventorystore"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -53,16 +54,6 @@ import (
 const (
 	bearerPrefix       = "Bearer "
 	sessionSendBufSize = 64 // per-agent outbound message buffer
-
-	// swarmUpdateStatePaused and swarmUpdateStateRollbackPrefix mirror the identically named
-	// constants in internal/notify/notifier.go — Docker's own swarm.UpdateStatus.State values,
-	// needed here to decide whether a first-observed service is already in a notable state.
-	// swarmUpdateStateUpdating is the state Swarm reports for the entire duration of a rollout
-	// that hasn't paused or rolled back — without it, a service whose *first* observed snapshot
-	// lands mid-rollout never gets its "service update started" timeline milestone at all.
-	swarmUpdateStatePaused         = "paused"
-	swarmUpdateStateUpdating       = "updating"
-	swarmUpdateStateRollbackPrefix = "rollback_"
 
 	// payloadKeyStatus and payloadKeyPreviousStatus are shared eventbus.Event payload map keys
 	// across the various status_changed publishers (agent/node/container/service).
@@ -117,7 +108,8 @@ var (
 // Hub manages all connected agent sessions.
 type Hub struct {
 	queries      *db.Queries
-	bus          *eventbus.Bus // may be nil; publishes inventory, log, and status events
+	store        *inventorystore.Store // writes the inventory records snapshots carry
+	bus          *eventbus.Bus         // may be nil; publishes inventory, log, and status events
 	mu           sync.RWMutex
 	sessions     map[string]*session
 	writeLocksMu sync.Mutex
@@ -318,6 +310,7 @@ func WithPingConfig(interval, timeout time.Duration) Option {
 func New(queries *db.Queries, bus *eventbus.Bus, opts ...Option) *Hub {
 	hub := &Hub{
 		queries:                queries,
+		store:                  inventorystore.New(queries),
 		bus:                    bus,
 		sessions:               make(map[string]*session),
 		conns:                  make(map[*session]struct{}),
@@ -2125,7 +2118,7 @@ func (hub *Hub) decideClusterWideAuthorityLocked(
 // applyClusterWideKind upserts (if canUpsert) and prunes (if canPrune && kindPresent) one
 // cluster-wide kind, given an authority decision already made by the caller — see
 // clusterWideKindsStep, which is the only caller and holds clusterAuthorityMu across all three
-// kinds' calls to this. kindPresent mirrors upsertAndPrune's contract for every other kind: it
+// kinds' calls to this. kindPresent mirrors inventorystore.UpsertAndPrune's contract for every other kind: it
 // gates only pruning, never the upsert — a snapshot that carries items for a kind it didn't
 // declare itself authoritative for still upserts them unconditionally (matching
 // containers/networks/volumes), it just never prunes on their account.
@@ -2257,7 +2250,7 @@ func (hub *Hub) runClusterWideKindsStep(
 		kinds[wire.KindConfig] && kindComplete(payload, wire.KindConfig),
 		payload.Configs,
 		func(rec *wire.ConfigRecord) string { return rec.ConfigID },
-		hub.upsertConfig,
+		hub.store.UpsertConfig,
 		hub.queries.PruneConfigsNotIn,
 		"configs",
 	)
@@ -2273,7 +2266,7 @@ func (hub *Hub) runClusterWideKindsStep(
 		kinds[wire.KindSecret] && kindComplete(payload, wire.KindSecret),
 		payload.Secrets,
 		func(rec *wire.SecretRecord) string { return rec.SecretID },
-		hub.upsertSecret,
+		hub.store.UpsertSecret,
 		hub.queries.PruneSecretsNotIn,
 		"secrets",
 	)
@@ -2383,9 +2376,9 @@ func (hub *Hub) snapshotSteps(
 		func(ctx context.Context, _ string) error {
 			return hub.captureServiceReplicaSnapshot(ctx, payload, serviceReplicaBefore)
 		},
-		func(ctx context.Context, agentID string) error {
+		func(ctx context.Context, _ string) error {
 			for idx := range payload.Nodes {
-				err := hub.upsertNode(ctx, agentID, &payload.Nodes[idx])
+				err := hub.upsertNode(ctx, &payload.Nodes[idx])
 				if err != nil {
 					return err
 				}
@@ -2431,15 +2424,15 @@ func (hub *Hub) snapshotSteps(
 					task.NodeID = ""
 				}
 
-				err := hub.upsertTask(ctx, agentID, &task)
+				err := hub.store.UpsertTask(ctx, agentID, &task)
 				if err != nil {
-					return err
+					return err //nolint:wrapcheck // the store's errors already name the task and the step
 				}
 			}
 
 			return hub.publishTaskDrivenServiceReplicaChanges(ctx, serviceReplicaBefore)
 		},
-		upsertAndPrune(
+		inventorystore.UpsertAndPrune(
 			payload.Containers,
 			func(rec *wire.ContainerRecord) string { return rec.ContainerID },
 			hub.upsertContainer,
@@ -2447,18 +2440,18 @@ func (hub *Hub) snapshotSteps(
 			"containers",
 			kinds[wire.KindContainer] && kindComplete(payload, wire.KindContainer),
 		),
-		upsertAndPrune(
+		inventorystore.UpsertAndPrune(
 			payload.Networks,
 			func(rec *wire.NetworkRecord) string { return rec.NetworkID },
-			hub.upsertNetwork,
+			hub.store.UpsertNetwork,
 			hub.queries.PruneNetworksNotIn,
 			"networks",
 			kinds[wire.KindNetwork] && kindComplete(payload, wire.KindNetwork),
 		),
-		upsertAndPrune(
+		inventorystore.UpsertAndPrune(
 			payload.Volumes,
 			func(rec *wire.VolumeRecord) string { return rec.VolumeName },
-			hub.upsertVolume,
+			hub.store.UpsertVolume,
 			hub.queries.PruneVolumesNotIn,
 			"volumes",
 			kinds[wire.KindVolume] && kindComplete(payload, wire.KindVolume),
@@ -2520,292 +2513,54 @@ func (hub *Hub) markMountedVolumesUsed(
 	return nil
 }
 
-func upsertAndPrune[T any](
-	items []T,
-	idFn func(*T) string,
-	upsert func(context.Context, string, *T) error,
-	prune func(context.Context, string, []string) error,
-	kindName string,
-	pruneAuthoritative bool,
-) snapshotStep {
-	return func(ctx context.Context, agentID string) error {
-		ids := make([]string, 0, len(items))
-
-		for idx := range items {
-			err := upsert(ctx, agentID, &items[idx])
-			if err != nil {
-				return err
-			}
-
-			ids = append(ids, idFn(&items[idx]))
-		}
-
-		if pruneAuthoritative {
-			err := prune(ctx, agentID, ids)
-			if err != nil {
-				return fmt.Errorf("prune %s: %w", kindName, err)
-			}
-		}
-
-		return nil
-	}
-}
-
-// marshalRefList marshals one of the v0.6 Phase 2.1 identity-only reference lists
-// (wire.ObjectRef / wire.MountRef) to the JSON string its column expects.
-//
-// A nil list stays SQL NULL, and that distinction is the whole point: an agent predating Phase 2.1
-// does not report these fields at all, and its snapshot must not overwrite what a 2.1 agent already
-// reported for the same object during a rolling upgrade (the upsert queries COALESCE on exactly
-// this). An agent that DOES report them always sends a non-nil slice -- an empty one when nothing
-// is attached -- which marshals to "[]" and correctly records "reported, references nothing".
-func marshalRefList[T any](refs []T, what string) (sql.NullString, error) {
-	if refs == nil {
-		return sql.NullString{}, nil
-	}
-
-	data, err := json.Marshal(refs)
-	if err != nil {
-		return sql.NullString{}, fmt.Errorf("marshal %s: %w", what, err)
-	}
-
-	return sql.NullString{String: string(data), Valid: true}, nil
-}
-
-// serviceRefsJSON holds a ServiceRecord's three sanitized reference lists already marshaled for
-// storage -- see marshalServiceRefs.
-type serviceRefsJSON struct {
-	networks sql.NullString
-	configs  sql.NullString
-	secrets  sql.NullString
-}
-
-// marshalServiceRefs marshals a ServiceRecord's network/config/secret reference lists, grouped into
-// one call for the same reason as marshalServiceJSONFields: three separate marshal-and-check pairs
-// inline would push upsertService's cyclomatic complexity past the project limit.
-func marshalServiceRefs(rec *wire.ServiceRecord) (serviceRefsJSON, error) {
-	networks, err := marshalRefList(rec.NetworkRefs, "service network refs")
-	if err != nil {
-		return serviceRefsJSON{}, err
-	}
-
-	configs, err := marshalRefList(rec.ConfigRefs, "service config refs")
-	if err != nil {
-		return serviceRefsJSON{}, err
-	}
-
-	secrets, err := marshalRefList(rec.SecretRefs, "service secret refs")
-	if err != nil {
-		return serviceRefsJSON{}, err
-	}
-
-	return serviceRefsJSON{networks: networks, configs: configs, secrets: secrets}, nil
-}
-
-// marshalServiceJSONFields marshals a ServiceRecord's Labels/Ports maps to the JSON strings
-// UpsertServiceParams expects, split out of upsertService to keep its cyclomatic complexity down.
-func marshalServiceJSONFields(
-	rec *wire.ServiceRecord,
-) (labelsJSON, portsJSON sql.NullString, err error) {
-	if len(rec.Labels) > 0 {
-		data, marshalErr := json.Marshal(rec.Labels)
-		if marshalErr != nil {
-			return sql.NullString{}, sql.NullString{}, fmt.Errorf(
-				"marshal service labels: %w",
-				marshalErr,
-			)
-		}
-
-		labelsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	if len(rec.Ports) > 0 {
-		data, marshalErr := json.Marshal(rec.Ports)
-		if marshalErr != nil {
-			return sql.NullString{}, sql.NullString{}, fmt.Errorf(
-				"marshal service ports: %w",
-				marshalErr,
-			)
-		}
-
-		portsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	return labelsJSON, portsJSON, nil
-}
-
+// upsertService writes a service record and, once the write has committed, publishes the
+// update-state transition it recorded. Replica-count status_changed events are not published here:
+// see publishTaskDrivenServiceReplicaChanges.
 func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
-	labelsJSON, portsJSON, err := marshalServiceJSONFields(rec)
+	result, err := hub.store.UpsertService(ctx, agentID, rec)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the store's errors already name the service and the step
 	}
 
-	refs, err := marshalServiceRefs(rec)
-	if err != nil {
-		return err
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	// Every manager-role agent independently collects and reports this same cluster-wide service,
-	// so the read-modify-write below (previous state → upsert → transition insert) must be atomic
-	// across agents, not just within one: two managers' snapshots processed without this could
-	// both read the same previousUpdateState and both insert a transition, or interleave their
-	// upsert/transition writes into an inconsistent pair. A real DB transaction is required for
-	// crash/error atomicity between the two writes (see recordServiceUpdateTransition); it also
-	// closes the cross-agent race because SQLite is configured single-connection (db.Open), so
-	// holding this transaction blocks any concurrent agent's snapshot processing until it commits.
-	svcTx, qtx, err := hub.queries.BeginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin service upsert transaction %q: %w", rec.ServiceID, err)
-	}
-	defer func() { _ = svcTx.Rollback() }() // no-op once Commit has succeeded
-
-	blocked, err := serviceTombstoneBlocks(ctx, qtx, rec.ServiceID)
-	if err != nil {
-		return err
-	}
-
-	if blocked {
-		err = svcTx.Commit()
-		if err != nil {
-			return fmt.Errorf("commit tombstoned service upsert %q: %w", rec.ServiceID, err)
-		}
-
-		return nil
-	}
-
-	previousUpdateState, found, err := previousServiceState(ctx, qtx, rec.ServiceID)
-	if err != nil {
-		return err
-	}
-
-	params := &db.UpsertServiceParams{
-		ServiceID:       rec.ServiceID,
-		AgentID:         sql.NullString{String: agentID, Valid: true},
-		Name:            rec.Name,
-		Mode:            rec.Mode,
-		ReplicasDesired: sql.NullInt64{Int64: rec.ReplicasDesired, Valid: true},
-		ReplicasRunning: sql.NullInt64{Int64: rec.ReplicasRunning, Valid: true},
-		ImageRef:        rec.ImageRef,
-		ImageDigest:     sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
-		DeclaredImageRef: sql.NullString{
-			String: rec.DeclaredImageRef,
-			Valid:  rec.DeclaredImageRef != "",
-		},
-		Stack:       sql.NullString{String: rec.Stack, Valid: rec.Stack != ""},
-		Ports:       portsJSON,
-		Labels:      labelsJSON,
-		CollectedAt: collectedAt,
-		Version:     rec.Version,
-		UpdateState: sql.NullString{String: rec.UpdateState, Valid: rec.UpdateState != ""},
-		UpdateMsg: sql.NullString{
-			String: rec.UpdateMessage,
-			Valid:  rec.UpdateMessage != "",
-		},
-		UpdateStartedAt: sql.NullString{
-			String: rec.UpdateStartedAt,
-			Valid:  rec.UpdateStartedAt != "",
-		},
-		UpdateCompletedAt: sql.NullString{
-			String: rec.UpdateCompletedAt,
-			Valid:  rec.UpdateCompletedAt != "",
-		},
-		PreviousImage: sql.NullString{
-			String: rec.PreviousImageRef,
-			Valid:  rec.PreviousImageRef != "",
-		},
-		NetworkRefsJSON: refs.networks,
-		ConfigRefsJSON:  refs.configs,
-		SecretRefsJSON:  refs.secrets,
-	}
-
-	rowsAffected, err := qtx.UpsertServiceRows(ctx, params)
-	if err != nil {
-		return fmt.Errorf("upsert service %q: %w", rec.ServiceID, err)
-	}
-
-	if rowsAffected == 0 {
-		// The query's collected_at guard skipped the update: rec is a stale, out-of-order
-		// snapshot from a manager whose write raced a fresher one another manager already
-		// committed (services are cluster-wide — every manager reports the same ones). The row
-		// is untouched, so treating rec's (stale) state as a real transition or replica-count
-		// change would be wrong — commit the no-op and stop here.
-		err = svcTx.Commit()
-		if err != nil {
-			return fmt.Errorf("commit stale service upsert %q: %w", rec.ServiceID, err)
-		}
-
-		return nil
-	}
-
-	transitioned, err := recordServiceUpdateTransition(ctx, qtx, rec, previousUpdateState, found)
-	if err != nil {
-		return err
-	}
-
-	err = svcTx.Commit()
-	if err != nil {
-		return fmt.Errorf("commit service upsert %q: %w", rec.ServiceID, err)
-	}
-
-	// Published only after Commit succeeds — publishing off the pre-commit read would report a
-	// transition that a subsequent rollback (e.g. the commit itself failing) never persisted.
-	// Replica-count status_changed events are NOT published here: replicas_running is derived
-	// live from the tasks table at read time (see GetServiceByID/ListServices), and this
-	// snapshot's task upserts (snapshotSteps, after this step) haven't run yet, so any
-	// comparison here would race the very data it's trying to observe. See
-	// publishTaskDrivenServiceReplicaChanges for the snapshot-wide comparison that replaces it.
-	if transitioned {
-		hub.publishServiceUpdateStatus(rec, previousUpdateState)
+	if result.Transitioned {
+		hub.publishServiceUpdateStatus(rec, result.PreviousUpdateState)
 	}
 
 	return nil
 }
 
-// serviceTombstoneBlocks reports whether rec must be rejected because a delayed write from a
-// since-superseded source still lists a service that was already, permanently deleted
-// (services.sql's prune step tombstones what it removes — see migration 027). Must run inside
-// the same transaction as the upsert it gates, so the check can't race a concurrent prune/upsert
-// for the same service_id.
-func serviceTombstoneBlocks(
+// upsertContainer writes a container record and publishes its status change, if it had one.
+func (hub *Hub) upsertContainer(
 	ctx context.Context,
-	qtx *db.Queries,
-	serviceID string,
-) (bool, error) {
-	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "service", serviceID)
+	agentID string,
+	rec *wire.ContainerRecord,
+) error {
+	result, err := hub.store.UpsertContainer(ctx, agentID, rec)
 	if err != nil {
-		return false, fmt.Errorf("check service tombstone %q: %w", serviceID, err)
+		return err //nolint:wrapcheck // the store's errors already name the container and the step
 	}
 
-	return blocked, nil
+	if result.PreviousStatus != "" && result.PreviousStatus != rec.Status {
+		hub.publishContainerStatusChanged(rec.ContainerID, rec.Status, result.PreviousStatus)
+	}
+
+	return nil
 }
 
-// previousServiceState returns the previously collected update state for a service, or
-// found=false if the service is new — mirrors containerStatus. Takes qrs explicitly (rather
-// than a hub.queries field) so upsertService can bind it to the transaction that also performs
-// the upsert and transition insert — see upsertService. Does not return replicas_running: that
-// is derived live from the tasks table at read time (see GetServiceByID), so a snapshot's
-// replica-count status_changed detection is done separately, after this snapshot's task upserts
-// complete — see publishTaskDrivenServiceReplicaChanges.
-func previousServiceState(
-	ctx context.Context,
-	qrs *db.Queries,
-	serviceID string,
-) (updateState string, found bool, err error) {
-	svc, err := qrs.GetServiceByID(ctx, serviceID)
+// upsertNode writes a node record and publishes its Swarm status change, if it had one. A write the
+// collected_at guard skipped as stale publishes nothing: the persisted state already reflects the
+// newer snapshot.
+func (hub *Hub) upsertNode(ctx context.Context, rec *wire.NodeRecord) error {
+	result, err := hub.store.UpsertNode(ctx, rec)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", false, nil
-		}
-
-		return "", false, fmt.Errorf("get service %q: %w", serviceID, err)
+		return err //nolint:wrapcheck // the store's errors already name the node and the step
 	}
 
-	return svc.UpdateState.String, true, nil
+	if result.Written && result.PreviousStatus != "" && result.PreviousStatus != rec.Status {
+		hub.publishNodeStatus(rec.NodeID, result.PreviousStatus, rec.Status)
+	}
+
+	return nil
 }
 
 // captureServiceReplicaSnapshot records each service's current, live (task-derived)
@@ -2908,331 +2663,6 @@ func (hub *Hub) publishServiceUpdateStatus(rec *wire.ServiceRecord, previousStat
 	})
 }
 
-func (hub *Hub) upsertTask(ctx context.Context, agentID string, rec *wire.TaskRecord) error {
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	var exitCode sql.NullInt64
-	if rec.ExitCode != nil {
-		exitCode = sql.NullInt64{Int64: *rec.ExitCode, Valid: true}
-	}
-
-	params := &db.UpsertTaskParams{
-		TaskID:       rec.TaskID,
-		ServiceID:    sql.NullString{String: rec.ServiceID, Valid: rec.ServiceID != ""},
-		NodeID:       sql.NullString{String: rec.NodeID, Valid: rec.NodeID != ""},
-		AgentID:      sql.NullString{String: agentID, Valid: true},
-		Slot:         sql.NullInt64{Int64: rec.Slot, Valid: rec.Slot > 0},
-		ImageRef:     rec.ImageRef,
-		ImageDigest:  sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
-		CurrentState: rec.CurrentState,
-		DesiredState: rec.DesiredState,
-		Error:        sql.NullString{String: rec.Error, Valid: rec.Error != ""},
-		ExitCode:     exitCode,
-		ContainerID:  sql.NullString{String: rec.ContainerID, Valid: rec.ContainerID != ""},
-		CollectedAt:  collectedAt,
-		Version:      rec.Version,
-		CreatedAt:    sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-		StartedAt:    sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
-		FinishedAt:   sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
-	}
-
-	err := hub.queries.UpsertTask(ctx, params)
-	if err != nil {
-		return fmt.Errorf("upsert task %q: %w", rec.TaskID, err)
-	}
-
-	return nil
-}
-
-func (hub *Hub) upsertContainer(
-	ctx context.Context,
-	agentID string,
-	rec *wire.ContainerRecord,
-) error {
-	var labelsJSON sql.NullString
-
-	if len(rec.Labels) > 0 {
-		data, marshalErr := json.Marshal(rec.Labels)
-		if marshalErr != nil {
-			return fmt.Errorf("marshal container labels: %w", marshalErr)
-		}
-
-		labelsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	var portsJSON sql.NullString
-
-	if len(rec.Ports) > 0 {
-		data, marshalErr := json.Marshal(rec.Ports)
-		if marshalErr != nil {
-			return fmt.Errorf("marshal container ports: %w", marshalErr)
-		}
-
-		portsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	networksJSON, err := marshalRefList(rec.Networks, "container networks")
-	if err != nil {
-		return err
-	}
-
-	mountsJSON, err := marshalRefList(rec.Mounts, "container mounts")
-	if err != nil {
-		return err
-	}
-
-	reportsEvidence := rec.ReportsConsumerEvidence()
-
-	previous, err := hub.previousContainer(ctx, rec.ContainerID)
-	if err != nil {
-		return err
-	}
-
-	previousStatus := previous.Status
-	health, restarts := containerState(rec, previous)
-
-	params := &db.UpsertContainerParams{
-		ContainerID:    rec.ContainerID,
-		AgentID:        sql.NullString{String: agentID, Valid: true},
-		NodeID:         sql.NullString{String: rec.NodeID, Valid: rec.NodeID != ""},
-		Name:           rec.Name,
-		ImageRef:       rec.ImageRef,
-		ImageID:        sql.NullString{String: rec.ImageID, Valid: rec.ImageID != ""},
-		ImageDigest:    sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
-		Status:         rec.Status,
-		HealthStatus:   health,
-		RestartCount:   restarts,
-		Ports:          portsJSON,
-		Labels:         labelsJSON,
-		ComposeProject: sql.NullString{String: rec.ComposeProject, Valid: rec.ComposeProject != ""},
-		ComposeService: sql.NullString{String: rec.ComposeService, Valid: rec.ComposeService != ""},
-		SwarmTaskID:    sql.NullString{String: rec.SwarmTaskID, Valid: rec.SwarmTaskID != ""},
-		SwarmServiceID: sql.NullString{String: rec.SwarmServiceID, Valid: rec.SwarmServiceID != ""},
-		CreatedAt:      sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-		StartedAt:      sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
-		FinishedAt:     sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
-		CollectedAt:    collectedAt,
-		NetworksJSON:   networksJSON,
-		MountsJSON:     mountsJSON,
-		// Valid is keyed on whether the agent reports the evidence block at all, NOT on whether it
-		// found a platform. An agent that reports the block and found none writes the empty string
-		// — a non-NULL value, so the COALESCE in queries/containers.sql overwrites, clearing a
-		// platform that has genuinely become unknown (a recreated container on a daemon that no
-		// longer populates the manifest descriptor). Keying on the value instead would send NULL
-		// for that case, which the same COALESCE reads as "not reported" and preserves the stale
-		// platform forever. See wire.ContainerRecord.ReportsConsumerEvidence.
-		PlatformOS:   sql.NullString{String: rec.PlatformOS, Valid: reportsEvidence},
-		PlatformArch: sql.NullString{String: rec.PlatformArch, Valid: reportsEvidence},
-	}
-
-	err = hub.queries.UpsertContainer(ctx, params)
-	if err != nil {
-		return fmt.Errorf("upsert container %q: %w", rec.ContainerID, err)
-	}
-
-	if previousStatus != "" && previousStatus != rec.Status {
-		hub.publishContainerStatusChanged(rec.ContainerID, rec.Status, previousStatus)
-	}
-
-	return nil
-}
-
-// recordServiceUpdateTransition persists a service_update_transitions row when rec's UpdateState
-// is a genuine transition, returning whether it did so the caller can publish
-// service.update_status_changed only once its transaction has actually committed (see
-// upsertService — publishing off an uncommitted read would report a transition a subsequent
-// rollback never persisted). Fire on every change for a service already on record (found=true).
-// For a service seen for the first time (found=false, e.g. a genuinely new service, or one this
-// controller has never persisted a row for), also fire if it's *already* in a notable state —
-// otherwise a service first observed mid-rollout (updating/paused/rollback_*) never produces the
-// required notification, live transition, or timeline "service update started" milestone at all.
-// Takes qrs explicitly so it binds to the same transaction as the upsert it derives
-// previousUpdateState from — see upsertService.
-func recordServiceUpdateTransition(
-	ctx context.Context,
-	qrs *db.Queries,
-	rec *wire.ServiceRecord,
-	previousUpdateState string,
-	found bool,
-) (bool, error) {
-	notableFirstSeen := !found &&
-		(rec.UpdateState == swarmUpdateStatePaused ||
-			rec.UpdateState == swarmUpdateStateUpdating ||
-			strings.HasPrefix(rec.UpdateState, swarmUpdateStateRollbackPrefix))
-
-	if previousUpdateState == rec.UpdateState || (!found && !notableFirstSeen) {
-		return false, nil
-	}
-
-	// Persisted regardless of hub.bus: the services table only ever holds the *current* state,
-	// so without this row the intermediate states of a rollout that pauses or rolls back
-	// (paused, rollback_started, rollback_paused) are gone the moment the next snapshot
-	// overwrites them — the forensics panel and timeline's swarm lane need the full sequence,
-	// not just start+current.
-	err := qrs.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
-		ServiceID:     rec.ServiceID,
-		State:         rec.UpdateState,
-		PreviousState: previousUpdateState,
-		Message:       rec.UpdateMessage,
-		OccurredAt:    time.Now().UTC(),
-	})
-	if err != nil {
-		return false, fmt.Errorf("insert service update transition %q: %w", rec.ServiceID, err)
-	}
-
-	return true, nil
-}
-
-// containerFacts is what the previous snapshot of a container still says about it: the status a
-// transition is measured against, and the two inspect-only fields a snapshot that could not read
-// them must not overwrite.
-type containerFacts struct {
-	Status       string
-	HealthStatus sql.NullString
-	RestartCount int64
-}
-
-// previousContainer returns the previously collected facts for a container, all zero if the
-// container is new — mirrors serviceUpdateState.
-func (hub *Hub) previousContainer(ctx context.Context, containerID string) (containerFacts, error) {
-	cont, err := hub.queries.GetContainerByID(ctx, containerID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return containerFacts{}, nil
-		}
-
-		return containerFacts{}, fmt.Errorf("get container %q: %w", containerID, err)
-	}
-
-	return containerFacts{
-		Status:       cont.Status,
-		HealthStatus: cont.HealthStatus,
-		RestartCount: cont.RestartCount,
-	}, nil
-}
-
-// containerState picks the health verdict and restart count to store for this snapshot.
-//
-// Both come from a per-container inspect that can fail on its own, and both have a zero value that
-// is also a real reading — no healthcheck configured, and never restarted — so a snapshot that did
-// not manage the inspect carries no reading at all rather than a zero one. Storing the zero would
-// do real damage in both columns: restart_count is compared against its own previous value to
-// stamp restart_count_changed_at, so a 0 written over a 7 makes the next successful reading look
-// like a restart that never happened, and a blanked health_status flaps a genuinely unhealthy
-// container's danger row off and back. Keeping what is already stored says the same thing the
-// snapshot does — nothing new was learned about these two fields.
-//
-// A pre-2.2 agent never populated either field, so its silence lands here too.
-func containerState(
-	rec *wire.ContainerRecord,
-	previous containerFacts,
-) (health sql.NullString, restartCount int64) {
-	if !rec.StateKnown {
-		return previous.HealthStatus, previous.RestartCount
-	}
-
-	return sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""}, rec.RestartCount
-}
-
-// upsertNode's agentID parameter is unused (see the boundAgentID lookup below for why) but kept to
-// match the shared upsert func(context.Context, string, *T) error shape every other upsert* method
-// in this file implements — see snapshotSteps.
-func (hub *Hub) upsertNode(ctx context.Context, _ string, nodeRec *wire.NodeRecord) error {
-	labelsJSON := sql.NullString{}
-
-	if len(nodeRec.Labels) > 0 {
-		data, marshalErr := json.Marshal(nodeRec.Labels)
-		if marshalErr != nil {
-			return fmt.Errorf("marshal node labels: %w", marshalErr)
-		}
-
-		labelsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	previousStatus, err := hub.nodeStatus(ctx, nodeRec.NodeID)
-	if err != nil {
-		return err
-	}
-
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	collectedAt := nodeRec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = now
-	}
-
-	// nodes.agent_id is not set from here at all: it comes from the agent_node_bindings mapping,
-	// derived inside the upsert statement itself (see queries/nodes.sql's UpsertNode). Every
-	// manager-role agent independently lists the whole cluster's nodes, so stamping the reporter's
-	// own ID would make the controller unable to tell a Swarm node apart from the agent actually
-	// running on it — see docs/features/data-model.md "Inventory completeness" and
-	// node_binding.go. Reading the binding here and passing it in would be equally wrong for a
-	// different reason: a concurrent ApplyAgentNodeBinding handoff committing between that read
-	// and this write would then be silently reverted to the previous owner.
-	params := &db.UpsertNodeParams{
-		NodeID:       nodeRec.NodeID,
-		Hostname:     nodeRec.Hostname,
-		Role:         nodeRec.Role,
-		Availability: nodeRec.Availability,
-		Status:       nodeRec.Status,
-		ManagerStatus: sql.NullString{
-			String: nodeRec.ManagerStatus,
-			Valid:  nodeRec.ManagerStatus != "",
-		},
-		EngineVersion: nodeRec.EngineVersion,
-		OS:            nodeRec.OS,
-		Arch:          nodeRec.Arch,
-		Addr:          sql.NullString{String: nodeRec.Addr, Valid: nodeRec.Addr != ""},
-		Labels:        labelsJSON,
-		CPUCount:      sql.NullInt64{Int64: nodeRec.CPUCount, Valid: nodeRec.CPUCount > 0},
-		MemBytes:      sql.NullInt64{Int64: nodeRec.MemBytes, Valid: nodeRec.MemBytes > 0},
-		LastSeenAt:    sql.NullString{String: now, Valid: true},
-		CollectedAt:   collectedAt,
-		Version:       nodeRec.Version,
-	}
-
-	rowsAffected, err := hub.queries.UpsertNodeRows(ctx, params)
-	if err != nil {
-		return fmt.Errorf("upsert node %q: %w", nodeRec.NodeID, err)
-	}
-
-	// The query's collected_at guard skipped the update: this is a stale, out-of-order write
-	// from a manager whose snapshot was collected before a fresher one already landed. Publish
-	// nothing — the persisted state already reflects the newer snapshot.
-	if rowsAffected == 0 {
-		return nil
-	}
-
-	if previousStatus != "" && previousStatus != nodeRec.Status {
-		hub.publishNodeStatus(nodeRec.NodeID, previousStatus, nodeRec.Status)
-	}
-
-	return nil
-}
-
-// nodeStatus returns nodeID's currently persisted Swarm status, or "" if the node has not been
-// seen before (a brand-new node's first snapshot is not a "transition" worth notifying on).
-func (hub *Hub) nodeStatus(ctx context.Context, nodeID string) (string, error) {
-	node, err := hub.queries.GetNodeByID(ctx, nodeID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
-		}
-
-		return "", fmt.Errorf("get node %q: %w", nodeID, err)
-	}
-
-	return node.Status, nil
-}
-
 // publishNodeStatus announces a Swarm node status transition (ready/down/disconnected/unknown —
 // Docker's own NodeState, collected from inventory) so internal/notify can raise node.unhealthy.
 // This is distinct from publishAgentStatus, which reports the agent WS connection / local Docker
@@ -3298,232 +2728,4 @@ func parseBearerToken(authorization string) (agentID, rawToken string, err error
 
 func isClosedError(err error) bool {
 	return websocket.CloseStatus(err) != -1
-}
-
-func (hub *Hub) upsertNetwork(ctx context.Context, agentID string, rec *wire.NetworkRecord) error {
-	labelsJSON, err := marshalLabels(rec.Labels, "network")
-	if err != nil {
-		return err
-	}
-
-	var ipamJSON sql.NullString
-
-	if len(rec.IPAM) > 0 {
-		data, mErr := json.Marshal(rec.IPAM)
-		if mErr != nil {
-			return fmt.Errorf("marshal network ipam: %w", mErr)
-		}
-
-		ipamJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	// Same tombstone guard as the cluster-wide kinds, and for the same reason: a swarm-scope
-	// overlay network is reported identically by every node, so a snapshot collected before a
-	// removal — but delivered after it — would otherwise INSERT the network straight back.
-	netTx, qtx, err := hub.queries.BeginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin network upsert transaction %q: %w", rec.NetworkID, err)
-	}
-
-	defer func() { _ = netTx.Rollback() }() // no-op once Commit has succeeded
-
-	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "network", rec.NetworkID)
-	if err != nil {
-		return fmt.Errorf("check network tombstone %q: %w", rec.NetworkID, err)
-	}
-
-	if blocked {
-		return netTx.Commit() //nolint:wrapcheck // nothing was written; the commit closes the read
-	}
-
-	err = qtx.UpsertNetwork(ctx, &db.UpsertNetworkParams{
-		NetworkID:   rec.NetworkID,
-		AgentID:     sql.NullString{String: agentID, Valid: true},
-		Name:        rec.Name,
-		Driver:      rec.Driver,
-		Scope:       rec.Scope,
-		IPAMJson:    ipamJSON,
-		Labels:      labelsJSON,
-		Internal:    rec.Internal,
-		Attachable:  rec.Attachable,
-		Ingress:     rec.Ingress,
-		CollectedAt: collectedAt,
-	})
-	if err != nil {
-		return fmt.Errorf("upsert network %q: %w", rec.NetworkID, err)
-	}
-
-	err = netTx.Commit()
-	if err != nil {
-		return fmt.Errorf("commit network upsert %q: %w", rec.NetworkID, err)
-	}
-
-	return nil
-}
-
-func (hub *Hub) upsertVolume(ctx context.Context, agentID string, rec *wire.VolumeRecord) error {
-	labelsJSON, err := marshalLabels(rec.Labels, "volume")
-	if err != nil {
-		return err
-	}
-
-	var optsJSON sql.NullString
-
-	if len(rec.Options) > 0 {
-		data, mErr := json.Marshal(rec.Options)
-		if mErr != nil {
-			return fmt.Errorf("marshal volume options: %w", mErr)
-		}
-
-		optsJSON = sql.NullString{String: string(data), Valid: true}
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	err = hub.queries.UpsertVolume(ctx, &db.UpsertVolumeParams{
-		VolumeName:  rec.VolumeName,
-		AgentID:     sql.NullString{String: agentID, Valid: true},
-		Driver:      rec.Driver,
-		Scope:       rec.Scope,
-		Mountpoint:  sql.NullString{String: rec.Mountpoint, Valid: rec.Mountpoint != ""},
-		Labels:      labelsJSON,
-		Options:     optsJSON,
-		CollectedAt: collectedAt,
-		// Only ever applied on insert -- the query COALESCEs it against the stored value, so this
-		// is "when Runhold first saw the volume", not "when it was last reported". See migration
-		// 029: reclaim-candidacy needs the age of the observation, not of the report.
-		//
-		// Controller receipt time, deliberately NOT rec.CollectedAt: the agent's clock is not
-		// trusted for this. A skewed or long-delayed agent could otherwise backdate a volume the
-		// controller is seeing for the very first time past the reclaim threshold, defeating the
-		// observation-age gate the column exists to provide.
-		FirstSeenAt: sql.NullString{
-			String: time.Now().UTC().Format(time.RFC3339),
-			Valid:  true,
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("upsert volume %q: %w", rec.VolumeName, err)
-	}
-
-	return nil
-}
-
-//nolint:dupl // upsertConfig and upsertSecret are deliberately separate per-kind functions
-func (hub *Hub) upsertConfig(ctx context.Context, agentID string, rec *wire.ConfigRecord) error {
-	labelsJSON, err := marshalLabels(rec.Labels, "config")
-	if err != nil {
-		return err
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	// See upsertService's tombstone check for why this must run in the same transaction as the
-	// upsert it gates.
-	cfgTx, qtx, err := hub.queries.BeginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin config upsert transaction %q: %w", rec.ConfigID, err)
-	}
-	defer func() { _ = cfgTx.Rollback() }() // no-op once Commit has succeeded
-
-	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "config", rec.ConfigID)
-	if err != nil {
-		return fmt.Errorf("check config tombstone %q: %w", rec.ConfigID, err)
-	}
-
-	if !blocked {
-		err = qtx.UpsertConfig(ctx, &db.UpsertConfigParams{
-			ConfigID:    rec.ConfigID,
-			AgentID:     sql.NullString{String: agentID, Valid: true},
-			Name:        rec.Name,
-			Labels:      labelsJSON,
-			CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-			UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
-			CollectedAt: collectedAt,
-			Version:     rec.Version,
-		})
-		if err != nil {
-			return fmt.Errorf("upsert config %q: %w", rec.ConfigID, err)
-		}
-	}
-
-	err = cfgTx.Commit()
-	if err != nil {
-		return fmt.Errorf("commit config upsert %q: %w", rec.ConfigID, err)
-	}
-
-	return nil
-}
-
-//nolint:dupl // upsertConfig and upsertSecret are deliberately separate per-kind functions
-func (hub *Hub) upsertSecret(ctx context.Context, agentID string, rec *wire.SecretRecord) error {
-	labelsJSON, err := marshalLabels(rec.Labels, "secret")
-	if err != nil {
-		return err
-	}
-
-	collectedAt := rec.CollectedAt
-	if collectedAt == "" {
-		collectedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
-	// See upsertService's tombstone check for why this must run in the same transaction as the
-	// upsert it gates.
-	secTx, qtx, err := hub.queries.BeginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin secret upsert transaction %q: %w", rec.SecretID, err)
-	}
-	defer func() { _ = secTx.Rollback() }() // no-op once Commit has succeeded
-
-	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "secret", rec.SecretID)
-	if err != nil {
-		return fmt.Errorf("check secret tombstone %q: %w", rec.SecretID, err)
-	}
-
-	if !blocked {
-		err = qtx.UpsertSecret(ctx, &db.UpsertSecretParams{
-			SecretID:    rec.SecretID,
-			AgentID:     sql.NullString{String: agentID, Valid: true},
-			Name:        rec.Name,
-			Labels:      labelsJSON,
-			CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-			UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
-			CollectedAt: collectedAt,
-			Version:     rec.Version,
-		})
-		if err != nil {
-			return fmt.Errorf("upsert secret %q: %w", rec.SecretID, err)
-		}
-	}
-
-	err = secTx.Commit()
-	if err != nil {
-		return fmt.Errorf("commit secret upsert %q: %w", rec.SecretID, err)
-	}
-
-	return nil
-}
-
-func marshalLabels(labels map[string]string, kind string) (sql.NullString, error) {
-	if len(labels) == 0 {
-		return sql.NullString{}, nil
-	}
-
-	data, err := json.Marshal(labels)
-	if err != nil {
-		return sql.NullString{}, fmt.Errorf("marshal %s labels: %w", kind, err)
-	}
-
-	return sql.NullString{String: string(data), Valid: true}, nil
 }
