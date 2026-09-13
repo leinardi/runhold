@@ -40,3 +40,25 @@ func AgentIDParam(req *http.Request) string {
 
 	return query.Get("agent_id")
 }
+
+// RespondPage answers a list request with one page of rows: the limit and offset come from the
+// request (ParsePagination), total counts every row, and only the rows on the page are mapped to
+// their JSON shape before being written in the list envelope (WriteList, encode failures logged
+// under action).
+func RespondPage[R, J any](
+	resp http.ResponseWriter,
+	req *http.Request,
+	action string,
+	rows []R,
+	mapFn func(*R) J,
+) {
+	limit, offset := ParsePagination(req)
+	page := Paginate(rows, offset, limit)
+
+	items := make([]J, 0, len(page))
+	for idx := range page {
+		items = append(items, mapFn(&page[idx]))
+	}
+
+	WriteList(resp, action, items, len(rows))
+}

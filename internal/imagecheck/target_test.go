@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
@@ -335,8 +336,8 @@ func TestContainerTargets_CollapsesReplicasOfOneImage(t *testing.T) {
 			"nginx:latest",
 			"linux",
 			"amd64",
-			`{"com.docker.compose.project":"media","com.docker.compose.container-number":"`+name+`",`+
-				`"com.docker.compose.config-hash":"`+name+`-hash"}`,
+			`{"`+composelabels.Project+`":"media","`+composelabels.ContainerNumber+`":"`+name+`",`+
+				`"`+composelabels.ConfigHash+`":"`+name+`-hash"}`,
 		)
 	}
 
@@ -357,7 +358,7 @@ func TestContainerTargets_KeepsTargetsThatAskDifferentQuestions(t *testing.T) {
 	insertComposeContainer(t, queries, "amd", "nginx:latest", "linux", "amd64")
 	insertComposeContainer(t, queries, "arm", "nginx:latest", "linux", "arm64")
 	insertComposeContainerWithLabels(t, queries, "declared", "nginx:latest", "linux", "amd64",
-		`{"com.docker.compose.project":"media","runhold.declared-image":"nginx:mainline"}`)
+		`{"`+composelabels.Project+`":"media","runhold.declared-image":"nginx:mainline"}`)
 
 	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
@@ -457,7 +458,7 @@ func TestContainerTargets_SkipsWhatTheServicePathAlreadyAnswers(t *testing.T) {
 	// A one-off `docker compose run` container is not part of what anybody deployed, and a
 	// Swarm-task container is answered by its service -- checking it here would count it twice.
 	insertComposeContainerWithLabels(t, queries, "oneoff", "nginx:latest", "linux", "amd64",
-		`{"com.docker.compose.project":"media","com.docker.compose.oneoff":"True"}`)
+		`{"`+composelabels.Project+`":"media","`+composelabels.OneOff+`":"True"}`)
 
 	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
 		ContainerID:    "swarm-task",

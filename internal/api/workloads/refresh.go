@@ -21,7 +21,6 @@ package workloads
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -114,12 +113,15 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	// one.
 	resp.Header().Set("Location", "/api/audit/"+pending.OperationID)
 
-	writeJSON(resp, http.StatusAccepted, refreshAcceptedJSON{
+	encErr := apierr.EncodeJSON(resp, http.StatusAccepted, refreshAcceptedJSON{
 		OperationID: pending.OperationID,
 		Status:      "accepted",
 		Message:     "compose digest refresh accepted",
 		Command:     plan.command,
 	})
+	if encErr != nil {
+		logger.L().Warn("encode workload action response", slog.String("err", encErr.Error()))
+	}
 }
 
 // dispatchOptions is how a Compose refresh is dispatched: its own action, its own target type, and
@@ -205,17 +207,6 @@ func (hdl *Handler) runRefresh(
 		logger.L().Warn("record compose refresh history",
 			slog.String("target_id", plan.target.ID),
 			slog.String("err", recordErr.Error()))
-	}
-}
-
-// writeJSON writes a status and a body, or nothing more if encoding fails after the header.
-func writeJSON(resp http.ResponseWriter, status int, body any) {
-	resp.Header().Set("Content-Type", "application/json")
-	resp.WriteHeader(status)
-
-	err := json.NewEncoder(resp).Encode(body)
-	if err != nil {
-		logger.L().Warn("encode workload action response", slog.String("err", err.Error()))
 	}
 }
 

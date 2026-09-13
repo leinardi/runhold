@@ -31,12 +31,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 )
-
-const contentTypeJSON = "application/json"
 
 // Handler provides HTTP handlers for the /api/agents routes.
 type Handler struct {
@@ -183,14 +182,12 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 		)
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.WriteHeader(http.StatusCreated)
-
-	encErr := json.NewEncoder(resp).
-		Encode(enrollResponse{AgentID: agentID, Token: rawToken})
-	if encErr != nil {
-		logger.L().Error("encode enroll response", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(
+		resp,
+		http.StatusCreated,
+		"encode enroll response",
+		enrollResponse{AgentID: agentID, Token: rawToken},
+	)
 }
 
 // List handles GET /api/agents.
@@ -235,10 +232,5 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		result = append(result, rec)
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(result)
-	if encErr != nil {
-		logger.L().Error("encode agents list", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode agents list", result)
 }

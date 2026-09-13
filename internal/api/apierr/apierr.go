@@ -23,7 +23,6 @@ package apierr
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -115,13 +114,7 @@ func WriteError(resp http.ResponseWriter, status int, code, message string) {
 }
 
 func writeErr(resp http.ResponseWriter, status int, code, message string) {
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.WriteHeader(status)
-
-	encErr := json.NewEncoder(resp).Encode(errJSON{Code: code, Message: message})
-	if encErr != nil {
-		logger.L().Error("encode error response", slog.String("err", encErr.Error()))
-	}
+	WriteJSONStatus(resp, status, "encode error response", errJSON{Code: code, Message: message})
 }
 
 // ParsePagination extracts limit and offset from query params.

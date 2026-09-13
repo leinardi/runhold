@@ -31,12 +31,12 @@ package consumers
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/sessionsource"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -131,9 +131,7 @@ type Projection struct {
 // returning false is the fail-closed direction: no live session and no authority holder both fail
 // the clauses that depend on them, yielding unknown.
 type SessionSource interface {
-	// CurrentSessionID returns the controller-assigned session identity of the agent's live
-	// connection, and false when it has none.
-	CurrentSessionID(agentID string) (string, bool)
+	sessionsource.CurrentSessionSource
 	// ClusterAuthorityAgentID returns the agent holding confirmed cluster-wide authority, and
 	// false when nobody does.
 	ClusterAuthorityAgentID() (string, bool)
@@ -427,7 +425,7 @@ func (prj *Projector) volumeVerdict(
 	reason string,
 	now time.Time,
 ) VolumeVerdict {
-	volumeLabels := decodeLabels(vol.Labels)
+	volumeLabels := labels.DecodeNullJSONStrict(vol.Labels)
 
 	verdict := VolumeVerdict{
 		Verdict: withUnresolvedDeclarations(
@@ -478,21 +476,4 @@ func (prj *Projector) unusedLongEnough(lastSeenUsedAt sql.NullString, now time.T
 	}
 
 	return now.Sub(used) >= prj.reclaimAfter
-}
-
-// decodeLabels parses a stored labels JSON object, yielding nil for NULL or malformed content —
-// callers only ask membership questions of it, for which nil behaves correctly.
-func decodeLabels(raw sql.NullString) map[string]string {
-	if !raw.Valid || raw.String == "" {
-		return nil
-	}
-
-	var lbls map[string]string
-
-	err := json.Unmarshal([]byte(raw.String), &lbls)
-	if err != nil {
-		return nil
-	}
-
-	return lbls
 }

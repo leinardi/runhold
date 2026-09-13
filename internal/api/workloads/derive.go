@@ -20,12 +20,12 @@
 package workloads
 
 import (
-	"encoding/json"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
+	"github.com/leinardi/runhold/internal/api/serviceview"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
@@ -224,12 +224,20 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	// service, which for a Swarm service is a manager rather than any node running it.
 	wkl.Stale = anyAgentOffline(wkl.AgentIDs, lkp)
 
-	svcPolicy := labels.Read(serviceLabels(svc), labels.Defaults{})
+	svcPolicy := labels.Read(labels.DecodeNullJSON(svc.Labels), labels.Defaults{})
 	wkl.Protected = svcPolicy.PruneProtected
 	wkl.Group = svcPolicy.Group
 	wkl.Description = svcPolicy.Description
 
-	wkl.Flags = serviceFlags(svc, &wkl, lkp)
+	// Docker's own rollout state, not the image-policy one: a rollback is Swarm reporting that it
+	// is undoing an update, which is what the badge means. Shared with the services endpoint's
+	// forensics panel so the two cannot disagree about whether a service is rolling back.
+	wkl.Flags = serviceview.Flags(wkl.Flags, &serviceview.Conditions{
+		UpdateState:  wkl.UpdateState,
+		Rollback:     rollout.IsRollback(svc),
+		Labels:       svc.Labels,
+		AgentOffline: anyAgentOffline(wkl.AgentIDs, lkp),
+	})
 	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl, lkp)
 
 	return wkl
@@ -256,7 +264,7 @@ func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
 			continue
 		}
 
-		if isComposeOneOff(containerLabels(cont)) {
+		if isComposeOneOff(labels.DecodeNullJSON(cont.Labels)) {
 			continue
 		}
 
@@ -388,7 +396,7 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 		g.failed = true
 	}
 
-	lbls := containerLabels(cont)
+	lbls := labels.DecodeNullJSON(cont.Labels)
 
 	if !labels.Read(lbls, labels.Defaults{}).Managed {
 		g.unmanage = true
@@ -442,7 +450,7 @@ func (g *group) finish(lkp *lookups) workload {
 
 	// One instance's labels, for the same reason applyUpdateState reads them there: these are the
 	// declaration's, identical across replicas of the same service.
-	grpPolicy := labels.Read(parseLabels(g.labels), labels.Defaults{})
+	grpPolicy := labels.Read(labels.DecodeJSON(g.labels), labels.Defaults{})
 	g.workload.Group = grpPolicy.Group
 	g.workload.Description = grpPolicy.Description
 
@@ -713,7 +721,7 @@ func releaseFor(
 		return nil
 	}
 
-	view := releaseview.Build(row, labels.Read(parseLabels(rawLabels), defaults))
+	view := releaseview.Build(row, labels.Read(labels.DecodeJSON(rawLabels), defaults))
 
 	return &view
 }
@@ -783,63 +791,6 @@ func composeRefreshCommand(wkl *workload, lkp *lookups, running int64) []string 
 		wkl.Name,
 		int(running),
 	)
-}
-
-// serviceFlags computes a Swarm service's condition badges.
-func serviceFlags(svc *db.Service, wkl *workload, lkp *lookups) []string {
-	flags := wkl.Flags
-
-	if wkl.UpdateState == imagecheck.StateUpdateAvailable {
-		flags = appendUnique(flags, "image-digest-drift")
-	}
-
-	// Docker's own rollout state, not the image-policy one: a rollback is Swarm reporting that it
-	// is undoing an update, which is what the badge means. Shared with the services endpoint's
-	// forensics panel so the two cannot disagree about whether a service is rolling back.
-	if rollout.IsRollback(svc) {
-		flags = appendUnique(flags, "rollback-detected")
-	}
-
-	if !labels.Read(serviceLabels(svc), labels.Defaults{}).Managed {
-		flags = appendUnique(flags, "unmanaged-resource")
-	}
-
-	if anyAgentOffline(wkl.AgentIDs, lkp) {
-		flags = appendUnique(flags, "agent-offline")
-	}
-
-	return flags
-}
-
-func serviceLabels(svc *db.Service) map[string]string {
-	if !svc.Labels.Valid {
-		return nil
-	}
-
-	return parseLabels(svc.Labels.String)
-}
-
-func containerLabels(cont *db.Container) map[string]string {
-	if !cont.Labels.Valid {
-		return nil
-	}
-
-	return parseLabels(cont.Labels.String)
-}
-
-// parseLabels decodes a stored label blob. A blob that does not decode yields no labels rather
-// than an error: the labels are the engine's, Runhold only reads them, and one unreadable blob
-// must not take the whole projection down with it.
-func parseLabels(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var lbls map[string]string
-
-	_ = json.Unmarshal([]byte(raw), &lbls)
-
-	return lbls
 }
 
 func isComposeService(cont *db.Container) bool {

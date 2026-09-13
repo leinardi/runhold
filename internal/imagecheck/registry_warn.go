@@ -91,7 +91,7 @@ func WarnUnmatchedRegistryHosts(ctx context.Context, queries TrackedImageLister,
 
 		addTrackedRegistry(tracked, ref.Registry)
 
-		policy := labels.Read(parseLabels(svcs[idx].Labels), labels.Defaults{})
+		policy := labels.Read(labels.DecodeNullJSONStrict(svcs[idx].Labels), labels.Defaults{})
 		resolveRef, _ := DetermineResolveRef(&svcs[idx], &policy, ref)
 
 		addTrackedRegistry(tracked, resolveRef.Registry)

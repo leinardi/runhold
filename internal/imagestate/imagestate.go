@@ -28,7 +28,6 @@
 package imagestate
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/leinardi/runhold/internal/db"
@@ -85,25 +84,11 @@ func ResolvedImageRef(svc *db.Service, defaults labels.Defaults) string {
 // cached check up under the same key the engine wrote it under.
 func ResolvedRefForTarget(target *imagecheck.CheckTarget, defaults labels.Defaults) string {
 	parsed, _ := image.Parse(target.ImageRef)
-	pol := labels.Read(decodeLabels(target.Labels), defaults)
+	pol := labels.Read(labels.DecodeJSON(target.Labels), defaults)
 
 	_, resolvedRefStr := imagecheck.DetermineResolveRefForTarget(target, &pol, parsed)
 
 	return resolvedRefStr
-}
-
-// decodeLabels reads a stored label set. Malformed content yields no labels, which means the
-// controller-wide defaults apply -- the same answer as a target carrying none.
-func decodeLabels(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var lblMap map[string]string
-
-	_ = json.Unmarshal([]byte(raw), &lblMap)
-
-	return lblMap
 }
 
 // Derive derives (updateState, policySource) from a service row and its
@@ -136,7 +121,7 @@ func DeriveForTarget(
 ) (state, policySource, reason string) {
 	state, policySource, reason = deriveUpdateState(target, chk, defaults)
 
-	pol := labels.Read(decodeLabels(target.Labels), defaults)
+	pol := labels.Read(labels.DecodeJSON(target.Labels), defaults)
 
 	overlaid, overlaidReason, applies := MajorAvailableOverlay(state, release, &pol)
 	if applies {
@@ -199,7 +184,7 @@ func deriveUpdateState(
 ) (state, policySource, reason string) {
 	parsed, parseErr := image.Parse(target.ImageRef)
 
-	pol := labels.Read(decodeLabels(target.Labels), defaults)
+	pol := labels.Read(labels.DecodeJSON(target.Labels), defaults)
 	polSrc := string(pol.UpdateSource)
 
 	// Pin classification must use the effective resolved reference (runhold.declared-image label

@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/composeauth"
 	"github.com/leinardi/runhold/internal/composecli"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -115,7 +116,7 @@ func TestPreflightRefusals(t *testing.T) {
 		},
 		{
 			name:  "no container carries the service's labels",
-			apply: func(w *world) { w.facts.Containers[0].Labels["com.docker.compose.service"] = "db" },
+			apply: func(w *world) { w.facts.Containers[0].Labels[composelabels.Service] = "db" },
 			want:  composecli.ReasonNoInstances,
 		},
 		{
@@ -127,7 +128,7 @@ func TestPreflightRefusals(t *testing.T) {
 		},
 		{
 			name:  "one-off `compose run` container",
-			apply: func(w *world) { w.facts.Containers[0].Labels["com.docker.compose.oneoff"] = "True" },
+			apply: func(w *world) { w.facts.Containers[0].Labels[composelabels.OneOff] = "True" },
 			want:  composecli.ReasonOneOff,
 		},
 		{
@@ -146,7 +147,7 @@ func TestPreflightRefusals(t *testing.T) {
 		{
 			name: "an instance has no container number",
 			apply: func(w *world) {
-				delete(w.facts.Containers[0].Labels, "com.docker.compose.container-number")
+				delete(w.facts.Containers[0].Labels, composelabels.ContainerNumber)
 			},
 			want: composecli.ReasonAmbiguousInstances,
 		},
@@ -164,7 +165,7 @@ func TestPreflightRefusals(t *testing.T) {
 		{
 			name: "one instance carries no config hash",
 			apply: func(w *world) {
-				delete(w.facts.Containers[0].Labels, "com.docker.compose.config-hash")
+				delete(w.facts.Containers[0].Labels, composelabels.ConfigHash)
 				w.addInstance("container-2", "nginx:1", theHash, "2")
 			},
 			want: composecli.ReasonConfigHashDrift,
@@ -300,7 +301,7 @@ func TestPreflightRefusals(t *testing.T) {
 			// unrelated object satisfy a gate that exists to prove *this project's* resource is there.
 			name: "a network exists but carries another project's Compose labels",
 			apply: func(w *world) {
-				w.facts.Networks[0].Labels["com.docker.compose.project"] = "shop"
+				w.facts.Networks[0].Labels[composelabels.Project] = "shop"
 			},
 			want: composecli.ReasonDeclaredResourceMissing,
 		},
@@ -618,8 +619,8 @@ func newWorld(t *testing.T) *world {
 			NetworkID: "net-1",
 			Name:      "media_default",
 			Labels: map[string]string{
-				"com.docker.compose.project": "media",
-				"com.docker.compose.network": "default",
+				composelabels.Project: "media",
+				composelabels.Network: "default",
 			},
 		}},
 	}
@@ -668,10 +669,10 @@ func (w *world) addInstance(containerID, imageRef, hash, number string) {
 		PlatformOS:   "linux",
 		PlatformArch: "amd64",
 		Labels: map[string]string{
-			"com.docker.compose.project":          "media",
-			"com.docker.compose.service":          "web",
-			"com.docker.compose.container-number": number,
-			"com.docker.compose.config-hash":      hash,
+			composelabels.Project:         "media",
+			composelabels.Service:         "web",
+			composelabels.ContainerNumber: number,
+			composelabels.ConfigHash:      hash,
 		},
 	})
 }

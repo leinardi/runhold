@@ -42,8 +42,6 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-const contentTypeJSON = "application/json"
-
 // queryAgentID is the query parameter naming the node a volume lives on, spelled as the OpenAPI
 // contract spells it. Reads accept the legacy agent_id spelling too (see apierr.AgentIDParam);
 // removal does not, because there is no legacy caller of an endpoint that did not exist before.
@@ -71,16 +69,11 @@ type volumeJSON struct {
 	ReclaimCandidate bool    `json:"reclaimCandidate"`
 }
 
-type volumeListResponse struct {
-	Items []volumeJSON `json:"items"`
-	Total int          `json:"total"`
-}
-
 // Handler provides HTTP handlers for /api/volumes.
 type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
-	dispatcher resourceremove.Dispatcher
+	dispatcher dispatcher.Runner
 	router     *dispatchroute.Router
 	auditor    audit.Auditor
 }
@@ -90,7 +83,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
-	disp resourceremove.Dispatcher,
+	disp dispatcher.Runner,
 	router *dispatchroute.Router,
 	auditor audit.Auditor,
 ) *Handler {
@@ -126,7 +119,6 @@ func volumeVerdict(
 // Query params: agent_id, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	agentID := apierr.AgentIDParam(req)
-	limit, offset := apierr.ParsePagination(req)
 
 	var (
 		rows []db.Volume
@@ -152,22 +144,11 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
+	apierr.RespondPage(resp, req, "encode volumes list", rows, func(row *db.Volume) volumeJSON {
+		verdict, rem := volumeVerdict(projection, row)
 
-	items := make([]volumeJSON, 0, len(page))
-
-	for idx := range page {
-		verdict, rem := volumeVerdict(projection, &page[idx])
-		items = append(items, volumeToJSON(&page[idx], &verdict, rem))
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(volumeListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode volumes list", encErr)
-	}
+		return volumeToJSON(row, &verdict, rem)
+	})
 }
 
 // Get handles GET /api/volumes/{name}.
@@ -196,14 +177,9 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
 	verdict, rem := volumeVerdict(projection, row)
 
-	encErr := json.NewEncoder(resp).Encode(volumeToJSON(row, &verdict, rem))
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode volume", encErr)
-	}
+	apierr.WriteJSON(resp, "encode volume", volumeToJSON(row, &verdict, rem))
 }
 
 // Remove handles DELETE /api/volumes/{name}.

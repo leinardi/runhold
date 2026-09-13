@@ -25,6 +25,7 @@ import (
 
 	"github.com/docker/docker/api/types/events"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -56,8 +57,8 @@ var eventAttributeAllowlist = map[string]bool{
 	"updatestate.new":             true, // swarm rollout state transition
 	"updatestate.old":             true,
 	"com.docker.stack.namespace":  true, // stack correlation
-	"com.docker.compose.project":  true, // compose correlation
-	"com.docker.compose.service":  true,
+	composelabels.Project:         true, // compose correlation
+	composelabels.Service:         true,
 	"com.docker.swarm.service.id": true,
 	"com.docker.swarm.task.id":    true,
 }

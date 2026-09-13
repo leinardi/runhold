@@ -181,6 +181,13 @@ type AuditPublisher interface {
 	PublishAudit(evt *audit.Event)
 }
 
+// Runner is the one call the handler packages that dispatch a single action make (resourceremove,
+// inspectdispatch). An interface rather than *Dispatcher so a handler test can answer the dispatch
+// without a hub. Satisfied by *Dispatcher.
+type Runner interface {
+	Run(ctx context.Context, opts *Options) (wire.ActionResultPayload, error)
+}
+
 // Dispatcher sends action.request envelopes to agents via the hub and waits for results.
 type Dispatcher struct {
 	hub *hub.Hub

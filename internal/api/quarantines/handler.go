@@ -44,8 +44,6 @@ import (
 	"github.com/leinardi/runhold/internal/opctx"
 )
 
-const contentTypeJSON = "application/json"
-
 // ActionQuarantineAcknowledge is the audited action name for clearing a quarantine.
 const ActionQuarantineAcknowledge = "quarantine.acknowledge"
 
@@ -101,15 +99,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		})
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(quarantineListResponse{
+	apierr.WriteJSON(resp, "encode quarantines", quarantineListResponse{
 		Items: items,
 		Total: len(items),
 	})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode quarantines", encErr)
-	}
 }
 
 // Acknowledge handles POST /api/quarantines/{targetType}/{targetId}/acknowledge.

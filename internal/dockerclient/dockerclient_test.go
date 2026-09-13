@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/image"
 )
@@ -142,15 +143,15 @@ func TestSecretInfo_NoDataField(t *testing.T) {
 // extracted from the Labels map into dedicated fields.
 func TestContainerInfo_LabelExtraction(t *testing.T) {
 	labels := map[string]string{
-		"com.docker.compose.project":  "myproject",
-		"com.docker.compose.service":  "web",
+		composelabels.Project:         "myproject",
+		composelabels.Service:         "web",
 		"com.docker.swarm.task.id":    "task-abc",
 		"com.docker.swarm.service.id": "svc-xyz",
 	}
 
 	info := dockerclient.ContainerInfo{
-		ComposeProject: labels["com.docker.compose.project"],
-		ComposeService: labels["com.docker.compose.service"],
+		ComposeProject: labels[composelabels.Project],
+		ComposeService: labels[composelabels.Service],
 		SwarmTaskID:    labels["com.docker.swarm.task.id"],
 		SwarmServiceID: labels["com.docker.swarm.service.id"],
 	}

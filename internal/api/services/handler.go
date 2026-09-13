@@ -33,6 +33,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/releaseview"
+	"github.com/leinardi/runhold/internal/api/serviceview"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -116,33 +117,6 @@ type transitionJSON struct {
 	OccurredAt    string  `json:"occurredAt"`
 }
 
-type serviceListResponse struct {
-	Items []serviceJSON `json:"items"`
-	Total int           `json:"total"`
-}
-
-type refreshRunJSON struct {
-	ID string `json:"id"`
-	// TargetType, TargetID and TargetName are the run's target identity, the same triple the audit
-	// log uses. ServiceID is kept beside them for the targets that have one -- every existing
-	// client reads it -- and is absent for a Compose workload, which has no service ID rather than
-	// one worth guessing at.
-	TargetType    string  `json:"targetType"`
-	TargetID      string  `json:"targetId"`
-	TargetName    *string `json:"targetName,omitempty"`
-	ServiceID     *string `json:"serviceId,omitempty"`
-	ImageRef      string  `json:"imageRef"`
-	OldDigest     *string `json:"oldDigest,omitempty"`
-	NewDigest     *string `json:"newDigest,omitempty"`
-	Outcome       string  `json:"outcome"`
-	Decision      string  `json:"decision"`
-	FailureClass  *string `json:"failureClass,omitempty"`
-	FailureDetail *string `json:"failureDetail,omitempty"`
-	Actor         string  `json:"actor"`
-	StartedAt     string  `json:"startedAt"`
-	FinishedAt    *string `json:"finishedAt,omitempty"`
-}
-
 // imageChecker is the subset of imagecheck.Engine used by RefreshDigest.
 type imageChecker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
@@ -191,7 +165,6 @@ func New(
 // Query params: stack, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	stack := req.URL.Query().Get("stack")
-	limit, offset := apierr.ParsePagination(req)
 
 	var (
 		rows []db.Service
@@ -226,29 +199,9 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
-
-	items := make([]serviceJSON, 0, len(page))
-	for idx := range page {
-		items = append(
-			items,
-			serviceToJSON(
-				&page[idx],
-				checksByRef,
-				releasesByRef,
-				lookups,
-				hdl.checkerDefaults(),
-			),
-		)
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(serviceListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode services list", encErr)
-	}
+	apierr.RespondPage(resp, req, "encode services list", rows, func(row *db.Service) serviceJSON {
+		return serviceToJSON(row, checksByRef, releasesByRef, lookups, hdl.checkerDefaults())
+	})
 }
 
 // Get handles GET /api/services/{id}.
@@ -292,12 +245,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		record.Forensics.Transitions = hdl.loadTransitions(req.Context(), serviceID)
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(record)
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode service", encErr)
-	}
+	apierr.WriteJSON(resp, "encode service", record)
 }
 
 // loadChecksByRef groups every image_checks row by the resolved reference it was persisted under
@@ -320,20 +268,6 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string][]db.ImageC
 	}
 
 	return result, nil
-}
-
-// decodeLabelMap reads a stored label blob. Malformed content yields no labels, which means the
-// controller-wide defaults apply — the same answer as a service carrying none.
-func decodeLabelMap(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var lblMap map[string]string
-
-	_ = json.Unmarshal([]byte(raw), &lblMap)
-
-	return lblMap
 }
 
 // loadReleasesByRef reads the release rows, keyed by the reference release detection answered for.
@@ -500,17 +434,12 @@ func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) 
 		return
 	}
 
-	items := make([]refreshRunJSON, 0, len(runs))
-	for idx := range runs {
-		items = append(items, refreshRunToJSON(&runs[idx]))
-	}
+	items := releaseview.RefreshRuns(runs)
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(struct {
-		Items []refreshRunJSON `json:"items"`
-		Total int              `json:"total"`
-	}{Items: items, Total: len(items)})
+	encErr := apierr.EncodeJSON(resp, http.StatusOK, apierr.ListJSON[releaseview.RefreshRunJSON]{
+		Items: items,
+		Total: len(items),
+	})
 	if encErr != nil {
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
@@ -669,7 +598,12 @@ func serviceToJSON(
 	}
 
 	rec.Forensics = serviceForensics(row, chkPtr, state, taskFailures(row.ServiceID, lookups))
-	rec.Flags = serviceFlags(row, rec.Forensics, state, lookups)
+	rec.Flags = serviceview.Flags(nil, &serviceview.Conditions{
+		UpdateState:  state,
+		Rollback:     rec.Forensics.Rollback,
+		Labels:       row.Labels,
+		AgentOffline: serviceAgentOffline(row, lookups),
+	})
 
 	return rec
 }
@@ -681,7 +615,7 @@ func serviceToJSON(
 // Absent rather than empty: a service whose declaration carries no group is not in a group named
 // "", and an empty description is not a description.
 func applyDeclaredLabels(rec *serviceJSON, row *db.Service, defaults labels.Defaults) {
-	pol := labels.Read(decodeLabelMap(row.Labels.String), defaults)
+	pol := labels.Read(labels.DecodeJSON(row.Labels.String), defaults)
 
 	if pol.Group != "" {
 		rec.Group = &pol.Group
@@ -707,7 +641,7 @@ func serviceRelease(
 		return nil, nil
 	}
 
-	pol := labels.Read(decodeLabelMap(row.Labels.String), defaults)
+	pol := labels.Read(labels.DecodeJSON(row.Labels.String), defaults)
 	view := releaseview.Build(releaseRow, pol)
 
 	return releaseRow, &view
@@ -786,43 +720,6 @@ func applySwarmUpdateStatus(foren *forensicsJSON, svc *db.Service) {
 	}
 }
 
-// serviceFlags computes the runtime drift condition badges for a service (see
-// docs/design_system/components/badges.md — the fixed five-key vocabulary).
-// orphaned-compose-container never applies here: the services table holds Swarm
-// services only, which never carry Compose project labels.
-func serviceFlags(
-	row *db.Service,
-	foren *forensicsJSON,
-	updateState string,
-	lookups forensicLookups,
-) []string {
-	var flags []string
-
-	if updateState == imagecheck.StateUpdateAvailable {
-		flags = append(flags, "image-digest-drift")
-	}
-
-	if foren.Rollback {
-		flags = append(flags, "rollback-detected")
-	}
-
-	var lblMap map[string]string
-
-	if row.Labels.Valid {
-		_ = json.Unmarshal([]byte(row.Labels.String), &lblMap)
-	}
-
-	if !labels.Read(lblMap, labels.Defaults{}).Managed {
-		flags = append(flags, "unmanaged-resource")
-	}
-
-	if serviceAgentOffline(row, lookups) {
-		flags = append(flags, "agent-offline")
-	}
-
-	return flags
-}
-
 // serviceAgentOffline reports whether any node currently running a task for this service has
 // an offline agent. row.AgentID is the collector/reporting agent for the inventory snapshot —
 // often a manager node — not the node(s) actually executing the service's tasks, so it cannot
@@ -876,54 +773,4 @@ func taskFailures(serviceID string, lookups forensicLookups) []failureJSON {
 	}
 
 	return failures
-}
-
-func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
-	rec := refreshRunJSON{
-		ID:         run.ID,
-		TargetType: run.TargetType,
-		TargetID:   run.TargetID,
-		ImageRef:   run.ImageRef,
-		Outcome:    run.Outcome,
-		Decision:   maintenance.DecisionOfOutcome(run.Outcome),
-		Actor:      run.Actor,
-		StartedAt:  formatUnixSec(run.StartedAt),
-	}
-
-	if run.TargetName.Valid {
-		rec.TargetName = &run.TargetName.String
-	}
-
-	// Only for a target that actually has a service ID: answering with a Compose workload's ID
-	// here would hand a client something it would then look up as a Swarm service.
-	if run.TargetType == string(audit.TargetService) {
-		rec.ServiceID = &run.TargetID
-	}
-
-	if run.OldDigest.Valid {
-		rec.OldDigest = &run.OldDigest.String
-	}
-
-	if run.NewDigest.Valid {
-		rec.NewDigest = &run.NewDigest.String
-	}
-
-	if run.FailureClass.Valid {
-		rec.FailureClass = &run.FailureClass.String
-	}
-
-	if run.FailureDetail.Valid {
-		rec.FailureDetail = &run.FailureDetail.String
-	}
-
-	if run.FinishedAt.Valid {
-		ts := formatUnixSec(run.FinishedAt.Int64)
-		rec.FinishedAt = &ts
-	}
-
-	return rec
-}
-
-func formatUnixSec(unixSec int64) string {
-	return time.Unix(unixSec, 0).UTC().Format(time.RFC3339)
 }

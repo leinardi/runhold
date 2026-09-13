@@ -26,7 +26,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -36,12 +35,9 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/protectoverride"
 )
-
-const contentTypeJSON = "application/json"
 
 // scheduler is the subset of *scheduler.Scheduler the handler needs — kept narrow so tests can
 // fake it without constructing a real cron.Cron.
@@ -220,7 +216,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		})
 	}
 
-	writeJSON(resp, jobListJSON{Items: items, Total: len(items)})
+	apierr.WriteJSON(resp, "encode response", jobListJSON{Items: items, Total: len(items)})
 }
 
 // Run handles POST /api/jobs/{jobName}/run.
@@ -266,7 +262,7 @@ func (hdl *Handler) Run(resp http.ResponseWriter, req *http.Request) {
 
 		converted := runReportToJSON(&report)
 
-		writeJSON(resp, converted)
+		apierr.WriteJSON(resp, "encode response", converted)
 
 		return
 	}
@@ -283,7 +279,7 @@ func (hdl *Handler) Run(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	writeJSONStatus(resp, http.StatusAccepted, jobRunAcceptedJSON{
+	apierr.WriteJSONStatus(resp, http.StatusAccepted, "encode response", jobRunAcceptedJSON{
 		RunID:  report.RunID,
 		Status: report.Status,
 	})
@@ -331,7 +327,7 @@ func (hdl *Handler) ListRuns(resp http.ResponseWriter, req *http.Request) {
 		items = append(items, converted)
 	}
 
-	writeJSON(resp, maintenanceRunListJSON{Items: items, Total: total})
+	apierr.WriteJSON(resp, "encode response", maintenanceRunListJSON{Items: items, Total: total})
 }
 
 // GetRun handles GET /api/maintenance/runs/{runId}.
@@ -358,7 +354,7 @@ func (hdl *Handler) GetRun(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	writeJSON(resp, converted)
+	apierr.WriteJSON(resp, "encode response", converted)
 }
 
 func writeRunError(resp http.ResponseWriter, err error) {
@@ -476,23 +472,4 @@ func backfillTargetIdentity(
 	}
 
 	return targets
-}
-
-func writeJSON(resp http.ResponseWriter, val any) {
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(val)
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode response", encErr)
-	}
-}
-
-func writeJSONStatus(resp http.ResponseWriter, status int, val any) {
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.WriteHeader(status)
-
-	encErr := json.NewEncoder(resp).Encode(val)
-	if encErr != nil {
-		logger.L().Error("encode response", slog.String("err", encErr.Error()))
-	}
 }

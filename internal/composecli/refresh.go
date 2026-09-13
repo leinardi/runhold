@@ -27,6 +27,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/leinardi/runhold/internal/composelabels"
 )
 
 // AgentBudget is the outermost deadline the agent itself enforces on one refresh.
@@ -240,7 +242,9 @@ func freeze(ctx context.Context, req *Request, result *Result) (*beforeState, er
 	digests := make(map[int]string, len(instances))
 
 	for _, cont := range instances {
-		number, convErr := strconv.Atoi(strings.TrimSpace(cont.Labels[labelContainerNumber]))
+		number, convErr := strconv.Atoi(
+			strings.TrimSpace(cont.Labels[composelabels.ContainerNumber]),
+		)
 		if convErr != nil {
 			// checkInstances already refuses an unusable container number, so this is unreachable;
 			// skipping rather than defaulting keeps it that way, because number 0 for two instances
@@ -313,8 +317,8 @@ func fingerprint(ctx context.Context, req *Request) (string, error) {
 	for idx := range facts.Containers {
 		cont := &facts.Containers[idx]
 
-		if cont.Labels[labelProject] != req.Target.Project ||
-			cont.Labels[labelService] != req.Target.Service {
+		if cont.Labels[composelabels.Project] != req.Target.Project ||
+			cont.Labels[composelabels.Service] != req.Target.Service {
 			continue
 		}
 

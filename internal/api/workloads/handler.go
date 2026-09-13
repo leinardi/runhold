@@ -20,7 +20,6 @@
 package workloads
 
 import (
-	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -36,10 +35,9 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/rollout"
+	"github.com/leinardi/runhold/internal/sessionsource"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
-
-const contentTypeJSON = "application/json"
 
 // workloadJSON is the API shape. Slices are always emitted, never null: an empty list is a real
 // answer ("no nodes yet"), while null reads as "no information".
@@ -126,7 +124,7 @@ type Handler struct {
 	// presence reports each agent's live hub session, which is what makes a stored capability
 	// report current. Nil means nothing can be shown as refreshable, which is the honest answer for
 	// a controller that cannot tell which agents are connected.
-	presence SessionSource
+	presence sessionsource.CurrentSessionSource
 }
 
 // New returns a read-only Handler.
@@ -139,7 +137,7 @@ func New(queries *db.Queries, defaults ImageDefaults, projector *consumers.Proje
 func (hdl *Handler) WithRefresh(
 	disp *dispatcher.Dispatcher,
 	refresher *maintenance.Refresher,
-	presence SessionSource,
+	presence sessionsource.CurrentSessionSource,
 ) *Handler {
 	hdl.dispatcher = disp
 	hdl.refresher = refresher
@@ -184,18 +182,13 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		items = append(items, toJSON(&page[idx]))
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(listResponse{
+	apierr.WriteJSON(resp, "encode workloads", listResponse{
 		Items:    items,
 		Total:    len(matched),
 		Projects: projectNames(all),
 		Groups:   groupNames(all),
 		Counts:   counts,
 	})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode workloads", encErr)
-	}
 }
 
 // Get handles GET /api/workloads/{id}.
@@ -224,12 +217,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 			continue
 		}
 
-		resp.Header().Set("Content-Type", contentTypeJSON)
-
-		encErr := json.NewEncoder(resp).Encode(toJSON(&all[idx]))
-		if encErr != nil {
-			apierr.WriteInternal(resp, "encode workload", encErr)
-		}
+		apierr.WriteJSON(resp, "encode workload", toJSON(&all[idx]))
 
 		return
 	}

@@ -374,7 +374,7 @@ func (eng *Engine) releaseWork(
 		}
 
 		policy := labels.Read(
-			parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""}),
+			labels.DecodeJSONStrict(target.Labels),
 			eng.Defaults(),
 		)
 		if policy.ReleaseCheck == labels.ReleaseCheckOff || policy.Update == labels.UpdateDisabled {

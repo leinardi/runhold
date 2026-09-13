@@ -43,8 +43,6 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-const contentTypeJSON = "application/json"
-
 // configJSON is the JSON response for a config. Values are never included — metadata only.
 type configJSON struct {
 	consumerview.Fields
@@ -58,16 +56,11 @@ type configJSON struct {
 	CollectedAt string           `json:"collectedAt"`
 }
 
-type configListResponse struct {
-	Items []configJSON `json:"items"`
-	Total int          `json:"total"`
-}
-
 // Handler provides HTTP handlers for /api/configs.
 type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
-	dispatcher resourceremove.Dispatcher
+	dispatcher dispatcher.Runner
 	router     *dispatchroute.Router
 	auditor    audit.Auditor
 }
@@ -80,7 +73,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
-	disp resourceremove.Dispatcher,
+	disp dispatcher.Runner,
 	router *dispatchroute.Router,
 	auditor audit.Auditor,
 ) *Handler {
@@ -109,7 +102,6 @@ func consumerFields(projection *consumers.Projection, id string) consumerview.Fi
 // Query params: agent_id, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	agentID := apierr.AgentIDParam(req)
-	limit, offset := apierr.ParsePagination(req)
 
 	var (
 		rows []db.Config
@@ -128,9 +120,6 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
-
 	projection, err := hdl.projector.Project(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "project config consumers", err)
@@ -138,19 +127,9 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	items := make([]configJSON, 0, len(page))
-
-	for idx := range page {
-		fields := consumerFields(projection, page[idx].ConfigID)
-		items = append(items, configToJSON(&page[idx], fields))
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(configListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode configs list", encErr)
-	}
+	apierr.RespondPage(resp, req, "encode configs list", rows, func(row *db.Config) configJSON {
+		return configToJSON(row, consumerFields(projection, row.ConfigID))
+	})
 }
 
 // Get handles GET /api/configs/{id}.
@@ -177,14 +156,11 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(
+	apierr.WriteJSON(
+		resp,
+		"encode config",
 		configToJSON(row, consumerFields(projection, row.ConfigID)),
 	)
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode config", encErr)
-	}
 }
 
 // Remove handles DELETE /api/configs/{id}.

@@ -34,7 +34,6 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/releaseview"
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
@@ -42,13 +41,9 @@ import (
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
-	"github.com/leinardi/runhold/internal/maintenance"
 )
 
-const (
-	contentTypeJSON      = "application/json"
-	refreshHistorySuffix = "/refresh-history"
-)
+const refreshHistorySuffix = "/refresh-history"
 
 // Checker is the subset of imagecheck.Engine used by this handler.
 type Checker interface {
@@ -122,8 +117,6 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
 	if body.Ref != "" {
 		results, err := hdl.engine.CheckByRef(req.Context(), body.Ref)
 		if err != nil {
@@ -134,10 +127,7 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 
 		items := hdl.resultsWithReleases(req.Context(), results)
 
-		encErr := json.NewEncoder(resp).Encode(items)
-		if encErr != nil {
-			apierr.WriteInternal(resp, "encode results", encErr)
-		}
+		apierr.WriteJSON(resp, "encode results", items)
 
 		return
 	}
@@ -166,10 +156,7 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 	// runs only after CheckAll succeeds.
 	imagecheck.PublishStaleImageChecks(diagCtx, hdl.queries, hdl.bus, hdl.staleAfter)
 
-	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary, &releases))
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode summary", encErr)
-	}
+	apierr.WriteJSON(resp, "encode summary", summaryToJSON(summary, &releases))
 }
 
 // CheckService handles POST /api/services/{id}/check — checks one service.
@@ -198,12 +185,7 @@ func (hdl *Handler) CheckService(resp http.ResponseWriter, req *http.Request) {
 
 	items := hdl.resultsWithReleases(req.Context(), []imagecheck.Result{result})
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(items[0])
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode result", encErr)
-	}
+	apierr.WriteJSON(resp, "encode result", items[0])
 }
 
 // resultsWithReleases answers the release question for what the digest check just looked at, and
@@ -259,7 +241,7 @@ func (hdl *Handler) resultsWithReleases(
 	targetLabels := hdl.targetLabels(ctx)
 
 	for idx := range results {
-		pol := labels.Read(decodeLabelMap(targetLabels[results[idx].ServiceID]), defaults)
+		pol := labels.Read(labels.DecodeJSON(targetLabels[results[idx].ServiceID]), defaults)
 
 		release, ok := byRef[results[idx].ResolvedRef]
 		if !ok {
@@ -323,20 +305,6 @@ func (hdl *Handler) targetLabels(ctx context.Context) map[string]string {
 	}
 
 	return targetLabels
-}
-
-// decodeLabelMap reads a stored label blob. Malformed content yields no labels, for the reason
-// imagestate.decodeLabels does the same: a label set nothing can parse is not a policy statement.
-func decodeLabelMap(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var lblMap map[string]string
-
-	_ = json.Unmarshal([]byte(raw), &lblMap)
-
-	return lblMap
 }
 
 type resultJSON struct {
@@ -468,11 +436,6 @@ type imageJSON struct {
 	UsedByContainers []string                 `json:"usedByContainers"`
 }
 
-type imageListResponse struct {
-	Items []imageJSON `json:"items"`
-	Total int         `json:"total"`
-}
-
 // List returns one aggregate row per distinct image reference tracked across services and containers.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	limit, offset := apierr.ParsePagination(req)
@@ -487,12 +450,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	total := len(items)
 	page := apierr.Paginate(items, offset, limit)
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(imageListResponse{Items: page, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode images", encErr)
-	}
+	apierr.WriteList(resp, "encode images", page, total)
 }
 
 // GetOrHistory handles GET /api/images/* and dispatches to the image aggregate
@@ -526,12 +484,7 @@ func (hdl *Handler) serveGet(resp http.ResponseWriter, req *http.Request, ref st
 
 	for idx := range items {
 		if items[idx].ImageRef == ref {
-			resp.Header().Set("Content-Type", contentTypeJSON)
-
-			encErr := json.NewEncoder(resp).Encode(items[idx])
-			if encErr != nil {
-				apierr.WriteInternal(resp, "encode image", encErr)
-			}
+			apierr.WriteJSON(resp, "encode image", items[idx])
 
 			return
 		}
@@ -667,17 +620,12 @@ func (hdl *Handler) RefreshHistoryFailed(resp http.ResponseWriter, req *http.Req
 		return
 	}
 
-	items := make([]refreshRunJSON, 0, len(runs))
-	for idx := range runs {
-		items = append(items, refreshRunToJSON(&runs[idx]))
-	}
+	items := releaseview.RefreshRuns(runs)
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(struct {
-		Items []refreshRunJSON `json:"items"`
-		Total int              `json:"total"`
-	}{Items: items, Total: len(items)})
+	encErr := apierr.EncodeJSON(resp, http.StatusOK, apierr.ListJSON[releaseview.RefreshRunJSON]{
+		Items: items,
+		Total: len(items),
+	})
 	if encErr != nil {
 		logger.L().
 			Warn("encode failed refresh history response", slog.String("err", encErr.Error()))
@@ -696,91 +644,15 @@ func (hdl *Handler) serveRefreshHistory(
 		return
 	}
 
-	items := make([]refreshRunJSON, 0, len(runs))
-	for idx := range runs {
-		items = append(items, refreshRunToJSON(&runs[idx]))
-	}
+	items := releaseview.RefreshRuns(runs)
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(struct {
-		Items []refreshRunJSON `json:"items"`
-		Total int              `json:"total"`
-	}{Items: items, Total: len(items)})
+	encErr := apierr.EncodeJSON(resp, http.StatusOK, apierr.ListJSON[releaseview.RefreshRunJSON]{
+		Items: items,
+		Total: len(items),
+	})
 	if encErr != nil {
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
-}
-
-// refreshRunJSON is the JSON shape for a single digest-refresh history entry.
-type refreshRunJSON struct {
-	ID string `json:"id"`
-	// TargetType, TargetID and TargetName are the run's target identity, the same triple the audit
-	// log uses. ServiceID is kept beside them for the targets that have one -- every existing
-	// client reads it -- and is absent for a Compose workload, which has no service ID rather than
-	// one worth guessing at.
-	TargetType string  `json:"targetType"`
-	TargetID   string  `json:"targetId"`
-	TargetName *string `json:"targetName,omitempty"`
-	ServiceID  *string `json:"serviceId,omitempty"`
-	ImageRef   string  `json:"imageRef"`
-	OldDigest  *string `json:"oldDigest,omitempty"`
-	NewDigest  *string `json:"newDigest,omitempty"`
-	Outcome    string  `json:"outcome"`
-	// Decision is the policy-decision class the outcome maps to. Required by the contract, and
-	// derived through the one mapping both history endpoints share rather than restated here.
-	Decision      string  `json:"decision"`
-	FailureClass  *string `json:"failureClass,omitempty"`
-	FailureDetail *string `json:"failureDetail,omitempty"`
-	Actor         string  `json:"actor"`
-	StartedAt     string  `json:"startedAt"`
-	FinishedAt    *string `json:"finishedAt,omitempty"`
-}
-
-func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
-	rec := refreshRunJSON{
-		ID:         run.ID,
-		TargetType: run.TargetType,
-		TargetID:   run.TargetID,
-		ImageRef:   run.ImageRef,
-		Outcome:    run.Outcome,
-		Decision:   maintenance.DecisionOfOutcome(run.Outcome),
-		Actor:      run.Actor,
-		StartedAt:  time.Unix(run.StartedAt, 0).UTC().Format(time.RFC3339),
-	}
-
-	if run.TargetName.Valid {
-		rec.TargetName = &run.TargetName.String
-	}
-
-	// Only for a target that actually has a service ID: answering with a Compose workload's ID
-	// here would hand a client something it would then look up as a Swarm service.
-	if run.TargetType == string(audit.TargetService) {
-		rec.ServiceID = &run.TargetID
-	}
-
-	if run.OldDigest.Valid {
-		rec.OldDigest = &run.OldDigest.String
-	}
-
-	if run.NewDigest.Valid {
-		rec.NewDigest = &run.NewDigest.String
-	}
-
-	if run.FailureClass.Valid {
-		rec.FailureClass = &run.FailureClass.String
-	}
-
-	if run.FailureDetail.Valid {
-		rec.FailureDetail = &run.FailureDetail.String
-	}
-
-	if run.FinishedAt.Valid {
-		ts := time.Unix(run.FinishedAt.Int64, 0).UTC().Format(time.RFC3339)
-		rec.FinishedAt = &ts
-	}
-
-	return rec
 }
 
 func buildImageAggregates(
@@ -970,7 +842,7 @@ func overlayServiceRelease(
 		return state, reason
 	}
 
-	pol := labels.Read(decodeLabelMap(svc.Labels.String), defaults)
+	pol := labels.Read(labels.DecodeJSON(svc.Labels.String), defaults)
 
 	overlaid, overlayReason, applies := imagestate.MajorAvailableOverlay(state, release, &pol)
 	if !applies {
@@ -1040,7 +912,7 @@ func applyReleaseToAggregates(
 
 		policies[svc.ImageRef] = append(
 			policies[svc.ImageRef],
-			labels.Read(decodeLabelMap(svc.Labels.String), defaults),
+			labels.Read(labels.DecodeJSON(svc.Labels.String), defaults),
 		)
 		rememberResolved(resolved, svc.ImageRef, resolvedImageRef(svc, defaults), releasesByRef)
 	}
@@ -1053,7 +925,7 @@ func applyReleaseToAggregates(
 
 		policies[cnt.ImageRef] = append(
 			policies[cnt.ImageRef],
-			labels.Read(decodeLabelMap(cnt.Labels.String), defaults),
+			labels.Read(labels.DecodeJSON(cnt.Labels.String), defaults),
 		)
 		// A container carries no declared-image override, so its own reference is the resolved key.
 		rememberResolved(resolved, cnt.ImageRef, cnt.ImageRef, releasesByRef)
@@ -1147,12 +1019,7 @@ func getOrCreateAggregate(agg map[string]*imageJSON, imageRef string) *imageJSON
 func resolvedImageRef(svc *db.Service, defaults labels.Defaults) string {
 	parsed, _ := image.Parse(svc.ImageRef)
 
-	var lblMap map[string]string
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
-
-	pol := labels.Read(lblMap, defaults)
+	pol := labels.Read(labels.DecodeNullJSON(svc.Labels), defaults)
 	_, resolvedRefStr := imagecheck.DetermineResolveRef(svc, &pol, parsed)
 
 	return resolvedRefStr
@@ -1275,16 +1142,7 @@ func deriveImageStateForService(
 
 	parsed, parseErr := image.Parse(img.ImageRef)
 
-	var lblMap map[string]string
-
-	if svc.Labels.Valid {
-		jsonErr := json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-		if jsonErr != nil {
-			lblMap = nil
-		}
-	}
-
-	pol := labels.Read(lblMap, defaults)
+	pol := labels.Read(labels.DecodeNullJSONStrict(svc.Labels), defaults)
 	polSrc := string(pol.UpdateSource)
 
 	// Pin classification must use the effective resolved reference (runhold.declared-image label

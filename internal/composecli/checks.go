@@ -30,6 +30,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/composescan"
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -97,7 +98,8 @@ func collectInstances(
 			continue
 		}
 
-		if cont.Labels[labelProject] != project || cont.Labels[labelService] != service {
+		if cont.Labels[composelabels.Project] != project ||
+			cont.Labels[composelabels.Service] != service {
 			continue
 		}
 
@@ -141,7 +143,7 @@ func checkInstances(instances []*dockerclient.ContainerInfo) (*observed, error) 
 
 // checkInstance is the per-instance half: what disqualifies one container on its own.
 func checkInstance(cont *dockerclient.ContainerInfo, numbers map[int]bool) error {
-	if strings.EqualFold(cont.Labels[labelOneOff], "true") {
+	if strings.EqualFold(cont.Labels[composelabels.OneOff], "true") {
 		return refuse(ReasonOneOff,
 			"container %s is a one-off `compose run` invocation, not a service instance",
 			short(cont.ContainerID))
@@ -163,7 +165,7 @@ func checkInstance(cont *dockerclient.ContainerInfo, numbers map[int]bool) error
 	// The container number is what tells two instances of one service apart, and `up --scale`
 	// reasons in terms of it. An instance without a usable one, or two sharing one, leaves no way
 	// to say which containers the operation is about.
-	raw := cont.Labels[labelContainerNumber]
+	raw := cont.Labels[composelabels.ContainerNumber]
 
 	number, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || number <= 0 {
@@ -192,7 +194,7 @@ func (o *observed) fold(cont *dockerclient.ContainerInfo) error {
 		return err
 	}
 
-	err = o.configHash.fold(cont.Labels[labelConfigHash],
+	err = o.configHash.fold(cont.Labels[composelabels.ConfigHash],
 		ReasonConfigHashDrift, ReasonConfigHashDrift, "Compose config hash", containerID)
 	if err != nil {
 		return err
@@ -525,13 +527,13 @@ func checkDeclaredResources(
 		})
 	}
 
-	err = requirePresent(networks, target.Project, labelNetwork,
+	err = requirePresent(networks, target.Project, composelabels.Network,
 		networkKeys, scan.ExternalNetworks, "network")
 	if err != nil {
 		return nil, err
 	}
 
-	err = requirePresent(volumes, target.Project, labelVolume,
+	err = requirePresent(volumes, target.Project, composelabels.Volume,
 		volumeKeys, scan.ExternalVolumes, "volume")
 	if err != nil {
 		return nil, err
@@ -595,7 +597,7 @@ func requirePresent(
 	for _, obj := range objects {
 		named[obj.name] = true
 
-		if obj.labels[labelProject] != project {
+		if obj.labels[composelabels.Project] != project {
 			continue
 		}
 

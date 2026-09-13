@@ -61,18 +61,6 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// Compose stamps these on what it creates. They are how an instance is tied to its service and a
-// declared model key to a real object; nothing here matches by name.
-const (
-	labelProject         = "com.docker.compose.project"
-	labelService         = "com.docker.compose.service"
-	labelOneOff          = "com.docker.compose.oneoff"
-	labelConfigHash      = "com.docker.compose.config-hash"
-	labelContainerNumber = "com.docker.compose.container-number"
-	labelNetwork         = "com.docker.compose.network"
-	labelVolume          = "com.docker.compose.volume"
-)
-
 // statusRunning is the only container state a refresh target may be in. Every other state is either
 // transitional (created, restarting, removing) or not a running instance at all (paused, exited,
 // dead) — and `up` would *start* the ones that are merely stopped, turning a digest refresh into a

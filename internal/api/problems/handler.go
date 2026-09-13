@@ -26,7 +26,6 @@ package problems
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -36,8 +35,6 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/problems"
 )
-
-const contentTypeJSON = "application/json"
 
 // refreshHistoryLimit is how far back the projection reads refresh runs.
 //
@@ -95,11 +92,6 @@ type problemJSON struct {
 	Since      string `json:"since,omitempty"`
 }
 
-type problemListJSON struct {
-	Items []problemJSON `json:"items"`
-	Total int           `json:"total"`
-}
-
 // List handles GET /api/problems.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	snap, err := hdl.readSnapshot(req.Context())
@@ -122,12 +114,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		items = append(items, toJSON(&found[idx]))
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(problemListJSON{Items: items, Total: len(items)})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode problems", encErr)
-	}
+	apierr.WriteList(resp, "encode problems", items, len(items))
 }
 
 func toJSON(prob *problems.Problem) problemJSON {

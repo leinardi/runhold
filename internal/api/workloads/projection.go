@@ -31,10 +31,12 @@ import (
 	"strings"
 
 	"github.com/leinardi/runhold/internal/composecap"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/sessionsource"
 )
 
 // snapshot is every table this projection reads, taken together.
@@ -128,16 +130,6 @@ func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
 	return snap, nil
 }
 
-// SessionSource reports an agent's live hub session.
-//
-// A stored capability report is current only when it belongs to the connection that is up now, so
-// this is what turns a present report into an authoritative one. Satisfied by *hub.Hub; nil is
-// valid and means nothing is eligible, since a report that cannot be tied to a live connection is
-// not evidence about now.
-type SessionSource interface {
-	CurrentSessionID(agentID string) (string, bool)
-}
-
 // lookups are the indexes the derivation needs, built once per request.
 type lookups struct {
 	agentStatus map[string]string
@@ -189,7 +181,11 @@ func (lkp *lookups) release(resolvedRef string) *db.ImageReleaseCheck {
 	return &row
 }
 
-func buildLookups(snap *snapshot, defaults labels.Defaults, presence SessionSource) *lookups {
+func buildLookups(
+	snap *snapshot,
+	defaults labels.Defaults,
+	presence sessionsource.CurrentSessionSource,
+) *lookups {
 	lkp := &lookups{
 		agentStatus:          make(map[string]string, len(snap.agents)),
 		agentProtocol:        make(map[string]int, len(snap.agents)),
@@ -273,16 +269,11 @@ func (lkp *lookups) composeQuery(agentID, project string) composecap.Query {
 	}
 }
 
-// composeOneOffLabel marks a container started by `docker compose run`. Such a container is a
-// one-shot invocation, not a service instance: it has no desired state to reconcile against and
-// listing it as a workload would show an operator a permanently "stopped" thing they never deployed.
-const composeOneOffLabel = "com.docker.compose.oneoff"
-
 // isComposeOneOff reports whether a container is a Compose one-off.
 //
 // Docker writes "True", capitalised. The comparison is case-insensitive anyway: this is a label
 // Runhold reads rather than writes, and misreading it would silently promote a one-shot command
 // into a workload of its own.
 func isComposeOneOff(lbls map[string]string) bool {
-	return strings.EqualFold(lbls[composeOneOffLabel], "true")
+	return strings.EqualFold(lbls[composelabels.OneOff], "true")
 }

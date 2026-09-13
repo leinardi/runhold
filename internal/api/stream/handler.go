@@ -30,6 +30,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -193,12 +194,8 @@ func startLogsResponse(streamID string) LogStreamRequest {
 
 // WriteLogStreamResponse writes a 200 JSON response with the stream ID.
 func WriteLogStreamResponse(resp http.ResponseWriter, streamID string) {
-	resp.Header().Set("Content-Type", "application/json")
-
-	enc := json.NewEncoder(resp)
-
-	//nolint:errchkjson // best-effort response write; client sees empty body on encode error
-	_ = enc.Encode(startLogsResponse(streamID))
+	// Best-effort response write; the client sees an empty body on an encode error.
+	_ = apierr.EncodeJSON(resp, http.StatusOK, startLogsResponse(streamID))
 }
 
 // writeContextCancel runs cancel when ctx is done, to be used as a goroutine.

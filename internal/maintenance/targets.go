@@ -24,6 +24,7 @@ import (
 	"fmt"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/labels"
 )
 
 // AgentStateNone reports a node with no agent enrolled at all — distinct from "offline" (agent
@@ -201,7 +202,7 @@ func composeTargetNodes(
 	for idx := range candidates {
 		target := &candidates[idx]
 
-		if !matchesLabels(parseJSONLabels(target.labels),
+		if !matchesLabels(labels.DecodeJSON(target.labels),
 			job.Targets.ComposeContainers.IncludeLabels,
 			job.Targets.ComposeContainers.ExcludeLabels) {
 			continue

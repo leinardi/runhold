@@ -515,20 +515,9 @@ func (srv *Server) RunStartupSweepNow(ctx context.Context) {
 // sweep runs immediately: a controller restarted after a long downtime should not carry the
 // whole backlog until the first tick.
 func (srv *Server) StartEventRetention(ctx context.Context, cfg config.EventsConfig) {
-	go func() {
-		ticker := time.NewTicker(cfg.PruneInterval)
-		defer ticker.Stop()
-
-		for {
-			srv.pruneDockerEvents(ctx, cfg.Retention)
-
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
+	startSweep(ctx, cfg.PruneInterval, func(sweepCtx context.Context) {
+		srv.pruneDockerEvents(sweepCtx, cfg.Retention)
+	})
 }
 
 // StartTaskRetention starts the background sweep that prunes terminal (complete/failed/
@@ -536,20 +525,9 @@ func (srv *Server) StartEventRetention(ctx context.Context, cfg config.EventsCon
 // (data-model.md "tasks": default 7 days). The first sweep runs immediately for the same reason
 // StartEventRetention's does.
 func (srv *Server) StartTaskRetention(ctx context.Context, cfg config.TasksConfig) {
-	go func() {
-		ticker := time.NewTicker(cfg.PruneInterval)
-		defer ticker.Stop()
-
-		for {
-			srv.pruneTasks(ctx, cfg.Retention)
-
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
+	startSweep(ctx, cfg.PruneInterval, func(sweepCtx context.Context) {
+		srv.pruneTasks(sweepCtx, cfg.Retention)
+	})
 }
 
 // StartServiceUpdateHistoryRetention starts the background sweep that prunes persisted Swarm
@@ -559,20 +537,9 @@ func (srv *Server) StartServiceUpdateHistoryRetention(
 	ctx context.Context,
 	cfg config.ServiceUpdateHistoryConfig,
 ) {
-	go func() {
-		ticker := time.NewTicker(cfg.PruneInterval)
-		defer ticker.Stop()
-
-		for {
-			srv.pruneServiceUpdateTransitions(ctx, cfg.Retention)
-
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
+	startSweep(ctx, cfg.PruneInterval, func(sweepCtx context.Context) {
+		srv.pruneServiceUpdateTransitions(sweepCtx, cfg.Retention)
+	})
 }
 
 // StartIntentSweep starts the orphaned-action-intent sweep.
@@ -673,12 +640,21 @@ func (srv *Server) StartNotificationRetention(
 	ctx context.Context,
 	cfg *config.NotificationsConfig,
 ) {
+	startSweep(ctx, cfg.HistoryPruneInterval, func(sweepCtx context.Context) {
+		srv.pruneNotificationDispatches(sweepCtx, cfg.HistoryRetention)
+	})
+}
+
+// startSweep runs sweep in the background: once immediately, then every interval until ctx is done.
+// The first sweep does not wait for the first tick, so a controller restarted after a long downtime
+// does not carry the whole backlog until then.
+func startSweep(ctx context.Context, interval time.Duration, sweep func(ctx context.Context)) {
 	go func() {
-		ticker := time.NewTicker(cfg.HistoryPruneInterval)
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
 		for {
-			srv.pruneNotificationDispatches(ctx, cfg.HistoryRetention)
+			sweep(ctx)
 
 			select {
 			case <-ctx.Done():

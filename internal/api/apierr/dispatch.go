@@ -20,13 +20,10 @@
 package apierr
 
 import (
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/logger"
 )
 
 // Error codes for the action-lifecycle outcomes. Stable snake_case, like every other code in this
@@ -89,20 +86,18 @@ func WriteDispatchError(resp http.ResponseWriter, err error) {
 // did not wholly fail. The operation ID is included so an operator can find the intent the sweep
 // will settle, which is what will eventually produce the missing audit event.
 func WriteIncompleteRecord(resp http.ResponseWriter, operationID string) {
-	resp.Header().Set("Content-Type", "application/json")
-	resp.WriteHeader(http.StatusMultiStatus)
-
-	encErr := json.NewEncoder(resp).Encode(IncompleteRecordResponse{
-		OperationID:       operationID,
-		MutationPerformed: true,
-		Code:              CodeAuditRecordIncomplete,
-		Message: "the action was performed but its audit record could not be written; " +
-			"do not retry — the pending intent will be settled automatically",
-	})
-	if encErr != nil {
-		logger.L().Error("encode incomplete-record response",
-			slog.String("err", encErr.Error()))
-	}
+	WriteJSONStatus(
+		resp,
+		http.StatusMultiStatus,
+		"encode incomplete-record response",
+		IncompleteRecordResponse{
+			OperationID:       operationID,
+			MutationPerformed: true,
+			Code:              CodeAuditRecordIncomplete,
+			Message: "the action was performed but its audit record could not be written; " +
+				"do not retry — the pending intent will be settled automatically",
+		},
+	)
 }
 
 // operationIDFromErr reads the operation ID off the dispatcher's typed error.

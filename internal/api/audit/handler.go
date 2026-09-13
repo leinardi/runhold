@@ -21,7 +21,6 @@
 package audit
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -30,8 +29,6 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 )
-
-const contentTypeJSON = "application/json"
 
 type auditEventJSON struct {
 	OperationID  string  `json:"operationId"`
@@ -146,9 +143,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		events = append(events, auditEventToJSON(&rows[idx]))
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(auditListResponse{
+	apierr.WriteJSON(resp, "encode audit list", auditListResponse{
 		Events: events,
 		Meta: paginationMeta{
 			Total:  total,
@@ -156,9 +151,6 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			Offset: offset,
 		},
 	})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode audit list", encErr)
-	}
 }
 
 // Get handles GET /api/audit/{operationId}.
@@ -180,12 +172,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 
 	evt := auditEventToJSON(&row)
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(evt)
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode audit event", encErr)
-	}
+	apierr.WriteJSON(resp, "encode audit event", evt)
 }
 
 func auditEventToJSON(row *db.AuditEvent) auditEventJSON {

@@ -21,7 +21,6 @@ package terminal
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -37,8 +36,6 @@ import (
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
-
-const contentTypeJSON = "application/json"
 
 // listSessionsTimeout bounds how long the list waits on session actors. Long enough that a busy
 // actor still answers, short enough that a wedged one costs a partial list rather than a hung
@@ -115,15 +112,10 @@ func (hdl *Handler) ListSessions(resp http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(terminalSessionListJSON{
+	apierr.WriteJSON(resp, "encode terminal sessions", terminalSessionListJSON{
 		Items: items,
 		Total: len(items),
 	})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode terminal sessions", encErr)
-	}
 }
 
 // EndSession handles DELETE /api/terminal/sessions/{sessionId}.

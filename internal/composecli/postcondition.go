@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/image"
 )
@@ -174,7 +175,7 @@ func identities(
 	for _, obj := range objects {
 		byName[obj.name] = obj.identity
 
-		if obj.labels[labelProject] == project {
+		if obj.labels[composelabels.Project] == project {
 			snapshot[keyCompose+obj.name] = obj.identity
 		}
 	}
@@ -505,12 +506,12 @@ func observeInstances(
 			continue
 		}
 
-		if cont.Labels[labelProject] != target.Project ||
-			cont.Labels[labelService] != target.Service {
+		if cont.Labels[composelabels.Project] != target.Project ||
+			cont.Labels[composelabels.Service] != target.Service {
 			continue
 		}
 
-		if strings.EqualFold(cont.Labels[labelOneOff], "true") {
+		if strings.EqualFold(cont.Labels[composelabels.OneOff], "true") {
 			continue
 		}
 
@@ -533,7 +534,7 @@ func observeInstance(
 	node *Node,
 	cont *dockerclient.ContainerInfo,
 ) InstanceOutcome {
-	number, err := strconv.Atoi(strings.TrimSpace(cont.Labels[labelContainerNumber]))
+	number, err := strconv.Atoi(strings.TrimSpace(cont.Labels[composelabels.ContainerNumber]))
 	if err != nil {
 		number = 0
 	}
@@ -600,7 +601,7 @@ func fill(
 	labels map[string]string,
 	name, identity string,
 ) {
-	if labels[labelProject] == project {
+	if labels[composelabels.Project] == project {
 		into[keyCompose+name] = identity
 	}
 

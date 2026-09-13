@@ -39,9 +39,11 @@ import (
 
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composecli"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -246,25 +248,11 @@ func IsBacking(cont *db.Container) bool {
 	return cont.SwarmServiceID.String == "" && cont.SwarmTaskID.String == "" && !IsOneOff(cont)
 }
 
-// composeOneOffLabel is what Compose stamps on a `compose run` container.
-const composeOneOffLabel = "com.docker.compose.oneoff"
-
 // IsOneOff reports whether a container is a one-off rather than a service instance.
 //
 // Docker writes "True", capitalised; the comparison is case-insensitive because this is a label
 // Runhold reads rather than writes, and misreading it would count a one-shot command as an instance
 // of the workload it borrowed its labels from.
 func IsOneOff(cont *db.Container) bool {
-	if !cont.Labels.Valid || cont.Labels.String == "" {
-		return false
-	}
-
-	var lbls map[string]string
-
-	err := json.Unmarshal([]byte(cont.Labels.String), &lbls)
-	if err != nil {
-		return false
-	}
-
-	return strings.EqualFold(lbls[composeOneOffLabel], "true")
+	return strings.EqualFold(labels.DecodeNullJSONStrict(cont.Labels)[composelabels.OneOff], "true")
 }

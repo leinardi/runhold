@@ -29,21 +29,17 @@ package controllerstatus
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
-
-const contentTypeJSON = "application/json"
 
 // probeTimeout bounds each dependency lookup separately.
 //
@@ -187,12 +183,7 @@ func (hdl *Handler) Status(resp http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(out)
-	if encErr != nil {
-		logger.L().Error("encode controller status", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode controller status", out)
 }
 
 // pingDB measures the round trip rather than only reporting a boolean: a database that answers in

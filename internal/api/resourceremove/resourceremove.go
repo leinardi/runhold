@@ -29,7 +29,6 @@ package resourceremove
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -61,14 +60,9 @@ const (
 	CodeNoManager = "no_manager"
 )
 
-// Dispatcher is the subset of *dispatcher.Dispatcher this package needs.
-type Dispatcher interface {
-	Run(ctx context.Context, opts *dispatcher.Options) (wire.ActionResultPayload, error)
-}
-
 // Request is one resource's removal, after the handler has resolved which object it means.
 type Request struct {
-	Dispatcher Dispatcher
+	Dispatcher dispatcher.Runner
 	// AgentID is the agent that must execute the removal, already resolved by dispatchroute.
 	AgentID string
 	Action  wire.ActionType
@@ -235,20 +229,11 @@ type acceptedResponse struct {
 }
 
 func writeAccepted(resp http.ResponseWriter, operationID string) {
-	resp.Header().Set("Content-Type", "application/json")
-	resp.Header().Set("Location", "/api/audit/"+operationID)
-	resp.WriteHeader(http.StatusAccepted)
-
-	data, err := json.Marshal(acceptedResponse{
+	apierr.WriteAccepted(resp, operationID, acceptedResponse{
 		OperationID: operationID,
 		Status:      "accepted",
 		Message:     "removal accepted",
 	})
-	if err != nil {
-		return
-	}
-
-	_, _ = resp.Write(data)
 }
 
 // writeActionFailure reports an agent-side failure with the agent's own error code, so a resource

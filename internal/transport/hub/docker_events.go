@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -68,8 +69,8 @@ var allowedDockerEventAttributes = map[string]bool{
 	"updatestate.new":             true,
 	"updatestate.old":             true,
 	"com.docker.stack.namespace":  true,
-	"com.docker.compose.project":  true,
-	"com.docker.compose.service":  true,
+	composelabels.Project:         true,
+	composelabels.Service:         true,
 	"com.docker.swarm.service.id": true,
 	"com.docker.swarm.task.id":    true,
 }

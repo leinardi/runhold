@@ -35,6 +35,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/composecap"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -121,7 +122,7 @@ func TestWorkloads_GroupsComposeServicesAndExcludesInstances(t *testing.T) {
 	seedContainer(t, queries, &containerSeed{
 		id: "ctr-oneoff", name: "media-migrate-run", project: "media", service: "migrate",
 		image: "migrate:1", status: "exited",
-		labels: `{"com.docker.compose.oneoff":"True"}`,
+		labels: `{"` + composelabels.OneOff + `":"True"}`,
 	})
 
 	list := listWorkloads(t, queries, "")
@@ -1466,7 +1467,7 @@ func TestComposeRefreshCommandIsTheOneThatWillRun(t *testing.T) {
 	seedContainer(t, queries, &containerSeed{
 		id: "cont-oneoff", name: "media-web-run", project: "media", service: "web",
 		image: "nginx:1", status: "running",
-		labels: `{"com.docker.compose.oneoff":"True"}`,
+		labels: `{"` + composelabels.OneOff + `":"True"}`,
 	})
 
 	hdl := workloads.New(queries, nil, nil).

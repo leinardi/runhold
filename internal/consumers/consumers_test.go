@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
@@ -1228,12 +1229,6 @@ func TestProject_VolumeWithNoFirstSeenAtIsNotReclaimable(t *testing.T) {
 // and declares nothing Swarm knows about, so before this its network and volume read as unused —
 // and removing either would break the project the moment it came back up.
 
-const (
-	composeProjectLabel = "com.docker.compose.project"
-	composeNetworkLabel = "com.docker.compose.network"
-	composeVolumeLabel  = "com.docker.compose.volume"
-)
-
 func TestProject_ComposeDeclarationKeepsAStoppedProjectsResourcesInUse(t *testing.T) {
 	t.Parallel()
 
@@ -1245,12 +1240,12 @@ func TestProject_ComposeDeclarationKeepsAStoppedProjectsResourcesInUse(t *testin
 
 	// The real objects Compose created, identified the only way that proves identity: its labels.
 	w.addLabeledNetwork("net-backend", "media_backend", agentA, "local", map[string]string{
-		composeProjectLabel: "media",
-		composeNetworkLabel: "backend",
+		composelabels.Project: "media",
+		composelabels.Network: "backend",
 	})
 	w.addLabeledVolume("media_data", agentA, map[string]string{
-		composeProjectLabel: "media",
-		composeVolumeLabel:  "data",
+		composelabels.Project: "media",
+		composelabels.Volume:  "data",
 	})
 
 	// No containers at all: the project is stopped, which is exactly the case that used to read
@@ -1375,8 +1370,8 @@ func TestProject_ComposeDeclarationsMatchASwarmScopedNetworkClusterWide(t *testi
 	// column names only the last agent to report it — here the worker, which has nothing to do with
 	// the project. Scoping the match by agent would silently fail exactly then.
 	w.addLabeledNetwork("net-overlay", "media_backend", agentB, "swarm", map[string]string{
-		composeProjectLabel: "media",
-		composeNetworkLabel: "backend",
+		composelabels.Project: "media",
+		composelabels.Network: "backend",
 	})
 
 	w.declareCompose(agentA, sessA, 1, true, db.ComposeProjectDeclaration{
@@ -1429,22 +1424,22 @@ func TestProject_AnUnresolvedDeclarationOnlyCloudsWhatItCouldBe(t *testing.T) {
 	// is exactly the shape an `external:` key adopting another project's network has. Matching is
 	// keyed on the declaring project's name, so a label naming some other project proves nothing.
 	w.addLabeledNetwork("net-adopted", "infra_proxy", agentA, "local", map[string]string{
-		composeProjectLabel: "infra",
-		composeNetworkLabel: "proxy",
+		composelabels.Project: "infra",
+		composelabels.Network: "proxy",
 	})
 
 	// Accounted for by being used: `blog` declares this key, so its own declaration matched it.
 	w.addLabeledNetwork("net-other-project", "blog_backend", agentA, "local", map[string]string{
-		composeProjectLabel: "blog",
-		composeNetworkLabel: "backend",
+		composelabels.Project: "blog",
+		composelabels.Network: "backend",
 	})
 
 	// A leftover of a declaring project: `blog` no longer declares `oldnet`, so nothing matches it,
 	// and its labels prove nothing about whether another project's `external:` key adopted it. This
 	// is the case that must not be excluded on the strength of carrying Compose labels.
 	w.addLabeledNetwork("net-leftover", "blog_oldnet", agentA, "local", map[string]string{
-		composeProjectLabel: "blog",
-		composeNetworkLabel: "oldnet",
+		composelabels.Project: "blog",
+		composelabels.Network: "oldnet",
 	})
 
 	// Cannot be unused whatever the declaration says: something is attached to it.
@@ -1503,8 +1498,8 @@ func TestProject_ComposeDeclarationsAreScopedToTheDeclaringAgent(t *testing.T) {
 	// from this one, and attributing it would report a resource as held by something that cannot
 	// use it.
 	w.addLabeledNetwork("net-b", "media_backend", agentB, "local", map[string]string{
-		composeProjectLabel: "media",
-		composeNetworkLabel: "backend",
+		composelabels.Project: "media",
+		composelabels.Network: "backend",
 	})
 
 	w.declareCompose(agentA, sessA, 1, true, db.ComposeProjectDeclaration{

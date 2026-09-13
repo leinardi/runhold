@@ -24,7 +24,6 @@ package imagecheck
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -35,6 +34,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
@@ -518,7 +518,7 @@ func (eng *Engine) CheckImageForce(ctx context.Context, target *CheckTarget) (Re
 		return result, fmt.Errorf("parse image ref %q: %w", target.ImageRef, parseErr)
 	}
 
-	lblMap := parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""})
+	lblMap := labels.DecodeJSONStrict(target.Labels)
 	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
@@ -715,7 +715,7 @@ func (eng *Engine) targetKey(target *CheckTarget) string {
 	}
 
 	policy := labels.Read(
-		parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""}),
+		labels.DecodeJSONStrict(target.Labels),
 		eng.Defaults(),
 	)
 
@@ -730,12 +730,8 @@ func policyKey(policy *labels.Policy) string {
 	return string(policy.Update) + "\x00" + policy.DeclaredImage
 }
 
-// composeOneOffLabel marks a container `docker compose run` created rather than one the project
-// declares.
-const composeOneOffLabel = "com.docker.compose.oneoff"
-
 func isComposeOneOff(cont *db.Container) bool {
-	value := parseLabels(cont.Labels)[composeOneOffLabel]
+	value := labels.DecodeNullJSONStrict(cont.Labels)[composelabels.OneOff]
 
 	return strings.EqualFold(value, "true")
 }
@@ -787,7 +783,7 @@ func (eng *Engine) checkTarget(
 			fmt.Errorf("parse image ref %q: %w", target.ImageRef, parseErr)
 	}
 
-	lblMap := parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""})
+	lblMap := labels.DecodeJSONStrict(target.Labels)
 	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
@@ -1435,7 +1431,7 @@ func (eng *Engine) addComposePlatforms(
 			continue
 		}
 
-		policy := labels.Read(parseLabels(cont.Labels), eng.Defaults())
+		policy := labels.Read(labels.DecodeNullJSONStrict(cont.Labels), eng.Defaults())
 
 		otherResolveRef, otherResolvedRef := DetermineResolveRefForTarget(&target, &policy, parsed)
 		if otherResolvedRef != resolvedRef {
@@ -1538,7 +1534,7 @@ func (eng *Engine) sharedResolvedRefPlatforms(
 			continue
 		}
 
-		lblMap := parseLabels(other.Labels)
+		lblMap := labels.DecodeNullJSONStrict(other.Labels)
 		policy := labels.Read(lblMap, eng.Defaults())
 
 		otherResolveRef, otherResolvedRef := DetermineResolveRef(other, &policy, ref)
@@ -1571,21 +1567,6 @@ func (eng *Engine) sharedResolvedRefPlatforms(
 	}
 
 	return shared, complete
-}
-
-func parseLabels(raw sql.NullString) map[string]string {
-	if !raw.Valid || raw.String == "" {
-		return nil
-	}
-
-	var lblMap map[string]string
-
-	jsonErr := json.Unmarshal([]byte(raw.String), &lblMap)
-	if jsonErr != nil {
-		return nil
-	}
-
-	return lblMap
 }
 
 func classifyFailure(err error) string {

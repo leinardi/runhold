@@ -222,7 +222,7 @@ func trackedImageRefs(ctx context.Context, queries StaleChecksLister) (map[strin
 		// Tracking the raw ref as well would keep an old, now-orphaned row under the pre-override
 		// key "tracked" forever — nothing ever writes it again, so it would never get filtered out
 		// as stale-and-orphaned, producing a permanent false image_check.stale notification.
-		policy := labels.Read(parseLabels(svcs[idx].Labels), labels.Defaults{})
+		policy := labels.Read(labels.DecodeNullJSONStrict(svcs[idx].Labels), labels.Defaults{})
 		_, resolvedRefStr := DetermineResolveRef(&svcs[idx], &policy, ref)
 
 		tracked[resolvedRefStr] = struct{}{}

@@ -28,6 +28,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/leinardi/runhold/internal/composelabels"
 )
 
 // This file is the measurement Phase 6 is built on: what the *pinned* Compose plugin actually does,
@@ -97,7 +99,7 @@ func TestComposeCLI_ConfigHashIsStableAndDigestIndependent(t *testing.T) {
 	running := fix.serviceContainers(t, "web")
 	require.Len(t, running, 1, "the fixture project must start exactly one container")
 
-	assert.Equal(t, afterPull, running[0].Labels["com.docker.compose.config-hash"],
+	assert.Equal(t, afterPull, running[0].Labels[composelabels.ConfigHash],
 		"config --hash does not match the config-hash label Compose stamped on the container")
 
 	// An edit that is not the image reference must move it, or the gate would pass a changed

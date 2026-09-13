@@ -42,6 +42,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/protectoverride"
+	"github.com/leinardi/runhold/internal/sessionsource"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -205,7 +206,7 @@ type Runner struct {
 	// are connected right now. Both nil by default, which makes every Compose target read as
 	// capability-not-yet-reported — the honest answer for a controller that cannot tell.
 	defaults DefaultsSource
-	sessions SessionSource
+	sessions sessionsource.CurrentSessionSource
 }
 
 // DefaultsSource supplies the configured label-policy defaults, so a workload's image state is read
@@ -213,12 +214,6 @@ type Runner struct {
 // *imagecheck.Engine.
 type DefaultsSource interface {
 	Defaults() labels.Defaults
-}
-
-// SessionSource reports an agent's live hub session, which is what makes a stored capability report
-// current rather than merely present. Satisfied by *hub.Hub.
-type SessionSource interface {
-	CurrentSessionID(agentID string) (string, bool)
 }
 
 // NewRunner returns a Runner for the given normalized job set.
@@ -252,7 +247,10 @@ func NewRunner(
 // Separate from NewRunner because every caller that only runs Swarm refreshes, scans or prunes
 // needs neither, and a constructor that demanded both would make those callers supply values they
 // have no use for.
-func (rn *Runner) SetComposeInputs(defaults DefaultsSource, sessions SessionSource) {
+func (rn *Runner) SetComposeInputs(
+	defaults DefaultsSource,
+	sessions sessionsource.CurrentSessionSource,
+) {
 	rn.defaults = defaults
 	rn.sessions = sessions
 }
@@ -1114,7 +1112,11 @@ func filterDigestRefreshTargets(all []db.Service, job *JobDefinition) []db.Servi
 	filtered := make([]db.Service, 0, len(all))
 
 	for idx := range all {
-		if matchesLabels(parseServiceLabels(&all[idx]), sel.IncludeLabels, sel.ExcludeLabels) {
+		if matchesLabels(
+			labels.DecodeNullJSON(all[idx].Labels),
+			sel.IncludeLabels,
+			sel.ExcludeLabels,
+		) {
 			filtered = append(filtered, all[idx])
 		}
 	}
@@ -1166,7 +1168,7 @@ func filterPruneTargets(all []db.Node, job *JobDefinition) []db.Node {
 	filtered := make([]db.Node, 0, len(byID))
 
 	for idx := range byID {
-		if matchesLabels(parseNodeLabels(&byID[idx]), include, exclude) {
+		if matchesLabels(labels.DecodeNullJSON(byID[idx].Labels), include, exclude) {
 			filtered = append(filtered, byID[idx])
 		}
 	}
@@ -1313,30 +1315,6 @@ func pruneTargetResult(node *db.Node, result, detail string, start time.Time) Ta
 	line.DurationMS = time.Since(start).Milliseconds()
 
 	return line
-}
-
-func parseServiceLabels(svc *db.Service) map[string]string {
-	if !svc.Labels.Valid || svc.Labels.String == "" {
-		return nil
-	}
-
-	var lbls map[string]string
-
-	_ = json.Unmarshal([]byte(svc.Labels.String), &lbls)
-
-	return lbls
-}
-
-func parseNodeLabels(node *db.Node) map[string]string {
-	if !node.Labels.Valid || node.Labels.String == "" {
-		return nil
-	}
-
-	var lbls map[string]string
-
-	_ = json.Unmarshal([]byte(node.Labels.String), &lbls)
-
-	return lbls
 }
 
 // evaluateRefreshTargets runs both halves of a digest-refresh job and merges what they report.

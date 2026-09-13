@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/transport/wire"
 	"github.com/leinardi/runhold/internal/workloadid"
@@ -541,9 +542,9 @@ func seedAuditInventory(
 				Networks: []wire.ObjectRef{},
 				Mounts:   []wire.MountRef{},
 				Labels: map[string]string{
-					"com.docker.compose.project":          auditTestComposeProject,
-					"com.docker.compose.service":          auditTestComposeService,
-					"com.docker.compose.container-number": "1",
+					composelabels.Project:         auditTestComposeProject,
+					composelabels.Service:         auditTestComposeService,
+					composelabels.ContainerNumber: "1",
 				},
 				CollectedAt: collectedAt,
 			},

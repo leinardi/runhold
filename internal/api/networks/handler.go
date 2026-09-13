@@ -43,8 +43,6 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-const contentTypeJSON = "application/json"
-
 type networkJSON struct {
 	consumerview.Fields
 
@@ -61,16 +59,11 @@ type networkJSON struct {
 	CollectedAt string           `json:"collectedAt"`
 }
 
-type networkListResponse struct {
-	Items []networkJSON `json:"items"`
-	Total int           `json:"total"`
-}
-
 // Handler provides HTTP handlers for /api/networks.
 type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
-	dispatcher resourceremove.Dispatcher
+	dispatcher dispatcher.Runner
 	router     *dispatchroute.Router
 	auditor    audit.Auditor
 }
@@ -80,7 +73,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
-	disp resourceremove.Dispatcher,
+	disp dispatcher.Runner,
 	router *dispatchroute.Router,
 	auditor audit.Auditor,
 ) *Handler {
@@ -116,7 +109,6 @@ func consumerFields(
 // Query params: agent_id, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	agentID := apierr.AgentIDParam(req)
-	limit, offset := apierr.ParsePagination(req)
 
 	var (
 		rows []db.Network
@@ -142,20 +134,9 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
-
-	items := make([]networkJSON, 0, len(page))
-	for idx := range page {
-		items = append(items, networkToJSON(&page[idx], consumerFields(projection, &page[idx])))
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(networkListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode networks list", encErr)
-	}
+	apierr.RespondPage(resp, req, "encode networks list", rows, func(row *db.Network) networkJSON {
+		return networkToJSON(row, consumerFields(projection, row))
+	})
 }
 
 // Get handles GET /api/networks/{id}.
@@ -182,14 +163,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(
-		networkToJSON(row, consumerFields(projection, row)),
-	)
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode network", encErr)
-	}
+	apierr.WriteJSON(resp, "encode network", networkToJSON(row, consumerFields(projection, row)))
 }
 
 // Remove handles DELETE /api/networks/{id}.

@@ -21,7 +21,6 @@
 package tasks
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -30,8 +29,6 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 )
-
-const contentTypeJSON = "application/json"
 
 type taskJSON struct {
 	TaskID       string  `json:"taskId"`
@@ -50,11 +47,6 @@ type taskJSON struct {
 	FinishedAt   *string `json:"finishedAt"`
 }
 
-type taskListResponse struct {
-	Items []taskJSON `json:"items"`
-	Total int        `json:"total"`
-}
-
 // Handler provides HTTP handlers for /api/tasks.
 type Handler struct {
 	queries *db.Queries
@@ -71,7 +63,6 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	serviceID := req.URL.Query().Get("service_id")
 	nodeID := req.URL.Query().Get("node_id")
 	currentState := req.URL.Query().Get("current_state")
-	limit, offset := apierr.ParsePagination(req)
 
 	rows, err := hdl.fetchTasks(req, serviceID, nodeID, currentState)
 	if err != nil {
@@ -80,20 +71,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
-
-	items := make([]taskJSON, 0, len(page))
-	for idx := range page {
-		items = append(items, taskToJSON(&page[idx]))
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(taskListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode tasks list", encErr)
-	}
+	apierr.RespondPage(resp, req, "encode tasks list", rows, taskToJSON)
 }
 
 // Get handles GET /api/tasks/{id}.
@@ -113,12 +91,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(taskToJSON(row))
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode task", encErr)
-	}
+	apierr.WriteJSON(resp, "encode task", taskToJSON(row))
 }
 
 func (hdl *Handler) fetchTasks(

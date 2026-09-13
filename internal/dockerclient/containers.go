@@ -29,13 +29,12 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/logger"
 )
 
 const (
-	labelComposeProject = "com.docker.compose.project"
-	labelComposeService = "com.docker.compose.service"
 	labelSwarmTaskID    = "com.docker.swarm.task.id"
 	labelSwarmServiceID = "com.docker.swarm.service.id"
 )
@@ -254,8 +253,8 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		Status:         summary.State,
 		Ports:          formatContainerPorts(summary.Ports),
 		Labels:         summary.Labels,
-		ComposeProject: summary.Labels[labelComposeProject],
-		ComposeService: summary.Labels[labelComposeService],
+		ComposeProject: summary.Labels[composelabels.Project],
+		ComposeService: summary.Labels[composelabels.Service],
 		SwarmTaskID:    summary.Labels[labelSwarmTaskID],
 		SwarmServiceID: summary.Labels[labelSwarmServiceID],
 		CreatedAt:      time.Unix(summary.Created, 0).UTC().Format(time.RFC3339),

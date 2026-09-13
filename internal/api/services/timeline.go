@@ -21,7 +21,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -91,11 +90,6 @@ type timelineEntryJSON struct {
 	Node    string `json:"node,omitempty"`
 }
 
-type timelineListResponse struct {
-	Items []timelineEntryJSON `json:"items"`
-	Total int                 `json:"total"`
-}
-
 // timelineEntry is the internal form carrying a parsed timestamp so the lanes can be merged
 // into one time-ordered feed before being serialized.
 type timelineEntry struct {
@@ -155,12 +149,7 @@ func (hdl *Handler) Timeline(resp http.ResponseWriter, req *http.Request) {
 		items = append(items, timelineEntryToJSON(&entries[idx]))
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(timelineListResponse{Items: items, Total: len(items)})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode service timeline", encErr)
-	}
+	apierr.WriteList(resp, "encode service timeline", items, len(items))
 }
 
 // collectTimeline gathers every lane for one service. Each lane is capped at limit in the

@@ -21,7 +21,6 @@ package maintenance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -215,7 +214,7 @@ func (rn *Runner) evaluateComposeTargets(
 
 		target := &inputs.targets[idx]
 
-		if !matchesLabels(parseJSONLabels(target.labels),
+		if !matchesLabels(labels.DecodeJSON(target.labels),
 			job.Targets.ComposeContainers.IncludeLabels,
 			job.Targets.ComposeContainers.ExcludeLabels) {
 			continue
@@ -554,16 +553,4 @@ func nodeOf(cont *db.Container) string {
 	}
 
 	return ""
-}
-
-func parseJSONLabels(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var lbls map[string]string
-
-	_ = json.Unmarshal([]byte(raw), &lbls)
-
-	return lbls
 }

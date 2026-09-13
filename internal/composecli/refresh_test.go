@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/composecli"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/dockerclient"
 )
 
@@ -232,8 +233,8 @@ func TestRefreshPostcondition(t *testing.T) {
 					NetworkID: "net-9",
 					Name:      "media_extra",
 					Labels: map[string]string{
-						"com.docker.compose.project": "media",
-						"com.docker.compose.network": "extra",
+						composelabels.Project: "media",
+						composelabels.Network: "extra",
 					},
 				})
 			},
@@ -664,8 +665,8 @@ func newNode(t *testing.T, world *world) *node {
 		Mountpoint: "/var/lib/docker/volumes/media_data/_data",
 		CreatedAt:  "2026-09-01T10:00:00Z",
 		Labels: map[string]string{
-			"com.docker.compose.project": "media",
-			"com.docker.compose.volume":  "data",
+			composelabels.Project: "media",
+			composelabels.Volume:  "data",
 		},
 	}}
 
@@ -698,10 +699,10 @@ func (n *node) addAfterInstance(containerID, digest, number string) {
 		PlatformOS:   "linux",
 		PlatformArch: "amd64",
 		Labels: map[string]string{
-			"com.docker.compose.project":          "media",
-			"com.docker.compose.service":          "web",
-			"com.docker.compose.container-number": number,
-			"com.docker.compose.config-hash":      theHash,
+			composelabels.Project:         "media",
+			composelabels.Service:         "web",
+			composelabels.ContainerNumber: number,
+			composelabels.ConfigHash:      theHash,
 		},
 	})
 }

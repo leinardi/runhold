@@ -31,19 +31,12 @@
 package inspectdispatch
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
-
-// Dispatcher is the one call this package makes. An interface rather than the concrete type so a
-// handler test can answer an inspect without a hub, matching resourceremove.Dispatcher.
-type Dispatcher interface {
-	Run(ctx context.Context, opts *dispatcher.Options) (wire.ActionResultPayload, error)
-}
 
 const contentTypeJSON = "application/json"
 
@@ -53,7 +46,7 @@ const contentTypeJSON = "application/json"
 // reads, and a lease taken by one would block the mutations the target is actually waiting on.
 func Write(
 	resp http.ResponseWriter,
-	disp Dispatcher,
+	disp dispatcher.Runner,
 	req *http.Request,
 	opts *dispatcher.Options,
 ) {

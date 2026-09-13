@@ -336,34 +336,12 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 // isProtected returns true if labels JSON contains "runhold.prune.protect": "true".
 func isProtected(labelsJSON string) bool {
-	if labelsJSON == "" {
-		return false
-	}
-
-	var lbls map[string]string
-
-	err := json.Unmarshal([]byte(labelsJSON), &lbls)
-	if err != nil {
-		return false
-	}
-
-	return labels.IsProtected(lbls)
+	return labels.IsProtected(labels.DecodeJSONStrict(labelsJSON))
 }
 
 // isSwarmManaged returns true if labels contain a Swarm service ID label.
 func isSwarmManaged(labelsJSON string) bool {
-	if labelsJSON == "" {
-		return false
-	}
-
-	var lbls map[string]string
-
-	err := json.Unmarshal([]byte(labelsJSON), &lbls)
-	if err != nil {
-		return false
-	}
-
-	return lbls[swarmServiceLabel] != ""
+	return labels.DecodeJSONStrict(labelsJSON)[swarmServiceLabel] != ""
 }
 
 // buildContainerPrevState captures container fields for audit (no volume data).
@@ -440,20 +418,9 @@ func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayloa
 }
 
 func writeAccepted(resp http.ResponseWriter, operationID, message string) {
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.Header().Set("Location", "/api/audit/"+operationID)
-	resp.WriteHeader(http.StatusAccepted)
-
-	body := actionAcceptedResponse{
+	apierr.WriteAccepted(resp, operationID, actionAcceptedResponse{
 		OperationID: operationID,
 		Status:      actionAccepted,
 		Message:     message,
-	}
-
-	data, err := json.Marshal(body)
-	if err != nil {
-		return
-	}
-
-	_, _ = resp.Write(data)
+	})
 }

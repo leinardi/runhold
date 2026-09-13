@@ -25,7 +25,9 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -78,14 +80,6 @@ func buildConsumerIndex(snap *snapshot) *consumerIndex {
 
 	return idx
 }
-
-// Compose stamps these on the resources it creates. They are how a declared model key is matched to
-// a real object; nothing here matches by name.
-const (
-	labelComposeProject = "com.docker.compose.project"
-	labelComposeNetwork = "com.docker.compose.network"
-	labelComposeVolume  = "com.docker.compose.volume"
-)
 
 // addComposeConsumers attributes what an agent's configured Compose projects declare.
 //
@@ -276,8 +270,8 @@ func composeLabelIndex(snap *snapshot) (
 	for idx := range snap.networks {
 		net := &snap.networks[idx]
 
-		labels := decodeLabels(net.Labels)
-		if labels[labelComposeProject] == "" || labels[labelComposeNetwork] == "" {
+		lbls := labels.DecodeNullJSONStrict(net.Labels)
+		if lbls[composelabels.Project] == "" || lbls[composelabels.Network] == "" {
 			continue
 		}
 
@@ -287,8 +281,8 @@ func composeLabelIndex(snap *snapshot) (
 		key := composeKey{
 			agentID: net.AgentID.String,
 			cluster: net.Scope != dockerLocalScope,
-			project: labels[labelComposeProject],
-			name:    labels[labelComposeNetwork],
+			project: lbls[composelabels.Project],
+			name:    lbls[composelabels.Network],
 		}
 
 		if key.cluster {
@@ -301,15 +295,15 @@ func composeLabelIndex(snap *snapshot) (
 	for idx := range snap.volumes {
 		vol := &snap.volumes[idx]
 
-		labels := decodeLabels(vol.Labels)
-		if labels[labelComposeProject] == "" || labels[labelComposeVolume] == "" {
+		lbls := labels.DecodeNullJSONStrict(vol.Labels)
+		if lbls[composelabels.Project] == "" || lbls[composelabels.Volume] == "" {
 			continue
 		}
 
 		key := composeKey{
 			agentID: vol.AgentID.String,
-			project: labels[labelComposeProject],
-			name:    labels[labelComposeVolume],
+			project: lbls[composelabels.Project],
+			name:    lbls[composelabels.Volume],
 		}
 		volumes[key] = append(volumes[key], vol.VolumeName)
 	}

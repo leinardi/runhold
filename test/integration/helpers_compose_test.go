@@ -40,6 +40,7 @@ import (
 	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/composescan"
 	"github.com/leinardi/runhold/internal/testenv"
 )
@@ -374,7 +375,7 @@ func (fix *composeFixture) containers(t *testing.T) []container.Summary {
 	found, err := fix.cli.ContainerList(ctx, container.ListOptions{
 		All: true,
 		Filters: filters.NewArgs(
-			filters.Arg("label", "com.docker.compose.project="+fix.name)),
+			filters.Arg("label", composelabels.Project+"="+fix.name)),
 	})
 	require.NoError(t, err, "list the project's containers")
 
@@ -389,7 +390,7 @@ func (fix *composeFixture) serviceContainers(t *testing.T, service string) []con
 
 	all := fix.containers(t)
 	for idx := range all {
-		if all[idx].Labels["com.docker.compose.service"] == service {
+		if all[idx].Labels[composelabels.Service] == service {
 			matched = append(matched, all[idx])
 		}
 	}
@@ -429,22 +430,22 @@ func (fix *composeFixture) precreate(t *testing.T, name string) {
 	defer cancel()
 
 	labels := map[string]string{
-		"com.docker.compose.project": fix.name,
-		testenv.LabelEnvID:           cluster.Spec.EnvID,
+		composelabels.Project: fix.name,
+		testenv.LabelEnvID:    cluster.Spec.EnvID,
 	}
 
 	switch name {
 	case "used", "unused":
 		_, err := fix.cli.NetworkCreate(ctx, fix.name+"_"+name, network.CreateOptions{
 			Labels: map[string]string{
-				"com.docker.compose.project": fix.name,
-				"com.docker.compose.network": name,
-				testenv.LabelEnvID:           cluster.Spec.EnvID,
+				composelabels.Project: fix.name,
+				composelabels.Network: name,
+				testenv.LabelEnvID:    cluster.Spec.EnvID,
 			},
 		})
 		require.NoError(t, err, "pre-create network %q", name)
 	default:
-		labels["com.docker.compose.volume"] = name
+		labels[composelabels.Volume] = name
 
 		_, err := fix.cli.VolumeCreate(ctx, volume.CreateOptions{
 			Name:   fix.name + "_" + name,

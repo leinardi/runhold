@@ -163,12 +163,7 @@ func (hdl *Handler) PrunePlan(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(target)
-	if encErr != nil {
-		logger.L().Error("encode node prune plan", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode node prune plan", target)
 }
 
 // nodePruneRequestJSON is the body of a node prune. Only the protect override is a choice the
@@ -233,16 +228,15 @@ func (hdl *Handler) Prune(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.WriteHeader(http.StatusAccepted)
-
-	encErr := json.NewEncoder(resp).Encode(nodePruneAcceptedJSON{
-		RunID:  report.RunID,
-		Status: report.Status,
-	})
-	if encErr != nil {
-		logger.L().Error("encode node prune acceptance", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(
+		resp,
+		http.StatusAccepted,
+		"encode node prune acceptance",
+		nodePruneAcceptedJSON{
+			RunID:  report.RunID,
+			Status: report.Status,
+		},
+	)
 }
 
 func writeNodePruneError(resp http.ResponseWriter, err error) {
@@ -386,12 +380,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		result = append(result, rec)
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(result)
-	if encErr != nil {
-		logger.L().Error("encode nodes list", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode nodes list", result)
 }
 
 // Get handles GET /api/nodes/{id}.
@@ -463,12 +452,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		rec.LastSeenAt = &row.LastSeenAt.String
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(rec)
-	if encErr != nil {
-		logger.L().Error("encode node", slog.String("err", encErr.Error()))
-	}
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode node", rec)
 }
 
 // loadTelemetryMap returns a map of agentID → host reading for fast node enrichment.

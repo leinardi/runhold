@@ -64,11 +64,6 @@ type containerJSON struct {
 	Flags          []string         `json:"flags,omitempty"`
 }
 
-type containerListResponse struct {
-	Items []containerJSON `json:"items"`
-	Total int             `json:"total"`
-}
-
 // Handler provides HTTP handlers for /api/containers.
 type Handler struct {
 	dispatcher *dispatcher.Dispatcher
@@ -108,7 +103,6 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	nodeID := firstParam(query, "node_id", "nodeId")
 	serviceID := firstParam(query, "service_id", "serviceId")
 	status := query.Get("status")
-	limit, offset := apierr.ParsePagination(req)
 
 	rows, err := hdl.fetchContainers(req, agentID, nodeID, serviceID, status)
 	if err != nil {
@@ -129,20 +123,15 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	total := len(rows)
-	page := apierr.Paginate(rows, offset, limit)
-
-	items := make([]containerJSON, 0, len(page))
-	for idx := range page {
-		items = append(items, containerToJSON(&page[idx], lookups))
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(containerListResponse{Items: items, Total: total})
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode containers list", encErr)
-	}
+	apierr.RespondPage(
+		resp,
+		req,
+		"encode containers list",
+		rows,
+		func(row *db.Container) containerJSON {
+			return containerToJSON(row, lookups)
+		},
+	)
 }
 
 // Get handles GET /api/containers/{id}.
@@ -169,12 +158,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-
-	encErr := json.NewEncoder(resp).Encode(containerToJSON(row, lookups))
-	if encErr != nil {
-		apierr.WriteInternal(resp, "encode container", encErr)
-	}
+	apierr.WriteJSON(resp, "encode container", containerToJSON(row, lookups))
 }
 
 func (hdl *Handler) fetchContainers(
@@ -385,13 +369,7 @@ func isOrphanedComposeContainer(row *db.Container, lookups containerLookups) boo
 func containerFlags(row *db.Container, lookups containerLookups) []string {
 	var flags []string
 
-	var lblMap map[string]string
-
-	if row.Labels.Valid {
-		_ = json.Unmarshal([]byte(row.Labels.String), &lblMap)
-	}
-
-	if !labels.Read(lblMap, labels.Defaults{}).Managed {
+	if !labels.Read(labels.DecodeNullJSON(row.Labels), labels.Defaults{}).Managed {
 		flags = append(flags, "unmanaged-resource")
 	}
 

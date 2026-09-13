@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/testenv"
 	"github.com/leinardi/runhold/test/integration/fixtures"
@@ -270,9 +271,9 @@ func createComposeContainer(
 ) string {
 	t.Helper()
 
-	labels := map[string]string{"com.docker.compose.project": project}
+	labels := map[string]string{composelabels.Project: project}
 	if service != "" {
-		labels["com.docker.compose.service"] = service
+		labels[composelabels.Service] = service
 	}
 
 	resp, err := cli.ContainerCreate(
