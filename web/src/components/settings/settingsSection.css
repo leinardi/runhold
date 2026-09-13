@@ -1,0 +1,125 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Rules every Settings section shares: the card body, the section header, setting rows, the load
+   error and the plain settings table. Each section component pulls this file into its own scoped
+   style, so the rules keep the specificity they had when all sections lived in SettingsPage. */
+
+.card-b {
+  padding: var(--space-4);
+}
+
+/* Section header — every section opens with a title + description, so
+   sections read consistently no matter how much content follows. */
+.set-sechead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3-5);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-sechead .h {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.set-sechead .d {
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  margin-top: var(--space-1);
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.set-sechead .right {
+  margin-left: auto;
+  flex: none;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-row:first-child {
+  padding-top: var(--space-3-5);
+}
+
+.set-row:last-child {
+  border-bottom: none;
+  padding-bottom: var(--space-1);
+}
+
+.set-row > div:first-child {
+  flex: 1;
+}
+
+.set-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.set-help {
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
+  line-height: 1.5;
+  max-width: 420px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.set-error {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  padding: var(--space-4);
+}
+
+.set-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.set-tbl th {
+  text-align: left;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  padding: var(--space-1-5) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-tbl td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--fg);
+}
+
+.set-tbl tr:last-child td {
+  border-bottom: none;
+}
