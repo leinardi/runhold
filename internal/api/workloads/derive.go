@@ -29,7 +29,7 @@ import (
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/rollout"
@@ -174,7 +174,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	}
 
 	if policyState != "" {
-		wkl.UpdateDecision = string(imagecheck.DecisionForState(policyState, policyReason))
+		wkl.UpdateDecision = string(checkmodel.DecisionForState(policyState, policyReason))
 	}
 
 	if svc.ReplicasDesired.Valid {
@@ -501,7 +501,7 @@ func (g *group) applyRegistryFacts(lkp *lookups) {
 		return
 	}
 
-	target := imagecheck.CheckTarget{
+	target := checkmodel.CheckTarget{
 		ID:            g.workload.ID,
 		Name:          g.workload.Name,
 		ImageRef:      g.workload.ImageRef,
@@ -539,7 +539,7 @@ func (g *group) applyUpdateState(lkp *lookups) {
 		return
 	}
 
-	target := imagecheck.CheckTarget{
+	target := checkmodel.CheckTarget{
 		ID:            g.workload.ID,
 		Name:          g.workload.Name,
 		ImageRef:      g.workload.ImageRef,
@@ -560,10 +560,10 @@ func (g *group) applyUpdateState(lkp *lookups) {
 	g.workload.Release = releaseFor(release, target.Labels, lkp.imageDefaults)
 
 	if state != "" {
-		g.workload.UpdateDecision = string(imagecheck.DecisionForState(state, reason))
+		g.workload.UpdateDecision = string(checkmodel.DecisionForState(state, reason))
 	}
 
-	if state == imagecheck.StateUpdateAvailable {
+	if state == checkmodel.StateUpdateAvailable {
 		g.workload.Flags = appendUnique(g.workload.Flags, "image-digest-drift")
 	}
 }
@@ -686,13 +686,13 @@ func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 		return "the backing instances run different images; there is no single current digest to refresh"
 	case wkl.Stale:
 		return "an agent backing this workload is offline"
-	case wkl.UpdateState == imagecheck.StatePinned:
+	case wkl.UpdateState == checkmodel.StatePinned:
 		return "the image is digest-pinned; there is no mutable tag to re-resolve"
-	case wkl.UpdateState == imagecheck.StateSemverPinned:
+	case wkl.UpdateState == checkmodel.StateSemverPinned:
 		return "the image is semver-pinned; a refresh needs an explicit override"
-	case wkl.UpdateState == imagecheck.StateMonitor:
+	case wkl.UpdateState == checkmodel.StateMonitor:
 		return "this workload is monitor-only; Runhold reports its state without updating it"
-	case wkl.UpdateState == imagecheck.StateMajorAvailable:
+	case wkl.UpdateState == checkmodel.StateMajorAvailable:
 		// Not a refusal to do something possible: the workload is already current on its own
 		// reference, and the newer major is a different reference. Only the deployment that
 		// declares the image can move to it.

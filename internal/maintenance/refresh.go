@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -137,7 +138,7 @@ func (ref *Refresher) Evaluate(
 
 	// digest_only_pinned is set by CheckForce when the ref has no mutable tag — check before the
 	// update-state switch so StatePinned does not fall through to ClassNotEligible.
-	if checkResult.FailureClass == imagecheck.FailureClassDigestOnlyPinned {
+	if checkResult.FailureClass == checkmodel.FailureClassDigestOnlyPinned {
 		return Evaluation{Check: checkResult, Class: ClassDigestOnlyPinned}, nil
 	}
 
@@ -152,16 +153,16 @@ func (ref *Refresher) Evaluate(
 
 func classifyUpdateState(state string, override bool) EligibilityClass {
 	switch state {
-	case imagecheck.StateUpdateAvailable:
+	case checkmodel.StateUpdateAvailable:
 		return ClassEligible
-	case imagecheck.StateSemverPinned, imagecheck.StateMonitor:
+	case checkmodel.StateSemverPinned, checkmodel.StateMonitor:
 		if override {
 			return ClassEligible
 		}
 
 		return ClassPolicyBlocked
-	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
-		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch, imagecheck.StateNoCredential:
+	case checkmodel.StateAuthFailed, checkmodel.StateForbidden,
+		checkmodel.StateRegistryError, checkmodel.StateManifestMismatch, checkmodel.StateNoCredential:
 		return ClassRegistryFailure
 	default:
 		return ClassNotEligible

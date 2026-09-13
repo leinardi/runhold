@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -83,7 +84,7 @@ func (fkc *fakeChecker) Check(_ context.Context, svc *db.Service) (imagecheck.Re
 		return res, fkc.err
 	}
 
-	return imagecheck.Result{UpdateState: imagecheck.StateCurrent}, fkc.err
+	return imagecheck.Result{UpdateState: checkmodel.StateCurrent}, fkc.err
 }
 
 func (fkc *fakeChecker) CheckForce(
@@ -273,7 +274,7 @@ func TestRunner_Run_DisabledJob_StillRunsManually(t *testing.T) {
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
@@ -322,7 +323,7 @@ func TestRunner_Run_DigestRefresh_AppliesEligibleService(t *testing.T) {
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
@@ -384,7 +385,7 @@ func TestRunner_Run_DigestRefresh_UnresolvedOutcomeCountsAsFailed(t *testing.T) 
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	// The agent stopped answering: the mutation may or may not have taken effect.
 	disp := &fakeDispatcher{err: fmt.Errorf("dispatch: %w", dispatcher.ErrAgentTimeout)}
@@ -450,7 +451,7 @@ func TestRunner_Run_DigestRefresh_RefusalIsReportedAsItsReason(t *testing.T) {
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{
 		status: wire.ActionStatusFailure,
@@ -513,7 +514,7 @@ func TestRunner_Run_DigestRefresh_SkipsQuarantinedService(t *testing.T) {
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
 		"svc-quarantined": {
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}}
@@ -616,7 +617,7 @@ func TestRunner_Run_DryRun_NeverDispatches(t *testing.T) {
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
@@ -657,7 +658,7 @@ func TestRunner_Run_ScanJob_NeverDispatchesEvenWithoutDryRunFlag(t *testing.T) {
 	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-eligible": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
@@ -702,8 +703,8 @@ func TestRunner_Run_ScanJob_ChecksReleasesOncePerRun(t *testing.T) {
 	insertTestService(t, queries, "svc-b", "", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-a": {UpdateState: imagecheck.StateCurrent},
-		"svc-b": {UpdateState: imagecheck.StateCurrent},
+		"svc-a": {UpdateState: checkmodel.StateCurrent},
+		"svc-b": {UpdateState: checkmodel.StateCurrent},
 	}}
 	releases := &fakeReleaseChecker{}
 	runner := maintenance.NewRunner(
@@ -740,7 +741,7 @@ func TestRunner_Run_DigestRefreshJob_ChecksNoReleases(t *testing.T) {
 	insertTestService(t, queries, "svc-a", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-a": {UpdateState: imagecheck.StateCurrent},
+		"svc-a": {UpdateState: checkmodel.StateCurrent},
 	}}
 	releases := &fakeReleaseChecker{}
 	runner := maintenance.NewRunner(
@@ -778,7 +779,7 @@ func TestRunner_Run_ScanJob_ReleaseFailureDoesNotFailTheRun(t *testing.T) {
 	insertTestService(t, queries, "svc-a", "agent-1", nil)
 
 	checker := &fakeChecker{
-		byID: map[string]imagecheck.Result{"svc-a": {UpdateState: imagecheck.StateCurrent}},
+		byID: map[string]imagecheck.Result{"svc-a": {UpdateState: checkmodel.StateCurrent}},
 	}
 	releases := &fakeReleaseChecker{err: errReleasePassFailed}
 	runner := maintenance.NewRunner(

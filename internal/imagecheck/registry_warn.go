@@ -25,6 +25,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
@@ -92,7 +93,7 @@ func WarnUnmatchedRegistryHosts(ctx context.Context, queries TrackedImageLister,
 		addTrackedRegistry(tracked, ref.Registry)
 
 		policy := labels.Read(labels.DecodeNullJSONStrict(svcs[idx].Labels), labels.Defaults{})
-		resolveRef, _ := DetermineResolveRef(&svcs[idx], &policy, ref)
+		resolveRef, _ := checkmodel.DetermineResolveRef(&svcs[idx], &policy, ref)
 
 		addTrackedRegistry(tracked, resolveRef.Registry)
 	}

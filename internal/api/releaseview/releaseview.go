@@ -33,7 +33,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 )
 
@@ -92,7 +92,7 @@ func Build(row *db.ImageReleaseCheck, pol labels.Policy) ReleaseJSON {
 	view.PolicySource = string(pol.ReleaseCheckSource)
 
 	if DisabledFor(&pol) {
-		view.Status = imagecheck.ReleaseStatusDisabled
+		view.Status = checkmodel.ReleaseStatusDisabled
 	}
 
 	return view
@@ -127,7 +127,7 @@ func Aggregate(row *db.ImageReleaseCheck, pols []labels.Policy) ReleaseJSON {
 	}
 
 	if len(active) == 0 {
-		view.Status = imagecheck.ReleaseStatusDisabled
+		view.Status = checkmodel.ReleaseStatusDisabled
 		view.PolicySource = foldSources(pols)
 
 		return view
@@ -175,7 +175,7 @@ func foldSources(pols []labels.Policy) string {
 func fromRow(row *db.ImageReleaseCheck) ReleaseJSON {
 	if row == nil {
 		return ReleaseJSON{
-			Status:     imagecheck.ReleaseStatusNone,
+			Status:     checkmodel.ReleaseStatusNone,
 			Candidates: []Candidate{},
 		}
 	}

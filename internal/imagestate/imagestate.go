@@ -32,7 +32,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 )
 
@@ -71,22 +71,22 @@ func WorstCheck(checks []db.ImageCheck) *db.ImageCheck {
 }
 
 // ResolvedImageRef reproduces the same reference the engine actually resolved and persisted
-// image_checks under (engine.go DetermineResolveRef / persistCheck), so a lookup by this value
+// image_checks under (checkmodel.DetermineResolveRef / imagecheck persistCheck), so a lookup by this value
 // matches the check row for this specific service rather than colliding with another service
 // that happens to share the same declared ImageRef.
 func ResolvedImageRef(svc *db.Service, defaults labels.Defaults) string {
-	target := imagecheck.TargetFromService(svc)
+	target := checkmodel.TargetFromService(svc)
 
 	return ResolvedRefForTarget(&target, defaults)
 }
 
 // ResolvedRefForTarget is ResolvedImageRef for any check target, so a Compose workload looks its
 // cached check up under the same key the engine wrote it under.
-func ResolvedRefForTarget(target *imagecheck.CheckTarget, defaults labels.Defaults) string {
+func ResolvedRefForTarget(target *checkmodel.CheckTarget, defaults labels.Defaults) string {
 	parsed, _ := image.Parse(target.ImageRef)
 	pol := labels.Read(labels.DecodeJSON(target.Labels), defaults)
 
-	_, resolvedRefStr := imagecheck.DetermineResolveRefForTarget(target, &pol, parsed)
+	_, resolvedRefStr := checkmodel.DetermineResolveRefForTarget(target, &pol, parsed)
 
 	return resolvedRefStr
 }
@@ -99,7 +99,7 @@ func Derive(
 	release *db.ImageReleaseCheck,
 	defaults labels.Defaults,
 ) (state, policySource, reason string) {
-	target := imagecheck.TargetFromService(svc)
+	target := checkmodel.TargetFromService(svc)
 
 	return DeriveForTarget(&target, chk, release, defaults)
 }
@@ -114,7 +114,7 @@ func Derive(
 // never suppresses a failure, a pin classification or an available digest update, because a newer
 // major is informational and those are not.
 func DeriveForTarget(
-	target *imagecheck.CheckTarget,
+	target *checkmodel.CheckTarget,
 	chk *db.ImageCheck,
 	release *db.ImageReleaseCheck,
 	defaults labels.Defaults,
@@ -152,7 +152,7 @@ func MajorAvailableOverlay(
 	release *db.ImageReleaseCheck,
 	pol *labels.Policy,
 ) (overlaid, reason string, applies bool) {
-	if release == nil || release.Status != imagecheck.ReleaseStatusMajorAvailable {
+	if release == nil || release.Status != checkmodel.ReleaseStatusMajorAvailable {
 		return "", "", false
 	}
 
@@ -161,15 +161,15 @@ func MajorAvailableOverlay(
 	}
 
 	switch state {
-	case imagecheck.StateCurrent,
-		imagecheck.StateMonitor,
-		imagecheck.StateSemverPinned,
-		imagecheck.StatePinned:
+	case checkmodel.StateCurrent,
+		checkmodel.StateMonitor,
+		checkmodel.StateSemverPinned,
+		checkmodel.StatePinned:
 	default:
 		return "", "", false
 	}
 
-	return imagecheck.StateMajorAvailable, fmt.Sprintf(
+	return checkmodel.StateMajorAvailable, fmt.Sprintf(
 		"running %s; newer major %s exists — informational; adopt via IaC",
 		release.RunningTag,
 		release.LatestMajor.String,
@@ -178,7 +178,7 @@ func MajorAvailableOverlay(
 
 // deriveUpdateState is the digest-side derivation, unchanged by release detection.
 func deriveUpdateState(
-	target *imagecheck.CheckTarget,
+	target *checkmodel.CheckTarget,
 	chk *db.ImageCheck,
 	defaults labels.Defaults,
 ) (state, policySource, reason string) {
@@ -189,11 +189,11 @@ func deriveUpdateState(
 
 	// Pin classification must use the effective resolved reference (runhold.declared-image label
 	// or DeclaredImageRef override), not the base svc.ImageRef — a pinned base reference with a
-	// floating override is checked against the override (engine.go DetermineResolveRef doc), so
+	// floating override is checked against the override (checkmodel.DetermineResolveRef doc), so
 	// classifying off the base ref alone can call a floating, actively-checked image "pinned" and
 	// hide its real state (including a recorded no-credential/auth failure) entirely.
 	if parseErr == nil {
-		resolveRef, _ := imagecheck.DetermineResolveRefForTarget(target, &pol, parsed)
+		resolveRef, _ := checkmodel.DetermineResolveRefForTarget(target, &pol, parsed)
 
 		pinState, pinReason, isPinned := pinnedRefState(resolveRef)
 		if isPinned {
@@ -205,7 +205,7 @@ func deriveUpdateState(
 	// before the label was set must not leak through. This is the one case that legitimately
 	// takes priority over a recorded failure.
 	if pol.Update == labels.UpdateDisabled {
-		return imagecheck.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
+		return checkmodel.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
 	}
 
 	// A recorded registry failure always surfaces, even under monitor-only policy: monitor mode
@@ -217,7 +217,7 @@ func deriveUpdateState(
 	}
 
 	if pol.Update == labels.UpdateMonitorOnly {
-		return imagecheck.StateMonitor, polSrc, "monitor-only policy; showing status without updating"
+		return checkmodel.StateMonitor, polSrc, "monitor-only policy; showing status without updating"
 	}
 
 	if chk == nil {
@@ -244,11 +244,11 @@ func pinPolicySource(pol *labels.Policy, polSrc string) string {
 // reference, and whether either applied.
 func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
 	if image.IsDigestPinned(parsed) {
-		return imagecheck.StatePinned, "image is digest-pinned with an immutable reference", true
+		return checkmodel.StatePinned, "image is digest-pinned with an immutable reference", true
 	}
 
 	if image.IsSemverPinned(parsed) {
-		return imagecheck.StateSemverPinned, fmt.Sprintf(
+		return checkmodel.StateSemverPinned, fmt.Sprintf(
 			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 			parsed.Tag,
 		), true
@@ -259,7 +259,7 @@ func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
 
 // checkDigestState compares a successfully resolved remote digest against the service's running
 // digest. Returns empty strings when the check never resolved a digest (chk.RemoteDigest unset).
-func checkDigestState(target *imagecheck.CheckTarget, chk *db.ImageCheck) (state, reason string) {
+func checkDigestState(target *checkmodel.CheckTarget, chk *db.ImageCheck) (state, reason string) {
 	if !chk.RemoteDigest.Valid || chk.RemoteDigest.String == "" {
 		return "", ""
 	}
@@ -267,10 +267,10 @@ func checkDigestState(target *imagecheck.CheckTarget, chk *db.ImageCheck) (state
 	runningDigest := target.RunningDigest
 
 	if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
-		return imagecheck.StateCurrent, "running digest matches remote digest; image is up to date"
+		return checkmodel.StateCurrent, "running digest matches remote digest; image is up to date"
 	}
 
-	return imagecheck.StateUpdateAvailable, fmt.Sprintf(
+	return checkmodel.StateUpdateAvailable, fmt.Sprintf(
 		"%q is a floating tag; remote digest differs from running digest",
 		target.ImageRef,
 	)
@@ -281,16 +281,16 @@ func checkDigestState(target *imagecheck.CheckTarget, chk *db.ImageCheck) (state
 // not from the target's base image reference alone, so a no-credential reason names the registry actually checked
 // rather than whatever registry the base image reference happens to parse to.
 func checkFailureState(
-	target *imagecheck.CheckTarget,
+	target *checkmodel.CheckTarget,
 	pol *labels.Policy,
 	parsed image.Ref,
 	failureClass, policySource string,
 ) (state, policySourceOut, reason string) {
-	resolveRef, _ := imagecheck.DetermineResolveRefForTarget(target, pol, parsed)
+	resolveRef, _ := checkmodel.DetermineResolveRefForTarget(target, pol, parsed)
 
-	return imagecheck.FailureState(
+	return checkmodel.FailureState(
 			failureClass,
-		), policySource, imagecheck.FailureReason(
+		), policySource, checkmodel.FailureReason(
 			failureClass,
 			resolveRef.Registry,
 		)

@@ -25,7 +25,7 @@ import (
 	"database/sql"
 	"slices"
 
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 )
 
@@ -55,7 +55,7 @@ func Flags(base []string, cond *Conditions) []string {
 		}
 	}
 
-	if cond.UpdateState == imagecheck.StateUpdateAvailable {
+	if cond.UpdateState == checkmodel.StateUpdateAvailable {
 		add("image-digest-drift")
 	}
 

@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
@@ -249,7 +250,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 }
 
 // loadChecksByRef groups every image_checks row by the resolved reference it was persisted under
-// (engine.go persistCheck) — see resolvedImageRef. All platform rows for one resolved reference
+// (imagecheck persist.go persistCheck) — see resolvedImageRef. All platform rows for one resolved reference
 // are kept, not collapsed to one: a same-scan tie on last_check_at would otherwise tie-break on
 // platform name and silently discard a failing platform's row in favor of a succeeding one (or
 // vice versa). worstCheck derives the row that should actually drive display state.
@@ -558,7 +559,7 @@ func serviceToJSON(
 
 	applyDeclaredLabels(&rec, row, defaults)
 
-	// image_checks is keyed by the *resolved* reference (engine.go persistCheck), not the
+	// image_checks is keyed by the *resolved* reference (imagecheck persist.go persistCheck), not the
 	// declared row.ImageRef: two services can declare the same ImageRef but resolve to different
 	// images via a runhold.declared-image override, and a lookup keyed by the declared ref would
 	// silently pull one service's check result (including its no-credential/anonymous state)
@@ -585,7 +586,7 @@ func serviceToJSON(
 
 	if state != "" {
 		rec.UpdateState = &state
-		dec := string(imagecheck.DecisionForState(state, rsn))
+		dec := string(checkmodel.DecisionForState(state, rsn))
 		rec.Decision = &dec
 	}
 
@@ -673,7 +674,7 @@ func serviceForensics(
 			rsn = chk.FailureDetail.String
 		}
 
-		dec := string(imagecheck.DecisionForState(updateState, rsn))
+		dec := string(checkmodel.DecisionForState(updateState, rsn))
 		foren.Decision = &dec
 	}
 

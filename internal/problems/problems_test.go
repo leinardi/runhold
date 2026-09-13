@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/problems"
@@ -90,7 +90,7 @@ func declaredImageService() db.Service {
 // resolvedRef is the reference the engine would have persisted this service's check under, computed
 // the same way the projection looks it up so the fixture cannot drift from the lookup.
 func resolvedRef(svc *db.Service) string {
-	target := imagecheck.TargetFromService(svc)
+	target := checkmodel.TargetFromService(svc)
 
 	return imagestate.ResolvedRefForTarget(&target, labels.Defaults{})
 }
@@ -329,7 +329,7 @@ func TestComposeRefreshFailureResolvesThroughContainers(t *testing.T) {
 		ComposeProject: text("media"),
 		ComposeService: text("web"),
 	}
-	target := imagecheck.TargetFromContainer(&cont)
+	target := checkmodel.TargetFromContainer(&cont)
 	ref := imagestate.ResolvedRefForTarget(&target, labels.Defaults{})
 
 	snap := &problems.Snapshot{

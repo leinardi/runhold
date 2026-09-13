@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 )
@@ -46,7 +46,7 @@ func currentCheck() *db.ImageCheck {
 func majorRelease() *db.ImageReleaseCheck {
 	return &db.ImageReleaseCheck{
 		RunningTag:  "1.2.3",
-		Status:      imagecheck.ReleaseStatusMajorAvailable,
+		Status:      checkmodel.ReleaseStatusMajorAvailable,
 		LatestMajor: sql.NullString{String: "2.0.0", Valid: true},
 	}
 }
@@ -73,21 +73,21 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 			imageRef:  "nginx:stable",
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateMajorAvailable,
+			wantState: checkmodel.StateMajorAvailable,
 		},
 		{
 			name:      "a semver pin is raised — it is exactly what release detection is for",
 			imageRef:  "nginx:1.2.3",
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateMajorAvailable,
+			wantState: checkmodel.StateMajorAvailable,
 		},
 		{
 			name:      "a digest pin is raised too; the newer major is still worth knowing",
 			imageRef:  "nginx@" + runningDigest,
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateMajorAvailable,
+			wantState: checkmodel.StateMajorAvailable,
 		},
 		{
 			name:      "monitor-only is raised",
@@ -95,7 +95,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 			labelsRaw: `{"runhold.update":"monitor-only"}`,
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateMajorAvailable,
+			wantState: checkmodel.StateMajorAvailable,
 		},
 		{
 			// The digest update is the actionable answer and Runhold can perform it; the major is
@@ -108,7 +108,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 				LastSuccessAt: sql.NullInt64{Int64: 1_700_000_000, Valid: true},
 			},
 			release:   majorRelease(),
-			wantState: imagecheck.StateUpdateAvailable,
+			wantState: checkmodel.StateUpdateAvailable,
 		},
 		{
 			name:     "a registry failure outranks it",
@@ -118,7 +118,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 				LastCheckAt:  1_700_000_000,
 			},
 			release:   majorRelease(),
-			wantState: imagecheck.StateAuthFailed,
+			wantState: checkmodel.StateAuthFailed,
 		},
 		{
 			name:      "a target that turned release detection off is not raised",
@@ -126,7 +126,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 			labelsRaw: `{"runhold.release-check":"off"}`,
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateCurrent,
+			wantState: checkmodel.StateCurrent,
 		},
 		{
 			// runhold.update=disabled means stop observing entirely, which release detection is
@@ -136,7 +136,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 			labelsRaw: `{"runhold.update":"disabled"}`,
 			check:     currentCheck(),
 			release:   majorRelease(),
-			wantState: imagecheck.StateMonitor,
+			wantState: checkmodel.StateMonitor,
 		},
 		{
 			name:     "a release status other than major-available changes nothing",
@@ -144,15 +144,15 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 			check:    currentCheck(),
 			release: &db.ImageReleaseCheck{
 				RunningTag: "1.2.3",
-				Status:     imagecheck.ReleaseStatusMinorAvailable,
+				Status:     checkmodel.ReleaseStatusMinorAvailable,
 			},
-			wantState: imagecheck.StateCurrent,
+			wantState: checkmodel.StateCurrent,
 		},
 		{
 			name:      "no release row at all",
 			imageRef:  "nginx:stable",
 			check:     currentCheck(),
-			wantState: imagecheck.StateCurrent,
+			wantState: checkmodel.StateCurrent,
 		},
 	}
 
@@ -160,7 +160,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			target := imagecheck.CheckTarget{
+			target := checkmodel.CheckTarget{
 				ID:            "svc-a",
 				Name:          "svc-a",
 				ImageRef:      tc.imageRef,
@@ -186,7 +186,7 @@ func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
 func TestDeriveForTarget_MajorAvailableReasonNamesBothTags(t *testing.T) {
 	t.Parallel()
 
-	target := imagecheck.CheckTarget{
+	target := checkmodel.CheckTarget{
 		ID:            "svc-a",
 		Name:          "svc-a",
 		ImageRef:      "nginx:1.2.3",
@@ -200,7 +200,7 @@ func TestDeriveForTarget_MajorAvailableReasonNamesBothTags(t *testing.T) {
 		labels.Defaults{},
 	)
 
-	assert.Equal(t, imagecheck.StateMajorAvailable, state)
+	assert.Equal(t, checkmodel.StateMajorAvailable, state)
 	assert.Contains(t, reason, "running 1.2.3")
 	assert.Contains(t, reason, "newer major 2.0.0")
 	assert.Contains(t, reason, "IaC",
@@ -214,7 +214,7 @@ func TestDecisionForState_MajorAvailableIsInformational(t *testing.T) {
 
 	assert.Equal(
 		t,
-		imagecheck.DecisionInformational,
-		imagecheck.DecisionForState(imagecheck.StateMajorAvailable, ""),
+		checkmodel.DecisionInformational,
+		checkmodel.DecisionForState(checkmodel.StateMajorAvailable, ""),
 	)
 }

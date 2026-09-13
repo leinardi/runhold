@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/logtest"
 	"github.com/leinardi/runhold/internal/maintenance"
@@ -488,8 +489,8 @@ func TestRunner_Run_PartialStatusOnMixedOutcome(t *testing.T) {
 	insertTestService(t, queries, "svc-fail", "agent-2", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-ok":   {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
-		"svc-fail": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-ok":   {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-fail": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{status: wire.ActionStatusFailure}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)

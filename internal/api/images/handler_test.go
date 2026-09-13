@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/logtest"
@@ -107,17 +108,17 @@ func TestImagesList_SemverPinnedState(t *testing.T) {
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StateSemverPinned {
+	if gotState != checkmodel.StateSemverPinned {
 		t.Errorf(
 			"updateState: got %q, want %q — semver-pinned mismap regression",
 			gotState,
-			imagecheck.StateSemverPinned,
+			checkmodel.StateSemverPinned,
 		)
 	}
 
 	gotDecision, _ := resp.Items[0]["decision"].(string)
-	if gotDecision != string(imagecheck.DecisionBlocked) {
-		t.Errorf("decision: got %q, want %q", gotDecision, string(imagecheck.DecisionBlocked))
+	if gotDecision != string(checkmodel.DecisionBlocked) {
+		t.Errorf("decision: got %q, want %q", gotDecision, string(checkmodel.DecisionBlocked))
 	}
 }
 
@@ -155,13 +156,13 @@ func TestImagesList_DigestPinnedState(t *testing.T) {
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StatePinned {
-		t.Errorf("updateState: got %q, want %q", gotState, imagecheck.StatePinned)
+	if gotState != checkmodel.StatePinned {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StatePinned)
 	}
 
 	gotDecision, _ := resp.Items[0]["decision"].(string)
-	if gotDecision != string(imagecheck.DecisionUnsafe) {
-		t.Errorf("decision: got %q, want %q", gotDecision, string(imagecheck.DecisionUnsafe))
+	if gotDecision != string(checkmodel.DecisionUnsafe) {
+		t.Errorf("decision: got %q, want %q", gotDecision, string(checkmodel.DecisionUnsafe))
 	}
 }
 
@@ -248,8 +249,8 @@ func TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCross
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StateNoCredential {
-		t.Errorf("updateState: got %q, want %q", gotState, imagecheck.StateNoCredential)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StateNoCredential)
 	}
 
 	gotAnonymous, hasAnonymous := resp.Items[0]["anonymous"].(bool)
@@ -289,7 +290,7 @@ func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) 
 		},
 	})
 
-	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
 	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
@@ -321,11 +322,11 @@ func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) 
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StateNoCredential {
+	if gotState != checkmodel.StateNoCredential {
 		t.Errorf(
 			"updateState: got %q, want %q (declared-image override makes the pinned base ref irrelevant to classification)",
 			gotState,
-			imagecheck.StateNoCredential,
+			checkmodel.StateNoCredential,
 		)
 	}
 }
@@ -366,11 +367,11 @@ func TestImagesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing.T
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StatePinned {
+	if gotState != checkmodel.StatePinned {
 		t.Errorf(
 			"updateState: got %q, want %q (floating base with a pinned override must classify as pinned)",
 			gotState,
-			imagecheck.StatePinned,
+			checkmodel.StatePinned,
 		)
 	}
 }
@@ -567,8 +568,8 @@ func TestImagesList_NoCredentialState(t *testing.T) {
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StateNoCredential {
-		t.Errorf("updateState: got %q, want %q", gotState, imagecheck.StateNoCredential)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StateNoCredential)
 	}
 
 	gotReason, _ := resp.Items[0]["reason"].(string)
@@ -623,10 +624,10 @@ func TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.
 	}
 
 	gotState, _ := resp.Items[0]["updateState"].(string)
-	if gotState != imagecheck.StateNoCredential {
+	if gotState != checkmodel.StateNoCredential {
 		t.Errorf(
 			"updateState: got %q, want %q (monitor-only must not mask a recorded failure)",
-			gotState, imagecheck.StateNoCredential,
+			gotState, checkmodel.StateNoCredential,
 		)
 	}
 }
@@ -650,7 +651,7 @@ func TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testin
 		},
 	})
 
-	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
 	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:stable",

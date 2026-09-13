@@ -318,7 +318,7 @@ func TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T
 		},
 	})
 
-	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
 	// not the declared base ref — see resolvedImageRef).
 	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:latest",
@@ -473,7 +473,7 @@ func TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *test
 		},
 	})
 
-	// Persisted under the resolved override (engine.go persistCheck keys by result.ResolvedRef,
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
 	// not the declared svc.ImageRef — see resolvedImageRef).
 	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
 		ImageRef:     "ghcr.io/org/app:stable",

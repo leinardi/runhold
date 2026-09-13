@@ -28,7 +28,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 )
 
@@ -39,7 +39,7 @@ func majorRow() *db.ImageReleaseCheck {
 		ImageRef:       "nginx:1.2.3",
 		Repository:     "index.docker.io/library/nginx",
 		RunningTag:     "1.2.3",
-		Status:         imagecheck.ReleaseStatusMajorAvailable,
+		Status:         checkmodel.ReleaseStatusMajorAvailable,
 		LatestMajor:    sql.NullString{String: "2.0.0", Valid: true},
 		CandidatesJSON: `[{"tag":"2.0.0","kind":"major"}]`,
 		CheckedAt:      1_700_000_000,
@@ -73,13 +73,13 @@ func TestBuild_ReportsThePolicyOfTheTargetAsking(t *testing.T) {
 		{
 			name:       "a target on the built-in default sees the detection",
 			pol:        policy(labels.ReleaseCheckSemver, labels.SourceDefault, ""),
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: string(labels.SourceDefault),
 		},
 		{
 			name:       "a target whose label turned it off is told disabled",
 			pol:        policy(labels.ReleaseCheckOff, labels.SourceLabel, ""),
-			wantStatus: imagecheck.ReleaseStatusDisabled,
+			wantStatus: checkmodel.ReleaseStatusDisabled,
 			wantSource: string(labels.SourceLabel),
 		},
 		{
@@ -91,7 +91,7 @@ func TestBuild_ReportsThePolicyOfTheTargetAsking(t *testing.T) {
 				labels.SourceConfig,
 				labels.UpdateDisabled,
 			),
-			wantStatus: imagecheck.ReleaseStatusDisabled,
+			wantStatus: checkmodel.ReleaseStatusDisabled,
 			wantSource: string(labels.SourceConfig),
 		},
 		{
@@ -102,7 +102,7 @@ func TestBuild_ReportsThePolicyOfTheTargetAsking(t *testing.T) {
 				labels.SourceConfig,
 				labels.UpdateMonitorOnly,
 			),
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: string(labels.SourceConfig),
 		},
 	}
@@ -146,7 +146,7 @@ func TestBuild_WithoutARowReportsNone(t *testing.T) {
 
 	view := releaseview.Build(nil, policy(labels.ReleaseCheckSemver, labels.SourceDefault, ""))
 
-	assert.Equal(t, imagecheck.ReleaseStatusNone, view.Status)
+	assert.Equal(t, checkmodel.ReleaseStatusNone, view.Status)
 	assert.NotNil(t, view.Candidates, "an empty list is an answer; null is not")
 	assert.Empty(t, view.Candidates)
 }
@@ -170,7 +170,7 @@ func TestAggregate_FoldsAcrossUsers(t *testing.T) {
 				policy(labels.ReleaseCheckOff, labels.SourceLabel, ""),
 				policy(labels.ReleaseCheckSemver, labels.SourceDefault, ""),
 			},
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: string(labels.SourceDefault),
 		},
 		{
@@ -179,7 +179,7 @@ func TestAggregate_FoldsAcrossUsers(t *testing.T) {
 				policy(labels.ReleaseCheckSemver, labels.SourceLabel, ""),
 				policy(labels.ReleaseCheckSemver, labels.SourceConfig, ""),
 			},
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: releaseview.SourceMixed,
 		},
 		{
@@ -188,7 +188,7 @@ func TestAggregate_FoldsAcrossUsers(t *testing.T) {
 				policy(labels.ReleaseCheckOff, labels.SourceLabel, ""),
 				policy(labels.ReleaseCheckSemver, labels.SourceLabel, labels.UpdateDisabled),
 			},
-			wantStatus: imagecheck.ReleaseStatusDisabled,
+			wantStatus: checkmodel.ReleaseStatusDisabled,
 			wantSource: string(labels.SourceLabel),
 		},
 		{
@@ -197,13 +197,13 @@ func TestAggregate_FoldsAcrossUsers(t *testing.T) {
 				policy(labels.ReleaseCheckSemver, labels.SourceConfig, ""),
 				policy(labels.ReleaseCheckSemver, labels.SourceConfig, ""),
 			},
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: string(labels.SourceConfig),
 		},
 		{
 			name:       "no users at all",
 			pols:       nil,
-			wantStatus: imagecheck.ReleaseStatusMajorAvailable,
+			wantStatus: checkmodel.ReleaseStatusMajorAvailable,
 			wantSource: string(labels.SourceDefault),
 		},
 	}
@@ -231,6 +231,6 @@ func TestAggregate_DisabledFoldAlsoReportsMixed(t *testing.T) {
 		policy(labels.ReleaseCheckOff, labels.SourceConfig, ""),
 	})
 
-	assert.Equal(t, imagecheck.ReleaseStatusDisabled, view.Status)
+	assert.Equal(t, checkmodel.ReleaseStatusDisabled, view.Status)
 	assert.Equal(t, releaseview.SourceMixed, view.PolicySource)
 }

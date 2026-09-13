@@ -23,7 +23,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 )
 
 // TestRefreshBlockedReason_MajorAvailable: a workload with a newer major is not being refused
@@ -38,7 +38,7 @@ func TestRefreshBlockedReason_MajorAvailable(t *testing.T) {
 	wkl := &workload{
 		Type:        typeSwarm,
 		ImageState:  imageUniform,
-		UpdateState: imagecheck.StateMajorAvailable,
+		UpdateState: checkmodel.StateMajorAvailable,
 	}
 
 	reason := refreshBlockedReason(wkl, &lookups{})
@@ -60,7 +60,7 @@ func TestRefreshBlockedReason_CurrentIsNotBlocked(t *testing.T) {
 	wkl := &workload{
 		Type:        typeSwarm,
 		ImageState:  imageUniform,
-		UpdateState: imagecheck.StateCurrent,
+		UpdateState: checkmodel.StateCurrent,
 	}
 
 	reason := refreshBlockedReason(wkl, &lookups{})

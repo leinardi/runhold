@@ -24,7 +24,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -80,11 +80,11 @@ func NeedsAttention(outcome string) bool {
 func DecisionOfOutcome(outcome string) string {
 	switch outcome {
 	case OutcomeApplied:
-		return string(imagecheck.DecisionApplied)
+		return string(checkmodel.DecisionApplied)
 	case OutcomeFailed, OutcomePartial, OutcomeTimeout:
-		return string(imagecheck.DecisionUnknown)
+		return string(checkmodel.DecisionUnknown)
 	default: // skipped
-		return string(imagecheck.DecisionSkipped)
+		return string(checkmodel.DecisionSkipped)
 	}
 }
 
@@ -231,13 +231,13 @@ func quarantineSkipDetail(reason string) string {
 // information an operator needs to act. Other states keep their fixed, shorter text.
 func registryFailureDetail(state, reason string) string {
 	switch state {
-	case imagecheck.StateAuthFailed:
+	case checkmodel.StateAuthFailed:
 		return "registry auth failed"
-	case imagecheck.StateForbidden:
+	case checkmodel.StateForbidden:
 		return "registry access forbidden"
-	case imagecheck.StateManifestMismatch:
+	case checkmodel.StateManifestMismatch:
 		return "manifest mismatch"
-	case imagecheck.StateNoCredential:
+	case checkmodel.StateNoCredential:
 		return reason
 	default:
 		return "registry error"
@@ -246,9 +246,9 @@ func registryFailureDetail(state, reason string) string {
 
 func policyBlockedDetail(state string) string {
 	switch state {
-	case imagecheck.StateSemverPinned:
+	case checkmodel.StateSemverPinned:
 		return "semver-pinned"
-	case imagecheck.StateMonitor:
+	case checkmodel.StateMonitor:
 		return "monitor-only"
 	default:
 		return "policy blocked"

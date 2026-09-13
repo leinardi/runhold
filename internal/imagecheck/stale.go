@@ -28,6 +28,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -223,7 +224,7 @@ func trackedImageRefs(ctx context.Context, queries StaleChecksLister) (map[strin
 		// key "tracked" forever — nothing ever writes it again, so it would never get filtered out
 		// as stale-and-orphaned, producing a permanent false image_check.stale notification.
 		policy := labels.Read(labels.DecodeNullJSONStrict(svcs[idx].Labels), labels.Defaults{})
-		_, resolvedRefStr := DetermineResolveRef(&svcs[idx], &policy, ref)
+		_, resolvedRefStr := checkmodel.DetermineResolveRef(&svcs[idx], &policy, ref)
 
 		tracked[resolvedRefStr] = struct{}{}
 	}

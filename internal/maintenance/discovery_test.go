@@ -26,6 +26,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
 
@@ -49,8 +50,8 @@ func TestRunner_Run_LabelFiltering(t *testing.T) {
 	)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-included": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
-		"svc-excluded": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-included": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-excluded": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
@@ -119,8 +120,8 @@ func TestRunner_Run_LabelFiltering_Exclude(t *testing.T) {
 	)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-kept":  {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
-		"svc-batch": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-kept":  {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-batch": {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
 	}}
 	disp := &fakeDispatcher{}
 	refresher := maintenance.NewRefresher(queries, checker, disp, nil)

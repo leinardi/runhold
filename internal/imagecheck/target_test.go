@@ -28,14 +28,10 @@ import (
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
-	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
 )
-
-// A Compose service has an image reference, a declared override, labels and a platform, and no
-// Swarm task to infer anything from. These cover the half of the abstraction that a service could
-// never exercise: a target that supplies its own platform set.
 
 func TestCheckImage_ComposeTargetIsCheckedOnItsOwnPlatform(t *testing.T) {
 	t.Parallel()
@@ -51,7 +47,7 @@ func TestCheckImage_ComposeTargetIsCheckedOnItsOwnPlatform(t *testing.T) {
 
 	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
-	target := TargetFromContainer(&db.Container{
+	target := checkmodel.TargetFromContainer(&db.Container{
 		ContainerID:  "ctr-1",
 		Name:         "media-web-1",
 		ImageRef:     "nginx:latest",
@@ -76,7 +72,7 @@ func TestCheckImage_ComposeTargetIsCheckedOnItsOwnPlatform(t *testing.T) {
 		t.Errorf("remote digest = %q, want the arm64 manifest's", result.RemoteDigest)
 	}
 
-	if result.UpdateState != StateUpdateAvailable {
+	if result.UpdateState != checkmodel.StateUpdateAvailable {
 		t.Errorf(
 			"state = %q, want an update against a different running digest",
 			result.UpdateState,
@@ -104,7 +100,7 @@ func TestCheckImage_ComposeTargetWithNoPlatformFallsBackWithoutClaimingAuthority
 
 	// An agent that has not reported the container's platform yet: the check still runs, against
 	// the default platform, but the set is a guess and must not be treated as the whole truth.
-	target := TargetFromContainer(&db.Container{
+	target := checkmodel.TargetFromContainer(&db.Container{
 		ContainerID: "ctr-2",
 		Name:        "media-api-1",
 		ImageRef:    "nginx:latest",
@@ -192,7 +188,7 @@ func TestCheckImage_AComposeTargetLeavesASiblingsRowAlone(t *testing.T) {
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
 	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
-	target := TargetFromContainer(&db.Container{
+	target := checkmodel.TargetFromContainer(&db.Container{
 		ContainerID:    "ctr-arm64",
 		Name:           "media-web-2",
 		ImageRef:       "nginx:latest",
@@ -250,73 +246,6 @@ func insertComposeContainer(
 	}
 }
 
-func TestDetermineResolveRefForTarget_KeepsTheServicePrecedence(t *testing.T) {
-	t.Parallel()
-
-	const (
-		running  = "nginx:latest"
-		declared = "nginx:1.28"
-		labeled  = "nginx:1.29"
-	)
-
-	cases := []struct {
-		name   string
-		target CheckTarget
-		policy labels.Policy
-		want   string
-	}{
-		{
-			name:   "nothing overrides what the target runs",
-			target: CheckTarget{ImageRef: running},
-			want:   running,
-		},
-		{
-			name:   "a spec-level declared reference outranks it",
-			target: CheckTarget{ImageRef: running, DeclaredRef: declared},
-			want:   declared,
-		},
-		{
-			// The label is the operator's most specific statement, so it wins even over a declared
-			// reference — the same order a Swarm service has always used.
-			name:   "the label outranks both",
-			target: CheckTarget{ImageRef: running, DeclaredRef: declared},
-			policy: labels.Policy{DeclaredImage: labeled},
-			want:   labeled,
-		},
-		{
-			name:   "an unparseable label falls back rather than failing",
-			target: CheckTarget{ImageRef: running},
-			policy: labels.Policy{DeclaredImage: "::not a ref::"},
-			want:   running,
-		},
-	}
-
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			t.Parallel()
-
-			defaultRef := mustParseRef(t, testCase.target.ImageRef)
-
-			_, resolved := DetermineResolveRefForTarget(
-				&testCase.target, &testCase.policy, defaultRef)
-			if resolved != testCase.want {
-				t.Errorf("resolved = %q, want %q", resolved, testCase.want)
-			}
-		})
-	}
-}
-
-func mustParseRef(t *testing.T, ref string) image.Ref {
-	t.Helper()
-
-	parsed, err := image.Parse(ref)
-	if err != nil {
-		t.Fatalf("parse %q: %v", ref, err)
-	}
-
-	return parsed
-}
-
 // TestContainerTargets_CollapsesReplicasOfOneImage: image_checks is keyed by (reference, platform), so
 // six replicas of one image are one question. Keying on anything a container carries per instance --
 // Compose stamps a container number and a config hash on every one -- would dedupe nothing, and the
@@ -343,7 +272,7 @@ func TestContainerTargets_CollapsesReplicasOfOneImage(t *testing.T) {
 
 	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
-	targets := eng.containerTargets(ctx)
+	targets := containerTargets(ctx, eng.queries, eng.Defaults())
 	if len(targets) != 1 {
 		t.Fatalf("built %d targets for one image on one platform, want 1", len(targets))
 	}
@@ -364,7 +293,7 @@ func TestContainerTargets_KeepsTargetsThatAskDifferentQuestions(t *testing.T) {
 
 	// Two platforms are two rows, and a declared-image override resolves somewhere else entirely --
 	// three questions, however similar the containers look.
-	targets := eng.containerTargets(ctx)
+	targets := containerTargets(ctx, eng.queries, eng.Defaults())
 	if len(targets) != 3 {
 		t.Errorf("built %d targets, want one per distinct question", len(targets))
 	}
@@ -392,7 +321,7 @@ func TestContainerTargets_AnswersForStandaloneContainersToo(t *testing.T) {
 
 	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
-	targets := eng.containerTargets(ctx)
+	targets := containerTargets(ctx, eng.queries, eng.Defaults())
 	if len(targets) != 1 || targets[0].ID != "solo" {
 		t.Errorf("targets = %+v, want the standalone container", targets)
 	}
@@ -441,7 +370,7 @@ func TestContainerTargets_SkipsAContainerRunningAnImageNobodyCanName(t *testing.
 
 	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
-	if targets := eng.containerTargets(ctx); len(targets) != 0 {
+	if targets := containerTargets(ctx, eng.queries, eng.Defaults()); len(targets) != 0 {
 		t.Errorf(
 			"targets = %+v, want none: none of these names an image anyone could pull",
 			targets,
@@ -476,7 +405,7 @@ func TestContainerTargets_SkipsWhatTheServicePathAlreadyAnswers(t *testing.T) {
 
 	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
-	if targets := eng.containerTargets(ctx); len(targets) != 0 {
+	if targets := containerTargets(ctx, eng.queries, eng.Defaults()); len(targets) != 0 {
 		t.Errorf("targets = %+v, want none", targets)
 	}
 }

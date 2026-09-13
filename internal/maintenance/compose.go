@@ -32,7 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
@@ -334,7 +334,7 @@ func (rn *Runner) evaluateComposeTarget(
 	}
 
 	state, reason := composeImageState(inputs, target)
-	if state != imagecheck.StateUpdateAvailable {
+	if state != checkmodel.StateUpdateAvailable {
 		return finish(resultSkipped, "skipped: "+skipReason(state, reason))
 	}
 
@@ -502,8 +502,8 @@ func composeResolvedRef(inputs *composeInputs, target *composeTarget) string {
 	return imagestate.ResolvedRefForTarget(&checkTarget, inputs.defaults)
 }
 
-func composeCheckTarget(target *composeTarget) imagecheck.CheckTarget {
-	return imagecheck.CheckTarget{
+func composeCheckTarget(target *composeTarget) checkmodel.CheckTarget {
+	return checkmodel.CheckTarget{
 		ID:            target.id,
 		Name:          target.project + "/" + target.service,
 		ImageRef:      target.imageRef,

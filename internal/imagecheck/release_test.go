@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/testsync"
@@ -190,8 +191,8 @@ func TestCheckReleases_DetectsNewerRelease(t *testing.T) {
 
 	row := releaseRow(t, queries, "nginx:1.2.3")
 
-	if row.Status != ReleaseStatusMajorAvailable {
-		t.Errorf("status = %q, want %q", row.Status, ReleaseStatusMajorAvailable)
+	if row.Status != checkmodel.ReleaseStatusMajorAvailable {
+		t.Errorf("status = %q, want %q", row.Status, checkmodel.ReleaseStatusMajorAvailable)
 	}
 
 	if row.LatestMajor.String != "2.0.0" || row.LatestMinor.String != "1.3.0" ||
@@ -324,7 +325,7 @@ func TestCheckReleasesForRefs_ForceBypassesTheTTL(t *testing.T) {
 		t.Fatalf("cached targeted check: %v", err)
 	}
 
-	if len(cached) != 1 || cached[0].Status != ReleaseStatusMajorAvailable {
+	if len(cached) != 1 || cached[0].Status != checkmodel.ReleaseStatusMajorAvailable {
 		t.Fatalf("targeted results = %+v, want one major-available", cached)
 	}
 
@@ -354,7 +355,7 @@ func TestCheckReleasesForRefs_LeavesUntrackedRowsAlone(t *testing.T) {
 		ImageRef:       "other:1.0.0",
 		Repository:     "index.docker.io/library/other",
 		RunningTag:     "1.0.0",
-		Status:         ReleaseStatusNone,
+		Status:         checkmodel.ReleaseStatusNone,
 		CandidatesJSON: "[]",
 		CheckedAt:      time.Now().UTC().Unix(),
 	})
@@ -386,7 +387,7 @@ func TestCheckReleases_ReconcilesUntrackedRefs(t *testing.T) {
 		ImageRef:       "gone:1.0.0",
 		Repository:     "index.docker.io/library/gone",
 		RunningTag:     "1.0.0",
-		Status:         ReleaseStatusNone,
+		Status:         checkmodel.ReleaseStatusNone,
 		CandidatesJSON: "[]",
 		CheckedAt:      time.Now().UTC().Add(-time.Hour).Unix(),
 	})
@@ -421,17 +422,17 @@ func TestCheckReleases_StatusVocabulary(t *testing.T) {
 			// registry publishes.
 			name:     "a floating tag is not a version this scheme reads",
 			imageRef: "nginx:latest",
-			want:     ReleaseStatusSchemeNotUnderstood,
+			want:     checkmodel.ReleaseStatusSchemeNotUnderstood,
 		},
 		{
 			name:     "a digest-only reference has no version to compare",
 			imageRef: "nginx@" + digest,
-			want:     ReleaseStatusDigestPinned,
+			want:     checkmodel.ReleaseStatusDigestPinned,
 		},
 		{
 			name:       "a repository with nothing newer",
 			imageRef:   "nginx:2.0.0",
-			want:       ReleaseStatusNone,
+			want:       checkmodel.ReleaseStatusNone,
 			wantLister: true,
 		},
 	}
@@ -479,8 +480,8 @@ func TestCheckReleases_FailureIsRecordedAndBacksOff(t *testing.T) {
 	}
 
 	row := releaseRow(t, queries, "nginx:1.2.3")
-	if row.Status != ReleaseStatusCheckFailed {
-		t.Errorf("status = %q, want %q", row.Status, ReleaseStatusCheckFailed)
+	if row.Status != checkmodel.ReleaseStatusCheckFailed {
+		t.Errorf("status = %q, want %q", row.Status, checkmodel.ReleaseStatusCheckFailed)
 	}
 
 	if row.LastSuccessAt.Valid {
@@ -740,7 +741,8 @@ func TestCheckReleases_FloatingTagIsNotAFailure(t *testing.T) {
 		t.Fatalf("CheckReleases: %v", err)
 	}
 
-	if len(sum.Results) != 1 || sum.Results[0].Status != ReleaseStatusSchemeNotUnderstood {
+	if len(sum.Results) != 1 ||
+		sum.Results[0].Status != checkmodel.ReleaseStatusSchemeNotUnderstood {
 		t.Fatalf("results = %+v, want scheme-not-understood", sum.Results)
 	}
 
@@ -786,8 +788,8 @@ func TestCheckReleases_DeferredFailureKeepsItsClass(t *testing.T) {
 			second.FailureClass.String)
 	}
 
-	if second.Status != ReleaseStatusCheckFailed {
-		t.Errorf("status = %q, want %q", second.Status, ReleaseStatusCheckFailed)
+	if second.Status != checkmodel.ReleaseStatusCheckFailed {
+		t.Errorf("status = %q, want %q", second.Status, checkmodel.ReleaseStatusCheckFailed)
 	}
 }
 
@@ -828,7 +830,7 @@ func TestCheckReleases_StaleListStillAnswers(t *testing.T) {
 	}
 
 	row := releaseRow(t, queries, "nginx:1.2.3")
-	if row.Status != ReleaseStatusMajorAvailable {
+	if row.Status != checkmodel.ReleaseStatusMajorAvailable {
 		t.Errorf("status = %q, want the release the stale list still shows", row.Status)
 	}
 

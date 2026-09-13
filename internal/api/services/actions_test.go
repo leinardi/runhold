@@ -41,6 +41,7 @@ import (
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -385,7 +386,7 @@ func TestRefreshDigest_HappyPath(t *testing.T) {
 
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -416,10 +417,10 @@ func TestRefreshDigest_RegistryFailure_NeverOverrideEligible(t *testing.T) {
 	t.Parallel()
 
 	states := []string{
-		imagecheck.StateAuthFailed,
-		imagecheck.StateForbidden,
-		imagecheck.StateRegistryError,
-		imagecheck.StateManifestMismatch,
+		checkmodel.StateAuthFailed,
+		checkmodel.StateForbidden,
+		checkmodel.StateRegistryError,
+		checkmodel.StateManifestMismatch,
 	}
 
 	for _, state := range states {
@@ -535,7 +536,7 @@ func TestRefreshDigest_Override_Pinned_Dispatched(t *testing.T) {
 
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StateSemverPinned,
+			UpdateState:  checkmodel.StateSemverPinned,
 			RemoteDigest: remoteDigest,
 		},
 	}
@@ -609,7 +610,7 @@ func TestRefreshDigest_Override_Monitor_Dispatched(t *testing.T) {
 
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StateMonitor,
+			UpdateState:  checkmodel.StateMonitor,
 			RemoteDigest: remoteDigest,
 		},
 	}
@@ -649,8 +650,8 @@ func TestRefreshDigest_Override_DigestOnlyPinned_Rejected(t *testing.T) {
 	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:running")
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StatePinned,
-			FailureClass: imagecheck.FailureClassDigestOnlyPinned,
+			UpdateState:  checkmodel.StatePinned,
+			FailureClass: checkmodel.FailureClassDigestOnlyPinned,
 			RemoteDigest: "",
 		},
 	}
@@ -703,7 +704,7 @@ func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
 
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StateMonitor,
+			UpdateState:  checkmodel.StateMonitor,
 			FailureClass: "registry_timeout",
 			RemoteDigest: "",
 		},
@@ -786,7 +787,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 
 	checker := &fakeImageChecker{
 		result: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}

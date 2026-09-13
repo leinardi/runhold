@@ -31,7 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/rollout"
@@ -376,7 +376,7 @@ func needsAttention(wkl *workload) bool {
 }
 
 func updatesAvailable(wkl *workload) bool {
-	return wkl.UpdateState == imagecheck.StateUpdateAvailable
+	return wkl.UpdateState == checkmodel.StateUpdateAvailable
 }
 
 // releaseAvailable counts a workload the projection has an actual newer release for.
@@ -390,9 +390,9 @@ func releaseAvailable(wkl *workload) bool {
 	}
 
 	switch wkl.Release.Status {
-	case imagecheck.ReleaseStatusMajorAvailable,
-		imagecheck.ReleaseStatusMinorAvailable,
-		imagecheck.ReleaseStatusPatchAvailable:
+	case checkmodel.ReleaseStatusMajorAvailable,
+		checkmodel.ReleaseStatusMinorAvailable,
+		checkmodel.ReleaseStatusPatchAvailable:
 		return true
 	default:
 		return false

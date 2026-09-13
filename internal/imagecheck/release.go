@@ -33,36 +33,13 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 	"github.com/leinardi/runhold/internal/semvertag"
-)
-
-// Release-status vocabulary.  These are wire values: they are persisted, projected and rendered
-// as-is, and image_release_checks.status enforces every one of them but ReleaseStatusDisabled.
-const (
-	// ReleaseStatusNone means the repository publishes nothing newer than the running tag.
-	ReleaseStatusNone = "none"
-	// ReleaseStatusPatchAvailable, MinorAvailable and MajorAvailable name the highest kind found.
-	ReleaseStatusPatchAvailable = "patch-available"
-	ReleaseStatusMinorAvailable = "minor-available"
-	ReleaseStatusMajorAvailable = "major-available"
-	// ReleaseStatusSchemeNotUnderstood means the running tag is not a version this scheme reads —
-	// "latest", a build date, a naming convention Runhold has no rule for. It is a fact about the
-	// repository, not a failure.
-	ReleaseStatusSchemeNotUnderstood = "scheme-not-understood"
-	// ReleaseStatusCheckFailed means Runhold could not find out. Distinct from none, which asserts
-	// there is nothing newer.
-	ReleaseStatusCheckFailed = "check-failed"
-	// ReleaseStatusDigestPinned means the reference names a digest and no tag, so there is no
-	// version to compare and no tag list is fetched.
-	ReleaseStatusDigestPinned = "digest-pinned"
-	// ReleaseStatusDisabled is derived per target at projection time and never persisted: the
-	// release row is keyed by image reference, and one reference can be used by targets whose
-	// policies disagree.
-	ReleaseStatusDisabled = "disabled"
 )
 
 const (
@@ -217,10 +194,49 @@ type ReleaseEvent struct {
 	Targets    []ReleaseTargetRef `json:"targets"`
 }
 
+// ReleaseChecker is release detection: it lists each tracked repository's tags, caches the listing
+// for the configured TTL, compares the running tag against what the repository publishes, persists
+// the answer and announces newly detected releases.
+//
+// The Engine constructs one and embeds it. It shares the engine's persistence, bus and label
+// defaults, so a release answer is keyed and gated exactly as the digest check is, but it owns
+// none of the digest path and nothing on that path waits on it.
+type ReleaseChecker struct {
+	queries         Queries
+	bus             *eventbus.Bus
+	defaults        labels.Defaults
+	tagLister       registry.TagLister
+	releaseInterval time.Duration
+}
+
+// newReleaseChecker builds a release checker with no tag lister, which answers every release check
+// with an empty result until SetTagLister installs one.
+func newReleaseChecker(
+	queries Queries,
+	bus *eventbus.Bus,
+	defaults labels.Defaults,
+) *ReleaseChecker {
+	return &ReleaseChecker{queries: queries, bus: bus, defaults: defaults}
+}
+
+// SetTagLister installs the tag lister release detection reads repositories
+// with.  It is a setter rather than a constructor argument because tag listing
+// is optional: an engine without one still performs every digest check, which
+// is the part a same-reference refresh depends on.
+//
+// It must be called during wiring, before the engine is handed to anything that
+// runs checks — the handlers, the scan runner, the startup sweep.  The field is
+// unsynchronized on purpose: an engine whose lister can change while a sweep is
+// reading it has a race, and the fix for that is to finish wiring first, not to
+// make the swap atomic.
+func (rc *ReleaseChecker) SetTagLister(lister registry.TagLister) {
+	rc.tagLister = lister
+}
+
 // SetReleaseCheckInterval installs the tag-list TTL.  Like SetTagLister it must be called during
 // wiring, before the engine is handed to anything that runs checks.
-func (eng *Engine) SetReleaseCheckInterval(interval time.Duration) {
-	eng.releaseInterval = interval
+func (rc *ReleaseChecker) SetReleaseCheckInterval(interval time.Duration) {
+	rc.releaseInterval = interval
 }
 
 // Sweep runs a full digest check followed by a release check, and reports both.
@@ -254,12 +270,12 @@ func (eng *Engine) Sweep(ctx context.Context) (Summary, ReleaseSummary, error) {
 //
 // An engine with no tag lister answers an empty summary: release detection is optional, and an
 // engine without one still performs every digest check.
-func (eng *Engine) CheckReleases(ctx context.Context) (ReleaseSummary, error) {
-	if eng.tagLister == nil {
+func (rc *ReleaseChecker) CheckReleases(ctx context.Context) (ReleaseSummary, error) {
+	if rc.tagLister == nil {
 		return ReleaseSummary{}, nil
 	}
 
-	works, err := eng.releaseWork(ctx, nil)
+	works, err := rc.releaseWork(ctx, nil)
 	if err != nil {
 		return ReleaseSummary{}, err
 	}
@@ -269,20 +285,20 @@ func (eng *Engine) CheckReleases(ctx context.Context) (ReleaseSummary, error) {
 	// leftover.
 	passStart := time.Now().UTC().Unix()
 
-	previous := eng.previousReleaseChecks(ctx, nil)
-	results := eng.runReleasePass(ctx, works, previous, false)
+	previous := rc.previousReleaseChecks(ctx, nil)
+	results := rc.runReleasePass(ctx, works, previous, false)
 
 	tracked := make([]string, 0, len(works))
 	for _, work := range works {
 		tracked = append(tracked, work.refStr)
 	}
 
-	err = eng.queries.DeleteImageReleaseChecksNotIn(ctx, tracked, passStart)
+	err = rc.queries.DeleteImageReleaseChecksNotIn(ctx, tracked, passStart)
 	if err != nil {
 		logger.L().Warn("reconcile release checks failed", slog.String("err", err.Error()))
 	}
 
-	eng.publishReleaseDetections(ctx, works, results, previous)
+	rc.publishReleaseDetections(ctx, works, results, previous)
 
 	return releaseSummary(results), nil
 }
@@ -296,12 +312,12 @@ func (eng *Engine) CheckReleases(ctx context.Context) (ReleaseSummary, error) {
 //
 // Untracked rows are left alone. Reconciliation deletes what nothing runs any more, and this pass
 // saw only the references it was asked about — it has no basis for that judgment.
-func (eng *Engine) CheckReleasesForRefs(
+func (rc *ReleaseChecker) CheckReleasesForRefs(
 	ctx context.Context,
 	refs []string,
 	force bool,
 ) ([]ReleaseResult, error) {
-	if eng.tagLister == nil || len(refs) == 0 {
+	if rc.tagLister == nil || len(refs) == 0 {
 		return nil, nil
 	}
 
@@ -310,15 +326,15 @@ func (eng *Engine) CheckReleasesForRefs(
 		wanted[ref] = struct{}{}
 	}
 
-	works, err := eng.releaseWork(ctx, wanted)
+	works, err := rc.releaseWork(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
 
-	previous := eng.previousReleaseChecks(ctx, refs)
-	results := eng.runReleasePass(ctx, works, previous, force)
+	previous := rc.previousReleaseChecks(ctx, refs)
+	results := rc.runReleasePass(ctx, works, previous, force)
 
-	eng.publishReleaseDetections(ctx, works, results, previous)
+	rc.publishReleaseDetections(ctx, works, results, previous)
 
 	return results, nil
 }
@@ -346,21 +362,21 @@ type releaseWork struct {
 //
 // only, when not nil, keeps just the references it names — the targeted forms answer for what they
 // were asked about and do the work for nothing else.
-func (eng *Engine) releaseWork(
+func (rc *ReleaseChecker) releaseWork(
 	ctx context.Context,
 	only map[string]struct{},
 ) ([]*releaseWork, error) {
-	svcs, err := eng.queries.ListServices(ctx)
+	svcs, err := rc.queries.ListServices(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list services: %w", err)
 	}
 
-	targets := make([]CheckTarget, 0, len(svcs))
+	targets := make([]checkmodel.CheckTarget, 0, len(svcs))
 	for idx := range svcs {
-		targets = append(targets, TargetFromService(&svcs[idx]))
+		targets = append(targets, checkmodel.TargetFromService(&svcs[idx]))
 	}
 
-	targets = append(targets, eng.containerTargets(ctx)...)
+	targets = append(targets, containerTargets(ctx, rc.queries, rc.defaults)...)
 
 	byRef := make(map[string]*releaseWork, len(targets))
 	order := make([]string, 0, len(targets))
@@ -375,13 +391,17 @@ func (eng *Engine) releaseWork(
 
 		policy := labels.Read(
 			labels.DecodeJSONStrict(target.Labels),
-			eng.Defaults(),
+			rc.defaults,
 		)
 		if policy.ReleaseCheck == labels.ReleaseCheckOff || policy.Update == labels.UpdateDisabled {
 			continue
 		}
 
-		resolveRef, resolvedRefStr := DetermineResolveRefForTarget(target, &policy, parsed)
+		resolveRef, resolvedRefStr := checkmodel.DetermineResolveRefForTarget(
+			target,
+			&policy,
+			parsed,
+		)
 
 		if only != nil {
 			_, wanted := only[resolvedRefStr]
@@ -431,7 +451,7 @@ func repositoryKey(ref image.Ref) string {
 // Concurrency is per repository rather than per reference, which is what makes one tag list serve
 // all of its references; the per-host gate inside the registry client orders what reaches any one
 // registry.
-func (eng *Engine) runReleasePass(
+func (rc *ReleaseChecker) runReleasePass(
 	ctx context.Context,
 	works []*releaseWork,
 	previous map[string]db.ImageReleaseCheck,
@@ -451,7 +471,7 @@ func (eng *Engine) runReleasePass(
 		// rate-limit budget for nothing.
 		if !work.versioned {
 			results[idx] = computeRelease(work, tagListing{}, priorRelease(previous, work.refStr))
-			eng.persistRelease(ctx, &results[idx])
+			rc.persistRelease(ctx, &results[idx])
 			metrics.RecordReleaseCheck()
 
 			continue
@@ -465,13 +485,13 @@ func (eng *Engine) runReleasePass(
 
 	for repository, members := range byRepository {
 		grp.Go(func() error {
-			listing := eng.tagsForRepository(gCtx, repository, members[0], force)
+			listing := rc.tagsForRepository(gCtx, repository, members[0], force)
 
 			for _, work := range members {
 				result := computeRelease(work, listing, priorRelease(previous, work.refStr))
 				results[index[work]] = result
 
-				eng.persistRelease(gCtx, &result)
+				rc.persistRelease(gCtx, &result)
 				metrics.RecordReleaseCheck()
 			}
 
@@ -518,19 +538,19 @@ func priorRelease(previous map[string]db.ImageReleaseCheck, ref string) *db.Imag
 // Reuse is bounded by the TTL, and a repository whose last fetch failed is left alone until its
 // retry time. force skips both — an operator asking for a check now is asking Runhold to look now
 // — but not host backoff, which the transport enforces underneath.
-func (eng *Engine) tagsForRepository(
+func (rc *ReleaseChecker) tagsForRepository(
 	ctx context.Context,
 	repository string,
 	sample *releaseWork,
 	force bool,
 ) tagListing {
 	now := time.Now().UTC()
-	cached, hasCache := eng.cachedTagList(ctx, repository)
+	cached, hasCache := rc.cachedTagList(ctx, repository)
 
 	var stale []string
 
 	if hasCache {
-		tags, fresh := reusableTags(cached, now, eng.tagListTTL())
+		tags, fresh := reusableTags(cached, now, rc.tagListTTL())
 		if fresh && !force {
 			return tagListing{tags: tags}
 		}
@@ -544,9 +564,9 @@ func (eng *Engine) tagsForRepository(
 		}
 	}
 
-	tags, err := eng.tagLister.ListTags(ctx, sample.ref)
+	tags, err := rc.tagLister.ListTags(ctx, sample.ref)
 	if err != nil {
-		eng.persistTagListFailure(ctx, repository, now, err)
+		rc.persistTagListFailure(ctx, repository, now, err)
 
 		return tagListing{
 			tags:          stale,
@@ -555,7 +575,7 @@ func (eng *Engine) tagsForRepository(
 		}
 	}
 
-	eng.persistTagList(ctx, repository, now, tags)
+	rc.persistTagList(ctx, repository, now, tags)
 
 	return tagListing{tags: tags}
 }
@@ -563,11 +583,11 @@ func (eng *Engine) tagsForRepository(
 // cachedTagList reads the stored tag list, treating a read failure as a cache miss: the fetch that
 // follows is the safe answer, and refusing to check because the cache could not be read would turn
 // a storage hiccup into a reporting outage.
-func (eng *Engine) cachedTagList(
+func (rc *ReleaseChecker) cachedTagList(
 	ctx context.Context,
 	repository string,
 ) (*db.ImageTagList, bool) {
-	row, err := eng.queries.GetImageTagList(ctx, repository)
+	row, err := rc.queries.GetImageTagList(ctx, repository)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			logger.L().Warn("read cached tag list failed",
@@ -621,7 +641,7 @@ func recordedTagListFailure(row *db.ImageTagList, stale []string) tagListing {
 	}
 
 	if listing.failureClass == "" {
-		listing.failureClass = failureClassTransport
+		listing.failureClass = checkmodel.FailureClassTransport
 	}
 
 	if listing.failureDetail == "" {
@@ -631,15 +651,15 @@ func recordedTagListFailure(row *db.ImageTagList, stale []string) tagListing {
 	return listing
 }
 
-func (eng *Engine) tagListTTL() time.Duration {
-	if eng.releaseInterval <= 0 {
+func (rc *ReleaseChecker) tagListTTL() time.Duration {
+	if rc.releaseInterval <= 0 {
 		return defaultReleaseCheckInterval
 	}
 
-	return eng.releaseInterval
+	return rc.releaseInterval
 }
 
-func (eng *Engine) persistTagList(
+func (rc *ReleaseChecker) persistTagList(
 	ctx context.Context,
 	repository string,
 	now time.Time,
@@ -654,7 +674,7 @@ func (eng *Engine) persistTagList(
 		return
 	}
 
-	err = eng.queries.UpsertImageTagList(ctx, &db.UpsertImageTagListParams{
+	err = rc.queries.UpsertImageTagList(ctx, &db.UpsertImageTagListParams{
 		Repository:    repository,
 		TagsJson:      sql.NullString{String: string(encoded), Valid: true},
 		FetchedAt:     now.Unix(),
@@ -667,13 +687,13 @@ func (eng *Engine) persistTagList(
 	}
 }
 
-func (eng *Engine) persistTagListFailure(
+func (rc *ReleaseChecker) persistTagListFailure(
 	ctx context.Context,
 	repository string,
 	now time.Time,
 	cause error,
 ) {
-	err := eng.queries.UpsertImageTagList(ctx, &db.UpsertImageTagListParams{
+	err := rc.queries.UpsertImageTagList(ctx, &db.UpsertImageTagListParams{
 		Repository:    repository,
 		FetchedAt:     now.Unix(),
 		FailureClass:  sql.NullString{String: classifyFailure(cause), Valid: true},
@@ -714,7 +734,7 @@ func computeRelease(
 
 	// A digest-only reference names an immutable manifest: there is no version to compare.
 	if !work.ref.HasTag {
-		result.Status = ReleaseStatusDigestPinned
+		result.Status = checkmodel.ReleaseStatusDigestPinned
 		result.FailureClass = ""
 		result.FailureDetail = ""
 		result.LastSuccessAt = checkedAt
@@ -725,7 +745,7 @@ func computeRelease(
 	// A running tag this scheme cannot read has no comparison to make, whatever the repository
 	// publishes.
 	if !work.versioned {
-		result.Status = ReleaseStatusSchemeNotUnderstood
+		result.Status = checkmodel.ReleaseStatusSchemeNotUnderstood
 		result.FailureClass = ""
 		result.FailureDetail = ""
 		result.LastSuccessAt = checkedAt
@@ -736,13 +756,13 @@ func computeRelease(
 	// Nothing to compare against and a failure to explain why: "could not find out", which is a
 	// different claim from "nothing newer".
 	if len(listing.tags) == 0 && listing.failed() {
-		result.Status = ReleaseStatusCheckFailed
+		result.Status = checkmodel.ReleaseStatusCheckFailed
 
 		return result
 	}
 
 	candidates := semvertag.Candidates(work.runningTag, listing.tags)
-	result.Status = ReleaseStatusNone
+	result.Status = checkmodel.ReleaseStatusNone
 
 	for _, cand := range candidates {
 		result.Candidates = append(result.Candidates, ReleaseCandidate{
@@ -761,11 +781,11 @@ func computeRelease(
 
 	switch {
 	case result.LatestMajor != "":
-		result.Status = ReleaseStatusMajorAvailable
+		result.Status = checkmodel.ReleaseStatusMajorAvailable
 	case result.LatestMinor != "":
-		result.Status = ReleaseStatusMinorAvailable
+		result.Status = checkmodel.ReleaseStatusMinorAvailable
 	case result.LatestPatch != "":
-		result.Status = ReleaseStatusPatchAvailable
+		result.Status = checkmodel.ReleaseStatusPatchAvailable
 	}
 
 	return result
@@ -804,7 +824,7 @@ func latestTagOfKind(cands []semvertag.Candidate, kind semvertag.Kind) string {
 
 // persistRelease writes the detection half of the row. The delivery watermark is the notifier's,
 // and this statement does not name it (D6).
-func (eng *Engine) persistRelease(ctx context.Context, result *ReleaseResult) {
+func (rc *ReleaseChecker) persistRelease(ctx context.Context, result *ReleaseResult) {
 	encoded, err := json.Marshal(result.candidatesOrEmpty())
 	if err != nil {
 		logger.L().Warn("encode release candidates failed",
@@ -814,7 +834,7 @@ func (eng *Engine) persistRelease(ctx context.Context, result *ReleaseResult) {
 		return
 	}
 
-	err = eng.queries.UpsertImageReleaseCheck(ctx, &db.UpsertImageReleaseCheckParams{
+	err = rc.queries.UpsertImageReleaseCheck(ctx, &db.UpsertImageReleaseCheckParams{
 		ImageRef:       result.ImageRef,
 		Repository:     result.Repository,
 		RunningTag:     result.RunningTag,
@@ -855,15 +875,15 @@ func nullableTag(value string) sql.NullString {
 // A full pass reads the table once — it needs the whole set anyway, and one query is one lock on a
 // single-writer database. A targeted pass reads only the references it was asked about: an HTTP
 // check for one service has no reason to scan every release row in the deployment.
-func (eng *Engine) previousReleaseChecks(
+func (rc *ReleaseChecker) previousReleaseChecks(
 	ctx context.Context,
 	refs []string,
 ) map[string]db.ImageReleaseCheck {
 	if refs != nil {
-		return eng.previousReleaseChecksFor(ctx, refs)
+		return rc.previousReleaseChecksFor(ctx, refs)
 	}
 
-	rows, err := eng.queries.ListImageReleaseChecks(ctx)
+	rows, err := rc.queries.ListImageReleaseChecks(ctx)
 	if err != nil {
 		logger.L().Warn("read previous release checks failed", slog.String("err", err.Error()))
 
@@ -878,14 +898,14 @@ func (eng *Engine) previousReleaseChecks(
 	return previous
 }
 
-func (eng *Engine) previousReleaseChecksFor(
+func (rc *ReleaseChecker) previousReleaseChecksFor(
 	ctx context.Context,
 	refs []string,
 ) map[string]db.ImageReleaseCheck {
 	previous := make(map[string]db.ImageReleaseCheck, len(refs))
 
 	for _, ref := range refs {
-		row, err := eng.queries.GetImageReleaseCheck(ctx, ref)
+		row, err := rc.queries.GetImageReleaseCheck(ctx, ref)
 		if err != nil {
 			// A reference with no row has never been notified about, which is what an absent
 			// entry already means.
@@ -911,13 +931,13 @@ func (eng *Engine) previousReleaseChecksFor(
 // proves the bus accepted the event. The notifier advances it after a route matched and every
 // resolved channel delivered, so a release that reached nobody is re-evaluated on the next pass
 // rather than recorded as sent.
-func (eng *Engine) publishReleaseDetections(
+func (rc *ReleaseChecker) publishReleaseDetections(
 	ctx context.Context,
 	works []*releaseWork,
 	results []ReleaseResult,
 	previous map[string]db.ImageReleaseCheck,
 ) {
-	if eng.bus == nil {
+	if rc.bus == nil {
 		return
 	}
 
@@ -951,7 +971,7 @@ func (eng *Engine) publishReleaseDetections(
 	for start := 0; start < len(events); start += maxReleaseEventsPerEvent {
 		end := min(start+maxReleaseEventsPerEvent, len(events))
 
-		delivered := eng.bus.PublishBlocking(publishCtx, eventbus.Event{
+		delivered := rc.bus.PublishBlocking(publishCtx, eventbus.Event{
 			Type:    eventbus.EventReleaseDetected,
 			Payload: events[start:end],
 		}, perSubscriberPublishTimeout)
@@ -1031,19 +1051,19 @@ func releaseSummary(results []ReleaseResult) ReleaseSummary {
 
 	for idx := range results {
 		switch results[idx].Status {
-		case ReleaseStatusMajorAvailable:
+		case checkmodel.ReleaseStatusMajorAvailable:
 			sum.MajorAvailable++
-		case ReleaseStatusMinorAvailable:
+		case checkmodel.ReleaseStatusMinorAvailable:
 			sum.MinorAvailable++
-		case ReleaseStatusPatchAvailable:
+		case checkmodel.ReleaseStatusPatchAvailable:
 			sum.PatchAvailable++
-		case ReleaseStatusNone:
+		case checkmodel.ReleaseStatusNone:
 			sum.None++
-		case ReleaseStatusSchemeNotUnderstood:
+		case checkmodel.ReleaseStatusSchemeNotUnderstood:
 			sum.SchemeNotUnderstood++
-		case ReleaseStatusDigestPinned:
+		case checkmodel.ReleaseStatusDigestPinned:
 			sum.DigestPinned++
-		case ReleaseStatusCheckFailed:
+		case checkmodel.ReleaseStatusCheckFailed:
 			sum.Failed++
 		}
 	}

@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
 )
@@ -194,12 +195,12 @@ func TestCheck_SemverPinned(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateSemverPinned {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateSemverPinned)
+	if result.UpdateState != checkmodel.StateSemverPinned {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateSemverPinned)
 	}
 
-	if result.Decision != DecisionBlocked {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionBlocked)
+	if result.Decision != checkmodel.DecisionBlocked {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionBlocked)
 	}
 }
 
@@ -219,12 +220,12 @@ func TestCheck_DigestPinned(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StatePinned {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StatePinned)
+	if result.UpdateState != checkmodel.StatePinned {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StatePinned)
 	}
 
-	if result.Decision != DecisionUnsafe {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnsafe)
+	if result.Decision != checkmodel.DecisionUnsafe {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionUnsafe)
 	}
 }
 
@@ -246,12 +247,12 @@ func TestCheck_MonitorLabel(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateMonitor {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
+	if result.UpdateState != checkmodel.StateMonitor {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateMonitor)
 	}
 
-	if result.Decision != DecisionInformational {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionInformational)
+	if result.Decision != checkmodel.DecisionInformational {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionInformational)
 	}
 }
 
@@ -272,12 +273,12 @@ func TestCheck_DisabledLabel(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateMonitor {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
+	if result.UpdateState != checkmodel.StateMonitor {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateMonitor)
 	}
-	// disabled label → StateMonitor + reasonUpdateDisabled → DecisionSkipped (not Informational)
-	if result.Decision != DecisionSkipped {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionSkipped)
+	// disabled label → StateMonitor + checkmodel.ReasonUpdateDisabled → DecisionSkipped (not Informational)
+	if result.Decision != checkmodel.DecisionSkipped {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionSkipped)
 	}
 }
 
@@ -296,16 +297,16 @@ func TestCheck_AuthFailed(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateAuthFailed {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateAuthFailed)
+	if result.UpdateState != checkmodel.StateAuthFailed {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateAuthFailed)
 	}
 
-	if result.FailureClass != failureClassAuth {
-		t.Errorf("failure_class: got %q, want %q", result.FailureClass, failureClassAuth)
+	if result.FailureClass != checkmodel.FailureClassAuth {
+		t.Errorf("failure_class: got %q, want %q", result.FailureClass, checkmodel.FailureClassAuth)
 	}
 
-	if result.Decision != DecisionUnknown {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnknown)
+	if result.Decision != checkmodel.DecisionUnknown {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionUnknown)
 	}
 }
 
@@ -324,16 +325,20 @@ func TestCheck_NoCredential(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateNoCredential {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateNoCredential)
+	if result.UpdateState != checkmodel.StateNoCredential {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateNoCredential)
 	}
 
-	if result.FailureClass != failureClassNoCredential {
-		t.Errorf("failure_class: got %q, want %q", result.FailureClass, failureClassNoCredential)
+	if result.FailureClass != checkmodel.FailureClassNoCredential {
+		t.Errorf(
+			"failure_class: got %q, want %q",
+			result.FailureClass,
+			checkmodel.FailureClassNoCredential,
+		)
 	}
 
-	if result.Decision != DecisionUnknown {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnknown)
+	if result.Decision != checkmodel.DecisionUnknown {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionUnknown)
 	}
 
 	if !strings.Contains(result.Reason, "ghcr.io") {
@@ -400,12 +405,12 @@ func TestCheck_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossConta
 		t.Fatalf("Check B: %v", err)
 	}
 
-	if resultA.UpdateState != StateNoCredential {
-		t.Errorf("A state: got %q, want %q", resultA.UpdateState, StateNoCredential)
+	if resultA.UpdateState != checkmodel.StateNoCredential {
+		t.Errorf("A state: got %q, want %q", resultA.UpdateState, checkmodel.StateNoCredential)
 	}
 
-	if resultB.UpdateState != StateUpdateAvailable {
-		t.Errorf("B state: got %q, want %q", resultB.UpdateState, StateUpdateAvailable)
+	if resultB.UpdateState != checkmodel.StateUpdateAvailable {
+		t.Errorf("B state: got %q, want %q", resultB.UpdateState, checkmodel.StateUpdateAvailable)
 	}
 
 	rowA, err := queries.GetImageCheck(
@@ -417,11 +422,11 @@ func TestCheck_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossConta
 		t.Fatalf("get check A: %v", err)
 	}
 
-	if !rowA.FailureClass.Valid || rowA.FailureClass.String != failureClassNoCredential {
+	if !rowA.FailureClass.Valid || rowA.FailureClass.String != checkmodel.FailureClassNoCredential {
 		t.Errorf(
 			"row A failure_class: got %v, want %q",
 			rowA.FailureClass,
-			failureClassNoCredential,
+			checkmodel.FailureClassNoCredential,
 		)
 	}
 
@@ -500,12 +505,12 @@ func TestCheck_Current(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateCurrent {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateCurrent)
+	if result.UpdateState != checkmodel.StateCurrent {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateCurrent)
 	}
 
-	if result.Decision != DecisionInformational {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionInformational)
+	if result.Decision != checkmodel.DecisionInformational {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionInformational)
 	}
 }
 
@@ -524,12 +529,12 @@ func TestCheck_UpdateAvailable(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateUpdateAvailable {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateUpdateAvailable)
+	if result.UpdateState != checkmodel.StateUpdateAvailable {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateUpdateAvailable)
 	}
 
-	if result.Decision != DecisionAllowed {
-		t.Errorf("decision: got %q, want %q", result.Decision, DecisionAllowed)
+	if result.Decision != checkmodel.DecisionAllowed {
+		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionAllowed)
 	}
 }
 
@@ -621,8 +626,8 @@ func TestCheck_DeclaredImageRef_DigestPinned(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StatePinned {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StatePinned)
+	if result.UpdateState != checkmodel.StatePinned {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StatePinned)
 	}
 
 	if result.ResolvedRef != declaredRef {
@@ -657,8 +662,8 @@ func TestCheck_DeclaredImage_Label(t *testing.T) {
 	}
 
 	// digest matches running digest → current
-	if result.UpdateState != StateCurrent {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateCurrent)
+	if result.UpdateState != checkmodel.StateCurrent {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateCurrent)
 	}
 }
 
@@ -721,10 +726,10 @@ func TestCheck_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
 		t.Fatalf("first Check: %v", err)
 	}
 
-	if result.UpdateState != StateNoCredential {
+	if result.UpdateState != checkmodel.StateNoCredential {
 		t.Fatalf(
 			"first Check state: got %q, want %q (sanity check on the setup)",
-			result.UpdateState, StateNoCredential,
+			result.UpdateState, checkmodel.StateNoCredential,
 		)
 	}
 
@@ -756,7 +761,7 @@ func TestCheck_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
 	err = queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
 		ImageRef:      "nginx:latest",
 		Platform:      "linux/arm64",
-		FailureClass:  sql.NullString{String: failureClassNoCredential, Valid: true},
+		FailureClass:  sql.NullString{String: checkmodel.FailureClassNoCredential, Valid: true},
 		FailureDetail: sql.NullString{String: "no credential", Valid: true},
 		LastCheckAt:   time.Now().UTC().Add(-time.Hour).Unix(),
 	})
@@ -771,11 +776,11 @@ func TestCheck_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
 		t.Fatalf("second Check: %v", err)
 	}
 
-	if result.UpdateState != StateCurrent {
+	if result.UpdateState != checkmodel.StateCurrent {
 		t.Errorf(
 			"second Check state: got %q, want %q (arm64's stale failure must not outlive the platform migration)",
 			result.UpdateState,
-			StateCurrent,
+			checkmodel.StateCurrent,
 		)
 	}
 
@@ -963,7 +968,7 @@ func TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted(t *testing.T) 
 	}
 
 	policy := labels.Read(nil, eng.Defaults())
-	resolveRef, resolvedRefStr := DetermineResolveRef(svc, &policy, ref)
+	resolveRef, resolvedRefStr := checkmodel.DetermineResolveRef(svc, &policy, ref)
 
 	baseResult := Result{
 		ServiceID:   svc.ServiceID,
@@ -983,7 +988,7 @@ func TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted(t *testing.T) 
 		t.Fatalf("enable query_only: %v", pragmaErr)
 	}
 
-	target := TargetFromService(svc)
+	target := checkmodel.TargetFromService(svc)
 
 	_, allPersisted := eng.resolvePerPlatform(
 		context.Background(), &target, &policy, resolveRef, infos, &baseResult,
@@ -1085,10 +1090,10 @@ func TestCheckAll_OneRegistryFailureDoesNotDisturbAnother(t *testing.T) {
 		t.Fatalf("expected results for both services, got: %+v", summary.Results)
 	}
 
-	if gotOK.UpdateState != StateUpdateAvailable {
+	if gotOK.UpdateState != checkmodel.StateUpdateAvailable {
 		t.Errorf(
 			"svc-ok state: got %q, want %q (unaffected by svc-fail's registry failure)",
-			gotOK.UpdateState, StateUpdateAvailable,
+			gotOK.UpdateState, checkmodel.StateUpdateAvailable,
 		)
 	}
 
@@ -1096,8 +1101,8 @@ func TestCheckAll_OneRegistryFailureDoesNotDisturbAnother(t *testing.T) {
 		t.Errorf("svc-ok FailureClass: got %q, want empty", gotOK.FailureClass)
 	}
 
-	if gotFail.UpdateState != StateAuthFailed {
-		t.Errorf("svc-fail state: got %q, want %q", gotFail.UpdateState, StateAuthFailed)
+	if gotFail.UpdateState != checkmodel.StateAuthFailed {
+		t.Errorf("svc-fail state: got %q, want %q", gotFail.UpdateState, checkmodel.StateAuthFailed)
 	}
 
 	// Persisted rows must independently reflect each service's own outcome, not the other's.
@@ -1130,11 +1135,12 @@ func TestCheckAll_OneRegistryFailureDoesNotDisturbAnother(t *testing.T) {
 		t.Fatalf("get svc-fail check: %v", err)
 	}
 
-	if !failCheck.FailureClass.Valid || failCheck.FailureClass.String != failureClassAuth {
+	if !failCheck.FailureClass.Valid ||
+		failCheck.FailureClass.String != checkmodel.FailureClassAuth {
 		t.Errorf(
 			"svc-fail persisted row: FailureClass = %+v, want %q",
 			failCheck.FailureClass,
-			failureClassAuth,
+			checkmodel.FailureClassAuth,
 		)
 	}
 }
@@ -1613,8 +1619,8 @@ func TestCheck_MultiPlatform_WorstStateWins(t *testing.T) {
 	}
 
 	// auth-failed has higher priority than current → aggregate must be auth-failed.
-	if result.UpdateState != StateAuthFailed {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateAuthFailed)
+	if result.UpdateState != checkmodel.StateAuthFailed {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateAuthFailed)
 	}
 }
 
@@ -1647,8 +1653,8 @@ func TestCheck_MultiPlatform_UpdateAvailableWins(t *testing.T) {
 	}
 
 	// update-available has higher priority than current → aggregate must be update-available.
-	if result.UpdateState != StateUpdateAvailable {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateUpdateAvailable)
+	if result.UpdateState != checkmodel.StateUpdateAvailable {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateUpdateAvailable)
 	}
 }
 
@@ -1705,11 +1711,11 @@ func TestCheck_MultiPlatform_PerPlatformDigest(t *testing.T) {
 	// Both platforms match their own running digest → aggregate must be current.
 	// Without per-platform digest comparison, arm64 would be compared against digestAmd64
 	// (the service-level digest) and would incorrectly return update-available.
-	if result.UpdateState != StateCurrent {
+	if result.UpdateState != checkmodel.StateCurrent {
 		t.Errorf(
 			"state: got %q, want %q — arm64 digest likely compared against wrong running digest",
 			result.UpdateState,
-			StateCurrent,
+			checkmodel.StateCurrent,
 		)
 	}
 }
@@ -1729,8 +1735,8 @@ func TestCheck_ConfigDefaultPolicy_SourceReportedAsConfig(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 
-	if result.UpdateState != StateMonitor {
-		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
+	if result.UpdateState != checkmodel.StateMonitor {
+		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateMonitor)
 	}
 
 	if result.PolicySource != string(labels.SourceConfig) {

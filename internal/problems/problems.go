@@ -43,7 +43,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/maintenance"
@@ -666,7 +666,7 @@ func refreshProblems(
 		// ordinary case, since a refresh only dispatches once a digest resolved — and reading one
 		// of those as a registry state would let a dispatch failure suppress a genuine, unrelated
 		// registry failure on the same reference.
-		if state, mapped := imagecheck.FailureStateOK(run.FailureClass.String); mapped {
+		if state, mapped := checkmodel.FailureStateOK(run.FailureClass.String); mapped {
 			states, ok := accounted[accountedRef]
 			if !ok {
 				states = make(map[string]bool)
@@ -697,7 +697,7 @@ func refreshResolved(run *db.ImageUpdateHistory, lastApplied int64, res *resolut
 		return true
 	}
 
-	return res.State == imagecheck.StateCurrent
+	return res.State == checkmodel.StateCurrent
 }
 
 func lastAppliedByTarget(rows []db.LastAppliedRefresh) map[string]int64 {
@@ -808,7 +808,7 @@ func (idx *targetIndex) resolve(targetType, targetID string) resolution {
 			return resolution{}
 		}
 
-		target := imagecheck.TargetFromService(svc)
+		target := checkmodel.TargetFromService(svc)
 
 		return idx.derive(&target)
 	case string(audit.TargetComposeService):
@@ -837,7 +837,7 @@ func (idx *targetIndex) composeResolution(targetID string) resolution {
 			continue
 		}
 
-		target := imagecheck.TargetFromContainer(cont)
+		target := checkmodel.TargetFromContainer(cont)
 
 		return idx.derive(&target)
 	}
@@ -848,7 +848,7 @@ func (idx *targetIndex) composeResolution(targetID string) resolution {
 // derive answers with the digest-side state only: the release row is deliberately not consulted, so
 // a target that is current on its own reference reads as current even when a newer major exists.
 // A newer major is informational and cannot resolve — or sustain — a refresh failure.
-func (idx *targetIndex) derive(target *imagecheck.CheckTarget) resolution {
+func (idx *targetIndex) derive(target *checkmodel.CheckTarget) resolution {
 	resolved := imagestate.ResolvedRefForTarget(target, idx.defaults)
 	check := imagestate.WorstCheck(idx.checks[resolved])
 	state, _, _ := imagestate.DeriveForTarget(target, check, nil, idx.defaults)
@@ -891,7 +891,7 @@ func registryProblems(snap *Snapshot, accounted map[string]map[string]bool) []Pr
 		// mutable tag to resolve — a description of the reference, not a failure to reach the
 		// registry, and reporting it as one would put every digest-pinned image, the practice this
 		// product recommends, on the dashboard.
-		state, mapped := imagecheck.FailureStateOK(worst.FailureClass.String)
+		state, mapped := checkmodel.FailureStateOK(worst.FailureClass.String)
 		if !mapped || accounted[ref][state] {
 			continue
 		}
@@ -909,11 +909,11 @@ func registryProblem(ref string, check *db.ImageCheck, state string) Problem {
 	// A missing credential is an authentication failure, not a generic registry error: it is the
 	// archetypal "this registry needs auth and has none", and ui/dashboard.md makes registry auth
 	// failures the category an operator navigates by.
-	if state == imagecheck.StateAuthFailed || state == imagecheck.StateNoCredential {
+	if state == checkmodel.StateAuthFailed || state == checkmodel.StateNoCredential {
 		kind = KindRegistryAuthFailed
 		detail = "registry auth failed"
 
-		if state == imagecheck.StateNoCredential {
+		if state == checkmodel.StateNoCredential {
 			detail = "no registry credential configured"
 		}
 	}

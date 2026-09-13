@@ -28,6 +28,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -53,7 +54,7 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 		{
 			name: "update available",
 			check: imagecheck.Result{
-				UpdateState:  imagecheck.StateUpdateAvailable,
+				UpdateState:  checkmodel.StateUpdateAvailable,
 				RemoteDigest: "sha256:new",
 			},
 			wantClass: maintenance.ClassEligible,
@@ -61,34 +62,34 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 		{
 			name: "update available but registry unreachable for remote digest",
 			check: imagecheck.Result{
-				UpdateState:  imagecheck.StateUpdateAvailable,
+				UpdateState:  checkmodel.StateUpdateAvailable,
 				RemoteDigest: "",
 			},
 			wantClass: maintenance.ClassNoRemoteDigest,
 		},
 		{
 			name:      "current",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateCurrent},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateCurrent},
 			wantClass: maintenance.ClassNotEligible,
 		},
 		{
 			name: "digest-only pinned reported via failure class regardless of state",
 			check: imagecheck.Result{
-				UpdateState:  imagecheck.StatePinned,
-				FailureClass: imagecheck.FailureClassDigestOnlyPinned,
+				UpdateState:  checkmodel.StatePinned,
+				FailureClass: checkmodel.FailureClassDigestOnlyPinned,
 			},
 			wantClass: maintenance.ClassDigestOnlyPinned,
 		},
 		{
 			name:      "semver-pinned without override is policy blocked",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateSemverPinned},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateSemverPinned},
 			override:  false,
 			wantClass: maintenance.ClassPolicyBlocked,
 		},
 		{
 			name: "semver-pinned with override is eligible",
 			check: imagecheck.Result{
-				UpdateState:  imagecheck.StateSemverPinned,
+				UpdateState:  checkmodel.StateSemverPinned,
 				RemoteDigest: "sha256:new",
 			},
 			override:  true,
@@ -96,14 +97,14 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 		},
 		{
 			name:      "monitor without override is policy blocked",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateMonitor},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateMonitor},
 			override:  false,
 			wantClass: maintenance.ClassPolicyBlocked,
 		},
 		{
 			name: "monitor with override is eligible",
 			check: imagecheck.Result{
-				UpdateState:  imagecheck.StateMonitor,
+				UpdateState:  checkmodel.StateMonitor,
 				RemoteDigest: "sha256:new",
 			},
 			override:  true,
@@ -111,23 +112,23 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 		},
 		{
 			name:      "auth failed is a registry failure, never override-eligible",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateAuthFailed},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateAuthFailed},
 			override:  true,
 			wantClass: maintenance.ClassRegistryFailure,
 		},
 		{
 			name:      "forbidden is a registry failure",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateForbidden},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateForbidden},
 			wantClass: maintenance.ClassRegistryFailure,
 		},
 		{
 			name:      "registry error is a registry failure",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateRegistryError},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateRegistryError},
 			wantClass: maintenance.ClassRegistryFailure,
 		},
 		{
 			name:      "manifest mismatch is a registry failure",
-			check:     imagecheck.Result{UpdateState: imagecheck.StateManifestMismatch},
+			check:     imagecheck.Result{UpdateState: checkmodel.StateManifestMismatch},
 			wantClass: maintenance.ClassRegistryFailure,
 		},
 	}
@@ -169,7 +170,7 @@ func TestRefresher_Evaluate_OverrideUsesCheckForce(t *testing.T) {
 	insertTestService(t, queries, "svc-1", "agent-1", nil)
 
 	checker := &fakeChecker{byID: map[string]imagecheck.Result{
-		"svc-1": {UpdateState: imagecheck.StateCurrent},
+		"svc-1": {UpdateState: checkmodel.StateCurrent},
 	}}
 	refresher := maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil)
 
@@ -252,7 +253,7 @@ func TestRefresher_Apply_Success(t *testing.T) {
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -305,7 +306,7 @@ func TestRefresher_Apply_DispatcherError_RecordsFailedOutcome(t *testing.T) {
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -350,7 +351,7 @@ func TestRefresher_Apply_AgentReportedFailure_RecordsFailedOutcome(t *testing.T)
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -393,7 +394,7 @@ func TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome(t *testing.T) {
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -451,7 +452,7 @@ func TestRefresher_Apply_ComposeNothingToDo_RecordsSkipped(t *testing.T) {
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}
@@ -509,7 +510,7 @@ func TestRefresher_Apply_ComposeUnchangedAfterAFailedCommand_RecordsFailed(t *te
 	eval := &maintenance.Evaluation{
 		Class: maintenance.ClassEligible,
 		Check: imagecheck.Result{
-			UpdateState:  imagecheck.StateUpdateAvailable,
+			UpdateState:  checkmodel.StateUpdateAvailable,
 			RemoteDigest: "sha256:new",
 		},
 	}

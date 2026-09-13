@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/leinardi/runhold/internal/api/serviceview"
-	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 )
 
 func TestFlags(t *testing.T) {
@@ -44,7 +44,7 @@ func TestFlags(t *testing.T) {
 		{
 			name: "every condition, in badge order",
 			cond: serviceview.Conditions{
-				UpdateState:  imagecheck.StateUpdateAvailable,
+				UpdateState:  checkmodel.StateUpdateAvailable,
 				Rollback:     true,
 				AgentOffline: true,
 			},

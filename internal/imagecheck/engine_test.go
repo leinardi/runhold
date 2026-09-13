@@ -20,14 +20,12 @@
 package imagecheck
 
 import (
-	"strings"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
 )
-
-// computeState ----------------------------------------------------------------
 
 func TestComputeState_MonitorPolicy(t *testing.T) {
 	t.Parallel()
@@ -36,8 +34,8 @@ func TestComputeState_MonitorPolicy(t *testing.T) {
 
 	state, _ := computeState(pol, "sha256:old", "sha256:abc", "nginx:latest")
 
-	if state != StateMonitor {
-		t.Errorf("state: got %q, want %q", state, StateMonitor)
+	if state != checkmodel.StateMonitor {
+		t.Errorf("state: got %q, want %q", state, checkmodel.StateMonitor)
 	}
 }
 
@@ -48,8 +46,8 @@ func TestComputeState_Current(t *testing.T) {
 
 	state, _ := computeState(&labels.Policy{}, digest, digest, "nginx:latest")
 
-	if state != StateCurrent {
-		t.Errorf("state: got %q, want %q", state, StateCurrent)
+	if state != checkmodel.StateCurrent {
+		t.Errorf("state: got %q, want %q", state, checkmodel.StateCurrent)
 	}
 }
 
@@ -58,8 +56,8 @@ func TestComputeState_UpdateAvailable(t *testing.T) {
 
 	state, _ := computeState(&labels.Policy{}, "sha256:old", "sha256:new", "nginx:latest")
 
-	if state != StateUpdateAvailable {
-		t.Errorf("state: got %q, want %q", state, StateUpdateAvailable)
+	if state != checkmodel.StateUpdateAvailable {
+		t.Errorf("state: got %q, want %q", state, checkmodel.StateUpdateAvailable)
 	}
 }
 
@@ -68,8 +66,8 @@ func TestComputeState_NoRunningDigest_UpdateAvailable(t *testing.T) {
 
 	state, _ := computeState(&labels.Policy{}, "", "sha256:new", "nginx:latest")
 
-	if state != StateUpdateAvailable {
-		t.Errorf("state: got %q, want %q", state, StateUpdateAvailable)
+	if state != checkmodel.StateUpdateAvailable {
+		t.Errorf("state: got %q, want %q", state, checkmodel.StateUpdateAvailable)
 	}
 }
 
@@ -96,105 +94,5 @@ func TestClassifyFailure(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("classifyFailure(%v): got %q, want %q", tc.err, got, tc.want)
 		}
-	}
-}
-
-// FailureState ----------------------------------------------------------------
-
-func TestFailureState(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		class string
-		want  string
-	}{
-		{"auth", StateAuthFailed},
-		{"forbidden", StateForbidden},
-		{"manifest_mismatch", StateManifestMismatch},
-		{"not_found", StateRegistryError},
-		{"rate_limited", StateRegistryError},
-		{"tls", StateRegistryError},
-		{"transport", StateRegistryError},
-		{"no_credential", StateNoCredential},
-	}
-
-	for _, tc := range cases {
-		got := FailureState(tc.class)
-
-		if got != tc.want {
-			t.Errorf("FailureState(%q): got %q, want %q", tc.class, got, tc.want)
-		}
-	}
-}
-
-// FailureStateOK must report a class this package never assigns as unmapped, so that a caller
-// reading image_update_history.failure_class — which also carries the refresh layer's own outcomes
-// — can tell a real registry classification from one of those.
-func TestFailureStateOK(t *testing.T) {
-	t.Parallel()
-
-	mapped := []string{
-		"auth", "forbidden", "manifest_mismatch",
-		"not_found", "rate_limited", "tls", "transport", "no_credential",
-	}
-
-	for _, class := range mapped {
-		state, ok := FailureStateOK(class)
-		if !ok {
-			t.Errorf("FailureStateOK(%q): got ok=false, want true", class)
-		}
-
-		if want := FailureState(class); state != want {
-			t.Errorf("FailureStateOK(%q): got %q, want %q", class, state, want)
-		}
-	}
-
-	unmapped := []string{
-		"", "refresh_error", "no_remote_digest", "compose_pull_failed",
-		FailureClassDigestOnlyPinned,
-	}
-	for _, class := range unmapped {
-		if _, ok := FailureStateOK(class); ok {
-			t.Errorf("FailureStateOK(%q): got ok=true, want false", class)
-		}
-	}
-}
-
-// FailureReason ---------------------------------------------------------------
-
-func TestFailureReason_NonEmpty(t *testing.T) {
-	t.Parallel()
-
-	classes := []string{
-		"auth",
-		"forbidden",
-		"not_found",
-		"rate_limited",
-		"tls",
-		"manifest_mismatch",
-		"transport",
-		"no_credential",
-	}
-
-	for _, cls := range classes {
-		reason := FailureReason(cls, "registry.example.com")
-
-		if reason == "" {
-			t.Errorf("FailureReason(%q): got empty string", cls)
-		}
-	}
-}
-
-func TestFailureReason_NoCredentialNamesHost(t *testing.T) {
-	t.Parallel()
-
-	reason := FailureReason(failureClassNoCredential, "ghcr.io")
-
-	if !strings.Contains(reason, "ghcr.io") {
-		t.Errorf(
-			"FailureReason(no_credential, %q): got %q, want it to name the host",
-			"ghcr.io",
-			reason,
-		)
 	}
 }
