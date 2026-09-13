@@ -20,6 +20,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import NodeCard from './NodeCard.vue'
+import { makeNode } from '@/test/fixtures'
 import { makeTestI18n } from '@/test/i18n'
 import type { Node } from '@/api/nodes'
 
@@ -27,7 +28,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-const node = {
+const node = makeNode({
   nodeId: 'node-1',
   hostname: 'castor',
   role: 'manager',
@@ -40,7 +41,7 @@ const node = {
   addr: '10.0.0.1',
   cpuCount: 8,
   memBytes: 16_000_000_000,
-} as unknown as Node
+})
 
 // The nodes list addresses each card by attribute — the id the keyboard focuses by and the roving
 // tabindex. This card renders its runtime drawer as a sibling of the card element, so Vue has no
@@ -62,7 +63,7 @@ describe('NodeCard attribute pass-through', () => {
 
 function mountCard(overrides: Partial<Node>, diskPressure?: 'danger' | 'warn') {
   return mount(NodeCard, {
-    props: { node: { ...node, ...overrides } as Node, diskPressure },
+    props: { node: makeNode({ ...node, ...overrides }), diskPressure },
     global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
   })
 }

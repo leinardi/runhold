@@ -10,15 +10,16 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { Service } from '@/api/services'
-import { makeTestI18n } from '@/test/i18n'
+import { makeService } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
+import { passThrough } from '@/test/stubs'
 import DigestRefreshDialog from './DigestRefreshDialog.vue'
 
 const runningDigest = `sha256:${'a'.repeat(64)}`
 const remoteDigest = `sha256:${'b'.repeat(64)}`
 
-const service: Service = {
+const service = makeService({
   serviceId: 'svc-1',
   name: 'api',
   imageRef: 'registry.example/api:latest',
@@ -29,25 +30,20 @@ const service: Service = {
   replicasRunning: 3,
   stackName: 'production',
   collectedAt: '2026-08-16T12:00:00Z',
-}
-
-const passThrough = { template: '<div><slot /></div>' }
+})
 
 function mountDialog(force = false, target: Service = service) {
-  return mount(DigestRefreshDialog, {
+  return mountWithI18n(DigestRefreshDialog, {
     props: { open: true, service: target, force, nodeNames: ['pollux', 'castor'] },
-    global: {
-      plugins: [makeTestI18n()],
-      stubs: {
-        AlertDialog: passThrough,
-        AlertDialogContent: passThrough,
-        AlertDialogHeader: passThrough,
-        AlertDialogTitle: passThrough,
-        AlertDialogDescription: passThrough,
-        AlertDialogFooter: passThrough,
-        AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
-        AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
-      },
+    stubs: {
+      AlertDialog: passThrough,
+      AlertDialogContent: passThrough,
+      AlertDialogHeader: passThrough,
+      AlertDialogTitle: passThrough,
+      AlertDialogDescription: passThrough,
+      AlertDialogFooter: passThrough,
+      AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
+      AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
     },
   })
 }

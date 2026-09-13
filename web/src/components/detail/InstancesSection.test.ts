@@ -18,11 +18,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import InstancesSection from './InstancesSection.vue'
 import ConfirmDangerDialog from '../ConfirmDangerDialog.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeContainer } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
 import { ApiError } from '@/api/errors'
 import type { Container } from '@/api/containers'
 
@@ -44,7 +44,10 @@ vi.mock('@/composables/useNodeHostname', () => ({
   useNodeHostname: (id: () => string | null | undefined) => ({ hostname: { value: id() ?? null } }),
 }))
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toasts = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return toastSpies()
+})
 
 vi.mock('@/composables/useToast', () => ({ useToast: () => toasts }))
 
@@ -56,18 +59,7 @@ vi.mock('@/api/agents', () => ({
 }))
 
 function container(overrides: Partial<Container> = {}): Container {
-  return {
-    containerId: 'ctr-1',
-    name: '/media-web-1',
-    agentId: 'agent-1',
-    nodeId: 'node-1',
-    imageRef: 'nginx:1.27',
-    status: 'running',
-    restartCount: 0,
-    collectedAt: '2026-01-01T00:00:00Z',
-    flags: [],
-    ...overrides,
-  } as Container
+  return makeContainer({ name: '/media-web-1', nodeId: 'node-1', imageRef: 'nginx:1.27', flags: [], ...overrides })
 }
 
 function mountSection(
@@ -75,9 +67,7 @@ function mountSection(
   refresh?: () => Promise<Container[]>,
   isCompose = true,
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  return mount(InstancesSection, {
+  return mountWithQuery(InstancesSection, {
     props: {
       workloadName: 'web',
       isCompose,
@@ -86,10 +76,7 @@ function mountSection(
       blocked: false,
       refresh: refresh ?? (() => Promise.resolve(instances)),
     },
-    global: {
-      stubs: { ConfirmDangerDialog: true },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
+    stubs: { ConfirmDangerDialog: true },
   })
 }
 
@@ -199,7 +186,7 @@ describe('InstancesSection instance-scoped actions', () => {
   // The page's verdict covers more than an offline agent — a failed reachability join leaves the
   // answer unknown, and acting on an unknown is not safer than acting on a known-bad.
   it('honours the page-level reachability gate', async () => {
-    const wrapper = mount(InstancesSection, {
+    const wrapper = mountWithQuery(InstancesSection, {
       props: {
         workloadName: 'web',
         isCompose: true,
@@ -209,13 +196,7 @@ describe('InstancesSection instance-scoped actions', () => {
         blockedReason: 'Node reachability unknown — action unavailable',
         refresh: () => Promise.resolve([]),
       },
-      global: {
-        stubs: { ConfirmDangerDialog: true },
-        plugins: [
-          makeTestI18n(),
-          [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-        ],
-      },
+      stubs: { ConfirmDangerDialog: true },
     })
 
     const restart = rowAction(wrapper, 0, 'Restart this instance')

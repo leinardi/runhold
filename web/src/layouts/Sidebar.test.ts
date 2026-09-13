@@ -18,10 +18,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import Sidebar from './Sidebar.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
+import { routerLinkStub } from '@/test/stubs'
 
 const state = vi.hoisted(() => ({
   problems: [] as { severity: 'danger' | 'warn' }[],
@@ -33,13 +34,6 @@ const state = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'dashboard' }),
 }))
-
-// RouterLink is a global component registered by the router plugin, which this test does not
-// install; a plain anchor keeps the attributes the sidebar puts on the link.
-const RouterLink = {
-  props: ['to'],
-  template: '<a :href="to"><slot /></a>',
-}
 
 vi.mock('@/composables/useProblems', () => ({
   useProblems: () => ({
@@ -77,7 +71,9 @@ vi.mock('@/api/workloads', () => ({
 }))
 
 function mountSidebar() {
-  return mount(Sidebar, { global: { components: { RouterLink }, plugins: [makeTestI18n()] } })
+  // RouterLink is a global component registered by the router plugin, which this test does not
+  // install; the stub is a plain anchor that keeps the attributes the sidebar puts on the link.
+  return mountWithI18n(Sidebar, { stubs: { RouterLink: routerLinkStub } })
 }
 
 function link(wrapper: ReturnType<typeof mountSidebar>, name: string) {

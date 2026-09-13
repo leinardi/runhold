@@ -18,11 +18,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import ContainerWorkloadDetail from './ContainerWorkloadDetail.vue'
 import InstancesSection from './InstancesSection.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeContainer, makeWorkload } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
 import type { Container } from '@/api/containers'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
@@ -64,35 +64,20 @@ vi.mock('@/composables/useNodeHostname', () => ({
 }))
 
 function container(overrides: Partial<Container> = {}): Container {
-  return {
-    containerId: 'ctr-1',
-    name: '/media-web-1',
-    agentId: 'agent-1',
-    nodeId: 'node-1',
-    imageRef: 'nginx:1.27',
-    status: 'running',
-    restartCount: 0,
-    collectedAt: '2026-01-01T00:00:00Z',
-    ...overrides,
-  } as Container
+  return makeContainer({ name: '/media-web-1', nodeId: 'node-1', imageRef: 'nginx:1.27', ...overrides })
 }
 
 function workload(overrides: Partial<Workload> = {}): Workload {
-  return {
+  return makeWorkload({
     id: 'cmp_abc',
     type: 'compose',
     name: 'web',
     project: 'media',
-    status: 'running',
     imageRef: 'nginx:1.27',
-    imageState: 'uniform',
-    flags: [],
     nodes: ['worker-alpha-01'],
     agentIds: ['agent-1'],
-    stale: false,
-    protected: false,
     ...overrides,
-  } as Workload
+  })
 }
 
 const composeIdentity: ComposeIdentity = {
@@ -112,16 +97,11 @@ function mountDetail(
   identity: ComposeIdentity | StandaloneIdentity = composeIdentity,
   wl: Workload = workload(),
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  return mount(ContainerWorkloadDetail, {
+  return mountWithQuery(ContainerWorkloadDetail, {
     props: { workload: wl, identity, blocked: false },
-    global: {
-      stubs: {
-        LogsSupport: true, ChipList: true, PortsTable: true, NetworksTable: true,
-        MountsTable: true, InstancesSection: true,
-      },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+    stubs: {
+      LogsSupport: true, ChipList: true, PortsTable: true, NetworksTable: true,
+      MountsTable: true, InstancesSection: true,
     },
   })
 }
@@ -231,15 +211,11 @@ describe('ContainerWorkloadDetail group label', () => {
 
 describe('ContainerWorkloadDetail logs support', () => {
   it('offers no working logs button and says why', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const wrapper = mount(ContainerWorkloadDetail, {
+    const wrapper = mountWithQuery(ContainerWorkloadDetail, {
       props: { workload: workload(), identity: composeIdentity, blocked: false },
-      global: {
-        stubs: {
-          ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true,
-          InstancesSection: true,
-        },
-        plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+      stubs: {
+        ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true,
+        InstancesSection: true,
       },
     })
     await flushPromises()

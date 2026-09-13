@@ -20,9 +20,8 @@
 import { describe, expect, it } from 'vitest'
 import { diskProblemForTest, problemsData } from './problems'
 import { listContainersData, listNodesData } from './adapter'
-import type { components } from '@/api/types.gen'
+import { makeNode } from '@/test/fixtures'
 
-type Node = components['schemas']['Node']
 
 // The demo's projection stands in for a controller the demo does not have, so what it must not do
 // is answer differently from the real one. These pin the rules that would be easiest to get wrong
@@ -103,14 +102,14 @@ describe('demo problems projection', () => {
   // pinned against a constructed reading instead.
   it('reports the right severity on each side of the critical threshold', () => {
     for (const [percent, severity] of [[88, 'warn'], [96, 'danger']] as const) {
-      const node = {
+      const node = makeNode({
         nodeId: 'node-x',
         hostname: 'castor',
         agentStatus: 'online',
         telemetry: { diskUsedPercent: percent, collectedAt: '2026-06-03T14:30:00Z' },
-      }
+      })
 
-      const problem = diskProblemForTest(node as unknown as Node)
+      const problem = diskProblemForTest(node)
 
       expect(problem?.severity).toBe(severity)
       expect(problem?.detail).toBe(`disk ${percent}% used`)

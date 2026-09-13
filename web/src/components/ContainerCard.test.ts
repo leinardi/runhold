@@ -18,10 +18,10 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import ContainerCard from './ContainerCard.vue'
-import type { Container } from '@/api/containers'
-import { makeTestI18n } from '@/test/i18n'
+import type { VueWrapper } from '@vue/test-utils'
+import { makeContainer } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -65,14 +65,14 @@ vi.mock('@/api/client', () => ({
   errorMessage: (_err: unknown, fallback: string) => fallback,
 }))
 
-const container = {
+const container = makeContainer({
   containerId: 'ctr-1',
   name: 'api.1.abcdef123456',
   imageRef: 'registry.example/api:latest',
   nodeId: 'node-1',
   status: 'running',
   startedAt: '2026-01-01T00:00:00Z',
-} as Container
+})
 
 const stubs = {
   Button: { template: '<button><slot /></button>' },
@@ -89,12 +89,12 @@ describe('ContainerCard', () => {
   it('routes swarm containers to workload detail by service id, not display name', async () => {
     mocks.push.mockClear()
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: {
         container,
         workload: { id: 'api-display-name', routeId: 'service-123', type: 'swarm' },
       },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     await wrapper.get('[role="button"]').trigger('click')
@@ -104,9 +104,9 @@ describe('ContainerCard', () => {
   it('routes standalone containers to container detail page', async () => {
     mocks.push.mockClear()
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     await wrapper.get('[role="button"]').trigger('click')
@@ -127,12 +127,9 @@ describe('ContainerCard', () => {
       template: '<div />',
     }
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: {
-        stubs: { ...stubs, ConfirmDangerDialog: autoConfirmStub },
-        plugins: [makeTestI18n()],
-      },
+      stubs: { ...stubs, ConfirmDangerDialog: autoConfirmStub },
     })
 
     const restartBtn = wrapper.findAll('button').find(
@@ -146,16 +143,16 @@ describe('ContainerCard', () => {
 })
 
 describe('ContainerCard terminal action gating', () => {
-  function terminalButton(wrapper: ReturnType<typeof mount>) {
+  function terminalButton(wrapper: VueWrapper) {
     return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Terminal')!
   }
 
   it('disables Terminal for a viewer even on a running container', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const btn = terminalButton(wrapper)
@@ -166,9 +163,9 @@ describe('ContainerCard terminal action gating', () => {
   it('enables Terminal for an admin on a running container', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const btn = terminalButton(wrapper)
@@ -178,9 +175,9 @@ describe('ContainerCard terminal action gating', () => {
   it('disables Terminal for an admin when the container is not running', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container: { ...container, status: 'exited' } },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const btn = terminalButton(wrapper)
@@ -192,16 +189,16 @@ describe('ContainerCard terminal action gating', () => {
 // Restart dispatches to an admin-only endpoint (server.go's adminRouter group) — a viewer must
 // never see an enabled button whose click would just 403.
 describe('ContainerCard restart admin gating', () => {
-  function restartButton(wrapper: ReturnType<typeof mount>) {
+  function restartButton(wrapper: VueWrapper) {
     return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')!
   }
 
   it('disables Restart for a viewer on a running container', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const btn = restartButton(wrapper)
@@ -212,9 +209,9 @@ describe('ContainerCard restart admin gating', () => {
   it('enables Restart for an admin on a running container', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const btn = restartButton(wrapper)
@@ -227,10 +224,10 @@ describe('ContainerCard restart admin gating', () => {
 // id the keyboard focuses by and the roving tabindex — and losing them fails silently.
 describe('ContainerCard attribute pass-through', () => {
   it('puts the attributes the list page gives it on the card itself', () => {
-    const wrapper = mount(ContainerCard, {
+    const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
       attrs: { 'data-shortcut-row': 'ctr-1', tabindex: '-1' },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const card = wrapper.get('article.ccard')

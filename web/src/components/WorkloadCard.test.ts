@@ -18,11 +18,12 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import type { Workload } from '@/api/workloads'
-import { makeTestI18n } from '@/test/i18n'
+import { makeWorkload } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -87,7 +88,7 @@ vi.mock('@/api/workloads', () => ({
 // card unmountable the moment it gained a dialog.
 vi.mock('reka-ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('reka-ui')>()
-  const passThrough = { template: '<div><slot /></div>' }
+  const { passThrough } = await import('@/test/stubs')
   return {
     ...actual,
     DropdownMenuRoot: passThrough,
@@ -100,26 +101,17 @@ vi.mock('reka-ui', async (importOriginal) => {
 })
 
 // A Swarm workload, whose id is the bare service id every action endpoint takes.
-const workload: Workload = {
-  id: 'svc-1',
-  type: 'swarm',
+const workload = makeWorkload({
   name: 'api',
   project: null,
-  status: 'running',
   replicasRunning: 1,
   replicasDesired: 1,
   imageRef: 'registry.example/api:latest',
   imageDigest: null,
-  imageState: 'uniform',
   updateState: null,
   refreshBlockedReason: null,
-  flags: [],
-  nodes: [],
-  agentIds: [],
-  stale: false,
-  protected: false,
   createdAt: null,
-}
+})
 
 function withWorkload(overrides: Partial<Workload> = {}): Workload {
   return { ...workload, ...overrides }
@@ -139,33 +131,30 @@ const stubs = {
 // One mount, so every case differs only in the workload it is given — thirty copies of the same
 // options object made the interesting line hard to find and drifted whenever the stubs changed.
 function mountCard(target: Workload = workload) {
-  return mount(WorkloadCard, {
-    props: { workload: target },
-    global: { stubs, plugins: [makeTestI18n()] },
-  })
+  return mountWithI18n(WorkloadCard, { props: { workload: target }, stubs })
 }
 
-function terminalItem(wrapper: ReturnType<typeof mount>) {
+function terminalItem(wrapper: VueWrapper) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Terminal'))!
 }
 
-function restartButton(wrapper: ReturnType<typeof mount>) {
+function restartButton(wrapper: VueWrapper) {
   return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')!
 }
 
-function removeItem(wrapper: ReturnType<typeof mount>) {
+function removeItem(wrapper: VueWrapper) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Remove'))!
 }
 
-function inspectItem(wrapper: ReturnType<typeof mount>) {
+function inspectItem(wrapper: VueWrapper) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Inspect'))!
 }
 
-function copyIdItem(wrapper: ReturnType<typeof mount>) {
+function copyIdItem(wrapper: VueWrapper) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Copy workload ID'))!
 }
 
-function logsButton(wrapper: ReturnType<typeof mount>) {
+function logsButton(wrapper: VueWrapper) {
   return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Logs')!
 }
 
@@ -295,9 +284,9 @@ describe('WorkloadCard Swarm-only action gating', () => {
   // standalone workload does not have. An empty one is not a narrower request but an unfiltered
   // one — the terminal would list every running task in the cluster and attach to a stranger.
   it.each([
-    ['Logs', (w: ReturnType<typeof mount>) => logsButton(w)],
-    ['Terminal', (w: ReturnType<typeof mount>) => terminalItem(w)],
-    ['Inspect', (w: ReturnType<typeof mount>) => inspectItem(w)],
+    ['Logs', (w: VueWrapper) => logsButton(w)],
+    ['Terminal', (w: VueWrapper) => terminalItem(w)],
+    ['Inspect', (w: VueWrapper) => inspectItem(w)],
   ])('disables %s on a Compose workload', (_label, find) => {
     mocks.isAdmin.value = true
 
@@ -410,12 +399,9 @@ describe('WorkloadCard node chips', () => {
   it('renders the resolved node names it was given', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
+    const wrapper = mountWithI18n(WorkloadCard, {
       props: { workload: withWorkload({ nodes: ['worker-alpha-01'] }) },
-      global: {
-        stubs: { ...stubs, NodeChip: false },
-        plugins: [makeTestI18n()],
-      },
+      stubs: { ...stubs, NodeChip: false },
     })
 
     expect(wrapper.find('.nodechips').text()).toContain('worker-alpha-01')
@@ -468,11 +454,11 @@ describe('WorkloadCard mixed images', () => {
   })
 })
 
-function refreshDigestButton(wrapper: ReturnType<typeof mount>) {
+function refreshDigestButton(wrapper: VueWrapper) {
   return wrapper.findAll('button').find((b) => b.text().includes('Refresh digest'))!
 }
 
-function forceRefreshItem(wrapper: ReturnType<typeof mount>) {
+function forceRefreshItem(wrapper: VueWrapper) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Force refresh'))!
 }
 
@@ -618,10 +604,10 @@ describe('WorkloadCard Compose digest refresh', () => {
 // and nothing in the page or its tests says so.
 describe('WorkloadCard attribute pass-through', () => {
   it('puts the attributes the list page gives it on the card itself', () => {
-    const wrapper = mount(WorkloadCard, {
+    const wrapper = mountWithI18n(WorkloadCard, {
       props: { workload },
       attrs: { 'data-shortcut-row': 'svc-1', tabindex: '-1' },
-      global: { stubs, plugins: [makeTestI18n()] },
+      stubs,
     })
 
     const card = wrapper.get('article.wcard')

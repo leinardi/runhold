@@ -18,23 +18,25 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import ContainerDetailPage from './ContainerDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeContainer } from '@/test/fixtures'
+import { mountWithQuery, type QueryMountOptions } from '@/test/mountQuery'
+import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
-import type { Agent } from '@/api/agents'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string> }))
-const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
+  const { routerHandles } = await import('@/test/mocks')
+  return routerHandles()
+})
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
@@ -60,24 +62,20 @@ vi.mock('@/api/mutations', () => ({
   deleteContainer: vi.fn(),
 }))
 
-const containerFixture = vi.hoisted(() => ({
-  containerId: 'ctr-1',
-  name: 'api.1.abcdef123456',
-  imageRef: 'registry.example/api:latest',
-  agentId: 'agent-1',
-  nodeId: 'node-1',
-  status: 'running',
-  serviceId: null,
-  startedAt: '2026-01-01T00:00:00Z',
-  restartCount: 0,
-} as unknown as Container))
-
-const onlineAgentFixture = vi.hoisted(() => ([{
-  agentId: 'agent-1',
-  hostname: 'node-1',
-  status: 'online',
-  lastSeenAt: '2026-01-01T00:00:00Z',
-} as unknown as Agent]))
+// Hoisted because the vi.mock factories below resolve with these before the module body runs.
+const { containerFixture, onlineAgentFixture } = await vi.hoisted(async () => {
+  const { makeAgent, makeContainer } = await import('@/test/fixtures')
+  return {
+    containerFixture: makeContainer({
+      name: 'api.1.abcdef123456',
+      imageRef: 'registry.example/api:latest',
+      nodeId: 'node-1',
+      serviceId: null,
+      startedAt: '2026-01-01T00:00:00Z',
+    }),
+    onlineAgentFixture: [makeAgent({ lastSeenAt: '2026-01-01T00:00:00Z' })],
+  }
+})
 
 vi.mock('@/api/containers', () => ({
   containerKeys: {
@@ -123,34 +121,18 @@ vi.mock('@/api/services', () => ({
   getService: vi.fn().mockResolvedValue(null),
 }))
 
-const passThrough = { template: '<div><slot /></div>' }
-
 const globalStubs = {
-  RuntimeDrawer: true,
-  ConfirmDangerDialog: true,
-  LogsSupport: true,
+  ...baseStubs,
   SiblingList: true,
   // Pass-through so DropdownMenuItem (a leaf stub, inspected via findAllComponents/props below)
   // actually mounts — an opaque `true` stub on DropdownMenu wouldn't render its slot at all.
-  DropdownMenu: passThrough,
-  DropdownMenuTrigger: passThrough,
-  DropdownMenuContent: passThrough,
-  DropdownMenuItem: true,
-  DropdownMenuSeparator: true,
+  ...dropdownStubs,
 }
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys. Only the keyboard tests need it.
-function mountPage(seedCache?: (queryClient: QueryClient) => void, attach = false) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  seedCache?.(queryClient)
-  return mount(ContainerDetailPage, {
-    attachTo: attach ? document.body : undefined,
-    global: {
-      stubs: globalStubs,
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+function mountPage(seedCache?: QueryMountOptions['seedCache'], attach = false) {
+  return mountWithQuery(ContainerDetailPage, { stubs: globalStubs, seedCache, attach })
 }
 
 // Reads the value rendered next to a KV label in the Runtime status section.
@@ -361,15 +343,13 @@ describe('ContainerDetailPage on-demand CPU/Mem', () => {
 // whenever ownership can be derived. Only Swarm containers had one: a Compose container's
 // ownership signal named its project and offered no way to reach it.
 describe('ContainerDetailPage parent workload link', () => {
-  const composeContainer = {
+  const composeContainer: Container = {
     ...containerFixture,
     containerId: 'ctr-compose',
     name: 'media-web-1',
-    serviceId: null,
-    agentId: 'agent-1',
     composeProject: 'media',
     composeService: 'web',
-  } as unknown as Container
+  }
 
   beforeEach(() => {
     routeMocks.query = {}
@@ -428,9 +408,9 @@ describe('ContainerDetailPage parent workload link', () => {
     }
 
     const { getContainer, listContainers } = await import('@/api/containers')
-    vi.mocked(getContainer).mockResolvedValue({
+    vi.mocked(getContainer).mockResolvedValue(makeContainer({
       ...containerFixture, serviceId: 'svc-1',
-    } as unknown as Container)
+    }))
     vi.mocked(listContainers).mockResolvedValue({
       items: [{ containerId: 'ctr-1', name: 'api.1.abcdef123456' }],
       total: 1,
@@ -469,15 +449,13 @@ describe('ContainerDetailPage keyboard actions', () => {
 
   it('binds the letters an admin can perform on a running container', async () => {
     sessionMocks.isAdmin.value = true
-    const wrapper = mountPage(undefined, true)
+    mountPage(undefined, true)
     await flushPromises()
 
     const { activeContext } = useShortcutContext()
 
     expect(activeContext().entityType).toBe('container')
     expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L', 'R', 'T', 'X'])
-
-    wrapper.unmount()
   })
 
   it('opens the remove confirmation on X rather than removing', async () => {
@@ -493,14 +471,12 @@ describe('ContainerDetailPage keyboard actions', () => {
 
     const { deleteContainer } = await import('@/api/mutations')
     expect(vi.mocked(deleteContainer)).not.toHaveBeenCalled()
-
-    wrapper.unmount()
   })
 
   // Terminal, restart and remove are admin-only; logs and inspect are not.
   it('binds only the read-only letters for a viewer', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage(undefined, true)
+    mountPage(undefined, true)
     await flushPromises()
 
     const { activeContext, runAction } = useShortcutContext()
@@ -508,7 +484,5 @@ describe('ContainerDetailPage keyboard actions', () => {
     expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L'])
     expect(runAction('X')).toBe(false)
     expect(runAction('T')).toBe(false)
-
-    wrapper.unmount()
   })
 })

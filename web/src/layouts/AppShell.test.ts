@@ -19,10 +19,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
 import AppShell from './AppShell.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
 import type { Agent } from '@/api/agents'
+import { makeAgent } from '@/test/fixtures'
 
 // Mutable refs controlled per test
 const mockOfflineAgents = ref<Agent[]>([])
@@ -50,9 +50,12 @@ vi.mock('@/composables/useControllerProbe', () => ({ useControllerProbe: () => u
 vi.mock('@/composables/useTimeFormat', () => ({
   formatRelative: (ts: string) => `${ts}-rel`,
 }))
-vi.mock('vue-router', () => ({
-  RouterLink: { template: '<a><slot/></a>', props: ['to'] },
-}))
+vi.mock('vue-router', async () => {
+  const { routerLinkStub } = await import('@/test/stubs')
+  return {
+    RouterLink: routerLinkStub,
+  }
+})
 vi.mock('@lucide/vue', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@lucide/vue')>()
   return {
@@ -71,27 +74,8 @@ const stubs = {
   ConnectionLostBanner: true,
 }
 
-function makeAgent(status: Agent['status'], overrides: Partial<Agent> = {}): Agent {
-  return {
-    agentId: 'a1',
-    hostname: 'node-1',
-    displayName: 'node-1',
-    status,
-    nodeId: 'nid-1',
-    lastSeenAt: '2026-01-01T00:00:00Z',
-    lastError: null,
-    ...overrides,
-  } as Agent
-}
-
 function mountShell() {
-  return mount(AppShell, {
-    global: {
-      stubs,
-      plugins: [makeTestI18n()],
-    },
-    slots: { default: '<div class="content"/>' },
-  })
+  return mountWithI18n(AppShell, { stubs, slots: { default: '<div class="content"/>' } })
 }
 
 describe('AppShell / agent banner', () => {
@@ -106,7 +90,8 @@ describe('AppShell / agent banner', () => {
   })
 
   it('renders offline-single banner with node name', () => {
-    mockOfflineAgents.value = [makeAgent('offline', {
+    mockOfflineAgents.value = [makeAgent({
+      status: 'offline',
       hostname: 'helios',
       displayName: 'helios',
       lastSeenAt: '6m',
@@ -120,14 +105,14 @@ describe('AppShell / agent banner', () => {
   })
 
   it('does not render a cluster banner for a degraded agent', () => {
-    mockDegradedAgents.value = [makeAgent('degraded', { hostname: 'rhea', displayName: 'rhea' })]
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea' })]
     const wrapper = mountShell()
     expect(wrapper.find('.agent-banner').exists()).toBe(false)
   })
 
   it('renders the offline banner when degraded and offline agents coexist', () => {
-    mockOfflineAgents.value = [makeAgent('offline', { agentId: 'off-1', hostname: 'helios', displayName: 'helios' })]
-    mockDegradedAgents.value = [makeAgent('degraded', { agentId: 'deg-1', hostname: 'rhea', displayName: 'rhea' })]
+    mockOfflineAgents.value = [makeAgent({ status: 'offline', agentId: 'off-1', hostname: 'helios', displayName: 'helios' })]
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', agentId: 'deg-1', hostname: 'rhea', displayName: 'rhea' })]
     const wrapper = mountShell()
     const banner = wrapper.find('.agent-banner')
     expect(banner.classes()).toContain('agent-banner--offline')

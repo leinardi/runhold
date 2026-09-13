@@ -18,20 +18,12 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
 import InventoryStrip from './InventoryStrip.vue'
-import { makeTestI18n } from '@/test/i18n'
-
-const RouterLinkStub = defineComponent({
-  props: { to: { type: [String, Object], required: true } },
-  setup(props, { slots }) {
-    return () => h('a', { href: props.to as string }, slots.default?.())
-  },
-})
+import { mountWithI18n } from '@/test/mount'
+import { routerLinkStub } from '@/test/stubs'
 
 function mountStrip() {
-  return mount(InventoryStrip, {
+  return mountWithI18n(InventoryStrip, {
     props: {
       nodeCount: 4,
       workloadCount: 12,
@@ -40,10 +32,7 @@ function mountStrip() {
       onlineAgents: 3,
       totalAgents: 4,
     },
-    global: {
-      stubs: { RouterLink: RouterLinkStub },
-      plugins: [makeTestI18n()],
-    },
+    stubs: { RouterLink: routerLinkStub },
   })
 }
 

@@ -10,9 +10,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { Workload } from '@/api/workloads'
-import { makeTestI18n } from '@/test/i18n'
+import { makeWorkload } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
+import { passThrough } from '@/test/stubs'
 import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
 
 const runningDigest = `sha256:${'a'.repeat(64)}`
@@ -29,7 +30,7 @@ const command = [
   'web',
 ]
 
-const workload = {
+const workload = makeWorkload({
   id: 'cmp_media_web',
   type: 'compose',
   name: 'web',
@@ -48,25 +49,20 @@ const workload = {
   stale: false,
   protected: false,
   createdAt: null,
-} as unknown as Workload
-
-const passThrough = { template: '<div><slot /></div>' }
+})
 
 function mountDialog(target: Workload | null = workload) {
-  return mount(ComposeRefreshDialog, {
+  return mountWithI18n(ComposeRefreshDialog, {
     props: { open: true, workload: target },
-    global: {
-      plugins: [makeTestI18n()],
-      stubs: {
-        AlertDialog: passThrough,
-        AlertDialogContent: passThrough,
-        AlertDialogHeader: passThrough,
-        AlertDialogTitle: passThrough,
-        AlertDialogDescription: passThrough,
-        AlertDialogFooter: passThrough,
-        AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
-        AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
-      },
+    stubs: {
+      AlertDialog: passThrough,
+      AlertDialogContent: passThrough,
+      AlertDialogHeader: passThrough,
+      AlertDialogTitle: passThrough,
+      AlertDialogDescription: passThrough,
+      AlertDialogFooter: passThrough,
+      AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
+      AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
     },
   })
 }

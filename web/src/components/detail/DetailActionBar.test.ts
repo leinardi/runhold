@@ -18,25 +18,16 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import DetailActionBar from './DetailActionBar.vue'
-import { makeTestI18n } from '@/test/i18n'
-import { COMPACT_QUERY } from '@/composables/useMediaQuery'
-
-// jsdom has no matchMedia at all, so a viewport has to be declared rather than measured.
-function setViewport(compact: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: compact && query === COMPACT_QUERY,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }))
-}
+import { mountWithI18n } from '@/test/mount'
+import { stubViewport } from '@/test/viewport'
 
 // A page writes its bar once and repeats its one safe action in the primary slot — the wide bar
 // renders the default slot alone, in the order the page wrote it.
 function mountBar() {
-  return mount(DetailActionBar, {
+  return mountWithI18n(DetailActionBar, {
     props: { label: 'Actions for api' },
     slots: {
       primary: () => h('button', { class: 'act-btn' }, 'Logs'),
@@ -47,8 +38,7 @@ function mountBar() {
         h('button', { class: 'act-btn' }, 'Remove'),
       ],
     },
-    global: { plugins: [makeTestI18n()] },
-    attachTo: document.body,
+    attach: true,
   })
 }
 
@@ -58,7 +48,7 @@ describe('DetailActionBar', () => {
   })
 
   it('is one row of every action on a wide viewport', () => {
-    setViewport(false)
+    stubViewport(false)
 
     const wrapper = mountBar()
 
@@ -81,7 +71,7 @@ describe('DetailActionBar', () => {
   // in a menu. A detail page is long, and an action bar that scrolled away with the header would be
   // unreachable exactly when the operator wants it.
   it('pins one safe action to the bottom on a phone and puts the rest behind More actions', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountBar()
     await flushPromises()
@@ -114,7 +104,7 @@ describe('DetailActionBar', () => {
   // component renders inside the sticky header band and a spacer there would open a gap under the
   // header instead of at the end of the content.
   it('reserves the page room the fixed bar covers, and gives it back', () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountBar()
 
@@ -126,7 +116,7 @@ describe('DetailActionBar', () => {
   })
 
   it('reserves no room on a wide viewport, where the bar sits in the page', () => {
-    setViewport(false)
+    stubViewport(false)
 
     const wrapper = mountBar()
 
@@ -139,7 +129,7 @@ describe('DetailActionBar', () => {
   // sheet still on screen would mount behind its scrim: invisible, with focus trapped in front of
   // it. The sheet has to be gone before the action it triggered opens anything.
   it('closes itself when an action in it is taken', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountBar()
     await flushPromises()
@@ -164,7 +154,7 @@ describe('DetailActionBar', () => {
   // receive the click and do nothing, and the tooltip saying why is a hover affordance a touch
   // operator never sees — dismissing the sheet would answer the tap with nothing at all.
   it('stays open when a blocked action is tapped', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountBar()
     await flushPromises()
@@ -187,7 +177,7 @@ describe('DetailActionBar', () => {
   // that action pinned above it in the fixed bar, so the copy is marked and the stylesheet hides it
   // there. jsdom applies no scoped CSS, so what is asserted is the marking the rule keys off.
   it('marks the repeated primary action so the sheet does not show it twice', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountBar()
     await flushPromises()

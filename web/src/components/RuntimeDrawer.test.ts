@@ -18,11 +18,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 type RuntimeDrawerProps = InstanceType<typeof RuntimeDrawer>['$props']
@@ -66,8 +66,8 @@ vi.mock('@/api/tasks', () => ({
   listTasks: taskMocks.listTasks,
 }))
 
-vi.mock('reka-ui', () => {
-  const passThrough = { template: '<div><slot /></div>' }
+vi.mock('reka-ui', async () => {
+  const { passThrough } = await import('@/test/stubs')
   return {
     DialogContent: passThrough,
     DialogOverlay: passThrough,
@@ -94,8 +94,8 @@ function resetMocks() {
 // attach: the drawer's shortcut registrations are located by where its content sits in the
 // document, so a drawer never inserted into one answers no keys.
 function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = false) {
-  return mount(RuntimeDrawer, {
-    attachTo: attach ? document.body : undefined,
+  return mountWithI18n(RuntimeDrawer, {
+    attach,
     props: {
       initialTab: 'logs',
       open: true,
@@ -104,7 +104,7 @@ function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = fa
       title: 'api.1',
       ...props,
     },
-    global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    stubs: globalStubs,
   })
 }
 
@@ -297,10 +297,7 @@ describe('RuntimeDrawer inspect', () => {
     const { inspectContainer } = await import('@/api/containers')
     vi.mocked(inspectContainer).mockResolvedValueOnce({ Id: 'ctr-1', Status: 'running' })
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('ctr-1')
@@ -310,10 +307,7 @@ describe('RuntimeDrawer inspect', () => {
     const { inspectContainer } = await import('@/api/containers')
     vi.mocked(inspectContainer).mockRejectedValueOnce(new Error('inspect failed'))
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('inspect failed')
@@ -322,10 +316,7 @@ describe('RuntimeDrawer inspect', () => {
 
 describe('RuntimeDrawer terminal', () => {
   it('attaches directly to the container id for container targets', async () => {
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'terminal', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
 
     await flushPromises()
     expect(taskMocks.listTasks).not.toHaveBeenCalled()
@@ -338,10 +329,7 @@ describe('RuntimeDrawer terminal', () => {
       total: 1,
     })
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     expect(taskMocks.listTasks).toHaveBeenCalledWith({ serviceId: 'svc-1', currentState: 'running' })
@@ -358,10 +346,7 @@ describe('RuntimeDrawer terminal', () => {
       total: 2,
     })
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     const select = wrapper.get('select')
@@ -378,10 +363,7 @@ describe('RuntimeDrawer terminal', () => {
   it('shows an empty state when a service has no running task', async () => {
     taskMocks.listTasks.mockResolvedValueOnce({ items: [], total: 0 })
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('No running task to attach to.')

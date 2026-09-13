@@ -18,15 +18,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import RunHistoryTable from './RunHistoryTable.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeRun } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
+import { routerLinkStub } from '@/test/stubs'
 import type { MaintenanceRun } from '@/api/maintenance'
 
 const getMaintenanceRunMock = vi.fn((id: string) =>
-  Promise.resolve({ runId: id, jobName: 'digest-refresh', targets: [] } as unknown as MaintenanceRun),
+  Promise.resolve(makeRun({ runId: id, targets: [] })),
 )
 
 vi.mock('@/api/maintenance', () => ({
@@ -34,43 +34,11 @@ vi.mock('@/api/maintenance', () => ({
   getMaintenanceRun: (id: string) => getMaintenanceRunMock(id),
 }))
 
-function toHref(to: string | { path: string; query?: Record<string, string> }): string {
-  if (typeof to === 'string') return to
-  const qs = Object.entries(to.query ?? {}).map(([k, v]) => `${k}=${v}`).join('&')
-  return qs ? `${to.path}?${qs}` : to.path
-}
-
-const RouterLinkStub = defineComponent({
-  props: { to: { type: [String, Object], required: true } },
-  setup(props, { slots }) {
-    return () => h('a', { href: toHref(props.to as never) }, slots.default?.())
-  },
-})
-
-function run(overrides: Partial<MaintenanceRun> = {}): MaintenanceRun {
-  return {
-    runId: 'r1',
-    jobName: 'digest-refresh',
-    jobType: 'digest_refresh',
-    trigger: 'manual',
-    actor: 'roberto',
-    status: 'completed',
-    dryRun: false,
-    startedAt: '2026-07-04T04:00:00Z',
-    endedAt: '2026-07-04T04:01:00Z',
-    ...overrides,
-  } as unknown as MaintenanceRun
-}
+// A finished run, so every row renders a duration.
+const endedAt = '2026-01-01T00:01:00Z'
 
 function mountTable(props: { runs: MaintenanceRun[]; focusRunId?: string; pinnedRunId?: string }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(RunHistoryTable, {
-    props,
-    global: {
-      stubs: { RouterLink: RouterLinkStub },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(RunHistoryTable, { props, stubs: { RouterLink: routerLinkStub } })
 }
 
 describe('RunHistoryTable', () => {
@@ -79,7 +47,7 @@ describe('RunHistoryTable', () => {
   })
 
   it('the jump link points to /activity scoped to that row\'s runId', async () => {
-    const wrapper = mountTable({ runs: [run({ runId: 'r1' })] })
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] })
     await flushPromises()
 
     const link = wrapper.find('.col-jump a')
@@ -87,7 +55,7 @@ describe('RunHistoryTable', () => {
   })
 
   it('focusRunId auto-expands the matching row on mount', async () => {
-    const wrapper = mountTable({ runs: [run({ runId: 'r1' }), run({ runId: 'r2' })], focusRunId: 'r2' })
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt }), makeRun({ runId: 'r2', endedAt })], focusRunId: 'r2' })
     await flushPromises()
 
     const rows = wrapper.findAll('[data-run-id]')
@@ -97,14 +65,14 @@ describe('RunHistoryTable', () => {
   })
 
   it('pinnedRunId marks the row as pinned', async () => {
-    const wrapper = mountTable({ runs: [run({ runId: 'r1' })], pinnedRunId: 'r1' })
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })], pinnedRunId: 'r1' })
     await flushPromises()
 
     expect(wrapper.find('[data-run-id="r1"]').classes()).toContain('rh-pinned')
   })
 
   it('a row with neither focusRunId nor pinnedRunId is collapsed and unmarked', async () => {
-    const wrapper = mountTable({ runs: [run({ runId: 'r1' })] })
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] })
     await flushPromises()
 
     const row = wrapper.find('[data-run-id="r1"]')
@@ -117,7 +85,7 @@ describe('RunHistoryTable', () => {
   // and the expand chevron — and carry none, because there is no column name worth reading beside a
   // button.
   it('labels every data cell for the mobile card reflow', async () => {
-    const wrapper = mountTable({ runs: [run({ runId: 'r1' })] })
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] })
     await flushPromises()
 
     expect(wrapper.find('table').classes()).toContain('flip')

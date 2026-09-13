@@ -20,29 +20,16 @@
 import { describe, it, expect } from 'vitest'
 import { jobNeedsAttention } from './useMaintenanceAttention'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
+import { makeJob, makeRun } from '@/test/fixtures'
 
 function job(lastRun?: Partial<MaintenanceRun>): Job {
-  return {
+  return makeJob({
     name: 'prune',
     type: 'prune',
-    source: 'file',
-    enabled: true,
-    schedule: '0 4 * * *',
-    targetNodes: [],
     lastRun: lastRun
-      ? ({
-          runId: 'run-1',
-          jobName: 'prune',
-          jobType: 'prune',
-          trigger: 'schedule',
-          actor: 'scheduler',
-          status: 'completed',
-          dryRun: false,
-          startedAt: '2026-01-01T00:00:00Z',
-          ...lastRun,
-        } as MaintenanceRun)
+      ? makeRun({ jobName: 'prune', jobType: 'prune', trigger: 'schedule', actor: 'scheduler', ...lastRun })
       : null,
-  } as Job
+  })
 }
 
 // navigation.md, Attention-count badges: the Maintenance badge counts "scheduled jobs whose last run

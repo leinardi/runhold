@@ -18,9 +18,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import DryRunSheet from './DryRunSheet.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeJob } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
 import { runJob } from '@/api/mutations'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 
@@ -29,9 +30,9 @@ vi.mock('@/api/client', () => ({ errorMessage: (_err: unknown, fallback: string)
 
 const globalStubs = { TargetResultsTable: true, PrunePlanCategories: true }
 
-const job = { name: 'digest-refresh', type: 'digest_refresh', source: 'file', enabled: true, schedule: '0 4 * * *', nextRun: null, lastRun: null } as unknown as Job
+const job = makeJob({ nextRun: null, lastRun: null })
 
-const pruneJob = { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', nextRun: null, lastRun: null } as unknown as Job
+const pruneJob = makeJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0', nextRun: null, lastRun: null })
 
 const runReport = {
   runId: 'run-1',
@@ -42,9 +43,9 @@ const runReport = {
 } as unknown as MaintenanceRun
 
 function mountSheet(open: boolean, currentJob: Job | null) {
-  return mount(DryRunSheet, {
+  return mountWithI18n(DryRunSheet, {
     props: { open, job: currentJob },
-    global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    stubs: globalStubs,
   })
 }
 
@@ -62,9 +63,9 @@ describe('DryRunSheet', () => {
     let resolveRun!: (value: MaintenanceRun) => void
     vi.mocked(runJob).mockReturnValue(new Promise((resolve) => { resolveRun = resolve }))
 
-    const wrapper = mount(DryRunSheet, {
+    const wrapper = mountWithI18n(DryRunSheet, {
       props: { open: false, job: null },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+      stubs: globalStubs,
     })
     await wrapper.setProps({ open: true, job })
     await flushPromises()
@@ -80,9 +81,9 @@ describe('DryRunSheet', () => {
   it('shows the blast headline and enables Run now on a successful preview', async () => {
     vi.mocked(runJob).mockResolvedValue(runReport)
 
-    const wrapper = mount(DryRunSheet, {
+    const wrapper = mountWithI18n(DryRunSheet, {
       props: { open: false, job: null },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+      stubs: globalStubs,
     })
     await wrapper.setProps({ open: true, job })
     await flushPromises()
@@ -100,9 +101,9 @@ describe('DryRunSheet', () => {
   it('shows an error message and keeps Run now disabled when the preview request fails', async () => {
     vi.mocked(runJob).mockRejectedValue(new Error('boom'))
 
-    const wrapper = mount(DryRunSheet, {
+    const wrapper = mountWithI18n(DryRunSheet, {
       props: { open: false, job: null },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+      stubs: globalStubs,
     })
     await wrapper.setProps({ open: true, job })
     await flushPromises()
@@ -143,9 +144,9 @@ describe('DryRunSheet', () => {
     } as unknown as MaintenanceRun
     vi.mocked(runJob).mockResolvedValue(pruneReport)
 
-    const wrapper = mount(DryRunSheet, {
+    const wrapper = mountWithI18n(DryRunSheet, {
       props: { open: false, job: null },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+      stubs: globalStubs,
     })
     await wrapper.setProps({ open: true, job: pruneJob })
     await flushPromises()
@@ -163,9 +164,9 @@ describe('DryRunSheet', () => {
     let resolveFirst!: (value: MaintenanceRun) => void
     vi.mocked(runJob).mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
 
-    const wrapper = mount(DryRunSheet, {
+    const wrapper = mountWithI18n(DryRunSheet, {
       props: { open: false, job: null },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+      stubs: globalStubs,
     })
 
     // Open for `job`, request left in flight.
@@ -176,7 +177,7 @@ describe('DryRunSheet', () => {
     await wrapper.setProps({ open: false, job: null })
     await flushPromises()
 
-    const secondJob = { ...job, name: 'image-scan' } as Job
+    const secondJob = makeJob({ ...job, name: 'image-scan' })
     const secondReport = { ...runReport, jobName: 'image-scan', summary: { scanned: 5, updated: 5, skipped: 0, failed: 0 } } as unknown as MaintenanceRun
     vi.mocked(runJob).mockResolvedValueOnce(secondReport)
 

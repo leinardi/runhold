@@ -17,13 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import ResourceDrawer from './ResourceDrawer.vue'
 import type { ResourceTarget } from './ResourceDrawer.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithQuery } from '@/test/mountQuery'
+import { routerLinkStub } from '@/test/stubs'
 
 const inspectMocks = vi.hoisted(() => ({
   network: vi.fn(() => Promise.resolve({ Name: 'used-net', Driver: 'bridge' })),
@@ -52,13 +51,6 @@ vi.mock('@/api/images', () => ({
   getImage: inspectMocks.image,
 }))
 
-const RouterLinkStub = defineComponent({
-  props: { to: { type: [String, Object], required: true } },
-  setup(props, { slots }) {
-    return () => h('a', { href: props.to as string }, slots.default?.())
-  },
-})
-
 function target(overrides: Partial<ResourceTarget> = {}): ResourceTarget {
   return {
     kind: 'network',
@@ -76,16 +68,7 @@ function target(overrides: Partial<ResourceTarget> = {}): ResourceTarget {
 }
 
 function mountDrawer(props: { target: ResourceTarget | null, mode: 'consumers' | 'inspect' }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  return mount(ResourceDrawer, {
-    props,
-    attachTo: document.body,
-    global: {
-      stubs: { RouterLink: RouterLinkStub },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(ResourceDrawer, { props, attach: true, stubs: { RouterLink: routerLinkStub } })
 }
 
 // The drawer portals its content, so assertions read the document rather than the wrapper.
@@ -94,25 +77,12 @@ function text(): string {
 }
 
 describe('ResourceDrawer', () => {
-  const mounted: ReturnType<typeof mount>[] = []
-
   beforeEach(() => {
     for (const mock of Object.values(inspectMocks)) mock.mockClear()
   })
 
-  afterEach(() => {
-    for (const wrapper of mounted.splice(0)) wrapper.unmount()
-  })
-
-  function open(props: { target: ResourceTarget | null, mode: 'consumers' | 'inspect' }) {
-    const wrapper = mountDrawer(props)
-    mounted.push(wrapper)
-
-    return wrapper
-  }
-
   it('lists each consumer with a link to it', async () => {
-    open({ target: target(), mode: 'consumers' })
+    mountDrawer({ target: target(), mode: 'consumers' })
     await flushPromises()
 
     const links = [...document.querySelectorAll<HTMLAnchorElement>('.rescon__row')]
@@ -125,7 +95,7 @@ describe('ResourceDrawer', () => {
   // An inspect is a round trip to a node. Opening the drawer to read the consumer list should not
   // cost one, so nothing is fetched until the Inspect tab is actually shown.
   it('fetches nothing until the Inspect tab is opened', async () => {
-    const wrapper = open({ target: target(), mode: 'consumers' })
+    const wrapper = mountDrawer({ target: target(), mode: 'consumers' })
     await flushPromises()
 
     expect(inspectMocks.network).not.toHaveBeenCalled()
@@ -142,7 +112,7 @@ describe('ResourceDrawer', () => {
   })
 
   it('names the node when inspecting a volume, whose name alone is not an identity', async () => {
-    open({
+    mountDrawer({
       target: target({ kind: 'volume', id: 'data', name: 'data', agentId: 'agent-1' }),
       mode: 'inspect',
     })
@@ -154,7 +124,7 @@ describe('ResourceDrawer', () => {
   // The list may simply be missing entries under `unknown`, so it is context, not a verdict — and
   // the drawer must never present "affects nothing" on evidence nobody could complete.
   it('warns instead of claiming an all-clear when the evidence is incomplete', async () => {
-    open({
+    mountDrawer({
       target: target({
         consumers: [],
         safeToRemove: 'unknown',
@@ -169,7 +139,7 @@ describe('ResourceDrawer', () => {
   })
 
   it('states the all-clear only when the evidence was complete', async () => {
-    open({ target: target({ consumers: [], safeToRemove: 'safe' }), mode: 'consumers' })
+    mountDrawer({ target: target({ consumers: [], safeToRemove: 'safe' }), mode: 'consumers' })
     await flushPromises()
 
     expect(text()).toContain('No consumers.')
@@ -177,7 +147,7 @@ describe('ResourceDrawer', () => {
   })
 
   it('says a secret inspect carries metadata only', async () => {
-    open({ target: target({ kind: 'secret', id: 'sec-1', name: 'db-password' }), mode: 'inspect' })
+    mountDrawer({ target: target({ kind: 'secret', id: 'sec-1', name: 'db-password' }), mode: 'inspect' })
     await flushPromises()
 
     expect(text()).toContain('Docker never returns a secret')
@@ -186,7 +156,7 @@ describe('ResourceDrawer', () => {
   // Docker has no cluster-wide image inspect, so this tab shows Runhold's record and says so
   // rather than presenting it as a daemon document.
   it('labels an image inspect as Runhold\'s own record', async () => {
-    open({
+    mountDrawer({
       target: target({ kind: 'image', id: 'registry.example/app:1.0.0', name: 'registry.example/app:1.0.0' }),
       mode: 'inspect',
     })
@@ -197,7 +167,7 @@ describe('ResourceDrawer', () => {
   })
 
   it('renders nothing while no resource is open', async () => {
-    open({ target: null, mode: 'consumers' })
+    mountDrawer({ target: null, mode: 'consumers' })
     await flushPromises()
 
     expect(document.querySelector('.runtime-drawer')).toBeNull()

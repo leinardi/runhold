@@ -18,24 +18,10 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
 import ActivityRow from './ActivityRow.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
+import { routerLinkStub } from '@/test/stubs'
 import type { AuditEvent } from '@/api/audit'
-
-function toHref(to: string | { path: string; query?: Record<string, string> }): string {
-  if (typeof to === 'string') return to
-  const qs = Object.entries(to.query ?? {}).map(([k, v]) => `${k}=${v}`).join('&')
-  return qs ? `${to.path}?${qs}` : to.path
-}
-
-const RouterLinkStub = defineComponent({
-  props: { to: { type: [String, Object], required: true } },
-  setup(props, { slots }) {
-    return () => h('a', { href: toHref(props.to as never) }, slots.default?.())
-  },
-})
 
 function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
   return {
@@ -53,13 +39,7 @@ function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
 }
 
 function mountRow(props: { event: AuditEvent; compact?: boolean }) {
-  return mount(ActivityRow, {
-    props,
-    global: {
-      stubs: { RouterLink: RouterLinkStub },
-      plugins: [makeTestI18n()],
-    },
-  })
+  return mountWithI18n(ActivityRow, { props, stubs: { RouterLink: routerLinkStub } })
 }
 
 describe('ActivityRow', () => {

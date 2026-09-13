@@ -23,6 +23,7 @@ import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import type { Agent } from '@/api/agents'
+import { makeAgent } from '@/test/fixtures'
 
 const { mockUseQuery } = vi.hoisted(() => ({ mockUseQuery: vi.fn() }))
 
@@ -31,10 +32,6 @@ vi.mock('@/api/agents', () => ({
   agentKeys: { list: () => ['agents', 'list'] },
   listAgents: vi.fn(),
 }))
-
-function makeAgent(status: Agent['status'], overrides: Partial<Agent> = {}): Agent {
-  return { agentId: 'a1', hostname: 'host', status, ...overrides } as Agent
-}
 
 function mountComposable(agents: Agent[]) {
   mockUseQuery.mockReturnValue({ data: ref(agents) })
@@ -64,9 +61,9 @@ describe('useOfflineAgents', () => {
 
   it('filters offline agents correctly', () => {
     const { offlineAgents, offlineAgentCount } = mountComposable([
-      makeAgent('online'),
-      makeAgent('offline', { agentId: 'a2' }),
-      makeAgent('degraded', { agentId: 'a3' }),
+      makeAgent({ agentId: 'a1', status: 'online' }),
+      makeAgent({ status: 'offline', agentId: 'a2' }),
+      makeAgent({ status: 'degraded', agentId: 'a3' }),
     ])
     expect(offlineAgents.value).toHaveLength(1)
     expect(offlineAgents.value[0].agentId).toBe('a2')
@@ -75,10 +72,10 @@ describe('useOfflineAgents', () => {
 
   it('filters degraded agents correctly', () => {
     const { degradedAgents, degradedAgentCount } = mountComposable([
-      makeAgent('online'),
-      makeAgent('offline', { agentId: 'a2' }),
-      makeAgent('degraded', { agentId: 'a3' }),
-      makeAgent('degraded', { agentId: 'a4' }),
+      makeAgent({ agentId: 'a1', status: 'online' }),
+      makeAgent({ status: 'offline', agentId: 'a2' }),
+      makeAgent({ status: 'degraded', agentId: 'a3' }),
+      makeAgent({ status: 'degraded', agentId: 'a4' }),
     ])
     expect(degradedAgents.value).toHaveLength(2)
     expect(degradedAgents.value.map((a) => a.agentId)).toEqual(['a3', 'a4'])
@@ -87,9 +84,9 @@ describe('useOfflineAgents', () => {
 
   it('unhealthyAgents combines offline and degraded (offline first)', () => {
     const { unhealthyAgents, unhealthyAgentCount } = mountComposable([
-      makeAgent('offline', { agentId: 'off-1' }),
-      makeAgent('degraded', { agentId: 'deg-1' }),
-      makeAgent('online', { agentId: 'ok-1' }),
+      makeAgent({ status: 'offline', agentId: 'off-1' }),
+      makeAgent({ status: 'degraded', agentId: 'deg-1' }),
+      makeAgent({ status: 'online', agentId: 'ok-1' }),
     ])
     expect(unhealthyAgentCount.value).toBe(2)
     const ids = unhealthyAgents.value.map((a) => a.agentId)
@@ -100,8 +97,8 @@ describe('useOfflineAgents', () => {
 
   it('returns zero counts when all agents are online', () => {
     const { offlineAgentCount, degradedAgentCount, unhealthyAgentCount } = mountComposable([
-      makeAgent('online'),
-      makeAgent('online', { agentId: 'a2' }),
+      makeAgent({ agentId: 'a1', status: 'online' }),
+      makeAgent({ status: 'online', agentId: 'a2' }),
     ])
     expect(offlineAgentCount.value).toBe(0)
     expect(degradedAgentCount.value).toBe(0)

@@ -18,27 +18,17 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import FilterSheet from './FilterSheet.vue'
-import { makeTestI18n } from '@/test/i18n'
-import { COMPACT_QUERY } from '@/composables/useMediaQuery'
-
-// jsdom has no matchMedia at all, so a viewport has to be declared rather than measured.
-function setViewport(compact: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: compact && query === COMPACT_QUERY,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }))
-}
+import { mountWithI18n } from '@/test/mount'
+import { stubViewport } from '@/test/viewport'
 
 function mountSheet(activeCount = 0) {
-  return mount(FilterSheet, {
+  return mountWithI18n(FilterSheet, {
     props: { label: 'Workload filters', activeCount },
     slots: { default: () => h('button', { class: 'chip' }, 'Needs attention') },
-    global: { plugins: [makeTestI18n()] },
-    attachTo: document.body,
+    attach: true,
   })
 }
 
@@ -50,7 +40,7 @@ describe('FilterSheet', () => {
   // On a wide viewport it is not a component the operator can see at all — the chips render exactly
   // where the page put them.
   it('renders the chips inline on a wide viewport', () => {
-    setViewport(false)
+    stubViewport(false)
 
     const wrapper = mountSheet()
 
@@ -61,7 +51,7 @@ describe('FilterSheet', () => {
   })
 
   it('collapses the chips behind a Filters button on a phone', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountSheet()
     await flushPromises()
@@ -81,7 +71,7 @@ describe('FilterSheet', () => {
   // A collapsed filter set that says nothing about itself is how an operator ends up staring at a
   // filtered list wondering where the rest of it went.
   it('says how many filters are narrowing the list', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountSheet(2)
     await flushPromises()
@@ -92,7 +82,7 @@ describe('FilterSheet', () => {
   })
 
   it('closes on Done, having filtered as each chip was tapped', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountSheet(1)
     await flushPromises()
@@ -115,13 +105,12 @@ describe('FilterSheet', () => {
   // A sheet holding one chip that clears the filter it names ends the interaction when tapped. The
   // caller's own v-if would otherwise unmount the dialog while it is open, rather than closing it.
   it('closes on a selection when the caller says its chips end the interaction', async () => {
-    setViewport(true)
+    stubViewport(true)
 
-    const wrapper = mount(FilterSheet, {
+    const wrapper = mountWithI18n(FilterSheet, {
       props: { label: 'Activity filters', activeCount: 1, closeOnSelect: true },
       slots: { default: () => h('button', { class: 'chip' }, 'Run 4f2a') },
-      global: { plugins: [makeTestI18n()] },
-      attachTo: document.body,
+      attach: true,
     })
     await flushPromises()
 
@@ -139,7 +128,7 @@ describe('FilterSheet', () => {
 
   // The default: tapping a chip narrows the list and the operator stays in the sheet to tap another.
   it('stays open on a selection otherwise', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountSheet(1)
     await flushPromises()

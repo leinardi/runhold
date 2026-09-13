@@ -18,10 +18,11 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import DashboardPage from './DashboardPage.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithQuery } from '@/test/mountQuery'
+import { routerLinkStub } from '@/test/stubs'
+import { makeJob, makeNode, makeService } from '@/test/fixtures'
 import type { Service } from '@/api/services'
 import type { Job } from '@/api/maintenance'
 import { listTasks } from '@/api/tasks'
@@ -29,7 +30,10 @@ import { listJobsData, listServicesData } from '@/demo/adapter'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 
 const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
-const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toastMocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return toastSpies()
+})
 const releaseToastMocks = vi.hoisted(() => ({ showReleaseToast: vi.fn() }))
 
 const fixtures = vi.hoisted(() => ({
@@ -117,36 +121,28 @@ vi.mock('@/api/maintenance', () => ({
 }))
 
 function service(serviceId: string, name: string, updateState: Service['updateState']): Service {
-  return {
+  return makeService({
     serviceId,
     name,
     imageRef: `${name}:latest`,
-    mode: 'replicated',
     replicasDesired: 1,
     replicasRunning: 1,
     imageDigest: 'sha256:running',
     remoteDigest: 'sha256:remote',
     updateState,
     collectedAt: '2026-06-03T14:30:00Z',
-  }
+  })
 }
 
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(DashboardPage, {
-    global: {
-      stubs: {
-        RouterLink: {
-          props: ['to'],
-          template: '<a :data-to="to"><slot /></a>',
-        },
-        InventoryStrip: true,
-        ProblemRow: true,
-        ActivityListHeader: true,
-        ActivityRow: true,
-        DigestRefreshDialog: true,
-      },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+  return mountWithQuery(DashboardPage, {
+    stubs: {
+      RouterLink: routerLinkStub,
+      InventoryStrip: true,
+      ProblemRow: true,
+      ActivityListHeader: true,
+      ActivityRow: true,
+      DigestRefreshDialog: true,
     },
   })
 }
@@ -155,7 +151,7 @@ describe('DashboardPage maintenance opportunities', () => {
   beforeEach(() => {
     fixtures.services = []
     fixtures.jobs = []
-    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.nodes = [makeNode({ hostname: 'pollux' })]
     fixtures.problemsError = false
     fixtures.jobsError = false
     fixtures.admin = true
@@ -173,8 +169,8 @@ describe('DashboardPage maintenance opportunities', () => {
       service('svc-current', 'postgres', 'current'),
     ]
     fixtures.jobs = [
-      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
-      { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', targetNodes: [] },
+      makeJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' }),
+      makeJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *' }),
     ]
 
     const wrapper = mountPage()
@@ -188,7 +184,7 @@ describe('DashboardPage maintenance opportunities', () => {
     expect(section.text()).toContain('prune · Prune preview available')
     expect(section.text()).not.toContain('same-reference digest updates')
 
-    const routes = section.findAll('[data-to]').map((link) => link.attributes('data-to'))
+    const routes = section.findAll('[href]').map((link) => link.attributes('href'))
     expect(routes).toEqual(['/maintenance/prune?confirm=dryrun'])
     expect(section.findAll('button.mo-btn--primary')).toHaveLength(2)
   })
@@ -196,7 +192,7 @@ describe('DashboardPage maintenance opportunities', () => {
   it('renders maintenance empty state without digest updates or prune jobs', async () => {
     fixtures.services = [service('svc-current', 'postgres', 'current')]
     fixtures.jobs = [
-      { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', targetNodes: [] },
+      makeJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *' }),
     ]
 
     const wrapper = mountPage()
@@ -230,7 +226,7 @@ describe('DashboardPage maintenance opportunities', () => {
 
     const section = wrapper.find('[aria-label="Available maintenance"]')
     expect(section.text()).toContain('View workload')
-    expect(section.find('[data-to]').attributes('data-to')).toBe('/workloads/svc-traefik')
+    expect(section.find('[href]').attributes('href')).toBe('/workloads/svc-traefik')
     expect(section.find('.mo-btn--primary').exists()).toBe(false)
   })
 
@@ -310,7 +306,7 @@ describe('DashboardPage maintenance opportunities', () => {
 
   it('does not advertise disabled prune jobs', async () => {
     fixtures.jobs = [
-      { name: 'prune', type: 'prune', source: 'file', enabled: false, schedule: '30 4 * * 0', targetNodes: [] },
+      makeJob({ name: 'prune', type: 'prune', enabled: false, schedule: '30 4 * * 0' }),
     ]
 
     const wrapper = mountPage()
@@ -326,12 +322,12 @@ describe('DashboardPage maintenance opportunities', () => {
   // the nodes that happened to answer, without saying so, would read as a cluster-wide figure.
   it('states reclaimable space across the nodes that reported a reading', async () => {
     fixtures.jobs = [
-      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
+      makeJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' }),
     ]
     fixtures.nodes = [
-      { nodeId: 'node-1', hostname: 'pollux', telemetry: { reclaimableBytes: 8_200_000_000, collectedAt: '2026-06-03T14:30:00Z' } },
-      { nodeId: 'node-2', hostname: 'castor', telemetry: { reclaimableBytes: 2_100_000_000, collectedAt: '2026-06-03T14:30:00Z' } },
-      { nodeId: 'node-3', hostname: 'vega' },
+      makeNode({ hostname: 'pollux', telemetry: { reclaimableBytes: 8_200_000_000, collectedAt: '2026-06-03T14:30:00Z' } }),
+      makeNode({ nodeId: 'node-2', hostname: 'castor', telemetry: { reclaimableBytes: 2_100_000_000, collectedAt: '2026-06-03T14:30:00Z' } }),
+      makeNode({ nodeId: 'node-3', hostname: 'vega' }),
     ]
 
     const wrapper = mountPage()
@@ -344,9 +340,9 @@ describe('DashboardPage maintenance opportunities', () => {
   // No agent has reported a reading, so the row describes the job rather than inventing a total.
   it('falls back to describing the prune job when no node reported a reading', async () => {
     fixtures.jobs = [
-      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
+      makeJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' }),
     ]
-    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.nodes = [makeNode({ hostname: 'pollux' })]
 
     const wrapper = mountPage()
     await flushPromises()
@@ -394,21 +390,22 @@ describe('DashboardPage maintenance opportunities', () => {
 // take: adopting a major means changing a declared reference.
 describe('DashboardPage new-major rows', () => {
   function majorService(): Service {
-    return {
+    return makeService({
       ...service('svc-api', 'api', 'major-available'),
       release: {
         status: 'major-available',
         runningTag: '5.1.4',
         latestMajor: '6.0.0',
         candidates: [{ tag: '6.0.0', kind: 'major' }],
+        policySource: 'default',
       },
-    } as Service
+    })
   }
 
   beforeEach(() => {
     fixtures.services = []
     fixtures.jobs = []
-    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.nodes = [makeNode({ hostname: 'pollux' })]
     fixtures.problemsError = false
     fixtures.jobsError = false
     fixtures.admin = true
@@ -465,15 +462,16 @@ describe('DashboardPage new-major rows', () => {
   // A minor or patch release is real but not this row: the dashboard section is for the states an
   // operator is expected to act on, and D1 raises only a major to the workload's own state.
   it('leaves lesser releases out of the section', async () => {
-    fixtures.services = [{
+    fixtures.services = [makeService({
       ...service('svc-api', 'api', 'current'),
       release: {
         status: 'minor-available',
         runningTag: '5.1.4',
         latestMinor: '5.2.0',
         candidates: [{ tag: '5.2.0', kind: 'minor' }],
+        policySource: 'default',
       },
-    } as Service]
+    })]
 
     const wrapper = mountPage()
     await flushPromises()
@@ -489,7 +487,7 @@ describe('DashboardPage problems feed', () => {
   beforeEach(() => {
     fixtures.services = []
     fixtures.jobs = []
-    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.nodes = [makeNode({ hostname: 'pollux' })]
     fixtures.problemsError = false
     fixtures.jobsError = false
     fixtures.admin = true

@@ -73,7 +73,10 @@ const mutationMocks = vi.hoisted(() => ({ endTerminalSession: vi.fn() }))
 
 vi.mock('@/api/mutations', () => ({ endTerminalSession: mutationMocks.endTerminalSession }))
 
-const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toastMocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return toastSpies()
+})
 
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ success: toastMocks.success, error: toastMocks.error }),

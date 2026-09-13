@@ -18,9 +18,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import MaintenanceJobDetailPage from './MaintenanceJobDetailPage.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
@@ -28,7 +27,9 @@ import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import Signal from '@/components/detail/Signal.vue'
 import Pager from '@/components/Pager.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithQuery } from '@/test/mountQuery'
+import { baseStubs, routerLinkStub } from '@/test/stubs'
+import { makeJob, makeRun } from '@/test/fixtures'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 
 // MaintenanceJobDetailPage's template reads `isAdmin` directly (v-if="!isAdmin"), so the mock
@@ -36,11 +37,12 @@ import type { Job, MaintenanceRun } from '@/api/maintenance'
 // MaintJobRow.test.ts for the same constraint.
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
 const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
-const routeMocks = vi.hoisted(() => ({
-  params: { jobName: 'digest-refresh' } as Record<string, string>,
-  query: {} as Record<string, unknown>,
-}))
-const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
+  const { routerHandles } = await import('@/test/mocks')
+  const handles = routerHandles()
+  handles.route.params = { jobName: 'digest-refresh' }
+  return handles
+})
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: ref(sessionMocks.isAdmin) }),
@@ -56,27 +58,19 @@ vi.mock('vue-router', () => ({
   useRouter: () => routerMocks,
 }))
 
-const digestJob = {
-  name: 'digest-refresh', type: 'digest_refresh', source: 'file', enabled: true,
-  schedule: '0 4 * * *', nextRun: '2026-07-05T04:00:00Z', lastRun: null,
-} as unknown as Job
+const digestJob = makeJob({ nextRun: '2026-07-05T04:00:00Z', lastRun: null })
 
-const scanJob = {
-  name: 'image-scan', type: 'scan', source: 'file', enabled: true,
-  schedule: '30 8 * * *', nextRun: '2026-07-05T08:30:00Z', lastRun: null,
-} as unknown as Job
+const scanJob = makeJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *', nextRun: '2026-07-05T08:30:00Z', lastRun: null })
 
-const pruneJob = {
-  name: 'prune', type: 'prune', source: 'file', enabled: true,
+const pruneJob = makeJob({
+  name: 'prune', type: 'prune',
   schedule: '30 4 * * 0', nextRun: '2026-07-06T04:30:00Z', lastRun: null,
   prunePolicy: {
     until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false,
   },
-} as unknown as Job
+})
 
-const failedLastRun = {
-  runId: 'run-1', status: 'failed' as const, startedAt: '2026-07-04T04:00:00Z',
-} as unknown as NonNullable<Job['lastRun']>
+const failedLastRun = makeRun({ status: 'failed', startedAt: '2026-07-04T04:00:00Z' })
 
 let jobsFixture: Job[] = []
 let runsFixture: MaintenanceRun[] = []
@@ -103,40 +97,18 @@ vi.mock('@/api/maintenance', () => ({
   getMaintenanceRun: (id: string) => getMaintenanceRunMock(id),
 }))
 
-// A real RouterLink isn't installed in this test (vue-router is mocked wholesale for
-// useRoute/useRouter), so router-link tags resolve to nothing without a stub — this renders
-// `to` as an inspectable href for the "View audit entries" scoping test.
-function toHref(to: string | { path: string; query?: Record<string, string> }): string {
-  if (typeof to === 'string') return to
-  const qs = Object.entries(to.query ?? {}).map(([k, v]) => `${k}=${v}`).join('&')
-  return qs ? `${to.path}?${qs}` : to.path
-}
-
-const RouterLinkStub = defineComponent({
-  props: { to: { type: [String, Object], required: true } },
-  setup(props, { slots }) {
-    return () => h('a', { href: toHref(props.to as never) }, slots.default?.())
-  },
-})
-
 const globalStubs = {
-  ConfirmDangerDialog: true,
+  ...baseStubs,
   DryRunSheet: true,
   DropdownMenu: true,
   DropdownMenuTrigger: true,
   DropdownMenuContent: true,
   DropdownMenuItem: true,
-  RouterLink: RouterLinkStub,
+  RouterLink: routerLinkStub,
 }
 
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(MaintenanceJobDetailPage, {
-    global: {
-      stubs: globalStubs,
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(MaintenanceJobDetailPage, { stubs: globalStubs })
 }
 
 describe('MaintenanceJobDetailPage', () => {
@@ -190,7 +162,7 @@ describe('MaintenanceJobDetailPage', () => {
 
   it('shows a danger signal when the last run failed', async () => {
     jobsFixture = [{ ...digestJob, lastRun: failedLastRun }]
-    lastRunFullFixture = { ...failedLastRun, targets: [] } as unknown as MaintenanceRun
+    lastRunFullFixture = { ...failedLastRun, targets: [] }
     const wrapper = mountPage()
     await flushPromises()
 
@@ -406,7 +378,7 @@ describe('MaintenanceJobDetailPage', () => {
   })
 
   it('wires the run-history Pager to page forward and back', async () => {
-    runsFixture = [{ runId: 'r1' } as unknown as MaintenanceRun]
+    runsFixture = [makeRun({ runId: 'r1' })]
     runsTotalFixture = 5
     const wrapper = mountPage()
     await flushPromises()
@@ -424,11 +396,11 @@ describe('MaintenanceJobDetailPage', () => {
 
   it('?runId= for a run outside the current history page pins and expands it', async () => {
     routeMocks.query = { runId: 'run-pinned' }
-    runsFixture = [{ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' } as unknown as MaintenanceRun]
+    runsFixture = [makeRun({ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' })]
     runByIdFixture = {
-      'run-pinned': {
+      'run-pinned': makeRun({
         runId: 'run-pinned', jobName: 'digest-refresh', startedAt: '2026-07-01T04:00:00Z', targets: [],
-      } as unknown as MaintenanceRun,
+      }),
     }
     const wrapper = mountPage()
     await flushPromises()
@@ -441,11 +413,11 @@ describe('MaintenanceJobDetailPage', () => {
 
   it('?runId= for a run already on the current history page is not duplicated or pinned', async () => {
     routeMocks.query = { runId: 'run-on-page' }
-    runsFixture = [{ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' } as unknown as MaintenanceRun]
+    runsFixture = [makeRun({ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' })]
     runByIdFixture = {
-      'run-on-page': {
+      'run-on-page': makeRun({
         runId: 'run-on-page', jobName: 'digest-refresh', startedAt: '2026-07-04T04:00:00Z', targets: [],
-      } as unknown as MaintenanceRun,
+      }),
     }
     const wrapper = mountPage()
     await flushPromises()
@@ -459,9 +431,9 @@ describe('MaintenanceJobDetailPage', () => {
   it('?runId= for a run belonging to a different job shows an inline not-found note', async () => {
     routeMocks.query = { runId: 'run-other-job' }
     runByIdFixture = {
-      'run-other-job': {
+      'run-other-job': makeRun({
         runId: 'run-other-job', jobName: 'prune', startedAt: '2026-07-01T04:00:00Z', targets: [],
-      } as unknown as MaintenanceRun,
+      }),
     }
     const wrapper = mountPage()
     await flushPromises()
@@ -472,7 +444,7 @@ describe('MaintenanceJobDetailPage', () => {
 
   it('"View audit entries" scopes to the last run when one exists', async () => {
     jobsFixture = [{ ...digestJob, lastRun: failedLastRun }]
-    lastRunFullFixture = { ...failedLastRun, targets: [] } as unknown as MaintenanceRun
+    lastRunFullFixture = { ...failedLastRun, targets: [] }
     const wrapper = mountPage()
     await flushPromises()
 

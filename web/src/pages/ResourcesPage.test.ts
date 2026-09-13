@@ -19,8 +19,9 @@
 
 import { ref, reactive, computed, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { makeTestI18n } from '@/test/i18n'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { mountWithI18n } from '@/test/mount'
+import { makeConfig, makeNetwork, makeSecret, makeVolume } from '@/test/fixtures'
 import ResourcesPage from './ResourcesPage.vue'
 import ResourceDrawer from '@/components/ResourceDrawer.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
@@ -86,65 +87,47 @@ const stubs = {
 // The consumer block every non-image resource now carries. Required by the API contract, so a
 // fixture without it is not a shape the page can ever receive.
 const safeConsumerBlock = {
-  usedBy: [] as { type: string; id: string; name: string }[],
+  usedBy: [] as { type: 'container' | 'service'; id: string; name: string }[],
   safeToRemove: 'safe',
   unknownReason: null,
-  removalEligible: true,
   removalBlockedReason: null,
-}
+  removalEligible: true,
+} as const
 
 const resourceFixtures = {
-  networks: [{
-    networkId: 'net-1',
+  networks: [makeNetwork({
     name: 'network-a',
     driver: 'bridge',
     scope: 'local',
     attachable: true,
     internal: false,
     ...safeConsumerBlock,
-  }],
-  volumes: [{
+  })],
+  volumes: [makeVolume({
     volumeName: 'volume-a',
-    agentId: 'agent-1',
-    driver: 'local',
-    scope: 'local',
     ...safeConsumerBlock,
     lastSeenUsedAt: null,
-    protected: false,
     reclaimCandidate: true,
-  }],
-  configs: [{
+  })],
+  configs: [makeConfig({
     configId: 'config-1',
     name: 'config-a',
     createdAt: '2026-01-01T00:00:00Z',
     ...safeConsumerBlock,
-  }],
-  secrets: [{
+  })],
+  secrets: [makeSecret({
     secretId: 'secret-1',
     name: 'secret-a',
     createdAt: '2026-01-01T00:00:00Z',
     ...safeConsumerBlock,
-  }],
+  })],
   images: [{ imageRef: 'registry.example/app:latest' }],
 }
-
-// Every mounted page is unmounted after its test. The page's dialogs are portalled to the body, so
-// a page left mounted keeps its dialog content in the document — and an open dialog is what decides
-// which surface owns the keyboard, so one leaked from an earlier test would make the next test's
-// page answer no keys at all.
-const mounted: ReturnType<typeof mount>[] = []
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys. Only the keyboard tests need it.
 function mountPage(attach = false) {
-  const wrapper = mount(ResourcesPage, {
-    attachTo: attach ? document.body : undefined,
-    global: { stubs, plugins: [makeTestI18n()] },
-  })
-
-  mounted.push(wrapper)
-
-  return wrapper
+  return mountWithI18n(ResourcesPage, { stubs, attach })
 }
 
 beforeEach(() => {
@@ -160,7 +143,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.unstubAllGlobals()
 })
 
@@ -539,7 +521,7 @@ describe('ResourcesPage resource drawer', () => {
     removalBlockedReason: null,
   }
 
-  function actionButton(wrapper: ReturnType<typeof mount>, label: string) {
+  function actionButton(wrapper: VueWrapper, label: string) {
     return wrapper.findAll('td.col-actions button')
       .find((button) => button.attributes('aria-label') === label)!
   }

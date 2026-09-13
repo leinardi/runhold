@@ -19,11 +19,13 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref, type Ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
+import { QueryClient } from '@tanstack/vue-query'
 import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
 import type { Container } from '@/api/containers'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
+import { makeContainer } from '@/test/fixtures'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 
 const api = vi.hoisted(() => ({
   listContainers: vi.fn(),
@@ -41,17 +43,7 @@ vi.mock('@/api/containers', () => ({
 }))
 
 function container(overrides: Partial<Container> = {}): Container {
-  return {
-    containerId: 'ctr-1',
-    name: '/media-web-1',
-    agentId: 'agent-1',
-    nodeId: 'node-1',
-    imageRef: 'nginx:1.27',
-    status: 'running',
-    restartCount: 0,
-    collectedAt: '2026-01-01T00:00:00Z',
-    ...overrides,
-  } as Container
+  return makeContainer({ name: '/media-web-1', nodeId: 'node-1', imageRef: 'nginx:1.27', ...overrides })
 }
 
 const composeIdentity: ComposeIdentity = {
@@ -71,11 +63,11 @@ type Identity = ComposeIdentity | StandaloneIdentity | null
 
 function mountComposable(
   identity: Identity | Ref<Identity>,
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  queryClient = makeQueryClient(),
 ) {
   let result!: ReturnType<typeof useWorkloadInstances>
 
-  const wrapper = mount(
+  const wrapper = mountWithQuery(
     defineComponent({
       setup() {
         // Passed through as given — a plain value in most cases, a ref in the reactive one — which
@@ -85,7 +77,7 @@ function mountComposable(
         return () => null
       },
     }),
-    { global: { plugins: [[VueQueryPlugin, { queryClient }]] } },
+    { queryClient },
   )
 
   return { result, wrapper, queryClient }

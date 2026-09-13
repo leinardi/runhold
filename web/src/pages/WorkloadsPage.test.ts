@@ -18,15 +18,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import WorkloadsPage from './WorkloadsPage.vue'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import FacetChip from '@/components/FacetChip.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeWorkload } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
-import { COMPACT_QUERY } from '@/composables/useMediaQuery'
+import { stubViewport } from '@/test/viewport'
 import type { ListWorkloadsParams, Workload } from '@/api/workloads'
 
 const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string>, push: vi.fn() }))
@@ -55,42 +55,19 @@ vi.mock('@/api/workloads', () => ({
   listWorkloads,
 }))
 
-function workload(overrides: Partial<Workload> = {}): Workload {
-  return {
-    id: 'svc-1',
-    type: 'swarm',
-    name: 'api',
-    project: null,
-    status: 'running',
-    imageRef: 'registry.example/api:latest',
-    imageState: 'uniform',
-    flags: [],
-    nodes: [],
-    agentIds: [],
-    stale: false,
-    protected: false,
-    ...overrides,
-  }
-}
-
 // attach: the shortcut registrations are located by where they sit in the document, so a page that
 // is never inserted into one answers no keys. Only the keyboard tests need it; the rest mount
 // detached as they always have.
 function mountPage(attach = false) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  return mount(WorkloadsPage, {
-    attachTo: attach ? document.body : undefined,
-    global: {
-      // QuickFilters and FacetChip stay real: the filter bar is the page's whole filtering
-      // surface, and a stub would let a control that never re-queries pass.
-      stubs: {
-        WorkloadCard: true,
-        SkeletonCard: true,
-        EmptyState: true,
-        SearchInput: true,
-      },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+  return mountWithQuery(WorkloadsPage, {
+    attach,
+    // QuickFilters and FacetChip stay real: the filter bar is the page's whole filtering surface,
+    // and a stub would let a control that never re-queries pass.
+    stubs: {
+      WorkloadCard: true,
+      SkeletonCard: true,
+      EmptyState: true,
+      SearchInput: true,
     },
   })
 }
@@ -100,7 +77,7 @@ function lastParams(): ListWorkloadsParams {
 }
 
 // The quick-filter axis is plain DOM: one radio per value.
-function chipByText(wrapper: ReturnType<typeof mount>, text: string) {
+function chipByText(wrapper: ReturnType<typeof mountPage>, text: string) {
   return wrapper.findAll('[role="radio"]').find((b) => b.text().startsWith(text))!
 }
 
@@ -108,7 +85,7 @@ function chipByText(wrapper: ReturnType<typeof mount>, text: string) {
 // opening, keyboard handling and dismissal. What matters here is the page's half of the contract:
 // choosing a value re-queries the server with it. So the choice is made through the component's
 // model rather than by driving a menu this suite is not about.
-function selectFacet(wrapper: ReturnType<typeof mount>, label: string, value: string) {
+function selectFacet(wrapper: ReturnType<typeof mountPage>, label: string, value: string) {
   const chip = wrapper.findAllComponents(FacetChip)
     .find((c) => (c.props() as { label: string }).label === label)
 
@@ -120,7 +97,7 @@ const TYPE_FACET = 'Filter workloads by type'
 const PROJECT_FACET = 'Filter workloads by Compose project'
 const GROUP_FACET = 'Filter workloads by runhold.group label'
 
-function facetShown(wrapper: ReturnType<typeof mount>, label: string): boolean {
+function facetShown(wrapper: ReturnType<typeof mountPage>, label: string): boolean {
   return wrapper.findAllComponents(FacetChip)
     .some((c) => (c.props() as { label: string }).label === label)
 }
@@ -153,7 +130,7 @@ describe('WorkloadsPage server-side filtering', () => {
 
   it('re-queries with the project when a project chip is selected', async () => {
     response.projects = ['media']
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
     const wrapper = mountPage()
@@ -172,7 +149,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // inventory rather than the loaded page.
   it('re-queries with the group when one is selected, and clears it when set back to all', async () => {
     response.groups = ['edge']
-    response.items = [workload({ group: 'edge' })]
+    response.items = [makeWorkload({ group: 'edge' })]
     response.total = 1
 
     const wrapper = mountPage()
@@ -195,7 +172,7 @@ describe('WorkloadsPage server-side filtering', () => {
 
   // No groups in the inventory means no menu: an empty picker is chrome that filters nothing.
   it('hides the group facet when nothing declares a group', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
     const wrapper = mountPage()
@@ -217,7 +194,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // The counts describe the whole matching set. Deriving them from the page would understate every
   // tally the moment the set is larger than one page — the exact defect this endpoint replaced.
   it('shows the server chip counts and total, not the loaded page length', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 57
     response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
 
@@ -232,7 +209,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // an IaC change can adopt. Reading one count into the other chip would offer an action for
   // workloads that have none.
   it('counts new releases apart from available updates', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 57
     response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
 
@@ -271,7 +248,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // server's 500 clamp, leaving the button visible and re-rendering the same cards forever — the
   // truncation this page exists to remove, moved to a larger number.
   it('requests the next offset when loading more, at a fixed page size', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 200
 
     const wrapper = mountPage()
@@ -290,7 +267,7 @@ describe('WorkloadsPage server-side filtering', () => {
   it('accumulates the pages it has loaded rather than replacing them', async () => {
     listWorkloads.mockImplementation((params: ListWorkloadsParams) =>
       Promise.resolve({
-        items: [workload({ id: `svc-${params.offset ?? 0}`, name: `svc-${params.offset ?? 0}` })],
+        items: [makeWorkload({ id: `svc-${params.offset ?? 0}`, name: `svc-${params.offset ?? 0}` })],
         total: 3,
         projects: [],
         counts: { all: 3, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
@@ -314,7 +291,7 @@ describe('WorkloadsPage server-side filtering', () => {
       call += 1
 
       return Promise.resolve({
-        items: call === 1 ? [workload()] : [],
+        items: call === 1 ? [makeWorkload()] : [],
         total: 999,
         projects: [],
         counts: { all: 999, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
@@ -331,7 +308,7 @@ describe('WorkloadsPage server-side filtering', () => {
   })
 
   it('offers no load-more once the page holds every match', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
     const wrapper = mountPage()
@@ -344,9 +321,9 @@ describe('WorkloadsPage server-side filtering', () => {
 describe('WorkloadsPage project grouping', () => {
   it('groups Compose workloads under their project and lists project-less ones last', async () => {
     response.items = [
-      workload({ id: 'svc-1', name: 'api', type: 'swarm' }),
-      workload({ id: 'cmp_a', name: 'web', type: 'compose', project: 'media' }),
-      workload({ id: 'cmp_b', name: 'db', type: 'compose', project: 'media' }),
+      makeWorkload({ id: 'svc-1', name: 'api', type: 'swarm' }),
+      makeWorkload({ id: 'cmp_a', name: 'web', type: 'compose', project: 'media' }),
+      makeWorkload({ id: 'cmp_b', name: 'db', type: 'compose', project: 'media' }),
     ]
     response.total = 3
     response.projects = ['media']
@@ -362,7 +339,7 @@ describe('WorkloadsPage project grouping', () => {
   })
 
   it('renders no group heading when everything falls in one group', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
     const wrapper = mountPage()
@@ -373,7 +350,7 @@ describe('WorkloadsPage project grouping', () => {
   })
 
   it('passes each workload straight to its card', async () => {
-    response.items = [workload({ id: 'svc-9', name: 'edge' })]
+    response.items = [makeWorkload({ id: 'svc-9', name: 'edge' })]
     response.total = 1
 
     const wrapper = mountPage()
@@ -390,12 +367,12 @@ describe('WorkloadsPage project grouping', () => {
 describe('WorkloadsPage keyboard list navigation', () => {
   it('walks the rendered cards in reading order', async () => {
     response.items = [
-      workload({ id: 'svc-b', name: 'beta', project: 'media' }),
-      workload({ id: 'svc-a', name: 'alpha', project: null }),
+      makeWorkload({ id: 'svc-b', name: 'beta', project: 'media' }),
+      makeWorkload({ id: 'svc-a', name: 'alpha', project: null }),
     ]
     response.total = 2
 
-    const wrapper = mountPage(true)
+    mountPage(true)
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -411,17 +388,15 @@ describe('WorkloadsPage keyboard list navigation', () => {
     await nextTick()
     await nextTick()
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('svc-a')
-
-    wrapper.unmount()
   })
 
   // The card is a role="button" and owns Enter: it navigates itself. The page registers no opener,
   // so nothing here can send the operator somewhere the card would not have.
   it('leaves Enter to the focused card', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage(true)
+    mountPage(true)
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
@@ -429,12 +404,10 @@ describe('WorkloadsPage keyboard list navigation', () => {
 
     expect(openFocused()).toBe(false)
     expect(routeMocks.push).not.toHaveBeenCalled()
-
-    wrapper.unmount()
   })
 
   it('stops answering once the page is gone', async () => {
-    response.items = [workload()]
+    response.items = [makeWorkload()]
     response.total = 1
 
     const wrapper = mountPage(true)
@@ -449,20 +422,12 @@ describe('WorkloadsPage keyboard list navigation', () => {
 // viewports.md: on a phone the filters collapse into a bottom sheet behind a "Filters (n)" button.
 // The count is what tells an operator why the list is short.
 describe('WorkloadsPage filter sheet', () => {
-  function setViewport(compact: boolean) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: compact && query === COMPACT_QUERY,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
-  }
-
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
   it('leaves the chips in the filter bar on a wide viewport', async () => {
-    setViewport(false)
+    stubViewport(false)
 
     const wrapper = mountPage()
     await flushPromises()
@@ -470,12 +435,10 @@ describe('WorkloadsPage filter sheet', () => {
     expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
     expect(wrapper.findAllComponents(FacetChip).length).toBeGreaterThan(0)
     expect(wrapper.text()).not.toContain('Filters')
-
-    wrapper.unmount()
   })
 
   it('counts every filter it holds, and only those', async () => {
-    setViewport(true)
+    stubViewport(true)
     routeMocks.query = { filter: 'needsAttention' }
 
     const wrapper = mountPage()
@@ -492,7 +455,5 @@ describe('WorkloadsPage filter sheet', () => {
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')
-
-    wrapper.unmount()
   })
 })

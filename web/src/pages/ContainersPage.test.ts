@@ -18,12 +18,13 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
+import { makeContainer } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
-import { COMPACT_QUERY } from '@/composables/useMediaQuery'
+import { stubViewport } from '@/test/viewport'
 
 const queryData = vi.hoisted(() => ({
   containers: { items: [] as Record<string, unknown>[] },
@@ -68,29 +69,24 @@ vi.mock('@/api/nodes', () => ({
 }))
 
 function container(containerId: string, name: string) {
-  return {
+  return makeContainer({
     containerId,
     name,
     imageRef: 'registry.example/api:latest',
-    status: 'running',
     nodeId: 'node-1',
-    agentId: 'agent-1',
     serviceId: null,
     composeProject: null,
     composeService: null,
     startedAt: '2026-01-01T00:00:00Z',
-  }
+  })
 }
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys.
 function mountPage() {
-  return mount(ContainersPage, {
-    attachTo: document.body,
-    global: {
-      stubs: { ContainerCard: true, SkeletonCard: true, EmptyState: true },
-      plugins: [makeTestI18n()],
-    },
+  return mountWithI18n(ContainersPage, {
+    attach: true,
+    stubs: { ContainerCard: true, SkeletonCard: true, EmptyState: true },
   })
 }
 
@@ -104,7 +100,7 @@ describe('ContainersPage keyboard list navigation', () => {
   })
 
   it('walks the rendered cards', async () => {
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -118,8 +114,6 @@ describe('ContainersPage keyboard list navigation', () => {
     await nextTick()
     await nextTick()
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('ctr-b')
-
-    wrapper.unmount()
   })
 
   // The rows are what the filter left on screen, not everything the page fetched.
@@ -136,40 +130,28 @@ describe('ContainersPage keyboard list navigation', () => {
     await nextTick()
 
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('ctr-b')
-
-    wrapper.unmount()
   })
 
   it('leaves Enter to the focused card', async () => {
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
     moveFocus(1)
 
     expect(openFocused()).toBe(false)
-
-    wrapper.unmount()
   })
 })
 
 // viewports.md: on a phone the filters collapse into a bottom sheet behind a "Filters (n)" button,
 // and the search box stays visible beside it.
 describe('ContainersPage filter sheet', () => {
-  function setViewport(compact: boolean) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: compact && query === COMPACT_QUERY,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
-  }
-
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
   it('leaves the controls in the filter bar on a wide viewport', async () => {
-    setViewport(false)
+    stubViewport(false)
 
     const wrapper = mountPage()
     await flushPromises()
@@ -177,12 +159,10 @@ describe('ContainersPage filter sheet', () => {
     expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
     expect(wrapper.findAll('.facet-chip').length).toBeGreaterThan(0)
     expect(wrapper.text()).not.toContain('Filters')
-
-    wrapper.unmount()
   })
 
   it('collapses them behind the button on a phone, keeping search visible', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountPage()
     await flushPromises()
@@ -196,12 +176,10 @@ describe('ContainersPage filter sheet', () => {
 
     expect(document.querySelectorAll('.filtersheet__body [role="radio"]').length).toBeGreaterThan(0)
     expect(document.querySelectorAll('.filtersheet__body .facet-chip').length).toBeGreaterThan(0)
-
-    wrapper.unmount()
   })
 
   it('counts the control that is narrowing the list', async () => {
-    setViewport(true)
+    stubViewport(true)
 
     const wrapper = mountPage()
     await flushPromises()
@@ -218,7 +196,5 @@ describe('ContainersPage filter sheet', () => {
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
-
-    wrapper.unmount()
   })
 })

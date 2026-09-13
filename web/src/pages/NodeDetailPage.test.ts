@@ -18,16 +18,17 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { makeTestI18n } from '@/test/i18n'
-import type { Node } from '@/api/nodes'
+import { makeNode } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
 
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string> }))
-const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
+  const { routerHandles } = await import('@/test/mocks')
+  return routerHandles()
+})
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
 
 vi.mock('vue-router', () => ({
@@ -50,16 +51,14 @@ vi.mock('@/api/errors', () => ({
 
 const problemFixtures = vi.hoisted(() => ({ items: [] as unknown[] }))
 
-const nodeFixture = vi.hoisted(() => ({
-  nodeId: 'node-1',
-  hostname: 'castor',
-  role: 'worker',
-  availability: 'active',
-  status: 'ready',
-  engineVersion: '27.0.0',
-  agentStatus: 'online',
-  lastSeenAt: '2026-01-01T00:00:00Z',
-} as unknown as Node))
+const nodeFixture = await vi.hoisted(async () => {
+  const { makeNode } = await import('@/test/fixtures')
+  return makeNode({
+    hostname: 'castor',
+    agentStatus: 'online',
+    lastSeenAt: '2026-01-01T00:00:00Z',
+  })
+})
 
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { detail: (id: string) => ['nodes', 'detail', id] },
@@ -116,13 +115,7 @@ const globalStubs = {
 }
 
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(NodeDetailPage, {
-    global: {
-      stubs: globalStubs,
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(NodeDetailPage, { stubs: globalStubs })
 }
 
 describe('NodeDetailPage command palette deep link', () => {
@@ -220,7 +213,7 @@ describe('NodeDetailPage disk telemetry', () => {
 
   it('shows the reclaimable figure and what it is a share of', async () => {
     const { getNode } = await import('@/api/nodes')
-    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry } as unknown as Node)
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, telemetry }))
 
     const wrapper = mountPage()
     await flushPromises()
@@ -242,7 +235,7 @@ describe('NodeDetailPage disk telemetry', () => {
 
   it('badges the head with the verdict the projection reported for this node', async () => {
     const { getNode } = await import('@/api/nodes')
-    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry } as unknown as Node)
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, telemetry }))
     problemFixtures.items = [{
       id: 'node_disk_pressure:node:node-1',
       kind: 'node_disk_pressure',
@@ -265,7 +258,7 @@ describe('NodeDetailPage disk telemetry', () => {
   // An offline agent's last reading stopped being true when its heartbeat did.
   it('marks an offline agent\'s reading stale instead of reporting it', async () => {
     const { getNode } = await import('@/api/nodes')
-    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry, agentStatus: 'offline' } as unknown as Node)
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, telemetry, agentStatus: 'offline' }))
 
     const wrapper = mountPage()
     await flushPromises()
@@ -287,7 +280,7 @@ describe('NodeDetailPage disk telemetry on a degraded agent', () => {
 
   it('keeps showing the reading and the verdict while the agent is degraded', async () => {
     const { getNode } = await import('@/api/nodes')
-    vi.mocked(getNode).mockResolvedValue({
+    vi.mocked(getNode).mockResolvedValue(makeNode({
       ...nodeFixture,
       agentStatus: 'degraded',
       telemetry: {
@@ -296,7 +289,7 @@ describe('NodeDetailPage disk telemetry on a degraded agent', () => {
         reclaimableBytes: 8_200_000_000,
         collectedAt: '2026-06-03T14:30:00Z',
       },
-    } as unknown as Node)
+    }))
     problemFixtures.items = [{
       id: 'node_disk_pressure:node:node-1',
       kind: 'node_disk_pressure',
@@ -377,7 +370,7 @@ describe('NodeDetailPage run prune', () => {
 
   it('refuses it while the agent is unreachable', async () => {
     const { getNode } = await import('@/api/nodes')
-    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, agentStatus: 'offline' } as unknown as Node)
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentStatus: 'offline' }))
 
     const wrapper = mountPage()
     await flushPromises()

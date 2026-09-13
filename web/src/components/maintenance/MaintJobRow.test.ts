@@ -19,12 +19,13 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { GitCompare, ScanSearch } from '@lucide/vue'
 import MaintJobRow from './MaintJobRow.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeJob } from '@/test/fixtures'
+import { mountWithI18n } from '@/test/mount'
 import type { Job } from '@/api/maintenance'
 
 // MaintJobRow's template reads `isAdmin` directly (v-if="!isAdmin"), so the mock must be a real
@@ -46,22 +47,13 @@ vi.mock('vue-router', () => ({
 const globalStubs = { ConfirmDangerDialog: true }
 
 function digestJob(overrides: Partial<Job> = {}): Job {
-  return {
-    name: 'digest-refresh',
-    type: 'digest_refresh',
-    source: 'file',
-    enabled: true,
-    schedule: '0 4 * * *',
-    nextRun: null,
-    lastRun: null,
-    ...overrides,
-  } as Job
+  return makeJob({ nextRun: null, lastRun: null, ...overrides })
 }
 
 function mountRow(job: Job, icon = GitCompare) {
-  return mount(MaintJobRow, {
+  return mountWithI18n(MaintJobRow, {
     props: { job, icon },
-    global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    stubs: globalStubs,
   })
 }
 

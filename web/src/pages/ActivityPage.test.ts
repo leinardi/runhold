@@ -19,13 +19,12 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { reactive } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import ActivityPage from './ActivityPage.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import FacetChip from '@/components/FacetChip.vue'
-import { makeTestI18n } from '@/test/i18n'
-import { COMPACT_QUERY } from '@/composables/useMediaQuery'
+import { mountWithQuery } from '@/test/mountQuery'
+import { stubViewport } from '@/test/viewport'
 import type { AuditEvent } from '@/api/audit'
 
 const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
@@ -86,16 +85,16 @@ function setRouteQuery(query: Record<string, unknown>) {
 // A facet's menu is rendered into a portal by the shared FacetChip, which has its own test for
 // opening, keyboard handling and dismissal. What matters here is the page's half of the contract:
 // choosing a value re-queries the server with it.
-function facetChip(wrapper: ReturnType<typeof mount>, label: string) {
+function facetChip(wrapper: VueWrapper, label: string) {
   return wrapper.findAllComponents(FacetChip)
     .find((chip) => (chip.props() as { label: string }).label === label)!
 }
 
-function selectFacet(wrapper: ReturnType<typeof mount>, label: string, value: string) {
+function selectFacet(wrapper: VueWrapper, label: string, value: string) {
   facetChip(wrapper, label).vm.$emit('update:modelValue', value)
 }
 
-function facetOptions(wrapper: ReturnType<typeof mount>, label: string): string[] {
+function facetOptions(wrapper: VueWrapper, label: string): string[] {
   const { options } = facetChip(wrapper, label).props() as { options: readonly { value: string }[] }
 
   return options.map((option) => option.value)
@@ -106,13 +105,7 @@ function lastParams(): Record<string, unknown> {
 }
 
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(ActivityPage, {
-    attachTo: document.body,
-    global: {
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(ActivityPage, { attach: true })
 }
 
 describe('ActivityPage', () => {
@@ -181,14 +174,6 @@ describe('ActivityPage', () => {
 // viewports.md: the audit log's facets collapse into a bottom sheet on a phone, behind a button
 // that counts what is set — the same contract as Workloads.
 describe('ActivityPage filter sheet', () => {
-  function setViewport(compact: boolean) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: compact && query === COMPACT_QUERY,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
-  }
-
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -196,19 +181,17 @@ describe('ActivityPage filter sheet', () => {
   // The button is always there, because the facets always are. What it counts is what is set —
   // "Filters" alone would leave an operator with a short list and no idea why.
   it('counts nothing when no facet is set', async () => {
-    setViewport(true)
+    stubViewport(true)
     setRouteQuery({})
 
     const wrapper = mountPage()
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
-
-    wrapper.unmount()
   })
 
   it('counts the run the page was reached from, and clears it from inside the sheet', async () => {
-    setViewport(true)
+    stubViewport(true)
     setRouteQuery({ runId: 'run-4f2a1234' })
 
     const wrapper = mountPage()
@@ -228,12 +211,10 @@ describe('ActivityPage filter sheet', () => {
 
     expect(routeMocks.query.runId).toBeUndefined()
     expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
-
-    wrapper.unmount()
   })
 
   it('counts each facet the sheet holds', async () => {
-    setViewport(true)
+    stubViewport(true)
     setRouteQuery({})
 
     const wrapper = mountPage()
@@ -250,8 +231,6 @@ describe('ActivityPage filter sheet', () => {
     selectFacet(wrapper, 'Result', 'failure')
     await flushPromises()
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')
-
-    wrapper.unmount()
   })
 })
 
@@ -278,8 +257,6 @@ describe('ActivityPage facets', () => {
     await flushPromises()
 
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ [param]: value }))
-
-    wrapper.unmount()
   })
 
   it('offers the action names the loaded page contains, and filters on the chosen one', async () => {
@@ -301,8 +278,6 @@ describe('ActivityPage facets', () => {
     expect(listAuditEventsMock).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'service.restart' }),
     )
-
-    wrapper.unmount()
   })
 
   // The cutoff is captured once, not recomputed per render: a `since` that slid with the clock
@@ -324,8 +299,6 @@ describe('ActivityPage facets', () => {
     await flushPromises()
 
     expect(lastParams().since).toBeUndefined()
-
-    wrapper.unmount()
   })
 
   it('clears every facet at once', async () => {
@@ -341,7 +314,5 @@ describe('ActivityPage facets', () => {
 
     expect(lastParams().targetType).toBeUndefined()
     expect(lastParams().trigger).toBeUndefined()
-
-    wrapper.unmount()
   })
 })

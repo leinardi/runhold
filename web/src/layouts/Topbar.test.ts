@@ -19,9 +19,9 @@
 
 import { ref } from 'vue'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
 
 const invalidateQueries = vi.fn().mockResolvedValue(undefined)
 const isUnreachable = ref(false)
@@ -95,7 +95,7 @@ describe('Topbar refresh button', () => {
   })
 
   it('invalidates all queries on refresh', async () => {
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     const refreshBtn = wrapper.find('button[aria-label*="Refresh backend data"]')
     await refreshBtn.trigger('click')
@@ -108,7 +108,7 @@ describe('Topbar refresh button', () => {
   it('does not call invalidateQueries when disconnected', async () => {
     isUnreachable.value = true
     connectionState.value = 'unreachable'
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     const refreshBtn = wrapper.find('button[aria-label*="Refresh backend data"]')
     await refreshBtn.trigger('click')
@@ -125,7 +125,7 @@ describe('Topbar controller health', () => {
   })
 
   it('pulses the health dot while connected', () => {
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     expect(wrapper.find('.topbar__health-dot').classes()).toContain('pulse')
   })
@@ -133,7 +133,7 @@ describe('Topbar controller health', () => {
   it('keeps the health dot static while disconnected', () => {
     isUnreachable.value = true
     connectionState.value = 'unreachable'
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')
   })
@@ -155,7 +155,7 @@ describe('Topbar three-state health indicator', () => {
     connectionState.value = state
     isUnreachable.value = state === 'unreachable'
 
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
     const health = wrapper.find('.topbar__health')
 
     expect(health.text()).toContain(label)
@@ -168,7 +168,7 @@ describe('Topbar three-state health indicator', () => {
   it('does not pulse while degraded', () => {
     connectionState.value = 'degraded'
 
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')
   })
@@ -176,7 +176,7 @@ describe('Topbar three-state health indicator', () => {
   // The indicator is now a control, and it says so: a dialog opens from it, and a keyboard user
   // needs to know that before pressing it.
   it('announces itself as a dialog trigger', () => {
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
     const health = wrapper.get('button.topbar__health')
 
     expect(health.attributes('aria-haspopup')).toBe('dialog')
@@ -185,7 +185,7 @@ describe('Topbar three-state health indicator', () => {
   })
 
   it('reports itself expanded once the popover opens', async () => {
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     await wrapper.get('button.topbar__health').trigger('click')
     await flushPromises()
@@ -196,7 +196,7 @@ describe('Topbar three-state health indicator', () => {
   // The refresh tooltip and the popover's Cached data line are the same answer, so they come from
   // the same computation rather than two that drift apart.
   it('hands the popover the freshness the refresh tooltip shows', async () => {
-    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const wrapper = mountWithI18n(Topbar, { stubs })
 
     await wrapper.get('button.topbar__health').trigger('click')
     await flushPromises()

@@ -18,10 +18,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import NodesPage from './NodesPage.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithI18n } from '@/test/mount'
+import { makeNode } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const nodes = vi.hoisted(() => ({ items: [] as Record<string, unknown>[] }))
@@ -40,18 +41,15 @@ vi.mock('@/api/nodes', () => ({
 }))
 
 function node(nodeId: string, hostname: string) {
-  return { nodeId, hostname, role: 'worker', agentStatus: 'online', addr: '10.0.0.1' }
+  return makeNode({ nodeId, hostname, agentStatus: 'online', addr: '10.0.0.1' })
 }
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys.
 function mountPage() {
-  return mount(NodesPage, {
-    attachTo: document.body,
-    global: {
-      stubs: { NodeCard: true, SkeletonCard: true, EmptyState: true, SearchInput: true },
-      plugins: [makeTestI18n()],
-    },
+  return mountWithI18n(NodesPage, {
+    attach: true,
+    stubs: { NodeCard: true, SkeletonCard: true, EmptyState: true, SearchInput: true },
   })
 }
 
@@ -64,7 +62,7 @@ describe('NodesPage keyboard list navigation', () => {
   })
 
   it('walks the rendered cards', async () => {
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -78,8 +76,6 @@ describe('NodesPage keyboard list navigation', () => {
     await nextTick()
     await nextTick()
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('node-b')
-
-    wrapper.unmount()
   })
 
   // Every card stays reachable by Tab until the operator takes over with j/k — the cards were
@@ -97,19 +93,15 @@ describe('NodesPage keyboard list navigation', () => {
 
     expect(wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('tabindex')))
       .toEqual(['0', '-1'])
-
-    wrapper.unmount()
   })
 
   it('leaves Enter to the focused card', async () => {
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
     moveFocus(1)
 
     expect(openFocused()).toBe(false)
-
-    wrapper.unmount()
   })
 })

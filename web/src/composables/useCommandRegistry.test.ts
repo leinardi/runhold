@@ -22,12 +22,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useCommandRegistry, type CommandCandidate } from '@/composables/useCommandRegistry'
+import { makeContainer, makeJob, makeNode, makeService } from '@/test/fixtures'
 import { makeTestI18n } from '@/test/i18n'
-import type { Service } from '@/api/services'
-import type { Container } from '@/api/containers'
-import type { Node } from '@/api/nodes'
 import type { Image } from '@/api/images'
-import type { Job } from '@/api/maintenance'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
 const dataByKey = vi.hoisted(() => ({} as Record<string, unknown>))
@@ -75,18 +72,18 @@ function mountRegistry(active: Ref<boolean>): { candidates: CommandCandidate[] }
   return { candidates: result!.candidates.value }
 }
 
-const serviceFixture = { serviceId: 'svc-1', name: 'api', imageRef: 'registry/api:latest', imageDigest: 'sha256:abc', stackName: 'core' } as unknown as Service
+const serviceFixture = makeService({ serviceId: 'svc-1', name: 'api', imageRef: 'registry/api:latest', imageDigest: 'sha256:abc', stackName: 'core' })
 
-const nodeFixture = {
+const nodeFixture = makeNode({
   nodeId: 'node-1', hostname: 'node-1.local', addr: '10.0.0.1', role: 'worker', availability: 'active', status: 'ready', agentStatus: 'online',
-} as unknown as Node
+})
 
-const jobFixture = { name: 'digest-refresh', type: 'digest_refresh', enabled: true, schedule: '0 4 * * *' } as unknown as Job
-const scanJobFixture = { name: 'image-scan', type: 'scan', enabled: true, schedule: '30 8 * * *' } as unknown as Job
+const jobFixture = makeJob({ name: 'digest-refresh', type: 'digest_refresh', enabled: true, schedule: '0 4 * * *' })
+const scanJobFixture = makeJob({ name: 'image-scan', type: 'scan', enabled: true, schedule: '30 8 * * *' })
 
-const containerFixture = {
+const containerFixture = makeContainer({
   containerId: 'c-1', name: 'api.1.xyz', nodeId: 'node-1', status: 'running',
-} as unknown as Container
+})
 
 const imageFixture = {
   imageRef: 'registry/api:latest', updateState: 'update-available', runningDigest: 'sha256:old', remoteDigest: 'sha256:new',

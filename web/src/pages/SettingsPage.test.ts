@@ -19,32 +19,29 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import SettingsPage from './SettingsPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithQuery } from '@/test/mountQuery'
+import { routerLinkStub } from '@/test/stubs'
 import type { TerminalSession } from '@/api/terminal'
 
-const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toastMocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return toastSpies()
+})
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
 const mutationMocks = vi.hoisted(() => ({ endTerminalSession: vi.fn(() => Promise.resolve()) }))
 
-// One stub serves both uses: the page imports RouterLink directly, and EmptyState resolves it
-// globally from the router plugin this test does not install. Hoisted because vi.mock's factory
-// runs before the module body.
-const { routerLinkStub } = vi.hoisted(() => ({
-  routerLinkStub: {
-    name: 'RouterLink',
-    props: ['to'],
-    template: '<a :href="to"><slot /></a>',
-  },
-}))
-
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  RouterLink: routerLinkStub,
-}))
+// The page imports RouterLink directly, and EmptyState resolves it globally from the router plugin
+// this test does not install, so the shared stub serves both through the mock and the mount stubs.
+vi.mock('vue-router', async () => {
+  const { routerLinkStub } = await import('@/test/stubs')
+  return {
+    useRouter: () => ({ push: vi.fn() }),
+    RouterLink: routerLinkStub,
+  }
+})
 
 vi.mock('@/composables/useToast', () => ({ useToast: () => toastMocks }))
 
@@ -102,13 +99,7 @@ const detachedSession: TerminalSession = {
 }
 
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(SettingsPage, {
-    global: {
-      stubs: { ConfirmDangerDialog: true, RouterLink: routerLinkStub },
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(SettingsPage, { stubs: { ConfirmDangerDialog: true, RouterLink: routerLinkStub } })
 }
 
 /** Opens the Terminal policy section, which is where the live-session table lives. */

@@ -19,38 +19,25 @@
 
 import { describe, expect, it } from 'vitest'
 import { ownerType } from './ownerType'
-import type { Container } from '@/api/containers'
-
-function container(overrides: Partial<Container>): Container {
-  return {
-    containerId: 'ctr-1',
-    name: 'app',
-    imageRef: 'nginx:1',
-    status: 'running',
-    restartCount: 0,
-    agentId: 'agent-1',
-    collectedAt: '2026-01-01T00:00:00Z',
-    ...overrides,
-  } as Container
-}
+import { makeContainer } from '@/test/fixtures'
 
 describe('ownerType', () => {
   it('is Swarm when the container belongs to a service', () => {
-    expect(ownerType(container({ serviceId: 'svc-1', composeProject: 'media' }))).toBe('Swarm')
+    expect(ownerType(makeContainer({ serviceId: 'svc-1', composeProject: 'media' }))).toBe('Swarm')
   })
 
   it('is Compose only when both project and service labels are present', () => {
-    expect(ownerType(container({ composeProject: 'media', composeService: 'web' }))).toBe('Compose')
+    expect(ownerType(makeContainer({ composeProject: 'media', composeService: 'web' }))).toBe('Compose')
   })
 
   // The project label alone says a container was once associated with a project, not that Compose
   // owns it now — anything can set it, `docker run --label` included. Calling such a container
   // Compose-owned promises that a service will reconcile it, and none exists.
   it('is Standalone when only the project label is present', () => {
-    expect(ownerType(container({ composeProject: 'media' }))).toBe('Standalone')
+    expect(ownerType(makeContainer({ composeProject: 'media' }))).toBe('Standalone')
   })
 
   it('is Standalone with no ownership labels at all', () => {
-    expect(ownerType(container({}))).toBe('Standalone')
+    expect(ownerType(makeContainer({}))).toBe('Standalone')
   })
 })

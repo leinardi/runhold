@@ -18,8 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import WorkloadDetailPage from './WorkloadDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
@@ -27,18 +26,19 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
-import { makeTestI18n } from '@/test/i18n'
+import { mountWithQuery } from '@/test/mountQuery'
+import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Service } from '@/api/services'
-import type { Workload } from '@/api/workloads'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
-const routeMocks = vi.hoisted(() => ({
-  query: {} as Record<string, string>,
-  params: { workloadId: 'svc-1' } as Record<string, string>,
-}))
-const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
+  const { routerHandles } = await import('@/test/mocks')
+  const handles = routerHandles()
+  handles.route.params = { workloadId: 'svc-1' }
+  return handles
+})
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
@@ -65,17 +65,18 @@ vi.mock('@/api/mutations', () => ({
   refreshWorkloadDigest: vi.fn(),
 }))
 
-const serviceFixture = vi.hoisted(() => ({
-  serviceId: 'svc-1',
-  name: 'my-service',
-  imageRef: 'registry.example/api:latest',
-  imageDigest: 'sha256:running',
-  remoteDigest: 'sha256:remote',
-  mode: 'replicated',
-  replicasRunning: 1,
-  replicasDesired: 1,
-  updateState: 'current',
-} as unknown as Service))
+const serviceFixture = await vi.hoisted(async () => {
+  const { makeService } = await import('@/test/fixtures')
+  return makeService({
+    name: 'my-service',
+    imageRef: 'registry.example/api:latest',
+    imageDigest: 'sha256:running',
+    remoteDigest: 'sha256:remote',
+    replicasRunning: 1,
+    replicasDesired: 1,
+    updateState: 'current',
+  })
+})
 
 vi.mock('@/api/services', () => ({
   serviceKeys: {
@@ -101,29 +102,23 @@ vi.mock('@/api/services', () => ({
 
 // The projection answers for all three workload kinds, and the page reads its header, signals and
 // per-type sections from it. The Swarm fixture above supplies what only a service carries.
-const workloadFixture = vi.hoisted(() => ({
-  id: 'svc-1' as string,
-  type: 'swarm' as Workload['type'],
-  name: 'my-service',
-  project: null as string | null,
-  status: 'running' as Workload['status'],
-  replicasRunning: 1,
-  replicasDesired: 1,
-  imageRef: 'registry.example/api:latest',
-  imageDigest: 'sha256:running',
-  imageState: 'uniform' as Workload['imageState'],
-  updateState: 'current' as string | null,
-  updateDecision: 'informational',
-  updateReason: null,
-  rolloutState: null,
-  refreshBlockedReason: null as string | null,
-  flags: [] as string[],
-  nodes: [] as string[],
-  agentIds: [] as string[],
-  stale: false,
-  protected: false,
-  createdAt: null,
-}))
+const workloadFixture = await vi.hoisted(async () => {
+  const { makeWorkload } = await import('@/test/fixtures')
+  return makeWorkload({
+    name: 'my-service',
+    project: null,
+    replicasRunning: 1,
+    replicasDesired: 1,
+    imageRef: 'registry.example/api:latest',
+    imageDigest: 'sha256:running',
+    updateState: 'current',
+    updateDecision: 'informational',
+    updateReason: null,
+    rolloutState: null,
+    refreshBlockedReason: null,
+    createdAt: null,
+  })
+})
 
 vi.mock('@/api/workloads', () => ({
   workloadKeys: {
@@ -165,35 +160,20 @@ vi.mock('@/api/nodes', () => ({
   listNodes: vi.fn().mockResolvedValue([]),
 }))
 
-const passThrough = { template: '<div><slot /></div>' }
-
 const globalStubs = {
-  RuntimeDrawer: true,
-  ConfirmDangerDialog: true,
+  ...baseStubs,
   DigestRefreshDialog: true,
-  LogsSupport: true,
   ForensicsPanel: true,
   RefreshHistoryTable: true,
   // Pass-through so DropdownMenuItem (a leaf stub, inspected via findAllComponents/props below)
   // actually mounts — an opaque `true` stub on DropdownMenu wouldn't render its slot at all.
-  DropdownMenu: passThrough,
-  DropdownMenuTrigger: passThrough,
-  DropdownMenuContent: passThrough,
-  DropdownMenuItem: true,
-  DropdownMenuSeparator: true,
+  ...dropdownStubs,
 }
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys. Only the keyboard tests need it.
 function mountPage(attach = false) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(WorkloadDetailPage, {
-    attachTo: attach ? document.body : undefined,
-    global: {
-      stubs: globalStubs,
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(WorkloadDetailPage, { stubs: globalStubs, attach })
 }
 
 describe('WorkloadDetailPage terminal action gating', () => {
@@ -1246,8 +1226,6 @@ describe('WorkloadDetailPage keyboard actions', () => {
 
     const { deleteService } = await import('@/api/mutations')
     expect(vi.mocked(deleteService)).not.toHaveBeenCalled()
-
-    wrapper.unmount()
   })
 
   it('opens the restart confirmation on R rather than restarting', async () => {
@@ -1262,15 +1240,13 @@ describe('WorkloadDetailPage keyboard actions', () => {
 
     const { restartService } = await import('@/api/mutations')
     expect(vi.mocked(restartService)).not.toHaveBeenCalled()
-
-    wrapper.unmount()
   })
 
   // An action a viewer cannot perform is not registered at all: the overlay lists what is
   // registered, and a documented key that 403s is worse than one that is not offered.
   it('binds no admin-only letter for a viewer', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage(true)
+    mountPage(true)
     await flushPromises()
 
     const { runAction, activeContext } = useShortcutContext()
@@ -1278,7 +1254,5 @@ describe('WorkloadDetailPage keyboard actions', () => {
     expect(runAction('X')).toBe(false)
     expect(runAction('R')).toBe(false)
     expect(activeContext().actionKeys).not.toContain('X')
-
-    wrapper.unmount()
   })
 })

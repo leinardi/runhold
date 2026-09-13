@@ -19,14 +19,14 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { flushPromises } from '@vue/test-utils'
 import MaintenancePage from './MaintenancePage.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
-import { makeTestI18n } from '@/test/i18n'
+import { makeJob, makeRun } from '@/test/fixtures'
+import { mountWithQuery } from '@/test/mountQuery'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 
 const routerPush = vi.fn()
@@ -45,22 +45,17 @@ vi.mock('@/composables/useJobRun', () => ({
   useJobRun: () => ({ runJobNow: jobRunMocks.runJobNow }),
 }))
 
-const digestJob = { name: 'digest-refresh', type: 'digest_refresh', source: 'file', enabled: true, schedule: '0 4 * * *', nextRun: null, lastRun: null } as unknown as Job
-const scanJob = { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', nextRun: null, lastRun: null } as unknown as Job
-const pruneJob = { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', nextRun: null, lastRun: null } as unknown as Job
+const digestJob = makeJob({ nextRun: null, lastRun: null })
+const scanJob = makeJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *', nextRun: null, lastRun: null })
+const pruneJob = makeJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0', nextRun: null, lastRun: null })
 
-const completedRun = {
-  runId: 'run-1',
-  jobName: 'digest-refresh',
-  jobType: 'digest_refresh',
-  status: 'completed',
+const completedRun = makeRun({
   trigger: 'schedule',
   actor: 'scheduler',
-  dryRun: false,
   startedAt: '2026-07-04T04:00:00Z',
   endedAt: '2026-07-04T04:00:12Z',
   summary: { scanned: 3, updated: 2, skipped: 1, failed: 0 },
-} as unknown as MaintenanceRun
+})
 
 let jobsFixture: Job[] = []
 let runsFixture: MaintenanceRun[] = []
@@ -74,16 +69,8 @@ vi.mock('@/api/maintenance', () => ({
   listMaintenanceRuns: vi.fn(() => Promise.resolve({ items: runsFixture, total: runsFixture.length })),
 }))
 
-const globalStubs = { DryRunSheet: true, ConfirmDangerDialog: true }
-
 function mountPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return mount(MaintenancePage, {
-    global: {
-      stubs: globalStubs,
-      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
-    },
-  })
+  return mountWithQuery(MaintenancePage, { stubs: { DryRunSheet: true, ConfirmDangerDialog: true } })
 }
 
 describe('MaintenancePage', () => {
