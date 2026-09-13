@@ -134,28 +134,12 @@ func run() error {
 
 	defer closeAuditor()
 
-	regClient, registryHosts, regErr := buildRegistry(cfg.Registries, cfg.Image, queries)
+	regClient, regErr := buildRegistry(cfg.Registries, cfg.Image, queries)
 	if regErr != nil {
 		return regErr
 	}
 
-	srv := server.New(
-		cfg.Server,
-		cfg.Auth,
-		cfg.Image,
-		cfg.Terminal,
-		cfg.Maintenance,
-		cfg.Inventory,
-		cfg.Resources,
-		cfg.Notifications,
-		cfg.Metrics,
-		cfg.Agents,
-		cfg.Telemetry,
-		registryHosts,
-		auditor,
-		queries,
-		regClient,
-	)
+	srv := server.New(cfg, auditor, queries, regClient)
 	startBackgroundWork(ctx, srv, cfg)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
@@ -192,18 +176,17 @@ func run() error {
 	return nil
 }
 
-// buildRegistry constructs the registry client from the configured registries and returns the
-// client alongside the host list the server advertises.
+// buildRegistry constructs the registry client from the configured registries.
 //
 //nolint:ireturn // registry.Client interface returned for dependency injection into the server
 func buildRegistry(
 	registries []config.RegistryConfig,
 	imageCfg config.ImageConfig,
 	queries *db.Queries,
-) (registry.Client, []string, error) {
+) (registry.Client, error) {
 	credStore, err := registry.NewCredentialStore(registries)
 	if err != nil {
-		return nil, nil, fmt.Errorf("build credential store: %w", err)
+		return nil, fmt.Errorf("build credential store: %w", err)
 	}
 
 	// Host backoff is persisted: a controller that restarts mid-backoff would
@@ -216,12 +199,7 @@ func buildRegistry(
 		registry.WithTagHardLimit(imageCfg.ReleaseTagHardLimit),
 	)
 
-	registryHosts := make([]string, len(registries))
-	for i, reg := range registries {
-		registryHosts[i] = reg.Host
-	}
-
-	return regClient, registryHosts, nil
+	return regClient, nil
 }
 
 // buildAuditor returns the DB-backed auditor, wrapped with external sink fan-out when any audit

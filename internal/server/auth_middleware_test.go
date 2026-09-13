@@ -48,18 +48,12 @@ func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server
 
 	queries := dbtest.Queries(t)
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		authCfg,
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    config.ServerConfig{Addr: ":0"},
+			Auth:      authCfg,
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+		},
 		audit.New(queries),
 		queries,
 		registry.New(nil, 0),

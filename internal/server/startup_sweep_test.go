@@ -153,18 +153,13 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 	}
 
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		maintenanceCfg,
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		notificationsCfg,
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:        config.ServerConfig{Addr: ":0"},
+			Maintenance:   maintenanceCfg,
+			Inventory:     config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources:     config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			Notifications: notificationsCfg,
+		},
 		audit.New(queries),
 		queries,
 		alwaysFailRegistryClient{},
@@ -295,22 +290,21 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 	require.NoError(t, err)
 
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{
-			Timezone:      "UTC",
-			DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
-			ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *", StaleAfter: time.Hour},
+		&config.Config{
+			Server: config.ServerConfig{Addr: ":0"},
+			Maintenance: config.MaintenanceConfig{
+				Timezone:      "UTC",
+				DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
+				ImageScan: config.ImageScanJobConfig{
+					Schedule:   "30 8 * * *",
+					StaleAfter: time.Hour,
+				},
+			},
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			// A typo'd host that matches no tracked image.
+			Registries: []config.RegistryConfig{{Host: "ghrc.io"}},
 		},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		[]string{"ghrc.io"}, // registryHosts: a typo'd host that matches no tracked image
 		audit.New(queries),
 		queries,
 		orderTrackingRegistryClient{order: order},
@@ -407,22 +401,17 @@ func TestStartupSweep_RunsTheReleasePass(t *testing.T) {
 	regClient := &releaseTrackingRegistryClient{tags: []string{"1.2.3", "1.2.4", "2.0.0"}}
 
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{ReleaseCheckInterval: 6 * time.Hour},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{
-			Timezone:      "UTC",
-			DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
-			ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *"},
+		&config.Config{
+			Server: config.ServerConfig{Addr: ":0"},
+			Image:  config.ImageConfig{ReleaseCheckInterval: 6 * time.Hour},
+			Maintenance: config.MaintenanceConfig{
+				Timezone:      "UTC",
+				DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
+				ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *"},
+			},
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
 		audit.New(queries),
 		queries,
 		regClient,

@@ -1,0 +1,260 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package server
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/leinardi/runhold/internal/auth/apitoken"
+	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/auth/localadmin"
+	"github.com/leinardi/runhold/internal/auth/rbac"
+	"github.com/leinardi/runhold/internal/auth/reverseproxy"
+	"github.com/leinardi/runhold/internal/config"
+)
+
+func (srv *Server) buildRouter() *chi.Mux {
+	authMW := srv.buildAuthMiddleware()
+
+	router := chi.NewRouter()
+	router.Use(middleware.RequestID)
+	router.Use(middleware.Recoverer)
+
+	router.Get("/healthz", srv.handleHealthz)
+	router.Get("/readyz", srv.handleReadyz)
+
+	// The Prometheus endpoint is unauthenticated, so it is mounted only when an operator
+	// explicitly enables it (metrics.md §7.8). Collectors are always registered; not serving
+	// them is what keeps them private.
+	if srv.metricsCfg.Prometheus.Enabled {
+		metricsPath := srv.metricsCfg.Prometheus.Path
+		if metricsPath == "" {
+			metricsPath = defaultMetricsPath
+		}
+
+		router.Get(metricsPath, promhttp.Handler().ServeHTTP)
+	}
+
+	router.Route("/api", func(apiRouter chi.Router) {
+		// Public endpoints — no auth.
+		apiRouter.Post("/agents/enroll", srv.handlers.agents.Enroll)
+		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)
+
+		// Protected endpoints — require authentication.
+		apiRouter.Group(func(protectedRouter chi.Router) {
+			protectedRouter.Use(authMW)
+
+			protectedRouter.Get("/me", srv.handleMe)
+			protectedRouter.Get("/server/info", srv.handleServerInfo)
+			// Any viewer may ask: the answer is the controller's own health, and a client that
+			// cannot read it has no way to tell "degraded" from "gone".
+			protectedRouter.Get("/controller/status", srv.handlers.controllerStatus.Status)
+
+			// _debug/audit lets any authenticated viewer write an arbitrary successful audit
+			// event — it exists only so e2e tests can generate audit rows without driving a
+			// real mutating action end-to-end. It is deliberately absent from api/openapi.yaml
+			// and must never be reachable in a real deployment, so it is gated behind an
+			// undocumented env var that nothing in config.go or the docs ever sets.
+			if debugEndpointsEnabled() {
+				protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
+			}
+
+			protectedRouter.Get("/agents", srv.handlers.agents.List)
+			protectedRouter.Get("/nodes", srv.handlers.nodes.List)
+			protectedRouter.Get("/nodes/{id}", srv.handlers.nodes.Get)
+			protectedRouter.Get("/services", srv.handlers.services.List)
+			protectedRouter.Get("/services/{id}", srv.handlers.services.Get)
+			protectedRouter.Get("/tasks", srv.handlers.tasks.List)
+			protectedRouter.Get("/tasks/{id}", srv.handlers.tasks.Get)
+			protectedRouter.Get("/containers", srv.handlers.containers.List)
+			protectedRouter.Get("/containers/{id}", srv.handlers.containers.Get)
+			protectedRouter.Get("/workloads", srv.handlers.workloads.List)
+			protectedRouter.Get("/workloads/{id}", srv.handlers.workloads.Get)
+			protectedRouter.Get("/networks", srv.handlers.networks.List)
+			protectedRouter.Get("/networks/{id}", srv.handlers.networks.Get)
+			protectedRouter.Get("/volumes", srv.handlers.volumes.List)
+			protectedRouter.Get("/volumes/{name}", srv.handlers.volumes.Get)
+			protectedRouter.Get("/configs", srv.handlers.configs.List)
+			protectedRouter.Get("/configs/{id}", srv.handlers.configs.Get)
+			protectedRouter.Get("/secrets", srv.handlers.secrets.List)
+			protectedRouter.Get("/secrets/{id}", srv.handlers.secrets.Get)
+
+			protectedRouter.Get("/containers/{id}/inspect", srv.handlers.containers.Inspect)
+			protectedRouter.Get("/services/{id}/inspect", srv.handlers.services.Inspect)
+			protectedRouter.Get("/nodes/{id}/inspect", srv.handlers.nodes.Inspect)
+			// Reads, like every inspect above: they return the daemon's own document, take no
+			// lease and record no audit event, so they sit with the protected reads rather than
+			// with the admin mutations on the same objects.
+			protectedRouter.Get("/networks/{id}/inspect", srv.handlers.networks.Inspect)
+			protectedRouter.Get("/volumes/{name}/inspect", srv.handlers.volumes.Inspect)
+			protectedRouter.Get("/configs/{id}/inspect", srv.handlers.configs.Inspect)
+			protectedRouter.Get("/secrets/{id}/inspect", srv.handlers.secrets.Inspect)
+
+			// On-demand CPU/Mem (v0.5) — read-only sampling, viewer role sufficient.
+			protectedRouter.Get("/containers/{id}/stats", srv.handlers.containers.Stats)
+			protectedRouter.Get("/services/{id}/stats", srv.handlers.services.Stats)
+
+			// Log stream and browser event stream — viewer role sufficient.
+			protectedRouter.Post("/containers/{id}/logs", srv.handlers.logs.StartContainerLogs)
+			protectedRouter.Post("/services/{id}/logs", srv.handlers.logs.StartServiceLogs)
+			protectedRouter.Delete("/streams/{streamId}", srv.handlers.logs.StopStream)
+			protectedRouter.Get("/stream/events", srv.handlers.stream.EventsHandler)
+
+			// Audit log — viewer role sufficient.
+			protectedRouter.Get("/audit", srv.handlers.audit.List)
+			protectedRouter.Get("/audit/{operationId}", srv.handlers.audit.Get)
+
+			// Image aggregate endpoints (v0.2).
+			protectedRouter.Get("/images", srv.handlers.images.List)
+			protectedRouter.Get("/images/*", srv.handlers.images.GetOrHistory)
+			// Explicit single-segment route for OpenAPI parity; multi-segment refs use /images/*.
+			protectedRouter.Get(
+				"/images/{imageRef}/refresh-history",
+				srv.handlers.images.RefreshHistoryByParam,
+			)
+			protectedRouter.Get(
+				"/services/{id}/refresh-history",
+				srv.handlers.services.RefreshHistory,
+			)
+			protectedRouter.Get("/services/{id}/timeline", srv.handlers.services.Timeline)
+			protectedRouter.Get(
+				"/images/refresh-history/failed",
+				srv.handlers.images.RefreshHistoryFailed,
+			)
+
+			// Action quarantines (v0.6 Phase 3) — reading which targets are blocked is a
+			// diagnostic, so viewer role suffices; clearing one is admin-only, below.
+			protectedRouter.Get("/quarantines", srv.handlers.quarantines.List)
+
+			// Current problems (v0.7) — a read-only projection over inventory, so viewer role
+			// suffices: it says what is wrong, never what to do about it.
+			protectedRouter.Get("/problems", srv.handlers.problems.List)
+
+			// Maintenance jobs and run reports (v0.4a) — viewer role sufficient for reads.
+			protectedRouter.Get("/jobs", srv.handlers.jobs.List)
+			protectedRouter.Get("/maintenance/runs", srv.handlers.jobs.ListRuns)
+			protectedRouter.Get("/maintenance/runs/{runId}", srv.handlers.jobs.GetRun)
+
+			// Mutating endpoints — admin role required.
+			protectedRouter.Group(func(adminRouter chi.Router) {
+				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))
+
+				adminRouter.Post("/services/{id}/restart", srv.handlers.services.Restart)
+				adminRouter.Post(
+					"/services/{id}/refresh-digest",
+					srv.handlers.services.RefreshDigest,
+				)
+				adminRouter.Post(
+					"/workloads/{id}/refresh-digest",
+					srv.handlers.workloads.RefreshDigest,
+				)
+				adminRouter.Delete("/services/{id}", srv.handlers.services.Remove)
+				adminRouter.Post(
+					"/quarantines/{targetType}/{targetId}/acknowledge",
+					srv.handlers.quarantines.Acknowledge,
+				)
+
+				adminRouter.Post("/containers/{id}/restart", srv.handlers.containers.Restart)
+				adminRouter.Post("/containers/{id}/stop", srv.handlers.containers.Stop)
+				adminRouter.Delete("/containers/{id}", srv.handlers.containers.Remove)
+
+				// Resource removal (v0.6). Routed by Docker scope at dispatch time, and
+				// re-validated server-side against a fresh consumer projection: the client's
+				// safeToRemove is advisory, and `unknown` never permits removal.
+				adminRouter.Delete("/networks/{id}", srv.handlers.networks.Remove)
+				adminRouter.Delete("/volumes/{name}", srv.handlers.volumes.Remove)
+				adminRouter.Delete("/configs/{id}", srv.handlers.configs.Remove)
+				adminRouter.Delete("/secrets/{id}", srv.handlers.secrets.Remove)
+
+				// Image check endpoints (v0.2).
+				adminRouter.Post("/images/check", srv.handlers.images.CheckAll)
+				adminRouter.Post("/services/{id}/check", srv.handlers.images.CheckService)
+
+				// Maintenance job trigger (v0.4a).
+				adminRouter.Post("/jobs/{jobName}/run", srv.handlers.jobs.Run)
+
+				// Node-scoped prune plan preview (v0.4b) and its execution (v0.7). Both are admin
+				// only: the preview dispatches a dry-run prune to the node, and the run reclaims
+				// space on it.
+				adminRouter.Post("/nodes/{id}/prune/plan", srv.handlers.nodes.PrunePlan)
+				adminRouter.Post("/nodes/{id}/prune", srv.handlers.nodes.Prune)
+
+				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
+				adminRouter.Get("/stream/terminal", srv.handlers.terminal.StreamHandler)
+				// Live-session visibility and the end action (roadmap §16.8). Ownership limits
+				// who may attach; any admin may see a session and end it.
+				adminRouter.Get("/terminal/sessions", srv.handlers.terminal.ListSessions)
+				adminRouter.Delete(
+					"/terminal/sessions/{sessionId}",
+					srv.handlers.terminal.EndSession,
+				)
+			})
+		})
+	})
+
+	// SPA fallback — must be registered after all /api/* routes.
+	router.Handle("/*", spaHandler())
+
+	return router
+}
+
+// buildAuthMiddleware returns the auth middleware for the configured mode.
+// When mode is "" (development), a passthrough middleware is returned that
+// injects an admin identity so all routes remain accessible.
+func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
+	switch srv.authCfg.Mode {
+	case config.AuthModeReverseProxy:
+		return reverseproxy.Middleware(reverseproxy.Config{
+			TrustedHeaderUser: srv.authCfg.ReverseProxy.TrustedHeaderUser,
+			RoleMap:           srv.authCfg.ReverseProxy.RoleMap,
+		})
+
+	case config.AuthModeLocalAdmin:
+		return localadmin.Middleware(localadmin.Config{
+			PasswordFile: srv.authCfg.LocalAdmin.PasswordFile,
+		})
+
+	case config.AuthModeAPITokens:
+		tokens := make([]apitoken.TokenConfig, 0, len(srv.authCfg.APITokens))
+
+		for _, tc := range srv.authCfg.APITokens {
+			tokens = append(tokens, apitoken.TokenConfig{
+				Name:      tc.Name,
+				Role:      identity.Role(tc.Role),
+				TokenFile: tc.TokenFile,
+			})
+		}
+
+		return apitoken.Middleware(tokens)
+
+	default:
+		// No auth mode configured — inject admin identity to allow all access.
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
+				ident := identity.Identity{Actor: "anon", Role: identity.RoleAdmin, Source: "none"}
+				next.ServeHTTP(resp, req.WithContext(identity.NewContext(req.Context(), ident)))
+			})
+		}
+	}
+}

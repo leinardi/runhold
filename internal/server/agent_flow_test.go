@@ -93,26 +93,22 @@ func newLiveServerWithQueries(
 		},
 	}
 	srv := server.New(
-		cfg,
-		config.AuthConfig{BootstrapToken: bootstrapToken},
-		config.ImageConfig{},
-		// Terminals are enabled with real limits: the audit-coverage suite drives the terminal
-		// end endpoint through this server, and a zero limit would refuse every session.
-		config.TerminalConfig{
-			Enabled:             true,
-			DefaultShells:       []string{"/bin/sh"},
-			MaxSessions:         8,
-			MaxSessionsPerOwner: 8,
-			MaxSessionsPerAgent: 8,
+		&config.Config{
+			Server: cfg,
+			Auth:   config.AuthConfig{BootstrapToken: bootstrapToken},
+			// Terminals are enabled with real limits: the audit-coverage suite drives the terminal
+			// end endpoint through this server, and a zero limit would refuse every session.
+			Terminal: config.TerminalConfig{
+				Enabled:             true,
+				DefaultShells:       []string{"/bin/sh"},
+				MaxSessions:         8,
+				MaxSessionsPerOwner: 8,
+				MaxSessionsPerAgent: 8,
+			},
+			Maintenance: maintenanceCfg,
+			Inventory:   config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources:   config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		},
-		maintenanceCfg,
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
 		auditor,
 		queries,
 		registry.New(nil, 0),

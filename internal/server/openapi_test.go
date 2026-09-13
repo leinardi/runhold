@@ -81,18 +81,12 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 	seedOpenAPIFixtures(t, queries)
 
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    config.ServerConfig{Addr: ":0"},
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			Metrics:   config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
+		},
 		audit.New(queries),
 		queries,
 		registry.New(nil, 0),
@@ -318,18 +312,12 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 
 	queries := db.New(&sql.DB{})
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    config.ServerConfig{Addr: ":0"},
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			Metrics:   config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
+		},
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),

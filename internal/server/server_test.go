@@ -45,18 +45,11 @@ func newTestServer(t *testing.T) http.Handler {
 	cfg := config.ServerConfig{Addr: ":0"}
 	queries := db.New(&sql.DB{})
 	srv := server.New(
-		cfg,
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    cfg,
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+		},
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),
@@ -72,18 +65,11 @@ func TestStartStopNotifications(t *testing.T) {
 	cfg := config.ServerConfig{Addr: ":0"}
 	queries := db.New(&sql.DB{})
 	srv := server.New(
-		cfg,
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    cfg,
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+		},
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),
@@ -169,18 +155,12 @@ func newTestServerWithMetrics(t *testing.T, metricsCfg config.MetricsConfig) htt
 
 	queries := db.New(&sql.DB{})
 	srv := server.New(
-		config.ServerConfig{Addr: ":0"},
-		config.AuthConfig{},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		metricsCfg,
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
+		&config.Config{
+			Server:    config.ServerConfig{Addr: ":0"},
+			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			Metrics:   metricsCfg,
+		},
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),

@@ -123,34 +123,24 @@ func newController(t *testing.T, opts *controllerOpts) (*ctrlFixture, *server.Se
 		authCfg = *opts.auth
 	}
 
-	var (
-		credStore *registry.CredentialStore
-		hosts     []string
-	)
+	var credStore *registry.CredentialStore
 
 	if len(opts.registries) > 0 {
 		credStore, err = registry.NewCredentialStore(opts.registries)
 		require.NoError(t, err, "build the credential store")
-
-		hosts = make([]string, 0, len(opts.registries))
-		for _, reg := range opts.registries {
-			hosts = append(hosts, reg.Host)
-		}
 	}
 
 	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		opts.terminal,
-		opts.maintenance,
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		opts.notifications,
-		config.MetricsConfig{},
-		opts.agents,
-		config.TelemetryConfig{},
-		hosts,
+		&config.Config{
+			Auth:          authCfg,
+			Terminal:      opts.terminal,
+			Maintenance:   opts.maintenance,
+			Inventory:     config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+			Resources:     config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			Notifications: opts.notifications,
+			Agents:        opts.agents,
+			Registries:    opts.registries,
+		},
 		auditor,
 		queries,
 		registry.New(credStore, 0),
