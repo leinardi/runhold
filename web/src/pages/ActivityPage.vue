@@ -35,6 +35,7 @@ import FilterSheet from '@/components/FilterSheet.vue'
 import { useNodeNames } from '@/composables/useNodeNames'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { countedOptions } from '@/lib/facets'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
@@ -47,10 +48,6 @@ const { namedNodes } = useNodeNames()
 const auditResultLabel = useAuditResultLabel()
 
 const PAGE_SIZE = 100
-
-// The four results the API defines. Their labels come from the shared translator, so a result
-// reads the same here as it does on a row.
-const RESULTS = ['success', 'failure', 'partial', 'indeterminate'] as const
 
 const RANGE_MINUTES: Record<string, number> = { '1h': 60, '24h': 24 * 60, '7d': 7 * 24 * 60 }
 
@@ -100,6 +97,7 @@ const runIdFilter = computed(() => routeParam('runId'))
 
 const queryParams = computed<ListAuditParams>(() => ({
   limit: limit.value,
+  facets: true,
   runId: runIdFilter.value || undefined,
   targetType: targetTypeFilter.value || undefined,
   nodeId: nodeFilter.value || undefined,
@@ -145,49 +143,73 @@ const filtered = computed(() => {
   )
 })
 
-// Facet option lists. No counts anywhere on this bar: the only rows the browser holds are the
-// current page, so any number it computed would describe that page while appearing to describe
-// the log.
-// Every key spelled out rather than interpolated, so the i18n linter can see which ones are used —
-// the same rule useAuditResultLabel follows. These are the closed vocabularies the API defines, so
-// listing them beats deriving them from the loaded page, which would offer only the values that
-// happen to be on screen and hide the rest.
-const targetTypeOptions = computed(() => [
-  { value: 'service', label: t('activity.targetType.service') },
-  { value: 'compose_service', label: t('activity.targetType.compose_service') },
-  { value: 'container', label: t('activity.targetType.container') },
-  { value: 'node', label: t('activity.targetType.node') },
-  { value: 'agent', label: t('activity.targetType.agent') },
-  { value: 'agent_token', label: t('activity.targetType.agent_token') },
-  { value: 'job', label: t('activity.targetType.job') },
-  { value: 'network', label: t('activity.targetType.network') },
-  { value: 'volume', label: t('activity.targetType.volume') },
-  { value: 'config', label: t('activity.targetType.config') },
-  { value: 'secret', label: t('activity.targetType.secret') },
-])
+// Facet option lists, counted by the server over the whole matching log (each facet ignoring only
+// its own filter), because the only rows the browser holds are the loaded page and a number taken
+// from those would describe the page while appearing to describe the log. A value with no matching
+// events is left out, as the console's menus do. The free-text search is client-side over the loaded
+// page, so these counts do not reflect it.
+const facetCounts = computed(() => data.value?.facets)
+
+// Labels for the closed vocabularies the API defines. Every key spelled out rather than
+// interpolated, so the i18n linter can see which ones are used — the same rule useAuditResultLabel
+// follows.
+const targetTypeLabels = computed<Record<string, string>>(() => ({
+  service: t('activity.targetType.service'),
+  compose_service: t('activity.targetType.compose_service'),
+  container: t('activity.targetType.container'),
+  node: t('activity.targetType.node'),
+  agent: t('activity.targetType.agent'),
+  agent_token: t('activity.targetType.agent_token'),
+  job: t('activity.targetType.job'),
+  network: t('activity.targetType.network'),
+  volume: t('activity.targetType.volume'),
+  config: t('activity.targetType.config'),
+  secret: t('activity.targetType.secret'),
+}))
+
+const triggerLabels = computed<Record<string, string>>(() => ({
+  manual: t('activity.trigger.manual'),
+  schedule: t('activity.trigger.schedule'),
+  api_token: t('activity.trigger.api_token'),
+}))
+
+const nodeLabels = computed(() => new Map(namedNodes.value.map((node) => [node.id, node.label])))
+
+const targetTypeOptions = computed(() =>
+  countedOptions(
+    facetCounts.value?.targetTypes,
+    targetTypeFilter.value,
+    (value) => targetTypeLabels.value[value] ?? value,
+  ),
+)
 
 const nodeOptions = computed(() =>
-  namedNodes.value.map((node) => ({ value: node.id, label: node.label })),
+  countedOptions(
+    facetCounts.value?.nodes,
+    nodeFilter.value,
+    (value) => nodeLabels.value.get(value) ?? value,
+  ),
 )
 
-// The one axis with no vocabulary to enumerate: action names are minted by whatever emitted the
-// event, so the menu offers the ones the loaded page actually contains. Loading older events
-// widens it.
-const actionOptions = computed(() => {
-  const seen = [...new Set(events.value.map((event) => event.action))].sort()
-
-  return seen.map((value) => ({ value, label: value.replace(/[._]/g, ' ') }))
-})
+// Action names are minted by whatever emitted the event, so there is no vocabulary to translate.
+const actionOptions = computed(() =>
+  countedOptions(facetCounts.value?.actions, actionFilter.value, (value) =>
+    value.replace(/[._]/g, ' '),
+  ),
+)
 
 const resultOptions = computed(() =>
-  RESULTS.map((value) => ({ value, label: auditResultLabel(value) })),
+  // Labels from the shared translator, so a result reads the same here as it does on a row.
+  countedOptions(facetCounts.value?.results, resultFilter.value, auditResultLabel),
 )
 
-const triggerOptions = computed(() => [
-  { value: 'manual', label: t('activity.trigger.manual') },
-  { value: 'schedule', label: t('activity.trigger.schedule') },
-  { value: 'api_token', label: t('activity.trigger.api_token') },
-])
+const triggerOptions = computed(() =>
+  countedOptions(
+    facetCounts.value?.triggers,
+    triggerFilter.value,
+    (value) => triggerLabels.value[value] ?? value,
+  ),
+)
 
 // Keys match RANGE_MINUTES, which turns the chosen one into the `since` the server filters on.
 const rangeOptions = computed(() => [

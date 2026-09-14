@@ -22,6 +22,7 @@ import type { components } from './types.gen'
 
 export type Workload = components['schemas']['Workload']
 export type WorkloadChipCounts = components['schemas']['WorkloadChipCounts']
+export type WorkloadFacets = components['schemas']['WorkloadFacets']
 
 /** The chip filters the filter bar offers, matching the server's own vocabulary. */
 export type WorkloadChip = 'all' | 'needsAttention' | 'updatesAvailable' | 'newRelease'
@@ -49,6 +50,8 @@ export interface ListWorkloadsResponse {
   groups: string[]
   /** Counts over the whole matching set, not the returned page. */
   counts: WorkloadChipCounts
+  /** Per-value counts for the type, project and group menus, each ignoring only its own filter. */
+  facets: WorkloadFacets
 }
 
 export const workloadKeys = {

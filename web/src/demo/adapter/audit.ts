@@ -20,7 +20,7 @@
 import { slugToId } from '../ids'
 import { relativeToISO } from '../time'
 import { DL } from '../dataset'
-import { nodeId, serviceId, containerId, auditId, type AuditEvent, type PaginationMeta, type MaintenanceRun } from './mappers'
+import { countFacet, nodeId, serviceId, containerId, auditId, type AuditEvent, type AuditFacets, type PaginationMeta, type MaintenanceRun } from './mappers'
 import { NODE_SLUGS } from './indexes'
 import { ALL_MAINT_RUNS } from './maintenance'
 
@@ -91,10 +91,22 @@ const ALL_AUDIT: AuditEvent[] = [
 ].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
 const AUDIT_BY_ID = new Map(ALL_AUDIT.map(e => [e.operationId, e]))
-export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; meta: PaginationMeta } {
+type AuditFilterKey = 'target_type' | 'node_id' | 'action' | 'result' | 'trigger'
+
+const AUDIT_FACET_FIELDS: Record<AuditFilterKey, (e: AuditEvent) => string | null | undefined> = {
+  target_type: e => e.targetType,
+  node_id: e => e.nodeId,
+  action: e => e.action,
+  result: e => e.result,
+  trigger: e => e.trigger,
+}
+
+export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; meta: PaginationMeta; facets?: AuditFacets } {
   const targetId = params.get('target_id') ?? params.get('targetId')
   const actor = params.get('actor')
   const runId = params.get('run_id') ?? params.get('runId')
+  const since = params.get('since')
+  const until = params.get('until')
   const limit = params.has('limit') ? Math.max(1, parseInt(params.get('limit')!, 10)) : 100
   const offset = params.has('offset') ? Math.max(0, parseInt(params.get('offset')!, 10)) : 0
 
@@ -102,10 +114,32 @@ export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; 
   if (targetId) base = base.filter(e => e.targetId === targetId)
   if (actor) base = base.filter(e => e.actor === actor)
   if (runId) base = base.filter(e => e.runId === runId)
+  if (since) base = base.filter(e => e.startedAt >= since)
+  if (until) base = base.filter(e => e.startedAt <= until)
+
+  // The facet filters, applied all together for the list and all-but-one for each facet's counts.
+  const facetFilters = (Object.keys(AUDIT_FACET_FIELDS) as AuditFilterKey[])
+    .map(key => ({ key, value: params.get(key) }))
+    .filter((f): f is { key: AuditFilterKey; value: string } => !!f.value)
+  const applyExcept = (skip: AuditFilterKey | null) =>
+    base.filter(e => facetFilters.every(f => f.key === skip || AUDIT_FACET_FIELDS[f.key](e) === f.value))
+
+  const matched = applyExcept(null)
+
+  const facets: AuditFacets | undefined = params.get('facets') === 'true'
+    ? {
+        targetTypes: countFacet(applyExcept('target_type'), AUDIT_FACET_FIELDS.target_type),
+        nodes: countFacet(applyExcept('node_id'), AUDIT_FACET_FIELDS.node_id),
+        actions: countFacet(applyExcept('action'), AUDIT_FACET_FIELDS.action),
+        results: countFacet(applyExcept('result'), AUDIT_FACET_FIELDS.result),
+        triggers: countFacet(applyExcept('trigger'), AUDIT_FACET_FIELDS.trigger),
+      }
+    : undefined
 
   return {
-    events: base.slice(offset, offset + limit),
-    meta: { total: base.length, limit, offset },
+    events: matched.slice(offset, offset + limit),
+    meta: { total: matched.length, limit, offset },
+    ...(facets ? { facets } : {}),
   }
 }
 

@@ -21,7 +21,7 @@ import type { DLWorkloadForensics } from '../dataset'
 import { ApiError } from '@/api/errors'
 import { DL } from '../dataset'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
-import { getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Workload, type ActionAccepted } from './mappers'
+import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
 import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
 import { demoActionData } from './server'
 
@@ -355,18 +355,20 @@ export function listWorkloadsData(params: URLSearchParams): {
     updatesAvailable: number
     releasesAvailable: number
   }
+  facets: WorkloadFacets
 } {
   const type = params.get('type')
   const project = params.get('project')
   const group = params.get('group')
   const search = (params.get('search') ?? '').trim()
 
-  const narrowed = ALL_WORKLOADS.filter(w =>
-    (!type || w.type === type) &&
-    (!project || w.project === project) &&
-    (!group || w.group === group) &&
-    workloadMatchesSearch(w, search),
-  )
+  const matches = (w: Workload, f: { type: string | null; project: string | null; group: string | null }) =>
+    (!f.type || w.type === f.type) &&
+    (!f.project || w.project === f.project) &&
+    (!f.group || w.group === f.group) &&
+    workloadMatchesSearch(w, search)
+
+  const narrowed = ALL_WORKLOADS.filter(w => matches(w, { type, project, group }))
 
   const counts = {
     all: narrowed.length,
@@ -376,10 +378,20 @@ export function listWorkloadsData(params: URLSearchParams): {
   }
 
   const chip = params.get('chip')
-  let matched = narrowed
-  if (chip === 'needsAttention') matched = narrowed.filter(workloadNeedsAttention)
-  else if (chip === 'updatesAvailable') matched = narrowed.filter(workloadHasUpdate)
-  else if (chip === 'newRelease') matched = narrowed.filter(workloadHasRelease)
+  const byChip = (rows: Workload[]) => {
+    if (chip === 'needsAttention') return rows.filter(workloadNeedsAttention)
+    if (chip === 'updatesAvailable') return rows.filter(workloadHasUpdate)
+    if (chip === 'newRelease') return rows.filter(workloadHasRelease)
+    return rows
+  }
+  const matched = byChip(narrowed)
+
+  // Each facet with every other filter applied but not its own, as the server counts them.
+  const facets: WorkloadFacets = {
+    types: countFacet(byChip(ALL_WORKLOADS.filter(w => matches(w, { type: null, project, group }))), w => w.type),
+    projects: countFacet(byChip(ALL_WORKLOADS.filter(w => matches(w, { type, project: null, group }))), w => w.project),
+    groups: countFacet(byChip(ALL_WORKLOADS.filter(w => matches(w, { type, project, group: null }))), w => w.group),
+  }
 
   const sorted = [...matched].sort((a, b) => a.name.localeCompare(b.name))
   const page = paginate(sorted, params)
@@ -389,8 +401,9 @@ export function listWorkloadsData(params: URLSearchParams): {
   // a later page.
   const groups = [...new Set(ALL_WORKLOADS.map(w => w.group).filter(Boolean) as string[])].sort()
 
-  return { items: page.items, total: page.total, projects, groups, counts }
+  return { items: page.items, total: page.total, projects, groups, counts, facets }
 }
+
 
 export function getWorkloadData(id: string): Workload | undefined {
   return ALL_WORKLOADS.find(w => w.id === id)

@@ -22,6 +22,7 @@ package audit
 
 import (
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -55,6 +56,23 @@ type paginationMeta struct {
 type auditListResponse struct {
 	Events []auditEventJSON `json:"events"`
 	Meta   paginationMeta   `json:"meta"`
+	// Facets is present only when the caller asked for it with facets=true.
+	Facets *facetsJSON `json:"facets,omitempty"`
+}
+
+// facetCountJSON is one value of a filter-bar facet and how many events choosing it would leave.
+type facetCountJSON struct {
+	Value string `json:"value"`
+	Count int64  `json:"count"`
+}
+
+// facetsJSON carries the per-value counts behind the Activity filter-bar menus.
+type facetsJSON struct {
+	TargetTypes []facetCountJSON `json:"targetTypes"`
+	Nodes       []facetCountJSON `json:"nodes"`
+	Actions     []facetCountJSON `json:"actions"`
+	Results     []facetCountJSON `json:"results"`
+	Triggers    []facetCountJSON `json:"triggers"`
 }
 
 // Handler serves GET /api/audit and GET /api/audit/{operationId}.
@@ -143,6 +161,19 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		events = append(events, auditEventToJSON(&rows[idx]))
 	}
 
+	var facets *facetsJSON
+
+	if queryParams.Get("facets") == "true" {
+		counts, facetErr := hdl.queries.CountAuditEventFacets(ctx, &filterParams)
+		if facetErr != nil {
+			apierr.WriteInternal(resp, "count audit event facets", facetErr)
+
+			return
+		}
+
+		facets = groupFacets(counts)
+	}
+
 	apierr.WriteJSON(resp, "encode audit list", auditListResponse{
 		Events: events,
 		Meta: paginationMeta{
@@ -150,7 +181,43 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			Limit:  limit,
 			Offset: offset,
 		},
+		Facets: facets,
 	})
+}
+
+// groupFacets sorts the flat per-facet rows into their menus, each ordered by value. Every menu is
+// a non-nil slice so an empty one serializes as [] rather than null.
+func groupFacets(counts []db.AuditFacetCount) *facetsJSON {
+	facets := &facetsJSON{
+		TargetTypes: []facetCountJSON{},
+		Nodes:       []facetCountJSON{},
+		Actions:     []facetCountJSON{},
+		Results:     []facetCountJSON{},
+		Triggers:    []facetCountJSON{},
+	}
+
+	byFacet := map[string]*[]facetCountJSON{
+		"target_type": &facets.TargetTypes,
+		"node_id":     &facets.Nodes,
+		"action":      &facets.Actions,
+		"result":      &facets.Results,
+		"trigger":     &facets.Triggers,
+	}
+
+	for idx := range counts {
+		menu, known := byFacet[counts[idx].Facet]
+		if !known {
+			continue
+		}
+
+		*menu = append(*menu, facetCountJSON{Value: counts[idx].Value, Count: counts[idx].Count})
+	}
+
+	for _, menu := range byFacet {
+		sort.Slice(*menu, func(i, j int) bool { return (*menu)[i].Value < (*menu)[j].Value })
+	}
+
+	return facets
 }
 
 // Get handles GET /api/audit/{operationId}.

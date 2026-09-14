@@ -10,6 +10,125 @@ import (
 	"database/sql"
 )
 
+const countAuditEventFacets = `-- name: CountAuditEventFacets :many
+SELECT 'target_type' AS facet, target_type AS value, COUNT(*) AS count FROM audit_events
+WHERE (?1 IS NULL OR actor = ?1)
+  AND (?2 IS NULL OR target_id = ?2)
+  AND (?3 IS NULL OR action = ?3)
+  AND (?4 IS NULL OR result = ?4)
+  AND (?5 IS NULL OR run_id = ?5)
+  AND (?6 IS NULL OR trigger = ?6)
+  AND (?7 IS NULL OR node_id = ?7)
+  AND (?8 IS NULL OR started_at >= ?8)
+  AND (?9 IS NULL OR started_at <= ?9)
+GROUP BY target_type
+UNION ALL
+SELECT 'node_id' AS facet, node_id AS value, COUNT(*) AS count FROM audit_events
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND (?1 IS NULL OR actor = ?1)
+  AND (?10 IS NULL OR target_type = ?10)
+  AND (?2 IS NULL OR target_id = ?2)
+  AND (?3 IS NULL OR action = ?3)
+  AND (?4 IS NULL OR result = ?4)
+  AND (?5 IS NULL OR run_id = ?5)
+  AND (?6 IS NULL OR trigger = ?6)
+  AND (?8 IS NULL OR started_at >= ?8)
+  AND (?9 IS NULL OR started_at <= ?9)
+GROUP BY node_id
+UNION ALL
+SELECT 'action' AS facet, action AS value, COUNT(*) AS count FROM audit_events
+WHERE (?1 IS NULL OR actor = ?1)
+  AND (?10 IS NULL OR target_type = ?10)
+  AND (?2 IS NULL OR target_id = ?2)
+  AND (?4 IS NULL OR result = ?4)
+  AND (?5 IS NULL OR run_id = ?5)
+  AND (?6 IS NULL OR trigger = ?6)
+  AND (?7 IS NULL OR node_id = ?7)
+  AND (?8 IS NULL OR started_at >= ?8)
+  AND (?9 IS NULL OR started_at <= ?9)
+GROUP BY action
+UNION ALL
+SELECT 'result' AS facet, result AS value, COUNT(*) AS count FROM audit_events
+WHERE (?1 IS NULL OR actor = ?1)
+  AND (?10 IS NULL OR target_type = ?10)
+  AND (?2 IS NULL OR target_id = ?2)
+  AND (?3 IS NULL OR action = ?3)
+  AND (?5 IS NULL OR run_id = ?5)
+  AND (?6 IS NULL OR trigger = ?6)
+  AND (?7 IS NULL OR node_id = ?7)
+  AND (?8 IS NULL OR started_at >= ?8)
+  AND (?9 IS NULL OR started_at <= ?9)
+GROUP BY result
+UNION ALL
+SELECT 'trigger' AS facet, trigger AS value, COUNT(*) AS count FROM audit_events
+WHERE (?1 IS NULL OR actor = ?1)
+  AND (?10 IS NULL OR target_type = ?10)
+  AND (?2 IS NULL OR target_id = ?2)
+  AND (?3 IS NULL OR action = ?3)
+  AND (?4 IS NULL OR result = ?4)
+  AND (?5 IS NULL OR run_id = ?5)
+  AND (?7 IS NULL OR node_id = ?7)
+  AND (?8 IS NULL OR started_at >= ?8)
+  AND (?9 IS NULL OR started_at <= ?9)
+GROUP BY trigger
+`
+
+type CountAuditEventFacetsParams struct {
+	Actor      interface{}
+	TargetID   interface{}
+	Action     interface{}
+	Result     interface{}
+	RunID      interface{}
+	Trigger    interface{}
+	NodeID     interface{}
+	Since      interface{}
+	Until      interface{}
+	TargetType interface{}
+}
+
+type CountAuditEventFacetsRow struct {
+	Facet string
+	Value string
+	Count int64
+}
+
+// One grouped count per filter-bar facet, each with every filter applied except its own, so a
+// count is what the list would show if that value were chosen. One statement so the five scans
+// share a round trip.
+func (q *Queries) CountAuditEventFacets(ctx context.Context, arg CountAuditEventFacetsParams) ([]CountAuditEventFacetsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countAuditEventFacets,
+		arg.Actor,
+		arg.TargetID,
+		arg.Action,
+		arg.Result,
+		arg.RunID,
+		arg.Trigger,
+		arg.NodeID,
+		arg.Since,
+		arg.Until,
+		arg.TargetType,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAuditEventFacetsRow{}
+	for rows.Next() {
+		var i CountAuditEventFacetsRow
+		if err := rows.Scan(&i.Facet, &i.Value, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countAuditEventsFiltered = `-- name: CountAuditEventsFiltered :one
 SELECT COUNT(*) FROM audit_events
 WHERE (?1 IS NULL OR actor = ?1)

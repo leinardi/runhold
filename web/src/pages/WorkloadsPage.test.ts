@@ -42,6 +42,11 @@ const response = vi.hoisted(() => ({
   projects: [] as string[],
   groups: [] as string[],
   counts: { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
+  facets: {
+    types: [] as { value: string; count: number }[],
+    projects: [] as { value: string; count: number }[],
+    groups: [] as { value: string; count: number }[],
+  },
 }))
 
 const listWorkloads = vi.hoisted(() => vi.fn())
@@ -102,6 +107,14 @@ function facetShown(wrapper: ReturnType<typeof mountPage>, label: string): boole
     .some((c) => (c.props() as { label: string }).label === label)
 }
 
+function facetOptionCounts(wrapper: ReturnType<typeof mountPage>, label: string) {
+  const chip = wrapper.findAllComponents(FacetChip)
+    .find((c) => (c.props() as { label: string }).label === label)
+  const { options } = chip!.props() as { options: readonly { value: string; count?: number }[] }
+
+  return options.map((option) => [option.value, option.count])
+}
+
 beforeEach(() => {
   routeMocks.query = {}
   routeMocks.push.mockReset()
@@ -111,6 +124,7 @@ beforeEach(() => {
   response.projects = []
   response.groups = []
   response.counts = { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 }
+  response.facets = { types: [], projects: [], groups: [] }
   listWorkloads.mockReset()
   listWorkloads.mockImplementation(() => Promise.resolve({ ...response }))
 })
@@ -203,6 +217,28 @@ describe('WorkloadsPage server-side filtering', () => {
 
     expect(chipByText(wrapper, 'Needs attention').text()).toContain('4')
     expect(wrapper.find('.fb-count').text()).toContain('57')
+  })
+
+  // The facet menus count the whole matching set, which only the server can: the page holds one page.
+  it('offers the facet values the server counted, types in their fixed order', async () => {
+    response.groups = ['core', 'edge']
+    response.facets = {
+      types: [
+        { value: 'compose', count: 2 },
+        { value: 'swarm', count: 5 },
+      ],
+      projects: [],
+      groups: [{ value: 'edge', count: 1 }],
+    }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(facetOptionCounts(wrapper, TYPE_FACET)).toEqual([
+      ['swarm', 5],
+      ['compose', 2],
+    ])
+    expect(facetOptionCounts(wrapper, GROUP_FACET)).toEqual([['edge', 1]])
   })
 
   // Two chips, two questions: a same-reference digest Runhold can apply, and a newer version only

@@ -1821,6 +1821,7 @@ export interface paths {
                             /** @description Every `runhold.group` value in the inventory, sorted, and whole for the same reason projects is: a group filter built from the loaded page cannot offer a group that page does not contain. */
                             groups: string[];
                             counts: components["schemas"]["WorkloadChipCounts"];
+                            facets: components["schemas"]["WorkloadFacets"];
                         };
                     };
                 };
@@ -2657,6 +2658,8 @@ export interface paths {
                     run_id?: string;
                     since?: string;
                     until?: string;
+                    /** @description When true, the response also carries per-value counts for the filter-bar facets. Opt-in because it costs a grouped scan of the matching events, which the per-target activity tabs have no menu to spend it on. */
+                    facets?: boolean;
                     limit?: number;
                     offset?: number;
                 };
@@ -2675,6 +2678,7 @@ export interface paths {
                         "application/json": {
                             events: components["schemas"]["AuditEvent"][];
                             meta: components["schemas"]["PaginationMeta"];
+                            facets?: components["schemas"]["AuditFacets"];
                         };
                     };
                 };
@@ -3483,6 +3487,25 @@ export interface components {
             updatesAvailable: number;
             /** @description Workloads whose repository publishes a newer release. Counted apart from updatesAvailable because the two chips mean different things: one offers an action, the other reports something only an IaC change can adopt. */
             releasesAvailable: number;
+        };
+        /** @description One value of a filter-bar facet and how many rows choosing it would leave. Values with no rows are omitted, so a menu never offers a filter that can only return nothing. */
+        FacetCount: {
+            value: string;
+            count: number;
+        };
+        /** @description Per-value counts for the Activity filter bar, present only when requested with facets=true. Each facet is counted over the whole matching log with every OTHER filter applied but not its own, so a count is what the list would show if that value were chosen. Events without a node contribute no node entry. Sorted by value. */
+        AuditFacets: {
+            targetTypes: components["schemas"]["FacetCount"][];
+            nodes: components["schemas"]["FacetCount"][];
+            actions: components["schemas"]["FacetCount"][];
+            results: components["schemas"]["FacetCount"][];
+            triggers: components["schemas"]["FacetCount"][];
+        };
+        /** @description Per-value counts for the type, project and group facets, each taken over the whole matching set with every OTHER active filter applied (search, chip and the remaining facets) but not its own — so each count is what the list would show if that value were chosen. Sorted by value. */
+        WorkloadFacets: {
+            types: components["schemas"]["FacetCount"][];
+            projects: components["schemas"]["FacetCount"][];
+            groups: components["schemas"]["FacetCount"][];
         };
         /** @description A target blocked from further dispatch because its last mutation's outcome was never resolved. The mutation may still be in flight, so repeating it could run a second one alongside the first. Cleared only by an audited admin acknowledgement — never automatically, since inventory reporting a plausible state is not evidence the in-flight mutation finished. */
         ActionQuarantine: {

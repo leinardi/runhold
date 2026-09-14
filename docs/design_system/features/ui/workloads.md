@@ -118,10 +118,11 @@ card:
   declares a group: an empty picker filters nothing. Independent of every other filter — a group can
   span projects and workload kinds, which is the point of having it.
 
-  These three carry **no per-option counts**, unlike the facet menus on Containers, Nodes and
-  Activity. Filtering here is server-side over a paginated list, so the only rows the browser could
-  count are the ones already loaded, and a count taken from the first page would misdescribe the
-  cluster. A wrong number is worse than no number.
+  Each option in these three menus carries a count, computed by the server (`facets` on
+  `GET /api/workloads`) over the whole matching set with every other active filter applied but the
+  menu's own — what the list would show if that value were chosen. The browser cannot count them: it
+  holds only the loaded page. A value no workload would match is left out, except the chosen one, so
+  the chip keeps naming the filter it applies.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts, sorting
   and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a

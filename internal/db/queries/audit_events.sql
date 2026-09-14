@@ -63,3 +63,68 @@ SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
 FROM audit_events
 WHERE operation_id = ?
 LIMIT 1;
+
+-- name: CountAuditEventFacets :many
+-- One grouped count per filter-bar facet, each with every filter applied except its own, so a
+-- count is what the list would show if that value were chosen. One statement so the five scans
+-- share a round trip.
+SELECT 'target_type' AS facet, target_type AS value, COUNT(*) AS count FROM audit_events
+WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
+  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
+  AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
+  AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
+  AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
+  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+GROUP BY target_type
+UNION ALL
+SELECT 'node_id' AS facet, node_id AS value, COUNT(*) AS count FROM audit_events
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
+  AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
+  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
+  AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
+  AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
+  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+GROUP BY node_id
+UNION ALL
+SELECT 'action' AS facet, action AS value, COUNT(*) AS count FROM audit_events
+WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
+  AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
+  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
+  AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
+  AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
+  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+GROUP BY action
+UNION ALL
+SELECT 'result' AS facet, result AS value, COUNT(*) AS count FROM audit_events
+WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
+  AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
+  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
+  AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
+  AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
+  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+GROUP BY result
+UNION ALL
+SELECT 'trigger' AS facet, trigger AS value, COUNT(*) AS count FROM audit_events
+WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
+  AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
+  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
+  AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
+  AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
+  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+GROUP BY trigger;

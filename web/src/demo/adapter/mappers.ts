@@ -31,6 +31,9 @@ export type Service = components['schemas']['Service']
 export type Task = components['schemas']['Task']
 export type Container = components['schemas']['Container']
 export type Workload = components['schemas']['Workload']
+export type WorkloadFacets = components['schemas']['WorkloadFacets']
+export type AuditFacets = components['schemas']['AuditFacets']
+export type FacetCount = components['schemas']['FacetCount']
 export type Network = components['schemas']['Network']
 type ResourceConsumer = components['schemas']['ResourceConsumer']
 type SafeToRemove = components['schemas']['SafeToRemove']
@@ -466,3 +469,15 @@ export const CPU_FRACTION_TO_PERCENT = 100
 // Demo containers have no limit in the fixtures; a fixed ceiling keeps the "used / limit" tile
 // exercised without pretending the fixtures know each workload's real cgroup limit.
 export const DEMO_MEM_LIMIT_BYTES = 2 * 1024 ** 3
+
+// countFacet tallies one filter-bar facet the way the server does: sorted by value, empty values skipped.
+export function countFacet<T>(rows: readonly T[], get: (row: T) => string | null | undefined): FacetCount[] {
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const value = get(row)
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([value, count]) => ({ value, count }))
+}

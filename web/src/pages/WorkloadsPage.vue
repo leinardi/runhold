@@ -48,6 +48,7 @@ import FilterSheet from '@/components/FilterSheet.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { countedOptions } from '@/lib/facets'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -237,20 +238,33 @@ const chipOptions = computed(() => [
   },
 ])
 
-// Countless options (see the template): the value doubles as the label for project and group, and
-// the workload types are a fixed vocabulary the server accepts.
-const typeOptions = computed(() => [
-  { value: 'swarm', label: t('workloads.page.type.swarm') },
-  { value: 'compose', label: t('workloads.page.type.compose') },
-  { value: 'standalone', label: t('workloads.page.type.standalone') },
-])
+// Facet counts come from the server, taken over the whole matching set with every other filter
+// applied but the facet's own — the loaded page is only one page, so counting it would describe the
+// page while appearing to describe the cluster. A value no workload would match is left out, as the
+// console's menus do. Types keep their fixed order; projects and groups are sorted by the server.
+const facetCounts = computed(() => latestPage.value?.facets)
 
-const projectOptions = computed(() =>
-  projects.value.map((project) => ({ value: project, label: project })),
+const TYPE_ORDER = ['swarm', 'compose', 'standalone']
+
+const typeLabels = computed<Record<string, string>>(() => ({
+  swarm: t('workloads.page.type.swarm'),
+  compose: t('workloads.page.type.compose'),
+  standalone: t('workloads.page.type.standalone'),
+}))
+
+const typeOptions = computed(() =>
+  countedOptions(
+    facetCounts.value?.types,
+    typeFilter.value,
+    (value) => typeLabels.value[value] ?? value,
+  ).sort((a, b) => TYPE_ORDER.indexOf(a.value) - TYPE_ORDER.indexOf(b.value)),
 )
 
-const groupOptions = computed(() => groups.value.map((group) => ({ value: group, label: group })))
+const projectOptions = computed(() =>
+  countedOptions(facetCounts.value?.projects, projectFilter.value),
+)
 
+const groupOptions = computed(() => countedOptions(facetCounts.value?.groups, groupFilter.value))
 
 function selectProject(project: string) {
   projectFilter.value = projectFilter.value === project ? '' : project
@@ -301,10 +315,6 @@ function loadMore() {
           :options="chipOptions"
         />
 
-        <!-- No per-option counts on these three, unlike the facets on Containers, Nodes and
-             Activity: this list is filtered and paginated server-side, so the only rows the browser
-             holds are the current page. A count taken from one page would describe the page while
-             appearing to describe the cluster, and a wrong number is worse than no number. -->
         <div class="filter-facets">
           <FacetChip
             v-model="typeFilter"

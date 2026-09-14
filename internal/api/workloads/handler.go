@@ -98,6 +98,20 @@ type listResponse struct {
 	// page does not contain.
 	Groups []string       `json:"groups"`
 	Counts chipCountsJSON `json:"counts"`
+	Facets facetsJSON     `json:"facets"`
+}
+
+// facetCountJSON is one value of a filter-bar facet and how many workloads choosing it would leave.
+type facetCountJSON struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// facetsJSON carries the per-value counts behind the type, project and group menus.
+type facetsJSON struct {
+	Types    []facetCountJSON `json:"types"`
+	Projects []facetCountJSON `json:"projects"`
+	Groups   []facetCountJSON `json:"groups"`
 }
 
 // ImageDefaults supplies the configured label defaults, so a service's update policy is read here
@@ -161,16 +175,19 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	// are computed over that narrowed set rather than the whole inventory, because that is what the
 	// filter bar shows them next to — a count that ignored the active search would contradict the
 	// list under it.
-	narrowed := applyFilters(all, filters{
+	flt := filters{
 		search:  strings.TrimSpace(query.Get("search")),
 		kind:    query.Get("type"),
 		project: query.Get("project"),
 		group:   query.Get("group"),
-	})
+	}
+	chip := query.Get("chip")
+
+	narrowed := applyFilters(all, flt)
 
 	counts := countChips(narrowed)
 
-	matched := applyChip(narrowed, query.Get("chip"))
+	matched := applyChip(narrowed, chip)
 
 	sortWorkloads(matched, query.Get("sort"), query.Get("dir"))
 
@@ -188,6 +205,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		Projects: projectNames(all),
 		Groups:   groupNames(all),
 		Counts:   counts,
+		Facets:   countFacets(all, flt, chip),
 	})
 }
 
@@ -290,6 +308,57 @@ func groupNames(all []workload) []string {
 	}
 
 	return uniqueSorted(names)
+}
+
+// countFacets counts each facet's values with every OTHER active filter applied but not its own, so
+// a count is what the list would show if that value were chosen — the same rule the console's
+// filter bar follows. A count that honored its own facet would show every other value as zero.
+func countFacets(all []workload, flt filters, chip string) facetsJSON {
+	without := func(unset func(*filters)) []workload {
+		scoped := flt
+		unset(&scoped)
+
+		return applyChip(applyFilters(all, scoped), chip)
+	}
+
+	return facetsJSON{
+		Types: facetCounts(
+			without(func(scoped *filters) { scoped.kind = "" }),
+			func(wkl *workload) string { return wkl.Type },
+		),
+		Projects: facetCounts(
+			without(func(scoped *filters) { scoped.project = "" }),
+			func(wkl *workload) string { return wkl.Project },
+		),
+		Groups: facetCounts(
+			without(func(scoped *filters) { scoped.group = "" }),
+			func(wkl *workload) string { return wkl.Group },
+		),
+	}
+}
+
+// facetCounts tallies one facet over rows, sorted by value. Rows without a value are skipped: "no
+// group" is not a group, and a menu entry for it would filter on something the API cannot express.
+func facetCounts(rows []workload, get func(*workload) string) []facetCountJSON {
+	counts := make(map[string]int)
+
+	for idx := range rows {
+		value := get(&rows[idx])
+		if value == "" {
+			continue
+		}
+
+		counts[value]++
+	}
+
+	result := make([]facetCountJSON, 0, len(counts))
+	for value, count := range counts {
+		result = append(result, facetCountJSON{Value: value, Count: count})
+	}
+
+	sort.Slice(result, func(i, j int) bool { return result[i].Value < result[j].Value })
+
+	return result
 }
 
 // filters are the narrowing query parameters, all optional.

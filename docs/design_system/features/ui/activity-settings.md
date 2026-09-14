@@ -30,7 +30,10 @@ Six single-select facet menus: All resources / All nodes / All action types / Al
 triggers / Any time. Each shows the chosen value once set and turns selected, so an active filter
 is never invisible. They are **applied server-side** — the audit log is unbounded and paginated, and
 a filter that only narrowed the page already fetched would answer a different question than the one
-asked. **Clear filters** appears the moment any control leaves its default, followed by the
+asked. Every menu except the time range shows a per-value count, taken server-side (`facets=true`
+on `GET /api/audit`) over the whole matching log with every other filter applied but its own; a
+value with no matching events is left out. The free-text search narrows the loaded page only, so
+the counts do not reflect it. **Clear filters** appears the moment any control leaves its default, followed by the
 "X of Y events" tally. On a phone the facets collapse into the filter bottom sheet
 ([Viewports](viewports.md)).
 

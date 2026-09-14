@@ -314,6 +314,51 @@ func (qrs *Queries) CountAuditEventsFiltered(
 	return count, nil
 }
 
+// AuditFacetCount is one value of an Activity filter-bar facet and how many events it matches.
+type AuditFacetCount struct {
+	// Facet is the column the value belongs to: target_type, node_id, action, result or trigger.
+	Facet string
+	Value string
+	Count int64
+}
+
+// CountAuditEventFacets returns per-value counts for every Activity facet, each with all the
+// given filters applied except the facet's own. Limit and Offset are ignored.
+func (qrs *Queries) CountAuditEventFacets(
+	ctx context.Context,
+	params *AuditFilterParams,
+) ([]AuditFacetCount, error) {
+	rows, err := qrs.generated.CountAuditEventFacets(
+		ctx,
+		sqlcgen.CountAuditEventFacetsParams{
+			Actor:      toNullString(params.Actor),
+			TargetType: toNullString(params.TargetType),
+			TargetID:   toNullString(params.TargetID),
+			Action:     toNullString(params.Action),
+			Result:     toNullString(params.Result),
+			RunID:      toNullString(params.RunID),
+			Trigger:    toNullString(params.Trigger),
+			NodeID:     toNullString(params.NodeID),
+			Since:      nullTimeString(params.Since),
+			Until:      nullTimeString(params.Until),
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("count audit event facets: %w", err)
+	}
+
+	counts := make([]AuditFacetCount, 0, len(rows))
+	for idx := range rows {
+		counts = append(counts, AuditFacetCount{
+			Facet: rows[idx].Facet,
+			Value: rows[idx].Value,
+			Count: rows[idx].Count,
+		})
+	}
+
+	return counts, nil
+}
+
 // GetAuditEventByOperationID retrieves a single audit event by operation ID.
 func (qrs *Queries) GetAuditEventByOperationID(
 	ctx context.Context,

@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { facetOptions } from './facets'
+import { countedOptions, facetOptions } from './facets'
 
 type Row = { node?: string | null; role: string }
 
@@ -69,5 +69,26 @@ describe('facetOptions', () => {
 
   it('returns nothing for an empty row set', () => {
     expect(facetOptions([], (r: Row) => r.node)).toEqual([])
+  })
+})
+
+describe('countedOptions', () => {
+  it('maps server counts to labelled options', () => {
+    expect(
+      countedOptions([{ value: 'edge', count: 3 }], '', (value) => value.toUpperCase()),
+    ).toEqual([{ value: 'edge', label: 'EDGE', count: 3 }])
+  })
+
+  // The chip names its value from this list; dropping the chosen value would leave it reading
+  // "All groups" over a list that is still narrowed to that group.
+  it('keeps the chosen value when the other filters leave it no rows', () => {
+    expect(countedOptions([{ value: 'edge', count: 3 }], 'core')).toEqual([
+      { value: 'core', label: 'core', count: 0 },
+      { value: 'edge', label: 'edge', count: 3 },
+    ])
+  })
+
+  it('offers the chosen value without a count before anything has loaded', () => {
+    expect(countedOptions(undefined, 'core')).toEqual([{ value: 'core', label: 'core' }])
   })
 })

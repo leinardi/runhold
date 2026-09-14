@@ -947,6 +947,70 @@ components:
             updatesAvailable because the two chips mean different things: one offers an action, the
             other reports something only an IaC change can adopt.
 
+    FacetCount:
+      type: object
+      description: >-
+        One value of a filter-bar facet and how many rows choosing it would leave. Values with no
+        rows are omitted, so a menu never offers a filter that can only return nothing.
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+
+    AuditFacets:
+      type: object
+      description: >-
+        Per-value counts for the Activity filter bar, present only when requested with facets=true.
+        Each facet is counted over the whole matching log with every OTHER filter applied but not
+        its own, so a count is what the list would show if that value were chosen. Events without a
+        node contribute no node entry. Sorted by value.
+      required: [targetTypes, nodes, actions, results, triggers]
+      properties:
+        targetTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        triggers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+
+    WorkloadFacets:
+      type: object
+      description: >-
+        Per-value counts for the type, project and group facets, each taken over the whole matching
+        set with every OTHER active filter applied (search, chip and the remaining facets) but not
+        its own — so each count is what the list would show if that value were chosen. Sorted by
+        value.
+      required: [types, projects, groups]
+      properties:
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        projects:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetCount"
+
     # --- Action quarantines (v0.6) ---
 
     ActionQuarantine:
@@ -3648,7 +3712,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total, projects, groups, counts]
+                required: [items, total, projects, groups, counts, facets]
                 properties:
                   items:
                     type: array
@@ -3675,6 +3739,8 @@ paths:
                       group that page does not contain.
                   counts:
                     $ref: "#/components/schemas/WorkloadChipCounts"
+                  facets:
+                    $ref: "#/components/schemas/WorkloadFacets"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -4360,6 +4426,15 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: facets
+          in: query
+          description: >-
+            When true, the response also carries per-value counts for the filter-bar facets. Opt-in
+            because it costs a grouped scan of the matching events, which the per-target activity
+            tabs have no menu to spend it on.
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           schema:
@@ -4385,6 +4460,8 @@ paths:
                       $ref: "#/components/schemas/AuditEvent"
                   meta:
                     $ref: "#/components/schemas/PaginationMeta"
+                  facets:
+                    $ref: "#/components/schemas/AuditFacets"
         "401":
           $ref: "#/components/responses/Unauthorized"
 

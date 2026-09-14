@@ -23,6 +23,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -489,5 +490,93 @@ func TestList_FilterByNodeID(t *testing.T) {
 
 	if body.Events[0]["nodeId"] != "node-a" {
 		t.Errorf("nodeId: got %v, want node-a", body.Events[0]["nodeId"])
+	}
+}
+
+type facetCount struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+type facetsBody struct {
+	Facets *struct {
+		TargetTypes []facetCount `json:"targetTypes"`
+		Nodes       []facetCount `json:"nodes"`
+		Actions     []facetCount `json:"actions"`
+		Results     []facetCount `json:"results"`
+		Triggers    []facetCount `json:"triggers"`
+	} `json:"facets"`
+}
+
+func listFacets(t *testing.T, queries *db.Queries, target string) facetsBody {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
+	rec := httptest.NewRecorder()
+
+	apiAudit.New(queries).List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	return apitest.Decode[facetsBody](t, rec)
+}
+
+// TestList_FacetsIgnoreOnlyTheirOwnFilter: each Activity menu counts what the log would show if that
+// value were chosen, so every other filter applies but its own does not. Honoring its own would show
+// every alternative as zero.
+func TestList_FacetsIgnoreOnlyTheirOwnFilter(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+	now := time.Now().UTC()
+
+	record := func(opID, nodeID, action string, result audit.Result) {
+		err := aud.Record(context.Background(), &audit.Event{
+			OperationID: opID,
+			Trigger:     audit.TriggerManual,
+			Actor:       "alice",
+			TargetType:  audit.TargetContainer,
+			TargetID:    opID,
+			NodeID:      nodeID,
+			Action:      action,
+			Result:      result,
+			StartedAt:   now,
+		})
+		if err != nil {
+			t.Fatalf("record %s: %v", opID, err)
+		}
+	}
+
+	record("op-1", "node-a", "container.restart", audit.ResultSuccess)
+	record("op-2", "node-a", "container.remove", audit.ResultFailure)
+	record("op-3", "node-b", "container.restart", audit.ResultFailure)
+	record("op-4", "", "container.restart", audit.ResultSuccess)
+
+	if plain := listFacets(t, queries, "/api/audit"); plain.Facets != nil {
+		t.Errorf("facets without facets=true = %+v, want absent", plain.Facets)
+	}
+
+	body := listFacets(t, queries, "/api/audit?facets=true&node_id=node-a&result=failure&limit=1")
+	if body.Facets == nil {
+		t.Fatal("facets absent with facets=true")
+	}
+
+	// Result applied, node not; the node-less event contributes no node entry.
+	wantNodes := []facetCount{{Value: "node-a", Count: 1}, {Value: "node-b", Count: 1}}
+	if !slices.Equal(body.Facets.Nodes, wantNodes) {
+		t.Errorf("nodes = %v, want %v", body.Facets.Nodes, wantNodes)
+	}
+
+	// Node applied, result not.
+	wantResults := []facetCount{{Value: "failure", Count: 1}, {Value: "success", Count: 1}}
+	if !slices.Equal(body.Facets.Results, wantResults) {
+		t.Errorf("results = %v, want %v", body.Facets.Results, wantResults)
+	}
+
+	// Both applied: only op-2 is left.
+	wantActions := []facetCount{{Value: "container.remove", Count: 1}}
+	if !slices.Equal(body.Facets.Actions, wantActions) {
+		t.Errorf("actions = %v, want %v", body.Facets.Actions, wantActions)
 	}
 }

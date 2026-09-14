@@ -56,3 +56,28 @@ export function facetOptions<T>(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([value, count]) => ({ value, label: label ? label(value) : value, count }))
 }
+
+// countedOptions turns a server-counted facet into menu options, for lists filtered server-side
+// where the browser cannot count for itself. The chosen value stays in the menu even when the other
+// filters leave it no rows: dropping it would leave the chip reading "All …" over a narrowed list.
+export function countedOptions(
+  counts: readonly { value: string; count: number }[] | undefined,
+  selected: string,
+  label?: (value: string) => string,
+): FacetOption[] {
+  const options: FacetOption[] = (counts ?? []).map(({ value, count }) => ({
+    value,
+    label: label ? label(value) : value,
+    count,
+  }))
+
+  if (selected !== '' && !options.some((option) => option.value === selected)) {
+    // No count while nothing has loaded yet: a 0 there would be a guess, not a result.
+    const chosen: FacetOption = { value: selected, label: label ? label(selected) : selected }
+    if (counts) chosen.count = 0
+    options.push(chosen)
+    options.sort((a, b) => a.value.localeCompare(b.value))
+  }
+
+  return options
+}

@@ -22,6 +22,7 @@ import type { components } from './types.gen'
 
 export type AuditEvent = components['schemas']['AuditEvent']
 export type PaginationMeta = components['schemas']['PaginationMeta']
+export type AuditFacets = components['schemas']['AuditFacets']
 
 export interface ListAuditParams {
   actor?: string
@@ -34,6 +35,8 @@ export interface ListAuditParams {
   runId?: string
   since?: string
   until?: string
+  /** Ask for the filter-bar facet counts too. Costs a grouped scan, so only the Activity page does. */
+  facets?: boolean
   limit?: number
   offset?: number
 }
@@ -41,6 +44,8 @@ export interface ListAuditParams {
 export interface ListAuditResponse {
   events: AuditEvent[]
   meta: PaginationMeta
+  /** Present only when requested with `facets: true`. */
+  facets?: AuditFacets
 }
 
 export const auditKeys = {
@@ -60,6 +65,7 @@ export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSign
   if (params.runId) q.set('run_id', params.runId)
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
+  if (params.facets) q.set('facets', 'true')
   appendListParams(q, params)
   return apiFetch<ListAuditResponse>(listUrl('/api/audit', q), { signal })
 }

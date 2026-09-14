@@ -88,6 +88,16 @@ type listJSON struct {
 		UpdatesAvailable  int `json:"updatesAvailable"`
 		ReleasesAvailable int `json:"releasesAvailable"`
 	} `json:"counts"`
+	Facets struct {
+		Types    []facetCountJSON `json:"types"`
+		Projects []facetCountJSON `json:"projects"`
+		Groups   []facetCountJSON `json:"groups"`
+	} `json:"facets"`
+}
+
+type facetCountJSON struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
 }
 
 // TestWorkloads_GroupsComposeServicesAndExcludesInstances covers what the projection is for:
@@ -797,6 +807,61 @@ func TestWorkloads_GroupFilterAndGroupList(t *testing.T) {
 	// The filter is exact, not a substring or a prefix: the label is opaque to Runhold.
 	if partial := listWorkloads(t, queries, "?group=edg"); partial.Total != 0 {
 		t.Errorf("group=edg matched %d workloads, want 0", partial.Total)
+	}
+}
+
+// TestWorkloads_FacetCountsIgnoreOnlyTheirOwnFilter: each facet menu counts what the list would
+// show if that value were chosen, so it honors every other active filter but not its own. Honoring
+// its own would show every alternative as zero and make switching values look pointless.
+func TestWorkloads_FacetCountsIgnoreOnlyTheirOwnFilter(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-a", name: "alpha", image: "redis:7", status: "running",
+		labels: `{"runhold.group":"edge"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-b", name: "bravo", image: "redis:7", status: "running",
+		labels: `{"runhold.group":"core"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-c", name: "charlie", image: "redis:7", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-w", name: "shop-web", project: "shop", service: "web",
+		image: "nginx:1", status: "running", labels: `{"runhold.group":"edge"}`,
+	})
+
+	// A one-item page as well: the counts describe the matching set, not what fit on the page.
+	list := listWorkloads(t, queries, "?group=edge&type=standalone&limit=1")
+
+	wantGroups := []facetCountJSON{{Value: "core", Count: 1}, {Value: "edge", Count: 1}}
+	if !slices.Equal(list.Facets.Groups, wantGroups) {
+		t.Errorf(
+			"group facet = %v, want %v (type applied, group not)",
+			list.Facets.Groups,
+			wantGroups,
+		)
+	}
+
+	wantTypes := []facetCountJSON{{Value: "compose", Count: 1}, {Value: typeStandalone, Count: 1}}
+	if !slices.Equal(list.Facets.Types, wantTypes) {
+		t.Errorf("type facet = %v, want %v (group applied, type not)", list.Facets.Types, wantTypes)
+	}
+
+	// Both other filters apply, leaving only the standalone edge workload, which has no project.
+	if len(list.Facets.Projects) != 0 {
+		t.Errorf("project facet = %v, want none", list.Facets.Projects)
+	}
+
+	unfiltered := listWorkloads(t, queries, "")
+
+	wantProjects := []facetCountJSON{{Value: "shop", Count: 1}}
+	if !slices.Equal(unfiltered.Facets.Projects, wantProjects) {
+		t.Errorf("unfiltered project facet = %v, want %v", unfiltered.Facets.Projects, wantProjects)
 	}
 }
 

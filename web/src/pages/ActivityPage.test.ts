@@ -25,7 +25,7 @@ import ActivityRow from '@/components/ActivityRow.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import { mountWithQuery } from '@/test/mountQuery'
 import { stubViewport } from '@/test/viewport'
-import type { AuditEvent } from '@/api/audit'
+import type { AuditEvent, AuditFacets } from '@/api/audit'
 
 const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
 const routerMocks = vi.hoisted(() => ({
@@ -48,10 +48,12 @@ vi.mock('vue-router', () => ({
 }))
 
 let eventsFixture: AuditEvent[] = []
+let facetsFixture: AuditFacets | undefined
 const listAuditEventsMock = vi.fn((params?: { runId?: string }) =>
   Promise.resolve({
     events: params?.runId ? eventsFixture.filter(e => e.runId === params.runId) : eventsFixture,
     meta: { total: eventsFixture.length, limit: 100, offset: 0 },
+    facets: facetsFixture,
   }),
 )
 
@@ -94,12 +96,6 @@ function selectFacet(wrapper: VueWrapper, label: string, value: string) {
   facetChip(wrapper, label).vm.$emit('update:modelValue', value)
 }
 
-function facetOptions(wrapper: VueWrapper, label: string): string[] {
-  const { options } = facetChip(wrapper, label).props() as { options: readonly { value: string }[] }
-
-  return options.map((option) => option.value)
-}
-
 function lastParams(): Record<string, unknown> {
   return listAuditEventsMock.mock.calls.at(-1)![0] as Record<string, unknown>
 }
@@ -113,6 +109,7 @@ describe('ActivityPage', () => {
     vi.clearAllMocks()
     setRouteQuery({})
     eventsFixture = [event({ operationId: 'op-1' }), event({ operationId: 'op-2', actor: 'bob' })]
+    facetsFixture = undefined
   })
 
   it('seeds the search box from ?q=', async () => {
@@ -241,6 +238,7 @@ describe('ActivityPage facets', () => {
     vi.clearAllMocks()
     setRouteQuery({})
     eventsFixture = [event({ operationId: 'op-1' }), event({ operationId: 'op-2', actor: 'bob' })]
+    facetsFixture = undefined
   })
 
   it.each([
@@ -259,17 +257,32 @@ describe('ActivityPage facets', () => {
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ [param]: value }))
   })
 
-  it('offers the action names the loaded page contains, and filters on the chosen one', async () => {
-    eventsFixture = [
-      event({ operationId: 'op-1', action: 'service.restart' }),
-      event({ operationId: 'op-2', action: 'image.digest.refresh' }),
-    ]
+  // The page holds one page of an unbounded log, so the menus come from the server's counts over
+  // the whole matching set rather than from the loaded rows.
+  it('asks for facet counts and offers the values the server counted', async () => {
+    facetsFixture = {
+      targetTypes: [],
+      nodes: [],
+      actions: [
+        { value: 'image.digest.refresh', count: 4 },
+        { value: 'service.restart', count: 9 },
+      ],
+      results: [],
+      triggers: [],
+    }
 
     const wrapper = mountPage()
     await flushPromises()
 
-    const options = facetOptions(wrapper, 'Action type')
-    expect(options).toEqual(['image.digest.refresh', 'service.restart'])
+    expect(lastParams().facets).toBe(true)
+
+    const { options } = facetChip(wrapper, 'Action type').props() as {
+      options: readonly { value: string; count?: number }[]
+    }
+    expect(options.map((option) => [option.value, option.count])).toEqual([
+      ['image.digest.refresh', 4],
+      ['service.restart', 9],
+    ])
 
     listAuditEventsMock.mockClear()
     selectFacet(wrapper, 'Action type', 'service.restart')
