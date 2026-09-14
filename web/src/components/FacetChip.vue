@@ -28,20 +28,24 @@
   an active filter is never invisible — a narrowed list that does not say why is how an operator
   ends up staring at three rows wondering where the rest went.
 
-  Built on the vendored shadcn-vue DropdownMenu (radio group), so keyboard navigation, focus
-  return, type-ahead and dismissal are the platform's rather than re-implemented here.
+  Built on reka-ui's DropdownMenu radio group, so keyboard navigation, focus return, type-ahead and
+  dismissal are the platform's rather than re-implemented here. The raw primitives rather than the
+  vendored shadcn wrappers, because the console's menu puts the check on the right after the count
+  (the .ovf-item family in overflow.css) and the wrapper hard-codes a leading dot.
 -->
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { Check, ChevronDown } from '@lucide/vue'
 import {
-  DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItemIndicator,
+  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuRoot,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from 'reka-ui'
 import type { FacetOption } from '@/lib/facets'
 
 const props = defineProps<{
@@ -64,7 +68,7 @@ const selectedLabel = computed(
 </script>
 
 <template>
-  <DropdownMenu>
+  <DropdownMenuRoot>
     <DropdownMenuTrigger as-child>
       <button
         type="button"
@@ -85,28 +89,51 @@ const selectedLabel = computed(
       own aria-labelledby, and an attribute set on this component lands on the portal wrapper
       instead of the menu, where it names nothing.
     -->
-    <DropdownMenuContent
-      class="facet-menu"
-      align="start"
-    >
-      <DropdownMenuRadioGroup v-model="model">
-        <DropdownMenuRadioItem value="">
-          {{ allLabel }}
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem
-          v-for="option in options"
-          :key="option.value"
-          :value="option.value"
-        >
-          <span class="facet-menu__label">{{ option.label }}</span>
-          <span
-            v-if="option.count !== undefined"
-            class="facet-menu__count"
-          >{{ option.count }}</span>
-        </DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
-    </DropdownMenuContent>
-  </DropdownMenu>
+    <DropdownMenuPortal>
+      <DropdownMenuContent
+        class="ovf-menu fc-menu"
+        align="start"
+        :side-offset="6"
+      >
+        <DropdownMenuRadioGroup v-model="model">
+          <DropdownMenuRadioItem
+            value=""
+            class="ovf-item"
+          >
+            {{ allLabel }}
+            <span class="ovf-check">
+              <DropdownMenuItemIndicator as-child>
+                <Check
+                  :size="15"
+                  aria-hidden="true"
+                />
+              </DropdownMenuItemIndicator>
+            </span>
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem
+            v-for="option in options"
+            :key="option.value"
+            :value="option.value"
+            class="ovf-item"
+          >
+            <span class="fc-label">{{ option.label }}</span>
+            <span
+              v-if="option.count !== undefined"
+              class="fc-n"
+            >{{ option.count }}</span>
+            <span class="ovf-check">
+              <DropdownMenuItemIndicator as-child>
+                <Check
+                  :size="15"
+                  aria-hidden="true"
+                />
+              </DropdownMenuItemIndicator>
+            </span>
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenuPortal>
+  </DropdownMenuRoot>
 </template>
 
 <style scoped>
@@ -145,26 +172,5 @@ const selectedLabel = computed(
 .facet-chip:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 0;
-}
-
-/* A facet with many values (nodes, action types) scrolls rather than running off the viewport. */
-.facet-menu {
-  max-width: 320px;
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.facet-menu__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.facet-menu__count {
-  margin-left: auto;
-  padding-left: var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  color: var(--fg-faint);
 }
 </style>

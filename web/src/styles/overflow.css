@@ -90,6 +90,51 @@
   color: var(--fg-faint);
 }
 
+/* Keyboard navigation moves reka's highlight, not the pointer — same look as hover. */
+.ovf-item[data-highlighted] {
+  outline: none;
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.ovf-item .ovf-check {
+  margin-left: auto;
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  color: var(--primary);
+}
+
+/* Filter-chip value menu (FacetChip) — anchored under the chip's left edge, scrolls when a facet
+   has many values (nodes, action types). On overlay level rather than popover level because the
+   chips also open from inside the mobile filter sheet; portaled after it, so the tie goes to the
+   menu. */
+.fc-menu {
+  z-index: var(--z-overlay);
+  transform-origin: top left;
+  min-width: 0;
+  width: max-content;
+  max-width: 320px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.fc-menu .ovf-item .fc-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-menu .ovf-item .fc-n {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--fg-faint);
+}
+
+.fc-menu .ovf-item .fc-n + .ovf-check {
+  margin-left: var(--space-2);
+}
+
 .ovf-sep {
   height: 1px;
   background: var(--border-subtle);
