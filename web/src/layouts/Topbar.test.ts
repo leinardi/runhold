@@ -35,7 +35,8 @@ vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries }),
 }))
 
-vi.mock('@/composables/useControllerProbe', () => ({ controllerStatus: ref(null) }))
+const refreshControllerStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useControllerProbe', () => ({ controllerStatus: ref(null), refreshControllerStatus }))
 
 vi.mock('@/composables/useConnectionState', () => ({
   useConnectionState: () => ({
@@ -103,6 +104,18 @@ describe('Topbar refresh button', () => {
 
     expect(invalidateQueries).toHaveBeenCalledOnce()
     expect(invalidateQueries).toHaveBeenCalledWith()
+  })
+
+  // A manual refresh that left the diagnostics popover on its old probe would say "Updated just now"
+  // above agent counts from a minute ago.
+  it('re-probes the controller status on refresh', async () => {
+    refreshControllerStatus.mockClear()
+    const wrapper = mountWithI18n(Topbar, { stubs })
+
+    await wrapper.find('button[aria-label*="Refresh backend data"]').trigger('click')
+    await flushPromises()
+
+    expect(refreshControllerStatus).toHaveBeenCalledOnce()
   })
 
   it('does not call invalidateQueries when disconnected', async () => {
@@ -199,6 +212,16 @@ describe('Topbar three-state health indicator', () => {
     await flushPromises()
 
     expect(wrapper.get('button.topbar__health').attributes('aria-expanded')).toBe('true')
+  })
+
+  it('re-probes the controller status when the popover opens', async () => {
+    refreshControllerStatus.mockClear()
+    const wrapper = mountWithI18n(Topbar, { stubs })
+
+    await wrapper.get('button.topbar__health').trigger('click')
+    await flushPromises()
+
+    expect(refreshControllerStatus).toHaveBeenCalledOnce()
   })
 
   // The refresh tooltip and the popover's Cached data line are the same answer, so they come from

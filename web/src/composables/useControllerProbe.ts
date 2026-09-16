@@ -126,6 +126,22 @@ function isHealthy(status: Awaited<ReturnType<typeof getControllerStatus>>): boo
   return status.db.ok && sinksHealthy
 }
 
+// The mounted probe's "ask now", or null when none is running. Module-level for the same reason
+// controllerStatus is: one poller for the whole console.
+let probeNow: (() => void) | null = null
+
+/**
+ * refreshControllerStatus asks the controller now instead of waiting out the poll interval.
+ *
+ * The healthy interval is a minute, which is fine for noticing an outage but not for a popover an
+ * operator opens right after an agent enrolled: the Dashboard, driven by the event stream, would
+ * already say 1/1 while the popover still reported 0 of 0. A no-op when no probe is mounted, and
+ * safe to call in bursts — a new probe aborts the one in flight and reschedules the timer.
+ */
+export function refreshControllerStatus(): void {
+  probeNow?.()
+}
+
 /**
  * useControllerProbe keeps the console's REST-authoritative view of the controller current.
  *
@@ -188,12 +204,14 @@ export function useControllerProbe(): void {
 
   onMounted(() => {
     stopped = false
+    probeNow = () => void probe()
     document.addEventListener('visibilitychange', onVisibility)
     void probe()
   })
 
   onUnmounted(() => {
     stopped = true
+    probeNow = null
     clearTimeout(timer)
     inFlight?.abort()
     document.removeEventListener('visibilitychange', onVisibility)

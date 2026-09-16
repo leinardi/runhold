@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -29,6 +29,7 @@ import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ControllerStatusPopover from '@/components/ControllerStatusPopover.vue'
+import { refreshControllerStatus } from '@/composables/useControllerProbe'
 import { useSession } from '@/composables/useSession'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
@@ -82,6 +83,12 @@ const freshness = computed(() => {
 
 const statusOpen = ref(false)
 
+// Opening the popover is asking "what is the state now": answer from a fresh probe rather than
+// whatever the last scheduled one saw, which can be a minute old.
+watch(statusOpen, (open) => {
+  if (open) refreshControllerStatus()
+})
+
 const healthLabel = computed(() => {
   if (isUnreachable.value) return t('shell.topbar.controllerUnreachable')
   if (connectionState.value === 'degraded') return t('shell.topbar.degraded')
@@ -108,6 +115,7 @@ async function refreshData() {
   if (isUnreachable.value || refreshing.value) return
   refreshing.value = true
   try {
+    refreshControllerStatus()
     await queryClient.invalidateQueries()
     lastRefresh.value = Date.now()
     clock.value = lastRefresh.value

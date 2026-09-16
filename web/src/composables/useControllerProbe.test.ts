@@ -22,7 +22,7 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 
 import { ApiError } from '@/api/errors'
-import { controllerStatus, useControllerProbe } from './useControllerProbe'
+import { controllerStatus, refreshControllerStatus, useControllerProbe } from './useControllerProbe'
 import {
   connectionState,
   controllerHealthy,
@@ -84,6 +84,26 @@ describe('useControllerProbe', () => {
   afterEach(() => {
     timeoutSpy.mockRestore()
     vi.useRealTimers()
+  })
+
+  // An agent that enrolled seconds after page load must not wait out the healthy interval.
+  it('asks again on demand, with the fresh answer replacing the old one', async () => {
+    getControllerStatus.mockResolvedValue({ ...healthyStatus(), agents: { total: 0, online: 0, degraded: 0, offline: 0 } })
+    const wrapper = mountProbe()
+    await flush()
+
+    expect(controllerStatus.value?.agents?.total).toBe(0)
+
+    getControllerStatus.mockResolvedValue(healthyStatus())
+    refreshControllerStatus()
+    await flush()
+
+    expect(getControllerStatus).toHaveBeenCalledTimes(2)
+    expect(controllerStatus.value?.agents?.total).toBe(1)
+
+    wrapper.unmount()
+    refreshControllerStatus()
+    expect(getControllerStatus).toHaveBeenCalledTimes(2)
   })
 
   it('asks on mount, keeps the answer and reports the controller healthy', async () => {

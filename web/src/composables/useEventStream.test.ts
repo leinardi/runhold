@@ -53,6 +53,8 @@ vi.mock('@/composables/useConnectionState', () => ({
   scheduleRetry: vi.fn().mockReturnValue(1000),
   resetRetry: vi.fn(),
 }))
+const mockRefreshControllerStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useControllerProbe', () => ({ refreshControllerStatus: mockRefreshControllerStatus }))
 vi.mock('@/api/services', () => ({
   serviceKeys: {
     all: ['services'],
@@ -164,6 +166,14 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
+  // The popover's agent counts are the probe's answer, not a query: without a re-probe they would
+  // trail the Dashboard's agent tile by up to a poll interval.
+  it('agent.status_changed re-probes the controller status', () => {
+    mockRefreshControllerStatus.mockClear()
+    fireMessage({ type: 'agent.status_changed' })
+    expect(mockRefreshControllerStatus).toHaveBeenCalledOnce()
   })
 
   it('service.status_changed with serviceId invalidates specific service + list', () => {

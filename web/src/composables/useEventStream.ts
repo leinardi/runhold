@@ -42,6 +42,7 @@ import {
   scheduleRetry,
   streamConnected,
 } from './useConnectionState'
+import { refreshControllerStatus } from './useControllerProbe'
 
 interface GenericPayload {
   id?: string
@@ -163,6 +164,9 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'agent.status_changed': () => {
+      // The diagnostics popover's agent counts come from the controller probe, not a query, so
+      // invalidation alone would leave them a poll interval behind the lists refreshed here.
+      refreshControllerStatus()
       void queryClient.invalidateQueries({ queryKey: agentKeys.all })
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
       // The agent-offline condition badge on services/containers is derived server-side from
