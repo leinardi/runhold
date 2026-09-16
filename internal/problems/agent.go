@@ -20,43 +20,122 @@
 package problems
 
 import (
+	"regexp"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 )
 
-// agentProblems reports agents whose session is gone. The row carries the node so a client can link
-// straight to it — node-local actions stay disabled until the heartbeat resumes, and the node page
-// is where that is visible (ui/dashboard.md, ui/nodes.md).
+const (
+	// degradedDetailBase is the evidence line for a degraded agent, extended with the Docker error
+	// the agent reported when there is one.
+	degradedDetailBase = "docker daemon unreachable"
+	// maxDetailRunes caps a degraded row's detail. Problem.Detail renders as a single ellipsised
+	// line, and the stock Docker connection error is already about 95 characters long.
+	maxDetailRunes = 160
+	detailEllipsis = "…"
+)
+
+//nolint:gochecknoglobals // compiled once, never mutated
+var (
+	// whitespaceRuns matches the line breaks and tabs a multi-line Docker error carries.
+	whitespaceRuns = regexp.MustCompile(`[\r\n\t]+`)
+	// urlUserinfo matches the userinfo part of a URL. The Docker error embeds DOCKER_HOST, which may
+	// be tcp://user:password@host:2376.
+	urlUserinfo = regexp.MustCompile(`://[^/\s]*@`)
+)
+
+// agentProblems reports agents that have stopped reporting: offline ones, whose session is gone,
+// and degraded ones, which are connected but cannot reach their local Docker daemon. The row carries
+// the node so a client can link straight to it — node-local actions stay disabled until the agent
+// recovers, and the node page is where that is visible (ui/dashboard.md, ui/nodes.md).
 func agentProblems(snap *Snapshot) []Problem {
 	found := make([]Problem, 0, len(snap.Agents))
 
 	for idx := range snap.Agents {
-		agent := &snap.Agents[idx]
-		if agent.Status != agentStatusOffline {
-			continue
+		prob, ok := agentProblem(&snap.Agents[idx])
+		if ok {
+			found = append(found, prob)
 		}
-
-		title := agent.DisplayName
-		if title == "" {
-			title = agent.Hostname
-		}
-
-		found = append(found, Problem{
-			ID:         problemID(KindAgentOffline, string(audit.TargetAgent), agent.AgentID),
-			Kind:       KindAgentOffline,
-			Severity:   SeverityWarn,
-			Title:      title,
-			Detail:     "agent offline",
-			TargetType: string(audit.TargetAgent),
-			TargetID:   agent.AgentID,
-			NodeID:     agent.NodeID.String,
-			Since:      offlineSince(agent),
-		})
 	}
 
 	return found
+}
+
+// agentProblem is the row for one agent, if its status is a problem.
+func agentProblem(agent *db.Agent) (Problem, bool) {
+	var (
+		kind   Kind
+		detail string
+		since  string
+	)
+
+	switch agent.Status {
+	case agentStatusOffline:
+		kind, detail, since = KindAgentOffline, "agent offline", offlineSince(agent)
+	case agentStatusDegraded:
+		// Degraded is its own kind rather than a variant of offline: the session is up, but the
+		// agent cannot reach Docker, so its inventory has stopped moving and node-local actions are
+		// blocked (docs/features/ui/nodes.md#agent-status). A separate kind also gives it a separate
+		// problem ID, so a transition to or from offline reads as one row replacing another.
+		//
+		// Since stays empty on purpose. Nothing records when the agent became degraded, and
+		// LastSeenAt is the last successful heartbeat — still moving — so using it would make the
+		// row look like it began seconds ago on every poll.
+		kind, detail = KindAgentDegraded, degradedDetail(agent)
+	default:
+		return Problem{}, false
+	}
+
+	title := agent.DisplayName
+	if title == "" {
+		title = agent.Hostname
+	}
+
+	return Problem{
+		ID:         problemID(kind, string(audit.TargetAgent), agent.AgentID),
+		Kind:       kind,
+		Severity:   SeverityWarn,
+		Title:      title,
+		Detail:     detail,
+		TargetType: string(audit.TargetAgent),
+		TargetID:   agent.AgentID,
+		NodeID:     agent.NodeID.String,
+		Since:      since,
+	}, true
+}
+
+// degradedDetail is the evidence line for a degraded agent: the fixed base, followed by the Docker
+// error the agent reported when one was recorded.
+func degradedDetail(agent *db.Agent) string {
+	if !agent.LastError.Valid || strings.TrimSpace(agent.LastError.String) == "" {
+		return degradedDetailBase
+	}
+
+	prefix := degradedDetailBase + ": "
+
+	return prefix + sanitiseDockerError(
+		agent.LastError.String,
+		maxDetailRunes-utf8.RuneCountInString(prefix),
+	)
+}
+
+// sanitiseDockerError makes a recorded Docker error fit for a one-line, exported detail. URL
+// userinfo is redacted first — the controller redacts it before storing, but rows written by older
+// controllers may still carry DOCKER_HOST credentials — then line breaks and tabs collapse to single
+// spaces, and the result is cut to limit runes, with an ellipsis marking the cut.
+func sanitiseDockerError(raw string, limit int) string {
+	clean := urlUserinfo.ReplaceAllString(raw, "://***@")
+	clean = strings.TrimSpace(whitespaceRuns.ReplaceAllString(clean, " "))
+
+	if utf8.RuneCountInString(clean) <= limit {
+		return clean
+	}
+
+	return string([]rune(clean)[:limit]) + detailEllipsis
 }
 
 // offlineSince prefers the disconnect instant over the last heartbeat: OfflineSince is stamped the

@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,6 +107,26 @@ func TestListReportsSeededProblems(t *testing.T) {
 		SwarmRole: "none",
 	})
 
+	// A second agent is connected but cannot reach its Docker daemon.
+	const degradedAgentID = "33333333-3333-4333-8333-333333333333"
+
+	const dockerError = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock"
+
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID:   degradedAgentID,
+		Hostname:  "worker-2",
+		SwarmRole: "none",
+	})
+
+	err := queries.UpdateAgentStatus(context.Background(), db.UpdateAgentStatusParams{
+		AgentID:   degradedAgentID,
+		Status:    "degraded",
+		LastError: dockerError,
+	})
+	if err != nil {
+		t.Fatalf("mark agent degraded: %v", err)
+	}
+
 	apitest.SeedService(t, queries, &db.UpsertServiceParams{
 		ServiceID:       "svc-1",
 		Name:            "api",
@@ -124,14 +145,18 @@ func TestListReportsSeededProblems(t *testing.T) {
 	for _, item := range body.Items {
 		byKind[item.Kind] = true
 
+		if item.Kind == "agent_degraded" && !strings.Contains(item.Detail, dockerError) {
+			t.Errorf("degraded detail = %q, want the Docker error", item.Detail)
+		}
+
 		if item.ID == "" || item.Title == "" || item.TargetType == "" || item.TargetID == "" {
 			t.Errorf("incomplete item: %+v", item)
 		}
 	}
 
 	// No running tasks were seeded, so the service is 0/2 — a deficit — and the agent has never
-	// connected, so it is offline.
-	for _, want := range []string{"replica_deficit", "agent_offline"} {
+	// connected, so it is offline; the second agent is degraded.
+	for _, want := range []string{"replica_deficit", "agent_offline", "agent_degraded"} {
 		if !byKind[want] {
 			t.Errorf("missing %s in %v", want, byKind)
 		}

@@ -55,6 +55,7 @@ const (
 	KindContainerUnhealthy  Kind = "container_unhealthy"
 	KindContainerRestarting Kind = "container_restarting"
 	KindAgentOffline        Kind = "agent_offline"
+	KindAgentDegraded       Kind = "agent_degraded"
 	KindImageRefreshFailed  Kind = "image_refresh_failed"
 	KindRegistryAuthFailed  Kind = "registry_auth_failed"
 	KindRegistryCheckFailed Kind = "registry_check_failed"
@@ -78,8 +79,14 @@ const (
 // the subject of a mutation — the workloads using it are.
 const TargetTypeImage = "image"
 
-// agentStatusOffline is the agents.status value the hub writes when a session is gone.
-const agentStatusOffline = "offline"
+// The agents.status values the projection reads.
+const (
+	// agentStatusOffline is what the hub writes when a session is gone.
+	agentStatusOffline = "offline"
+	// agentStatusDegraded is what the hub writes when a connected agent reports that it cannot
+	// reach its local Docker daemon. internal/transport/hub's updateDockerHealth is its sole writer.
+	agentStatusDegraded = "degraded"
+)
 
 // Problem is one row of the current-problems feed.
 type Problem struct {
@@ -163,20 +170,76 @@ func Project(snap *Snapshot, opts *Options) []Problem {
 	return found
 }
 
+// The rank of each kind within a severity band, lowest first.
+const (
+	rankReplicaDeficit = iota
+	rankRollbackActive
+	rankTaskFailed
+	rankContainerUnhealthy
+	rankContainerRestarting
+	rankNodeDiskPressure
+	rankAgentOffline
+	rankAgentDegraded
+	rankImageRefreshFailed
+	rankRegistryAuthFailed
+	rankRegistryCheckFailed
+	rankPruneFailed
+	rankUnknown
+)
+
+// AllKinds returns every kind the projection can emit, in rank order. It is the Go side of the
+// Problem.kind enum in api/openapi.yaml, and a test holds the two equal in both directions so a kind
+// cannot be added or removed on one side only.
+func AllKinds() []Kind {
+	return []Kind{
+		KindReplicaDeficit,
+		KindRollbackActive,
+		KindTaskFailed,
+		KindContainerUnhealthy,
+		KindContainerRestarting,
+		KindNodeDiskPressure,
+		KindAgentOffline,
+		KindAgentDegraded,
+		KindImageRefreshFailed,
+		KindRegistryAuthFailed,
+		KindRegistryCheckFailed,
+		KindPruneFailed,
+	}
+}
+
 // kindRank orders the kinds within a severity band, so a response is stable rather than ordered by
-// whichever projection happened to run first.
-var kindRank = map[Kind]int{ //nolint:gochecknoglobals // package-level lookup table, never mutated
-	KindReplicaDeficit:      0,
-	KindRollbackActive:      1,
-	KindTaskFailed:          2,
-	KindContainerUnhealthy:  3,
-	KindContainerRestarting: 4,
-	KindNodeDiskPressure:    5,
-	KindAgentOffline:        6,
-	KindImageRefreshFailed:  7,
-	KindRegistryAuthFailed:  8,
-	KindRegistryCheckFailed: 9,
-	KindPruneFailed:         10,
+// whichever projection happened to run first. It is a switch rather than a lookup table so that the
+// exhaustive linter fails a kind added without a rank. An offline agent ranks above a degraded one:
+// offline means no transport at all.
+func kindRank(kind Kind) int {
+	switch kind {
+	case KindReplicaDeficit:
+		return rankReplicaDeficit
+	case KindRollbackActive:
+		return rankRollbackActive
+	case KindTaskFailed:
+		return rankTaskFailed
+	case KindContainerUnhealthy:
+		return rankContainerUnhealthy
+	case KindContainerRestarting:
+		return rankContainerRestarting
+	case KindNodeDiskPressure:
+		return rankNodeDiskPressure
+	case KindAgentOffline:
+		return rankAgentOffline
+	case KindAgentDegraded:
+		return rankAgentDegraded
+	case KindImageRefreshFailed:
+		return rankImageRefreshFailed
+	case KindRegistryAuthFailed:
+		return rankRegistryAuthFailed
+	case KindRegistryCheckFailed:
+		return rankRegistryCheckFailed
+	case KindPruneFailed:
+		return rankPruneFailed
+	}
+
+	return rankUnknown
 }
 
 func sortProblems(found []Problem) {
@@ -187,8 +250,9 @@ func sortProblems(found []Problem) {
 			return left.Severity == SeverityDanger
 		}
 
-		if kindRank[left.Kind] != kindRank[right.Kind] {
-			return kindRank[left.Kind] < kindRank[right.Kind]
+		leftRank, rightRank := kindRank(left.Kind), kindRank(right.Kind)
+		if leftRank != rightRank {
+			return leftRank < rightRank
 		}
 
 		if left.Title != right.Title {

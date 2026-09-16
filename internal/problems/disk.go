@@ -36,18 +36,19 @@ const percentScale = 100
 // with no bytes at all — reading those NULLs as zero would render as a disk that is either entirely
 // full or entirely empty, neither of which anybody measured.
 //
-// A reading from an offline agent is skipped for the same reason the containers of one are: the row
-// stops moving the moment the session drops, and what it last said is a frozen fact, not a current
-// one. The offline agent is itself reported, which is the honest answer — Runhold does not know
-// what that host's disk is doing now, and node-local actions are disabled until it comes back.
+// A reading from an offline or degraded agent is skipped for the same reason the containers of one
+// are: the row stops moving the moment the session drops or the agent loses its Docker daemon, and
+// what it last said is a frozen fact, not a current one. The agent is itself reported, which is the
+// honest answer — Runhold does not know what that host's disk is doing now, and node-local actions
+// are disabled until it comes back.
 func diskProblems(snap *Snapshot, opts *Options) []Problem {
 	nodesByAgent, hostnamesByAgent := agentHostIndex(snap)
-	offline := offlineAgents(snap.Agents)
+	unreporting := unreportingAgents(snap.Agents)
 	found := make([]Problem, 0, len(snap.Telemetry))
 
 	for idx := range snap.Telemetry {
 		reading := &snap.Telemetry[idx]
-		if offline[reading.AgentID] {
+		if unreporting[reading.AgentID] {
 			continue
 		}
 

@@ -131,6 +131,24 @@ func TestOfflineAgentDiskReadingIsNotReported(t *testing.T) {
 	}
 }
 
+// A degraded agent's reading is frozen for the same reason an offline agent's is.
+func TestDegradedAgentDiskReadingIsNotReported(t *testing.T) {
+	t.Parallel()
+
+	snap := diskSnapshot(reading(true, 100, 99))
+	snap.Agents[0].Status = "degraded"
+
+	found := problems.Project(snap, testOptions())
+
+	if has(found, problems.KindNodeDiskPressure) {
+		t.Errorf("a frozen reading must not be reported as current pressure: %v", kinds(found))
+	}
+
+	if !has(found, problems.KindAgentDegraded) {
+		t.Error("the degraded agent must still be reported")
+	}
+}
+
 // An unconfigured ladder must not manufacture a cluster-wide alarm.
 func TestDiskThresholdsUnconfigured(t *testing.T) {
 	t.Parallel()

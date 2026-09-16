@@ -146,6 +146,36 @@ func TestOfflineAgentContainersAreNotReported(t *testing.T) {
 	}
 }
 
+// A degraded agent cannot reach Docker, so its collector has stopped and its container rows are just
+// as frozen as an offline agent's (data-model.md: degraded agents count as not-fresh).
+func TestDegradedAgentContainersAreNotReported(t *testing.T) {
+	t.Parallel()
+
+	snap := &problems.Snapshot{
+		Agents: []db.Agent{{AgentID: testAgentID, Hostname: "worker-1", Status: "degraded"}},
+		Containers: []db.Container{{
+			ContainerID:  "c1",
+			AgentID:      text(testAgentID),
+			Name:         "web",
+			Status:       "restarting",
+			HealthStatus: text("unhealthy"),
+		}},
+	}
+
+	found := problems.Project(snap, testOptions())
+
+	if has(found, problems.KindContainerUnhealthy) || has(found, problems.KindContainerRestarting) {
+		t.Errorf(
+			"a frozen container row from a degraded agent must not be reported: %v",
+			kinds(found),
+		)
+	}
+
+	if !has(found, problems.KindAgentDegraded) {
+		t.Error("the degraded agent must still be reported")
+	}
+}
+
 // Docker keeps a container's last health verdict after it stops, and inventory carries stopped
 // containers, so an unguarded read would report a container that died unhealthy as a danger row on
 // every poll — from a health check that has not run since.

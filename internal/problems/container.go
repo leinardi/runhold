@@ -40,20 +40,22 @@ const (
 // two are one incident — a container failing its health check and being restarted for it — and two
 // rows would double-count it on a surface whose whole job is to be short.
 //
-// Containers belonging to an offline agent are skipped entirely. A container row is only ever
-// written by its own node's agent, so once that agent stops reporting the row freezes at whatever
-// it last said: an unhealthy container whose host went down would otherwise keep emitting a danger
-// row forever, from evidence that stopped being current the moment the session dropped. The offline
-// agent is itself reported, which is the honest answer — Runhold does not know what that host is
+// Containers belonging to an offline or degraded agent are skipped entirely. A container row is only
+// ever written by its own node's agent, so once that agent stops reporting the row freezes at
+// whatever it last said: an unhealthy container whose host went down would otherwise keep emitting a
+// danger row forever, from evidence that stopped being current the moment the session dropped. A
+// degraded agent is connected but cannot reach its Docker daemon, so its collector has stopped just
+// the same (data-model.md: degraded agents count as not-fresh). The agent is itself reported, which
+// is the honest answer — Runhold does not know what that host is
 // doing. This is the same rule the other kinds already carry as a recency window
 // (ui/dashboard.md: problem rows must be backed by current runtime data).
 func containerProblems(snap *Snapshot, opts *Options) []Problem {
-	offline := offlineAgents(snap.Agents)
+	unreporting := unreportingAgents(snap.Agents)
 	found := make([]Problem, 0, len(snap.Containers))
 
 	for idx := range snap.Containers {
 		cont := &snap.Containers[idx]
-		if offline[cont.AgentID.String] || !containerLive(cont.Status) {
+		if unreporting[cont.AgentID.String] || !containerLive(cont.Status) {
 			continue
 		}
 
@@ -83,18 +85,20 @@ func containerLive(status string) bool {
 	return status == containerStatusRunning || status == containerStatusRestarting
 }
 
-// offlineAgents is the set of agents whose session is gone, so nothing they last reported can be
-// read as a current fact.
-func offlineAgents(agents []db.Agent) map[string]bool {
-	offline := make(map[string]bool)
+// unreportingAgents is the set of agents that have stopped reporting inventory — offline ones,
+// whose session is gone, and degraded ones, whose collector cannot reach Docker — so nothing they
+// last reported can be read as a current fact.
+func unreportingAgents(agents []db.Agent) map[string]bool {
+	unreporting := make(map[string]bool)
 
 	for idx := range agents {
-		if agents[idx].Status == agentStatusOffline {
-			offline[agents[idx].AgentID] = true
+		switch agents[idx].Status {
+		case agentStatusOffline, agentStatusDegraded:
+			unreporting[agents[idx].AgentID] = true
 		}
 	}
 
-	return offline
+	return unreporting
 }
 
 // restartState answers whether this container is restarting now. Two independent pieces of

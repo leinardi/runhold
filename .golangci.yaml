@@ -165,6 +165,12 @@ linters:
         linters:
           - exhaustive
         text: "swarm\\.TaskState"
+      # statfs_unix.go needs its unconvert suppression on Linux (Statfs_t.Bsize is int64) but
+      # not on darwin (uint32), so on a macOS host nolintlint reports the directive as unused.
+      - path: internal/agent/collector/statfs_unix\.go
+        linters:
+          - nolintlint
+        text: 'is unused for linter "unconvert"'
 
 formatters:
   enable:
