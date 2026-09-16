@@ -32,8 +32,8 @@ type ConnectionState = 'connected' | 'degraded' | 'unreachable'
 /** streamConnected is the WebSocket, and only the WebSocket. */
 export const streamConnected = ref(false)
 export const isReconnecting = ref(false)
-export const retryAt = ref<number | null>(null)
-export const retryAttempt = ref(0)
+const retryAt = ref<number | null>(null)
+const retryAttempt = ref(0)
 
 /** restReachable is the authoritative half: did the controller answer HTTP at all, last we asked. */
 export const restReachable = ref(true)

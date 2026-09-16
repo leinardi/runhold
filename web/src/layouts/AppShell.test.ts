@@ -41,8 +41,17 @@ vi.mock('@/composables/useSidebar', () => ({
 }))
 vi.mock('@/composables/useKeyboardNav', () => ({ useKeyboardNav: vi.fn() }))
 vi.mock('@/composables/useEventStream', () => ({ useEventStream: vi.fn() }))
+const mockIsUnreachable = ref(false)
+const mockIsReconnecting = ref(false)
+const mockRetryAt = ref<number | null>(null)
 vi.mock('@/composables/useConnectionState', () => ({
-  useConnectionState: () => ({ isUnreachable: ref(false), streamDegraded: ref(false) }),
+  useConnectionState: () => ({
+    isUnreachable: mockIsUnreachable,
+    streamDegraded: ref(false),
+    isReconnecting: mockIsReconnecting,
+    retryAt: mockRetryAt,
+    retryAttempt: ref(2),
+  }),
 }))
 vi.mock('@/composables/useControllerProbe', () => ({ useControllerProbe: () => undefined }))
 vi.mock('@/composables/useTimeFormat', () => ({
@@ -68,8 +77,8 @@ const stubs = {
   Topbar: true,
   CommandPalette: true,
   ShortcutOverlay: true,
-  ErrorBanner: true,
-  ConnectionLostBanner: true,
+  ErrorBanner: { template: '<div class="error-banner-stub"><slot /></div>' },
+  RetryCountdown: { template: '<span class="retry-stub"/>' },
 }
 
 function mountShell() {
@@ -80,6 +89,9 @@ describe('AppShell / agent banner', () => {
   beforeEach(() => {
     mockOfflineAgents.value = []
     mockDegradedAgents.value = []
+    mockIsUnreachable.value = false
+    mockIsReconnecting.value = false
+    mockRetryAt.value = null
   })
 
   it('renders no banner when all agents healthy', () => {
@@ -172,5 +184,40 @@ describe('AppShell / agent banner', () => {
     expect(banner.classes()).toContain('agent-banner--offline')
     expect(banner.text()).toContain('helios')
     expect(banner.text()).not.toContain('rhea')
+  })
+
+  // While the controller is unreachable the agent report is frozen, and the connection-lost banner
+  // is the one that explains why actions are unavailable (console kit: agentOffline && !connLost).
+  it('hides the agent banner while the controller is unreachable', () => {
+    mockOfflineAgents.value = [makeAgent({ status: 'offline', hostname: 'helios', displayName: 'helios' })]
+    mockIsUnreachable.value = true
+    expect(mountShell().find('.agent-banner').exists()).toBe(false)
+  })
+})
+
+describe('AppShell / connection banner', () => {
+  beforeEach(() => {
+    mockOfflineAgents.value = []
+    mockDegradedAgents.value = []
+    mockIsUnreachable.value = false
+    mockIsReconnecting.value = false
+    mockRetryAt.value = null
+  })
+
+  // One connection-lost banner, not two: a second strip above the top bar used to repeat it.
+  it('renders exactly one banner while the controller is unreachable', () => {
+    mockIsUnreachable.value = true
+    expect(mountShell().findAll('.error-banner-stub')).toHaveLength(1)
+  })
+
+  it('states the reconnect countdown inside that banner while backing off', () => {
+    mockIsUnreachable.value = true
+    mockIsReconnecting.value = true
+    mockRetryAt.value = Date.now() + 4_000
+    expect(mountShell().find('.error-banner-stub .retry-stub').exists()).toBe(true)
+  })
+
+  it('renders no connection banner while connected', () => {
+    expect(mountShell().find('.error-banner-stub').exists()).toBe(false)
   })
 })

@@ -49,6 +49,8 @@ const icon = computed(() => (props.variant === 'warn' ? WifiOff : CloudOff))
       aria-hidden="true"
     />
     <span>{{ message }}</span>
+    <!-- Live detail that belongs beside the message, such as the reconnect countdown. -->
+    <slot />
     <span
       v-if="detail"
       class="error-banner__detail"
@@ -75,6 +77,12 @@ const icon = computed(() => (props.variant === 'warn' ? WifiOff : CloudOff))
   background: var(--warn-bg);
   border-bottom: 1px solid var(--warn-border);
   color: var(--warn-fg);
+}
+
+.error-banner :slotted(*) {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .error-banner__detail {

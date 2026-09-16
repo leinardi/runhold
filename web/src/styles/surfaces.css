@@ -217,28 +217,6 @@
   opacity: 0.85;
 }
 
-/* ---- Connection-lost top strip (danger — NOT amber; states.md correction)
-   Full-width assertive strip while the controller is unreachable. Cached data
-   stays visible, mutating actions disable. RetryCountdown shows backoff. */
-.conn-lost {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-2) var(--space-6);
-  font-size: var(--text-sm);
-  background: var(--danger-bg);
-  border-bottom: 1px solid var(--danger-border);
-  color: var(--danger-fg);
-}
-
-.conn-lost .x {
-  flex: none;
-}
-
-.conn-lost .mono {
-  color: var(--fg-muted);
-}
-
 /* ---- Agent-unreachable detail block (warn family) ------------------------- */
 .block {
   background: var(--surface-2);

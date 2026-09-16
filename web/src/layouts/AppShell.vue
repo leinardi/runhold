@@ -33,13 +33,13 @@ import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
-import ConnectionLostBanner from '@/components/ConnectionLostBanner.vue'
+import RetryCountdown from '@/components/RetryCountdown.vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 import type { Agent } from '@/api/agents'
 
 const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
-const { isUnreachable, streamDegraded } = useConnectionState()
+const { isUnreachable, streamDegraded, isReconnecting, retryAt, retryAttempt } = useConnectionState()
 const { offlineAgents, offlineAgentCount, degradedAgents, degradedAgentCount } = useOfflineAgents()
 
 type BannerSeverity = 'offline' | 'degraded'
@@ -139,12 +139,37 @@ useControllerProbe()
     <Sidebar :class="{ 'sidebar--mobile-open': mobileOpen }" />
 
     <div class="shell__body">
-      <ConnectionLostBanner />
       <Topbar />
 
+      <!-- Two banners, two facts. The controller being unreachable stops everything and is stated
+           in danger tokens; a paused stream only means the page will not update itself, which is a
+           warning, and saying "connection lost" there would send an operator looking for an outage
+           that is not happening. This is the only connection-lost banner, directly under the top bar
+           as in the console kit. -->
+      <Transition name="banner">
+        <ErrorBanner
+          v-if="isUnreachable"
+          :message="t('shell.banner.connectionLost')"
+          :detail="t('shell.banner.connectionLostDetail')"
+        >
+          <RetryCountdown
+            v-if="isReconnecting && retryAt !== null"
+            :retry-at="retryAt"
+            :attempt="retryAttempt"
+          />
+        </ErrorBanner>
+        <ErrorBanner
+          v-else-if="streamDegraded"
+          variant="warn"
+          :message="t('connection.degraded')"
+        />
+      </Transition>
+
+      <!-- Agent state is the controller's report; while the controller is unreachable that report is
+           frozen, and the connection-lost banner above already says why actions are unavailable. -->
       <Transition name="banner">
         <div
-          v-if="agentBanner"
+          v-if="agentBanner && !isUnreachable"
           class="agent-banner"
           :class="`agent-banner--${agentBanner.severity}`"
           role="alert"
@@ -184,23 +209,6 @@ useControllerProbe()
             />
           </RouterLink>
         </div>
-      </Transition>
-
-      <!-- Two banners, two facts. The controller being unreachable stops everything and is stated
-           in danger tokens; a paused stream only means the page will not update itself, which is a
-           warning, and saying "connection lost" there would send an operator looking for an outage
-           that is not happening. -->
-      <Transition name="banner">
-        <ErrorBanner
-          v-if="isUnreachable"
-          :message="t('shell.banner.connectionLost')"
-          :detail="t('shell.banner.connectionLostDetail')"
-        />
-        <ErrorBanner
-          v-else-if="streamDegraded"
-          variant="warn"
-          :message="t('connection.degraded')"
-        />
       </Transition>
 
       <main
