@@ -169,3 +169,15 @@
 .has-tip:hover .tip {
   opacity: 1;
 }
+
+/* Controller diagnostics popover (Topbar health pill) — mirrors console.css .hm-menu. The
+   shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it wins. */
+.topbar__status-pop {
+  width: 298px;
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-2) var(--space-1-5) var(--space-1-5);
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}

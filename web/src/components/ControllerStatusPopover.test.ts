@@ -169,4 +169,14 @@ describe('ControllerStatusPopover', () => {
 
     expect(mountPopover().text()).toContain('No scan has run yet')
   })
+
+  // With no answer from the controller, absence is unknown rather than "none" or "never".
+  it('does not claim no sinks or no scan when there is no status at all', () => {
+    statusData.value = null
+
+    const text = mountPopover().text()
+
+    expect(text).not.toContain('none configured')
+    expect(text).not.toContain('No scan has run yet')
+  })
 })

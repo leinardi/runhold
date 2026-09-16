@@ -162,6 +162,7 @@ function cycleTheme() {
           aria-haspopup="dialog"
           :aria-expanded="statusOpen"
           :aria-label="t('shell.topbar.statusAriaLabel', { state: healthLabel })"
+          :title="t('shell.topbar.statusTitle')"
         >
           <span
             class="topbar__health-dot"
@@ -169,6 +170,12 @@ function cycleTheme() {
             aria-hidden="true"
           />
           <span class="topbar__health-label">{{ healthLabel }}</span>
+          <ChevronDown
+            :size="13"
+            :stroke-width="1.75"
+            class="topbar__health-chevron"
+            aria-hidden="true"
+          />
         </button>
       </PopoverTrigger>
       <!-- The live region cannot live on the trigger: role="status" and role="button" are not the
@@ -363,8 +370,15 @@ function cycleTheme() {
   font-size: var(--text-sm);
 }
 
-.topbar__status-pop {
-  box-shadow: var(--shadow-pop);
+.topbar__health-chevron {
+  flex-shrink: 0;
+  color: var(--fg-faint);
+}
+
+/* On the tinted states the faint grey reads as a smudge; the chevron takes the pill's own ink. */
+.topbar__health--bad .topbar__health-chevron,
+.topbar__health--degraded .topbar__health-chevron {
+  color: inherit;
 }
 
 .topbar__search {

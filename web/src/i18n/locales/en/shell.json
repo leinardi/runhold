@@ -9,6 +9,7 @@
       "degraded": "Degraded",
       "statusAriaLabel": "Controller status: {state}. Open details.",
       "statusDialogLabel": "Controller status details",
+      "statusTitle": "Controller connectivity — click for diagnostics",
       "status": {
         "readiness": "Controller readiness",
         "database": "Database",

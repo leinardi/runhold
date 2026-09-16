@@ -184,6 +184,14 @@ describe('Topbar three-state health indicator', () => {
     expect(health.attributes('aria-label')).toContain('Controller status')
   })
 
+  // The chevron is the visual half of "this opens something"; the title says what.
+  it('shows a decorative chevron and a diagnostics tooltip', () => {
+    const health = mountWithI18n(Topbar, { stubs }).get('button.topbar__health')
+
+    expect(health.get('.topbar__health-chevron').attributes('aria-hidden')).toBe('true')
+    expect(health.attributes('title')).toContain('diagnostics')
+  })
+
   it('reports itself expanded once the popover opens', async () => {
     const wrapper = mountWithI18n(Topbar, { stubs })
 

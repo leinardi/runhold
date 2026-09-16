@@ -90,6 +90,8 @@ const sinks = computed(() => status.value?.auditSinks ?? [])
 const failingSinks = computed(() => sinks.value.filter(sink => !sink.healthy))
 
 const sinkLabel = computed(() => {
+  // No answer is not "no sinks": the controller that would know was not reached.
+  if (!status.value) return t('shell.topbar.status.unknown')
   if (sinks.value.length === 0) return t('shell.topbar.status.sinksNone')
   if (failingSinks.value.length === 0) {
     return t('shell.topbar.status.sinksHealthy', { n: sinks.value.length })
@@ -129,7 +131,7 @@ const lastScan = useRelativeTime(() => {
           {{ dbLabel }}
         </dd>
         <dt>{{ t('shell.topbar.status.version') }}</dt>
-        <dd class="mono">
+        <dd>
           {{ status?.version ?? t('shell.topbar.status.unknown') }}
         </dd>
         <dt>{{ t('shell.topbar.status.uptime') }}</dt>
@@ -155,6 +157,7 @@ const lastScan = useRelativeTime(() => {
       </dl>
       <RetryCountdown
         v-if="retryAt !== null"
+        class="ctrl-pop__retry"
         :retry-at="retryAt"
         :attempt="retryAttempt"
       />
@@ -208,30 +211,32 @@ const lastScan = useRelativeTime(() => {
         <span
           v-else
           class="ctrl-pop__muted"
-        >{{ t('shell.topbar.status.lastScanNever') }}</span>
+        >{{ status ? t('shell.topbar.status.lastScanNever') : t('shell.topbar.status.unknown') }}</span>
       </p>
     </section>
   </div>
 </template>
 
 <style scoped>
+/* Mirrors the console kit's .hm-* diagnostics menu: caps section heads, muted keys against mono
+   values, and a hairline between sections rather than open space. */
 .ctrl-pop {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  min-width: 260px;
 }
 
-.ctrl-pop__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
+.ctrl-pop__section + .ctrl-pop__section::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: var(--space-1-5) var(--space-1);
+  background: var(--border-subtle);
 }
 
 .ctrl-pop__head {
   margin: 0;
-  font-family: var(--font-cond);
-  font-size: var(--text-micro);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-nano);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
@@ -241,40 +246,49 @@ const lastScan = useRelativeTime(() => {
 .ctrl-pop__rows {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
   margin: 0;
-  font-size: var(--text-caption);
 }
 
 .ctrl-pop__rows dt {
+  padding: var(--space-1) 0 var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
   color: var(--fg-muted);
 }
 
 .ctrl-pop__rows dd {
   margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   color: var(--fg);
   text-align: right;
 }
 
 .ctrl-pop__line {
   margin: 0;
-  font-size: var(--text-caption);
+  padding: var(--space-0-5) var(--space-2) var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   color: var(--fg);
+}
+
+.ctrl-pop__retry {
+  display: block;
+  padding: var(--space-0-5) var(--space-2) var(--space-1);
+  font-size: var(--text-micro);
+  color: var(--fg-muted);
+}
+
+.ctrl-pop__rows dd.ctrl-pop__bad {
+  color: var(--danger);
+}
+
+.ctrl-pop__rows dd.ctrl-pop__warn {
+  color: var(--warn);
 }
 
 .ctrl-pop__muted {
   color: var(--fg-muted);
-}
-
-.ctrl-pop__bad {
-  color: var(--danger);
-}
-
-.ctrl-pop__warn {
-  color: var(--warn);
-}
-
-.mono {
-  font-family: var(--font-mono);
 }
 </style>
