@@ -60,7 +60,14 @@
       "mainLabel": "Main",
       "attentionTitle": "{count} item needs attention | {count} items need attention",
       "attentionAria": "{name}, {count} item needs attention | {name}, {count} items need attention",
-      "demoMode": "DEMO MODE",
+      "demoState": {
+        "label": "Demo state",
+        "title": "Demo state — demo build only",
+        "connectivity": "Controller connectivity",
+        "connected": "Connected",
+        "unreachable": "Controller unreachable",
+        "footer": "Simulates the offline path (banner, cached data, disabled mutations). Demo-build only control."
+      },
       "shortcutsHint": "Press {key} for shortcuts · {nav} then a key to navigate",
       "nav": {
         "dashboard": "Dashboard",

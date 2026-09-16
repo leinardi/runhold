@@ -26,12 +26,22 @@ MODE** badge appears in the sidebar footer.
 - `/api/me` returns an admin identity so confirmation and mutation flows can be exercised.
 - Mutating actions (restart, stop, delete) return an accepted stub and fire the
   normal success toast — no state changes occur.
+- The sidebar **Demo state** switch (`DemoStateSwitch.vue`, the console kit's
+  `DemoStatePanel`) replaces the old static "DEMO MODE" badge. Choosing
+  *Controller unreachable* drives the real connection model (`connectivity.ts`)
+  and makes `demoFetch` fail every request, so the connection-lost banner, the
+  red health pill, disabled mutations and cached data all come from the
+  production code paths. It is lazily imported behind `VITE_DEMO`, so it never
+  reaches a production bundle.
 
 ## File layout
 
 ```
 web/src/demo/
   index.ts      demoFetch<T> — entrypoint called by client.ts
+  connectivity.ts       Demo state: simulated controller loss
+  controllerLost.ts     Demo state flag read by demoFetch (import-cycle-free leaf)
+  DemoStateSwitch.vue   Sidebar Demo state switch (demo builds only)
   handlers.ts   URL pattern router (method × path → handler)
   adapter.ts    data.js shape → components['schemas']['X'] types
   dataset.ts    ?raw import + Function-eval of data.js

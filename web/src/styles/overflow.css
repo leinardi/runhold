@@ -181,3 +181,38 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
 }
+
+/* Demo-build Demo state menu (demo/DemoStateSwitch.vue) — mirrors console.css .demo-menu. Opens
+   upward from the sidebar foot. */
+.demo-menu {
+  width: 236px;
+  transform-origin: bottom left;
+}
+
+.demo-menu__head {
+  padding: var(--space-1) var(--space-2) var(--space-1-5);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps-tight);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.demo-menu__item {
+  height: 30px;
+  padding: 0 var(--space-2);
+}
+
+.demo-menu__item[data-state='checked'] {
+  color: var(--fg);
+}
+
+.demo-menu__foot {
+  margin: var(--space-1-5) 0 0;
+  padding: var(--space-2) var(--space-2) var(--space-0-5);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-nano);
+  line-height: var(--lh-normal);
+  white-space: normal;
+  color: var(--fg-faint);
+}

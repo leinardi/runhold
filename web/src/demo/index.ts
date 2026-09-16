@@ -19,9 +19,15 @@
 
 // Entry point for demo mode. Replaces apiFetch when VITE_DEMO=1.
 
+import { demoControllerLost } from './controllerLost'
 import { dispatch } from './handlers'
 
 export async function demoFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // A simulated controller loss fails the way a real one does in the browser: no response at all.
+  if (demoControllerLost.value) {
+    throw new TypeError('Failed to fetch')
+  }
+
   const method = ((options.method ?? 'GET') as string).toUpperCase()
   const qmark = path.indexOf('?')
   const pathname = qmark >= 0 ? path.slice(0, qmark) : path

@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -134,7 +134,12 @@ const sidebarClass = computed(() => ({
   'sidebar--collapsed': collapsed.value,
 }))
 
-const isDemoMode = import.meta.env.VITE_DEMO === '1'
+// Demo builds swap the static demo badge for the kit's Demo state switch. Loaded lazily behind the
+// flag, which Vite replaces at build time, so production bundles never contain a control that can
+// fake connectivity.
+const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
+  ? defineAsyncComponent(() => import('@/demo/DemoStateSwitch.vue'))
+  : null
 </script>
 
 <template>
@@ -203,13 +208,10 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
 
     <div class="spacer" />
 
-    <div
-      v-if="isDemoMode"
-      class="sidebar__demo"
-      :aria-label="t('shell.sidebar.demoMode')"
-    >
-      <span class="sidebar__demo-text">{{ t('shell.sidebar.demoMode') }}</span>
-    </div>
+    <component
+      :is="DemoStateSwitch"
+      v-if="DemoStateSwitch"
+    />
 
     <div
       class="sidebar__hint"
@@ -389,27 +391,6 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
 
 .spacer {
   flex: 1;
-}
-
-.sidebar__demo {
-  margin: 0 var(--space-2);
-  padding: var(--space-1-5) var(--space-2-5);
-  border-radius: var(--radius-md);
-  background: var(--primary-bg);
-  border: 1px solid var(--primary-border);
-  text-align: center;
-}
-
-.sidebar__demo-text {
-  font-family: var(--font-mono);
-  font-size: var(--text-nano);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.08em;
-  color: var(--primary);
-}
-
-.sidebar--collapsed .sidebar__demo {
-  opacity: 0;
 }
 
 .sidebar__hint {
