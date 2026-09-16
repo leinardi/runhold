@@ -27,8 +27,8 @@
    Product rules honoured: always links back to the parent workload when
    ownership can be derived; exposes sibling instances; actions are
    ownership-aware (Swarm task → discouraged, prefer service action; Compose →
-   recreation hint; Standalone → direct); runtime actions disabled on an offline
-   agent with read-only inventory still visible. */
+   recreation hint; Standalone → direct); runtime actions disabled on an offline or
+   degraded agent with read-only inventory still visible. */
 const { useState: _useStateC } = React;
 
 /* Build the drawer target for a container so Logs / Terminal / Inspect open
@@ -51,7 +51,8 @@ function ContainerDetail({
   const node = data.nodes.find((n) => n.id === c.node) || { agent: "online", lastSeen: "now", engine: c.engine };
   const offline = node.agent === "offline";
   const degraded = node.agent === "degraded";
-  const blocked = offline;
+  const blocked = offline || degraded;
+  const blockedReason = offline ? "Agent offline" : "Docker daemon unreachable";
   const running = c.state === "running";
   const drawerTarget = containerDrawerTarget(c);
 
@@ -94,15 +95,15 @@ function ContainerDetail({
 
   // State signals (most-urgent first).
   const signals = [];
-  if (blocked) signals.push({
+  if (offline) signals.push({
     v: "warn", icon: "wifi-off", title: "This node’s agent is unreachable.",
     body: <React.Fragment>Last contact <b>{node.lastSeen}</b>. The runtime state below is last-known and may be stale — logs, terminal, restart, stop,
       and remove are unavailable until <span className="mono">{c.node}</span> reconnects.</React.Fragment>,
     action: <ActionBtn icon="server" label="Open node" onClick={() => onOpenNode(c.node)} />
   });
   else if (degraded) signals.push({
-    v: "warn", icon: "activity", title: "Agent telemetry is degraded.",
-    body: "Heartbeat is late, so timing and health below may be a few cycles behind. Live actions are still available because the agent can still reach Docker."
+    v: "warn", icon: "plug-zap", title: "Agent cannot reach the Docker daemon on this node.",
+    body: "The agent is connected, but its local Docker daemon is unreachable, so the runtime state below is last-known and may be stale. Logs, terminal, restart, stop, and remove are unavailable until the daemon is reachable again."
   });
   if (c.state === "failed" || c.state === "exited") signals.push({
     v: "danger", icon: "circle-x", title: "Container " + (c.state === "exited" ? "exited" : "failed") + ".",
@@ -170,14 +171,14 @@ function ContainerDetail({
             {/* Canonical container action bar: Logs / Terminal / Restart / Stop / Inspect / Remove + open parent / node */}
             <DetailActionBar label={"Actions for " + (c.name || c.id)}>
               <ActionBtn icon="scroll-text" label="Logs" onClick={() => onLogs(drawerTarget)} disabled={blocked}
-                         reason="Agent offline — log stream unavailable" />
+                         reason={blockedReason + " — log stream unavailable"} />
               <ActionBtn icon="terminal-square" label="Terminal" onClick={() => onTerminal(drawerTarget)}
                          disabled={blocked || !running || c.noShell}
-                         reason={blocked ? "Agent offline — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"} />
+                         reason={blocked ? blockedReason + " — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"} />
               <ActionBtn icon="rotate-cw" label="Restart" onClick={() => onRestart(c)} disabled={blocked}
-                         reason="Agent offline — runtime actions disabled" />
+                         reason={blockedReason + " — runtime actions disabled"} />
               <ActionBtn icon="square" label="Stop" onClick={() => onStop(c)} disabled={blocked || !running}
-                         reason={blocked ? "Agent offline — runtime actions disabled" : "Container is not running"} />
+                         reason={blocked ? blockedReason + " — runtime actions disabled" : "Container is not running"} />
               <button className="btn secondary" onClick={() => onInspect(drawerTarget)}><Icon name="file-json" size={15} />Inspect</button>
               <OverflowMenu label={"More actions for " + (c.name || c.id)} btnClass="btn secondary icon" items={[
                 { icon: "copy", label: "Copy container ID", onClick: () => onCopy && onCopy(c.fullId, "container ID") },
@@ -189,7 +190,7 @@ function ContainerDetail({
                   label: "Remove container",
                   danger: true,
                   disabled: blocked,
-                  hint: blocked ? "Agent offline — disabled" : undefined,
+                  hint: blocked ? blockedReason + " — disabled" : undefined,
                   onClick: () => onRemove(c)
                 }
               ]} />

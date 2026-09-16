@@ -364,7 +364,7 @@ resources on offline agents; read-only inventory remains visible and marked stal
 | Updating | Active update state is visible; avoid implying a second restart/refresh is safe while an update is in progress. |
 | Rollback started / rollback completed / rollback paused | Rollback state is visible with the relevant update/rollback forensic data and failed task history. |
 | Swarm job mode | Show job mode and task/run history. Avoid automatic restart/update behaviour unless explicitly enabled by policy. |
-| Agent degraded | Show that telemetry may be partial or late. Live actions may remain available if the agent can still reach Docker. |
+| Agent degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. Show last-known state and disable the same runtime actions as for offline on affected nodes. |
 | Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, refresh, stop, remove, and prune-like runtime actions for affected nodes. |
 | Registry auth/rate-limit/platform failure | Show the classified image-check failure and the policy outcome rather than a generic `unknown`. |
 | Digest-pinned image | Explain that the image is immutable or monitor-only and that refresh is unavailable unless policy explicitly allows otherwise. |

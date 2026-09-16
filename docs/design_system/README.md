@@ -219,7 +219,7 @@ its state gates what actions are possible.
 | State | Color | Dot | Meaning | Blocks |
 | --- | --- | --- | --- | --- |
 | **Online** | `--ok` green | solid (pulsing) | Heartbeat within the expected window | nothing |
-| **Degraded** | `--warn` amber | solid | Heartbeat late / partial telemetry failing | live actions allowed; data may be stale |
+| **Degraded** | `--warn` amber | solid | Connected, but cannot reach its local Docker daemon | logs, terminal, restart, prune, remove disabled on that node |
 | **Offline** | `--warn` amber | **hollow ring** | No heartbeat past the threshold | logs, terminal, restart, prune, remove disabled on that node |
 
 **Offline is deliberately in the amber family, not red.** A lost heartbeat means *"attention · data may

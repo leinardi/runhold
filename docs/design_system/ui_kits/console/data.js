@@ -72,8 +72,8 @@ window.DL = (function() {
         total: "2.1 GB"
       }
     },
-    /* Degraded — heartbeat late / partial telemetry. Live actions still allowed
-       (nodes.md § Agent status); data may be stale. */
+    /* Degraded — agent connected but cannot reach its local Docker daemon. Node-local
+       actions blocked, same as offline (nodes.md § Agent status); inventory is frozen. */
     {
       id: "rhea",
       role: "worker",
@@ -87,7 +87,7 @@ window.DL = (function() {
       leader: false,
       addr: "10.0.1.14",
       engine: "27.2",
-      note: "Heartbeat is late — telemetry below may be a few cycles behind.",
+      note: "Agent cannot reach the Docker daemon — inventory below is last-known.",
       disk: { total: "120 GB", used: "51 GB", reclaimable: "3.4 GB" },
       prune: {
         containers: [2, "0.2 GB"],

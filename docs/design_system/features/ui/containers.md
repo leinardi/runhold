@@ -68,11 +68,13 @@ Action behavior:
 
 - **Logs** opens the container log drawer and starts a log stream.
 - **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is
-  unreachable.
+  unreachable, or `Docker daemon unreachable — action unavailable` when the agent is degraded.
 - **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit log.
 - **Inspect** opens the inspect drawer with Pretty and Raw JSON views.
 - **Agent offline** disables runtime actions for containers on that node; the tooltip reads `Agent offline — action unavailable`, and the card shows
   the stale marker.
+- **Agent degraded** (connected but cannot reach its local Docker daemon) disables the same runtime actions; the tooltip reads
+  `Docker daemon unreachable — action unavailable`.
 
 ### Filter Bar
 
@@ -125,10 +127,10 @@ Right side action bar (`role="toolbar"`), in render order:
 
 | Action | State | Notes |
 | --- | --- | --- |
-| Logs | Agent-gated | Disabled-with-reason when the agent is offline. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
-| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
-| Restart | Agent-gated | Dangerous-action confirmation. |
-| Stop | Agent-gated + running-gated | Disabled when offline or already stopped. |
+| Logs | Agent-gated | Disabled-with-reason when the agent is offline or degraded. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
+| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
+| Restart | Agent-gated | Dangerous-action confirmation. Disabled when offline or degraded. |
+| Stop | Agent-gated + running-gated | Disabled when offline, degraded, or already stopped. |
 | Inspect | Enabled | Opens `RuntimeDrawer` scoped to this container. |
 | ⋯ Copy container ID | Enabled | Copies full container ID. |
 | ⋯ Open parent workload | Visible when a parent workload can be derived | Routes to the owning Workload Detail. |
@@ -150,7 +152,7 @@ State-driven signals follow in priority order:
 | Signal | Variant | Trigger |
 | --- | --- | --- |
 | Agent offline | `warn` | Node's agent status is `offline`; runtime actions disabled, "Open node" action offered. |
-| Agent degraded | `warn` | Node's agent status is `degraded`; live actions stay enabled. |
+| Agent degraded | `warn` | Node's agent status is `degraded` (connected to the controller but cannot reach its local Docker daemon); runtime actions disabled, as for offline. |
 | Container failed / exited | `danger` | `container.state === 'failed'` or `'exited'`, with exit code and finished time. |
 | Container starting | `info` | `container.state === 'starting'` or `'created'`. |
 | Desired state mismatch | `info` | Task desired state ≠ container current state (Swarm only). |
@@ -245,7 +247,7 @@ preflight-blocked states follow [Error, empty, and loading states](error-empty-l
 | Unhealthy | Health state and healthcheck error/output summary are visible when Docker exposes them. |
 | Swarm task desired state differs from current state | Show both desired and current task state so reconciliation is understandable. |
 | Swarm task failed before a container existed | There may be no Container Detail; Workload Detail should open task inspect/details instead. |
-| Agent degraded | Show that telemetry may be late or partial. Live actions may remain available if the agent can still reach Docker. |
+| Agent degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. Show last-known state and disable logs, terminal, restart, stop, and remove, as for offline. |
 | Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, stop, and remove. |
 | Unsupported logging driver | Logs action explains that Docker API logs are unavailable; do not render an empty log stream as if no logs exist. |
 | Distroless/no shell | Terminal action explains that no shell exists and is not treated as a Runhold failure. |

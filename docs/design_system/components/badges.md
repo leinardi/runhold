@@ -102,13 +102,14 @@ token family; border: token border.
 
 ## Agent status pill
 
-Surfaces node-agent connectivity as one of three states. Appears in the node
+Surfaces node-agent connectivity as one of three states. `Degraded` means the agent is
+connected but cannot reach its local Docker daemon. Appears in the node
 card header, node detail header, and node-scoped summary tiles.
 
 | State | Token | Dot shape | Blocks |
 | --- | --- | --- | --- |
 | `Online` | `--agent-online` | Solid (pulsing) | Nothing |
-| `Degraded` | `--agent-degraded` | Solid | Live actions allowed; data may be stale |
+| `Degraded` | `--agent-degraded` | Solid | Logs, terminal, restart, prune, remove on this node |
 | `Offline` | `--agent-offline` | **Hollow ring** | Logs, terminal, restart, prune, remove on this node |
 
 **Offline stays in the amber/attention family — not red.** Offline is

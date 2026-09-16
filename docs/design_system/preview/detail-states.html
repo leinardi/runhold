@@ -342,13 +342,13 @@
 
   <div class="gcard">
     <div class="gh"><span class="nm">Agent degraded</span><span class="scope">Both</span></div>
-    <div class="signal warn"><i data-lucide="activity"></i>
+    <div class="signal warn"><i data-lucide="plug-zap"></i>
       <div>
-        <div class="st">Agent telemetry is degraded.</div>
-        <div class="sb">Heartbeat is late — timing &amp; health may lag. Live actions still allowed.</div>
+        <div class="st">Agent cannot reach the Docker daemon on this node.</div>
+        <div class="sb">Agent is connected, but runtime state is last-known. Logs, terminal, and runtime actions unavailable.</div>
       </div>
     </div>
-    <div class="treat"><b>Treatment:</b> amber agent pill; actions stay enabled because the agent can still reach Docker (per Agent-status matrix).
+    <div class="treat"><b>Treatment:</b> amber agent pill; logs, terminal, restart, stop, and remove are disabled because the agent cannot reach Docker (per Agent-status matrix).
     </div>
   </div>
 

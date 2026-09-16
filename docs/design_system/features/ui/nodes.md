@@ -52,7 +52,7 @@ roles in their fixed order (see the **Filter bar** spec card):
   counts, so "pick exactly one of these" reads differently from a facet menu:
     - **All** — no filter applied.
     - **Online** — nodes with a healthy agent heartbeat.
-    - **Offline / Degraded** — nodes whose agent is late or unreachable (maps to Degraded + Offline from the [Agent Status](#agent-status) matrix).
+    - **Offline / Degraded** — nodes whose agent is disconnected or cannot reach its Docker daemon (maps to Degraded + Offline from the [Agent Status](#agent-status) matrix).
 - **Role** (role 3) — single-select facet menu over the Swarm role (manager / worker), AND-ed with
   the quick filter. Counts are computed against the other active filters, and a value with no rows
   is omitted — a menu never offers a filter that returns nothing.
@@ -122,8 +122,10 @@ The agent status pill in the card header and the node detail page surface one of
 | Status | Meaning | Blocks |
 | --- | --- | --- |
 | Online | Heartbeat received within the expected window. | Nothing. |
-| Degraded | Heartbeat is late or partial telemetry is failing. | Live actions still allowed; data may be stale. |
+| Degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. | Logs, terminal, restart, prune, and remove disabled on this node. |
 | Offline | No heartbeat within the offline threshold. | Logs, terminal, restart, prune, and remove disabled on this node. |
+
+Degraded agents also raise the cluster banner, naming the Docker daemon error (offline takes precedence when both are present).
 
 Offline nodes are also surfaced cluster-wide via a banner (see
 [Notifications and toasts](notifications-and-toasts.md#banners)) and inline on Workloads and Containers as a stale-data indicator (see

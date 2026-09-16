@@ -96,7 +96,7 @@ Defined in `colors_and_type.css` §2c. Used by
 | Token | Resolves to | Meaning |
 | --- | --- | --- |
 | `--agent-online` | `--ok` | Agent heartbeat within expected window |
-| `--agent-degraded` | `--warn` | Agent late / partial telemetry |
+| `--agent-degraded` | `--warn` | Agent connected but its Docker daemon is unreachable |
 | `--agent-offline` | `--warn` | No heartbeat (amber, not red — see note below) |
 | `--badge-drift` | `--warn` | `image-digest-drift` runtime condition |
 | `--badge-rollback` | `--danger` | `rollback-detected` runtime condition |
