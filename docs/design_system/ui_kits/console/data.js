@@ -117,6 +117,32 @@ window.DL = (function() {
     }
   ];
 
+  /* ---- Agents ----------------------------------------------------------------
+     Enrolled agents, which are not the same set as nodes: an agent whose Docker
+     daemon was unreachable from its first start never binds to a node, so it has
+     no row on Nodes. The Agents inventory tile counts this list, not nodes.
+       status    : online | degraded | offline
+       node      : bound node id, or null when the agent never bound to one
+       lastError : last Docker error the agent reported, or null               */
+  const agents = [
+    ...nodes.map((n) => ({
+      id: "agent-" + n.id,
+      hostname: n.id,
+      node: n.id,
+      status: n.agent,
+      lastError: n.agent === "degraded"
+          ? "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
+          : null
+    })),
+    {
+      id: "agent-tethys",
+      hostname: "tethys",
+      node: null,
+      status: "degraded",
+      lastError: "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
+    }
+  ];
+
   /* ---- Workloads -----------------------------------------------------------
      Top-level (list) fields are unchanged; detail fields were added for the
      redesign. wl() fills sane defaults so every workload carries the full set
@@ -1859,5 +1885,5 @@ window.DL = (function() {
         }
       }));
 
-  return { nodes, workloads, tasks, containers, resources, consumersOf, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
+  return { nodes, agents, workloads, tasks, containers, resources, consumersOf, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
 })();

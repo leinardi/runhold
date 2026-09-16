@@ -70,7 +70,7 @@
         "nodes": "View all nodes",
         "workloads": "View all workloads",
         "containers": "View all containers",
-        "agents": "View agent status on Nodes"
+        "agents": "View all agents"
       },
       "tileAriaLabel": "{label}: {value} · {hint}"
     }

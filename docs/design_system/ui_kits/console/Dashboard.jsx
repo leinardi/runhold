@@ -65,6 +65,22 @@ function computeProblems(data) {
         id: n.id
       });
   });
+  // Degraded agents are their own row, after offline (offline means no transport at all). Read from
+  // enrolled agents, not nodes: an agent that never bound to a node has no node row but is still a
+  // problem, and it routes to Settings > Agents instead of a node page.
+  (data.agents || []).forEach((a) => {
+    if (a.status === "degraded")
+      out.push({
+        kind: "agent-degraded",
+        tag: "docker unreachable",
+        icon: "plug-zap",
+        sev: "warn",
+        title: a.hostname,
+        detail: "docker daemon unreachable" + (a.lastError ? ": " + a.lastError : ""),
+        view: a.node ? "node" : "settings",
+        id: a.node
+      });
+  });
   (data.resources?.images || []).forEach((image) => {
     if (image.update === "registry-auth")
       out.push({
@@ -96,23 +112,26 @@ function computeProblems(data) {
 }
 
 /* Inventory tiles double as entry points: each one navigates to the list view
-   that owns that resource. Agents have no page of their own — agent state is a
-   column on Nodes — so that tile lands on Nodes too. */
+   that owns that resource. Agents have no page of their own; Settings > Agents is
+   the one list with a row for every enrolled agent — including one that never
+   bound to a node, which Nodes cannot show — so that tile lands there. */
 function InventoryStrip({ data, onNav }) {
   const running = data.containers.filter((c) => c.state === "running").length;
   const total = data.containers.length;
-  const onlineAgents = data.nodes.filter((n) => n.agent !== "offline").length;
+  // Counted from enrolled agents, not nodes: an agent bound to no node still counts. Only online
+  // counts as online: a degraded agent is connected but cannot reach Docker.
+  const onlineAgents = data.agents.filter((a) => a.status === "online").length;
   const items = [
     ["Nodes", data.nodes.length, "server", "nodes", "View all nodes"],
     ["Workloads", data.workloads.length, "boxes", "workloads", "View all workloads"],
     // Exception-first: surface healthy/total, not a bare running count (review 2.4).
     ["Containers", running + " / " + total, "container", "containers", "View all containers"],
-    ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "nodes", "View agent status on Nodes"]
+    ["Agents", onlineAgents + " / " + data.agents.length, "radio", "settings", "View all agents", "agents"]
   ];
   return (
       <div className="inv-strip" aria-label="Inventory">
-        {items.map(([k, v, ic, dest, hint]) => (
-            <button type="button" className="inv-item" key={k} onClick={() => onNav(dest)} aria-label={k + ": " + v + " · " + hint} title={hint}>
+        {items.map(([k, v, ic, dest, hint, section]) => (
+            <button type="button" className="inv-item" key={k} onClick={() => onNav(dest, section)} aria-label={k + ": " + v + " · " + hint} title={hint}>
               <span className="ik"><Icon name={ic} size={13} className="faint" />{k}<Icon name="arrow-right" size={12} className="inv-go" /></span>
               <span className="iv">{v}</span>
             </button>
@@ -129,6 +148,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
   const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
+      p.view === "settings" ? onNav("settings", "agents") :
       p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
 
   return (
@@ -151,7 +171,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
           </div>
           {problems.length === 0 ? (
               <Empty icon="shield-check" title="Nothing needs your attention."
-                     body="No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs." />
+                     body="No replica deficits, active rollbacks, offline or degraded agents, image failures, or failed maintenance runs." />
           ) : (
               <div className="card" style={{ overflow: "hidden" }}>
                 {problems.map((p, i) => (
@@ -161,7 +181,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   <span className="nm">{p.title}</span>
                   <span className="dt">{p.detail}</span>
                 </span>
-                      <span className={"prob-tag " + p.sev}>{p.kind.replace(/-/g, " ")}</span>
+                      <span className={"prob-tag " + p.sev}>{p.tag || p.kind.replace(/-/g, " ")}</span>
                       <Icon name="chevron-right" size={16} className="faint" />
                     </button>
                 ))}

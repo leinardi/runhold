@@ -258,8 +258,8 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
-  const [section, setSection] = React.useState("appearance");
+function Settings({ initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
+  const [section, setSection] = React.useState(initialSection || "appearance");
   const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
 
   function renderSection() {

@@ -36,8 +36,8 @@ function mountStrip() {
   })
 }
 
-// Each tile counts a list, so each tile opens it. Agents is the one that does not go where its
-// label suggests — agent health is a column on Nodes — so its label has to say so.
+// Each tile counts a list, so each tile opens it. Agents have no page of their own, so that tile opens
+// Settings > Agents, the one list with a row for every agent it counts.
 describe('InventoryStrip', () => {
   it('links every tile to the list it counts', () => {
     const tiles = mountStrip().findAll('.inv-item')
@@ -46,7 +46,7 @@ describe('InventoryStrip', () => {
       '/nodes',
       '/workloads',
       '/containers',
-      '/nodes',
+      '/settings?section=agents',
     ])
   })
 
@@ -55,6 +55,6 @@ describe('InventoryStrip', () => {
 
     expect(tiles[0]!.attributes('aria-label')).toBe('Nodes: 4 · View all nodes')
     expect(tiles[2]!.attributes('aria-label')).toBe('Containers: 18 / 20 · View all containers')
-    expect(tiles[3]!.attributes('aria-label')).toBe('Agents: 3 / 4 · View agent status on Nodes')
+    expect(tiles[3]!.attributes('aria-label')).toBe('Agents: 3 / 4 · View all agents')
   })
 })

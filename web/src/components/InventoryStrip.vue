@@ -33,8 +33,9 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-// Each tile is a link to the list it counts. Agents go to Nodes: agent health is a column there,
-// not a page of its own, and the hint says so rather than letting the destination surprise anyone.
+// Each tile is a link to the list it counts. Agents go to Settings > Agents: it is the one list with
+// a row for every agent the tile counts, including one that never bound to a node and so has no row
+// on Nodes.
 const tiles = computed(() => [
   {
     key: 'nodes',
@@ -63,7 +64,7 @@ const tiles = computed(() => [
   },
   {
     key: 'agents',
-    to: '/nodes',
+    to: '/settings?section=agents',
     icon: Radio,
     label: t('common.field.agents'),
     value: `${props.onlineAgents} / ${props.totalAgents}`,

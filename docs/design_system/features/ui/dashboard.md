@@ -32,12 +32,13 @@ A single horizontal row (`.inv-strip`) shows four bare numbers for quick orienta
 - **Nodes** — total Swarm/standalone nodes.
 - **Workloads** — total tracked workloads.
 - **Healthy containers** — running count / total count.
-- **Agents online** — online agent count / total node count. Only `online` counts: a degraded agent is
+- **Agents online** — online agent count / total enrolled agent count. Only `online` counts: a degraded agent is
   connected but cannot reach its Docker daemon, so one degraded agent out of one reads `0/1`.
 
 Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes,
-Workloads → Workloads, Healthy containers → Containers, and Agents online → Nodes, because agent
-state is a column there rather than a page of its own. The tile's accessible name carries the
+Workloads → Workloads, Healthy containers → Containers, and Agents online → Settings → Agents. Agents
+have no page of their own, and Settings → Agents is the one list with a row for every agent the tile
+counts — status and last error included — where Nodes cannot show an agent that never bound to a node. The tile's accessible name carries the
 figure and the destination ("Nodes: 4 · View all nodes"), and a chevron appears on hover and focus
 so the affordance is visible before the click.
 

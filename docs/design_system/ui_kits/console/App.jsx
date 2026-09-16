@@ -26,6 +26,8 @@ function App() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [density, setDensity] = useState("comfortable");
   const [view, setView] = useState("dashboard");
+  // Which Settings section a navigation lands on; a plain nav to Settings opens Appearance.
+  const [settingsSection, setSettingsSection] = useState("appearance");
   const [selectedId, setSelectedId] = useState(null);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [selectedContainerId, setSelectedContainerId] = useState(null);
@@ -157,8 +159,9 @@ function App() {
     }, 900);
   }, [connLost, refreshing, pushToast]);
 
-  const nav = useCallback((v) => {
+  const nav = useCallback((v, section) => {
     setView(v);
+    if (v === "settings") setSettingsSection(section || "appearance");
     setSelectedId(null);
     setSelectedNodeId(null);
     setSelectedContainerId(null);
@@ -710,7 +713,7 @@ function App() {
                   {view === "activity" &&
                       <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
                   {view === "settings" &&
-                      <Settings theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
+                      <Settings key={settingsSection} initialSection={settingsSection} theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
                                 onDensity={setDensity} />}
                 </React.Fragment>
             )}
