@@ -33,6 +33,7 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 | `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
 | `eventbus` | In-process pub-sub (inventory, audit, log events) |
 | `logger` | slog wrapper — only place logging is configured |
+| `redact` | Strips credentials (URL userinfo) from free text before it is stored or exported |
 | `server` | chi router, middleware, routes, SPA serving |
 | `transport/wire` | Controller↔agent JSON message types |
 | `transport/hub` | Controller-side agent WS sessions |

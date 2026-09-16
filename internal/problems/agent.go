@@ -27,6 +27,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 const (
@@ -39,14 +40,10 @@ const (
 	detailEllipsis = "…"
 )
 
+// whitespaceRuns matches the line breaks and tabs a multi-line Docker error carries.
+//
 //nolint:gochecknoglobals // compiled once, never mutated
-var (
-	// whitespaceRuns matches the line breaks and tabs a multi-line Docker error carries.
-	whitespaceRuns = regexp.MustCompile(`[\r\n\t]+`)
-	// urlUserinfo matches the userinfo part of a URL. The Docker error embeds DOCKER_HOST, which may
-	// be tcp://user:password@host:2376.
-	urlUserinfo = regexp.MustCompile(`://[^/\s]*@`)
-)
+var whitespaceRuns = regexp.MustCompile(`[\r\n\t]+`)
 
 // agentProblems reports agents that have stopped reporting: offline ones, whose session is gone,
 // and degraded ones, which are connected but cannot reach their local Docker daemon. The row carries
@@ -128,7 +125,7 @@ func degradedDetail(agent *db.Agent) string {
 // controllers may still carry DOCKER_HOST credentials — then line breaks and tabs collapse to single
 // spaces, and the result is cut to limit runes, with an ellipsis marking the cut.
 func sanitiseDockerError(raw string, limit int) string {
-	clean := urlUserinfo.ReplaceAllString(raw, "://***@")
+	clean := redact.URLUserinfo(raw)
 	clean = strings.TrimSpace(whitespaceRuns.ReplaceAllString(clean, " "))
 
 	if utf8.RuneCountInString(clean) <= limit {

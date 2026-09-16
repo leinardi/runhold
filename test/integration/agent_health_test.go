@@ -52,6 +52,7 @@ const (
 //
 //   - The agent still enrolls and connects to the controller.
 //   - The controller marks the agent as "degraded" within degradedWait.
+//   - GET /api/problems reports it as an agent_degraded row carrying the Docker error.
 //   - No inventory rows are created or pruned (containers list stays empty).
 //
 // Recovery (daemon becoming reachable) is exercised in
@@ -88,6 +89,14 @@ func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 	}
 
 	probe := dockerhealth.New(dockerCli)
+
+	// Check once before the client starts, so its hello already carries the real connection error.
+	// The hub stores last_error only when the status changes, so an empty error sent while the probe's
+	// first check was still in flight would stay stored for the whole session.
+	snap := probe.Recheck(ctx)
+	require.False(t, snap.Available, "the fake Docker host must be unreachable")
+	require.NotEmpty(t, snap.ErrMsg, "the probe must have recorded the connection error")
+
 	go probe.Run(ctx)
 
 	coll := collector.New(dockerCli, probe)
@@ -126,6 +135,47 @@ func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 		return false
 	})
 	assert.True(t, degraded, "agent must reach 'degraded' status within %s", degradedWait)
+
+	// The API surface is what regressed before, so the degraded agent must also surface as its own
+	// problem row: agent-targeted, carrying the Docker error, and — on this cold start, where Docker
+	// was never reachable — with no node to point at.
+	type problemItem struct {
+		Kind       string `json:"kind"`
+		TargetType string `json:"targetType"`
+		TargetID   string `json:"targetId"`
+		Detail     string `json:"detail"`
+		NodeID     string `json:"nodeId"`
+	}
+
+	var degradedProblem problemItem
+
+	surfaced := poll(t, degradedWait, func() bool {
+		var problems struct {
+			Items []problemItem `json:"items"`
+		}
+		fix.get(t, "/api/problems", &problems)
+
+		for _, item := range problems.Items {
+			if item.Kind == "agent_degraded" && item.TargetID == agentID {
+				degradedProblem = item
+
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(t, surfaced, "an agent_degraded problem must appear within %s", degradedWait)
+	assert.Equal(t, "agent", degradedProblem.TargetType)
+	assert.Equal(t, agentID, degradedProblem.TargetID)
+	// The client's hello takes its error from the probe (checked above) rather than from the
+	// placeholder in the payload, so the stored error names the unreachable daemon.
+	assert.Contains(
+		t,
+		degradedProblem.Detail,
+		"Cannot connect to the Docker daemon at "+unavailHost,
+	)
+	assert.Empty(t, degradedProblem.NodeID, "a cold-start degraded agent has no node binding")
 
 	// No inventory snapshot should have been sent — containers list must be empty.
 	var containers struct {

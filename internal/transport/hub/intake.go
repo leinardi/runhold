@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
+	"github.com/leinardi/runhold/internal/redact"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -397,6 +398,10 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 // persisted to the DB and published on the event bus so the frontend banner updates.
 // It is a no-op when the derived status has not changed since the last call for
 // this session, preventing redundant DB writes and SSE events on each heartbeat.
+//
+// The Docker error is stored with URL userinfo redacted. The agent's error text embeds its
+// DOCKER_HOST verbatim, and a tcp://user:password@host DOCKER_HOST would otherwise put those
+// credentials into agents.last_error and every API response that reads it.
 func (hub *Hub) updateDockerHealth(
 	ctx context.Context,
 	sess *session,
@@ -417,7 +422,7 @@ func (hub *Hub) updateDockerHealth(
 	err := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
 		AgentID:   sess.agentID,
 		Status:    status,
-		LastError: dockerErr,
+		LastError: redact.URLUserinfo(dockerErr),
 	})
 	if err != nil {
 		logger.L().Warn("update agent docker health",
