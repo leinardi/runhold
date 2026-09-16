@@ -156,7 +156,7 @@ export function toAgent(n: (typeof DL.nodes)[number]): Agent {
     status: n.agent as Agent['status'],
     enrolledAt: relativeToISO('90d'),
     lastSeenAt: relativeToISO(n.lastSeen),
-    lastError: n.agent === 'offline' ? 'agent unreachable' : (n.agent === 'degraded' ? 'agent degraded' : null),
+    lastError: n.agent === 'offline' ? 'agent unreachable' : (n.agent === 'degraded' ? 'docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' : null),
   }
 }
 

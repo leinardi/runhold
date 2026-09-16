@@ -23,6 +23,29 @@ import type { components } from './types.gen'
 export type Problem = components['schemas']['Problem']
 export type ProblemKind = Problem['kind']
 
+// Every kind the API declares, in the projection's rank order. Tests iterate this rather than a
+// hand-copied list, because a hand-copied list is how a kind was once removed with no test failing.
+// The satisfies clause rejects a kind the API does not declare; KIND_COVERAGE rejects a missing one.
+export const PROBLEM_KINDS = [
+  'replica_deficit',
+  'rollback_active',
+  'task_failed',
+  'container_unhealthy',
+  'container_restarting',
+  'node_disk_pressure',
+  'agent_offline',
+  'agent_degraded',
+  'image_refresh_failed',
+  'registry_auth_failed',
+  'registry_check_failed',
+  'prune_failed',
+] as const satisfies readonly ProblemKind[]
+
+const KIND_COVERAGE: Record<ProblemKind, true> = Object.fromEntries(
+  PROBLEM_KINDS.map((kind) => [kind, true]),
+) as Record<(typeof PROBLEM_KINDS)[number], true>
+void KIND_COVERAGE
+
 export interface ListProblemsResponse {
   items: Problem[]
   total: number

@@ -42,6 +42,7 @@ type ProblemKind = Problem['kind']
 type Service = components['schemas']['Service']
 type Container = components['schemas']['Container']
 type Node = components['schemas']['Node']
+type Agent = components['schemas']['Agent']
 type Image = components['schemas']['Image']
 type Job = components['schemas']['Job']
 
@@ -50,6 +51,11 @@ type Job = components['schemas']['Job']
 // threshold.
 const DISK_WARN_PERCENT = 85
 const DISK_CRITICAL_PERCENT = 95
+
+// internal/problems/agent.go's degraded detail: a fixed base, then the recorded Docker error with URL
+// userinfo redacted, line breaks collapsed and the whole line capped at 160 runes.
+const DEGRADED_DETAIL_BASE = 'docker daemon unreachable'
+const MAX_DETAIL_RUNES = 160
 
 // kindRank orders kinds within a severity band, mirroring internal/problems.
 const KIND_RANK: Record<ProblemKind, number> = {
@@ -125,11 +131,11 @@ function serviceProblem(svc: Service): Problem | undefined {
 }
 
 // A container is read only while the engine is running it, and only while its own node's agent is
-// still reporting: a stopped container keeps its last health verdict, and an offline agent's row is
-// frozen at whatever it last said.
+// still reporting: a stopped container keeps its last health verdict, and the row of an offline or
+// degraded agent is frozen at whatever it last said.
 // fallow-ignore-next-line complexity
-function containerProblem(cont: Container, offlineAgents: Set<string>): Problem | undefined {
-  if (cont.agentId && offlineAgents.has(cont.agentId)) return undefined
+function containerProblem(cont: Container, unreportingAgents: Set<string>): Problem | undefined {
+  if (cont.agentId && unreportingAgents.has(cont.agentId)) return undefined
   if (cont.status !== 'running' && cont.status !== 'restarting') return undefined
 
   const restarting = cont.status === 'restarting'
@@ -163,25 +169,49 @@ function containerProblem(cont: Container, offlineAgents: Set<string>): Problem 
   return undefined
 }
 
+function isUnreporting(status: Agent['status'] | null | undefined): boolean {
+  return status === 'offline' || status === 'degraded'
+}
+
+function degradedDetail(lastError: string | null | undefined): string {
+  if (!lastError?.trim()) return DEGRADED_DETAIL_BASE
+
+  const prefix = `${DEGRADED_DETAIL_BASE}: `
+  const clean = lastError.replace(/:\/\/[^\s"']*@/g, '://***@').replace(/[\r\n\t]+/g, ' ').trim()
+  const runes = Array.from(clean)
+  const limit = MAX_DETAIL_RUNES - Array.from(prefix).length
+
+  return prefix + (runes.length <= limit ? clean : `${runes.slice(0, limit).join('')}…`)
+}
+
+// Offline and degraded are separate kinds, as in the projection. A degraded agent is still
+// heartbeating and nothing dates when it became degraded, so its row carries no since.
+function agentProblem(agent: Agent): Problem | undefined {
+  if (!isUnreporting(agent.status)) return undefined
+
+  const offline = agent.status === 'offline'
+  const kind: ProblemKind = offline ? 'agent_offline' : 'agent_degraded'
+
+  return {
+    id: problemId(kind, 'agent', agent.agentId),
+    kind,
+    severity: 'warn',
+    title: agent.displayName || agent.hostname,
+    detail: offline ? 'agent offline' : degradedDetail(agent.lastError),
+    targetType: 'agent',
+    targetId: agent.agentId,
+    ...(agent.nodeId ? { nodeId: agent.nodeId } : {}),
+    ...(offline && agent.lastSeenAt ? { since: agent.lastSeenAt } : {}),
+  }
+}
+
 function agentProblems(): Problem[] {
-  return listAgentsData()
-    .filter((agent) => agent.status === 'offline')
-    .map((agent) => ({
-      id: problemId('agent_offline', 'agent', agent.agentId),
-      kind: 'agent_offline' as const,
-      severity: 'warn' as const,
-      title: agent.displayName || agent.hostname,
-      detail: 'agent offline',
-      targetType: 'agent' as const,
-      targetId: agent.agentId,
-      ...(agent.nodeId ? { nodeId: agent.nodeId } : {}),
-      ...(agent.lastSeenAt ? { since: agent.lastSeenAt } : {}),
-    }))
+  return listAgentsData().map(agentProblem).filter((problem) => problem !== undefined)
 }
 
 function diskProblem(node: Node): Problem | undefined {
   const percent = node.telemetry?.diskUsedPercent
-  if (node.agentStatus === 'offline' || typeof percent !== 'number' || percent < DISK_WARN_PERCENT) {
+  if (isUnreporting(node.agentStatus) || typeof percent !== 'number' || percent < DISK_WARN_PERCENT) {
     return undefined
   }
 
@@ -319,8 +349,8 @@ function registryProblem(img: Image, accounted: Map<string, Set<string>>): Probl
 export { diskProblem as diskProblemForTest }
 
 export function problemsData(): { items: Problem[]; total: number } {
-  const offlineAgents = new Set(
-    listAgentsData().filter((agent) => agent.status === 'offline').map((agent) => agent.agentId),
+  const unreportingAgents = new Set(
+    listAgentsData().filter((agent) => isUnreporting(agent.status)).map((agent) => agent.agentId),
   )
 
   const { problems: refreshFailures, accounted } = refreshProblems()
@@ -330,7 +360,7 @@ export function problemsData(): { items: Problem[]; total: number } {
       .map(serviceProblem)
       .filter((problem) => problem !== undefined),
     ...listContainersData(new URLSearchParams({ limit: '500' })).items
-      .map((cont) => containerProblem(cont, offlineAgents))
+      .map((cont) => containerProblem(cont, unreportingAgents))
       .filter((problem) => problem !== undefined),
     ...agentProblems(),
     ...refreshFailures,

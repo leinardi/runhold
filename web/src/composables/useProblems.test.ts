@@ -23,6 +23,7 @@ import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useProblems, useNodeDiskPressure } from '@/composables/useProblems'
 import { makeTestI18n } from '@/test/i18n'
+import { PROBLEM_KINDS } from '@/api/problems'
 import type { Problem } from '@/api/problems'
 
 const { mockPush, mockUseQuery } = vi.hoisted(() => ({
@@ -36,7 +37,8 @@ vi.mock('vue-router', () => ({
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: mockUseQuery,
 }))
-vi.mock('@/api/problems', () => ({
+vi.mock('@/api/problems', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/problems')>(),
   listProblems: vi.fn(),
   problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
 }))
@@ -90,14 +92,9 @@ describe('useProblems', () => {
   // A kind is an API enum, and an operator reading a raw `container_unhealthy` on a dashboard row
   // is the console failing to translate its own vocabulary.
   it('gives every kind a readable tag', () => {
-    const kinds: Problem['kind'][] = [
-      'replica_deficit', 'task_failed', 'rollback_active',
-      'container_unhealthy', 'container_restarting', 'agent_offline',
-      'image_refresh_failed', 'registry_auth_failed', 'registry_check_failed',
-      'prune_failed', 'node_disk_pressure',
-    ]
+    const { problems } = mountProblems(PROBLEM_KINDS.map((kind, idx) => problem({ id: `p-${idx}`, kind })))
 
-    const { problems } = mountProblems(kinds.map((kind, idx) => problem({ id: `p-${idx}`, kind })))
+    expect(problems.value).toHaveLength(PROBLEM_KINDS.length)
 
     for (const row of problems.value) {
       expect(row.kind).not.toContain('_')

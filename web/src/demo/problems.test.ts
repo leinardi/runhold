@@ -19,8 +19,9 @@
 
 import { describe, expect, it } from 'vitest'
 import { diskProblemForTest, problemsData } from './problems'
-import { listContainersData, listNodesData } from './adapter'
+import { listAgentsData, listContainersData, listNodesData } from './adapter'
 import { makeNode } from '@/test/fixtures'
+import { PROBLEM_KINDS } from '@/api/problems'
 
 
 // The demo's projection stands in for a controller the demo does not have, so what it must not do
@@ -46,12 +47,7 @@ describe('demo problems projection', () => {
 
   it('gives every row a stable id, a target and a kind the API declares', () => {
     const { items } = problemsData()
-    const kinds = new Set([
-      'replica_deficit', 'task_failed', 'rollback_active',
-      'container_unhealthy', 'container_restarting', 'agent_offline',
-      'image_refresh_failed', 'registry_auth_failed', 'registry_check_failed',
-      'prune_failed', 'node_disk_pressure',
-    ])
+    const kinds = new Set<string>(PROBLEM_KINDS)
 
     expect(new Set(items.map((problem) => problem.id)).size).toBe(items.length)
 
@@ -80,7 +76,7 @@ describe('demo problems projection', () => {
   })
 
   // The demo compares against the controller's own default thresholds; a node below them is not a
-  // problem, and one whose agent is gone reports nothing at all.
+  // problem, and one whose agent is gone or degraded reports nothing at all.
   it('flags disk pressure only above the warning threshold on a reporting node', () => {
     const flagged = new Set(
       problemsData().items
@@ -90,7 +86,8 @@ describe('demo problems projection', () => {
 
     for (const node of listNodesData()) {
       const percent = node.telemetry?.diskUsedPercent
-      const expected = node.agentStatus !== 'offline' && typeof percent === 'number' && percent >= 85
+      const reporting = node.agentStatus !== 'offline' && node.agentStatus !== 'degraded'
+      const expected = reporting && typeof percent === 'number' && percent >= 85
 
       expect(flagged.has(node.nodeId)).toBe(expected)
     }
@@ -115,5 +112,34 @@ describe('demo problems projection', () => {
       expect(problem?.detail).toBe(`disk ${percent}% used`)
       expect(problem?.nodeId).toBe('node-x')
     }
+  })
+
+  // A degraded agent is its own row, as in the projection: it carries the Docker error and no since,
+  // because nothing dates when the agent became degraded and its heartbeat keeps moving.
+  it('reports a degraded agent as agent_degraded with its Docker error', () => {
+    const degraded = problemsData().items.filter((problem) => problem.kind === 'agent_degraded')
+
+    expect(degraded).not.toHaveLength(0)
+    for (const problem of degraded) {
+      expect(problem.targetType).toBe('agent')
+      expect(problem.detail).toContain('docker daemon unreachable: ')
+      expect(problem.detail).toContain('Cannot connect to the Docker daemon')
+      expect(problem.since).toBeUndefined()
+    }
+  })
+
+  it('reports no container row from a degraded agent', () => {
+    const degradedAgents = new Set(
+      listAgentsData().filter((agent) => agent.status === 'degraded').map((agent) => agent.agentId),
+    )
+    const containersById = new Map(
+      listContainersData(new URLSearchParams({ limit: '500' })).items.map((cont) => [cont.containerId, cont]),
+    )
+
+    const fromDegraded = problemsData().items
+      .filter((problem) => problem.targetType === 'container')
+      .filter((problem) => degradedAgents.has(containersById.get(problem.targetId)?.agentId ?? ''))
+
+    expect(fromDegraded).toHaveLength(0)
   })
 })
