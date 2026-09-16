@@ -82,8 +82,10 @@ function kindLabel(kind: ProblemKind, t: Translate): string {
 }
 
 // problemRoute is where a row takes the operator: the surface that shows the thing that is wrong,
-// not a filtered list of problems. An offline agent goes to its node, because the node page is
-// where its disabled actions and its heartbeat are (ui/dashboard.md).
+// not a filtered list of problems. An offline or degraded agent goes to its node, because the node
+// page is where its disabled actions and its heartbeat are (ui/dashboard.md). An agent bound to no
+// node — Docker unreachable since its first start, so no node row exists — goes to Settings > Agents
+// instead: it is the only surface listing that agent, and it shows the agent's last error.
 function problemRoute(problem: Problem): string {
   switch (problem.targetType) {
     case 'service':
@@ -96,7 +98,7 @@ function problemRoute(problem: Problem): string {
       return `/nodes/${problem.targetId}`
     case 'agent':
       // An agent has no page of its own; the node it runs on is what an operator acts on.
-      return problem.nodeId ? `/nodes/${problem.nodeId}` : '/nodes'
+      return problem.nodeId ? `/nodes/${problem.nodeId}` : '/settings?section=agents'
     case 'job':
       return `/maintenance/${encodeURIComponent(problem.targetId)}`
     case 'image':

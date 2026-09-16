@@ -22,12 +22,13 @@ import { flushPromises } from '@vue/test-utils'
 import DashboardPage from './DashboardPage.vue'
 import { mountWithQuery } from '@/test/mountQuery'
 import { routerLinkStub } from '@/test/stubs'
-import { makeJob, makeNode, makeService } from '@/test/fixtures'
+import { makeAgent, makeJob, makeNode, makeService } from '@/test/fixtures'
 import type { Service } from '@/api/services'
 import type { Job } from '@/api/maintenance'
 import { listTasks } from '@/api/tasks'
 import { listJobsData, listServicesData } from '@/demo/adapter'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
+import InventoryStrip from '@/components/InventoryStrip.vue'
 
 const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
 const toastMocks = await vi.hoisted(async () => {
@@ -40,6 +41,7 @@ const fixtures = vi.hoisted(() => ({
   services: [] as Service[],
   jobs: [] as Job[],
   nodes: [] as unknown[],
+  agents: [] as unknown[],
   problemsError: false,
   jobsError: false,
   admin: true,
@@ -96,7 +98,7 @@ vi.mock('@/api/tasks', () => ({
 
 vi.mock('@/api/agents', () => ({
   agentKeys: { list: () => ['agents', 'list'] },
-  listAgents: vi.fn().mockResolvedValue([]),
+  listAgents: vi.fn().mockImplementation(() => Promise.resolve(fixtures.agents)),
 }))
 
 vi.mock('@/api/audit', () => ({
@@ -511,5 +513,35 @@ describe('DashboardPage problems feed', () => {
 
     const section = wrapper.find('[aria-label="Problems"]')
     expect(section.text()).toContain('Nothing needs your attention.')
+  })
+})
+
+describe('DashboardPage inventory strip', () => {
+  beforeEach(() => {
+    fixtures.services = []
+    fixtures.jobs = []
+    fixtures.nodes = [makeNode({ hostname: 'pollux' })]
+    fixtures.agents = []
+    fixtures.problemsError = false
+    fixtures.jobsError = false
+    fixtures.admin = true
+    fixtures.sessionPending = false
+  })
+
+  // A degraded agent is connected but cannot reach Docker, so it is not online: with one degraded
+  // agent the strip must read 0/1, not the all-clear 1/1 the bug report showed.
+  it('counts only online agents as online', async () => {
+    fixtures.agents = [
+      makeAgent({ agentId: 'a1', status: 'online' }),
+      makeAgent({ agentId: 'a2', status: 'degraded' }),
+      makeAgent({ agentId: 'a3', status: 'offline' }),
+    ]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const strip = wrapper.findComponent(InventoryStrip)
+    expect(strip.props('onlineAgents')).toBe(1)
+    expect(strip.props('totalAgents')).toBe(3)
   })
 })

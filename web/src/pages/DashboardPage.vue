@@ -104,7 +104,8 @@ const refreshTargetNodeNames = computed(() => {
 })
 
 const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)
-const onlineAgents = computed(() => agents.value.filter((a) => a.status !== 'offline').length)
+// Only online counts: a degraded agent is connected but cannot reach Docker (ui/dashboard.md).
+const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'online').length)
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
 

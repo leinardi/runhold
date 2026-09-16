@@ -55,8 +55,6 @@ describe('useOfflineAgents', () => {
     }))
     expect(result!.offlineAgents.value).toHaveLength(0)
     expect(result!.degradedAgents.value).toHaveLength(0)
-    expect(result!.unhealthyAgents.value).toHaveLength(0)
-    expect(result!.unhealthyAgentCount.value).toBe(0)
   })
 
   it('filters offline agents correctly', () => {
@@ -82,26 +80,12 @@ describe('useOfflineAgents', () => {
     expect(degradedAgentCount.value).toBe(2)
   })
 
-  it('unhealthyAgents combines offline and degraded (offline first)', () => {
-    const { unhealthyAgents, unhealthyAgentCount } = mountComposable([
-      makeAgent({ status: 'offline', agentId: 'off-1' }),
-      makeAgent({ status: 'degraded', agentId: 'deg-1' }),
-      makeAgent({ status: 'online', agentId: 'ok-1' }),
-    ])
-    expect(unhealthyAgentCount.value).toBe(2)
-    const ids = unhealthyAgents.value.map((a) => a.agentId)
-    expect(ids).toContain('off-1')
-    expect(ids).toContain('deg-1')
-    expect(ids).not.toContain('ok-1')
-  })
-
   it('returns zero counts when all agents are online', () => {
-    const { offlineAgentCount, degradedAgentCount, unhealthyAgentCount } = mountComposable([
+    const { offlineAgentCount, degradedAgentCount } = mountComposable([
       makeAgent({ agentId: 'a1', status: 'online' }),
       makeAgent({ status: 'online', agentId: 'a2' }),
     ])
     expect(offlineAgentCount.value).toBe(0)
     expect(degradedAgentCount.value).toBe(0)
-    expect(unhealthyAgentCount.value).toBe(0)
   })
 })

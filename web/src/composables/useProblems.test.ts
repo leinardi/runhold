@@ -126,8 +126,9 @@ describe('useProblems', () => {
     expect(mockPush).toHaveBeenCalledWith(route)
   })
 
-  // An agent has no page of its own, and the node is where its disabled actions live.
-  it('navigates an offline agent to its node, and to the list when it has none', () => {
+  // An agent has no page of its own, and the node is where its disabled actions live. An agent bound
+  // to no node has no node page either, and Settings > Agents is the only surface listing it.
+  it('navigates an offline agent to its node, and to Settings > Agents when it has none', () => {
     const { problems } = mountProblems([
       problem({ id: 'a1', kind: 'agent_offline', targetType: 'agent', targetId: 'agent-1', nodeId: 'node-9' }),
       problem({ id: 'a2', kind: 'agent_offline', targetType: 'agent', targetId: 'agent-2' }),
@@ -137,7 +138,17 @@ describe('useProblems', () => {
     expect(mockPush).toHaveBeenCalledWith('/nodes/node-9')
 
     problems.value[1].navigate()
-    expect(mockPush).toHaveBeenCalledWith('/nodes')
+    expect(mockPush).toHaveBeenCalledWith('/settings?section=agents')
+  })
+
+  // The cold start from the bug report: Docker never came up, so the agent has no node.
+  it('navigates a nodeless degraded agent to Settings > Agents', () => {
+    const { problems } = mountProblems([
+      problem({ id: 'd1', kind: 'agent_degraded', targetType: 'agent', targetId: 'agent-3' }),
+    ])
+
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/settings?section=agents')
   })
 })
 

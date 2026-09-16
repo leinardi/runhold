@@ -34,8 +34,6 @@ vi.mock('@/composables/useOfflineAgents', () => ({
     offlineAgentCount: { value: mockOfflineAgents.value.length },
     degradedAgents: mockDegradedAgents,
     degradedAgentCount: { value: mockDegradedAgents.value.length },
-    unhealthyAgents: { value: [...mockOfflineAgents.value, ...mockDegradedAgents.value] },
-    unhealthyAgentCount: { value: mockOfflineAgents.value.length + mockDegradedAgents.value.length },
   }),
 }))
 vi.mock('@/composables/useSidebar', () => ({
@@ -104,12 +102,68 @@ describe('AppShell / agent banner', () => {
     expect(banner.find('.agent-banner__faint').attributes('class')).toContain('agent-banner__faint')
   })
 
-  it('does not render a cluster banner for a degraded agent', () => {
-    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea' })]
+  // Shipped in ef69bf41, silently removed in 9b5f0c50 by a test asserting its absence: a degraded
+  // agent is connected but cannot reach Docker, and the shell must say so.
+  it('renders the degraded banner naming the Docker failure', () => {
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', lastSeenAt: '3s' })]
     const wrapper = mountShell()
-    expect(wrapper.find('.agent-banner').exists()).toBe(false)
+    const banner = wrapper.find('.agent-banner')
+    expect(banner.exists()).toBe(true)
+    expect(banner.classes()).toContain('agent-banner--degraded')
+    expect(banner.text()).toContain('rhea')
+    expect(banner.text()).toContain('cannot reach its local Docker daemon')
+    // Still heartbeating, so no "last contact" beside the daemon failure.
+    expect(banner.text()).not.toContain('Last contact')
   })
 
+  it('renders the last error for a single degraded agent', () => {
+    mockDegradedAgents.value = [makeAgent({
+      status: 'degraded',
+      hostname: 'rhea',
+      displayName: 'rhea',
+      lastError: 'docker info: Cannot connect to the Docker daemon',
+    })]
+    const wrapper = mountShell()
+    const lastError = wrapper.find('.agent-banner__last-error')
+    expect(lastError.exists()).toBe(true)
+    expect(lastError.text()).toContain('docker info: Cannot connect to the Docker daemon')
+  })
+
+  it('renders no last-error span when the degraded agent has none', () => {
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', lastError: null })]
+    const wrapper = mountShell()
+    expect(wrapper.find('.agent-banner').exists()).toBe(true)
+    expect(wrapper.find('.agent-banner__last-error').exists()).toBe(false)
+  })
+
+  it('renders a count for several degraded agents', () => {
+    mockDegradedAgents.value = [
+      makeAgent({ status: 'degraded', agentId: 'deg-1', hostname: 'rhea', displayName: 'rhea' }),
+      makeAgent({ status: 'degraded', agentId: 'deg-2', hostname: 'phoebe', displayName: 'phoebe' }),
+    ]
+    const wrapper = mountShell()
+    const banner = wrapper.find('.agent-banner')
+    expect(banner.classes()).toContain('agent-banner--degraded')
+    expect(banner.text()).toContain('2 agents cannot reach their local Docker daemon')
+  })
+
+  it('links a bound agent to its node', () => {
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', nodeId: 'node-7' })]
+    const link = mountShell().get('.agent-banner__link')
+    expect(link.attributes('href')).toBe('/nodes/node-7')
+    expect(link.text()).toContain('View node')
+  })
+
+  // The cold start from the bug report: no node row exists, so /nodes/<agentId> would be a dead link.
+  it('links a nodeless agent to Settings > Agents', () => {
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', nodeId: null })]
+    const link = mountShell().get('.agent-banner__link')
+    expect(link.attributes('href')).toBe('/settings?section=agents')
+    expect(link.text()).toContain('View agent')
+  })
+
+  // The precedence assertion: offline wins over degraded, since an offline agent has no transport at
+  // all and every fact it reported is frozen.
   it('renders the offline banner when degraded and offline agents coexist', () => {
     mockOfflineAgents.value = [makeAgent({ status: 'offline', agentId: 'off-1', hostname: 'helios', displayName: 'helios' })]
     mockDegradedAgents.value = [makeAgent({ status: 'degraded', agentId: 'deg-1', hostname: 'rhea', displayName: 'rhea' })]
