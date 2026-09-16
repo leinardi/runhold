@@ -32,7 +32,8 @@ A single horizontal row (`.inv-strip`) shows four bare numbers for quick orienta
 - **Nodes** — total Swarm/standalone nodes.
 - **Workloads** — total tracked workloads.
 - **Healthy containers** — running count / total count.
-- **Agents online** — online agent count / total node count.
+- **Agents online** — online agent count / total node count. Only `online` counts: a degraded agent is
+  connected but cannot reach its Docker daemon, so one degraded agent out of one reads `0/1`.
 
 Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes,
 Workloads → Workloads, Healthy containers → Containers, and Agents online → Nodes, because agent
@@ -51,6 +52,7 @@ Show rows for actionable problems:
 - Services that rolled back.
 - Containers unhealthy or restarting.
 - Agents offline.
+- Agents whose Docker daemon is unreachable (degraded).
 - Image refresh failures.
 - Registry auth failures.
 - Prune failures.
@@ -67,10 +69,15 @@ page disagreeing with each other about the same host.
 ### Signal availability
 
 Problem rows must be backed by current runtime data; the demo must not invent signals that
-the production API cannot return. As of v0.7 every kind the list names is available:
+the production API cannot return. Every kind the list names is available — twelve problem kinds, the last of them (`agent_degraded`) added after v0.7:
 
 - Replica deficits, active rollback phases, failed tasks, offline agents, registry/image failures,
   and failed or partial prune runs.
+- Degraded agents, as their own kind (`agent_degraded`) rather than a variant of `agent_offline`: the
+  agent is connected but cannot reach its local Docker daemon, and the row's detail carries the daemon
+  error (credentials in a `DOCKER_HOST` URL redacted). Its container rows and disk reading are not
+  reported, for the same reason an offline agent's are not: its collector has stopped, so they are
+  frozen. The row has no `since` — nothing records when the agent became degraded.
 - Unhealthy and restarting containers, from the health verdict and restart counter the agent's
   inventory now reports. Only a container the engine is currently running is read: Docker keeps a
   stopped container's last verdict, and reporting that would raise a danger row from a health check
@@ -98,8 +105,8 @@ The section has a header row — icon + "Problems" label + danger count badge. I
 - A categorical tag pill (e.g., "Swarm service", "Node", "Image refresh").
 - A right chevron (`›`).
 
-Clicking a row navigates directly to the affected workload, container, node, or job. For offline-agent rows, the link targets the affected node
-detail; node-local actions (logs, terminal, prune) remain disabled until the agent heartbeat resumes. See
+Clicking a row navigates directly to the affected workload, container, node, or job. For offline- and degraded-agent rows, the link targets the affected node
+detail, or Settings → Agents when the agent is bound to no node (Docker unreachable since its first start); node-local actions (logs, terminal, prune) remain disabled until the agent reconnects (offline) or reaches its Docker daemon again (degraded). See
 [Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix.
 
 When the Problems section has no rows, the empty-state copy is defined in

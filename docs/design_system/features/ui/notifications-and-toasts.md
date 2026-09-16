@@ -41,7 +41,9 @@ Banners cover cluster-wide or session-wide conditions that affect more than one 
 
 - Lost connection to the controller (see
   [Error, empty, and loading states](error-empty-loading-states.md#connection-lost-controller-unreachable)).
-- Agent offline at the cluster level (one or more agents unreachable).
+- Agent offline or degraded at the cluster level (one or more agents unreachable, or connected but unable to reach
+  their local Docker daemon). Offline takes precedence when both are present; a single-agent degraded banner names the daemon error
+  and carries no last-contact time, and its link goes to Settings → Agents when the agent has no node.
 - Controller upgrade available.
 - Read-only mode (e.g. controller in degraded state).
 - Maintenance window active.
