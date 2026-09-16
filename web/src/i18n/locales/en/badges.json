@@ -1,5 +1,11 @@
 {
   "badges": {
+    "agent": {
+      "online": "Online",
+      "degraded": "Degraded",
+      "offline": "Offline",
+      "unknown": "Unknown"
+    },
     "status": {
       "running": "Running",
       "healthy": "Healthy",

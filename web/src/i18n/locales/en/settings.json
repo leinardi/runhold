@@ -44,6 +44,7 @@
       "desc": "Docker nodes enrolled with this controller and their connection status.",
       "tableHostname": "Hostname",
       "tableStatus": "Status",
+      "tableError": "Last error",
       "tableEnrolled": "Enrolled",
       "tableSeen": "Last seen",
       "empty": "No agents enrolled yet."

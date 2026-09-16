@@ -32,13 +32,21 @@ const toastMocks = await vi.hoisted(async () => {
 })
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
 const mutationMocks = vi.hoisted(() => ({ endTerminalSession: vi.fn(() => Promise.resolve()) }))
+const routerMocks = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return {
+    route: reactive({ query: {} as Record<string, string> }),
+    replace: vi.fn(() => Promise.resolve()),
+  }
+})
 
 // The page imports RouterLink directly, and EmptyState resolves it globally from the router plugin
 // this test does not install, so the shared stub serves both through the mock and the mount stubs.
 vi.mock('vue-router', async () => {
   const { routerLinkStub } = await import('@/test/stubs')
   return {
-    useRouter: () => ({ push: vi.fn() }),
+    useRoute: () => routerMocks.route,
+    useRouter: () => ({ push: vi.fn(), replace: routerMocks.replace }),
     RouterLink: routerLinkStub,
   }
 })
@@ -240,5 +248,58 @@ describe('SettingsPage — terminal sessions', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No terminal sessions are running')
+  })
+})
+
+describe('SettingsPage — section routing', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    routerMocks.route.query = {}
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    routerMocks.route.query = {}
+  })
+
+  function activeNavLabel(wrapper: ReturnType<typeof mountPage>): string {
+    return wrapper.get('.settings-nav .set-item.active').text()
+  }
+
+  // A nodeless agent problem links to ?section=agents: that section is the only place an agent that
+  // never bound to a node, and its last error, can be seen.
+  it('selects the Agents section on mount when ?section=agents', async () => {
+    routerMocks.route.query = { section: 'agents' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(activeNavLabel(wrapper)).toBe('Agents')
+    expect(wrapper.text()).toContain('No agents enrolled yet.')
+  })
+
+  it('falls back to Appearance for a missing or unknown section', async () => {
+    routerMocks.route.query = { section: 'nope' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(activeNavLabel(wrapper)).toBe('Appearance')
+  })
+
+  it('writes the chosen section into the query on nav click', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const agents = wrapper.findAll('.settings-nav .set-item').find((btn) => btn.text() === 'Agents')
+    await agents!.trigger('click')
+
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: { section: 'agents' } })
+    expect(activeNavLabel(wrapper)).toBe('Agents')
   })
 })

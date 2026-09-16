@@ -18,7 +18,8 @@
   -->
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Shield,
@@ -72,7 +73,30 @@ const SECTIONS: { id: Section; icon: typeof Shield }[] = [
   { id: 'appearance', icon: Palette },
 ]
 
+const route = useRoute()
+const router = useRouter()
+
 const activeSection = ref<Section>('appearance')
+
+function sectionFromQuery(value: unknown): Section {
+  return SECTIONS.find((s) => s.id === value)?.id ?? 'appearance'
+}
+
+// ?section= makes a section linkable: an agent problem with no node to point at lands on Agents,
+// the only surface listing enrolled-but-unbound agents and their last error. Watched rather than read
+// once so a link followed while Settings is already open still switches section.
+watch(
+  () => route.query.section,
+  (section) => {
+    activeSection.value = sectionFromQuery(section)
+  },
+  { immediate: true },
+)
+
+function selectSection(section: Section) {
+  activeSection.value = section
+  void router.replace({ query: { ...route.query, section } })
+}
 
 const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSection.value))
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -132,7 +156,7 @@ function toggleReducedMotion() {
           class="set-item"
           :class="{ active: activeSection === s.id }"
           :aria-current="activeSection === s.id ? 'true' : undefined"
-          @click="activeSection = s.id"
+          @click="selectSection(s.id)"
         >
           <component
             :is="s.icon"

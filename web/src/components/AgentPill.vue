@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 type AgentStatus = 'online' | 'degraded' | 'offline' | 'unknown'
 
@@ -26,9 +27,20 @@ const props = defineProps<{
   status: AgentStatus
 }>()
 
-const label = computed(() => {
-  return props.status.charAt(0).toUpperCase() + props.status.slice(1)
-})
+const { t } = useI18n()
+
+// Each key is written out rather than built from the status, so the linter can check it and a
+// translator can find it; the switch is exhaustive, so a new status fails typecheck here.
+function statusLabel(status: AgentStatus): string {
+  switch (status) {
+    case 'online': return t('badges.agent.online')
+    case 'degraded': return t('badges.agent.degraded')
+    case 'offline': return t('badges.agent.offline')
+    case 'unknown': return t('badges.agent.unknown')
+  }
+}
+
+const label = computed(() => statusLabel(props.status))
 </script>
 
 <template>

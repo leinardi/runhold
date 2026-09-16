@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { Radio } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import AgentPill from '@/components/AgentPill.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type { Agent } from '@/api/agents'
 
@@ -46,6 +47,7 @@ const { t } = useI18n()
           <tr>
             <th>{{ t('settings.agents.tableHostname') }}</th>
             <th>{{ t('settings.agents.tableStatus') }}</th>
+            <th>{{ t('settings.agents.tableError') }}</th>
             <th>{{ t('settings.agents.tableEnrolled') }}</th>
             <th>{{ t('settings.agents.tableSeen') }}</th>
           </tr>
@@ -57,8 +59,14 @@ const { t } = useI18n()
           >
             <td>{{ agent.hostname }}</td>
             <td>
-              <span :class="['status-dot', agent.status]" />
-              {{ agent.status }}
+              <AgentPill :status="agent.status" />
+            </td>
+            <td
+              class="last-error"
+              :class="{ faint: !agent.lastError }"
+              :title="agent.lastError ?? undefined"
+            >
+              <span class="last-error__text">{{ agent.lastError ?? '—' }}</span>
             </td>
             <td class="faint">
               {{ new Date(agent.enrolledAt).toLocaleDateString() }}
@@ -89,21 +97,18 @@ const { t } = useI18n()
   color: var(--fg-faint);
 }
 
-.status-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--fg-faint);
-  margin-right: var(--space-1-5);
-  vertical-align: middle;
+.last-error {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
 }
 
-.status-dot.online {
-  background: var(--success);
-}
-
-.status-dot.offline {
-  background: var(--danger);
+/* Ellipsised on an inner block: max-width on a table cell is not honoured in an auto-layout table,
+   so a long Docker error would widen the column instead of truncating. */
+.last-error__text {
+  display: block;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
