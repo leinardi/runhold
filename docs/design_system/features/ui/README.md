@@ -8,8 +8,9 @@ When they disagree, reconcile the mismatch before implementation rather than let
 
 **Visual foundations:** [`docs/design_system/`](../../design_system/README.md) — tokens, component contracts, brand assets, preview cards.
 
-**Visual drift rule:** any change to design tokens, component contracts, preview cards, UI-kit screens, or screenshot-affecting copy must regenerate
-the committed screenshots with `make docs-screenshots`.
+**Screenshots:** the committed screenshots under `docs/design_system/screenshots/` are not kept in
+sync with every change to tokens, component contracts, preview cards, UI-kit screens or copy before
+the first public release. Regenerate them with `make docs-screenshots` only when explicitly asked.
 
 **Scope:** `ui/` documents **surfaces, navigation, and actions** — what the user sees and can do. Each `ui/<entity>.md` page ends with a "Data fields"
 reference that points to the corresponding `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers live

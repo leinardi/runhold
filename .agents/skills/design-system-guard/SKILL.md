@@ -60,9 +60,9 @@ When `docs/features/ui/` and `ui_kits/console/` disagree:
 3. Update the stale source first.
 4. Only then implement.
 
-If you updated a design-system source (`colors_and_type.css`, `tokens.md`,
-`components/*.md`, `preview/`, `ui_kits/`, or screenshot-affecting copy), regenerate
-committed screenshots: `make docs-screenshots`.
+Do **not** regenerate committed screenshots (`make docs-screenshots`) after updating a
+design-system source unless the user explicitly asks. Pre-release, screenshots are allowed to lag
+behind their sources; they will be refreshed deliberately before the first public release.
 
 ---
 
