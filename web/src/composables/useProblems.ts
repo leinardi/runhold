@@ -21,7 +21,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
-import { CircleX, HardDrive, ImageOff, RefreshCw, ShieldAlert, Trash2, Undo2, WifiOff } from '@lucide/vue'
+import { CircleX, HardDrive, ImageOff, PlugZap, RefreshCw, ShieldAlert, Trash2, Undo2, WifiOff } from '@lucide/vue'
 import type { Component } from 'vue'
 import { listProblems, problemKeys } from '@/api/problems'
 import type { Problem, ProblemKind } from '@/api/problems'
@@ -48,6 +48,8 @@ const KIND_ICONS: Record<ProblemKind, Component> = {
   container_unhealthy: ShieldAlert,
   container_restarting: RefreshCw,
   agent_offline: WifiOff,
+  // The session is up, so not WifiOff: what is unreachable is the Docker daemon behind the agent.
+  agent_degraded: PlugZap,
   image_refresh_failed: ImageOff,
   registry_auth_failed: ImageOff,
   registry_check_failed: ImageOff,
@@ -70,6 +72,7 @@ function kindLabel(kind: ProblemKind, t: Translate): string {
     case 'container_unhealthy': return t('dashboard.page.problemKind.containerUnhealthy')
     case 'container_restarting': return t('dashboard.page.problemKind.containerRestarting')
     case 'agent_offline': return t('dashboard.page.problemKind.agentOffline')
+    case 'agent_degraded': return t('dashboard.page.problemKind.agentDegraded')
     case 'image_refresh_failed': return t('dashboard.page.problemKind.imageRefreshFailed')
     case 'registry_auth_failed': return t('dashboard.page.problemKind.registryAuthFailed')
     case 'registry_check_failed': return t('dashboard.page.problemKind.registryCheckFailed')

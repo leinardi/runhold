@@ -1131,6 +1131,12 @@ components:
             than re-rendering the whole feed.
         kind:
           type: string
+          description: >-
+            What is wrong. `agent_offline` means the agent has no session with the controller;
+            `agent_degraded` means the session is up but the agent cannot reach its local Docker
+            daemon. They are separate kinds so that a client diffing two polls on `id` sees an
+            agent moving between the two states as one row replaced by another, never as the same
+            row whose detail silently changed.
           enum:
             - replica_deficit
             - task_failed
@@ -1138,6 +1144,7 @@ components:
             - container_unhealthy
             - container_restarting
             - agent_offline
+            - agent_degraded
             - image_refresh_failed
             - registry_auth_failed
             - registry_check_failed

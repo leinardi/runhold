@@ -60,10 +60,11 @@ const KIND_RANK: Record<ProblemKind, number> = {
   container_restarting: 4,
   node_disk_pressure: 5,
   agent_offline: 6,
-  image_refresh_failed: 7,
-  registry_auth_failed: 8,
-  registry_check_failed: 9,
-  prune_failed: 10,
+  agent_degraded: 7,
+  image_refresh_failed: 8,
+  registry_auth_failed: 9,
+  registry_check_failed: 10,
+  prune_failed: 11,
 }
 
 function problemId(kind: ProblemKind, targetType: Problem['targetType'], targetId: string): string {

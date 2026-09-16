@@ -22,6 +22,9 @@ import { runJob } from './mutations'
 
 describe('runJob', () => {
   beforeEach(() => {
+    // Node 26 ships an experimental global localStorage that is undefined without
+    // --localstorage-file and shadows jsdom's, so apiFetch's token lookup would throw.
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ runId: 'run-1', status: 'running' }),

@@ -16,6 +16,7 @@
         "containerUnhealthy": "Container unhealthy",
         "containerRestarting": "Container restarting",
         "agentOffline": "Agent offline",
+        "agentDegraded": "Docker unreachable",
         "imageRefreshFailed": "Image refresh",
         "registryAuthFailed": "Registry auth",
         "registryCheckFailed": "Registry check",

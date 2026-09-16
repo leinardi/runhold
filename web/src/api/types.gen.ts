@@ -3563,8 +3563,11 @@ export interface components {
         Problem: {
             /** @description Stable for as long as this is the same problem, so a client can diff two polls rather than re-rendering the whole feed. */
             id: string;
-            /** @enum {string} */
-            kind: "replica_deficit" | "task_failed" | "rollback_active" | "container_unhealthy" | "container_restarting" | "agent_offline" | "image_refresh_failed" | "registry_auth_failed" | "registry_check_failed" | "prune_failed" | "node_disk_pressure";
+            /**
+             * @description What is wrong. `agent_offline` means the agent has no session with the controller; `agent_degraded` means the session is up but the agent cannot reach its local Docker daemon. They are separate kinds so that a client diffing two polls on `id` sees an agent moving between the two states as one row replaced by another, never as the same row whose detail silently changed.
+             * @enum {string}
+             */
+            kind: "replica_deficit" | "task_failed" | "rollback_active" | "container_unhealthy" | "container_restarting" | "agent_offline" | "agent_degraded" | "image_refresh_failed" | "registry_auth_failed" | "registry_check_failed" | "prune_failed" | "node_disk_pressure";
             /** @enum {string} */
             severity: "danger" | "warn";
             /** @description The object's name — service, container, node, image reference or job. */
