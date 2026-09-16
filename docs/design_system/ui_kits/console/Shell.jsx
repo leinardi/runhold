@@ -37,7 +37,73 @@ const NAV = [
 /* Which top-level nav item a detail view belongs to. */
 const VIEW_PARENT = { workload: "workloads", node: "nodes", container: "containers" };
 
-function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
+/* Shared dismiss behaviour for the dropdowns below: outside click, Escape and
+   resize all close. */
+function usePopoverDismiss(open, close, refs) {
+  React.useEffect(() => {
+    if (!open) return;
+    const inside = (t) => refs.some((r) => r.current && r.current.contains(t));
+    const onDoc = (e) => {
+      if (!inside(e.target)) close();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, close, refs]);
+}
+
+/* ═══ DEBUG ONLY — NOT PART OF THE PRODUCT ════════════════════════════════
+   Sidebar demo-state switch: it fakes controller connectivity so this UI kit
+   can be driven without a controller behind it (it keeps the connection-loss
+   simulation that used to live on the health pill's click, now that the pill
+   opens the real diagnostics menu). Do NOT ship this in production — no
+   operator-facing control may fake connectivity.
+   ════════════════════════════════════════════════════════════════════════ */
+function DemoStatePanel({ connLost, onToggleConn }) {
+  const [open, setOpen] = React.useState(false);
+  const btnRef = React.useRef(null);
+  const popRef = React.useRef(null);
+  const close = React.useCallback(() => setOpen(false), []);
+  usePopoverDismiss(open, close, React.useMemo(() => [btnRef, popRef], []));
+  const pick = (lost) => {
+    if (lost !== connLost) onToggleConn();
+    setOpen(false);
+  };
+  return (
+      <div className="demo-wrap">
+        <button ref={btnRef} className={"demo-btn" + (open ? " open" : "")} onClick={() => setOpen((o) => !o)}
+                aria-haspopup="menu" aria-expanded={open} title="Demo state — UI-kit only">
+          <Icon name="flask-conical" size={16} />
+          <span className="lbl">Demo state</span>
+          <span className={"demo-dot" + (connLost ? " bad" : "")} />
+        </button>
+        {open && (
+            <div ref={popRef} className="demo-menu" role="menu" aria-label="Demo state">
+              <div className="demo-hd">Controller connectivity</div>
+              <button role="menuitemradio" aria-checked={!connLost} className={"demo-item" + (!connLost ? " on" : "")} onClick={() => pick(false)}>
+                <span className="demo-dot" />Connected
+                <span className="demo-check">{!connLost && <Icon name="check" size={15} />}</span>
+              </button>
+              <button role="menuitemradio" aria-checked={connLost} className={"demo-item" + (connLost ? " on" : "")} onClick={() => pick(true)}>
+                <span className="demo-dot bad" />Controller unreachable
+                <span className="demo-check">{connLost && <Icon name="check" size={15} />}</span>
+              </button>
+              <div className="demo-foot">Simulates the offline path (banner, cached data, disabled mutations). Kit-only control.</div>
+            </div>
+        )}
+      </div>
+  );
+}
+
+function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onToggleConn }) {
   const parent = VIEW_PARENT[view] || view;
   return (
       <nav className={"sidebar" + (navOpen ? " open" : "")} role="navigation" aria-label="Main">
@@ -74,6 +140,8 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
         </ul>
 
         <div className="spacer" />
+        {/* DEBUG ONLY — kit scaffolding; see the banner comment above DemoStatePanel. */}
+        <DemoStatePanel connLost={connLost} onToggleConn={onToggleConn} />
         <div className="side-hint">
           Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate
         </div>
@@ -88,6 +156,47 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
    Dark) over the same state owned by the full selector in Settings → Appearance. */
 const THEME_META = { system: ["monitor", "System"], light: ["sun", "Light"], dark: ["moon", "Dark"] };
 
+/* Diagnostics dropdown on the health pill — read-only detail behind the
+   one-word connectivity summary: controller readiness, event-stream state,
+   how stale the cached data is, agent roll-up, last scan. No actions: it
+   explains the pill, it never changes state. */
+function HealthMenu({ connLost, freshness, agentSummary }) {
+  const sections = [
+    {
+      title: "Controller readiness", rows: [
+        ["Database", connLost ? "unreachable" : "answering · 0.8 ms"],
+        ["Version", "v0.7.0-demo"],
+        ["Uptime", "6h"],
+        ["Audit sinks", "1 delivering"]
+      ]
+    },
+    {
+      title: "Event stream", rows: [
+        ["State", connLost ? "reconnecting" : "connected"],
+        ["Last heartbeat", connLost ? "38s ago" : "just now"]
+      ]
+    },
+    { title: "Cached data", note: "Updated " + freshness },
+    { title: "Agents", note: agentSummary },
+    { title: "Last scan", note: "partial · 12m ago" }
+  ];
+  return (
+      <div className="hm-menu" role="dialog" aria-label="Controller diagnostics">
+        {sections.map((s, i) => (
+            <div className="hm-sec" key={s.title}>
+              {i > 0 && <div className="hm-sep" role="separator" />}
+              <div className="hm-hd">{s.title}</div>
+              {s.rows
+                  ? s.rows.map(([k, v]) => (
+                      <div className="hm-row" key={k}><span className="hm-k">{k}</span><span className="hm-v">{v}</span></div>
+                  ))
+                  : <div className="hm-note">{s.note}</div>}
+            </div>
+        ))}
+      </div>
+  );
+}
+
 function Topbar({
                   connLost,
                   agentOffline,
@@ -100,8 +209,14 @@ function Topbar({
                   showRefresh,
                   refreshing,
                   freshness,
+                  agentSummary,
                   onRefreshData
                 }) {
+  const [healthOpen, setHealthOpen] = React.useState(false);
+  const healthBtnRef = React.useRef(null);
+  const healthPopRef = React.useRef(null);
+  const closeHealth = React.useCallback(() => setHealthOpen(false), []);
+  usePopoverDismiss(healthOpen, closeHealth, React.useMemo(() => [healthBtnRef, healthPopRef], []));
   const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
   return (
       <header className="topbar" role="banner">
@@ -113,15 +228,26 @@ function Topbar({
         {/* Health indicator = controller connectivity only (navigation.md § Top Bar).
           Agent-offline is a cluster-wide condition owned by the banner below, so
           it is NOT restated here (review 1.2). Single-cluster v0.x. */}
-        <button
-            className={"health" + (connLost ? " bad" : "")}
-            onClick={onToggleConn}
-            title="Controller connectivity (click to simulate connection loss)"
-            aria-label={connLost ? "Controller unreachable" : "Controller connected"}
-        >
-          <span className="dot" />
-          {connLost ? "Controller unreachable" : "Connected"}
-        </button>
+        <div className="health-wrap">
+          <button
+              ref={healthBtnRef}
+              className={"health" + (connLost ? " bad" : "")}
+              onClick={() => setHealthOpen((o) => !o)}
+              aria-haspopup="dialog"
+              aria-expanded={healthOpen}
+              title="Controller connectivity — click for diagnostics"
+              aria-label={connLost ? "Controller unreachable" : "Controller connected"}
+          >
+            <span className="dot" />
+            {connLost ? "Controller unreachable" : "Connected"}
+            <Icon name="chevron-down" size={13} className="faint" />
+          </button>
+          {healthOpen && (
+              <div ref={healthPopRef}>
+                <HealthMenu connLost={connLost} freshness={freshness} agentSummary={agentSummary} />
+              </div>
+          )}
+        </div>
 
         <div className="spacer" style={{ flex: 1 }} />
 

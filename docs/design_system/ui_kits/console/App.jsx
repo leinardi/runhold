@@ -618,6 +618,14 @@ function App() {
 
   const agentOffline = !!offlineNode;
 
+  // Agent roll-up for the health-pill diagnostics dropdown. Counted from enrolled agents, not
+  // nodes: an agent bound to no node still counts.
+  const agentSummary = (() => {
+    const a = DL.agents;
+    const by = (s) => a.filter((x) => x.status === s).length;
+    return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + a.length;
+  })();
+
   // Compact freshness label for the topbar refresh control.
   const freshness = (() => {
     const s = Math.max(0, Math.round((clock - lastRefresh) / 1000));
@@ -635,12 +643,13 @@ function App() {
       <div className={"app" + (navOpen ? " nav-open" : "")}>
         <a href="#dl-main" className="skip-link">Skip to content</a>
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
-        <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)} />
+        <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)}
+                 connLost={connLost} onToggleConn={() => setConnLost((v) => !v)} />
         <div className="main">
           <Topbar connLost={connLost} agentOffline={agentOffline} theme={theme} onCycleTheme={cycleTheme}
                   onToggleConn={() => setConnLost((v) => !v)} onOpenPalette={() => setPaletteOpen(true)} onNav={nav}
                   onOpenNav={() => setNavOpen(true)}
-                  showRefresh={showRefresh} refreshing={refreshing} freshness={freshness} onRefreshData={refreshData} />
+                  showRefresh={showRefresh} refreshing={refreshing} freshness={freshness} agentSummary={agentSummary} onRefreshData={refreshData} />
 
           {/* Connection-lost banner (assertive) — cached data stays; mutations disabled. */}
           {connLost && (

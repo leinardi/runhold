@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"e1ae3ddc9925","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"9400ccca0993","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"dfe312aa8999","ui_kits/console/NodeDetail.jsx":"ce2139f0c6b3","ui_kits/console/Overlays.jsx":"d2d0479090fc","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"25bfe1bb0ecb","ui_kits/console/Settings.jsx":"507a67f1daa3","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"99bb8310adb2","ui_kits/console/Workloads.jsx":"cb9e7465d21a","ui_kits/console/common.jsx":"dc342a33606b","ui_kits/console/data.js":"c8402cb2090f","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"4c0171a6497b","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"a1507b36925c","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"dfe312aa8999","ui_kits/console/NodeDetail.jsx":"ce2139f0c6b3","ui_kits/console/Overlays.jsx":"4494b9e024f5","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"b58b700f59f2","ui_kits/console/Settings.jsx":"12bec73768c4","ui_kits/console/Shell.jsx":"00c422bd867f","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"cc07d489f506","ui_kits/console/Workloads.jsx":"69d5df431120","ui_kits/console/common.jsx":"1ea74c59c477","ui_kits/console/data.js":"23244a41c0fc","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -2048,6 +2048,25 @@
 // ui_kits/console/App.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* App — orchestrates views, navigation, confirmations, drawer & toasts.
    Nav taxonomy + chord shortcuts are canonical (navigation.md / keyboard-shortcuts.md). */
       const {
@@ -2062,6 +2081,8 @@
         const [reducedMotion, setReducedMotion] = useState(false);
         const [density, setDensity] = useState("comfortable");
         const [view, setView] = useState("dashboard");
+        // Which Settings section a navigation lands on; a plain nav to Settings opens Appearance.
+        const [settingsSection, setSettingsSection] = useState("appearance");
         const [selectedId, setSelectedId] = useState(null);
         const [selectedNodeId, setSelectedNodeId] = useState(null);
         const [selectedContainerId, setSelectedContainerId] = useState(null);
@@ -2207,8 +2228,9 @@
             });
           }, 900);
         }, [connLost, refreshing, pushToast]);
-        const nav = useCallback(v => {
+        const nav = useCallback((v, section) => {
           setView(v);
+          if (v === "settings") setSettingsSection(section || "appearance");
           setSelectedId(null);
           setSelectedNodeId(null);
           setSelectedContainerId(null);
@@ -2837,6 +2859,13 @@
         });
         const agentOffline = !!offlineNode;
 
+        // Agent roll-up for the health-pill diagnostics dropdown.
+        const agentSummary = (() => {
+          const n = DL.nodes;
+          const by = s => n.filter(x => x.agent === s).length;
+          return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + n.length;
+        })();
+
         // Compact freshness label for the topbar refresh control.
         const freshness = (() => {
           const s = Math.max(0, Math.round((clock - lastRefresh) / 1000));
@@ -2862,7 +2891,9 @@
           onNav: nav,
           problemCount: problemCount,
           navOpen: navOpen,
-          onClose: () => setNavOpen(false)
+          onClose: () => setNavOpen(false),
+          connLost: connLost,
+          onToggleConn: () => setConnLost(v => !v)
         }), /*#__PURE__*/React.createElement("div", {
           className: "main"
         }, /*#__PURE__*/React.createElement(Topbar, {
@@ -2877,6 +2908,7 @@
           showRefresh: showRefresh,
           refreshing: refreshing,
           freshness: freshness,
+          agentSummary: agentSummary,
           onRefreshData: refreshData
         }), connLost && /*#__PURE__*/React.createElement("div", {
           className: "conn-lost",
@@ -3019,6 +3051,8 @@
           onOpenNode: openNode,
           onOpenContainer: openContainer
         }), view === "settings" && /*#__PURE__*/React.createElement(Settings, {
+          key: settingsSection,
+          initialSection: settingsSection,
           theme: theme,
           onTheme: setTheme,
           reducedMotion: reducedMotion,
@@ -3706,6 +3740,25 @@
 // ui_kits/console/Dashboard.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Dashboard — exception-first (dashboard.md). Answers "what needs my attention?"
    A small inventory strip for orientation; everything else serves exceptions:
    Problems (clickable rows) → Available maintenance → Recent activity. */
@@ -3779,26 +3832,28 @@
       }
 
       /* Inventory tiles double as entry points: each one navigates to the list view
-   that owns that resource. Agents have no page of their own — agent state is a
-   column on Nodes — so that tile lands on Nodes too. */
+   that owns that resource. Agents have no page of their own; Settings > Agents is
+   the one list with a row for every enrolled agent — including one that never
+   bound to a node, which Nodes cannot show — so that tile lands there. */
       function InventoryStrip({
                                 data,
                                 onNav
                               }) {
         const running = data.containers.filter(c => c.state === "running").length;
         const total = data.containers.length;
-        const onlineAgents = data.nodes.filter(n => n.agent !== "offline").length;
+        // Only online counts: a degraded agent is connected but cannot reach Docker.
+        const onlineAgents = data.nodes.filter(n => n.agent === "online").length;
         const items = [["Nodes", data.nodes.length, "server", "nodes", "View all nodes"], ["Workloads", data.workloads.length, "boxes", "workloads", "View all workloads"],
           // Exception-first: surface healthy/total, not a bare running count (review 2.4).
-          ["Containers", running + " / " + total, "container", "containers", "View all containers"], ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "nodes", "View agent status on Nodes"]];
+          ["Containers", running + " / " + total, "container", "containers", "View all containers"], ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "settings", "View all agents", "agents"]];
         return /*#__PURE__*/React.createElement("div", {
           className: "inv-strip",
           "aria-label": "Inventory"
-        }, items.map(([k, v, ic, dest, hint]) => /*#__PURE__*/React.createElement("button", {
+        }, items.map(([k, v, ic, dest, hint, section]) => /*#__PURE__*/React.createElement("button", {
           type: "button",
           className: "inv-item",
           key: k,
-          onClick: () => onNav(dest),
+          onClick: () => onNav(dest, section),
           "aria-label": k + ": " + v + " · " + hint,
           title: hint
         }, /*#__PURE__*/React.createElement("span", {
@@ -7322,6 +7377,25 @@
 // ui_kits/console/Overlays.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Overlays: confirmation modal, logs/terminal drawer, toasts */
       const {
         useState: _useStateOv,
@@ -7859,7 +7933,7 @@
         const replicas = service.replicas[1];
         const [shell, setShell] = _useStateOv(data.shells && data.shells[0] || "/bin/sh");
         const [task, setTask] = _useStateOv(service.id + ".1");
-        const [killed, setKilled] = _useStateOv(false);
+        const [ended, setEnded] = _useStateOv(false);
         const taskOpts = Array.from({
           length: replicas
         }, (_, i) => service.id + "." + (i + 1));
@@ -7910,11 +7984,11 @@
             alignItems: "center",
             gap: "var(--space-1-5)"
           },
-          title: "Start, attach, and close are written to the Activity audit log"
+          title: "Start, attach, detach and end are written to the Activity audit log"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "circle-dot",
           size: 13
-        }), "session recorded to the audit log"), !killed ? /*#__PURE__*/React.createElement("span", {
+        }), "session recorded to the audit log"), !ended ? /*#__PURE__*/React.createElement("span", {
           className: "live"
         }, /*#__PURE__*/React.createElement("span", {
           className: "led"
@@ -7924,13 +7998,13 @@
             color: "var(--warn-fg)"
           }
         }, "session closed"), /*#__PURE__*/React.createElement("button", {
-          className: "btn danger sm kill",
-          onClick: () => setKilled(true),
-          disabled: killed
+          className: "btn danger sm end-session",
+          onClick: () => setEnded(true),
+          disabled: ended
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "square",
           size: 13
-        }), "Kill session")), killed ? /*#__PURE__*/React.createElement("div", {
+        }), "End session")), ended ? /*#__PURE__*/React.createElement("div", {
           className: "term",
           style: {
             display: "flex",
@@ -7951,12 +8025,12 @@
           className: "et"
         }, "Session closed"), /*#__PURE__*/React.createElement("div", {
           className: "em"
-        }, "The PTY was terminated and recorded in the audit log (start, attach, close). Reopen the terminal to start a new session."), /*#__PURE__*/React.createElement("button", {
+        }, "Runhold stopped managing this session and asked the node agent to detach; start, attach, detach and end are in the audit log. A shell exits on end-of-input, but a program still running in the foreground may keep running \u2014 Docker does not terminate an exec on detach. Reopen the terminal to start a new session."), /*#__PURE__*/React.createElement("button", {
           className: "btn secondary sm",
           style: {
             marginTop: "var(--space-1)"
           },
-          onClick: () => setKilled(false)
+          onClick: () => setEnded(false)
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "terminal-square",
           size: 14
@@ -9350,6 +9424,25 @@
 // ui_kits/console/Resources.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Resources — non-primary Docker objects (resources.md): networks, volumes,
    configs, secrets, images. Observation and actions stay together. Removal of
    networks/volumes/configs/secrets routes through the dangerous-action
@@ -9386,20 +9479,35 @@
         icon: "layers"
       }];
 
+      /* Three states, not two. `safe` and `in-use` are decided answers; `unknown` means the consumer
+   inventory needed to decide was stale, incomplete, or from an offline or degraded agent. It must
+   never be rendered as either of the other two — showing it as "safe" is precisely the falsely-safe
+   answer the consumer model exists to prevent. Pass `state` as "safe" | "in-use" | "unknown". */
       function SafeCell({
-                          ok
+                          state
                         }) {
-        return ok ? /*#__PURE__*/React.createElement("span", {
-          className: "safe yes"
+        if (state === "safe") {
+          return /*#__PURE__*/React.createElement("span", {
+            className: "safe yes"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "check",
+            size: 13
+          }), "Safe to remove");
+        }
+        if (state === "in-use") {
+          return /*#__PURE__*/React.createElement("span", {
+            className: "safe no"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "lock",
+            size: 13
+          }), "In use");
+        }
+        return /*#__PURE__*/React.createElement("span", {
+          className: "safe unknown"
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "check",
+          name: "circle-help",
           size: 13
-        }), "Safe to remove") : /*#__PURE__*/React.createElement("span", {
-          className: "safe no"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "lock",
-          size: 13
-        }), "In use");
+        }), "Unknown");
       }
 
       function Bool({
@@ -9418,8 +9526,14 @@
                             removable,
                             onRemove,
                             onOpen,
-                            label
+                            label,
+                            safety
                           }) {
+        /* A blocked Remove has to say WHICH refusal it is. "In use" is a decided answer;
+     "unknown" means the evidence never arrived, and telling an operator a resource
+     is in use when Runhold does not know is the falsely-confident answer the
+     consumer model exists to prevent. */
+        const blockedReason = safety === "unknown" ? "Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked" : "In use — removal blocked";
         return /*#__PURE__*/React.createElement("div", {
           className: "qa",
           role: "toolbar",
@@ -9453,7 +9567,7 @@
           icon: "trash-2",
           iconSize: 15,
           ariaLabel: "Remove",
-          reason: "In use \u2014 removal blocked"
+          reason: blockedReason
         }));
       }
 
@@ -9568,7 +9682,7 @@
             [im.ref]: "running"
           }));
           setTimeout(() => {
-            const failed = im.update === "registry-auth";
+            const failed = !!im.failureClass;
             setRechecked(s => ({
               ...s,
               [im.ref]: failed ? {
@@ -9619,7 +9733,7 @@
         const ql = q.trim().toLowerCase();
         const nameOf = x => x.name || x.ref || "";
         const isRemovable = (t, x) => t === "volumes" ? x.reclaim && !x.protected : t === "images" ? false : !!x.removable;
-        const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)) && (!failedOnly || t !== "images" || x.update === "registry-auth"));
+        const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)) && (!failedOnly || t !== "images" || !!x.failureClass));
 
         // Re-check results are merged before filter + sort so “Last checked” sorts on
         // what the row actually shows.
@@ -9630,7 +9744,7 @@
         const rows = sortRows(filterRows(tab, source), sort);
         const isEmpty = rows.length === 0;
         const supportsSafe = tab !== "images";
-        const failedCount = r.images.filter(im => im.update === "registry-auth").length;
+        const failedCount = r.images.filter(im => !!im.failureClass).length;
         const changeTab = id => {
           setTab(id);
           setSafeOnly(false);
@@ -9751,14 +9865,17 @@
         })), /*#__PURE__*/React.createElement("td", {
           "data-label": "Used by",
           className: "num"
-        }, n.usedBy), /*#__PURE__*/React.createElement("td", {
+        }, n.usedBy == null ? /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "?") : n.usedBy), /*#__PURE__*/React.createElement("td", {
           "data-label": "Safe to remove?"
         }, /*#__PURE__*/React.createElement(SafeCell, {
-          ok: n.removable
+          state: n.safety
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
           label: n.name,
+          safety: n.safety,
           removable: n.removable,
           onOpen: open("network", n),
           onRemove: () => onPreflight({
@@ -9828,6 +9945,7 @@
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
           label: v.name,
+          safety: v.safety,
           removable: v.reclaim && !v.protected,
           onOpen: open("volume", v),
           onRemove: () => onPreflight({
@@ -9873,11 +9991,12 @@
         }, "\u2014")), /*#__PURE__*/React.createElement("td", {
           "data-label": "Safe to remove?"
         }, /*#__PURE__*/React.createElement(SafeCell, {
-          ok: c.removable
+          state: c.safety
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
           label: c.name,
+          safety: c.safety,
           removable: c.removable,
           onOpen: open("config", c),
           onRemove: () => onPreflight({
@@ -9918,18 +10037,21 @@
         }, s.created), /*#__PURE__*/React.createElement("td", {
           "data-label": "Used by services",
           className: "num"
-        }, s.usedBy), /*#__PURE__*/React.createElement("td", {
+        }, s.usedBy == null ? /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "?") : s.usedBy), /*#__PURE__*/React.createElement("td", {
           "data-label": "Labels"
         }, /*#__PURE__*/React.createElement("span", {
           className: "subtle"
         }, "\u2014")), /*#__PURE__*/React.createElement("td", {
           "data-label": "Safe to remove?"
         }, /*#__PURE__*/React.createElement(SafeCell, {
-          ok: s.removable
+          state: s.safety
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
           label: s.name,
+          safety: s.safety,
           removable: s.removable,
           onOpen: open("secret", s),
           onRemove: () => onPreflight({
@@ -9953,24 +10075,24 @@
           k: "registry",
           sort: sort,
           onSort: onSort
-        }), /*#__PURE__*/React.createElement("th", null, "Update"), /*#__PURE__*/React.createElement(SortTh, {
-          label: "Last checked",
-          k: "checkedAgo",
-          sort: sort,
-          onSort: onSort
-        }), /*#__PURE__*/React.createElement("th", null, "Running digest"), /*#__PURE__*/React.createElement("th", null, "Remote digest"), /*#__PURE__*/React.createElement("th", null, "Policy"), /*#__PURE__*/React.createElement(SortTh, {
-          label: "Used by",
-          k: "usedBy",
-          num: true,
-          sort: sort,
-          onSort: onSort
-        }), /*#__PURE__*/React.createElement(SortTh, {
+        }), /*#__PURE__*/React.createElement("th", null, "Update state"), /*#__PURE__*/React.createElement("th", null, "Release"), /*#__PURE__*/React.createElement(SortTh, {
           label: "Size",
           k: "size",
           num: true,
           sort: sort,
           onSort: onSort
-        }), /*#__PURE__*/React.createElement("th", null, "Platform"), /*#__PURE__*/React.createElement("th", {
+        }), /*#__PURE__*/React.createElement("th", null, "Failure"), /*#__PURE__*/React.createElement("th", null, "Policy source"), /*#__PURE__*/React.createElement("th", null, "Running digest"), /*#__PURE__*/React.createElement("th", null, "Remote digest"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Last checked",
+          k: "checkedAgo",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", {
           className: "col-actions",
           style: {
             width: 132
@@ -9983,18 +10105,45 @@
           style: {
             fontSize: "var(--text-sm)"
           }
-        }, im.ref), /*#__PURE__*/React.createElement("td", {
+        }, im.ref, im.platform && /*#__PURE__*/React.createElement("span", {
+          className: "im-plat mono"
+        }, im.platform)), /*#__PURE__*/React.createElement("td", {
           "data-label": "Registry",
           className: "subtle mono",
           style: {
             fontSize: "var(--text-caption)"
           }
         }, im.registry || "—"), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Update"
+          "data-label": "Update state"
         }, /*#__PURE__*/React.createElement(UpdateBadge, {
           update: im.update,
           from: im.from,
           to: im.to
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Release"
+        }, /*#__PURE__*/React.createElement(ReleasePill, {
+          release: im.release
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Size",
+          className: "num"
+        }, im.size), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Failure"
+        }, im.failureClass ? /*#__PURE__*/React.createElement("span", {
+          className: "failure-chip mono",
+          title: im.release && im.release.failureDetail || im.checkError || undefined
+        }, im.failureClass) : /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Policy source",
+          className: "subtle"
+        }, im.policySource || "—"), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Running digest"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dg"
+        }, fmtDigest(im.running))), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Remote digest"
+        }, /*#__PURE__*/React.createElement(RemoteDigest, {
+          im: im
         })), /*#__PURE__*/React.createElement("td", {
           "data-label": "Last checked"
         }, checks[im.ref] === "running" ? /*#__PURE__*/React.createElement("span", {
@@ -10008,29 +10157,9 @@
           className: "lc" + (im.checkError ? " fail" : "") + (im.checkedAgo == null ? " none" : ""),
           title: im.checkError || im.checkNote || undefined
         }, im.lastChecked || "—")), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Running digest"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "dg"
-        }, fmtDigest(im.running))), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Remote digest"
-        }, /*#__PURE__*/React.createElement(RemoteDigest, {
-          im: im
-        })), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Policy",
-          className: "subtle"
-        }, im.policy || "—"), /*#__PURE__*/React.createElement("td", {
           "data-label": "Used by",
           className: "num"
         }, im.usedBy), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Size",
-          className: "num"
-        }, im.size), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Platform",
-          className: "subtle mono",
-          style: {
-            fontSize: "var(--text-caption)"
-          }
-        }, im.platform || "—"), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement("div", {
           className: "qa",
@@ -10070,15 +10199,36 @@
 // ui_kits/console/Settings.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Settings — "boring and not used daily" (activity-settings.md). Sections:
    Authentication / RBAC / Agents / Registries / Notifications / Maintenance
    config source / Terminal policy / Audit sinks / Appearance. Appearance owns
    the theme selector (theming-and-i18n.md → "lives under Settings → Appearance").
 
    The panel height is content-driven: sections carry different amounts of
-   configuration, so each renders at its own natural height. Registries and
-   Terminal policy are fully wired to show content-rich surfaces; Audit sinks
-   demonstrates the in-panel empty state; the remainder are honest placeholders. */
+   configuration, so each renders at its own natural height. Appearance is
+   fully interactive; Registries shows a real-shaped read-only surface (no
+   in-console editor — config is file-defined). Notifications, Terminal
+   policy, and Audit sinks demonstrate the in-panel empty state for
+   file-defined or deferred config; the remainder are honest placeholders. */
       const SETTINGS_SECTIONS = [{
         id: "authentication",
         label: "Authentication",
@@ -10250,13 +10400,7 @@
       function RegistriesSection() {
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
           title: "Registries",
-          desc: "Credentials Runhold uses to pull images and check for digest updates. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret.",
-          action: /*#__PURE__*/React.createElement("button", {
-            className: "btn primary sm"
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: "plus",
-            size: 14
-          }), "Add registry")
+          desc: "Registries Runhold pulls from to check for digest updates, configured via the controller's config file \u2014 there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret."
         }), /*#__PURE__*/React.createElement("div", {
           className: "tbl-wrap",
           style: {
@@ -10294,122 +10438,107 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "info",
           size: 14
-        }), /*#__PURE__*/React.createElement("span", null, "Tokens are stored as cluster secrets and never displayed after saving. A failing registry only blocks update checks for its own images.")));
+        }), /*#__PURE__*/React.createElement("span", null, "Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images.")));
       }
 
-      /* ---- Terminal policy — several toggles + a chip row ----------------------- */
+      /* ---- Terminal policy — policy is file-defined, so what this section offers
+   is the live sessions it produced plus the one intervention over them.
+   Session contents are never recorded, permanently, not just "not yet
+   implemented" — see AGENTS.md "Never log/store/export ... terminal session
+   contents." No recording-level control is ever offered here. */
+      const TERMINAL_SESSIONS = [{
+        id: "4f1c0a2e",
+        container: "jellyfin",
+        node: "castor",
+        owner: "roberto",
+        shell: "/bin/bash",
+        state: "attached",
+        started: "18m ago",
+        lastInput: "40s ago"
+      }, {
+        id: "7b2d5e14",
+        container: "qbittorrent",
+        node: "pollux",
+        owner: "roberto",
+        shell: "/bin/sh",
+        state: "detached",
+        started: "2h ago",
+        lastInput: "26m ago"
+      }];
+
       function TerminalSection() {
-        const [webTerm, setWebTerm] = React.useState(true);
-        const [requireReason, setRequireReason] = React.useState(true);
-        const [recording, setRecording] = React.useState("metadata");
-        const [idle, setIdle] = React.useState("15m");
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
           title: "Terminal policy",
-          desc: "Governs in-browser shell access to containers. These are cluster-wide guardrails; per-workload RBAC still applies on top."
-        }), /*#__PURE__*/React.createElement(SetRow, {
-          label: "In-browser terminal",
-          help: "Allow operators to open an interactive shell into a running container from the console."
-        }, /*#__PURE__*/React.createElement(Switch, {
-          label: "In-browser terminal",
-          checked: webTerm,
-          onChange: setWebTerm
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Require a reason",
-          help: "Prompt for a short justification before a session opens. The reason is written to the audit log."
-        }, /*#__PURE__*/React.createElement(Switch, {
-          label: "Require a reason",
-          checked: requireReason,
-          onChange: setRequireReason
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Session recording",
-          help: "Metadata records who, what and when; Full also captures the terminal transcript."
-        }, /*#__PURE__*/React.createElement(Seg, {
-          ariaLabel: "Session recording",
-          value: recording,
-          onChange: setRecording,
-          options: [["off", "Off"], ["metadata", "Metadata"], ["full", "Full"]]
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Idle timeout",
-          help: "Sessions with no input are closed automatically after this interval."
-        }, /*#__PURE__*/React.createElement(Seg, {
-          ariaLabel: "Idle timeout",
-          value: idle,
-          onChange: setIdle,
-          options: [["5m", "5 min"], ["15m", "15 min"], ["30m", "30 min"]]
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Roles allowed",
-          help: "RBAC roles permitted to open terminal sessions. Manage membership under RBAC."
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "set-chips"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "set-chip"
+          desc: "Governs in-browser shell access to containers. Admin-only."
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "set-help",
+          style: {
+            marginTop: "var(--space-2)"
+          }
+        }, "Session policy \u2014 shell candidates, idle timeout, lifetime and limits \u2014 is file-defined and read at startup. This page lists what is running now."), /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Container"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Owner"), /*#__PURE__*/React.createElement("th", null, "Shell"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", null, "Started"), /*#__PURE__*/React.createElement("th", null, "Last input"), /*#__PURE__*/React.createElement("th", {
+          className: "col-actions"
+        }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, TERMINAL_SESSIONS.map(s => /*#__PURE__*/React.createElement("tr", {
+          key: s.id
+        }, /*#__PURE__*/React.createElement("th", {
+          scope: "row",
+          className: "rowhead"
+        }, s.container), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, s.node), /*#__PURE__*/React.createElement("td", null, s.owner), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
+          className: "mono",
+          style: {
+            fontFamily: "var(--font-mono)"
+          }
+        }, s.shell)), /*#__PURE__*/React.createElement("td", null, s.state === "attached" ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "ok"
+        }, "attached") : /*#__PURE__*/React.createElement(Pill, {
+          variant: "neutral"
+        }, "detached")), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, s.started), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, s.lastInput), /*#__PURE__*/React.createElement("td", {
+          className: "col-actions"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "btn danger sm",
+          "aria-label": `End session on ${s.container}`
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "shield",
-          size: 12
-        }), "Owner"), /*#__PURE__*/React.createElement("span", {
-          className: "set-chip"
+          name: "square",
+          size: 13
+        }), "End session"))))))), /*#__PURE__*/React.createElement("div", {
+          className: "card-b scope",
+          style: {
+            marginTop: "var(--space-3-5)"
+          }
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "wrench",
-          size: 12
-        }), "Operator"))));
+          name: "info",
+          size: 14
+        }), /*#__PURE__*/React.createElement("span", null, "Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the node agent to detach \u2014 it does not terminate the container process. Session contents are never recorded.")));
       }
 
-      /* ---- Notifications — a couple of channels -------------------------------- */
+      /* ---- Notifications — file-defined config, no in-console editor ----------- */
       function NotificationsSection() {
-        const [failures, setFailures] = React.useState(true);
-        const [updates, setUpdates] = React.useState(true);
-        const [digest, setDigest] = React.useState(false);
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
           title: "Notifications",
-          desc: "Where Runhold sends operational alerts. Channels are shared across the cluster.",
-          action: /*#__PURE__*/React.createElement("button", {
-            className: "btn secondary sm"
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: "plus",
-            size: 14
-          }), "Add channel")
-        }), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Slack \u2014 #ops-alerts",
-          help: "Connected via webhook \xB7 verified 12d ago"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "set-chips"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "set-chip"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "circle-check",
-          size: 12
-        }), "Active"))), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Email \u2014 ops@acme.io",
-          help: "Digest and critical failures"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "set-chips"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "set-chip"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "circle-check",
-          size: 12
-        }), "Active"))), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Workload failures",
-          help: "Notify the moment a task fails or a rollback is triggered."
-        }, /*#__PURE__*/React.createElement(Switch, {
-          label: "Workload failures",
-          checked: failures,
-          onChange: setFailures
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Update available",
-          help: "Notify when a new image digest or major version is detected."
-        }, /*#__PURE__*/React.createElement(Switch, {
-          label: "Update available",
-          checked: updates,
-          onChange: setUpdates
-        })), /*#__PURE__*/React.createElement(SetRow, {
-          label: "Weekly digest",
-          help: "A Monday summary of maintenance runs and drift."
-        }, /*#__PURE__*/React.createElement(Switch, {
-          label: "Weekly digest",
-          checked: digest,
-          onChange: setDigest
-        })));
+          desc: "Where Runhold sends operational alerts. Channels and routing are file-defined configuration \u2014 there is no in-console editor."
+        }), /*#__PURE__*/React.createElement(SetEmpty, {
+          icon: "bell",
+          title: "File-defined configuration",
+          body: "Configured via the controller's notifications: YAML \u2014 Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing."
+        }));
       }
 
       /* ---- In-panel empty state ------------------------------------------------- */
@@ -10486,7 +10615,7 @@
               }), /*#__PURE__*/React.createElement(SetEmpty, {
                 icon: meta.icon,
                 title: meta.label,
-                body: "Appearance, Registries, Terminal policy and Notifications are wired up in this kit; this surface is a placeholder for the real configuration screen."
+                body: "Part of the settings information architecture from the spec \u2014 a placeholder for the real configuration surface."
               }));
           }
         }
@@ -10581,12 +10710,109 @@
         container: "containers"
       };
 
+      /* Shared dismiss behaviour for the dropdowns below: outside click, Escape and
+   resize all close. */
+      function usePopoverDismiss(open, close, refs) {
+        React.useEffect(() => {
+          if (!open) return;
+          const inside = t => refs.some(r => r.current && r.current.contains(t));
+          const onDoc = e => {
+            if (!inside(e.target)) close();
+          };
+          const onKey = e => {
+            if (e.key === "Escape") close();
+          };
+          document.addEventListener("mousedown", onDoc);
+          document.addEventListener("keydown", onKey, true);
+          window.addEventListener("resize", close);
+          return () => {
+            document.removeEventListener("mousedown", onDoc);
+            document.removeEventListener("keydown", onKey, true);
+            window.removeEventListener("resize", close);
+          };
+        }, [open, close, refs]);
+      }
+
+      /* ═══ DEBUG ONLY — NOT PART OF THE PRODUCT ════════════════════════════════
+   Sidebar demo-state switch: it fakes controller connectivity so this UI kit
+   can be driven without a controller behind it (it keeps the connection-loss
+   simulation that used to live on the health pill's click, now that the pill
+   opens the real diagnostics menu). Do NOT ship this in production — no
+   operator-facing control may fake connectivity.
+   ════════════════════════════════════════════════════════════════════════ */
+      function DemoStatePanel({
+                                connLost,
+                                onToggleConn
+                              }) {
+        const [open, setOpen] = React.useState(false);
+        const btnRef = React.useRef(null);
+        const popRef = React.useRef(null);
+        const close = React.useCallback(() => setOpen(false), []);
+        usePopoverDismiss(open, close, React.useMemo(() => [btnRef, popRef], []));
+        const pick = lost => {
+          if (lost !== connLost) onToggleConn();
+          setOpen(false);
+        };
+        return /*#__PURE__*/React.createElement("div", {
+          className: "demo-wrap"
+        }, /*#__PURE__*/React.createElement("button", {
+          ref: btnRef,
+          className: "demo-btn" + (open ? " open" : ""),
+          onClick: () => setOpen(o => !o),
+          "aria-haspopup": "menu",
+          "aria-expanded": open,
+          title: "Demo state \u2014 UI-kit only"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "flask-conical",
+          size: 16
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "lbl"
+        }, "Demo state"), /*#__PURE__*/React.createElement("span", {
+          className: "demo-dot" + (connLost ? " bad" : "")
+        })), open && /*#__PURE__*/React.createElement("div", {
+          ref: popRef,
+          className: "demo-menu",
+          role: "menu",
+          "aria-label": "Demo state"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "demo-hd"
+        }, "Controller connectivity"), /*#__PURE__*/React.createElement("button", {
+          role: "menuitemradio",
+          "aria-checked": !connLost,
+          className: "demo-item" + (!connLost ? " on" : ""),
+          onClick: () => pick(false)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "demo-dot"
+        }), "Connected", /*#__PURE__*/React.createElement("span", {
+          className: "demo-check"
+        }, !connLost && /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 15
+        }))), /*#__PURE__*/React.createElement("button", {
+          role: "menuitemradio",
+          "aria-checked": connLost,
+          className: "demo-item" + (connLost ? " on" : ""),
+          onClick: () => pick(true)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "demo-dot bad"
+        }), "Controller unreachable", /*#__PURE__*/React.createElement("span", {
+          className: "demo-check"
+        }, connLost && /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 15
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "demo-foot"
+        }, "Simulates the offline path (banner, cached data, disabled mutations). Kit-only control.")));
+      }
+
       function Sidebar({
                          view,
                          onNav,
                          problemCount,
                          navOpen,
-                         onClose
+                         onClose,
+                         connLost,
+                         onToggleConn
                        }) {
         const parent = VIEW_PARENT[view] || view;
         return /*#__PURE__*/React.createElement("nav", {
@@ -10632,6 +10858,9 @@
           }, problemCount)));
         })), /*#__PURE__*/React.createElement("div", {
           className: "spacer"
+        }), /*#__PURE__*/React.createElement(DemoStatePanel, {
+          connLost: connLost,
+          onToggleConn: onToggleConn
         }), /*#__PURE__*/React.createElement("div", {
           className: "side-hint"
         }, "Press ", /*#__PURE__*/React.createElement("kbd", null, "?"), " for shortcuts \xB7 ", /*#__PURE__*/React.createElement("kbd", null, "g"), " then a key to navigate"));
@@ -10648,6 +10877,55 @@
         dark: ["moon", "Dark"]
       };
 
+      /* Diagnostics dropdown on the health pill — read-only detail behind the
+   one-word connectivity summary: controller readiness, event-stream state,
+   how stale the cached data is, agent roll-up, last scan. No actions: it
+   explains the pill, it never changes state. */
+      function HealthMenu({
+                            connLost,
+                            freshness,
+                            agentSummary
+                          }) {
+        const sections = [{
+          title: "Controller readiness",
+          rows: [["Database", connLost ? "unreachable" : "answering · 0.8 ms"], ["Version", "v0.7.0-demo"], ["Uptime", "6h"], ["Audit sinks", "1 delivering"]]
+        }, {
+          title: "Event stream",
+          rows: [["State", connLost ? "reconnecting" : "connected"], ["Last heartbeat", connLost ? "38s ago" : "just now"]]
+        }, {
+          title: "Cached data",
+          note: "Updated " + freshness
+        }, {
+          title: "Agents",
+          note: agentSummary
+        }, {
+          title: "Last scan",
+          note: "partial · 12m ago"
+        }];
+        return /*#__PURE__*/React.createElement("div", {
+          className: "hm-menu",
+          role: "menu",
+          "aria-label": "Controller diagnostics"
+        }, sections.map((s, i) => /*#__PURE__*/React.createElement("div", {
+          className: "hm-sec",
+          key: s.title
+        }, i > 0 && /*#__PURE__*/React.createElement("div", {
+          className: "hm-sep",
+          role: "separator"
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "hm-hd"
+        }, s.title), s.rows ? s.rows.map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+          className: "hm-row",
+          key: k
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "hm-k"
+        }, k), /*#__PURE__*/React.createElement("span", {
+          className: "hm-v"
+        }, v))) : /*#__PURE__*/React.createElement("div", {
+          className: "hm-note"
+        }, s.note))));
+      }
+
       function Topbar({
                         connLost,
                         agentOffline,
@@ -10660,8 +10938,14 @@
                         showRefresh,
                         refreshing,
                         freshness,
+                        agentSummary,
                         onRefreshData
                       }) {
+        const [healthOpen, setHealthOpen] = React.useState(false);
+        const healthBtnRef = React.useRef(null);
+        const healthPopRef = React.useRef(null);
+        const closeHealth = React.useCallback(() => setHealthOpen(false), []);
+        usePopoverDismiss(healthOpen, closeHealth, React.useMemo(() => [healthBtnRef, healthPopRef], []));
         const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
         return /*#__PURE__*/React.createElement("header", {
           className: "topbar",
@@ -10673,14 +10957,29 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "menu",
           size: 20
-        })), /*#__PURE__*/React.createElement("button", {
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "health-wrap"
+        }, /*#__PURE__*/React.createElement("button", {
+          ref: healthBtnRef,
           className: "health" + (connLost ? " bad" : ""),
-          onClick: onToggleConn,
-          title: "Controller connectivity (click to simulate connection loss)",
+          onClick: () => setHealthOpen(o => !o),
+          "aria-haspopup": "menu",
+          "aria-expanded": healthOpen,
+          title: "Controller connectivity \u2014 click for diagnostics",
           "aria-label": connLost ? "Controller unreachable" : "Controller connected"
         }, /*#__PURE__*/React.createElement("span", {
           className: "dot"
-        }), connLost ? "Controller unreachable" : "Connected"), /*#__PURE__*/React.createElement("div", {
+        }), connLost ? "Controller unreachable" : "Connected", /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-down",
+          size: 13,
+          className: "faint"
+        })), healthOpen && /*#__PURE__*/React.createElement("div", {
+          ref: healthPopRef
+        }, /*#__PURE__*/React.createElement(HealthMenu, {
+          connLost: connLost,
+          freshness: freshness,
+          agentSummary: agentSummary
+        }))), /*#__PURE__*/React.createElement("div", {
           className: "spacer",
           style: {
             flex: 1
@@ -11193,6 +11492,25 @@
 // ui_kits/console/WorkloadDetail.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Workload Detail — the service/application-level view (workloads.md § Workload
    Detail). Redesigned as a single scrollable page: a sticky identity + action
    band, then state-specific troubleshooting signals, then grouped spec sections
@@ -11327,7 +11645,7 @@
           style: {
             fontSize: "var(--text-micro)"
           }
-        }, "Upstream published ", w.release.latest, " \xB7 running ", w.release.current || "—", " \u2014 informational; adopt it in your IaC."))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
+        }, "Upstream published ", releaseLatest(w.release), " \xB7 running ", w.release.runningTag || "—", " \u2014 informational; adopt it in your IaC."))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "refresh-cw",
           label: "Refresh digest",
           primary: true,
@@ -12006,6 +12324,25 @@
         }, _extends.apply(null, arguments);
       }
 
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Workloads — the most-used screen (workloads.md). A workload is a
    user-recognisable runtime unit (Swarm service / Compose service / standalone
    container).
@@ -12239,16 +12576,22 @@
         const [state, setState] = _useStateWl("all");
         const [type, setType] = _useStateWl("all");
         const [project, setProject] = _useStateWl("all");
+        const [group, setGroup] = _useStateWl("all");
         const [q, setQ] = _useStateWl("");
         const all = data.workloads;
         const ql = q.trim().toLowerCase();
         const byQuery = w => !ql || (w.id + " " + w.image + " " + w.type + " " + (projectOf(w) || "") + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
         const byType = w => type === "all" || w.type === type;
         const byProject = w => project === "all" || (project === "none" ? !projectOf(w) : projectOf(w) === project);
+        /* runhold.group is a catalog label read exactly — it is opaque to Runhold, which
+     never writes one (labels.md). A group can span projects and workload kinds,
+     which is the point of having it, so it filters independently of both. */
+        const groupOf = w => w.labels && w.labels["runhold.group"] || null;
+        const byGroup = w => group === "all" || groupOf(w) === group;
 
         /* Facet counts are computed against the OTHER active filters, so a menu never
      offers a value that would return an empty list from where you stand. */
-        const forState = all.filter(w => byType(w) && byProject(w) && byQuery(w));
+        const forState = all.filter(w => byType(w) && byProject(w) && byGroup(w) && byQuery(w));
         const forFacets = all.filter(w => WL_STATE[state](w) && byQuery(w));
         const count = (rows, pred) => rows.filter(pred).length;
         const stateOptions = [{
@@ -12271,20 +12614,23 @@
         const typeOptions = ["Swarm", "Compose", "Standalone"].map(t => ({
           value: t,
           label: typeLabel(t),
-          n: count(forFacets.filter(byProject), w => w.type === t)
+          n: count(forFacets.filter(byProject).filter(byGroup), w => w.type === t)
         })).filter(o => o.n > 0);
-        const projectRows = forFacets.filter(byType);
+        const projectRows = forFacets.filter(byType).filter(byGroup);
         const projectOptions = facetOptions(projectRows, projectOf).concat(count(projectRows, w => !projectOf(w)) ? [{
           value: "none",
           label: "No project · standalone",
           n: count(projectRows, w => !projectOf(w))
         }] : []);
-        const shown = all.filter(w => WL_STATE[state](w) && byType(w) && byProject(w) && byQuery(w));
-        const dirty = state !== "all" || type !== "all" || project !== "all" || q !== "";
+        /* Absent entirely when nothing declares a group: an empty picker filters nothing. */
+        const groupOptions = facetOptions(forFacets.filter(byType).filter(byProject), groupOf);
+        const shown = all.filter(w => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w));
+        const dirty = state !== "all" || type !== "all" || project !== "all" || group !== "all" || q !== "";
         const clearAll = () => {
           setState("all");
           setType("all");
           setProject("all");
+          setGroup("all");
           setQ("");
         };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
@@ -12321,6 +12667,12 @@
           value: project,
           onChange: setProject,
           options: projectOptions
+        }), groupOptions.length > 0 && /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Group",
+          allLabel: "All groups",
+          value: group,
+          onChange: setGroup,
+          options: groupOptions
         })), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "filter-x",
           title: "No workloads match these filters.",
@@ -12357,6 +12709,25 @@
 // ui_kits/console/common.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Shared primitives for the Runhold console kit */
 
       const PILL_MAP = {
@@ -12599,26 +12970,40 @@
    this wears the violet --release family and never amber, and it sits BESIDE
    the update badge rather than replacing it — `update` is what Runhold may do
    to the declared reference, `release` is only what upstream published. */
+      /* Shape is the API's ReleaseInfo (api/openapi.yaml): { status, runningTag,
+   latestPatch, latestMinor, latestMajor, candidates[], policySource, … }. The
+   three *-available statuses are the only ones that name a newer version; every
+   other status (none, scheme-not-understood, check-failed, digest-pinned,
+   disabled) is an answer the detail panel explains, not a badge. */
       const RELEASE_BADGE = {
         "patch-available": {
           label: "Patch",
-          tip: "newer patch release"
+          tip: "newer patch release",
+          pick: r => r.latestPatch
         },
         "minor-available": {
           label: "Minor",
-          tip: "newer minor release"
+          tip: "newer minor release",
+          pick: r => r.latestMinor || r.latestPatch
         },
         "major-available": {
           label: "Major",
-          tip: "newer major release"
+          tip: "newer major release",
+          pick: r => r.latestMajor || r.latestMinor || r.latestPatch
         }
       };
-      const RELEASE_NEW = ["patch-available", "minor-available", "major-available"];
 
       /* Single predicate behind the "New releases" quick filter — one definition so
    the list count, the badge, and the Dashboard tile can never disagree. */
       function hasNewRelease(w) {
-        return !!w && !!w.release && RELEASE_NEW.indexOf(w.release.status) !== -1;
+        return !!w && !!w.release && Object.prototype.hasOwnProperty.call(RELEASE_BADGE, w.release.status);
+      }
+
+      /* The newest tag this status names, read from the field that status refers to
+   rather than from a single "latest" — the API reports one per kind. */
+      function releaseLatest(release) {
+        const m = release && RELEASE_BADGE[release.status];
+        return m ? m.pick(release) || null : null;
       }
 
       function ReleaseBadge({
@@ -12626,15 +13011,52 @@
                             }) {
         const m = release && RELEASE_BADGE[release.status];
         if (!m) return null;
+        const latest = releaseLatest(release);
         return /*#__PURE__*/React.createElement("span", {
           className: "relbadge",
-          title: "Upstream " + m.tip + (release.latest ? " (" + release.latest + ")" : "") + " is published. Informational only — adopt it in your IaC; Runhold will not change the tag."
+          title: "Upstream " + m.tip + (latest ? " (" + latest + ")" : "") + " is published. Informational only — adopt it in your IaC; Runhold will not change the tag."
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "arrow-up-circle",
           size: 12
-        }), m.label, release.latest && /*#__PURE__*/React.createElement("span", {
+        }), m.label, latest && /*#__PURE__*/React.createElement("span", {
           className: "v"
-        }, release.latest));
+        }, latest));
+      }
+
+      /* Release pill for the Images tab — every ReleaseInfo status, not only the three
+   that name a newer version, because that column has to answer for a reference
+   Runhold could not check as well as one it could. Violet --release only when a
+   newer version actually exists; every explanatory answer (nothing newer, a tag
+   scheme this does not read, a failed check, a digest-pinned reference, detection
+   turned off) is neutral — the colour means "there is something newer", never
+   "something is wrong" (principles.md § 2.4). */
+      const RELEASE_STATUS_LABEL = {
+        "none": "Current",
+        "patch-available": "Patch available",
+        "minor-available": "Minor available",
+        "major-available": "Major available",
+        "scheme-not-understood": "Not versioned",
+        "check-failed": "Check failed",
+        "digest-pinned": "Digest-pinned",
+        "disabled": "Detection off"
+      };
+
+      function ReleasePill({
+                             release
+                           }) {
+        if (!release || !RELEASE_STATUS_LABEL[release.status]) return /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014");
+        const newer = hasNewRelease({
+          release: release
+        });
+        const latest = releaseLatest(release);
+        return /*#__PURE__*/React.createElement("span", {
+          className: "pill " + (newer ? "release" : "neutral"),
+          title: newer ? "Upstream published " + latest + " — informational; adopt it in your IaC. Runhold will not change the tag." : release.failureDetail || "Release detection is informational only; Runhold never re-tags."
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "d"
+        }), RELEASE_STATUS_LABEL[release.status], newer && latest ? " · " + latest : "");
       }
 
       /* Canonical project of a workload — the Compose project, else the Swarm stack
@@ -12724,7 +13146,7 @@
           cls: "orphaned",
           icon: "unplug",
           label: "Orphaned container",
-          tip: "A Compose container whose project is no longer declared."
+          tip: "The container's configured Compose project no longer declares its service."
         },
         "agent-offline": {
           cls: "agent",
@@ -13387,7 +13809,9 @@
 
       Object.assign(window, {
         ReleaseBadge,
+        ReleasePill,
         hasNewRelease,
+        releaseLatest,
         projectOf,
         QuickFilters,
         FilterBar,
@@ -13432,6 +13856,25 @@
 // ui_kits/console/data.js
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Runhold console — mock data (attached to window.DL)
    Aligned to the canonical UI specs (navigation / workloads / dashboard /
    activity / nodes / resources / containers). "Workload" is the user-facing
@@ -13551,9 +13994,15 @@
        type    : Swarm | Compose | Standalone
        status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
-       release : { status, current, latest } — release DETECTION, informational
-                 only (principles.md 2.4). status: current | patch-available |
-                 minor-available | major-available | untracked | unknown.
+       release : ReleaseInfo (api/openapi.yaml), ABSENT unless the fixture states one —
+                 no release object and status "none" are different claims: one is
+                 "Runhold has no answer for this reference", the other is "the
+                 repository publishes nothing newer". Release DETECTION, informational
+                 only (principles.md 2.4). { status, runningTag, latestPatch,
+                 latestMinor, latestMajor, candidates[], policySource,
+                 failureClass?, failureDetail? }. status: none | patch-available |
+                 minor-available | major-available | scheme-not-understood |
+                 check-failed | digest-pinned | disabled.
                  Distinct from `update`: `update` is what Runhold may DO to the
                  declared reference; `release` is only what the repository has
                  published. project = compose || stack (null for standalone).
@@ -13581,12 +14030,7 @@
           flags: [],
           cpu: 0,
           mem: "—",
-          lastAction: "—",
-          release: {
-            status: "current",
-            current: null,
-            latest: null
-          }
+          lastAction: "—"
         }, o);
         const workloads = [wl({
           id: "traefik",
@@ -13636,7 +14080,9 @@
           secrets: ["cf_dns_token"],
           labels: {
             "com.docker.stack.namespace": "edge",
-            "traefik.enable": "true"
+            "traefik.enable": "true",
+            "runhold.group": "edge",
+            "runhold.description": "Public entrypoint — TLS termination and routing"
           },
           forensics: {
             declaredRef: "dhi.io/traefik:3",
@@ -13658,8 +14104,13 @@
           id: "prometheus",
           release: {
             status: "patch-available",
-            current: "v3.0.0",
-            latest: "v3.0.4"
+            runningTag: "v3.0.0",
+            latestPatch: "v3.0.4",
+            candidates: [{
+              tag: "v3.0.4",
+              kind: "patch"
+            }],
+            policySource: "default"
           },
           type: "Compose",
           status: "running",
@@ -13702,8 +14153,17 @@
           id: "qbittorrent",
           release: {
             status: "minor-available",
-            current: "5.1.4",
-            latest: "5.2.0"
+            runningTag: "5.1.4",
+            latestPatch: "5.1.5",
+            latestMinor: "5.2.0",
+            candidates: [{
+              tag: "5.2.0",
+              kind: "minor"
+            }, {
+              tag: "5.1.5",
+              kind: "patch"
+            }],
+            policySource: "default"
           },
           type: "Swarm",
           status: "running",
@@ -13746,12 +14206,13 @@
           id: "jellyfin",
           type: "Compose",
           status: "running",
-          update: "current",
+          update: "available",
           image: "jellyfin/jellyfin:10.9",
           replicas: [1, 1],
           nodes: ["pollux"],
           declared: "sha256:7d10ba22c…91fe",
           running: "sha256:7d10ba22c…91fe",
+          remote: "sha256:0c4ee81fa…35b7",
           cpu: 0.087,
           mem: "164 MiB",
           lastAction: "shell opened 31m ago",
@@ -13780,13 +14241,26 @@
           labels: {
             "com.docker.compose.project": "media",
             "com.docker.compose.service": "jellyfin"
+          },
+          release: {
+            status: "check-failed",
+            runningTag: "10.9",
+            candidates: [],
+            policySource: "default",
+            failureClass: "rate_limited",
+            failureDetail: "registry asked for a backoff before the tag list could be read"
           }
         }), wl({
           id: "postgres",
           release: {
-            status: "patch-available",
-            current: "16.2",
-            latest: "16.9"
+            status: "major-available",
+            runningTag: "16.2",
+            latestMajor: "17.0",
+            candidates: [{
+              tag: "17.0",
+              kind: "major"
+            }],
+            policySource: "default"
           },
           type: "Swarm",
           status: "running",
@@ -13819,8 +14293,13 @@
           id: "redis-cache",
           release: {
             status: "major-available",
-            current: "7.2",
-            latest: "7.4"
+            runningTag: "7.2",
+            latestMajor: "7.4",
+            candidates: [{
+              tag: "7.4",
+              kind: "major"
+            }],
+            policySource: "default"
           },
           type: "Swarm",
           status: "failed",
@@ -13873,8 +14352,13 @@
           id: "rabbitmq",
           release: {
             status: "minor-available",
-            current: "3.13",
-            latest: "4.1"
+            runningTag: "3.13",
+            latestMinor: "4.1",
+            candidates: [{
+              tag: "4.1",
+              kind: "minor"
+            }],
+            policySource: "default"
           },
           type: "Compose",
           status: "running",
@@ -13919,9 +14403,10 @@
         }), wl({
           id: "speedtest",
           release: {
-            status: "untracked",
-            current: null,
-            latest: null
+            status: "scheme-not-understood",
+            runningTag: "latest",
+            candidates: [],
+            policySource: "default"
           },
           type: "Standalone",
           status: "running",
@@ -13952,8 +14437,13 @@
             id: "api-gateway",
             release: {
               status: "minor-available",
-              current: "1.8",
-              latest: "1.9"
+              runningTag: "1.8",
+              latestMinor: "1.9",
+              candidates: [{
+                tag: "1.9",
+                kind: "minor"
+              }],
+              policySource: "default"
             },
             type: "Swarm",
             status: "updating",
@@ -14057,9 +14547,12 @@
           wl({
             id: "internal-api",
             release: {
-              status: "unknown",
-              current: "2.4",
-              latest: null
+              status: "check-failed",
+              runningTag: "2.4",
+              candidates: [],
+              policySource: "default",
+              failureClass: "auth",
+              failureDetail: "registry rejected the credential before the tag list could be read"
             },
             type: "Swarm",
             status: "running",
@@ -14090,9 +14583,10 @@
           wl({
             id: "vault",
             release: {
-              status: "untracked",
-              current: null,
-              latest: null
+              status: "digest-pinned",
+              runningTag: "—",
+              candidates: [],
+              policySource: "default"
             },
             type: "Swarm",
             status: "running",
@@ -14165,8 +14659,13 @@
             id: "coredns",
             release: {
               status: "patch-available",
-              current: "1.11",
-              latest: "1.11.3"
+              runningTag: "1.11",
+              latestPatch: "1.11.3",
+              candidates: [{
+                tag: "1.11.3",
+                kind: "patch"
+              }],
+              policySource: "default"
             },
             type: "Compose",
             status: "running",
@@ -14553,7 +15052,9 @@
           envNames: ["TZ"],
           labels: {
             "com.docker.compose.project": "monitoring",
-            "com.docker.compose.service": "prometheus"
+            "com.docker.compose.service": "prometheus",
+            "runhold.group": "observability",
+            "runhold.description": "Metrics store for the cluster dashboards"
           }
         }), mk({
           id: "jellyfin.1",
@@ -15146,7 +15647,20 @@
             scope: "local",
             attachable: true,
             internal: false
-          }],
+          },
+            /* Evidence-incomplete: this network lives on `helios`, whose agent is offline, so the
+       consumer projection cannot establish either answer and must report unknown — never safe
+       (resources.md, data-model.md). `evidence: "offline"` is what a real projection derives
+       from the owning agent's state; here it is authored so the state has a fixture at all. */
+            {
+              name: "helios_default",
+              driver: "bridge",
+              scope: "local",
+              attachable: true,
+              internal: false,
+              evidence: "offline",
+              node: "helios"
+            }],
           volumes: [{
             name: "pg_data",
             driver: "local",
@@ -15179,12 +15693,25 @@
             created: "210d ago",
             labels: []
           }],
+          /* Every secret a workload declares has a row here, so the derived "Used by
+       services" count and the consumers drawer describe the same cluster the
+       workload list does. `smtp_password` is declared by nothing on purpose — it
+       is the unused, safe-to-remove case. */
           secrets: [{
             name: "pg_password",
             created: "30d ago"
           }, {
             name: "cf_dns_token",
             created: "30d ago"
+          }, {
+            name: "registry_token",
+            created: "30d ago"
+          }, {
+            name: "pay_webhook_secret",
+            created: "62d ago"
+          }, {
+            name: "vault_unseal_key",
+            created: "150d ago"
           }, {
             name: "smtp_password",
             created: "30d ago"
@@ -15205,7 +15732,14 @@
             size: "184 MB",
             platform: "linux/amd64",
             update: "available",
-            policy: "Auto-refresh"
+            policy: "Auto-refresh",
+            policySource: "config",
+            release: {
+              status: "none",
+              runningTag: "3",
+              candidates: [],
+              policySource: "config"
+            }
           }, {
             ref: "redis:7.2",
             registry: "docker.io",
@@ -15218,7 +15752,18 @@
             update: "major",
             from: "7.2",
             to: "7.4",
-            policy: "Auto-refresh"
+            policy: "Auto-refresh",
+            policySource: "default",
+            release: {
+              status: "major-available",
+              runningTag: "7.2",
+              latestMajor: "7.4",
+              candidates: [{
+                tag: "7.4",
+                kind: "major"
+              }],
+              policySource: "default"
+            }
           }, {
             ref: "postgres:16.2",
             registry: "docker.io",
@@ -15229,7 +15774,18 @@
             size: "438 MB",
             platform: "linux/amd64",
             update: "current",
-            policy: "Auto-refresh"
+            policy: "Auto-refresh",
+            policySource: "default",
+            release: {
+              status: "major-available",
+              runningTag: "16.2",
+              latestMajor: "17.0",
+              candidates: [{
+                tag: "17.0",
+                kind: "major"
+              }],
+              policySource: "default"
+            }
           }, {
             ref: "qbittorrent:5.1.4",
             registry: "docker.io",
@@ -15241,7 +15797,22 @@
             size: "122 MB",
             platform: "linux/amd64",
             update: "pinned",
-            policy: "Pinned"
+            policy: "Pinned",
+            policySource: "default",
+            release: {
+              status: "minor-available",
+              runningTag: "5.1.4",
+              latestPatch: "5.1.5",
+              latestMinor: "5.2.0",
+              candidates: [{
+                tag: "5.2.0",
+                kind: "minor"
+              }, {
+                tag: "5.1.5",
+                kind: "patch"
+              }],
+              policySource: "default"
+            }
           },
             /* Digests here MUST match the workload that declares the reference — the
        Images row and the workload forensics panel are the same fact. */
@@ -15256,7 +15827,17 @@
               size: "96 MB",
               platform: "linux/arm64",
               update: "registry-auth",
-              policy: "Auto-refresh"
+              policy: "Auto-refresh",
+              policySource: "default",
+              failureClass: "auth",
+              release: {
+                status: "check-failed",
+                runningTag: "2.4",
+                candidates: [],
+                policySource: "default",
+                failureClass: "auth",
+                failureDetail: "registry rejected the credential before the tag list could be read"
+              }
             }]
         };
 
@@ -15946,11 +16527,15 @@
      (operator-marked, keeps data even at zero consumers). */
         [["network", resources.networks], ["volume", resources.volumes], ["config", resources.configs], ["secret", resources.secrets], ["image", resources.images]].forEach(([kind, arr]) => arr.forEach(x => {
           const n = consumersOf(kind, x.name || x.ref).length;
-          x.usedBy = n;
+          /* Incomplete evidence answers "unknown" for BOTH the count and the verdict: a zero
+       consumer count read off inventory that never arrived is not an observation of zero. */
+          const decided = !x.evidence;
+          x.usedBy = decided ? n : null;
+          x.safety = decided ? n === 0 && !x.system && !x.protected ? "safe" : "in-use" : "unknown";
           if (kind === "volume") {
-            x.reclaim = n === 0 && !x.protected;
+            x.reclaim = decided && n === 0 && !x.protected;
           } else if (kind !== "image") {
-            x.removable = n === 0 && !x.system && !x.protected;
+            x.removable = decided && n === 0 && !x.system && !x.protected;
           }
         }));
         return {

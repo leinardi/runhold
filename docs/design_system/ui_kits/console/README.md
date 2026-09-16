@@ -49,8 +49,10 @@ targets only).
   offline: its detail, the `redis-cache` / `rabbitmq` workloads, and instance rows show **stale** markers
   and **disabled** actions with reason tooltips.
 - **Agent-offline banner** is always shown under the top bar while an agent is unreachable (assertive),
-  with *View node →*. **Connection lost** — click the top-bar health indicator to toggle the
-  controller-unreachable banner.
+  with *View node →*. **Connection lost** — use the sidebar **Demo state** switch (kit-only debug
+  scaffolding, not a product control) to toggle the controller-unreachable banner. The top-bar health
+  indicator opens a **diagnostics dropdown** (controller readiness, event stream, cached-data
+  freshness, agent roll-up, last scan) — read-only detail behind the one-word summary.
 - **Command palette** — `Ctrl+K` / `⌘K` or `/`; destructive commands are tagged *confirm* and open the same
   preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
@@ -77,7 +79,7 @@ targets only).
 | `TimePicker.jsx` | `<TimePicker>` — column picker (hour/minute/second/AM·PM), 12h/24h, granularity, min/max, presets, timezone, validation states. |
 | `RangePicker.jsx` | `<RangePicker>` — **composes** DatePicker + TimePicker for From/To; preset rail, shared range-highlight calendar, draft/commit, Apply/Cancel/Clear, full range validation. Drives the Logs time window. |
 | `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` (real button · copies the full value · announced), `<BlockedBtn>` (aria-disabled + focus-visible reason tooltip), `<FilterBar>` + `<QuickFilters>` + `<FilterChip>` + `facetOptions` (the four filter-bar roles — see the **Filter bar** spec card), `<ReleaseBadge>`/`<ReleasePill>`/`hasNewRelease` (release detection, informational), `<RelTime>`, `<Pager>`, `<SortTh>`/`sortRows`, `<RetryCountdown>` + maps + `MOD_KEY`. |
-| `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user). |
+| `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count, plus the debug-only *Demo state* switch) and `<Topbar>` (health indicator + diagnostics dropdown · search · palette · theme · user). |
 | `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
 | `Workloads.jsx` | Workload table with Type / status / update / flags / quick actions + filters + empty state. |
 | `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline. |
