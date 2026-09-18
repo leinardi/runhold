@@ -25,7 +25,8 @@
     Emits: prev, next
 
   mode="stream": centered "Load older" ghost button for log-style lists.
-    Props: loading, hasMore
+    Props: loading, hasMore, direction ('older' default; 'newer' when the list reads oldest first,
+    so the button and the end marker name the way the log actually extends)
     Emits: loadMore
 
   Spec: docs/design_system/preview/pagination.html.
@@ -44,6 +45,7 @@ const props = withDefaults(defineProps<{
   hasNext?: boolean
   loading?: boolean
   hasMore?: boolean
+  direction?: 'older' | 'newer'
 }>(), {
   mode: 'table',
   from: 0,
@@ -53,6 +55,7 @@ const props = withDefaults(defineProps<{
   hasNext: false,
   loading: false,
   hasMore: true,
+  direction: 'older',
 })
 
 const emit = defineEmits<{
@@ -109,13 +112,13 @@ const { t } = useI18n()
         :disabled="props.loading"
         @click="emit('loadMore')"
       >
-        {{ t('pager.loadOlder') }}
+        {{ props.direction === 'newer' ? t('pager.loadNewer') : t('pager.loadOlder') }}
       </button>
       <span
         v-else
         class="pg-end"
       >
-        {{ t('pager.beginningOfLog') }}
+        {{ props.direction === 'newer' ? t('pager.endOfLog') : t('pager.beginningOfLog') }}
       </span>
     </template>
   </div>

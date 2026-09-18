@@ -33,6 +33,11 @@ import (
 // pattern. sqlc cannot generate this correctly for SQLite when LIMIT/OFFSET are combined with
 // sqlc.narg() filters — it assigns numbered params (?3…?9) that conflict with the positional
 // LIMIT/OFFSET placeholders, causing "missing argument with index 10" at runtime.
+//
+// The body stops before ORDER BY: the direction is chosen by appending one of the two constant
+// suffixes below, never by interpolating a caller-supplied value. id breaks ties between events
+// that started in the same second (started_at is second-resolution RFC3339), so paging by offset
+// never repeats or skips a row across pages.
 const auditListFilteredSQL = `SELECT id, operation_id, trigger, actor,
        target_type, target_id, target_name, node_id, action, prev_state,
        result, error_details, started_at, ended_at, run_id
@@ -47,8 +52,14 @@ WHERE (? IS NULL OR actor = ?)
   AND (? IS NULL OR node_id = ?)
   AND (? IS NULL OR started_at >= ?)
   AND (? IS NULL OR started_at <= ?)
-ORDER BY started_at DESC
+`
+
+const (
+	auditOrderDescSQL = `ORDER BY started_at DESC, id DESC
 LIMIT ? OFFSET ?`
+	auditOrderAscSQL = `ORDER BY started_at ASC, id ASC
+LIMIT ? OFFSET ?`
+)
 
 // rawQuerier is the subset of *sql.DB and *sql.Tx that this package's hand-written statements use.
 // Everything sqlc generates goes through generated; the queries that cannot be expressed in sqlc
@@ -213,6 +224,9 @@ type AuditFilterParams struct {
 	Until      time.Time
 	Limit      int64
 	Offset     int64
+	// Ascending lists oldest first. The zero value is newest first, the log's default reading
+	// order. Only ListAuditEventsFiltered reads it; counts and facets are order-independent.
+	Ascending bool
 }
 
 // ListAuditEventsFiltered returns audit events matching the given filters.
@@ -233,7 +247,12 @@ func (qrs *Queries) ListAuditEventsFiltered(
 	since := nullTimeString(params.Since)
 	until := nullTimeString(params.Until)
 
-	rows, err := qrs.raw().QueryContext(ctx, auditListFilteredSQL,
+	statement := auditListFilteredSQL + auditOrderDescSQL
+	if params.Ascending {
+		statement = auditListFilteredSQL + auditOrderAscSQL
+	}
+
+	rows, err := qrs.raw().QueryContext(ctx, statement,
 		actor, actor,
 		targetType, targetType,
 		targetID, targetID,
@@ -357,6 +376,35 @@ func (qrs *Queries) CountAuditEventFacets(
 	}
 
 	return counts, nil
+}
+
+// AuditLastAction is the most recent audit event against one target.
+type AuditLastAction struct {
+	TargetType string
+	TargetID   string
+	// LastActionAt is the newest started_at, RFC3339 UTC as stored, so two values compare
+	// chronologically as strings.
+	LastActionAt string
+}
+
+// ListAuditLastActionByTarget returns the newest audit event time per service, container and
+// Compose service target — the targets a workload's actions are recorded against.
+func (qrs *Queries) ListAuditLastActionByTarget(ctx context.Context) ([]AuditLastAction, error) {
+	rows, err := qrs.generated.ListAuditLastActionByTarget(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list audit last action by target: %w", err)
+	}
+
+	result := make([]AuditLastAction, 0, len(rows))
+	for idx := range rows {
+		result = append(result, AuditLastAction{
+			TargetType:   rows[idx].TargetType,
+			TargetID:     rows[idx].TargetID,
+			LastActionAt: rows[idx].LastActionAt,
+		})
+	}
+
+	return result, nil
 }
 
 // GetAuditEventByOperationID retrieves a single audit event by operation ID.

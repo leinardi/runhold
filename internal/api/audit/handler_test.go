@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -579,4 +580,103 @@ func TestList_FacetsIgnoreOnlyTheirOwnFilter(t *testing.T) {
 	if !slices.Equal(body.Facets.Actions, wantActions) {
 		t.Errorf("actions = %v, want %v", body.Facets.Actions, wantActions)
 	}
+}
+
+func operationIDs(body auditListBody) []string {
+	ids := make([]string, 0, len(body.Events))
+	for _, evt := range body.Events {
+		id, _ := evt["operationId"].(string)
+		ids = append(ids, id)
+	}
+
+	return ids
+}
+
+// Newest first unless the caller asks for oldest first; events that started in the same second are
+// ordered by insertion id in the same direction, so offset paging is stable across pages.
+func TestList_Order(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	insertEvent(
+		t,
+		aud,
+		"op-a",
+		"alice",
+		"service",
+		"svc-1",
+		"service.restart",
+		"success",
+		now.Add(-time.Hour),
+	)
+	insertEvent(t, aud, "op-b", "alice", "service", "svc-1", "service.restart", "success", now)
+	insertEvent(t, aud, "op-c", "alice", "service", "svc-1", "service.restart", "success", now)
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"/api/audit", []string{"op-c", "op-b", "op-a"}},
+		{"/api/audit?order=desc", []string{"op-c", "op-b", "op-a"}},
+		{"/api/audit?order=asc", []string{"op-a", "op-b", "op-c"}},
+	}
+
+	for _, tc := range cases {
+		got := operationIDs(listAudit(t, queries, tc.query))
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.query, got, tc.want)
+		}
+	}
+}
+
+// The tie-break is what makes offset paging safe: two pages of one over equal timestamps must not
+// return the same event twice.
+func TestList_OrderPagesThroughEqualTimestamps(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	insertEvent(t, aud, "op-1", "alice", "service", "svc-1", "service.restart", "success", now)
+	insertEvent(t, aud, "op-2", "alice", "service", "svc-1", "service.restart", "success", now)
+	insertEvent(t, aud, "op-3", "alice", "service", "svc-1", "service.restart", "success", now)
+
+	for _, order := range []string{"asc", "desc"} {
+		seen := make([]string, 0, 3)
+
+		for offset := range 3 {
+			page := listAudit(
+				t,
+				queries,
+				"/api/audit?limit=1&order="+order+"&offset="+strconv.Itoa(offset),
+			)
+			seen = append(seen, operationIDs(page)...)
+		}
+
+		slices.Sort(seen)
+
+		if !slices.Equal(seen, []string{"op-1", "op-2", "op-3"}) {
+			t.Errorf("order=%s: pages returned %v", order, seen)
+		}
+	}
+}
+
+func TestList_InvalidOrder_Returns400(t *testing.T) {
+	t.Parallel()
+
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/api/audit?order=sideways",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+
+	apiAudit.New(dbtest.Queries(t)).List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusBadRequest)
 }

@@ -23,6 +23,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import ActivityPage from './ActivityPage.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import { mountWithQuery } from '@/test/mountQuery'
 import { stubViewport } from '@/test/viewport'
 import type { AuditEvent, AuditFacets } from '@/api/audit'
@@ -327,5 +328,98 @@ describe('ActivityPage facets', () => {
 
     expect(lastParams().targetType).toBeUndefined()
     expect(lastParams().trigger).toBeUndefined()
+  })
+})
+
+// The log pages by offset, 100 at a time. A growing limit would stop at the 500 the server clamps
+// it to while still offering the button — the silent truncation this paging exists to prevent.
+describe('ActivityPage paging and order', () => {
+  function pagedLog(count: number) {
+    const log = Array.from({ length: count }, (_, i) => event({ operationId: `op-${i}` }))
+    listAuditEventsMock.mockImplementation(((params: { limit?: number; offset?: number; order?: string }) => {
+      const ordered = params.order === 'asc' ? [...log].reverse() : log
+      const offset = params.offset ?? 0
+
+      return Promise.resolve({
+        events: ordered.slice(offset, offset + (params.limit ?? 100)),
+        meta: { total: log.length, limit: params.limit ?? 100, offset },
+        facets: undefined,
+      })
+    }) as never)
+  }
+
+  function loadButton(wrapper: VueWrapper) {
+    return wrapper.findAll('.pager button').find((b) => /Load (older|newer)/.test(b.text()))
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setRouteQuery({})
+  })
+
+  afterEach(() => {
+    listAuditEventsMock.mockReset()
+  })
+
+  it('pages 501 events to the end, one offset at a time', async () => {
+    pagedLog(501)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(lastParams()).toMatchObject({ limit: 100, order: 'desc' })
+
+    for (let page = 1; page <= 5; page++) {
+      await loadButton(wrapper)!.trigger('click')
+      await flushPromises()
+      expect(lastParams()).toMatchObject({ offset: page * 100, limit: 100 })
+    }
+
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(501)
+    expect(loadButton(wrapper)).toBeUndefined()
+    expect(wrapper.get('.pager').text()).toContain('Beginning of log')
+  })
+
+  it('shows the end state at once when exactly one page matches', async () => {
+    pagedLog(100)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
+    expect(loadButton(wrapper)).toBeUndefined()
+    expect(wrapper.get('.pager').text()).toContain('Beginning of log')
+  })
+
+  it('reads oldest first as asc, and extends the log newer-wards', async () => {
+    pagedLog(150)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'oldest')
+    await flushPromises()
+
+    expect(lastParams()).toMatchObject({ order: 'asc', offset: 0 })
+    expect(loadButton(wrapper)!.text()).toBe('Load newer')
+    expect(wrapper.find('.fb-clear').exists()).toBe(false)
+
+    await loadButton(wrapper)!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.pager').text()).toContain('End of log')
+  })
+
+  it('starts again from the first page when a facet changes', async () => {
+    pagedLog(250)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await loadButton(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(lastParams().offset).toBe(100)
+
+    selectFacet(wrapper, 'Resource', 'container')
+    await flushPromises()
+
+    expect(lastParams()).toMatchObject({ targetType: 'container', offset: 0 })
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
   })
 })

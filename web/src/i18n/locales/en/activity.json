@@ -60,6 +60,11 @@
           "label": "Time range",
           "all": "Any time"
         }
+      },
+      "order": {
+        "ariaLabel": "Time direction",
+        "newest": "Newest first",
+        "oldest": "Oldest first"
       }
     },
     "targetType": {

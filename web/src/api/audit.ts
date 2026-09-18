@@ -37,6 +37,8 @@ export interface ListAuditParams {
   until?: string
   /** Ask for the filter-bar facet counts too. Costs a grouped scan, so only the Activity page does. */
   facets?: boolean
+  /** desc (the server default) is newest first, asc oldest first. */
+  order?: 'desc' | 'asc'
   limit?: number
   offset?: number
 }
@@ -66,6 +68,7 @@ export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSign
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
   if (params.facets) q.set('facets', 'true')
+  if (params.order) q.set('order', params.order)
   appendListParams(q, params)
   return apiFetch<ListAuditResponse>(listUrl('/api/audit', q), { signal })
 }

@@ -24,6 +24,7 @@ import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/
 import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
 import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
 import { demoActionData } from './server'
+import { auditLastActionAt } from './audit'
 
 // Mirrors internal/api/workloads: Swarm services, Compose services grouped by (agent, project,
 // service), and the standalone containers that back neither. Demo mode has to project it here for
@@ -121,7 +122,8 @@ function serviceToWorkload(svc: Service): Workload {
     id: swarmWorkloadId(svc.serviceId),
     type: 'swarm',
     name: svc.name,
-    project: null,
+    // The stack namespace, as the server projects it: the Swarm analogue of a Compose project.
+    project: svc.stackName ?? null,
     status: serviceWorkloadStatus(svc),
     replicasDesired: svc.replicasDesired ?? null,
     replicasRunning: svc.replicasRunning ?? null,
@@ -318,6 +320,67 @@ const ALL_WORKLOADS: Workload[] = [
   ...containerWorkloads(),
 ]
 
+// The newest audit event against each workload or any container behind it — the server's
+// lastActionAt, which is a sort key only and never serialized.
+const LAST_ACTION_AT = new Map<string, string>(ALL_WORKLOADS.map((w) => {
+  if (w.type === 'swarm') {
+    const containers = ALL_CONTAINERS.filter(c => c.serviceId === w.id).map(c => c.containerId)
+    const own = auditLastActionAt('service', [w.id])
+    const instances = auditLastActionAt('container', containers)
+
+    return [w.id, own > instances ? own : instances]
+  }
+  const containers = ALL_CONTAINERS
+    .filter(c => containerIdentity(c).id === w.id)
+    .map(c => c.containerId)
+  const instances = auditLastActionAt('container', containers)
+  const own = w.type === 'compose' ? auditLastActionAt('compose_service', [w.id]) : ''
+
+  return [w.id, own > instances ? own : instances]
+}))
+
+// Attention tiers, as internal/api/workloads/sort.go buckets them.
+const REGISTRY_AUTH = new Set(['auth-failed', 'forbidden', 'no-credential'])
+
+// fallow-ignore-next-line complexity
+function attentionTier(w: Workload): number {
+  if (w.status === 'failed') return 0
+  if (ACTIVE_ROLLBACK.has(w.rolloutState ?? '')) return 1
+  if (w.rolloutState === 'paused' || REGISTRY_AUTH.has(w.updateState ?? '')) return 2
+  if (w.flags.length > 0 || w.stale) return 3
+  if (w.rolloutState === 'updating') return 4
+
+  return 5
+}
+
+function compareEmptyLast(a: string, b: string, dir: number): number {
+  if (a === b) return 0
+  if (!a) return 1
+  if (!b) return -1
+
+  return dir * (a < b ? -1 : 1)
+}
+
+// Mirrors sortWorkloads: attention by default, name as the final tie-break, dir overriding a key's
+// natural direction, and empty values last either way.
+function sortWorkloads(rows: Workload[], key: string | null, dirParam: string | null): Workload[] {
+  const direction = (natural: 'asc' | 'desc') => ((dirParam === 'asc' || dirParam === 'desc' ? dirParam : natural) === 'desc' ? -1 : 1)
+  const byName = (a: Workload, b: Workload) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+
+  if (key === 'name') return [...rows].sort((a, b) => direction('asc') * byName(a, b))
+
+  const byKey = (a: Workload, b: Workload): number => {
+    if (key === 'project') return compareEmptyLast(a.project ?? '', b.project ?? '', direction('asc'))
+    if (key === 'lastAction') {
+      return compareEmptyLast(LAST_ACTION_AT.get(a.id) ?? '', LAST_ACTION_AT.get(b.id) ?? '', direction('desc'))
+    }
+
+    return direction('asc') * (attentionTier(a) - attentionTier(b))
+  }
+
+  return [...rows].sort((a, b) => byKey(a, b) || byName(a, b))
+}
+
 function workloadMatchesSearch(w: Workload, search: string): boolean {
   if (!search) return true
   const needle = search.toLowerCase()
@@ -393,7 +456,7 @@ export function listWorkloadsData(params: URLSearchParams): {
     groups: countFacet(byChip(ALL_WORKLOADS.filter(w => matches(w, { type, project, group: null }))), w => w.group),
   }
 
-  const sorted = [...matched].sort((a, b) => a.name.localeCompare(b.name))
+  const sorted = sortWorkloads(matched, params.get('sort'), params.get('dir'))
   const page = paginate(sorted, params)
 
   const projects = [...new Set(ALL_WORKLOADS.map(w => w.project).filter(Boolean) as string[])].sort()

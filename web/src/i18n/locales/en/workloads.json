@@ -14,7 +14,7 @@
         "newRelease": "New releases"
       },
       "typeFilterAriaLabel": "Filter workloads by type",
-      "projectFilterAriaLabel": "Filter workloads by Compose project",
+      "projectFilterAriaLabel": "Filter workloads by Compose project or Swarm stack",
       "groupFilterAriaLabel": "Filter workloads by runhold.group label",
       "type": {
         "all": "All types",
@@ -40,7 +40,14 @@
           "body": "Services and standalone containers will appear here once they are running."
         }
       },
-      "stateAxisAriaLabel": "Workload state"
+      "stateAxisAriaLabel": "Workload state",
+      "sort": {
+        "ariaLabel": "Sort workloads",
+        "attention": "Attention first",
+        "name": "Name A–Z",
+        "project": "Project",
+        "lastAction": "Last action"
+      }
     },
     "card": {
       "openAriaLabel": "Open {name}",

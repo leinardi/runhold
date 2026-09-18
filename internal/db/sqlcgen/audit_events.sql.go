@@ -332,3 +332,41 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 	}
 	return items, nil
 }
+
+const listAuditLastActionByTarget = `-- name: ListAuditLastActionByTarget :many
+SELECT target_type, target_id, CAST(MAX(started_at) AS TEXT) AS last_action_at
+FROM audit_events
+WHERE target_type IN ('service', 'container', 'compose_service')
+GROUP BY target_type, target_id
+`
+
+type ListAuditLastActionByTargetRow struct {
+	TargetType   string
+	TargetID     string
+	LastActionAt string
+}
+
+// The most recent audit event per workload-relevant target, for the Workloads "Last action" sort.
+// started_at is RFC3339 UTC text, so MAX compares chronologically.
+func (q *Queries) ListAuditLastActionByTarget(ctx context.Context) ([]ListAuditLastActionByTargetRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditLastActionByTarget)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditLastActionByTargetRow{}
+	for rows.Next() {
+		var i ListAuditLastActionByTargetRow
+		if err := rows.Scan(&i.TargetType, &i.TargetID, &i.LastActionAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

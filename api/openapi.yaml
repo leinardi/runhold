@@ -799,7 +799,7 @@ components:
         project:
           type: string
           nullable: true
-          description: Compose project, or null for the other kinds.
+          description: Compose project or Swarm stack namespace; null for standalone.
         group:
           type: string
           description: >-
@@ -1004,6 +1004,7 @@ components:
             $ref: "#/components/schemas/FacetCount"
         projects:
           type: array
+          description: Compose projects and Swarm stack namespaces; standalone workloads have neither.
           items:
             $ref: "#/components/schemas/FacetCount"
         groups:
@@ -3694,11 +3695,22 @@ paths:
             enum: [all, needsAttention, updatesAvailable, newRelease]
         - name: sort
           in: query
+          description: >-
+            Presentation order. `attention` buckets workloads by health tier (failed, rolling back,
+            waiting on a human, standing condition, updating, steady) with name as the tie-break;
+            `project` orders by Compose project or Swarm stack, workloads with neither last;
+            `lastAction` puts the workload with the most recent audit event against it or any
+            backing container first, workloads never acted on last. Name breaks every tie. An
+            unrecognized value falls back to `attention`.
           schema:
             type: string
-            enum: [name, status, type, updated]
+            enum: [attention, name, project, lastAction]
+            default: attention
         - name: dir
           in: query
+          description: >-
+            Overrides the key's natural direction (ascending, except `lastAction`, which is newest
+            first). Empty values sort last in either direction.
           schema:
             type: string
             enum: [asc, desc]
@@ -3733,7 +3745,7 @@ paths:
                     items:
                       type: string
                     description: >-
-                      Every Compose project in the inventory, sorted — not just the ones on this
+                      Every Compose project and Swarm stack in the inventory, sorted — not just the ones on this
                       page, so a project picker built from it can still offer the project the
                       current page happens to exclude.
                   groups:
@@ -4442,6 +4454,15 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: order
+          in: query
+          description: >-
+            `desc` lists newest first, `asc` oldest first. Events that started in the same second are
+            ordered by id in the same direction, so offset paging never repeats or skips one.
+          schema:
+            type: string
+            enum: [desc, asc]
+            default: desc
         - name: limit
           in: query
           schema:
@@ -4469,6 +4490,8 @@ paths:
                     $ref: "#/components/schemas/PaginationMeta"
                   facets:
                     $ref: "#/components/schemas/AuditFacets"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 

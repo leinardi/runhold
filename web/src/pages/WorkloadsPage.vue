@@ -36,6 +36,7 @@ import {
   type ListWorkloadsResponse,
   type Workload,
   type WorkloadChip,
+  type WorkloadSort,
 } from '@/api/workloads'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -44,6 +45,7 @@ import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -97,6 +99,18 @@ const {
   },
 })
 
+// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
+// leaves it alone. Server-side, because the list is paginated — ordering one page would describe
+// that page, not the cluster.
+const sort = ref<string>('attention')
+
+const sortOptions = computed(() => [
+  { value: 'attention', label: t('workloads.page.sort.attention') },
+  { value: 'name', label: t('workloads.page.sort.name') },
+  { value: 'project', label: t('workloads.page.sort.project') },
+  { value: 'lastAction', label: t('workloads.page.sort.lastAction') },
+])
+
 // Server-side search means one request per keystroke without this.
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -117,6 +131,7 @@ const queryParams = computed(() => ({
   project: projectFilter.value || undefined,
   group: groupFilter.value || undefined,
   chip: activeChip.value,
+  sort: sort.value as WorkloadSort,
   limit: PAGE_SIZE,
 }))
 
@@ -257,6 +272,14 @@ function loadMore() {
       :dirty="hasFilters"
       @clear="clearFilters"
     >
+      <template #sort>
+        <SortChip
+          v-model="sort"
+          :label="t('workloads.page.sort.ariaLabel')"
+          :options="sortOptions"
+        />
+      </template>
+
       <SearchInput
         ref="searchRef"
         v-model="searchQuery"

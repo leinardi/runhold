@@ -85,9 +85,15 @@ func New(queries *db.Queries) *Handler {
 	return &Handler{queries: queries}
 }
 
+// Accepted values of the order query parameter.
+const (
+	orderDesc = "desc"
+	orderAsc  = "asc"
+)
+
 // List handles GET /api/audit.
 // Optional filters: actor, target_type, target_id, action, result, trigger, node_id,
-// run_id, since, until.
+// run_id, since, until. order is desc (default, newest first) or asc.
 // Pagination: limit (default 100, max 500), offset (default 0).
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	limit, offset := apierr.ParsePagination(req)
@@ -138,6 +144,16 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		}
 
 		filterParams.Until = until.UTC()
+	}
+
+	switch queryParams.Get("order") {
+	case "", orderDesc:
+	case orderAsc:
+		filterParams.Ascending = true
+	default:
+		apierr.WriteError(resp, http.StatusBadRequest, "invalid_param", "order must be desc or asc")
+
+		return
 	}
 
 	ctx := req.Context()

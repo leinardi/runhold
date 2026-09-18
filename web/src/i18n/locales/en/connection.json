@@ -14,6 +14,8 @@
     "next": "Next page",
     "range": "{from}–{to} of {total}",
     "loadOlder": "Load older",
-    "beginningOfLog": "Beginning of log"
+    "beginningOfLog": "Beginning of log",
+    "loadNewer": "Load newer",
+    "endOfLog": "End of log"
   }
 }

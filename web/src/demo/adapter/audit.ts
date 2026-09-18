@@ -91,6 +91,24 @@ const ALL_AUDIT: AuditEvent[] = [
 ].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
 const AUDIT_BY_ID = new Map(ALL_AUDIT.map(e => [e.operationId, e]))
+
+// The newest audit event per (target type, target id), as ListAuditLastActionByTarget answers it
+// for the workloads "Last action" sort.
+const LAST_ACTION = new Map<string, string>()
+for (const e of ALL_AUDIT) {
+  const key = `${e.targetType}\u0000${e.targetId}`
+  const seen = LAST_ACTION.get(key)
+  if (!seen || e.startedAt > seen) LAST_ACTION.set(key, e.startedAt)
+}
+
+// The newest audit time across the given targets of one type, '' when none has one.
+export function auditLastActionAt(targetType: AuditEvent['targetType'], targetIds: string[]): string {
+  return targetIds.reduce((latest, id) => {
+    const at = LAST_ACTION.get(`${targetType}\u0000${id}`) ?? ''
+
+    return at > latest ? at : latest
+  }, '')
+}
 type AuditFilterKey = 'target_type' | 'node_id' | 'action' | 'result' | 'trigger'
 
 const AUDIT_FACET_FIELDS: Record<AuditFilterKey, (e: AuditEvent) => string | null | undefined> = {
@@ -124,7 +142,9 @@ export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; 
   const applyExcept = (skip: AuditFilterKey | null) =>
     base.filter(e => facetFilters.every(f => f.key === skip || AUDIT_FACET_FIELDS[f.key](e) === f.value))
 
-  const matched = applyExcept(null)
+  // Newest first unless asked otherwise, with the operation id breaking ties in the same direction
+  // the way the server breaks them by row id.
+  const matched = params.get('order') === 'asc' ? [...applyExcept(null)].reverse() : applyExcept(null)
 
   const facets: AuditFacets | undefined = params.get('facets') === 'true'
     ? {

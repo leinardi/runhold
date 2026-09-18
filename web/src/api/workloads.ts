@@ -27,6 +27,9 @@ export type WorkloadFacets = components['schemas']['WorkloadFacets']
 /** The chip filters the filter bar offers, matching the server's own vocabulary. */
 export type WorkloadChip = 'all' | 'needsAttention' | 'updatesAvailable' | 'newRelease'
 
+/** Presentation order; the server defaults to attention first. */
+export type WorkloadSort = 'attention' | 'name' | 'project' | 'lastAction'
+
 export interface ListWorkloadsParams {
   search?: string
   type?: Workload['type']
@@ -34,7 +37,7 @@ export interface ListWorkloadsParams {
   /** Exact `runhold.group` label value. Combines with the other filters. */
   group?: string
   chip?: WorkloadChip
-  sort?: 'name' | 'status' | 'type' | 'updated'
+  sort?: WorkloadSort
   dir?: 'asc' | 'desc'
   limit?: number
   offset?: number

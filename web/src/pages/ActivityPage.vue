@@ -21,15 +21,16 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery } from '@tanstack/vue-query'
+import { useInfiniteQuery } from '@tanstack/vue-query'
 import { Download, History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
-import type { ListAuditParams } from '@/api/audit'
+import type { ListAuditParams, ListAuditResponse } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useNodeNames } from '@/composables/useNodeNames'
@@ -56,7 +57,15 @@ function routeParam(key: string): string {
   return typeof raw === 'string' ? raw : ''
 }
 
-const limit = ref(PAGE_SIZE)
+// Time direction. Presentation order rather than narrowing, so it is kept outside
+// useResourceFilters and Clear filters leaves it alone; it is part of the query key, so changing it
+// starts again from the first page.
+const order = ref<string>('newest')
+
+const orderOptions = computed(() => [
+  { value: 'newest', label: t('activity.page.order.newest') },
+  { value: 'oldest', label: t('activity.page.order.oldest') },
+])
 
 // Every facet narrows server-side. The log is unbounded and paginated, so a filter applied to the
 // loaded page would describe the page rather than the log — an operator looking for last week's
@@ -96,7 +105,8 @@ watch(rangeFilter, (range) => {
 const runIdFilter = computed(() => routeParam('runId'))
 
 const queryParams = computed<ListAuditParams>(() => ({
-  limit: limit.value,
+  limit: PAGE_SIZE,
+  order: order.value === 'oldest' ? 'asc' : 'desc',
   facets: true,
   runId: runIdFilter.value || undefined,
   targetType: targetTypeFilter.value || undefined,
@@ -107,19 +117,32 @@ const queryParams = computed<ListAuditParams>(() => ({
   since: sinceIso.value || undefined,
 }))
 
-const { data, isPending, isFetching } = useQuery({
+// Pages of PAGE_SIZE by offset. A growing limit would stop growing at the 500 the server clamps it
+// to while still offering the button, silently truncating the log. Every facet and the order are in
+// the key, so changing one starts a fresh first page instead of appending to pages fetched under a
+// different query.
+const { data, isPending, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
   queryKey: computed(() => auditKeys.list(queryParams.value)),
-  queryFn: ({ signal }) => listAuditEvents(queryParams.value, signal),
+  queryFn: ({ pageParam, signal }) =>
+    listAuditEvents({ ...queryParams.value, offset: pageParam as number }, signal),
+  initialPageParam: 0,
+  getNextPageParam: (lastPage: ListAuditResponse, _pages: ListAuditResponse[], lastOffset: number) => {
+    const next = lastOffset + PAGE_SIZE
+
+    return next < lastPage.meta.total ? next : undefined
+  },
 })
 
-const events = computed(() => data.value?.events ?? [])
-// What the server counted for this query: the whole log when nothing is set, the matching set once
-// a facet is. Either way it is the number the pager walks through.
-const matchingTotal = computed(() => data.value?.meta.total ?? 0)
-const hasMore = computed(() => events.value.length >= limit.value)
+const pages = computed(() => data.value?.pages ?? [])
+const events = computed(() => pages.value.flatMap((page) => page.events))
+// The newest page's copy of the counts: they describe the whole matching log, and the latest
+// response is the most current answer. Either way it is the number the pager walks through.
+const latestPage = computed(() => pages.value.at(-1))
+const matchingTotal = computed(() => latestPage.value?.meta.total ?? 0)
+const hasMore = computed(() => hasNextPage.value)
 
-function loadOlder() {
-  limit.value += PAGE_SIZE
+function loadMore() {
+  void fetchNextPage()
 }
 
 function clearRunIdFilter() {
@@ -148,7 +171,7 @@ const filtered = computed(() => {
 // from those would describe the page while appearing to describe the log. A value with no matching
 // events is left out, as the console's menus do. The free-text search is client-side over the loaded
 // page, so these counts do not reflect it.
-const facetCounts = computed(() => data.value?.facets)
+const facetCounts = computed(() => latestPage.value?.facets)
 
 // Labels for the closed vocabularies the API defines. Every key spelled out rather than
 // interpolated, so the i18n linter can see which ones are used — the same rule useAuditResultLabel
@@ -265,6 +288,14 @@ const activeSheetFilters = computed(
       :dirty="isFiltered"
       @clear="clearFilters"
     >
+      <template #sort>
+        <SortChip
+          v-model="order"
+          :label="t('activity.page.order.ariaLabel')"
+          :options="orderOptions"
+        />
+      </template>
+
       <SearchInput
         v-model="searchQuery"
         :placeholder="t('activity.page.searchPlaceholder')"
@@ -345,9 +376,10 @@ const activeSheetFilters = computed(
         />
         <Pager
           mode="stream"
-          :loading="isFetching"
+          :loading="isFetchingNextPage"
           :has-more="hasMore"
-          @load-more="loadOlder"
+          :direction="order === 'oldest' ? 'newer' : 'older'"
+          @load-more="loadMore"
         />
       </template>
       <EmptyState

@@ -128,3 +128,11 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
 GROUP BY trigger;
+
+-- name: ListAuditLastActionByTarget :many
+-- The most recent audit event per workload-relevant target, for the Workloads "Last action" sort.
+-- started_at is RFC3339 UTC text, so MAX compares chronologically.
+SELECT target_type, target_id, CAST(MAX(started_at) AS TEXT) AS last_action_at
+FROM audit_events
+WHERE target_type IN ('service', 'container', 'compose_service')
+GROUP BY target_type, target_id;

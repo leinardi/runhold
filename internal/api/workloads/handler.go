@@ -89,7 +89,7 @@ type chipCountsJSON struct {
 type listResponse struct {
 	Items []workloadJSON `json:"items"`
 	Total int            `json:"total"`
-	// Projects is every Compose project in the inventory, not just the ones on this page — a project
+	// Projects is every Compose project and Swarm stack in the inventory, not just the ones on this page — a project
 	// picker built from the page would lose the option that filters to a project the page does not
 	// contain, which is exactly the option an operator is reaching for.
 	Projects []string `json:"projects"`
@@ -289,7 +289,7 @@ func (hdl *Handler) lookups(snap *snapshot) *lookups {
 	return lkp
 }
 
-// projectNames lists the distinct Compose projects present, sorted so the picker does not reorder
+// projectNames lists the distinct Compose projects and Swarm stacks present, sorted so the picker does not reorder
 // itself between polls.
 func projectNames(all []workload) []string {
 	names := make([]string, 0, len(all))
@@ -519,46 +519,6 @@ func applyChip(all []workload, chip string) []workload {
 	}
 
 	return result
-}
-
-// sortWorkloads orders the result. Name is the default and the tie-break for every other key, so
-// the order is total — an unstable list reshuffles under the operator between polls.
-func sortWorkloads(all []workload, key, dir string) {
-	less := func(i, j int) bool { return all[i].Name < all[j].Name }
-
-	switch key {
-	case "status":
-		less = func(i, j int) bool {
-			if all[i].Status != all[j].Status {
-				return all[i].Status < all[j].Status
-			}
-
-			return all[i].Name < all[j].Name
-		}
-	case "type":
-		less = func(i, j int) bool {
-			if all[i].Type != all[j].Type {
-				return all[i].Type < all[j].Type
-			}
-
-			return all[i].Name < all[j].Name
-		}
-	case "updated":
-		less = func(i, j int) bool {
-			if all[i].CreatedAt != all[j].CreatedAt {
-				return all[i].CreatedAt < all[j].CreatedAt
-			}
-
-			return all[i].Name < all[j].Name
-		}
-	}
-
-	if dir == "desc" {
-		inner := less
-		less = func(i, j int) bool { return inner(j, i) }
-	}
-
-	sort.SliceStable(all, less)
 }
 
 func toJSON(wkl *workload) workloadJSON {

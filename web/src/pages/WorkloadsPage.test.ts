@@ -23,6 +23,7 @@ import { nextTick } from 'vue'
 import WorkloadsPage from './WorkloadsPage.vue'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
@@ -99,7 +100,7 @@ function selectFacet(wrapper: ReturnType<typeof mountPage>, label: string, value
 
 // The facets are addressed by their accessible name, which is what an operator reads.
 const TYPE_FACET = 'Filter workloads by type'
-const PROJECT_FACET = 'Filter workloads by Compose project'
+const PROJECT_FACET = 'Filter workloads by Compose project or Swarm stack'
 const GROUP_FACET = 'Filter workloads by runhold.group label'
 
 function facetShown(wrapper: ReturnType<typeof mountPage>, label: string): boolean {
@@ -373,6 +374,55 @@ describe('WorkloadsPage server-side filtering', () => {
     await flushPromises()
 
     expect(wrapper.find('.loadmore__btn').exists()).toBe(false)
+  })
+})
+
+// Sort is server-side, like every other ordering of a paginated list, and it is order rather than
+// narrowing: it never makes the bar dirty and Clear filters leaves it where the operator put it.
+describe('WorkloadsPage sort', () => {
+  it('asks for attention first by default', async () => {
+    mountPage()
+    await flushPromises()
+
+    expect(lastParams().sort).toBe('attention')
+  })
+
+  it('offers the four server orders', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const { options } = wrapper.getComponent(SortChip).props() as { options: readonly { value: string }[] }
+    expect(options.map((o) => o.value)).toEqual(['attention', 'name', 'project', 'lastAction'])
+  })
+
+  it('re-queries with the chosen order', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'lastAction')
+    await flushPromises()
+
+    expect(lastParams().sort).toBe('lastAction')
+    expect(wrapper.find('.fb-clear').exists()).toBe(false)
+  })
+
+  it('keeps the chosen order through Clear filters', async () => {
+    response.projects = ['media']
+    response.items = [makeWorkload()]
+    response.total = 1
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'project')
+    selectFacet(wrapper, PROJECT_FACET, 'media')
+    await flushPromises()
+
+    await wrapper.get('.fb-clear').trigger('click')
+    await flushPromises()
+
+    expect(lastParams().project).toBeUndefined()
+    expect(lastParams().sort).toBe('project')
   })
 })
 

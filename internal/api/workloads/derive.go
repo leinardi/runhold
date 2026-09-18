@@ -26,6 +26,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/api/serviceview"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
@@ -99,6 +100,9 @@ type workload struct {
 	AgentIDs     []string
 	Stale        bool
 	CreatedAt    string
+	// LastActionAt is the newest audit event against the workload or any container backing it,
+	// RFC3339 UTC, empty when nothing was ever done to it. Sort key only; not serialized.
+	LastActionAt string
 	// Group and Description are runhold.group and runhold.description, read straight off the
 	// declaration. Runhold displays them and never writes them: the label is the operator's, and
 	// grouping a workload differently is an IaC change.
@@ -159,9 +163,12 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	wkl := workload{
 		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
 		// the two derived kinds carry a prefix.
-		ID:           workloadid.Swarm(svc.ServiceID),
-		Type:         typeSwarm,
-		Name:         svc.Name,
+		ID:   workloadid.Swarm(svc.ServiceID),
+		Type: typeSwarm,
+		Name: svc.Name,
+		// The stack namespace is the Swarm analog of a Compose project: the unit an operator
+		// deployed together and reasons in. Empty for a service deployed outside a stack.
+		Project:      svc.Stack.String,
 		Status:       swarmStatus(svc, tasks),
 		UpdateState:  policyState,
 		RolloutState: svc.UpdateState.String,
@@ -191,8 +198,13 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	// what is running, and a half-finished rollout is exactly when those differ.
 	refs := make([]string, 0, len(tasks))
 	digests := make([]string, 0, len(tasks))
+	containerIDs := make([]string, 0, len(tasks))
 
 	for _, task := range tasks {
+		if task.ContainerID.Valid {
+			containerIDs = append(containerIDs, task.ContainerID.String)
+		}
+
 		refs = append(refs, task.ImageRef)
 
 		if task.ImageDigest.Valid {
@@ -219,6 +231,13 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	}
 
 	applyImages(&wkl, refs, digests)
+
+	// Actions on the service itself and on any of its running task containers both count: a restart
+	// of one replica is something that was done to this workload.
+	wkl.LastActionAt = max(
+		lkp.latestAction(audit.TargetService, svc.ServiceID),
+		lkp.latestAction(audit.TargetContainer, containerIDs...),
+	)
 
 	// svc.AgentID is deliberately not added: like a task's, it names the agent that reported the
 	// service, which for a Swarm service is a manager rather than any node running it.
@@ -368,12 +387,16 @@ type group struct {
 	// into one answer would report a crash-looping container exactly as it reports one an operator
 	// deliberately stopped.
 	states map[string]int64
+	// containerIDs are the instances folded in, whose audit rows count towards the workload's
+	// last action.
+	containerIDs []string
 }
 
 // add folds one container into the group.
 func (g *group) add(cont *db.Container, lkp *lookups) {
 	g.total++
 	g.refs = append(g.refs, cont.ImageRef)
+	g.containerIDs = append(g.containerIDs, cont.ContainerID)
 
 	if g.labels == "" && cont.Labels.Valid {
 		g.labels = cont.Labels.String
@@ -458,6 +481,16 @@ func (g *group) finish(lkp *lookups) workload {
 	g.applyUpdateState(lkp)
 
 	g.workload.Stale = anyAgentOffline(g.workload.AgentIDs, lkp)
+
+	// A standalone workload's own audit key is its container, already among containerIDs. A Compose
+	// refresh is recorded against the workload id itself (refresh.go), so that key counts too.
+	g.workload.LastActionAt = lkp.latestAction(audit.TargetContainer, g.containerIDs...)
+	if g.workload.Type == typeCompose {
+		g.workload.LastActionAt = max(
+			g.workload.LastActionAt,
+			lkp.latestAction(audit.TargetComposeService, g.workload.ID),
+		)
+	}
 
 	if g.unmanage {
 		g.workload.Flags = appendUnique(g.workload.Flags, "unmanaged-resource")

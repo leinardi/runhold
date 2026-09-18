@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/composeplan"
@@ -56,6 +57,9 @@ type snapshot struct {
 	// this endpoint promises describes the same moment as the rest, and orphan classification is
 	// one of the flags.
 	composeRows consumers.ComposeAuthorityRows
+	// lastActions is the newest audit event per service, container and Compose service target, read
+	// in the same transaction so the Last action sort describes the same moment as the rows it orders.
+	lastActions []db.AuditLastAction
 }
 
 // readSnapshot reads every input table inside one explicit read transaction.
@@ -122,6 +126,11 @@ func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
 		return nil, fmt.Errorf("list compose declaration coverage: %w", err)
 	}
 
+	snap.lastActions, err = qtx.ListAuditLastActionByTarget(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list audit last actions: %w", err)
+	}
+
 	err = readTx.Rollback()
 	if err != nil {
 		return nil, fmt.Errorf("close workload read transaction: %w", err)
@@ -167,6 +176,28 @@ type lookups struct {
 	// composeAuthority is what each node's configured Compose projects declare. Nil when no
 	// declaration authority is available, which suppresses the orphan flag rather than guessing.
 	composeAuthority *consumers.ComposeAuthority
+	// lastActionAt is the newest audit started_at per (target type, target id), keyed by
+	// lastActionKey.
+	lastActionAt map[string]string
+}
+
+// lastActionKey is the lastActionAt index for one audit target.
+func lastActionKey(targetType audit.TargetType, targetID string) string {
+	return string(targetType) + "\x00" + targetID
+}
+
+// latestAction is the newest audit time across the given targets, empty when none has one. The
+// stored values are RFC3339 UTC text, so the lexical maximum is the chronological one.
+func (lkp *lookups) latestAction(targetType audit.TargetType, targetIDs ...string) string {
+	latest := ""
+
+	for _, targetID := range targetIDs {
+		if at := lkp.lastActionAt[lastActionKey(targetType, targetID)]; at > latest {
+			latest = at
+		}
+	}
+
+	return latest
 }
 
 // release returns the release row for a resolved reference, or nil when release detection has not
@@ -198,6 +229,12 @@ func buildLookups(
 		checksByRef:          make(map[string][]db.ImageCheck),
 		releasesByRef:        make(map[string]db.ImageReleaseCheck, len(snap.releaseChecks)),
 		imageDefaults:        defaults,
+		lastActionAt:         make(map[string]string, len(snap.lastActions)),
+	}
+
+	for idx := range snap.lastActions {
+		row := &snap.lastActions[idx]
+		lkp.lastActionAt[lastActionKey(audit.TargetType(row.TargetType), row.TargetID)] = row.LastActionAt
 	}
 
 	for idx := range snap.imageChecks {

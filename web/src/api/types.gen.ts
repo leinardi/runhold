@@ -1795,7 +1795,9 @@ export interface paths {
                     group?: string;
                     /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
                     chip?: "all" | "needsAttention" | "updatesAvailable" | "newRelease";
-                    sort?: "name" | "status" | "type" | "updated";
+                    /** @description Presentation order. `attention` buckets workloads by health tier (failed, rolling back, waiting on a human, standing condition, updating, steady) with name as the tie-break; `project` orders by Compose project or Swarm stack, workloads with neither last; `lastAction` puts the workload with the most recent audit event against it or any backing container first, workloads never acted on last. Name breaks every tie. An unrecognized value falls back to `attention`. */
+                    sort?: "attention" | "name" | "project" | "lastAction";
+                    /** @description Overrides the key's natural direction (ascending, except `lastAction`, which is newest first). Empty values sort last in either direction. */
                     dir?: "asc" | "desc";
                     limit?: number;
                     offset?: number;
@@ -1816,7 +1818,7 @@ export interface paths {
                             items: components["schemas"]["Workload"][];
                             /** @description Matching workloads, before pagination. */
                             total: number;
-                            /** @description Every Compose project in the inventory, sorted — not just the ones on this page, so a project picker built from it can still offer the project the current page happens to exclude. */
+                            /** @description Every Compose project and Swarm stack in the inventory, sorted — not just the ones on this page, so a project picker built from it can still offer the project the current page happens to exclude. */
                             projects: string[];
                             /** @description Every `runhold.group` value in the inventory, sorted, and whole for the same reason projects is: a group filter built from the loaded page cannot offer a group that page does not contain. */
                             groups: string[];
@@ -2660,6 +2662,8 @@ export interface paths {
                     until?: string;
                     /** @description When true, the response also carries per-value counts for the filter-bar facets. Opt-in because it costs a grouped scan of the matching events, which the per-target activity tabs have no menu to spend it on. */
                     facets?: boolean;
+                    /** @description `desc` lists newest first, `asc` oldest first. Events that started in the same second are ordered by id in the same direction, so offset paging never repeats or skips one. */
+                    order?: "desc" | "asc";
                     limit?: number;
                     offset?: number;
                 };
@@ -2682,6 +2686,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
             };
         };
@@ -3430,7 +3435,7 @@ export interface components {
             /** @enum {string} */
             type: "swarm" | "compose" | "standalone";
             name: string;
-            /** @description Compose project, or null for the other kinds. */
+            /** @description Compose project or Swarm stack namespace; null for standalone. */
             project?: string | null;
             /** @description The `runhold.group` label, absent when unset. A grouping an operator declared, which Runhold displays and filters by and never assigns: changing it is an IaC change. */
             group?: string;
@@ -3504,6 +3509,7 @@ export interface components {
         /** @description Per-value counts for the type, project and group facets, each taken over the whole matching set with every OTHER active filter applied (search, chip and the remaining facets) but not its own — so each count is what the list would show if that value were chosen. Sorted by value. */
         WorkloadFacets: {
             types: components["schemas"]["FacetCount"][];
+            /** @description Compose projects and Swarm stack namespaces; standalone workloads have neither. */
             projects: components["schemas"]["FacetCount"][];
             groups: components["schemas"]["FacetCount"][];
         };

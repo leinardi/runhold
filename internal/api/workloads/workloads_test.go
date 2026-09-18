@@ -33,6 +33,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/workloads"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
@@ -1197,6 +1198,7 @@ type serviceSeed struct {
 	running int64
 	labels  string
 	rollout string
+	stack   string
 }
 
 type taskSeed struct {
@@ -1206,6 +1208,7 @@ type taskSeed struct {
 	image     string
 	current   string
 	desired   string
+	container string
 }
 
 func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
@@ -1221,6 +1224,7 @@ func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
 		ImageRef:        seed.image,
 		Labels:          sql.NullString{String: seed.labels, Valid: seed.labels != ""},
 		UpdateState:     sql.NullString{String: seed.rollout, Valid: seed.rollout != ""},
+		Stack:           sql.NullString{String: seed.stack, Valid: seed.stack != ""},
 	})
 }
 
@@ -1237,6 +1241,7 @@ func seedTask(t *testing.T, queries *db.Queries, seed *taskSeed) {
 		ImageRef:     seed.image,
 		CurrentState: seed.current,
 		DesiredState: seed.desired,
+		ContainerID:  sql.NullString{String: seed.container, Valid: seed.container != ""},
 		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
 	})
 	if err != nil {
@@ -1592,4 +1597,142 @@ func postRefreshDigest(
 	hdl.RefreshDigest(rec, req)
 
 	return rec
+}
+
+func recordAction(
+	t *testing.T,
+	queries *db.Queries,
+	targetType audit.TargetType,
+	targetID string,
+	at time.Time,
+) {
+	t.Helper()
+
+	err := audit.New(queries).Record(context.Background(), &audit.Event{
+		OperationID: fmt.Sprintf("op-%s-%s-%d", targetType, targetID, at.Unix()),
+		Trigger:     audit.TriggerManual,
+		Actor:       "alice",
+		TargetType:  targetType,
+		TargetID:    targetID,
+		Action:      "restart",
+		Result:      audit.ResultSuccess,
+		StartedAt:   at,
+	})
+	if err != nil {
+		t.Fatalf("record audit event: %v", err)
+	}
+}
+
+// A Swarm service reports its stack as its project, so stacks group, filter and sort beside Compose
+// projects; a service outside any stack has none.
+func TestWorkloads_SwarmStackIsTheProject(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+	seedService(t, queries, &serviceSeed{
+		id:      "svc-api",
+		name:    "edge_api",
+		mode:    "replicated",
+		image:   "api:1",
+		desired: 1,
+		running: 1,
+		stack:   "edge",
+	})
+	seedService(t, queries, &serviceSeed{
+		id: "svc-loose", name: "loose", mode: "replicated", image: "api:1", desired: 1, running: 1,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id:      "ctr-web",
+		name:    "media-web-1",
+		project: "media",
+		service: "web",
+		image:   "nginx:1",
+		status:  "running",
+	})
+
+	list := listWorkloads(t, queries, "?sort=project")
+
+	if got := namesOf(list.Items); !slices.Equal(got, []string{"edge_api", "web", "loose"}) {
+		t.Errorf(
+			"project order = %v, want the stack and the project first, the unstacked service last",
+			got,
+		)
+	}
+
+	if !slices.Equal(list.Projects, []string{"edge", "media"}) {
+		t.Errorf("projects = %v, want the stack beside the Compose project", list.Projects)
+	}
+
+	facet := map[string]int{}
+	for _, entry := range list.Facets.Projects {
+		facet[entry.Value] = entry.Count
+	}
+
+	if facet["edge"] != 1 || facet["media"] != 1 {
+		t.Errorf("project facet = %v, want the stack counted", list.Facets.Projects)
+	}
+
+	filtered := listWorkloads(t, queries, "?project=edge")
+	if got := namesOf(filtered.Items); !slices.Equal(got, []string{"edge_api"}) {
+		t.Errorf("project=edge = %v, want the stack's service", got)
+	}
+}
+
+// Last action is the newest audit event against the workload or any instance behind it: a restart of
+// one Swarm task container, or of one Compose container, is something done to the workload.
+func TestWorkloads_SortByLastAction(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+
+	seedService(t, queries, &serviceSeed{
+		id:      "svc-own",
+		name:    "own-action",
+		mode:    "replicated",
+		image:   "api:1",
+		desired: 1,
+		running: 1,
+	})
+	seedService(t, queries, &serviceSeed{
+		id:      "svc-task",
+		name:    "task-action",
+		mode:    "replicated",
+		image:   "api:1",
+		desired: 1,
+		running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id:        "task-1",
+		serviceID: "svc-task",
+		image:     "api:1",
+		current:   "running",
+		desired:   "running",
+		container: "ctr-task-1",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id:      "ctr-web",
+		name:    "media-web-1",
+		project: "media",
+		service: "web",
+		image:   "nginx:1",
+		status:  "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "untouched", image: "redis:7", status: "running",
+	})
+
+	base := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	recordAction(t, queries, audit.TargetService, "svc-own", base)
+	recordAction(t, queries, audit.TargetService, "svc-task", base.Add(-time.Hour))
+	recordAction(t, queries, audit.TargetContainer, "ctr-task-1", base.Add(2*time.Hour))
+	recordAction(t, queries, audit.TargetContainer, "ctr-web", base.Add(time.Hour))
+
+	list := listWorkloads(t, queries, "?sort=lastAction")
+
+	want := []string{"task-action", "web", "own-action", "untouched"}
+	if got := namesOf(list.Items); !slices.Equal(got, want) {
+		t.Errorf("lastAction order = %v, want %v", got, want)
+	}
 }
