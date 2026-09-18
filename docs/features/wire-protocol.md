@@ -187,7 +187,8 @@ request/reply correlation only, and corresponds to no `audit_events` row.
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
 `logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`, `inspect.container`,
 `inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, and from v0.6
-`network.remove`, `volume.remove`, `config.remove`, `secret.remove`.
+`network.remove`, `volume.remove`, `config.remove`, `secret.remove`, and from protocol version 3
+`agentlogs.start`.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -657,6 +658,27 @@ classification in `failure` and drops the text.
 happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
 `POST /api/services/{id}/logs`) before the `action.request` is dispatched.
 
+`agentlogs.start` streams the agent's own log output rather than a container's. Its one param,
+`start`, is a JSON-encoded `AgentLogsStartPayload`: `streamId`, `tail` (how many of the retained
+lines to send first; `0` sends all of them; the REST endpoint defaults it to 500) and `follow`.
+There is no `since`/`until`/`timestamps`: the agent retains its last ~1 MiB of output in memory
+(8 KiB per line at most), redacted of URL credentials exactly as its stdout is, and sends those
+lines as `logs.chunk` frames of at most 256 KiB of text, then — when following — every new line.
+It is stopped with `logs.stop` like any other stream. An agent serves at most four such readers at
+once; past that it answers with a `logs.end` whose `reason` is `refused` and whose `code` is
+`too_many_streams`. A reader that falls 256 lines behind the logger is dropped and its stream ends
+with `reason` `overflow`. The controller refuses to dispatch it to a session whose hello
+advertised a protocol version below 3, and caps agent log streams at four per agent and 32 overall.
+Each agent log stream is held on a 90-second lease that the viewing browser renews
+(`POST /api/streams/{streamId}/keepalive`); one nobody renewed is reclaimed the next time a stream is
+asked for, and the controller sends its agent `logs.stop` so the agent's own reader slot is freed
+too. The agent frees that slot synchronously on `logs.stop`, so a stop followed at once by a new
+`agentlogs.start` finds it free.
+
+The controller accepts `logs.chunk` and `logs.end` frames only from the session a stream was
+started on: a frame for a stream it never registered, one served by another agent, or one bound
+to a session that has since been replaced, is dropped.
+
 `terminal.start` action params: `session_id` (required), `start` — a JSON-encoded
 `TerminalStartParams` object (`cmd`, `candidates`, `cols`, `rows`); the envelope's own `targetId`
 (not a params entry) is the container ID. `candidates` is the configured `terminal.default_shells`
@@ -1000,13 +1022,14 @@ The wire protocol does not have an explicit version field in v0.1. Forward compa
 maintained by ignoring unknown `type` values and unknown `payload` fields. A version
 negotiation handshake will be added if breaking changes are needed in a future release.
 
-What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **2** as of v0.7),
-which the controller reads to decide what an *absence* means. Two behaviors depend on it today:
+What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **3** as of v0.8),
+which the controller reads to decide what an *absence* means. Three behaviors depend on it today:
 
 | Version | Meaning |
 | --- | --- |
 | `>= 1` (v0.6) | The agent reports Compose capability and declared project sets. Below it, an absent capability report is permanent and the answer is to upgrade the agent, not to wait. |
 | `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
+| `>= 3` (v0.8) | The agent streams its own logs (`agentlogs.start`, `wire.ProtocolVersionAgentLogs`). Below it, `POST /api/agents/{agentId}/logs` answers `409 agent_unsupported` rather than dispatching an action the agent would silently ignore. The live session's hello decides, not the stored row. |
 
 A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
 "this agent predates the field", never "this agent is faulty".

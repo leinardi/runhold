@@ -110,8 +110,11 @@ type Hub struct {
 	pending   map[string]chan wire.ActionResultPayload
 	streamsMu sync.RWMutex
 	streams   map[string]*streamEntry // streamID → routing entry for active log streams
-	termMu    sync.RWMutex
-	termSinks map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+	// streamClock reads the time stream leases are measured against; nil means time.Now. A field so
+	// a test can age a lease without waiting for it.
+	streamClock func() time.Time
+	termMu      sync.RWMutex
+	termSinks   map[string]*terminalSink // sessionID → routing entry for active terminal sessions
 
 	// pingInterval and pingTimeout drive each session's liveness probe (see pingLoop). Set once at
 	// construction and never mutated afterwards, so the per-session goroutines read them without
@@ -177,6 +180,14 @@ type Hub struct {
 
 // Option customizes a Hub at construction.
 type Option func(*Hub)
+
+// WithStreamClock sets the clock stream leases are measured against, so a test can age a lease
+// instead of waiting AgentStreamLease out. A nil clock keeps time.Now.
+func WithStreamClock(clock func() time.Time) Option {
+	return func(hub *Hub) {
+		hub.streamClock = clock
+	}
+}
 
 // WithPingConfig sets the per-session liveness-probe cadence, ignoring non-positive values so a
 // caller holding a zero-valued config keeps the package defaults.

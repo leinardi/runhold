@@ -118,7 +118,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 			// Log stream and browser event stream — viewer role sufficient.
 			protectedRouter.Post("/containers/{id}/logs", srv.handlers.logs.StartContainerLogs)
 			protectedRouter.Post("/services/{id}/logs", srv.handlers.logs.StartServiceLogs)
+			protectedRouter.Post("/agents/{agentId}/logs", srv.handlers.logs.StartAgentLogs)
 			protectedRouter.Delete("/streams/{streamId}", srv.handlers.logs.StopStream)
+			protectedRouter.Post("/streams/{streamId}/keepalive", srv.handlers.logs.RenewStream)
 			protectedRouter.Get("/stream/events", srv.handlers.stream.EventsHandler)
 
 			// Audit log — viewer role sufficient.

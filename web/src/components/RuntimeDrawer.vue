@@ -50,6 +50,8 @@ import { inspectService } from '@/api/services'
 import { inspectNode } from '@/api/nodes'
 import { getTask } from '@/api/tasks'
 import {
+  renewLogStream,
+  startAgentLogs,
   startContainerLogs,
   startServiceLogs,
   stopLogStream,
@@ -57,6 +59,8 @@ import {
   type LogsStartOptions,
 } from '@/api/logs'
 import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
+import { ApiError } from '@/api/errors'
+import { agentServesOwnLogs } from '@/composables/useAgentReachability'
 import { listTasks } from '@/api/tasks'
 import InspectTab from '@/components/runtime/InspectTab.vue'
 import LogsTab from '@/components/runtime/LogsTab.vue'
@@ -74,16 +78,23 @@ const props = withDefaults(defineProps<{
   title: string
   subtitle?: string | null
   initialTab?: RuntimeTab
+  // A node drawer's logs are its agent's own: the agent bound to the node, and whether it is
+  // reachable. Unused for other targets.
+  agentId?: string | null
+  agentStatus?: string | null
 }>(), {
   initialTab: 'inspect',
   subtitle: null,
+  agentId: null,
+  agentStatus: null,
 })
 
 const emit = defineEmits<{
   close: []
 }>()
 
-const activeTab = ref<RuntimeTab>(props.initialTab ?? 'inspect')
+// Settled below, once the tabs this target has are known.
+const activeTab = ref<RuntimeTab>('inspect')
 const fullScreen = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
 const prevInspectData = ref<Record<string, unknown> | null>(null)
@@ -127,6 +138,11 @@ let logsRequest = 0
 let terminalTasksRequest = 0
 let activeStreamId: string | null = null
 let unsubscribeLogs: (() => void) | null = null
+let renewTimer: ReturnType<typeof setInterval> | null = null
+
+// An agent-logs stream is leased for 90 seconds by the controller; renewing well inside that keeps
+// an open view's slot through a missed beat or two.
+const AGENT_STREAM_RENEW_MS = 30_000
 let copyTimer: ReturnType<typeof setTimeout> | null = null
 
 const tabIcon = computed(() => {
@@ -160,8 +176,18 @@ const logsCapLabel = computed(() => (
     : t('drawer.logs.capLines', { count: logsLineCap.value })
 ))
 
+// A node's logs are its agent's own output: no time window to show, only how many lines were asked
+// for.
 const logsStreamHeader = computed(() => (
-  t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap: logsCapLabel.value })
+  isNodeTarget.value
+    ? t('drawer.logs.agentStreamHeader', { targetId: props.title, cap: logsCapLabel.value })
+    : t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap: logsCapLabel.value })
+))
+
+const logsTruncatedNote = computed(() => (
+  isNodeTarget.value
+    ? t('drawer.logs.agentTruncatedNote', { cap: logsCapLabel.value })
+    : t('drawer.logs.truncatedNote', { cap: logsCapLabel.value })
 ))
 
 // True when the engine may hold more history than the selected tail retrieved —
@@ -170,7 +196,28 @@ const logsTruncated = computed(() => (
   logsLineCap.value !== 'all' && logsLines.value.length >= Number(logsLineCap.value)
 ))
 
-const hasLogs = computed(() => props.targetType !== 'node' && props.targetType !== 'task')
+const isNodeTarget = computed(() => props.targetType === 'node')
+
+// A node's logs are its agent's, which need only the agent's session: an online or degraded agent
+// (Docker unreachable, socket up) serves them. Anything else — offline, or a status nobody knows —
+// does not, which is the same answer Node Detail's own button gives.
+const hasLogs = computed(() => (
+  props.targetType !== 'task'
+  && (!isNodeTarget.value || (!!props.agentId && agentServesOwnLogs(props.agentStatus)))
+))
+
+// A terminal attaches to a container, so only a container or a service (through one of its tasks)
+// has one.
+const hasTerminal = computed(() => props.targetType === 'container' || props.targetType === 'service')
+
+// The tab the drawer can actually show: one this target does not have falls back to Inspect.
+function availableTab(tab: RuntimeTab | undefined): RuntimeTab {
+  if (tab === 'logs' && hasLogs.value) return 'logs'
+  if (tab === 'terminal' && hasTerminal.value) return 'terminal'
+  return 'inspect'
+}
+
+activeTab.value = availableTab(props.initialTab)
 
 // Container targets attach directly; service targets resolve to one of their running task
 // containers (picked below), since the terminal wire protocol always addresses one container.
@@ -252,13 +299,47 @@ function formatLogLine(line: LogLine): string {
   return `${prefix}${stream}${line.line}`
 }
 
-function cleanupLogs() {
+function stopRenewing() {
+  if (renewTimer) clearInterval(renewTimer)
+  renewTimer = null
+}
+
+// Keeps an agent stream's lease. A stream the controller no longer knows has been reclaimed, and
+// the view says so rather than waiting on lines that will not come.
+function renewAgentStream(streamId: string) {
+  stopRenewing()
+  renewTimer = setInterval(() => {
+    renewLogStream(streamId).catch((err: unknown) => {
+      // A stream that already ended was unregistered by that end; the 404 says nothing new.
+      if (!(err instanceof ApiError) || err.status !== 404 || activeStreamId !== streamId || logsEnded.value) return
+      stopRenewing()
+      logsEnded.value = true
+      logsEndReason.value = 'expired'
+    })
+  }, AGENT_STREAM_RENEW_MS)
+}
+
+// The page is going away — a reload, a closed tab, or into the back/forward cache — and unmount
+// will not run. The stop is sent with keepalive so it outlives the page, and the controller frees
+// the stream now rather than when its lease runs out.
+function stopOnPageHide() {
+  cleanupLogs({ keepalive: true })
+}
+
+// A page restored from the back/forward cache had its stream stopped on the way in; it starts a
+// fresh one if the logs are what it was showing.
+function resumeOnPageShow(event: PageTransitionEvent) {
+  if (event.persisted) void startLogs()
+}
+
+function cleanupLogs(options: { keepalive?: boolean } = {}) {
+  stopRenewing()
   logsRequest++
   unsubscribeLogs?.()
   unsubscribeLogs = null
   const streamId = activeStreamId
   activeStreamId = null
-  if (streamId) void stopLogStream(streamId)
+  if (streamId) void stopLogStream(streamId, options).catch(() => {})
   logsLoading.value = false
 }
 
@@ -271,6 +352,15 @@ function restartLogs() {
 function toggleLive() {
   logsLive.value = !logsLive.value
   restartLogs()
+}
+
+// The agent keeps its recent lines in memory, so its stream takes a line count and nothing else;
+// "all" asks for every retained line.
+function startNodeAgentLogs() {
+  return startAgentLogs(props.agentId ?? '', {
+    follow: logsLive.value,
+    tail: logsLineCap.value === 'all' ? 0 : Number(logsLineCap.value),
+  })
 }
 
 function buildLogsOptions(): LogsStartOptions {
@@ -297,7 +387,7 @@ function downloadLogs() {
 // fallow-ignore-next-line complexity
 async function startLogs() {
   if (!props.open || activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
-  if (!logsRangeUserSet.value) logsRange.value = resolvePreset('15m').getRange()
+  if (!isNodeTarget.value && !logsRangeUserSet.value) logsRange.value = resolvePreset('15m').getRange()
   const request = ++logsRequest
   logsLoading.value = true
   logsError.value = null
@@ -307,19 +397,23 @@ async function startLogs() {
   logsEndReason.value = null
   logsLines.value = []
   try {
-    const options = buildLogsOptions()
-    const started = props.targetType === 'service'
-      ? await startServiceLogs(props.targetId, options)
-      : await startContainerLogs(props.targetId, options)
+    const started = isNodeTarget.value
+      ? await startNodeAgentLogs()
+      : props.targetType === 'service'
+        ? await startServiceLogs(props.targetId, buildLogsOptions())
+        : await startContainerLogs(props.targetId, buildLogsOptions())
     if (request !== logsRequest) {
       void stopLogStream(started.streamId)
       return
     }
     activeStreamId = started.streamId
+    if (isNodeTarget.value) renewAgentStream(started.streamId)
     unsubscribeLogs = subscribeLogStream(
       started.streamId,
       (lines) => { logsLines.value = [...logsLines.value, ...lines] },
       (info: LogEndInfo) => {
+        // An ended stream is no longer the controller's to renew.
+        stopRenewing()
         logsEnded.value = true
         logsEndCode.value = info.code ?? null
         logsEndMessage.value = info.message ?? null
@@ -419,12 +513,8 @@ function drawerEntityType(kind: RuntimeTargetType): ShortcutEntityType {
 }
 
 const drawerTabActions = computed(() => ({
-  ...(hasLogs.value
-    ? {
-        L: () => { activeTab.value = 'logs' },
-        T: () => { activeTab.value = 'terminal' },
-      }
-    : {}),
+  ...(hasLogs.value ? { L: () => { activeTab.value = 'logs' } } : {}),
+  ...(hasTerminal.value ? { T: () => { activeTab.value = 'terminal' } } : {}),
   I: () => { activeTab.value = 'inspect' },
 }))
 
@@ -474,10 +564,16 @@ watch(
       terminalContainers.value = []
       terminalContainerId.value = null
     }
-    activeTab.value = tab ?? 'inspect'
+    activeTab.value = availableTab(tab)
     inspectView.value = 'pretty'
   },
 )
+
+// An agent that goes offline while its logs are open takes the tab with it; the stream it was
+// feeding ends on its own.
+watch(hasLogs, (available) => {
+  if (!available && activeTab.value === 'logs') activeTab.value = 'inspect'
+})
 
 watch(
   () => [props.open, activeTab.value, props.targetType, props.targetId] as const,
@@ -514,10 +610,14 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown, true)
+  window.addEventListener('pagehide', stopOnPageHide)
+  window.addEventListener('pageshow', resumeOnPageShow)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown, true)
+  window.removeEventListener('pagehide', stopOnPageHide)
+  window.removeEventListener('pageshow', resumeOnPageShow)
   cleanupLogs()
   if (copyTimer) clearTimeout(copyTimer)
 })
@@ -568,10 +668,10 @@ onUnmounted(() => {
                 :aria-selected="activeTab === 'logs'"
                 @click="activeTab = 'logs'"
               >
-                {{ t('drawer.tabs.logs') }}
+                {{ isNodeTarget ? t('drawer.tabs.agentLogs') : t('drawer.tabs.logs') }}
               </button>
               <button
-                v-if="hasLogs"
+                v-if="hasTerminal"
                 class="runtime-tab"
                 :class="{ active: activeTab === 'terminal' }"
                 type="button"
@@ -633,6 +733,8 @@ onUnmounted(() => {
           :logs-end-message="logsEndMessage"
           :logs-end-reason="logsEndReason"
           :logs-stream-header="logsStreamHeader"
+          :logs-truncated-note="logsTruncatedNote"
+          :show-range="!isNodeTarget"
           :logs-truncated="logsTruncated"
           :logs-cap-label="logsCapLabel"
           :filtered-log-lines="filteredLogLines"

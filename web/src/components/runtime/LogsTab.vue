@@ -18,6 +18,7 @@
   -->
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   AlertCircle,
@@ -35,7 +36,7 @@ import type { DateRangeValue } from '@/lib/pickers'
 // The logs tab renders what the drawer shell holds. The stream, its lines and every control live in
 // RuntimeDrawer, because this tab is mounted only while it is showing and the operator's range, line
 // cap, timestamps, wrap and search must survive a switch to another tab and back.
-defineProps<{
+const props = withDefaults(defineProps<{
   logsLive: boolean
   logsLoading: boolean
   logsError: string | null
@@ -45,10 +46,16 @@ defineProps<{
   logsEndReason: string | null
   logsStreamHeader: string
   logsTruncated: boolean
+  // What the truncation note says, which depends on where the lines come from.
+  logsTruncatedNote: string
   logsCapLabel: string
   filteredLogLines: LogLine[]
   formatLogLine: (line: LogLine) => string
-}>()
+  // A stream with no time window (an agent's own logs) shows no range picker.
+  showRange?: boolean
+}>(), {
+  showRange: true,
+})
 
 const logsLineCap = defineModel<string>('logsLineCap', { required: true })
 const logsShowTimestamps = defineModel<boolean>('logsShowTimestamps', { required: true })
@@ -62,6 +69,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// A stream that ended on something other than running out of lines, and what to say about it. The
+// agent's own stream can also be refused (too many readers) or dropped for falling behind.
+const endFailure = computed<string | null>(() => {
+  if (props.logsEndReason === 'error') return props.logsEndMessage || t('drawer.logs.streamError')
+  if (props.logsEndCode === 'too_many_streams') return t('drawer.logs.tooManyStreams')
+  if (props.logsEndReason === 'overflow') return t('drawer.logs.overflow')
+  if (props.logsEndReason === 'expired') return t('drawer.logs.expired')
+  return null
+})
 </script>
 
 <template>
@@ -86,7 +103,10 @@ const { t } = useI18n()
         {{ t('drawer.logs.liveTail') }}
       </button>
 
-      <div class="logs-range">
+      <div
+        v-if="showRange"
+        class="logs-range"
+      >
         <RangePicker
           default-preset="15m"
           trigger-class="logs-rangepick"
@@ -184,7 +204,7 @@ const { t } = useI18n()
         v-if="logsTruncated"
         class="ln"
       >
-        <span class="mg subtle">{{ t('drawer.logs.truncatedNote', { cap: logsCapLabel }) }}</span>
+        <span class="mg subtle">{{ logsTruncatedNote }}</span>
       </div>
       <div
         v-if="logsLoading"
@@ -214,14 +234,14 @@ const { t } = useI18n()
         {{ logsEndMessage || t('drawer.logs.driverUnsupported') }}
       </div>
       <div
-        v-else-if="logsEndReason === 'error' && !filteredLogLines.length"
+        v-else-if="endFailure && !filteredLogLines.length"
         class="runtime-state runtime-state--error logs-empty"
       >
         <AlertCircle
           :size="15"
           aria-hidden="true"
         />
-        {{ logsEndMessage || t('drawer.logs.streamError') }}
+        {{ endFailure }}
       </div>
       <template v-else-if="filteredLogLines.length">
         <div
@@ -232,10 +252,10 @@ const { t } = useI18n()
           {{ formatLogLine(line) }}
         </div>
         <div
-          v-if="logsEnded && logsEndReason === 'error'"
+          v-if="logsEnded && endFailure"
           class="ln"
         >
-          <span class="mg runtime-state--error">{{ logsEndMessage || t('drawer.logs.streamError') }}</span>
+          <span class="mg runtime-state--error">{{ endFailure }}</span>
         </div>
         <div
           v-else-if="logsEnded"

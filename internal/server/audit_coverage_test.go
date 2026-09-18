@@ -228,7 +228,11 @@ var auditExemptSpecRoutes = map[string]struct{}{
 	"POST /api/agents/enroll":                 {},
 	"POST /api/containers/{containerId}/logs": {},
 	"POST /api/services/{serviceId}/logs":     {},
-	"DELETE /api/streams/{streamId}":          {},
+	// The agent's own log output: a read-only stream, like the two above.
+	"POST /api/agents/{agentId}/logs": {},
+	"DELETE /api/streams/{streamId}":  {},
+	// Renewing a stream's lease is bookkeeping on a read-only stream.
+	"POST /api/streams/{streamId}/keepalive": {},
 	// Image-check endpoints query the remote registry; they do not mutate Docker state.
 	"POST /api/images/check":               {},
 	"POST /api/services/{serviceId}/check": {},

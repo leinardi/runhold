@@ -77,7 +77,10 @@ func run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	logger.Configure(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime)
+	// The agent keeps its own recent output in memory, redacted exactly as stdout is, so the console
+	// can show it without shell access to the host.
+	logRing := logger.NewRing(logger.DefaultRingBytes)
+	logger.ConfigureWithRing(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime, logRing)
 
 	log := logger.L()
 	log.Info("runhold agent starting")
@@ -156,7 +159,8 @@ func run() error {
 	).WithComposeCapability(composeBuilder.Build).
 		WithComposeDeclarations(composeBuilder.Declarations).
 		WithHeartbeatInterval(cfg.Controller.HeartbeatInterval).
-		WithDiskTelemetry(coll.DiskUsage, cfg.Telemetry.DiskInterval)
+		WithDiskTelemetry(coll.DiskUsage, cfg.Telemetry.DiskInterval).
+		WithLogRing(logRing)
 
 	// Run the health probe in the background for the lifetime of the agent.
 	go probe.Run(ctx)

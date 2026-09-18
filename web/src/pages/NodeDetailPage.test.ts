@@ -655,3 +655,77 @@ describe('NodeDetailPage navigation and capacity', () => {
     expect(routerMocks.push).toHaveBeenCalledWith({ path: '/containers', query: { node: 'node-1' } })
   })
 })
+
+// The agent's own logs need only its session: a degraded agent (Docker unreachable) still serves
+// them, so the action is refused only when the agent is offline.
+describe('NodeDetailPage agent logs', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    sessionMocks.isAdmin.value = false
+    vi.clearAllMocks()
+  })
+
+  for (const agentStatus of ['online', 'degraded'] as const) {
+    it(`opens the agent's logs in the runtime drawer when the agent is ${agentStatus}`, async () => {
+      const { getNode } = await import('@/api/nodes')
+      vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: 'agent-1', agentStatus }))
+
+      const wrapper = mountPage()
+      await flushPromises()
+
+      const action = findActionBtn(wrapper, 'View agent logs')
+      expect(action.props('disabled')).toBe(false)
+
+      action.vm.$emit('click')
+      await flushPromises()
+
+      const drawer = wrapper.findComponent({ name: 'RuntimeDrawer' })
+      expect(drawer.props('open')).toBe(true)
+      expect(drawer.props('initialTab')).toBe('logs')
+      expect(drawer.props('agentId')).toBe('agent-1')
+      expect(drawer.props('agentStatus')).toBe(agentStatus)
+    })
+  }
+
+  it('refuses the agent logs of an offline agent, saying why', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: 'agent-1', agentStatus: 'offline' }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const action = findActionBtn(wrapper, 'View agent logs')
+    expect(action.props('disabled')).toBe(true)
+    expect(action.props('reason')).toBe('Agent offline — no live log stream')
+  })
+})
+
+describe('NodeDetailPage agent logs availability', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    vi.clearAllMocks()
+  })
+
+  it('says no agent is bound when there is none, rather than calling it offline', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: null, agentStatus: 'online' }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const action = findActionBtn(wrapper, 'View agent logs')
+    expect(action.props('disabled')).toBe(true)
+    expect(action.props('reason')).toBe('No agent is bound to this node — no log stream')
+  })
+
+  // The drawer offers no Agent logs tab for an agent whose status is unknown; the button agrees.
+  it('refuses the agent logs while the agent\'s status is unknown', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: 'agent-1', agentStatus: null }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(findActionBtn(wrapper, 'View agent logs').props('disabled')).toBe(true)
+  })
+})

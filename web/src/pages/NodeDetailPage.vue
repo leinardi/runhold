@@ -56,7 +56,7 @@ import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
-import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { agentServesOwnLogs, isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
 import { usePrunePreflight } from '@/composables/usePrunePreflight'
@@ -119,6 +119,12 @@ const platformByImageRef = computed<Map<string, string>>(() => {
 
 const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
 const isLeader = computed(() => node.value?.managerStatus === 'leader')
+// Unavailable only when no agent session can answer: none bound, or the bound one not online or
+// degraded. The drawer answers with the same predicate, so the two never disagree.
+const agentLogsUnavailable = computed(() => !node.value?.agentId || !agentServesOwnLogs(node.value.agentStatus))
+const agentLogsReason = computed(() => (
+  node.value?.agentId ? t('nodes.detail.action.agentLogsOffline') : t('nodes.detail.action.agentLogsNoAgent')
+))
 const auditEvents = computed(() => auditData.value?.events ?? [])
 
 // Disk pressure is the same verdict the dashboard's Problems list reports for this node, read from
@@ -362,12 +368,14 @@ async function confirmRunPrune(override: boolean) {
           {{ t('nodes.detail.action.viewContainers') }}
         </Button>
 
-        <!-- View agent logs -->
+        <!-- View agent logs: the agent's own output, which needs only its session, so a degraded
+             agent (Docker unreachable) still serves it. -->
         <ActionBtn
           :icon="ScrollText"
           :label="t('nodes.detail.action.viewAgentLogs')"
-          :disabled="isOffline"
-          :reason="t('nodes.detail.action.agentLogsOffline')"
+          :disabled="agentLogsUnavailable"
+          :reason="agentLogsReason"
+          @click="openRuntime('logs')"
         />
       </div>
 
@@ -696,6 +704,8 @@ async function confirmRunPrune(override: boolean) {
     :initial-tab="runtimeTab"
     :title="node?.hostname ?? nodeId"
     :subtitle="node?.addr ?? nodeId.slice(0, 12)"
+    :agent-id="node?.agentId ?? null"
+    :agent-status="node?.agentStatus ?? null"
     @close="showRuntime = false"
   />
 

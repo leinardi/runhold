@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package logs serves endpoints for starting and stopping container/service log streams.
+// Package logs serves endpoints for starting and stopping container, service and agent log streams.
 package logs
 
 import (
@@ -58,6 +58,11 @@ const (
 	logErrSince         = "since must be RFC3339 date-time"
 	logErrUntil         = "until must be RFC3339 date-time"
 	logErrRange         = "since must not be after until"
+
+	// agentLogsDefaultTail is how many of the agent's retained lines a stream starts with when the
+	// request does not say: a screenful of recent history, not the whole ring.
+	agentLogsDefaultTail = 500
+	logErrAgentTail      = "tail must be a non-negative integer"
 )
 
 // logsStartOptions is the optional JSON body accepted by the logs-start endpoints.
@@ -69,6 +74,14 @@ type logsStartOptions struct {
 	Until      string `json:"until,omitempty"`
 	Follow     *bool  `json:"follow,omitempty"`
 	Timestamps *bool  `json:"timestamps,omitempty"`
+}
+
+// agentLogsStartOptions is the optional JSON body of POST /api/agents/{agentId}/logs. The agent's
+// logs are the lines it still holds in memory, so there is no since/until window and no timestamps
+// switch: an unknown field is rejected rather than silently ignored.
+type agentLogsStartOptions struct {
+	Tail   *int  `json:"tail,omitempty"`
+	Follow *bool `json:"follow,omitempty"`
 }
 
 // Handler serves log stream start/stop endpoints.
@@ -126,7 +139,7 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 		return
 	}
 
-	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, &env)
+	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, hub.StreamKindContainer, &env)
 	if sendErr != nil {
 		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
 
@@ -175,7 +188,7 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 		return
 	}
 
-	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, &env)
+	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, hub.StreamKindService, &env)
 	if sendErr != nil {
 		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
 
@@ -183,6 +196,72 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 	}
 
 	stream.WriteLogStreamResponse(resp, streamID)
+}
+
+// StartAgentLogs handles POST /api/agents/{agentId}/logs: a stream of the agent's own log output.
+//
+// Read-only, like every other log stream, so it records no audit event. The agent's live session
+// decides whether it can serve the stream, not its stored row: a downgraded agent's row still says
+// what the previous build spoke until its new Hello arrives.
+func (hdl *Handler) StartAgentLogs(resp http.ResponseWriter, req *http.Request) {
+	agentID := chi.URLParam(req, "agentId")
+
+	opts, ok := parseAgentLogsStartOptions(resp, req)
+	if !ok {
+		return
+	}
+
+	_, err := hdl.queries.GetAgentByID(req.Context(), agentID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	start := wire.AgentLogsStartPayload{
+		StreamID: uuid.New().String(),
+		Tail:     agentLogsDefaultTail,
+		Follow:   true,
+	}
+
+	if opts.Tail != nil {
+		start.Tail = *opts.Tail
+	}
+
+	if opts.Follow != nil {
+		start.Follow = *opts.Follow
+	}
+
+	env, buildErr := buildAgentLogsStartEnvelope(agentID, &start)
+	if buildErr != nil {
+		apierr.WriteInternalError(resp, buildErr)
+
+		return
+	}
+
+	sendErr := hdl.agentHub.SendAndRegisterStreamIf(
+		start.StreamID, agentID, hub.StreamKindAgent, &env,
+		wire.ProtocolVersionAgentLogs, hub.MaxAgentLogStreamsPerAgent,
+	)
+
+	switch {
+	case sendErr == nil:
+		stream.WriteLogStreamResponse(resp, start.StreamID)
+	case errors.Is(sendErr, hub.ErrAgentUnsupported):
+		apierr.WriteError(resp, http.StatusConflict, "agent_unsupported",
+			"this agent's build cannot stream its own logs; upgrade the agent")
+	case errors.Is(sendErr, hub.ErrTooManyStreams):
+		apierr.WriteError(resp, http.StatusTooManyRequests, "too_many_streams",
+			"too many streams of this agent's logs are open; close one and retry")
+	default:
+		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
+	}
 }
 
 // StopStream handles DELETE /api/streams/{streamId}.
@@ -205,6 +284,18 @@ func (hdl *Handler) StopStream(resp http.ResponseWriter, req *http.Request) {
 			agentID,
 			&env,
 		)
+	}
+
+	resp.WriteHeader(http.StatusNoContent)
+}
+
+// RenewStream handles POST /api/streams/{streamId}/keepalive: it extends the stream's lease, so an
+// open agent-logs view keeps its slot while an abandoned one is reclaimed.
+func (hdl *Handler) RenewStream(resp http.ResponseWriter, req *http.Request) {
+	if !hdl.agentHub.RenewStream(chi.URLParam(req, "streamId")) {
+		apierr.WriteNotFound(resp)
+
+		return
 	}
 
 	resp.WriteHeader(http.StatusNoContent)
@@ -258,6 +349,61 @@ func buildLogsStartEnvelope(
 		TS:      time.Now().UTC(),
 		Payload: payloadBytes,
 	}, nil
+}
+
+func buildAgentLogsStartEnvelope(
+	agentID string,
+	start *wire.AgentLogsStartPayload,
+) (wire.Envelope, error) {
+	startJSON, err := json.Marshal(start)
+	if err != nil {
+		return wire.Envelope{}, fmt.Errorf("marshal agent logs start: %w", err)
+	}
+
+	reqPayload := wire.ActionRequestPayload{
+		Action:   wire.ActionAgentLogsStart,
+		TargetID: agentID,
+		Params:   map[string]string{wire.AgentLogsStartParam: string(startJSON)},
+	}
+
+	payloadBytes, err := json.Marshal(reqPayload)
+	if err != nil {
+		return wire.Envelope{}, fmt.Errorf("marshal agent logs start request: %w", err)
+	}
+
+	return wire.Envelope{
+		Type:    wire.TypeActionRequest,
+		ID:      uuid.New().String(),
+		TS:      time.Now().UTC(),
+		Payload: payloadBytes,
+	}, nil
+}
+
+// parseAgentLogsStartOptions decodes and validates the optional agent-logs body. On failure it
+// writes the 400 response itself and returns ok=false.
+func parseAgentLogsStartOptions(
+	resp http.ResponseWriter,
+	req *http.Request,
+) (agentLogsStartOptions, bool) {
+	var opts agentLogsStartOptions
+
+	dec := json.NewDecoder(req.Body)
+	dec.DisallowUnknownFields()
+
+	err := dec.Decode(&opts)
+	if (err != nil && !errors.Is(err, io.EOF)) || (err == nil && dec.More()) {
+		apierr.WriteError(resp, http.StatusBadRequest, logInvalidBodyCode, "invalid request body")
+
+		return agentLogsStartOptions{}, false
+	}
+
+	if opts.Tail != nil && *opts.Tail < 0 {
+		apierr.WriteError(resp, http.StatusBadRequest, logInvalidParamCode, logErrAgentTail)
+
+		return agentLogsStartOptions{}, false
+	}
+
+	return opts, true
 }
 
 // parseLogsStartOptions decodes and validates the optional JSON body sent with a

@@ -2,6 +2,7 @@
   "drawer": {
     "tabs": {
       "logs": "Logs",
+      "agentLogs": "Agent logs",
       "terminal": "Terminal",
       "inspect": "Inspect",
       "ariaLabel": "Runtime panel tabs"
@@ -25,6 +26,7 @@
       "lines5000": "5000 lines",
       "linesAll": "All available",
       "streamHeader": "# streaming {targetId} · {range} · {cap}",
+      "agentStreamHeader": "# streaming the agent's own log on {targetId} · {cap}",
       "capLines": "{count} line cap",
       "capAll": "all lines",
       "starting": "Starting log stream…",
@@ -35,8 +37,12 @@
       "downloadTitle": "Download the currently visible log lines",
       "noMatches": "No log lines match your search.",
       "truncatedNote": "Showing the last {cap} retrieved from the engine — choose \"All\" or a wider time range to see more.",
+      "agentTruncatedNote": "Showing the last {cap} the agent retains — choose \"All available\" to see every retained line.",
       "driverUnsupported": "This container's logging driver does not support reading logs back through the Docker API.",
-      "streamError": "The log stream ended unexpectedly. Try reopening it."
+      "streamError": "The log stream ended unexpectedly. Try reopening it.",
+      "overflow": "The stream fell behind the agent's log and was ended. Reopen it to continue.",
+      "expired": "The controller reclaimed this stream after it went unrenewed. Reopen it to continue.",
+      "tooManyStreams": "This agent already serves as many log readers as it allows. Close another agent log view and retry."
     },
     "terminal": {
       "sectionAriaLabel": "Terminal",
@@ -114,18 +120,14 @@
       "formatAriaLabel": "JSON format",
       "pretty": "Pretty",
       "raw": "Raw",
-      "rawJson": "Raw JSON",
-      "titlePrefix": "Inspect: {name}",
       "loadingShort": "Loading…",
-      "noDataShort": "No data available.",
       "copyJson": "Copy JSON",
       "copied": "Copied",
       "loading": "Loading inspect data…",
       "noData": "No inspect data available.",
       "copyError": "Failed to copy JSON",
       "inspect": "inspect",
-      "diff": "Diff",
-      "noDiff": "No changes from previous state."
+      "diff": "Diff"
     },
     "targetLabel": {
       "service": "workload",

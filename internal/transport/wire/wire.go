@@ -68,13 +68,17 @@ const (
 type ActionType string
 
 const (
-	ActionContainerRestart     ActionType = "container.restart"
-	ActionContainerStop        ActionType = "container.stop"
-	ActionContainerRemove      ActionType = "container.remove"
-	ActionServiceRestart       ActionType = "service.restart"
-	ActionServiceRemove        ActionType = "service.remove"
-	ActionLogsStart            ActionType = "logs.start"
-	ActionLogsStop             ActionType = "logs.stop"
+	ActionContainerRestart ActionType = "container.restart"
+	ActionContainerStop    ActionType = "container.stop"
+	ActionContainerRemove  ActionType = "container.remove"
+	ActionServiceRestart   ActionType = "service.restart"
+	ActionServiceRemove    ActionType = "service.remove"
+	ActionLogsStart        ActionType = "logs.start"
+	ActionLogsStop         ActionType = "logs.stop"
+	// ActionAgentLogsStart streams the agent's own log output (its in-memory ring), not a
+	// container's. Its parameters are an AgentLogsStartPayload; it is stopped with ActionLogsStop
+	// like any other log stream.
+	ActionAgentLogsStart       ActionType = "agentlogs.start"
 	ActionInventoryRefresh     ActionType = "inventory.refresh"
 	ActionInspectContainer     ActionType = "inspect.container"
 	ActionInspectService       ActionType = "inspect.service"
@@ -127,8 +131,11 @@ const (
 	ErrorCodeLogDriverUnsupported ErrorCode = "log_driver_unsupported"
 	ErrorCodeTooLarge             ErrorCode = "too_large"
 	ErrorCodeTimeout              ErrorCode = "timeout"
-	ErrorCodeShellNotFound        ErrorCode = "shell_not_found"
-	ErrorCodeTerminalDisabled     ErrorCode = "terminal_disabled"
+	// ErrorCodeTooManyStreams ends a log stream the agent refused to start because it already
+	// serves as many readers of the same source as it allows.
+	ErrorCodeTooManyStreams   ErrorCode = "too_many_streams"
+	ErrorCodeShellNotFound    ErrorCode = "shell_not_found"
+	ErrorCodeTerminalDisabled ErrorCode = "terminal_disabled"
 	// ErrorCodeRemovalUnsupported reports a resource Runhold does not support removing -- a plugin
 	// driver, an unrecognized scope, one of Docker's predefined networks. Distinct from
 	// ErrorCodeInternal because nothing went wrong and nothing was attempted: the answer is a
@@ -174,7 +181,7 @@ type HelloPayload struct {
 }
 
 // ProtocolVersion is the protocol version this build's agent advertises in Hello.
-const ProtocolVersion = 2
+const ProtocolVersion = 3
 
 // ProtocolVersionComposeCapability is the lowest protocol version whose agent reports Compose
 // capability at all. Below it, an absent report is permanent and the answer is to upgrade the agent.
@@ -198,6 +205,12 @@ const ProtocolVersionComposeDeclarations = 1
 // controller-first upgrade. A Hello that predates the ProtocolVersion field decodes to 0, which is
 // below this and therefore also not probed.
 const ProtocolVersionPingPong = 2
+
+// ProtocolVersionAgentLogs is the lowest protocol version whose agent can stream its own logs
+// (ActionAgentLogsStart). The controller checks it against the live session's Hello before it
+// dispatches, because a lower-version agent would conformantly ignore the unknown action and the
+// browser would wait on a stream that never starts.
+const ProtocolVersionAgentLogs = 3
 
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on

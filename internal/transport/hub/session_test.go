@@ -32,6 +32,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/testsync"
+	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -227,7 +228,7 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 
 	staleSink := make(chan wire.Envelope, 1)
 
-	agentHub.RegisterStream(staleStreamID, agentID)
+	agentHub.RegisterStream(staleStreamID, agentID, hub.StreamKindContainer)
 	staleDisconnect := agentHub.RegisterTerminalSink(staleTermID, agentID, staleSink)
 
 	// The reconnect becomes the current session for the agent.
@@ -236,7 +237,7 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 
 	const freshStreamID, freshTermID = "stream-fresh", "term-fresh"
 
-	agentHub.RegisterStream(freshStreamID, agentID)
+	agentHub.RegisterStream(freshStreamID, agentID, hub.StreamKindContainer)
 	agentHub.RegisterTerminalSink(freshTermID, agentID, make(chan wire.Envelope, 1))
 
 	// Tear down the superseded session.
@@ -282,10 +283,15 @@ func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
 
 	const streamID = "stream-atomic"
 
-	err := agentHub.SendAndRegisterStream(streamID, agentID, &wire.Envelope{
-		Type: wire.TypeActionRequest,
-		ID:   "logs-start",
-	})
+	err := agentHub.SendAndRegisterStream(
+		streamID,
+		agentID,
+		hub.StreamKindContainer,
+		&wire.Envelope{
+			Type: wire.TypeActionRequest,
+			ID:   "logs-start",
+		},
+	)
 	if err != nil {
 		t.Fatalf("SendAndRegisterStream: %v", err)
 	}
@@ -331,10 +337,15 @@ func TestSendAndRegisterStream_NoAgentRegistersNothing(t *testing.T) {
 	fixture := setupHubServer(t, hubServerOptions{})
 	agentHub, agentID := fixture.hub, fixture.agentID
 
-	err := agentHub.SendAndRegisterStream("stream-orphan", agentID, &wire.Envelope{
-		Type: wire.TypeActionRequest,
-		ID:   "logs-start",
-	})
+	err := agentHub.SendAndRegisterStream(
+		"stream-orphan",
+		agentID,
+		hub.StreamKindContainer,
+		&wire.Envelope{
+			Type: wire.TypeActionRequest,
+			ID:   "logs-start",
+		},
+	)
 	if err == nil {
 		t.Fatal("SendAndRegisterStream: want error for disconnected agent, got nil")
 	}
@@ -366,6 +377,7 @@ func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
 			_ = agentHub.SendAndRegisterStream(
 				"stream-"+strconv.Itoa(i),
 				agentID,
+				hub.StreamKindContainer,
 				&wire.Envelope{Type: wire.TypeActionRequest, ID: strconv.Itoa(i)},
 			)
 
@@ -413,6 +425,7 @@ func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
 			_ = agentHub.SendAndRegisterStream(
 				streamID,
 				agentID,
+				hub.StreamKindContainer,
 				&wire.Envelope{Type: wire.TypeActionRequest, ID: streamID},
 			)
 		}()

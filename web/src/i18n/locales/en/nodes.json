@@ -130,7 +130,8 @@
         "pruneRetry": "Retry",
         "viewContainers": "View containers",
         "viewAgentLogs": "View agent logs",
-        "agentLogsOffline": "Agent offline — no live log stream"
+        "agentLogsOffline": "Agent offline — no live log stream",
+        "agentLogsNoAgent": "No agent is bound to this node — no log stream"
       }
     }
   }

@@ -253,8 +253,9 @@ func (ex *Executor) dispatch(
 	case wire.ActionStatsContainers:
 		return ex.dispatchContainerStats(ctx, req)
 
-	case wire.ActionLogsStart, wire.ActionLogsStop:
-		// Log streaming is implemented in WP 9; return not-implemented failure.
+	case wire.ActionLogsStart, wire.ActionLogsStop, wire.ActionAgentLogsStart:
+		// Log streams are intercepted in transport/agent before reaching the executor; this path is
+		// unreachable in practice but kept exhaustive.
 		return wire.ActionResultPayload{
 			Status: wire.ActionStatusFailure,
 			Error: &wire.ErrorPayload{

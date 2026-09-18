@@ -145,3 +145,17 @@ describe('NodeCard stats', () => {
     expect(stats(wrapper)).toEqual(['— services', '— containers', '— vCPU', '— RAM'])
   })
 })
+
+describe('NodeCard runtime drawer', () => {
+  // The drawer offers the agent's own logs only when it knows which agent, and whether it answers.
+  it('hands the drawer the node\'s agent and its status', () => {
+    const wrapper = mount(NodeCard, {
+      props: { node: makeNode({ ...node, agentId: 'agent-1', agentStatus: 'degraded' }) },
+      global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
+    })
+
+    const drawer = wrapper.findComponent({ name: 'RuntimeDrawer' })
+    expect(drawer.props('agentId')).toBe('agent-1')
+    expect(drawer.props('agentStatus')).toBe('degraded')
+  })
+})

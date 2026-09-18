@@ -40,3 +40,18 @@ type LogsEndPayload struct {
 	Code     ErrorCode `json:"code,omitempty"`    // set when Reason indicates a classified error
 	Message  string    `json:"message,omitempty"` // human-readable detail for Code
 }
+
+// AgentLogsStartParam is the ActionRequestPayload.Params key carrying the JSON-encoded
+// AgentLogsStartPayload of an ActionAgentLogsStart request.
+const AgentLogsStartParam = "start"
+
+// AgentLogsStartPayload is what an ActionAgentLogsStart request asks for. It is its own type rather
+// than the container logs.start parameters because the agent's logs have no since/until window and
+// no timestamps switch: they are the lines the agent still holds in memory.
+type AgentLogsStartPayload struct {
+	StreamID string `json:"streamId"`
+	// Tail is how many of the retained lines to send first; 0 means all of them.
+	Tail int `json:"tail"`
+	// Follow keeps the stream open for lines written after the snapshot.
+	Follow bool `json:"follow"`
+}

@@ -248,6 +248,8 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     :target-id="node.nodeId"
     :title="node.hostname"
     :subtitle="node.addr ?? node.nodeId.slice(0, 12)"
+    :agent-id="node.agentId ?? null"
+    :agent-status="node.agentStatus ?? null"
     @close="showInspect = false"
   />
 </template>

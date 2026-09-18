@@ -32,6 +32,8 @@ const logMocks = vi.hoisted(() => ({
   onLines: null as ((lines: LogLine[]) => void) | null,
   startContainerLogs: vi.fn().mockResolvedValue({ streamId: 'stream-1' }),
   startServiceLogs: vi.fn().mockResolvedValue({ streamId: 'stream-service' }),
+  startAgentLogs: vi.fn().mockResolvedValue({ streamId: 'stream-agent' }),
+  renewLogStream: vi.fn().mockResolvedValue(undefined),
   stopLogStream: vi.fn().mockResolvedValue(undefined),
   unsubscribe: vi.fn(),
 }))
@@ -39,7 +41,13 @@ const logMocks = vi.hoisted(() => ({
 vi.mock('@/api/logs', () => ({
   startContainerLogs: logMocks.startContainerLogs,
   startServiceLogs: logMocks.startServiceLogs,
+  startAgentLogs: logMocks.startAgentLogs,
+  renewLogStream: logMocks.renewLogStream,
   stopLogStream: logMocks.stopLogStream,
+}))
+
+vi.mock('@/api/nodes', () => ({
+  inspectNode: vi.fn().mockResolvedValue({ ID: 'node-1', Runhold: { agentStatus: 'online' } }),
 }))
 
 vi.mock('@/api/logEvents', () => ({
@@ -85,6 +93,8 @@ const globalStubs = {
 function resetMocks() {
   logMocks.startContainerLogs.mockClear()
   logMocks.startServiceLogs.mockClear()
+  logMocks.startAgentLogs.mockClear()
+  logMocks.renewLogStream.mockClear()
   logMocks.stopLogStream.mockClear()
   logMocks.unsubscribe.mockClear()
   logMocks.onLines = null
@@ -153,7 +163,7 @@ describe('RuntimeDrawer logs', () => {
     await flushPromises()
 
     expect(logMocks.unsubscribe).toHaveBeenCalled()
-    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1', {})
   })
 
   it('uses startServiceLogs for service target type', async () => {
@@ -177,7 +187,7 @@ describe('RuntimeDrawer logs', () => {
     rangePicker.vm.$emit('change', { from, to }, '1h')
     await flushPromises()
 
-    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1', {})
     expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(2)
     expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
       follow: true,
@@ -380,7 +390,7 @@ describe('RuntimeDrawer tab switching', () => {
     await inspectTab!.trigger('click')
     await flushPromises()
 
-    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1', {})
   })
 })
 
@@ -443,7 +453,7 @@ describe('RuntimeDrawer keyboard shortcuts', () => {
     wrapper.unmount()
   })
 
-  // A node has no logs and no terminal, so those letters are not offered for one.
+  // A node with no agent to answer has no logs, and a node never has a terminal.
   it('offers only Inspect for a target with no logs', async () => {
     const wrapper = mountRuntimeDrawer({ targetType: 'node', targetId: 'node-1', initialTab: 'inspect' }, true)
     await flushPromises()
@@ -451,5 +461,177 @@ describe('RuntimeDrawer keyboard shortcuts', () => {
     expect([...useShortcutContext().activeContext().actionKeys]).toEqual(['I'])
 
     wrapper.unmount()
+  })
+})
+
+// A node's logs are its agent's own output. They need only the agent's session, so a degraded
+// agent (Docker unreachable) still serves them; an offline one cannot.
+describe('RuntimeDrawer node agent logs', () => {
+  function tabLabels(wrapper: ReturnType<typeof mountRuntimeDrawer>) {
+    return wrapper.findAll('[role="tab"]').map((tab) => tab.text())
+  }
+
+  for (const agentStatus of ['online', 'degraded']) {
+    it(`offers Agent logs and Inspect for a node whose agent is ${agentStatus}`, async () => {
+      const wrapper = await mountLogsDrawer({
+        targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus,
+      })
+
+      expect(tabLabels(wrapper)).toEqual(['Agent logs', 'Inspect'])
+      expect(logMocks.startAgentLogs).toHaveBeenCalledWith('agent-1', { follow: true, tail: 1000 })
+      expect(logMocks.startContainerLogs).not.toHaveBeenCalled()
+    })
+  }
+
+  it('has no range picker and says only how many lines were asked for', async () => {
+    const wrapper = await mountLogsDrawer({
+      targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
+    })
+
+    expect(wrapper.find('range-picker-stub').exists()).toBe(false)
+    expect(wrapper.text()).toContain("# streaming the agent's own log on castor · 1000 line cap")
+    expect(wrapper.text()).not.toContain('15 minutes')
+  })
+
+  it('asks for every retained line when the cap is "all"', async () => {
+    const wrapper = await mountLogsDrawer({
+      targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
+    })
+
+    await wrapper.get('select').setValue('all')
+    await flushPromises()
+
+    expect(logMocks.startAgentLogs).toHaveBeenLastCalledWith('agent-1', { follow: true, tail: 0 })
+  })
+
+  it('offers only Inspect when the agent is offline, even when asked to open on logs', async () => {
+    const wrapper = await mountLogsDrawer({
+      targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'offline',
+    })
+
+    expect(tabLabels(wrapper)).toEqual(['Inspect'])
+    expect(logMocks.startAgentLogs).not.toHaveBeenCalled()
+  })
+
+  it('says why when the agent refuses another reader', async () => {
+    const wrapper = await mountLogsDrawer({
+      targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
+    })
+
+    logMocks.onEnd?.({ reason: 'refused', code: 'too_many_streams' })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('This agent already serves as many log readers as it allows.')
+  })
+
+  it('answers L and I, never T, for a node', async () => {
+    __resetShortcutContext()
+    const wrapper = mountRuntimeDrawer({
+      targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
+      initialTab: 'inspect',
+    }, true)
+    await flushPromises()
+
+    expect([...useShortcutContext().activeContext().actionKeys].sort()).toEqual(['I', 'L'])
+
+    wrapper.unmount()
+  })
+})
+
+// A stream of an agent's own logs holds one of the agent's few slots. The drawer keeps its lease
+// while open and gives the slot back even when the page goes away without unmounting.
+describe('RuntimeDrawer agent stream lease', () => {
+  const nodeProps = {
+    targetType: 'node' as const, targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('renews the lease while the stream is open, and stops renewing once it is closed', async () => {
+    const wrapper = await mountLogsDrawer(nodeProps)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(logMocks.renewLogStream).toHaveBeenCalledWith('stream-agent')
+
+    await wrapper.findAll('[role="tab"]').find((tab) => tab.text() === 'Inspect')!.trigger('click')
+    await flushPromises()
+    logMocks.renewLogStream.mockClear()
+
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect(logMocks.renewLogStream).not.toHaveBeenCalled()
+  })
+
+  it('does not lease container streams', async () => {
+    await mountLogsDrawer()
+
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect(logMocks.renewLogStream).not.toHaveBeenCalled()
+  })
+
+  it('says so when the controller has reclaimed the stream', async () => {
+    const { ApiError } = await import('@/api/errors')
+    logMocks.renewLogStream.mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+
+    const wrapper = await mountLogsDrawer(nodeProps)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('The controller reclaimed this stream')
+  })
+
+  it('stops the stream with a keepalive request when the page is hidden for good', async () => {
+    await mountLogsDrawer(nodeProps)
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-agent', { keepalive: true })
+  })
+
+  // A stream that ended on its own was unregistered by the controller; the drawer must not then
+  // read the renewal's 404 as the stream having been reclaimed.
+  it('stops renewing a stream that ended on its own, and keeps its own ending', async () => {
+    const wrapper = await mountLogsDrawer(nodeProps)
+
+    logMocks.onLines?.([{ line: 'snapshot line' }])
+    logMocks.onEnd?.({ reason: 'eof' })
+    await flushPromises()
+
+    const { ApiError } = await import('@/api/errors')
+    logMocks.renewLogStream.mockRejectedValue(new ApiError(404, 'not_found', 'gone'))
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+
+    expect(logMocks.renewLogStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('# stream ended')
+    expect(wrapper.text()).not.toContain('The controller reclaimed this stream')
+
+    logMocks.renewLogStream.mockResolvedValue(undefined)
+  })
+
+  it('starts a fresh stream when the page comes back from the back/forward cache', async () => {
+    await mountLogsDrawer(nodeProps)
+    expect(logMocks.startAgentLogs).toHaveBeenCalledTimes(1)
+
+    window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }))
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-agent', { keepalive: true })
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await flushPromises()
+
+    expect(logMocks.startAgentLogs).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no agent logs while the agent\'s status is unknown', async () => {
+    const wrapper = await mountLogsDrawer({ ...nodeProps, agentStatus: null })
+
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Inspect'])
   })
 })

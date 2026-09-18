@@ -531,9 +531,9 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 
 		hub.completePending(env.ID, result)
 	case wire.TypeLogsChunk:
-		hub.handleLogsChunk(env.Payload)
+		hub.handleLogsChunk(sess, env.Payload)
 	case wire.TypeLogsEnd:
-		hub.handleLogsEnd(env.Payload)
+		hub.handleLogsEnd(sess, env.Payload)
 	case wire.TypeTerminalOutput, wire.TypeTerminalStarted, wire.TypeTerminalEnd:
 		hub.routeTerminalFrame(env)
 	case wire.TypeTerminalInput, wire.TypeTerminalResize:

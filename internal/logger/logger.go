@@ -20,6 +20,7 @@
 package logger
 
 import (
+	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -58,27 +59,37 @@ func Set(newLogger *slog.Logger) {
 // format: "json" or "text" (unknown -> text)
 // level:  "debug", "info", "warn", "error", "fatal", "panic" (fatal/panic -> error)
 // includeTime: if false, the time attribute is removed from log records.
+//
+// Output goes to stdout through the redacting writer, so URL credentials never reach it.
 func Configure(format, level string, includeTime bool) {
-	logLevel := parseLevel(level)
+	Set(slog.New(newHandler(format, level, includeTime, newRedactWriter(os.Stdout, nil))))
+}
 
-	var handler slog.Handler
+// ConfigureWithRing is Configure for a process whose own logs can be read back: every redacted
+// line goes to stdout and is also retained in ring. The agent uses it so a browser can follow the
+// agent's logs, and what it reads is exactly what stdout received.
+func ConfigureWithRing(format, level string, includeTime bool, ring *Ring) {
+	Set(slog.New(newHandler(format, level, includeTime, newRedactWriter(os.Stdout, ring))))
+}
+
+// newHandler is the one formatting handler for the configured format, writing to output.
+func newHandler(format, level string, includeTime bool, output io.Writer) slog.Handler {
+	logLevel := parseLevel(level)
 
 	switch strings.ToLower(format) {
 	case "json":
-		handler = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		return slog.NewJSONHandler(output, &slog.HandlerOptions{
 			Level:       logLevel,
 			ReplaceAttr: timeStripper(includeTime),
 		})
 	case "plain":
-		handler = newPlainTextHandler(os.Stdout, logLevel, includeTime)
+		return newPlainTextHandler(output, logLevel, includeTime)
 	default: // "text"
-		handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		return slog.NewTextHandler(output, &slog.HandlerOptions{
 			Level:       logLevel,
 			ReplaceAttr: timeStripper(includeTime),
 		})
 	}
-
-	Set(slog.New(handler))
 }
 
 // timeStripper returns a ReplaceAttr function that removes the time attribute

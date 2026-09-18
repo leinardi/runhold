@@ -1679,6 +1679,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/{agentId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start agent log stream
+         * @description Starts a server-managed stream of the agent's own log output: the lines the agent still holds in memory (about 1 MiB), then, when following, every line it writes after them. The lines are redacted of URL credentials by the agent before they are retained, and again by the controller before they are published. Read-only, so no audit event is recorded. Lines arrive on the event stream as `logs.chunk` and the stream ends with `logs.end`, exactly like a container log stream, and is stopped with `DELETE /api/streams/{streamId}`. The stream is held on a 90-second lease the viewer renews with `POST /api/streams/{streamId}/keepalive`; one nobody renewed is reclaimed the next time a stream is asked for.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    agentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AgentLogsStartOptions"];
+                };
+            };
+            responses: {
+                /** @description Log stream started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            streamId: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description `agent_unsupported` — the agent's live session has not advertised protocol version 3 (its Hello has not arrived yet, or its build predates agent log streaming). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `too_many_streams` — this agent already serves four streams of its own logs, or the controller has 32 open across all agents. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `agent_unavailable` — the agent is not connected. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/networks": {
         parameters: {
             query?: never;
@@ -2880,6 +2957,47 @@ export interface paths {
                 404: components["responses"]["NotFound"];
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/streams/{streamId}/keepalive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a log stream's lease
+         * @description Streams of an agent's own logs are capped per agent, so each is held on a lease (90 seconds): a stream not renewed in time is reclaimed the next time one is asked for, and the agent is told to stop it. A viewer renews while the stream is open. Renewing a stream with no lease (a container or service stream) is accepted and changes nothing. Read-only bookkeeping: no audit event is recorded.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    streamId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The stream is still registered, and its lease was extended. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4195,6 +4313,13 @@ export interface components {
             follow?: boolean;
             /** @description Prefix each line with its RFC3339 timestamp. Default true. */
             timestamps?: boolean;
+        };
+        /** @description Optional agent log stream options. There is no since/until window and no timestamps switch: the agent's logs are the lines it still holds in memory, each carrying its own time. */
+        AgentLogsStartOptions: {
+            /** @description How many of the retained lines to send first; 0 sends all of them. Default 500. */
+            tail?: number;
+            /** @description Keep streaming new lines as the agent writes them. Default true. */
+            follow?: boolean;
         };
     };
     responses: {

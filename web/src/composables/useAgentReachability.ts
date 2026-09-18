@@ -25,3 +25,12 @@
 export function isAgentUnreachable(status: string | null | undefined): boolean {
   return status === 'offline' || status === 'degraded'
 }
+
+/**
+ * Returns true when the agent can stream its own logs. That needs only its WebSocket session, so a
+ * degraded agent (Docker unreachable) still can; an offline one — or one whose status is not known —
+ * cannot. The one predicate Node Detail's button and the node runtime drawer both answer with.
+ */
+export function agentServesOwnLogs(status: string | null | undefined): boolean {
+  return status === 'online' || status === 'degraded'
+}

@@ -26,6 +26,7 @@ interface LogStreamStarted {
 }
 
 export type LogsStartOptions = components['schemas']['LogsStartOptions']
+export type AgentLogsStartOptions = components['schemas']['AgentLogsStartOptions']
 
 export function startServiceLogs(serviceId: string, options?: LogsStartOptions): Promise<LogStreamStarted> {
   return apiFetch<LogStreamStarted>(`/api/services/${serviceId}/logs`, {
@@ -41,6 +42,22 @@ export function startContainerLogs(containerId: string, options?: LogsStartOptio
   })
 }
 
-export function stopLogStream(streamId: string): Promise<void> {
-  return apiFetch<void>(`/api/streams/${streamId}`, { method: 'DELETE' })
+// The agent's own log output: the lines it retains, then (following) every new one.
+export function startAgentLogs(agentId: string, options?: AgentLogsStartOptions): Promise<LogStreamStarted> {
+  return apiFetch<LogStreamStarted>(`/api/agents/${agentId}/logs`, {
+    method: 'POST',
+    body: options ? JSON.stringify(options) : undefined,
+  })
+}
+
+// keepalive lets the stop outlive the page: it is how a stream is stopped from pagehide, when the
+// browser is about to discard everything else in flight.
+export function stopLogStream(streamId: string, options: { keepalive?: boolean } = {}): Promise<void> {
+  return apiFetch<void>(`/api/streams/${streamId}`, { method: 'DELETE', keepalive: options.keepalive })
+}
+
+// Streams of an agent's own logs are leased: the controller reclaims one nobody renews, so a
+// browser that vanished without stopping it cannot hold one of the agent's few slots for good.
+export function renewLogStream(streamId: string): Promise<void> {
+  return apiFetch<void>(`/api/streams/${streamId}/keepalive`, { method: 'POST' })
 }

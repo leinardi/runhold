@@ -90,7 +90,10 @@ type Client struct {
 	exec          *executor.Executor
 	logMgr        *logstream.Manager
 	termMgr       *termsession.Manager
-	tlsCfg        *tls.Config
+	// logRing holds this agent's own recent log output, for agentlogs.start; nil when the process
+	// was not given one, and the stream then ends saying so.
+	logRing *logger.Ring
+	tlsCfg  *tls.Config
 
 	// capability reports Compose refresh capability, nil when this process was not given one to
 	// report. It is re-evaluated per heartbeat rather than cached, because capability decays: a CLI
@@ -193,6 +196,14 @@ func New(
 // CapabilityFunc evaluates the agent's current Compose capability. Returning nil means "no answer
 // right now", which the controller reads as not-yet-reported — transient, and never as eligible.
 type CapabilityFunc func(ctx context.Context) *wire.ComposeCapability
+
+// WithLogRing gives the client the ring this process's logger writes to, so a browser can follow
+// the agent's own logs (agentlogs.start). Returns cli, for chaining at construction.
+func (cli *Client) WithLogRing(ring *logger.Ring) *Client {
+	cli.logRing = ring
+
+	return cli
+}
 
 // WithComposeCapability installs the Compose capability reporter and returns cli, for chaining at
 // construction. Separate from New because most of what New takes is required and this is not: an
@@ -525,6 +536,8 @@ func (cli *Client) handleActionRequest(
 		cli.handleLogsStart(ctx, &req, sendFn)
 	case wire.ActionLogsStop:
 		cli.handleLogsStop(&req, sendFn)
+	case wire.ActionAgentLogsStart:
+		cli.handleAgentLogsStart(ctx, &req, sendFn)
 	case wire.ActionTerminalStart:
 		cli.handleTerminalStart(ctx, &req, sendFn)
 	case wire.ActionTerminalStop:
@@ -571,6 +584,50 @@ func (cli *Client) handleLogsStart(
 	if sendErr != nil {
 		logger.L().Warn("send logs start result",
 			slog.String("stream_id", streamID),
+			slog.String("err", sendErr.Error()),
+		)
+	}
+}
+
+// handleAgentLogsStart streams this agent's own log output. Like logs.start it answers the action
+// at once and delivers the lines as logs.chunk frames; a malformed request is refused outright.
+func (cli *Client) handleAgentLogsStart(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+	sendFn collector.SendFn,
+) {
+	var start wire.AgentLogsStartPayload
+
+	err := json.Unmarshal([]byte(req.Params[wire.AgentLogsStartParam]), &start)
+	if err != nil || start.StreamID == "" || start.Tail < 0 {
+		result := wire.ActionResultPayload{
+			OperationID: req.OperationID,
+			Status:      wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "invalid agent logs start params",
+			},
+		}
+
+		sendErr := sendFn(wire.TypeActionResult, result)
+		if sendErr != nil {
+			logger.L().Warn("send agent logs start result", slog.String("err", sendErr.Error()))
+		}
+
+		return
+	}
+
+	cli.logMgr.StartAgentLogs(ctx, start.StreamID, cli.logRing, start.Tail, start.Follow, sendFn)
+
+	result := wire.ActionResultPayload{
+		OperationID: req.OperationID,
+		Status:      wire.ActionStatusSuccess,
+	}
+
+	sendErr := sendFn(wire.TypeActionResult, result)
+	if sendErr != nil {
+		logger.L().Warn("send agent logs start result",
+			slog.String("stream_id", start.StreamID),
 			slog.String("err", sendErr.Error()),
 		)
 	}
