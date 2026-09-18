@@ -110,11 +110,17 @@ type Event struct {
 // Part of an outcome originates in an agent's answer, so an unvalidated one could put prose — or a
 // credential-bearing URL — into a column nothing downstream redacts.
 func (evt *Event) MarshalOutcome() sql.NullString {
-	if !evt.Outcome.Valid() {
+	return MarshalOutcome(evt.Outcome)
+}
+
+// MarshalOutcome renders an outcome for storage, for a writer that appends its audit row directly
+// rather than through Record — the dispatcher, which writes inside its settle transaction.
+func MarshalOutcome(outcome *Outcome) sql.NullString {
+	if !outcome.Valid() {
 		return sql.NullString{}
 	}
 
-	data, err := json.Marshal(evt.Outcome)
+	data, err := json.Marshal(outcome)
 	if err != nil {
 		return sql.NullString{}
 	}

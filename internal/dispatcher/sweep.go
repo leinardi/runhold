@@ -134,6 +134,7 @@ func (disp *Dispatcher) settleOrphan(ctx context.Context, intent *db.ActionInten
 			ErrorDetails: nullString(orphanErrorDetail),
 			StartedAt:    intent.StartedAt,
 			EndedAt:      sqlNullNow(now),
+			Outcome:      audit.MarshalOutcome(orphanOutcome()),
 		},
 		Quarantine: &db.ActionQuarantine{
 			TargetType:  intent.TargetType,
@@ -184,7 +185,14 @@ func (disp *Dispatcher) publishOrphan(intent *db.ActionIntent, now time.Time) {
 		PrevState:    intent.PrevState.String,
 		Result:       audit.ResultIndeterminate,
 		ErrorDetails: orphanErrorDetail,
+		Outcome:      orphanOutcome(),
 		StartedAt:    intent.StartedAt,
 		EndedAt:      now,
 	})
+}
+
+// orphanOutcome is the phrase for an intent nobody ever answered. Static: the controller that
+// dispatched it is gone, so there is nothing else known about what the action did.
+func orphanOutcome() *audit.Outcome {
+	return errorOutcome(audit.ErrOrphaned)
 }

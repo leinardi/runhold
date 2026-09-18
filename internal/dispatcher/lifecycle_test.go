@@ -108,23 +108,40 @@ func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
 	cases := []struct {
 		name          string
 		determination string
+		status        wire.ActionStatus
 		want          audit.Result
 		quarantined   bool
+		// keepsCallerOutcome says whether the caller's pre-dispatch facts survive. They do not once
+		// the determination says nothing is known: that is an intention, not an event.
+		keepsCallerOutcome bool
 	}{
 		{
-			name:          "an observed mixed result",
-			determination: "mixed",
-			want:          audit.ResultPartial,
+			name:               "an observed mixed result",
+			determination:      "mixed",
+			status:             wire.ActionStatusPartial,
+			want:               audit.ResultPartial,
+			keepsCallerOutcome: true,
+		},
+		{
+			// The determination decides, not the status: an answer carrying a Compose result is
+			// read from its terminal state even when the status is one this build cannot read.
+			name:               "a status this build does not know",
+			determination:      "mixed",
+			status:             "half-done",
+			want:               audit.ResultPartial,
+			keepsCallerOutcome: true,
 		},
 		{
 			name:          "a postcondition that could not be evaluated",
 			determination: "unevaluated",
+			status:        wire.ActionStatusPartial,
 			want:          audit.ResultIndeterminate,
 			quarantined:   true,
 		},
 		{
 			name:          "a determination this build does not understand",
 			determination: "something-newer",
+			status:        wire.ActionStatusPartial,
 			want:          audit.ResultIndeterminate,
 			quarantined:   true,
 		},
@@ -139,9 +156,9 @@ func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
 
 			disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
-			replyCompose(conn, wire.ActionStatusPartial, testCase.determination)
+			replyCompose(conn, testCase.status, testCase.determination)
 
-			targetID := "cmp_" + testCase.determination
+			targetID := "cmp_" + testCase.determination + string(testCase.status)
 
 			_, err := disp.Run(context.Background(), &dispatcher.Options{
 				AgentID:                   agentID,
@@ -150,6 +167,12 @@ func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
 				TargetType:                audit.TargetComposeService,
 				Timeout:                   3 * time.Second,
 				QuarantineOnIndeterminate: true,
+				Outcome: &audit.Outcome{
+					Kind: audit.KindDigest,
+					Digest: &audit.DigestOutcome{
+						Change: audit.DigestRefreshed,
+					},
+				},
 			})
 			if err != nil {
 				t.Fatalf("run: %v", err)
@@ -164,6 +187,11 @@ func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
 
 			if events[0].Result != string(testCase.want) {
 				t.Errorf("audit result = %q, want %q", events[0].Result, testCase.want)
+			}
+
+			if events[0].Outcome.Valid != testCase.keepsCallerOutcome {
+				t.Errorf("outcome recorded = %v (%q), want %v",
+					events[0].Outcome.Valid, events[0].Outcome.String, testCase.keepsCallerOutcome)
 			}
 
 			_, err = queries.GetActionQuarantine(
@@ -540,6 +568,12 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 		TargetType: audit.TargetContainer,
 		Timeout:    3 * time.Second,
 		ReadOnly:   true,
+		// A read records its outcome like anything else: the prune dry run dispatches read-only,
+		// so the outcome must be written on this path too rather than only on the mutating one.
+		Outcome: &audit.Outcome{
+			Kind:  audit.KindPrune,
+			Prune: &audit.PruneOutcome{DryRun: true, ReclaimedBytes: 1024, Removed: 2},
+		},
 	})
 	if err != nil {
 		t.Fatalf("read-only dispatch must not be blocked: %v", err)
@@ -560,6 +594,11 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 
 			if events[idx].Result != string(audit.ResultSuccess) {
 				t.Errorf("read audited as %q, want success", events[idx].Result)
+			}
+
+			outcome := storedOutcome(t, &events[idx])
+			if outcome.Kind != audit.KindPrune || !outcome.Prune.DryRun {
+				t.Errorf("read outcome = %+v, want the dry-run prune facts", outcome)
 			}
 		}
 	}
@@ -647,6 +686,13 @@ func TestDispatcher_SweepSettlesOrphanedIntent(t *testing.T) {
 
 	if evt.OperationID != "op-orphan" {
 		t.Errorf("swept event must carry the orphan's operation id, got %q", evt.OperationID)
+	}
+
+	// The phrase is static: the controller that dispatched this is gone, so nothing else is known
+	// about what the action did.
+	outcome := storedOutcome(t, &evt)
+	if outcome.Kind != audit.KindError || outcome.Error.Code != audit.ErrOrphaned {
+		t.Errorf("swept outcome = %+v, want error/orphaned", outcome)
 	}
 
 	quarantine, err := queries.GetActionQuarantine(

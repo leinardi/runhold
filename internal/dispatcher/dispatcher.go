@@ -159,6 +159,18 @@ type Options struct {
 	// It defaults to false so a new mutating action is guarded unless someone deliberately says
 	// otherwise.
 	ReadOnly bool
+
+	// Outcome is what the caller already knows before dispatch. Used when the agent's answer is a
+	// bare success.
+	Outcome *audit.Outcome
+	// OutcomeFn derives the outcome from the agent's own answer, for the two actions that return
+	// one. The dispatcher decodes neither — the package owning the payload shape does. An error
+	// means the payload was malformed, which is a different thing from having no outcome.
+	//
+	// Two fields rather than one: wrapping a value in a closure at twelve static call sites is
+	// noise, and the split is meaningful — on a timeout the static facts stay true while the
+	// function never runs.
+	OutcomeFn func(*wire.ActionResultPayload) (*audit.Outcome, error)
 }
 
 // wireTarget is what the agent acts on: WireTargetID when the caller distinguishes it from the
@@ -331,7 +343,7 @@ func (pending *PendingAction) Wait() (wire.ActionResultPayload, error) {
 		timeout:        opts.Timeout,
 	})
 
-	outcome := classifyOutcome(result, exchangeErr, opts.ReadOnly)
+	outcome := classifyOutcome(result, exchangeErr, opts)
 
 	settleErr := disp.settle(pending.operation, opts, pending.intent, outcome)
 
@@ -427,6 +439,8 @@ func (disp *Dispatcher) Call(
 type actionOutcome struct {
 	result       audit.Result
 	errorDetails string
+	// outcome is the structured phrase recorded beside the result. Nil where nothing knows one.
+	outcome *audit.Outcome
 }
 
 // classifyOutcome maps an exchange into the audited outcome vocabulary.
@@ -442,40 +456,179 @@ type actionOutcome struct {
 // waits on its own detached operation context, so this is not reachable from a client hanging up —
 // but if a wait ever does end that way, a mutation already sent is in exactly the state a timeout
 // leaves it in, and the detail is what keeps the audit row from claiming the agent was slow.
-func classifyOutcome(result wire.ActionResultPayload, err error, readOnly bool) actionOutcome {
+// An exchange that never produced an answer discards opts.Outcome entirely: what the caller knew
+// before dispatch describes an intention, not an event, and the one honest thing to record is that
+// the agent did not answer.
+func classifyOutcome(result wire.ActionResultPayload, err error, opts *Options) actionOutcome {
 	switch {
 	case errors.Is(err, ErrAgentTimeout):
-		return unansweredOutcome(readOnly, string(wire.ErrorCodeTimeout))
+		return undecidedOutcome(
+			opts.ReadOnly,
+			string(wire.ErrorCodeTimeout),
+			audit.ErrTimeoutReported,
+		)
 	case errors.Is(err, ErrDispatchCanceled):
-		return unansweredOutcome(readOnly, canceledDetail)
+		return undecidedOutcome(opts.ReadOnly, canceledDetail, audit.ErrCanceled)
 	case err != nil:
 		// The send itself failed, so nothing reached the agent and nothing was mutated.
 		return actionOutcome{
 			result:       audit.ResultFailure,
 			errorDetails: "send to agent: " + err.Error(),
+			outcome:      errorOutcome(audit.ErrSendFailed),
 		}
 	default:
-		res, details := auditOutcome(result)
-
-		return actionOutcome{result: res, errorDetails: details}
+		return settledOutcome(result, opts)
 	}
 }
 
-// canceledDetail records a wait that ended because its context was canceled rather than because the
-// agent ran out of time. It is not a wire.ErrorCode: no agent ever reports it, the controller
-// decides it.
-const canceledDetail = "canceled"
+// settledOutcome decides the record for an answer the agent actually returned.
+func settledOutcome(result wire.ActionResultPayload, opts *Options) actionOutcome {
+	if !recognizedStatus(&result) {
+		// Formerly a silent fall-through to success. An answer this controller cannot read says
+		// nothing about whether the mutation took effect, and recording success beside an error
+		// outcome would be self-contradictory data. Such a target can now be quarantined, but only
+		// where the caller opted in through QuarantineOnIndeterminate.
+		return undecidedOutcome(
+			opts.ReadOnly,
+			unrecognizedStatusDetail,
+			audit.ErrUnrecognizedStatus,
+		)
+	}
 
-// unansweredOutcome classifies a wait that ended with no answer from the agent. A mutation is
-// indeterminate — it may have been carried out — while a read, which changed nothing, is a plain
-// failure.
-func unansweredOutcome(readOnly bool, details string) actionOutcome {
+	res, details := auditOutcome(result)
+
+	outcome, err := derivedOutcome(&result, opts, res)
+	if err != nil {
+		// A payload that cannot be read is an outcome Runhold does not have — not a failure, and
+		// not the success the status claimed.
+		return undecidedOutcome(
+			opts.ReadOnly,
+			malformedPayloadDetail+": "+err.Error(),
+			audit.ErrMalformedPayload,
+		)
+	}
+
+	return actionOutcome{result: res, errorDetails: details, outcome: outcome}
+}
+
+// derivedOutcome picks the outcome for an answered exchange.
+//
+// OutcomeFn wins wherever it is set, including on a failure: Compose answers a refused refresh with
+// a richer reason outcome than the bare error code would carry. Where it is not set, a failure is
+// described by the agent's own error code, and anything else by what the caller knew before
+// dispatch.
+//
+// res is the result the answer decided, and it vetoes the caller's own facts: a Compose refresh
+// whose determination this build cannot read audits indeterminate through its terminal state rather
+// than through an exchange error, and filing pre-dispatch intentions beside a record that says
+// nothing is known would be the same mistake as keeping them after a timeout.
+func derivedOutcome(
+	result *wire.ActionResultPayload,
+	opts *Options,
+	res audit.Result,
+) (*audit.Outcome, error) {
+	if opts.OutcomeFn != nil {
+		return callOutcomeFn(opts.OutcomeFn, result)
+	}
+
+	if result.Status == wire.ActionStatusFailure {
+		return reportedErrorOutcome(result), nil
+	}
+
+	if res == audit.ResultIndeterminate {
+		return nil, nil //nolint:nilnil // no outcome and no error: nothing is known, honestly
+	}
+
+	return opts.Outcome, nil
+}
+
+// errOutcomeFnPanicked reports a caller-supplied outcome builder that panicked.
+var errOutcomeFnPanicked = errors.New("outcome builder panicked")
+
+// callOutcomeFn runs the caller's builder and turns a panic into the malformed-payload error.
+//
+// It is the first caller-supplied code to run between the exchange and the settle. A panic here
+// would unwind past settle, leaving the intent claimed and the target leased until the sweep picks
+// it up — so it is converted into the answer a payload nobody can read already produces.
+func callOutcomeFn(
+	build func(*wire.ActionResultPayload) (*audit.Outcome, error),
+	result *wire.ActionResultPayload,
+) (*audit.Outcome, error) {
+	var (
+		outcome *audit.Outcome
+		err     error
+	)
+
+	func() {
+		defer func() {
+			recovered := recover()
+			if recovered != nil {
+				outcome = nil
+				err = fmt.Errorf("%w: %v", errOutcomeFnPanicked, recovered)
+			}
+		}()
+
+		outcome, err = build(result)
+	}()
+
+	return outcome, err
+}
+
+// recognizedStatus reports whether this controller can read the agent's answer. A Compose refresh
+// is always readable: its own terminal state is consulted instead of the status, and a
+// determination this build does not know is already handled as indeterminate there.
+func recognizedStatus(result *wire.ActionResultPayload) bool {
+	if result.ComposeRefresh != nil {
+		return true
+	}
+
+	switch result.Status {
+	case wire.ActionStatusSuccess, wire.ActionStatusPartial, wire.ActionStatusFailure:
+		return true
+	default:
+		return false
+	}
+}
+
+// reportedErrorOutcome describes a failure by the code the agent reported. The code is stored as
+// given: audit.Outcome's own validation decides whether it is one Runhold names, and an outcome it
+// does not name is dropped rather than exported.
+func reportedErrorOutcome(result *wire.ActionResultPayload) *audit.Outcome {
+	if result.Error == nil {
+		return nil
+	}
+
+	return errorOutcome(audit.ErrorCode(result.Error.Code))
+}
+
+// errorOutcome is the one-field error arm the dispatcher records when it decides an outcome itself.
+func errorOutcome(code audit.ErrorCode) *audit.Outcome {
+	return &audit.Outcome{Kind: audit.KindError, Error: &audit.ErrorOutcome{Code: code}}
+}
+
+const (
+	// canceledDetail records a wait that ended because its context was canceled rather than because
+	// the agent ran out of time. It is not a wire.ErrorCode: no agent ever reports it, the
+	// controller decides it.
+	canceledDetail = "canceled"
+	// unrecognizedStatusDetail records an answer whose status this build cannot read.
+	unrecognizedStatusDetail = "agent reported an unrecognized action status"
+	// malformedPayloadDetail records an answer whose payload could not be decoded.
+	malformedPayloadDetail = "agent payload could not be read"
+)
+
+// undecidedOutcome classifies an exchange that produced no verdict — either no answer at all, or
+// one this build cannot read. A mutation is indeterminate: it may have been carried out. A read,
+// which changed nothing, is a plain failure, because `indeterminate` means "a mutation may have
+// taken effect" and that is never true of an inspect or a preview (wire-protocol.md §"Reads",
+// data-model.md "action_quarantines").
+func undecidedOutcome(readOnly bool, details string, code audit.ErrorCode) actionOutcome {
 	result := audit.ResultIndeterminate
 	if readOnly {
 		result = audit.ResultFailure
 	}
 
-	return actionOutcome{result: result, errorDetails: details}
+	return actionOutcome{result: result, errorDetails: details, outcome: errorOutcome(code)}
 }
 
 // settle records the outcome through the claim-append-delete primitive, adding a quarantine when
@@ -508,6 +661,10 @@ func (disp *Dispatcher) settle(
 			ErrorDetails: nullString(outcome.errorDetails),
 			StartedAt:    intent.StartedAt,
 			EndedAt:      sqlNullNow(now),
+			// Marshaled here rather than in either branch below: a read is audited too, and a
+			// prune dry run is dispatched read-only, so the read path carries an outcome as much
+			// as the mutating one does.
+			Outcome: audit.MarshalOutcome(outcome.outcome),
 		},
 	}
 
@@ -588,6 +745,7 @@ func (disp *Dispatcher) publish(
 		PrevState:    intent.PrevState.String,
 		Result:       outcome.result,
 		ErrorDetails: outcome.errorDetails,
+		Outcome:      outcome.outcome,
 		StartedAt:    intent.StartedAt,
 		EndedAt:      endedAt,
 	})
@@ -818,7 +976,10 @@ func auditOutcome(result wire.ActionResultPayload) (outcome audit.Result, errorD
 		return audit.ResultSuccess, ""
 	}
 
-	return audit.ResultSuccess, ""
+	// Unreachable: settledOutcome settles an unrecognized status as indeterminate before asking,
+	// for the reason the comment on composeAuditResult states — a result Runhold cannot read is a
+	// result it does not have. The arm remains so this function is total on its own.
+	return audit.ResultIndeterminate, unrecognizedStatusDetail
 }
 
 // composeAuditResult reads the audit result out of a Compose refresh's own terminal state.
