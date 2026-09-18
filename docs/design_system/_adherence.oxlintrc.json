@@ -69,8 +69,8 @@
         "message": "<UpdateBadge> doesn't accept that prop. Declared props: outcome, stale, label."
       },
       {
-        "selector": "JSXOpeningElement[name.name='WorkloadCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|type|status|conditions|image|update|updateStale|nodes|replicas|cpu|refreshable|onRefresh|onLogs|onRestart|onMore|style|key|ref|className|style|children)$/]",
-        "message": "<WorkloadCard> doesn't accept that prop. Declared props: name, type, status, conditions, image, update, updateStale, nodes, replicas, cpu, refreshable, onRefresh, onLogs, onRestart, onMore, style."
+        "selector": "JSXOpeningElement[name.name='WorkloadCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|project|type|status|conditions|image|update|updateStale|nodes|replicas|refreshable|onRefresh|onLogs|onRestart|onMore|style|key|ref|className|style|children)$/]",
+        "message": "<WorkloadCard> doesn't accept that prop. Declared props: name, project, type, status, conditions, image, update, updateStale, nodes, replicas, refreshable, onRefresh, onLogs, onRestart, onMore, style."
       }
     ]
   },

@@ -77,6 +77,7 @@ button {
     display: grid;
     grid-template-columns: 236px 1fr;
     height: 100%;
+    min-height: 0;
 }
 
 .skip-link {
@@ -209,10 +210,16 @@ button {
 }
 
 /* ---- Top bar ------------------------------------------------------------ */
+/* .main is the page scroll port: the top bar and the assertive banners sit in
+   normal flow inside it and scroll away, leaving only .detail-band pinned.
+   min-height:0 keeps the grid item from growing to content height (without it
+   nothing scrolls inside and sticky has no scroll container). */
 .main {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .topbar {
@@ -416,9 +423,14 @@ button {
 
 /* ---- Content ------------------------------------------------------------ */
 .content {
-    flex: 1;
-    overflow: auto;
+    flex: 1 0 auto;
     padding: var(--space-6);
+}
+
+/* Detail pages hand their top padding to .detail-band so the sticky band pins
+   flush to the scroll port edge with no content sliding above it. */
+.content:has(.detail-page) {
+    padding-top: 0;
 }
 
 .page-head {
@@ -997,7 +1009,7 @@ button {
 
 .nd-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: var(--space-3-5);
     margin-bottom: var(--space-4);
 }
@@ -2178,7 +2190,12 @@ button {
 /* ---- Settings ----------------------------------------------------------- */
 .settings-grid {
     display: grid;
-    grid-template-columns: 232px 1fr;
+    /* minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr) and so cannot
+       shrink below the panel's min-content. Any section holding a wide table
+       then pushed the panel past the grid and leaked horizontal overflow onto
+       the page, which also defeated .tbl-wrap's own overflow-x: auto because
+       the wrap was never the constrained box. */
+    grid-template-columns: 232px minmax(0, 1fr);
     gap: var(--space-4-5);
     align-items: start;
 }
@@ -2853,6 +2870,32 @@ button {
     gap: var(--space-2);
 }
 
+/* Project breadcrumb on the workload name line — recessive prefix, so the
+   workload name stays the primary identifier. Capped so a long project can
+   never squeeze the name out. */
+.wcard-id .nm .proj {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 45%;
+    color: var(--fg-subtle);
+    font-weight: var(--weight-regular);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wcard-id .nm .psep {
+    color: var(--fg-faint);
+    margin-left: var(--space-1-5);
+}
+
+.wcard-id .nm .nmt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ccard-id .nm {
     font-weight: var(--weight-semibold);
     font-size: var(--text-sm);
@@ -2990,10 +3033,16 @@ button {
     margin-left: var(--space-2);
 }
 
+/* 2x2, not a wrapping row. Four stats never fit on one line at this grid's
+   300px track, so a flex row always orphaned the last one. The split is the
+   real grouping rather than cosmetic balance: top row is what is RUNNING here
+   (services, containers), bottom row is what the HOST has (vCPU, RAM). Fixed
+   columns also align the second item, and the arrangement is deterministic at
+   every width instead of reflowing 4 -> 3+1 -> 2+2. */
 .ncard-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-3);
     font-size: var(--text-sm);
     color: var(--fg-subtle);
 }
@@ -3520,15 +3569,27 @@ button {
     flex-direction: column;
 }
 
+/* Opaque background, never backdrop-filter: a filtered ancestor becomes the
+   containing block for position:fixed descendants, which mis-anchors the
+   JS-placed overflow menus rendered inside the band.
+   The band supplies the page's own top padding (see .content:has(.detail-page))
+   so it pins flush to the scroll port edge. Never a negative margin-top: the
+   sticky rect is inset by the box's margins, which pushes the pin point down. */
 .detail-band {
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
     margin: 0 calc(-1 * var(--space-6)) var(--space-4);
-    padding: var(--space-3-5) var(--space-6);
-    background: var(--surface-glass);
-    backdrop-filter: blur(8px);
+    padding: var(--space-5) var(--space-6) var(--space-3-5);
+    background: var(--bg-base);
     border-bottom: 1px solid var(--border-subtle);
+    transition: padding var(--dur-fast) var(--ease-out);
+}
+
+/* Pinned: the at-rest top padding is dead space under the scroll port edge. */
+.detail-band.stuck {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2-5);
 }
 
 .detail-head {
@@ -4226,8 +4287,7 @@ button {
     .detail-band {
         margin-left: calc(-1 * var(--space-3-5));
         margin-right: calc(-1 * var(--space-3-5));
-        padding-left: var(--space-3-5);
-        padding-right: var(--space-3-5);
+        padding: var(--space-3-5) var(--space-3-5) var(--space-3);
     }
 
     .detail-head h1 {
@@ -4261,6 +4321,19 @@ button {
 
 .content > * {
     animation: page-in var(--dur-base) var(--ease-out);
+}
+
+/* Detail pages fade only: a transform would make .detail-page the containing
+   block for the band's fixed-position menus and offset the pinned band while
+   the animation runs. */
+@keyframes page-in-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+.content > .detail-page {
+    animation: page-in-fade var(--dur-base) var(--ease-out);
 }
 
 /* Clickable rows: the chevron leans toward the action on hover. */
@@ -4307,6 +4380,100 @@ html {
 
 .icon-btn:active:not(:disabled), .cardact:active:not(:disabled) {
     transform: scale(0.94);
+}
+
+/* ---- Settings → Agents: last-error disclosure ----------------------------
+   The error is a verbatim daemon/transport message of arbitrary length, so it
+   expands into its own row instead of using .has-tip (nowrap). The trigger
+   shows one truncated line; expanding gives the full text plus copy. */
+.agent-err {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    color: var(--warn-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-caption);
+}
+
+.agent-err > span:first-of-type, .agent-err > svg {
+    flex: none;
+}
+
+.agent-err .agent-err-t {
+    flex: 0 1 auto;
+    /* A real cap, not one borrowed from the grid clamp: under table-layout:
+       auto a td max-width is advisory, so the column is sized from this
+       element's intrinsic nowrap width unless it is bounded here. */
+    max-width: 220px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.agent-err:hover .agent-err-t, .agent-err:focus-visible .agent-err-t {
+    text-decoration: underline;
+}
+
+.tbl td.agent-err-cell {
+    max-width: 260px;
+}
+
+.tbl tr.agent-err-row td {
+    background: var(--surface-1);
+    padding-top: var(--space-2-5);
+    padding-bottom: var(--space-3);
+}
+
+.agent-err-full {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.agent-err-full .k {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.agent-err-pre {
+    margin: 0;
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.6;
+    color: var(--fg);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2-5) var(--space-3);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Skew is an upgrade Runhold has not been told to make, not a fault — so a
+   quiet neutral marker, never the warn family. */
+.agent-skew {
+    margin-left: var(--space-2);
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
 }
 
 /* ============================================================================

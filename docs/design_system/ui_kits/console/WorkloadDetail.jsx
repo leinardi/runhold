@@ -293,7 +293,7 @@ function WorkloadDetail({
                   label: "Copy " + (w.type === "Standalone" ? "container" : "service") + " name",
                   onClick: () => onCopy && onCopy(w.id, "name")
                 },
-                (w.update !== "available" && w.update !== "current") && {
+                forceRefreshEligible(w) && {
                   icon: "refresh-cw",
                   label: "Force refresh against policy",
                   disabled: blocked,

@@ -32,8 +32,8 @@ window.DL = (function() {
       swarm: "ready",
       agent: "online",
       lastSeen: "now",
-      cpu: 0.34,
-      mem: 0.52,
+      cpus: 8,
+      memTotal: "32 GiB",
       services: 4,
       containers: 9,
       leader: true,
@@ -55,8 +55,8 @@ window.DL = (function() {
       swarm: "ready",
       agent: "online",
       lastSeen: "now",
-      cpu: 0.61,
-      mem: 0.74,
+      cpus: 8,
+      memTotal: "32 GiB",
       services: 3,
       containers: 7,
       leader: false,
@@ -80,8 +80,8 @@ window.DL = (function() {
       swarm: "ready",
       agent: "degraded",
       lastSeen: "40s ago",
-      cpu: 0.29,
-      mem: 0.46,
+      cpus: 4,
+      memTotal: "16 GiB",
       services: 1,
       containers: 3,
       leader: false,
@@ -104,8 +104,8 @@ window.DL = (function() {
       swarm: "ready",
       agent: "offline",
       lastSeen: "6m ago",
-      cpu: 0.18,
-      mem: 0.40,
+      cpus: 4,
+      memTotal: "16 GiB",
       services: 2,
       containers: 5,
       leader: false,
@@ -124,22 +124,43 @@ window.DL = (function() {
        status    : online | degraded | offline
        node      : bound node id, or null when the agent never bound to one
        lastError : last Docker error the agent reported, or null               */
+  /* Agents are enrolled independently of nodes — `agent-tethys` is enrolled but
+     bound to no node, which is why this list is not simply derived from `nodes`
+     and why Settings → Agents is the only surface that can show it at all (the
+     Nodes page is keyed by node). `enrolled` is the join date; `lastSeen`
+     mirrors the node heartbeat for bound agents. `version` carries the agent
+     build, so controller/agent skew is visible on the fleet view. */
+  const AGENT_META = {
+    castor: { enrolled: "2025-11-04", version: "0.9.0" },
+    pollux: { enrolled: "2025-11-04", version: "0.9.0" },
+    rhea: { enrolled: "2026-01-19", version: "0.8.1" },
+    helios: { enrolled: "2026-02-08", version: "0.9.0" }
+  };
+  const DAEMON_UNREACHABLE = "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?";
   const agents = [
     ...nodes.map((n) => ({
       id: "agent-" + n.id,
       hostname: n.id,
       node: n.id,
       status: n.agent,
+      version: AGENT_META[n.id].version,
+      enrolled: AGENT_META[n.id].enrolled,
+      lastSeen: n.lastSeen,
       lastError: n.agent === "degraded"
-          ? "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
-          : null
+          ? DAEMON_UNREACHABLE
+          : n.agent === "offline"
+              ? "heartbeat timeout: no session for 6m · last transport error: read tcp 10.0.1.14:51820: connection reset by peer"
+              : null
     })),
     {
       id: "agent-tethys",
       hostname: "tethys",
       node: null,
       status: "degraded",
-      lastError: "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
+      version: "0.9.0",
+      enrolled: "2026-05-29",
+      lastSeen: "2h ago",
+      lastError: DAEMON_UNREACHABLE
     }
   ];
 

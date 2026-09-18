@@ -31,7 +31,17 @@ The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px
   disk. A node whose agent has never reported a reading shows no figures at all — absent is not zero — and an offline agent's last reading is marked
   stale rather than shown as current: the projection stops reporting pressure for a host whose session is gone, because the reading froze when the
   heartbeat did, and the offline agent is reported instead.
-- **Stats row:** services count, containers count, CPU %.
+- **Stats row:** a 2×2 grid — top row services count + containers count (*what is running here*), bottom row CPU count
+  (`8 vCPU`) + total memory (`32 GiB RAM`) (*what the host has*). Fixed two-column tracks, not a wrapping row: four
+  stats never fit on one line at this grid's 300px track, so a flex row always orphaned the last item. The split
+  follows the semantic grouping rather than cosmetic balance, and the arrangement is deterministic at every width.
+
+  **Capacity, not utilisation.** A usage percentage on a card is a point-in-time sample an operator can neither act on nor
+  see the trend of, and it would need a live metrics fan-out per card in the grid. Both capacity figures are *inventory*:
+  they arrive with the node payload from `docker info` (`NCPU` / `MemTotal`), cost nothing extra, and stay true while the
+  agent is offline — so unlike the old percentage these tiles do not degrade to `—` on an unreachable node. Utilisation
+  belongs to a metrics surface, not to an inventory card. The pair is also what an operator actually needs to judge whether
+  a node can take another replica, since Swarm reservations are expressed in both.
 - **Footer:** Inspect + Prune icon buttons in a `.qa` quick-action toolbar. No "Open" CTA — the whole card is the click target (`role="button"`),
   matching the workload and container cards.
 
@@ -44,7 +54,7 @@ A shared filter bar sits above the grid — the same bar every list view uses, w
 roles in their fixed order (see the **Filter bar** spec card):
 
 ```text
-[ 🔍 Search node… ✕ ]  ( All 4 | Online 3 | Offline / Degraded 1 )  │  [All roles ▾]     ✕ Clear filters   3 of 4
+[ 🔍 Search node… ✕ ]  ( All 4 | Online 3 | Offline / Degraded 1 )  │  [All roles ▾]     ⇅ Attention first ▾   ✕ Clear filters   3 of 4
 ```
 
 - **Search** — live substring match against node name. The `✕` button clears the input.
@@ -56,6 +66,16 @@ roles in their fixed order (see the **Filter bar** spec card):
 - **Role** (role 3) — single-select facet menu over the Swarm role (manager / worker), AND-ed with
   the quick filter. Counts are computed against the other active filters, and a value with no rows
   is omitted — a menu never offers a filter that returns nothing.
+- **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Disk used high–low / Reclaimable
+  high–low / Containers high–low. Presentation order, not narrowing: it renders in the tail, takes
+  no active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
+  Attention tiers, coarse buckets with name as the tiebreak: offline agent → degraded agent →
+  disk pressure → healthy. The pressure tier reads the **same verdict the card's pressure tag
+  renders** (see the Disk section above) — position must agree with the badge, and a sort must not
+  introduce a second, disagreeing threshold. Nodes are few, so ordering matters less
+  here than consistency with the other grids — but an unreachable agent must never sit below a
+  healthy node. Disk used sorts an offline node **last**: its reading is unknown, and unknown is not
+  zero.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
@@ -79,17 +99,47 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
 - Back button, H1 with node name + agent pill + optional leader pill + optional disk pressure badge.
 - Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. Actions are disabled with explanatory tooltips when the
   agent is unreachable, and the admin-only ones — Prune preview and Run prune — when the viewer is not an admin (see
-  [Operational Actions](#operational-actions)).
+  [Operational Actions](#operational-actions)). Both gates use the canonical visible-but-disabled treatment: the control stays in place,
+  `aria-disabled`, with a focus-visible reason — an action an operator cannot perform is never silently removed from the bar, because a
+  missing button reads as "this node has no such action" rather than "you may not do this".
 
-**Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. The reclaimable tile carries
-the byte figure, with the share of the filesystem in use as its sub-line; it reads "no reading reported yet" until this node's agent reports one.
-Collapses to 2 columns at ≤ 1024 px.
+  > **Kit caveat:** the console UI kit has **no role model** — it renders every screen as an admin, and only the
+  > agent-reachability gate is exercised in it (see `helios`). The admin-only gates above are the contract; the kit's
+  > always-enabled buttons are not evidence they are ungated.
+
+**Top of body:** a five-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Capacity / Disk reclaimable. The Capacity tile
+carries the core count with total memory as its sub-line (`8 vCPU` / `32 GiB RAM`) — one tile rather than two columns, because they are one fact
+about the host and they arrive together. The reclaimable tile carries the byte figure, with used-of-total as its sub-line; it reads "no reading
+reported yet" until this node's agent reports one. Collapses to 2 columns at ≤ 1024 px.
+
+> **Card → detail parity.** Every figure a node card shows must be reachable on this page — a card is a summary of the detail, so anything
+> visible there and absent here is a dead end for an operator who clicked in to learn more. That rule is what added the CPU tile and
+> used-of-total: the card showed both and the detail showed neither.
 
 **Left column (main):**
 
-- "Workloads on this node" — a `.tbl.flip` table.
-- "Prune preview" — a collapsible card with five category tiles in a 5-column grid (containers, images, networks, volumes, build cache) showing item
-  counts and sizes. Volumes are opt-in (unchecked by default).
+- "Workloads on this node" — a `.tbl.flip` table. Rows are **clickable** and open that workload's detail page,
+  using the canonical opt-in `.rowlink` affordance (pointer + hover) so the visual cue always matches the
+  behaviour, plus `role="button"`, `tabIndex`, and Enter/Space — the same pattern as the Maintenance recent-runs
+  rows. A row naming a resource that has a detail page must be able to reach it; the alternative is a dead end
+  on the one screen an operator lands on while diagnosing that node.
+- "Prune preview" — the **result surface** for the action-bar dry run: five category tiles in a 5-column grid
+  (containers, images, networks, volumes, build cache) showing item counts and sizes, with the time the dry run
+  was taken. Volumes are opt-in (unchecked by default) and excluded from the reclaimable total.
+
+  The card is **not collapsible**. A prune preview is a query against the engine, not a disclosure, so its states
+  are run / not-run, not shown / hidden:
+
+    - **Not run** (default) — a short statement of what the dry run does plus a "Run prune preview" button. The
+      card never shows figures nobody asked the engine for: a reclaimable total that appeared on page load would
+      be indistinguishable from a real result. That button is a **second surface for an admin-gated verb**, so it
+      carries the same gating as the action-bar button: for a non-admin it renders visible-but-disabled with the
+      role reason, never a live control that fails on click. An offline agent shows the unavailable state instead,
+      so the two conditions never stack into a doubly-disabled button.
+    - **Result** — the tiles, stamped with the run time. A reclaimable figure with no timestamp cannot be judged
+      stale. Re-running is the action-bar button; the card carries no second control for the same verb (the
+      not-run CTA is the standard empty-state affordance, not a duplicate disclosure).
+    - **Agent offline** — the unavailable message, since the dry run cannot reach the Docker engine.
 
 **Right column (sidebar, 320px):**
 
@@ -99,8 +149,16 @@ At ≤ 1024 px the grid collapses to single column.
 
 ## Operational Actions
 
-- **Inspect** — read-only engine info, labels, and Docker version data.
+- **Inspect** — read-only engine info, labels, and Docker version data. Opens the shared runtime **drawer** on its Inspect tab, the same drawer
+  "View agent logs" opens on its logs tab — one surface per node, two tabs, not two unrelated panels. The payload is `docker info` shaped, not a
+  service or container inspect: a node is not a runtime object, and reusing the service document would print a plausible-looking record of
+  something that does not exist. Runhold's own view of the host (agent state, last seen, leader) sits in a namespaced `Runhold` block so it is
+  never mistaken for something the Docker API returned. A node panel offers **Agent logs + Inspect only** — there is no container to attach to, so
+  a Terminal tab would be a dead affordance. The node card's Inspect icon button opens the same drawer; it is the same label, so it does the same
+  thing (Prune on the card stays a navigation, because a prune needs the detail page's preflight).
 - **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache).
+  **Admin-only**, and disabled while the agent is unreachable. Runs on demand and renders into the Prune preview card below; it is a
+  query, so nothing is shown there until it has been run.
 - **Run prune** (v0.7) — prunes this node now, applying the prune job's configured policy to this one target. Admin-only, and disabled while the
   agent is unreachable. It opens a dangerous-action preflight (see
   [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)) whose blast radius is this node's *own* dry-run plan rather than a

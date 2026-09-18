@@ -23,14 +23,14 @@
 /* Node as a card: agent health, role, a disk-usage gauge with the reclaimable
    amount, and service/container counts. The grid reflows from a 3-up wall on
    desktop to a single column on phones (viewports.md). */
-function NodeCard({ n, onOpenNode }) {
+function NodeCard({ n, onOpenNode, onInspect }) {
   const offline = n.agent === "offline";
   // Disk gauge — used vs total when known; greyed/empty while the agent is offline.
   const usedPct = (!offline && n.disk.total && n.disk.used && n.disk.used !== "—")
       ? Math.min(100, Math.round((parseFloat(n.disk.used) / parseFloat(n.disk.total)) * 100)) : 0;
   const reclaimPct = (!offline && n.disk.total && n.disk.reclaimable && n.disk.reclaimable !== "—")
       ? Math.min(100 - usedPct, Math.round((parseFloat(n.disk.reclaimable) / parseFloat(n.disk.total)) * 100)) : 0;
-  const pressure = !offline && n.disk && parseFloat(n.disk.reclaimable) > 5;
+  const pressure = !offline && nodePressure(n);
   return (
       <div className="ncard node-card" tabIndex={0} role="button" aria-label={"Open node " + n.id}
            onClick={() => onOpenNode(n.id)}
@@ -70,15 +70,24 @@ function NodeCard({ n, onOpenNode }) {
         <div className="ncard-stats">
           <span className="nstat"><Icon name="boxes" size={14} className="faint" /><b className="mono">{n.services}</b> services</span>
           <span className="nstat"><Icon name="container" size={14} className="faint" /><b className="mono">{n.containers}</b> containers</span>
-          <span className="nstat"><Icon name="cpu" size={14} className="faint" /><b
-              className="mono">{offline ? "—" : Math.round(n.cpu * 100) + "%"}</b> cpu</span>
+          {/* Capacity, not usage: both come off `docker info` with the rest of the
+            node payload (NCPU / MemTotal), so they cost nothing extra, need no
+            per-card metrics fan-out, and stay true while the agent is offline.
+            A usage percentage would be a point-in-time sample an operator can
+            neither act on nor see the trend of. */}
+          <span className="nstat"><Icon name="cpu" size={14} className="faint" /><b className="mono">{n.cpus}</b> vCPU</span>
+          <span className="nstat"><Icon name="memory-stick" size={14} className="faint" /><b className="mono">{n.memTotal}</b> RAM</span>
         </div>
 
         <div className="ncard-foot" onClick={(e) => e.stopPropagation()}>
           <div className="qa" role="toolbar" aria-label={"Actions for " + n.id}>
-            <button className="cardact" title="Inspect" aria-label="Inspect" onClick={(e) => {
+            {/* Inspect opens the inspect drawer, the same as the button of the
+              same name on Node Detail — it previously just navigated to the
+              node page, so one label did two different things. Prune stays a
+              navigation: it needs the detail page's preflight. */}
+            <button className="cardact" title="Inspect" aria-label={"Inspect " + n.id} onClick={(e) => {
               e.stopPropagation();
-              onOpenNode(n.id);
+              onInspect(n);
             }}><Icon name="file-json" size={16} /></button>
             {offline
                 ? <BlockedBtn className="cardact" icon="trash-2" iconSize={16} ariaLabel="Prune" reason="Agent offline — prune disabled" />
@@ -92,10 +101,31 @@ function NodeCard({ n, onOpenNode }) {
   );
 }
 
-function Nodes({ data, onOpenNode }) {
+/* Nodes are few, so ordering matters less here than consistency with the other
+   grids — but an offline agent should still never sit below a healthy node.
+   Disk pressure reuses NodeCard's own >5 GB reclaimable threshold. */
+/* The pressure tier reads the SAME verdict NodeCard's pressure tag renders, so
+   a card's position always agrees with the badge it shows. Both are the
+   fixture stand-in for the controller's `node_disk_pressure` projection
+   (nodes.md § Disk section) — they must not drift into two thresholds. */
+const nodePressure = (n) => !!n.disk && parseFloat(n.disk.reclaimable) > 5;
+const N_TIER = (n) => n.agent === "offline" ? 0 : n.agent !== "online" ? 1 : (nodePressure(n) ? 2 : 3);
+/* An offline node's disk reading is frozen, not zero — it sorts last. */
+const nodeDiskPct = (n) => (n.agent === "offline" || !n.disk.total || n.disk.used === "\u2014")
+    ? -1 : (parseFloat(n.disk.used) / parseFloat(n.disk.total)) * 100;
+const N_SORT = {
+  attention: { label: "Attention first", tier: N_TIER },
+  name: { label: "Name A\u2013Z" },
+  disk: { label: "Disk used high\u2013low", key: nodeDiskPct, dir: -1 },
+  reclaim: { label: "Reclaimable high\u2013low", key: (n) => sizeMiB(n.disk.reclaimable), dir: -1 },
+  containers: { label: "Containers high\u2013low", key: (n) => n.containers || 0, dir: -1 }
+};
+
+function Nodes({ data, onOpenNode, onInspect }) {
   const [agent, setAgent] = React.useState("all");
   const [role, setRole] = React.useState("all");
   const [q, setQ] = React.useState("");
+  const [sort, setSort] = React.useState("attention");
   const ql = q.trim().toLowerCase();
   const byQuery = (n) => !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
   const byAgent = (n) => agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
@@ -106,7 +136,7 @@ function Nodes({ data, onOpenNode }) {
     { value: "online", label: "Online", n: forState.filter((n) => n.agent === "online").length },
     { value: "offline", label: "Offline / degraded", n: forState.filter((n) => n.agent !== "online").length }
   ];
-  const shown = data.nodes.filter((n) => byAgent(n) && byRole(n) && byQuery(n));
+  const shown = sortCards(data.nodes.filter((n) => byAgent(n) && byRole(n) && byQuery(n)), N_SORT[sort], (n) => n.id);
   const dirty = agent !== "all" || role !== "all" || q !== "";
   const clearAll = () => {
     setAgent("all");
@@ -120,7 +150,8 @@ function Nodes({ data, onOpenNode }) {
             <div className="sub">Swarm node health &amp; agent connectivity · multi-node is first-class</div>
           </div>
         </div>
-        <FilterBar label="Filter nodes" shown={shown.length} total={data.nodes.length} dirty={dirty} onClear={clearAll}>
+        <FilterBar label="Filter nodes" shown={shown.length} total={data.nodes.length} dirty={dirty} onClear={clearAll}
+                   sort={<SortChip label="Sort nodes" value={sort} onChange={setSort} options={sortOptions(N_SORT)} />}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by node, address, role…" />
           <QuickFilters label="Agent connectivity" value={agent} onChange={setAgent} options={agentOptions} />
           <span className="fb-sep" aria-hidden="true" />
@@ -131,7 +162,7 @@ function Nodes({ data, onOpenNode }) {
             <Empty icon="filter-x" title="No nodes match these filters." cta="Clear filters" onCta={clearAll} />
         ) : (
             <div className="cardgrid narrow" role="list" aria-label="Nodes">
-              {shown.map((n) => <NodeCard key={n.id} n={n} onOpenNode={onOpenNode} />)}
+              {shown.map((n) => <NodeCard key={n.id} n={n} onOpenNode={onOpenNode} onInspect={onInspect} />)}
             </div>
         )}
       </div>
@@ -202,9 +233,17 @@ const ACT_RANGES = [{ value: "1h", label: "Last hour", max: 60 }, { value: "24h"
 const RESULT_LABEL = { ok: "OK", warn: "Warning", fail: "Failed", skip: "Skipped" };
 const prettyAction = (a) => a.replace(/_/g, " ");
 
+/* Time direction — the ONLY ordering axis the audit log offers. See the
+   Activity section of activity-settings.md: column sorting is deliberately
+   absent because chronology is itself data here, and every column the header
+   shows is already a facet. Reversing time is the one reorder that adds
+   something filtering cannot. */
+const ACT_DIR = { newest: { label: "Newest first" }, oldest: { label: "Oldest first" } };
+
 function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
   const PAGE = 8;
   const [q, setQ] = React.useState("");
+  const [dir, setDir] = React.useState("newest");
   const [f, setF] = React.useState({ target: "all", node: "all", action: "all", result: "all", trigger: "all", range: "all" });
   // Load-older pagination (review 4.1): the audit log is unbounded; the list
   // grows in pages from a footer button. Loading keeps existing rows and shows
@@ -238,7 +277,7 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
     }));
   };
   const range = ACT_RANGES.find((r) => r.value === f.range);
-  const all = data.activity.filter((a) =>
+  const matched = data.activity.filter((a) =>
       (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()))
       && (f.target === "all" || a.target === f.target)
       && (f.node === "all" || a.node === f.node)
@@ -246,6 +285,10 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
       && (f.result === "all" || a.result === f.result)
       && (f.trigger === "all" || a.trigger === f.trigger)
       && (!range || relMinutes(a.rel) <= range.max));
+  /* The fixture is authored newest-first, so oldest-first is a reversal rather
+     than a key sort — the rel strings are not a sortable timestamp. */
+  const all = dir === "oldest" ? [...matched].reverse() : matched;
+  const oldestFirst = dir === "oldest";
   const dirty = q !== "" || Object.keys(f).some((k) => f[k] !== "all");
   const setFacet = (k) => (v) => {
     setF((p) => Object.assign({}, p, { [k]: v }));
@@ -281,7 +324,11 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
             <button className="btn secondary"><Icon name="download" size={15} />Export</button>
           </div>
         </div>
-        <FilterBar label="Filter activity" shown={all.length} total={data.activity.length} unit="events" dirty={dirty} onClear={clearAll}>
+        <FilterBar label="Filter activity" shown={all.length} total={data.activity.length} unit="events" dirty={dirty} onClear={clearAll}
+                   sort={<SortChip label="Time direction" value={dir} onChange={(v) => {
+                     setDir(v);
+                     setShown(PAGE);
+                   }} options={sortOptions(ACT_DIR)} />}>
           <SearchInput value={q} onChange={setQuery} placeholder="Filter by actor, action, target…" width={260} />
           <span className="fb-sep" aria-hidden="true" />
           <FilterChip label="Resource" allLabel="All resources" value={f.target} onChange={setFacet("target")} options={facet("target")} />
@@ -308,9 +355,13 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
                       {loadingOlder && <div className="progress-top" aria-hidden="true"><i /></div>}
                       <span className="pg-range">1–{rows.length} of {all.length}</span>
                       {atEnd
-                          ? <span className="pg-end"><Icon name="flag" size={12} />Beginning of log · first entry {all[all.length - 1].t} UTC</span>
+                          ? <span className="pg-end"><Icon name="flag" size={12} />
+                            {oldestFirst
+                                ? "End of log · latest entry " + all[all.length - 1].t + " UTC"
+                                : "Beginning of log · first entry " + all[all.length - 1].t + " UTC"}
+                    </span>
                           : <button className="btn ghost sm" disabled={loadingOlder} onClick={loadOlder}>
-                            <Icon name="history" size={14} />{loadingOlder ? "Loading…" : "Load older"}
+                            <Icon name="history" size={14} />{loadingOlder ? "Loading…" : oldestFirst ? "Load newer" : "Load older"}
                           </button>}
                     </div>
                   </React.Fragment>

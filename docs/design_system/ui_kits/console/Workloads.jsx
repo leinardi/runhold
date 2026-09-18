@@ -58,7 +58,7 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
               onClick: () => onTerminal && onTerminal(w)
             },
             { icon: "copy", label: "Copy workload ID", onClick: () => onCopy && onCopy(w.id, "workload ID") },
-            (w.update !== "available" && w.update !== "current") && {
+            forceRefreshEligible(w) && {
               icon: "refresh-cw",
               label: "Force refresh against policy",
               disabled: blocked,
@@ -109,8 +109,21 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
         <div className="wcard-h">
           <span className="si"><Icon name={w.type === "Standalone" ? "container" : "box"} size={17} /></span>
           <div className="wcard-id">
-            <div className="nm">{w.id}</div>
-            <div className="faint mono sub">{w.replicas[0]}/{w.replicas[1]} · {w.cpu ? (w.cpu * 100).toFixed(1) + "% cpu" : "—"}</div>
+            {/* Project is the unit people reason in ("is `edge` healthy?"), and a bare
+                workload name doesn't carry it. Breadcrumbed onto the name line rather
+                than folded into .typechip, which is shared vocabulary with container
+                cards where no project exists. Group stays off the card: it is sparse,
+                opaque to Runhold, and cross-cuts projects (labels.md). */}
+            <div className="nm">
+              {projectOf(w) && <span className="proj" title={projectOf(w)}>{projectOf(w)}<span className="psep" aria-hidden="true">/</span></span>}
+              <span className="nmt">{w.id}</span>
+            </div>
+            {/* Replicas only. The CPU figure that used to sit here is "not
+                planned" for the card (workloads.md § Progressive enrichment):
+                CPU/Mem is sampled on demand from the open detail page, so on
+                real data this token was a permanent —. Replicas come off the
+                service spec and are always real. */}
+            <div className="faint mono sub">{w.replicas[0]}/{w.replicas[1]} replicas</div>
           </div>
           <span className="typechip">{typeLabel(w.type)}</span>
         </div>
@@ -155,12 +168,50 @@ const WL_STATE = {
   releases: (w) => hasNewRelease(w)
 };
 
+/* Attention tiers for the default order — coarse buckets, not a ranking
+   (common.jsx § presentation order).
+
+   The rule this has to satisfy: a card's position must agree with the badges
+   the card visibly shows. Any entry in `flags` renders as a warn-coloured
+   ConditionBadge, so a flagged workload can never sort as steady — that held a
+   rollback-detected workload below eight Running ones when the rollback phase
+   was no longer live. Hence a tier for standing conditions, separate from the
+   live-rollback tier above it. `failed` is the most severe value in the status
+   vocabulary and gets tier 0 alone. */
+const WL_TIER = (w) => {
+  if (w.status === "failed") return 0;
+  if (hasActiveRollback(w)) return 1;
+  /* Runhold cannot clear these by itself — they wait on a human. */
+  if (w.status === "update-paused" || w.update === "registry-auth") return 2;
+  /* Standing conditions: drift, a past rollback, unmanaged, offline agent.
+     Above in-flight work because `updating` is transient and self-resolving
+     while these persist until someone looks. */
+  if ((w.flags || []).length || w.stale) return 3;
+  if (w.status === "updating") return 4;
+  return 5;
+};
+
+/* Type is deliberately absent: it is three buckets and already a facet, and
+   raw status alphabetical orders nothing — "attention first" is the useful
+   version of sorting by status. CPU and memory are absent for a harder reason:
+   they are sampled on demand from the open detail page, not carried per
+   workload on the list payload (workloads.md § Progressive enrichment), so the
+   server cannot order by them — same reason Containers has no such option. The
+   card's fixture CPU figure is not evidence that it could. */
+const WL_SORT = {
+  attention: { label: "Attention first", tier: WL_TIER },
+  name: { label: "Name A\u2013Z" },
+  project: { label: "Project", key: (w) => projectOf(w) || "\uffff" },
+  action: { label: "Last action", key: (w) => agoMinutes(w.lastAction) }
+};
+
 function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const [state, setState] = _useStateWl("all");
   const [type, setType] = _useStateWl("all");
   const [project, setProject] = _useStateWl("all");
   const [group, setGroup] = _useStateWl("all");
   const [q, setQ] = _useStateWl("");
+  const [sort, setSort] = _useStateWl("attention");
   const all = data.workloads;
 
   const ql = q.trim().toLowerCase();
@@ -197,7 +248,9 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRest
   /* Absent entirely when nothing declares a group: an empty picker filters nothing. */
   const groupOptions = facetOptions(forFacets.filter(byType).filter(byProject), groupOf);
 
-  const shown = all.filter((w) => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w));
+  const shown = sortCards(all.filter((w) => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w)), WL_SORT[sort], (w) => w.id);
+  /* `dirty` covers narrowing only — Clear filters restores the full set without
+     also throwing away the order the user chose. */
   const dirty = state !== "all" || type !== "all" || project !== "all" || group !== "all" || q !== "";
   const clearAll = () => {
     setState("all");
@@ -217,7 +270,8 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRest
           </div>
         </div>
 
-        <FilterBar label="Filter workloads" shown={shown.length} total={all.length} dirty={dirty} onClear={clearAll}>
+        <FilterBar label="Filter workloads" shown={shown.length} total={all.length} dirty={dirty} onClear={clearAll}
+                   sort={<SortChip label="Sort workloads" value={sort} onChange={setSort} options={sortOptions(WL_SORT)} />}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by name, image, node…" />
           <QuickFilters label="Workload state" value={state} onChange={setState} options={stateOptions} />
           <span className="fb-sep" aria-hidden="true" />

@@ -166,7 +166,7 @@ const TERMINAL_SESSIONS = [
     shell: "/bin/bash",
     state: "attached",
     started: "18m ago",
-    lastInput: "40s ago",
+    lastInput: "40s ago"
   },
   {
     id: "7b2d5e14",
@@ -176,8 +176,8 @@ const TERMINAL_SESSIONS = [
     shell: "/bin/sh",
     state: "detached",
     started: "2h ago",
-    lastInput: "26m ago",
-  },
+    lastInput: "26m ago"
+  }
 ];
 
 function TerminalSection() {
@@ -234,6 +234,118 @@ function TerminalSection() {
   );
 }
 
+/* ---- Agents — the enrolment / fleet surface ------------------------------
+   Deliberately NOT a second agent-health page: Nodes is where an operator reads
+   whether a node's agent is reachable. This list is keyed by ENROLLED AGENT, so
+   it is the only surface that can show an agent bound to no node (`tethys`) —
+   the Nodes page is keyed by node and hides that row entirely. The topbar
+   diagnostics roll-up counts the same list, so the two always agree.
+
+   The agent build target comes from the controller build; skew against it is
+   only visible on a fleet view, which is why it is a column here. */
+const AGENT_TARGET_VERSION = "0.9.0";
+
+/* Last error is a verbatim command/transport message of arbitrary length, so it
+   is a click-to-expand disclosure rather than a tooltip: .has-tip is
+   white-space: nowrap and would run a daemon-socket error off the viewport.
+   Expanding also lets the message be copied, which is what an operator
+   actually does with it. */
+function AgentError({ agent, open, onToggle }) {
+  if (!agent.lastError) return <span className="faint">—</span>;
+  return (
+      <button type="button" className="agent-err" aria-expanded={open} onClick={onToggle}
+              aria-label={(open ? "Hide" : "Show") + " last error for " + agent.hostname}>
+        <Icon name="circle-alert" size={13} />
+        <span className="agent-err-t">{agent.lastError}</span>
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={13} />
+      </button>
+  );
+}
+
+function AgentsSection({ data }) {
+  const agents = (data && data.agents) || [];
+  const [open, setOpen] = React.useState(null);
+  const unbound = agents.filter((a) => !a.node).length;
+  const skewed = agents.filter((a) => a.version !== AGENT_TARGET_VERSION).length;
+  return (
+      <div>
+        <SecHead title="Agents"
+                 desc={"Enrolment and lifecycle for the node agents. " + agents.length + " enrolled · target build " + AGENT_TARGET_VERSION + "."} />
+        <div className="set-help" style={{ marginTop: "var(--space-2)" }}>
+          Agent <b>health</b> is read on <b>Nodes</b> — this page is the fleet: who is enrolled, on what build, and bound to which node. The
+          heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this page configures is the one Nodes
+          renders.
+        </div>
+        {(unbound > 0 || skewed > 0) && (
+            <div className="card-b scope" style={{ marginTop: "var(--space-3)" }}>
+              <Icon name="info" size={14} />
+              <span>
+                {unbound > 0 && <React.Fragment><b>{unbound} enrolled agent{unbound > 1 ? "s" : ""} bound to no node.</b> An agent can be enrolled
+                  before it joins the Swarm, or outlive the node it ran on — either way it still holds a credential, so it is counted and listed
+                  here rather than hidden. </React.Fragment>}
+                {skewed > 0 && <React.Fragment><b>{skewed} on an older build than the controller.</b> Version skew is not an error; it is an
+                  upgrade Runhold has not been told to make.</React.Fragment>}
+              </span>
+            </div>
+        )}
+        <div className="tbl-wrap" style={{ marginTop: "var(--space-3)" }}>
+          <table className="tbl">
+            <thead>
+            <tr>
+              <th>Hostname</th>
+              <th>Node</th>
+              <th>Status</th>
+              <th>Build</th>
+              <th>Enrolled</th>
+              <th>Last seen</th>
+              <th>Last error</th>
+            </tr>
+            </thead>
+            <tbody>
+            {agents.map((a) => (
+                <React.Fragment key={a.id}>
+                  <tr>
+                    <th scope="row" className="rowhead mono">{a.hostname}</th>
+                    {/* Absent, not blank: an unbound agent is a state to name, not a gap. */}
+                    <td>{a.node ? <span className="mono" style={{ color: "var(--fg-muted)" }}>{a.node}</span> :
+                        <Pill variant="warn">not bound</Pill>}</td>
+                    <td><AgentPill status={a.status} /></td>
+                    <td>
+                      <span className="mono" style={{ color: "var(--fg-muted)" }}>{a.version}</span>
+                      {a.version !== AGENT_TARGET_VERSION &&
+                          <span className="agent-skew" title={"Controller build is " + AGENT_TARGET_VERSION}>outdated</span>}
+                    </td>
+                    <td style={{ color: "var(--fg-muted)" }}>{a.enrolled}</td>
+                    <td style={{ color: "var(--fg-muted)" }}>{a.lastSeen}</td>
+                    <td className="agent-err-cell">
+                      <AgentError agent={a} open={open === a.id} onToggle={() => setOpen((o) => o === a.id ? null : a.id)} />
+                    </td>
+                  </tr>
+                  {open === a.id && a.lastError && (
+                      <tr className="agent-err-row">
+                        <td colSpan={7}>
+                          <div className="agent-err-full">
+                            <div className="k">Last error reported by <span className="mono">{a.hostname}</span></div>
+                            <pre className="agent-err-pre">{a.lastError}</pre>
+                            <Copyable value={a.lastError} what="Error message" />
+                          </div>
+                        </td>
+                      </tr>
+                  )}
+                </React.Fragment>
+            ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
+          <Icon name="info" size={14} />
+          <span>Errors are reported verbatim as the agent received them — Runhold does not rewrite a daemon or transport message, because the exact
+            text is the diagnostic. Revoking or re-enrolling an agent is an admin action behind the dangerous-action preflight.</span>
+        </div>
+      </div>
+  );
+}
+
 /* ---- Notifications — file-defined config, no in-console editor ----------- */
 function NotificationsSection() {
   return (
@@ -258,7 +370,7 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
+function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
   const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
 
@@ -268,6 +380,8 @@ function Settings({ initialSection, theme, onTheme, reducedMotion, onReducedMoti
         return <AppearanceSection {...{ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }} />;
       case "registries":
         return <RegistriesSection />;
+      case "agents":
+        return <AgentsSection data={data} />;
       case "terminal":
         return <TerminalSection />;
       case "notifications":

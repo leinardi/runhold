@@ -561,16 +561,55 @@ function highlightJSON(text) {
   });
 }
 
+/* Node inspect — `docker info` shaped (engine info, labels, version data per
+   nodes.md § Operational Actions), NOT a service or container inspect. A node
+   is not a runtime object, so reusing buildServiceInspect here would print a
+   plausible-looking document describing something that does not exist. */
+function buildNodeInspect(n) {
+  const bytes = (s) => Math.round((typeof sizeMiB === "function" ? sizeMiB(s) : 0) * 1048576);
+  return {
+    ID: _uuid(n.id),
+    Name: n.id,
+    ServerVersion: n.engine,
+    OSType: "linux",
+    Architecture: "x86_64",
+    NCPU: n.cpus,
+    MemTotal: bytes(n.memTotal),
+    Driver: "overlay2",
+    DockerRootDir: "/var/lib/docker",
+    Containers: n.containers,
+    Labels: [],
+    Swarm: {
+      LocalNodeState: "active",
+      ControlAvailable: n.role === "manager",
+      NodeAvailability: "active",
+      NodeStatus: n.swarm,
+      NodeAddr: n.addr,
+      Managers: n.role === "manager" ? 1 : undefined
+    },
+    /* Runhold's own view of the host, kept in a namespaced block so it is never
+       mistaken for something the Docker API returned. */
+    Runhold: {
+      agent: n.agent,
+      lastSeen: n.lastSeen,
+      leader: !!n.leader,
+      note: n.agent === "offline" ? "Agent unreachable — these values are the last reported reading, not current." : undefined
+    }
+  };
+}
+
 function InspectView({ service, data }) {
   const w = service;
   const standalone = w.type === "Standalone";
-  const tasks = resolveTasks(w, data);
-  const targets = w._container
-      ? [{ key: "container", label: "Container", obj: buildContainerInspect(w._container) }]
-      : standalone
-          ? [{ key: "service", label: "Container", obj: buildServiceInspect(w) }]
-          : [{ key: "service", label: "Service", obj: buildServiceInspect(w) },
-            ...tasks.map((t, i) => ({ key: t.slot, label: t.slot, obj: buildTaskInspect(w, t, i) }))];
+  const tasks = w._node ? [] : resolveTasks(w, data);
+  const targets = w._node
+      ? [{ key: "node", label: "Node", obj: buildNodeInspect(w._node) }]
+      : w._container
+          ? [{ key: "container", label: "Container", obj: buildContainerInspect(w._container) }]
+          : standalone
+              ? [{ key: "service", label: "Container", obj: buildServiceInspect(w) }]
+              : [{ key: "service", label: "Service", obj: buildServiceInspect(w) },
+                ...tasks.map((t, i) => ({ key: t.slot, label: t.slot, obj: buildTaskInspect(w, t, i) }))];
   const [target, setTarget] = _useStateOv(targets[0].key);
   const [pretty, setPretty] = _useStateOv(true);
   const [copied, setCopied] = _useStateOv(false);
@@ -751,6 +790,9 @@ function ResourceInspectView({ res, data }) {
 function LogsDrawer({ panel, data, onClose, onOpenWorkload }) {
   if (!panel) return null;
   const isRes = !!panel.resource;
+  /* A node panel has no container to attach to, so it offers Agent logs +
+     Inspect only — a Terminal tab here would be a dead affordance. */
+  const isNode = !isRes && !!panel.service._node;
   const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
   const [full, setFull] = _useStateOv(false);
   _useEffectOv(() => {
@@ -818,9 +860,12 @@ function LogsDrawer({ panel, data, onClose, onOpenWorkload }) {
               <div className="sub">{panel.service.image}</div>
             </div>
             <div style={{ marginLeft: "auto", display: "flex", gap: "var(--space-0-5)" }}>
-              <button className={"tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")} style={{ height: 32 }}>Logs</button>
-              <button className={"tab" + (tab === "terminal" ? " active" : "")} onClick={() => setTab("terminal")} style={{ height: 32 }}>Terminal
-              </button>
+              <button className={"tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}
+                      style={{ height: 32 }}>{isNode ? "Agent logs" : "Logs"}</button>
+              {!isNode && (
+                  <button className={"tab" + (tab === "terminal" ? " active" : "")} onClick={() => setTab("terminal")} style={{ height: 32 }}>Terminal
+                  </button>
+              )}
               <button className={"tab" + (tab === "inspect" ? " active" : "")} onClick={() => setTab("inspect")} style={{ height: 32 }}>Inspect
               </button>
               <button className="icon-btn" onClick={() => setFull((f) => !f)} title={full ? "Exit full screen" : "Full screen"}

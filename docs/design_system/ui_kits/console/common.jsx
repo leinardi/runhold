@@ -328,7 +328,7 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
       }}>
         <Icon name="more-horizontal" size={size} />
       </button>
-        {open && pos && (
+        {open && pos && ReactDOM.createPortal(
             <div ref={menuRef} className="ovf-menu" role="menu" style={{ position: "fixed", top: pos.top, right: pos.right }}>
               {visible.map((it, i) => it.divider
                   ? <div key={"d" + i} className="ovf-sep" role="separator" />
@@ -347,7 +347,8 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
                         {typeof it.checked === "boolean" && <span className="ovf-check">{it.checked && <Icon name="check" size={15} />}</span>}
                       </button>
                   ))}
-            </div>
+            </div>,
+            document.body
         )}
     </span>
   );
@@ -357,7 +358,7 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
    single-select facets (activity log and other audit surfaces). The chip shows
    the facet name while unset and the chosen value once set, and turns selected
    so an active filter is never invisible. Same popover vocabulary as ⋯. */
-function FilterChip({ label, value = "all", options, onChange, allLabel }) {
+function MenuChip({ chipClass, chipLabel, srLabel, menuLabel, icon, items, value, onChange }) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState(null);
   const menuRef = React.useRef(null);
@@ -387,17 +388,14 @@ function FilterChip({ label, value = "all", options, onChange, allLabel }) {
       window.removeEventListener("resize", close);
     };
   }, [open]);
-  const items = [{ value: "all", label: allLabel || label }].concat((options || []).filter(Boolean));
-  const sel = items.find((o) => o.value === value) || items[0];
-  const active = value !== "all";
   return (
       <span className="ovf">
-      <button ref={btnRef} className={"chip filter" + (active ? " on" : "")} aria-haspopup="menu" aria-expanded={open}
-              aria-label={label + ": " + sel.label} onClick={() => setOpen((o) => !o)}>
-        {sel.label}<Icon name="chevron-down" size={13} />
+      <button ref={btnRef} className={chipClass} aria-haspopup="menu" aria-expanded={open}
+              aria-label={srLabel} onClick={() => setOpen((o) => !o)}>
+        {icon && <Icon name={icon} size={13} />}{chipLabel}<Icon name="chevron-down" size={13} />
       </button>
         {open && pos && (
-            <div ref={menuRef} className="ovf-menu fc-menu" role="menu" aria-label={label}
+            <div ref={menuRef} className="ovf-menu fc-menu" role="menu" aria-label={menuLabel}
                  style={{ position: "fixed", top: pos.top, left: pos.left }}>
               {items.map((o) => (
                   <button key={o.value} role="menuitemradio" aria-checked={o.value === value} className="ovf-item"
@@ -413,6 +411,27 @@ function FilterChip({ label, value = "all", options, onChange, allLabel }) {
             </div>
         )}
     </span>
+  );
+}
+
+function FilterChip({ label, value = "all", options, onChange, allLabel }) {
+  const items = [{ value: "all", label: allLabel || label }].concat((options || []).filter(Boolean));
+  const sel = items.find((o) => o.value === value) || items[0];
+  return (
+      <MenuChip chipClass={"chip filter" + (value !== "all" ? " on" : "")} chipLabel={sel.label}
+                srLabel={label + ": " + sel.label} menuLabel={label} items={items} value={value} onChange={onChange} />
+  );
+}
+
+/* Sort chip — presentation ORDER, not narrowing. There is no "unsorted" state,
+   so it never takes the .on treatment that marks an active filter, and it
+   renders in the bar's tail rather than in the facet run. */
+function SortChip({ label = "Sort", value, options, onChange }) {
+  const items = (options || []).filter(Boolean);
+  const sel = items.find((o) => o.value === value) || items[0];
+  return (
+      <MenuChip chipClass="chip sort" icon="arrow-up-down" chipLabel={sel ? sel.label : label}
+                srLabel={label + ": " + (sel ? sel.label : "default")} menuLabel={label} items={items} value={value} onChange={onChange} />
   );
 }
 
@@ -440,14 +459,15 @@ function QuickFilters({ label = "Quick filter", value, onChange, options }) {
   );
 }
 
-function FilterBar({ label, children, dirty, onClear, shown, total, unit }) {
+function FilterBar({ label, children, dirty, onClear, shown, total, unit, sort }) {
   return (
       <div className="filterbar" role="group" aria-label={label}>
         {children}
         <span className="fb-tail">
-        {dirty && onClear && (
-            <button className="btn ghost sm" onClick={onClear}><Icon name="x" size={14} />Clear filters</button>
-        )}
+        {sort}
+          {dirty && onClear && (
+              <button className="btn ghost sm" onClick={onClear}><Icon name="x" size={14} />Clear filters</button>
+          )}
           <span className="fb-count" aria-live="polite">
           {shown} of {total}{unit ? " " + unit : ""}
         </span>
@@ -472,6 +492,83 @@ function facetOptions(rows, get, label) {
     n[v]++;
   });
   return seen.sort().map((v) => ({ value: v, label: label ? label(v) : v, n: n[v] }));
+}
+
+/* ---- Presentation order (sort) --------------------------------------------
+   The card grids had no defined order at all — they rendered in whatever order
+   the projection returned, which reads as random. Sort is NOT a filter: it
+   never changes WHICH cards you see, so it sits outside the filter bar's
+   dirty/clear contract (Clear filters must not silently reorder the grid) and
+   lives in .fb-tail, visually apart from the facet chips.
+
+   Every grid defaults to "attention first", and that default is bucketed by
+   health tier rather than finely ranked: a card only moves when it crosses a
+   tier, which is exactly when a jump is informative. A fine-grained ranking
+   would reshuffle the grid under the pointer on every poll. Name breaks ties
+   inside a tier, so positions stay predictable. */
+function cmpName(a, b) {
+  return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), undefined, { numeric: true, sensitivity: "base" });
+}
+
+/* "40s ago" / "6h" / "2d" / "—" → minutes; unknown sorts last. A real
+   projection orders on the timestamp behind these strings — the fixtures only
+   carry the human form, so the sort key is parsed back out of it. */
+const AGO_UNIT = { s: 1 / 60, m: 1, h: 60, d: 1440, w: 10080 };
+
+function agoMinutes(s) {
+  const m = /(\d+(?:\.\d+)?)\s*([smhdw])/.exec(String(s == null ? "" : s));
+  return m ? parseFloat(m[1]) * AGO_UNIT[m[2]] : Infinity;
+}
+
+/* "164 MiB" / "1.2 GB" → MiB. Unit-aware, so 900 MiB never outranks 2 GiB. */
+const SIZE_UNIT = { k: 1 / 1024, m: 1, g: 1024, t: 1048576 };
+
+function sizeMiB(s) {
+  const m = /(\d+(?:\.\d+)?)\s*([kmgt])/i.exec(String(s == null ? "" : s));
+  return m ? parseFloat(m[1]) * SIZE_UNIT[m[2].toLowerCase()] : -1;
+}
+
+/* Apply a sort spec — { label, tier?, key?, dir? } — with name as the stable
+   final tiebreak so equal keys never reorder between renders. */
+function sortCards(rows, spec, name) {
+  if (!spec) return rows;
+  return [...rows].sort((a, b) => {
+    if (spec.tier) {
+      const t = spec.tier(a) - spec.tier(b);
+      if (t) return t;
+    }
+    if (spec.key) {
+      const va = spec.key(a), vb = spec.key(b);
+      const c = typeof va === "number" && typeof vb === "number" ? va - vb : cmpName(va, vb);
+      if (c) return (spec.dir || 1) * c;
+    }
+    return cmpName(name(a), name(b));
+  });
+}
+
+/* Menu options straight off a sort map, in declaration order. */
+function sortOptions(map) {
+  return Object.keys(map).map((k) => ({ value: k, label: map[k].label }));
+}
+
+/* Force-refresh-against-policy eligibility — ONE definition, because the card
+   overflow and the detail overflow must offer the same action for the same
+   reasons (workloads.md § Progressive enrichment: "hidden until a Semver-pinned
+   or Monitor state is present … digest-only pinned is not override-eligible").
+
+   It was written as `update !== "available" && update !== "current"`, which also
+   offered the override on states where forcing cannot do anything:
+     - digest-pinned — the reference IS a digest, so there is no other digest to
+       move to; overriding the policy changes nothing.
+     - major — adopting a newer major is an IaC change, not a digest refresh.
+     - registry-auth — the check itself failed to authenticate; forcing the
+       dispatch cannot resolve a digest it was never able to read.
+   Offering an override that provably no-ops is worse than hiding it: it invites
+   an operator to bypass a policy for nothing. */
+function forceRefreshEligible(w) {
+  if (!w) return false;
+  if (w.update === "monitor") return true;
+  return w.update === "pinned" && w.pinKind !== "digest";
 }
 
 /* Stale-data marker — controller has not heard from the agent in-window. */
@@ -685,6 +782,14 @@ Object.assign(window, {
   Pager,
   SortTh,
   sortRows,
+  MenuChip,
+  SortChip,
+  forceRefreshEligible,
+  sortCards,
+  sortOptions,
+  cmpName,
+  agoMinutes,
+  sizeMiB,
   RetryCountdown,
   typeLabel,
   fmtDigest,

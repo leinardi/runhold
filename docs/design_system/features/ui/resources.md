@@ -50,7 +50,8 @@ independent boolean toggles — because its tabs already carry the axis a quick-
 ```
 
 - **Search** — live substring match against resource name. The `✕` button clears the input.
-- **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs, secrets, or
+- **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs,
+  secrets, or
   dangling images). Hidden on the **Images** tab. Live count reflects the filtered result.
 - **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
   references whose last update check failed. The failure is a state of the Update badge and its own

@@ -98,6 +98,33 @@ This page matters because Runhold has privileged access to Docker.
 Every in-app result toast persists into this log — see
 [Notifications and toasts](notifications-and-toasts.md#toast-results) for the toast → activity-row linkage.
 
+### Ordering — time only, no column sorting
+
+The tail carries one ordering control: **Newest first** (default) / **Oldest first**. Oldest-first is
+what you want when reconstructing an incident — you read forward through a cascade rather than
+backward out of it. The "load" button and end-of-list state follow the direction ("Load older" /
+"Beginning of log" vs "Load newer" / "End of log"), because a pager that says *older* while showing
+oldest-first is lying about which way the window grows.
+
+Activity deliberately does **not** get the per-column sorting that [Resources](resources.md) has.
+Three reasons, and they are about the kind of surface this is:
+
+- **Chronology is itself data here.** Resources is an inventory — it has no inherent order, so a
+  column sort is the only way to impose one. An audit log is an event stream: the sequence is the
+  record. Sorting it by Actor or Action destroys the ability to see what followed what, which is the
+  question an audit log exists to answer.
+- **Every sortable column is already a facet.** Actor, Action type, Target/Resource, Result, Trigger
+  and Node all have facet menus. Sorting by actor is strictly *worse* than filtering by actor: the
+  sort clumps that actor's rows together but keeps all the surrounding noise, while the filter shows
+  exactly their rows **and keeps them in time order**. A column sort here would duplicate filtering
+  and damage the one axis filtering cannot replace.
+- **Pagination is time-directional.** The log is unbounded and grows by loading further along the
+  time axis. A non-time ordering would make that window meaningless — there is no "older" page of an
+  actor-alphabetical list.
+
+Mechanically the log is also a `.act-list`, not a `.tbl`, so the canonical `SortTh` header does not
+apply to it — but the reason it is not a table is the reason above, not the other way round.
+
 ## Settings
 
 Settings should be boring and not used daily.
@@ -107,6 +134,39 @@ The Settings page uses a two-column `.settings-grid` layout: a **232px** left na
 
 Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance config source, Terminal policy, Audit sinks,
 Appearance.
+
+### Agents
+
+The enrolment and fleet surface — **not** a second agent-health page. Agent health is read on [Nodes](nodes.md#agent-status); this section is keyed
+by *enrolled agent*, which is what lets it show things the Nodes page structurally cannot:
+
+- **An agent bound to no node.** An agent can be enrolled before it joins the Swarm, or outlive the node it ran on — either way it still holds a
+  credential, so it is listed and counted rather than hidden. The Nodes page is keyed by node and drops that row entirely. The topbar diagnostics
+  roll-up counts this same list, so the two can never disagree.
+- **Build skew** against the controller's target agent build. Skew is only visible on a fleet view. It is rendered as a quiet neutral marker, never
+  the warn family: an out-of-date agent is an upgrade Runhold has not been told to make, not a fault.
+
+Columns: Hostname, Node (or a `not bound` pill — absent, not blank), Status (the same `AgentPill` vocabulary as Nodes), Build, Enrolled, Last seen,
+Last error. Being an inventory rather than an event stream, this table is a candidate for per-column sorting — see the ordering note under
+[Activity](#activity) for why that distinction matters.
+
+**Last error** is a verbatim daemon or transport message of arbitrary length (e.g. `docker info: Cannot connect to the Docker daemon at
+unix:///var/run/docker.sock. Is the docker daemon running?`). The cell shows one truncated line as a disclosure button; activating it expands a row
+beneath with the full message in a monospace block plus a copy control. It is deliberately **not** a `.has-tip` tooltip: that pattern is
+`white-space: nowrap` and would run the message off the viewport, it is unreachable for a value an operator wants to paste into a terminal, and a
+hover-only affordance would hide the diagnostic from keyboard users. Messages are reported **verbatim, never rewritten** — the exact text is the
+diagnostic.
+
+The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this section configures is the one Nodes renders
+— the same single-source rule that applies to the disk-pressure verdict. Revoke and re-enrol are admin actions behind the dangerous-action
+preflight.
+
+**Enrolment is not built yet, and no button offers it.** The flow is: mint a one-time join token with a TTL, show the copy-ready
+`docker run … -v /var/run/docker.sock … --token <JOIN_TOKEN>` install command once, and add the row immediately. Two things must land with it — it
+is admin-only, because enrolling an agent grants privileged access to a host's Docker daemon; and it needs a **`pending`** value in the shared
+agent-status vocabulary, since a freshly enrolled agent is *enrolled, not bound, never seen* and is none of online / degraded / offline. Rendering
+it as `offline` would be a lie: nothing is wrong with it, it simply has not called home. A pending agent has no node, so Nodes is unaffected —
+which is again why this surface exists separately. Until that ships the section stays read-only rather than carrying a button that does nothing.
 
 Only the **Appearance** section is wired up in the kit. In the product, Appearance and **Terminal policy** (below) are live; the remaining
 sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).

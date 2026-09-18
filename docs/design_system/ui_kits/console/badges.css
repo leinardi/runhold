@@ -420,6 +420,32 @@
     opacity: 0.8;
 }
 
+/* ---- Sort chip — presentation order, not narrowing -----------------------
+   Deliberately quieter than .chip.filter: no border or fill at rest and no
+   .on state, because a sort is ALWAYS set and must not read as an active
+   filter. Lives in the bar's tail (.fb-tail), apart from the facet run. */
+.chip.sort {
+    padding: 0 var(--space-2);
+    font-weight: var(--weight-medium);
+    background: none;
+    border-color: transparent;
+    color: var(--fg-muted);
+}
+
+.chip.sort:hover {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg);
+}
+
+.chip.sort > svg:first-child {
+    color: var(--fg-faint);
+}
+
+.chip.sort:hover > svg:first-child {
+    color: var(--fg-muted);
+}
+
 /* ---- Quick-filter segment group ------------------------------------------
    The ONE exclusive axis of a list view. Enclosing the segments in a single
    track says "pick exactly one of these" — which loose .chip toggles could not,

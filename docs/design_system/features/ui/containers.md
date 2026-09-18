@@ -82,7 +82,7 @@ A shared filter bar sits above the grid — the same bar every list view uses, w
 roles in their fixed order (see the **Filter bar** spec card):
 
 ```text
-[ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ✕ Clear filters   71 of 83
+[ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83
 ```
 
 - **Search** — live substring match against container ID/name, owning workload, image reference, and node name. The `✕` button clears the input.
@@ -91,6 +91,14 @@ roles in their fixed order (see the **Filter bar** spec card):
 - **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
   this is also what the **View containers on this node** jump from Node Detail selects. Counts are
   computed against the other active filters, and a node with no rows is omitted.
+- **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Workload / Node / Restarts
+  high–low / Newest first. Presentation order, not narrowing: it renders in the tail, takes no
+  active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
+  Attention tiers, coarse buckets with name as the tiebreak: `failed` or `rejected` → a restart
+  count above zero, an unhealthy probe, or a stale reading → `starting` → everything else. A
+  finished job (desired `shutdown`, state `complete`) is a normal end state, not a fault, so it
+  stays steady. There is no CPU or memory option — those are sampled on the open detail page, not
+  carried per instance on the list payload, and a card grid cannot fan out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, show a `Clear filters` CTA button. See [Error, empty, and loading states](error-empty-loading-states.md).

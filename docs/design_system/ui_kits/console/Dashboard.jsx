@@ -131,7 +131,8 @@ function InventoryStrip({ data, onNav }) {
   return (
       <div className="inv-strip" aria-label="Inventory">
         {items.map(([k, v, ic, dest, hint, section]) => (
-            <button type="button" className="inv-item" key={k} onClick={() => onNav(dest, section)} aria-label={k + ": " + v + " · " + hint} title={hint}>
+            <button type="button" className="inv-item" key={k} onClick={() => onNav(dest, section)} aria-label={k + ": " + v + " · " + hint}
+                    title={hint}>
               <span className="ik"><Icon name={ic} size={13} className="faint" />{k}<Icon name="arrow-right" size={12} className="inv-go" /></span>
               <span className="iv">{v}</span>
             </button>
@@ -149,7 +150,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
       p.view === "settings" ? onNav("settings", "agents") :
-      p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
+          p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
 
   return (
       <div>

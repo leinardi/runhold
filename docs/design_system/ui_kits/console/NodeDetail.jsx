@@ -24,7 +24,7 @@ function DisabledAction({ label, icon, reason }) {
   return <BlockedBtn className="btn secondary" icon={icon} label={label} reason={reason} />;
 }
 
-function PrunePreview({ node }) {
+function PrunePreview({ node, ranAt }) {
   if (node.agent === "offline" || !node.prune) {
     return (
         <div className="card-b">
@@ -52,7 +52,8 @@ function PrunePreview({ node }) {
   return (
       <div className="card-b">
         <div className="subtle" style={{ fontSize: "var(--text-sm)", marginBottom: "var(--space-3)", lineHeight: 1.5 }}>
-          Dry-run of <span className="mono">docker system prune</span> on <span className="mono">{node.id}</span>.
+          Dry-run of <span className="mono">docker system prune</span> on <span className="mono">{node.id}</span>, ran at <span
+            className="mono">{ranAt}</span>.
           Running resources are never touched. Review before you run.
         </div>
         <div className="prune">
@@ -73,8 +74,29 @@ function PrunePreview({ node }) {
   );
 }
 
-function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAgentLogs }) {
-  const [showPrune, setShowPrune] = _useStateNode(node.agent !== "offline");
+/* Prune preview is a dry run against the engine, not a disclosure: it is
+   admin-only, needs a reachable agent, and is specced as an action that
+   "requires a result page". So the card has run / not-run states rather than
+   shown / hidden — it previously rendered pre-populated and expanded, which
+   showed an engine result nobody had asked the engine for, and carried a
+   Show/Hide that duplicated the action-bar button. */
+function PruneNotRun({ node, onRun }) {
+  return (
+      <div className="card-b">
+        <div className="subtle" style={{ fontSize: "var(--text-sm)", lineHeight: 1.5, marginBottom: "var(--space-3)" }}>
+          No preview yet. Runhold asks <span className="mono">{node.id}</span>’s agent for a dry run of
+          <span className="mono"> docker system prune</span> — nothing is deleted, and running resources are never touched.
+        </div>
+        <button className="btn secondary" onClick={onRun}><Icon name="search" size={15} />Run prune preview</button>
+      </div>
+  );
+}
+
+function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAgentLogs, onOpenWorkload, onInspect }) {
+  const [preview, setPreview] = _useStateNode(null);
+  /* A dry run is a query, so its result carries the time it was taken — a
+     reclaimable figure with no timestamp cannot be judged stale. */
+  const runPreview = () => setPreview({ at: new Date().toLocaleTimeString() });
   const offline = node.agent === "offline";
   // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
   // surface it as a header badge, not only via the reclaimable tile colour.
@@ -131,7 +153,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
         )}
 
         <div className="actions" style={{ display: "flex", gap: "var(--space-2-5)", marginBottom: "var(--space-4-5)", flexWrap: "wrap" }}>
-          <button className="btn secondary"><Icon name="file-json" size={15} />Inspect</button>
+          <button className="btn secondary" onClick={() => onInspect(node)}><Icon name="file-json" size={15} />Inspect</button>
           {offline ? (
               <React.Fragment>
                 <DisabledAction label="Prune preview" icon="search" reason="Agent offline — cannot reach the Docker engine" />
@@ -139,7 +161,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
               </React.Fragment>
           ) : (
               <React.Fragment>
-                <button className="btn secondary" onClick={() => setShowPrune((v) => !v)}>
+                <button className="btn secondary" onClick={runPreview}>
                   <Icon name="search" size={15} />Prune preview
                 </button>
                 <button className="btn secondary" onClick={() => onRunPrune(node)}><Icon name="trash-2" size={15} />Run prune</button>
@@ -148,7 +170,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
           <button className="btn secondary" onClick={() => onViewContainers(node)}><Icon name="box" size={15} />View containers</button>
           {offline
               ? <DisabledAction label="View agent logs" icon="scroll-text" reason="Agent offline — no live log stream" />
-              : <button className="btn ghost" onClick={() => onOpenAgentLogs(node)}><Icon name="scroll-text" size={15} />View agent logs</button>}
+              : <button className="btn secondary" onClick={() => onOpenAgentLogs(node)}><Icon name="scroll-text" size={15} />View agent logs</button>}
         </div>
 
         <div className="nd-grid">
@@ -167,11 +189,20 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
             <div className="v">{node.role === "manager" ? "Manager" : "Worker"}{node.leader ? " · leader" : ""}</div>
             <div className="sub">availability active</div>
           </div>
+          {/* One capacity tile rather than separate CPU and memory columns: they
+            are one fact about the host, and they arrive together. */}
+          <div className="sumcard">
+            <div className="k">Capacity</div>
+            <div className="v mono" style={{ fontSize: "var(--text-base)" }}>{node.cpus} vCPU</div>
+            <div className="sub"><span className="mono">{node.memTotal}</span> RAM</div>
+          </div>
           <div className="sumcard">
             <div className="k">Disk reclaimable</div>
             <div className="v mono"
                  style={{ fontSize: "var(--text-base)", color: offline ? "var(--fg-faint)" : "var(--warn-fg)" }}>{node.disk.reclaimable}</div>
-            <div className="sub">{offline ? "unknown · stale" : "of " + node.disk.total}</div>
+            {/* Used / total too: every figure the node CARD shows must be
+              reachable on the detail page, and the card's gauge shows both. */}
+            <div className="sub">{offline ? "unknown · stale" : parseFloat(node.disk.used) + " of " + node.disk.total + " used"}</div>
           </div>
         </div>
 
@@ -195,7 +226,14 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
                 </thead>
                 <tbody>
                 {locals.map((s) => (
-                    <tr key={s.id}>
+                    <tr key={s.id} className="rowlink" tabIndex={0} role="button" aria-label={"Open workload " + s.id}
+                        onClick={() => onOpenWorkload(s.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onOpenWorkload(s.id);
+                          }
+                        }}>
                       <td data-label="Workload" style={{ fontWeight: "var(--weight-semibold)" }}>{s.id}</td>
                       <td data-label="Image" className="img">{s.image}</td>
                       <td data-label="State">
@@ -215,15 +253,12 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
               <div className="card-h">
                 <span className="ico"><Icon name="search" size={16} /></span>
                 <span className="t">Prune preview</span>
-                {!offline && (
-                    <span className="right">
-                  <button className="btn ghost sm" onClick={() => setShowPrune((v) => !v)}>
-                    {showPrune ? "Hide" : "Show"}<Icon name={showPrune ? "chevron-up" : "chevron-down"} size={14} />
-                  </button>
-                </span>
-                )}
               </div>
-              {(showPrune || offline) && <PrunePreview node={node} />}
+              {offline
+                  ? <PrunePreview node={node} />
+                  : preview
+                      ? <PrunePreview node={node} ranAt={preview.at} />
+                      : <PruneNotRun node={node} onRun={runPreview} />}
             </div>
           </div>
 
@@ -315,9 +350,29 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
   );
 }
 
+/* Container attention tiers. A finished job (desired shutdown + complete) is a
+   normal end state, not a fault, so only genuinely stopped-when-wanted-running
+   instances take tier 0; restarts and a stale reading are the "look at this"
+   middle. */
+const C_TIER = (c) => {
+  if (c.state === "failed" || c.state === "rejected") return 0;
+  if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
+  if (c.state === "starting") return 2;
+  return 3;
+};
+const C_SORT = {
+  attention: { label: "Attention first", tier: C_TIER },
+  name: { label: "Name A\u2013Z" },
+  workload: { label: "Workload", key: (c) => c.workload || "\uffff" },
+  node: { label: "Node", key: (c) => c.node || "\uffff" },
+  restarts: { label: "Restarts high\u2013low", key: (c) => c.restartCount || 0, dir: -1 },
+  newest: { label: "Newest first", key: (c) => agoMinutes(c.since) }
+};
+
 function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal, onRestart }) {
   const [status, setStatus] = React.useState("all");
   const [q, setQ] = React.useState("");
+  const [sort, setSort] = React.useState("attention");
   const offlineNodes = new Set(data.nodes.filter((n) => n.agent === "offline").map((n) => n.id));
   const wlOf = (id) => data.workloads.find((w) => w.id === id);
   const [node, setNode] = React.useState("all");
@@ -331,7 +386,7 @@ function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal,
     { value: "running", label: "Running", n: forState.filter((c) => c.state === "running").length },
     { value: "failed", label: "Not running", n: forState.filter((c) => c.state !== "running").length }
   ];
-  const shown = data.containers.filter((c) => byStatus(c) && byNode(c) && byQuery(c));
+  const shown = sortCards(data.containers.filter((c) => byStatus(c) && byNode(c) && byQuery(c)), C_SORT[sort], (c) => c.name || c.id);
   const dirty = status !== "all" || node !== "all" || q !== "";
   const clearAll = () => {
     setStatus("all");
@@ -345,7 +400,8 @@ function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal,
             <div className="sub">Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces</div>
           </div>
         </div>
-        <FilterBar label="Filter containers" shown={shown.length} total={data.containers.length} dirty={dirty} onClear={clearAll}>
+        <FilterBar label="Filter containers" shown={shown.length} total={data.containers.length} dirty={dirty} onClear={clearAll}
+                   sort={<SortChip label="Sort containers" value={sort} onChange={setSort} options={sortOptions(C_SORT)} />}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by container, workload, node, image…" />
           <QuickFilters label="Container state" value={status} onChange={setStatus} options={statusOptions} />
           <span className="fb-sep" aria-hidden="true" />

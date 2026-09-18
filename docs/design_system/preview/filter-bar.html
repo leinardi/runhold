@@ -17,7 +17,7 @@
   ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
-<!-- @dsCard group="Components" name="Filter bar" subtitle="One bar, four control roles — every list view" viewport="1100x760" -->
+<!-- @dsCard group="Components" name="Filter bar" subtitle="One bar, four control roles + the tail — every list view" viewport="1100x820" -->
 <!doctype html>
 <html data-theme="dark">
 <head>
@@ -152,6 +152,7 @@
     <span class="ovf"><button class="chip filter">All types<span class="chev"></span></button></span>
     <span class="ovf"><button class="chip filter on">core<span class="chev"></span></button></span>
     <span class="fb-tail">
+        <span class="ovf"><button class="chip sort"><i data-lucide="arrow-up-down"></i>Attention first<span class="chev"></span></button></span>
         <button class="btn ghost sm"><i data-lucide="x"></i>Clear filters</button>
         <span class="fb-count">4 of 14</span>
       </span>
@@ -169,7 +170,9 @@
   <span class="k">4 · .chip toggle</span>
   <span class="cap">Independent boolean narrowing ("Safe to remove", "Check failed"). Stays a loose chip precisely because it is <i>not</i> part of an axis.</span>
   <span class="k">tail</span>
-  <span class="cap"><b>Clear filters</b> appears the moment any control leaves its default, then the <b>X of Y</b> tally. Both pinned right and kept together when the bar wraps.</span>
+  <span class="cap">The <b>sort chip</b>, then <b>Clear filters</b> the moment any control leaves its default, then the <b>X of Y</b> tally. All pinned right and kept together when the bar wraps.</span>
+  <span class="k">— SortChip</span>
+  <span class="cap">Presentation <i>order</i>, not narrowing — which is why it is not a fifth role. It never changes <i>which</i> rows you see, so it sits in the tail rather than the facet run, carries no "on" highlight (a sort is always set — there is no unsorted state to contrast against), and <b>Clear filters does not reset it</b>: restoring the full set must not also throw away the order the operator chose. Every card grid defaults to <b>Attention first</b>, bucketed by health tier so a card only moves when it crosses a tier — a fine-grained ranking would reshuffle the grid under the pointer on every poll. Name breaks ties inside a tier. The binding rule: a card's position must agree with the badges it shows.</span>
 </div>
 
 <div class="lbl2">Independent toggles (role 4) · Resources</div>

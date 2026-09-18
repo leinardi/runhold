@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"4c0171a6497b","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"a1507b36925c","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"dfe312aa8999","ui_kits/console/NodeDetail.jsx":"ce2139f0c6b3","ui_kits/console/Overlays.jsx":"4494b9e024f5","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"b58b700f59f2","ui_kits/console/Settings.jsx":"12bec73768c4","ui_kits/console/Shell.jsx":"00c422bd867f","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"cc07d489f506","ui_kits/console/Workloads.jsx":"69d5df431120","ui_kits/console/common.jsx":"1ea74c59c477","ui_kits/console/data.js":"23244a41c0fc","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"47b48ccfd6de","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"66624c5dd443","ui_kits/console/ContainerDetail.jsx":"d0895f828964","ui_kits/console/Dashboard.jsx":"27f7ce19960f","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"c7b6f156313c","ui_kits/console/NodeDetail.jsx":"33873e63a7dd","ui_kits/console/Overlays.jsx":"f7d2b76fc4f0","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"b58b700f59f2","ui_kits/console/Settings.jsx":"23befccab617","ui_kits/console/Shell.jsx":"3979b52b5aaf","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"bcd6d64ffe8c","ui_kits/console/Workloads.jsx":"be1ad8800cc0","ui_kits/console/common.jsx":"dce4937dbcca","ui_kits/console/data.js":"e3910ca2633b","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -383,7 +383,34 @@
         },
         nm: {
           fontWeight: "var(--weight-semibold)",
-          fontSize: "var(--text-md)"
+          fontSize: "var(--text-md)",
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-2)"
+        },
+        /* Project breadcrumb — recessive prefix, so the name stays the primary
+     identifier. Capped and truncated so a long project can never squeeze it.
+     Not folded into <TypeChip>: that chip is shared with container cards,
+     where no project exists. */
+        proj: {
+          flex: "0 1 auto",
+          minWidth: 0,
+          maxWidth: "45%",
+          color: "var(--fg-subtle)",
+          fontWeight: "var(--weight-regular)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap"
+        },
+        psep: {
+          color: "var(--fg-faint)",
+          marginLeft: "var(--space-1-5)"
+        },
+        nmt: {
+          minWidth: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap"
         },
         sub: {
           fontFamily: "var(--font-mono)",
@@ -467,6 +494,7 @@
 
       function WorkloadCard({
                               name,
+                              project,
                               type = "Swarm",
                               status = "running",
                               conditions = [],
@@ -475,7 +503,6 @@
                               updateStale = false,
                               nodes = [],
                               replicas,
-                              cpu,
                               refreshable = false,
                               onRefresh,
                               onLogs,
@@ -483,7 +510,10 @@
                               onMore,
                               style
                             }) {
-        const sub = [replicas, cpu != null ? cpu + " cpu" : null].filter(Boolean).join("  \u00b7  ");
+        /* Replicas only — no CPU figure. CPU/Mem is sampled on the open detail page,
+     never per card in a grid, so a figure here could only ever be a dash on
+     real data (workloads.md § Progressive enrichment). */
+        const sub = replicas ? replicas + " replicas" : null;
         return /*#__PURE__*/React.createElement("div", {
           style: {
             ...sx.card,
@@ -500,7 +530,14 @@
           style: sx.id
         }, /*#__PURE__*/React.createElement("div", {
           style: sx.nm
-        }, name), sub ? /*#__PURE__*/React.createElement("div", {
+        }, project ? /*#__PURE__*/React.createElement("span", {
+          style: sx.proj,
+          title: project
+        }, project, /*#__PURE__*/React.createElement("span", {
+          style: sx.psep
+        }, "/")) : null, /*#__PURE__*/React.createElement("span", {
+          style: sx.nmt
+        }, name)), sub ? /*#__PURE__*/React.createElement("div", {
           style: sx.sub
         }, sub) : null), /*#__PURE__*/React.createElement(__ds_scope.TypeChip, {
           type: type
@@ -2195,6 +2232,30 @@
             });
           };
         }, [view, loading]);
+
+        // The sticky detail band carries the page's top padding while at rest; once
+        // pinned that padding reads as dead space, so `.stuck` tightens it. Driven
+        // off the .main scroll port (a sentinel can't be styled from CSS alone).
+        useEffect(() => {
+          const port = mainRef.current && mainRef.current.parentElement;
+          if (!port) return;
+          let band = null;
+          const upd = () => {
+            band = band && band.isConnected ? band : port.querySelector(".detail-band");
+            if (!band) return;
+            band.classList.toggle("stuck", band.getBoundingClientRect().top - port.getBoundingClientRect().top < 2);
+          };
+          const raf = requestAnimationFrame(upd);
+          port.addEventListener("scroll", upd, {
+            passive: true
+          });
+          window.addEventListener("resize", upd);
+          return () => {
+            cancelAnimationFrame(raf);
+            port.removeEventListener("scroll", upd);
+            window.removeEventListener("resize", upd);
+          };
+        }, [view, loading]);
         const pushToast = useCallback(t => {
           const id = Math.random().toString(36).slice(2);
           setToasts(ts => [...ts, {
@@ -2847,23 +2908,31 @@
             msg: "This task failed before a container existed — opened task inspect."
           });
         };
-        const openAgentLogs = n => setPanel({
+
+        /* Node-scoped drawer panels — one shape for both tabs, so "Inspect" and
+     "View agent logs" open the SAME drawer on different tabs rather than two
+     unrelated surfaces. `_node` is what tells the drawer this is a host. */
+        const nodePanel = (n, mode) => setPanel({
           service: {
             id: n.id + " · agent",
             image: "runhold-agent",
             logsAvailable: true,
             replicas: [1, 1],
-            nodes: [n.id]
+            nodes: [n.id],
+            _node: n
           },
-          mode: "logs"
+          mode
         });
+        const openAgentLogs = n => nodePanel(n, "logs");
+        const openNodeInspect = n => nodePanel(n, "inspect");
         const agentOffline = !!offlineNode;
 
-        // Agent roll-up for the health-pill diagnostics dropdown.
+        // Agent roll-up for the health-pill diagnostics dropdown. Counted from enrolled agents, not
+        // nodes: an agent bound to no node still counts.
         const agentSummary = (() => {
-          const n = DL.nodes;
-          const by = s => n.filter(x => x.agent === s).length;
-          return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + n.length;
+          const a = DL.agents;
+          const by = s => a.filter(x => x.status === s).length;
+          return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + a.length;
         })();
 
         // Compact freshness label for the topbar refresh control.
@@ -3016,14 +3085,17 @@
           onOpenResource: openResource
         }), view === "nodes" && /*#__PURE__*/React.createElement(Nodes, {
           data: data,
-          onOpenNode: openNode
+          onOpenNode: openNode,
+          onInspect: openNodeInspect
         }), view === "node" && selectedNode && /*#__PURE__*/React.createElement(NodeDetail, {
           node: selectedNode,
           data: data,
           onBack: () => nav("nodes"),
           onRunPrune: doRunPrune,
           onViewContainers: () => nav("containers"),
-          onOpenAgentLogs: openAgentLogs
+          onOpenAgentLogs: openAgentLogs,
+          onOpenWorkload: openWorkload,
+          onInspect: openNodeInspect
         }), view === "maintenance" && /*#__PURE__*/React.createElement(Maintenance, {
           data: data,
           runStates: jobRuns,
@@ -3052,6 +3124,7 @@
           onOpenContainer: openContainer
         }), view === "settings" && /*#__PURE__*/React.createElement(Settings, {
           key: settingsSection,
+          data: data,
           initialSection: settingsSection,
           theme: theme,
           onTheme: setTheme,
@@ -3109,6 +3182,25 @@
 // ui_kits/console/ContainerDetail.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Container Detail — the instance-level runtime/debug screen (containers.md §
    Container Detail). Single scrollable page that mirrors Workload Detail's
    structure one level down: a sticky identity + action band, ownership- and
@@ -3119,8 +3211,8 @@
    Product rules honoured: always links back to the parent workload when
    ownership can be derived; exposes sibling instances; actions are
    ownership-aware (Swarm task → discouraged, prefer service action; Compose →
-   recreation hint; Standalone → direct); runtime actions disabled on an offline
-   agent with read-only inventory still visible. */
+   recreation hint; Standalone → direct); runtime actions disabled on an offline or
+   degraded agent with read-only inventory still visible. */
       const {
         useState: _useStateC
       } = React;
@@ -3165,7 +3257,8 @@
         };
         const offline = node.agent === "offline";
         const degraded = node.agent === "degraded";
-        const blocked = offline;
+        const blocked = offline || degraded;
+        const blockedReason = offline ? "Agent offline" : "Docker daemon unreachable";
         const running = c.state === "running";
         const drawerTarget = containerDrawerTarget(c);
 
@@ -3216,7 +3309,7 @@
 
         // State signals (most-urgent first).
         const signals = [];
-        if (blocked) signals.push({
+        if (offline) signals.push({
           v: "warn",
           icon: "wifi-off",
           title: "This node’s agent is unreachable.",
@@ -3230,9 +3323,9 @@
           })
         }); else if (degraded) signals.push({
           v: "warn",
-          icon: "activity",
-          title: "Agent telemetry is degraded.",
-          body: "Heartbeat is late, so timing and health below may be a few cycles behind. Live actions are still available because the agent can still reach Docker."
+          icon: "plug-zap",
+          title: "Agent cannot reach the Docker daemon on this node.",
+          body: "The agent is connected, but its local Docker daemon is unreachable, so the runtime state below is last-known and may be stale. Logs, terminal, restart, stop, and remove are unavailable until the daemon is reachable again."
         });
         if (c.state === "failed" || c.state === "exited") signals.push({
           v: "danger",
@@ -3332,25 +3425,25 @@
           label: "Logs",
           onClick: () => onLogs(drawerTarget),
           disabled: blocked,
-          reason: "Agent offline \u2014 log stream unavailable"
+          reason: blockedReason + " — log stream unavailable"
         }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "terminal-square",
           label: "Terminal",
           onClick: () => onTerminal(drawerTarget),
           disabled: blocked || !running || c.noShell,
-          reason: blocked ? "Agent offline — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"
+          reason: blocked ? blockedReason + " — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"
         }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "rotate-cw",
           label: "Restart",
           onClick: () => onRestart(c),
           disabled: blocked,
-          reason: "Agent offline \u2014 runtime actions disabled"
+          reason: blockedReason + " — runtime actions disabled"
         }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "square",
           label: "Stop",
           onClick: () => onStop(c),
           disabled: blocked || !running,
-          reason: blocked ? "Agent offline — runtime actions disabled" : "Container is not running"
+          reason: blocked ? blockedReason + " — runtime actions disabled" : "Container is not running"
         }), /*#__PURE__*/React.createElement("button", {
           className: "btn secondary",
           onClick: () => onInspect(drawerTarget)
@@ -3379,7 +3472,7 @@
             label: "Remove container",
             danger: true,
             disabled: blocked,
-            hint: blocked ? "Agent offline — disabled" : undefined,
+            hint: blocked ? blockedReason + " — disabled" : undefined,
             onClick: () => onRemove(c)
           }]
         })))), /*#__PURE__*/React.createElement("div", {
@@ -3804,6 +3897,21 @@
             id: n.id
           });
         });
+        // Degraded agents are their own row, after offline (offline means no transport at all). Read from
+        // enrolled agents, not nodes: an agent that never bound to a node has no node row but is still a
+        // problem, and it routes to Settings > Agents instead of a node page.
+        (data.agents || []).forEach(a => {
+          if (a.status === "degraded") out.push({
+            kind: "agent-degraded",
+            tag: "docker unreachable",
+            icon: "plug-zap",
+            sev: "warn",
+            title: a.hostname,
+            detail: "docker daemon unreachable" + (a.lastError ? ": " + a.lastError : ""),
+            view: a.node ? "node" : "settings",
+            id: a.node
+          });
+        });
         (data.resources?.images || []).forEach(image => {
           if (image.update === "registry-auth") out.push({
             kind: "registry-auth-failed",
@@ -3841,11 +3949,12 @@
                               }) {
         const running = data.containers.filter(c => c.state === "running").length;
         const total = data.containers.length;
-        // Only online counts: a degraded agent is connected but cannot reach Docker.
-        const onlineAgents = data.nodes.filter(n => n.agent === "online").length;
+        // Counted from enrolled agents, not nodes: an agent bound to no node still counts. Only online
+        // counts as online: a degraded agent is connected but cannot reach Docker.
+        const onlineAgents = data.agents.filter(a => a.status === "online").length;
         const items = [["Nodes", data.nodes.length, "server", "nodes", "View all nodes"], ["Workloads", data.workloads.length, "boxes", "workloads", "View all workloads"],
           // Exception-first: surface healthy/total, not a bare running count (review 2.4).
-          ["Containers", running + " / " + total, "container", "containers", "View all containers"], ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "settings", "View all agents", "agents"]];
+          ["Containers", running + " / " + total, "container", "containers", "View all containers"], ["Agents", onlineAgents + " / " + data.agents.length, "radio", "settings", "View all agents", "agents"]];
         return /*#__PURE__*/React.createElement("div", {
           className: "inv-strip",
           "aria-label": "Inventory"
@@ -3884,7 +3993,7 @@
         const majors = data.workloads.filter(w => w.update === "major");
         const pruneJobs = (data.maintenance || []).filter(job => job.category === "prune" && job.enabled);
         const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
-        const go = p => p.view === "node" ? onOpenNode(p.id) : p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
+        const go = p => p.view === "node" ? onOpenNode(p.id) : p.view === "settings" ? onNav("settings", "agents") : p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Dashboard"), /*#__PURE__*/React.createElement("div", {
@@ -3907,7 +4016,7 @@
         }, problems.length)), problems.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "shield-check",
           title: "Nothing needs your attention.",
-          body: "No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs."
+          body: "No replica deficits, active rollbacks, offline or degraded agents, image failures, or failed maintenance runs."
         }) : /*#__PURE__*/React.createElement("div", {
           className: "card",
           style: {
@@ -3930,7 +4039,7 @@
           className: "dt"
         }, p.detail)), /*#__PURE__*/React.createElement("span", {
           className: "prob-tag " + p.sev
-        }, p.kind.replace(/-/g, " ")), /*#__PURE__*/React.createElement(Icon, {
+        }, p.tag || p.kind.replace(/-/g, " ")), /*#__PURE__*/React.createElement(Icon, {
           name: "chevron-right",
           size: 16,
           className: "faint"
@@ -6241,13 +6350,14 @@
    desktop to a single column on phones (viewports.md). */
       function NodeCard({
                           n,
-                          onOpenNode
+                          onOpenNode,
+                          onInspect
                         }) {
         const offline = n.agent === "offline";
         // Disk gauge — used vs total when known; greyed/empty while the agent is offline.
         const usedPct = !offline && n.disk.total && n.disk.used && n.disk.used !== "—" ? Math.min(100, Math.round(parseFloat(n.disk.used) / parseFloat(n.disk.total) * 100)) : 0;
         const reclaimPct = !offline && n.disk.total && n.disk.reclaimable && n.disk.reclaimable !== "—" ? Math.min(100 - usedPct, Math.round(parseFloat(n.disk.reclaimable) / parseFloat(n.disk.total) * 100)) : 0;
-        const pressure = !offline && n.disk && parseFloat(n.disk.reclaimable) > 5;
+        const pressure = !offline && nodePressure(n);
         return /*#__PURE__*/React.createElement("div", {
           className: "ncard node-card",
           tabIndex: 0,
@@ -6337,7 +6447,15 @@
           className: "faint"
         }), /*#__PURE__*/React.createElement("b", {
           className: "mono"
-        }, offline ? "—" : Math.round(n.cpu * 100) + "%"), " cpu")), /*#__PURE__*/React.createElement("div", {
+        }, n.cpus), " vCPU"), /*#__PURE__*/React.createElement("span", {
+          className: "nstat"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "memory-stick",
+          size: 14,
+          className: "faint"
+        }), /*#__PURE__*/React.createElement("b", {
+          className: "mono"
+        }, n.memTotal), " RAM")), /*#__PURE__*/React.createElement("div", {
           className: "ncard-foot",
           onClick: e => e.stopPropagation()
         }, /*#__PURE__*/React.createElement("div", {
@@ -6347,10 +6465,10 @@
         }, /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: "Inspect",
-          "aria-label": "Inspect",
+          "aria-label": "Inspect " + n.id,
           onClick: e => {
             e.stopPropagation();
-            onOpenNode(n.id);
+            onInspect(n);
           }
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
@@ -6375,13 +6493,51 @@
         })))));
       }
 
+      /* Nodes are few, so ordering matters less here than consistency with the other
+   grids — but an offline agent should still never sit below a healthy node.
+   Disk pressure reuses NodeCard's own >5 GB reclaimable threshold. */
+      /* The pressure tier reads the SAME verdict NodeCard's pressure tag renders, so
+   a card's position always agrees with the badge it shows. Both are the
+   fixture stand-in for the controller's `node_disk_pressure` projection
+   (nodes.md § Disk section) — they must not drift into two thresholds. */
+      const nodePressure = n => !!n.disk && parseFloat(n.disk.reclaimable) > 5;
+      const N_TIER = n => n.agent === "offline" ? 0 : n.agent !== "online" ? 1 : nodePressure(n) ? 2 : 3;
+      /* An offline node's disk reading is frozen, not zero — it sorts last. */
+      const nodeDiskPct = n => n.agent === "offline" || !n.disk.total || n.disk.used === "\u2014" ? -1 : parseFloat(n.disk.used) / parseFloat(n.disk.total) * 100;
+      const N_SORT = {
+        attention: {
+          label: "Attention first",
+          tier: N_TIER
+        },
+        name: {
+          label: "Name A\u2013Z"
+        },
+        disk: {
+          label: "Disk used high\u2013low",
+          key: nodeDiskPct,
+          dir: -1
+        },
+        reclaim: {
+          label: "Reclaimable high\u2013low",
+          key: n => sizeMiB(n.disk.reclaimable),
+          dir: -1
+        },
+        containers: {
+          label: "Containers high\u2013low",
+          key: n => n.containers || 0,
+          dir: -1
+        }
+      };
+
       function Nodes({
                        data,
-                       onOpenNode
+                       onOpenNode,
+                       onInspect
                      }) {
         const [agent, setAgent] = React.useState("all");
         const [role, setRole] = React.useState("all");
         const [q, setQ] = React.useState("");
+        const [sort, setSort] = React.useState("attention");
         const ql = q.trim().toLowerCase();
         const byQuery = n => !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
         const byAgent = n => agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
@@ -6400,7 +6556,7 @@
           label: "Offline / degraded",
           n: forState.filter(n => n.agent !== "online").length
         }];
-        const shown = data.nodes.filter(n => byAgent(n) && byRole(n) && byQuery(n));
+        const shown = sortCards(data.nodes.filter(n => byAgent(n) && byRole(n) && byQuery(n)), N_SORT[sort], n => n.id);
         const dirty = agent !== "all" || role !== "all" || q !== "";
         const clearAll = () => {
           setAgent("all");
@@ -6416,7 +6572,13 @@
           shown: shown.length,
           total: data.nodes.length,
           dirty: dirty,
-          onClear: clearAll
+          onClear: clearAll,
+          sort: /*#__PURE__*/React.createElement(SortChip, {
+            label: "Sort nodes",
+            value: sort,
+            onChange: setSort,
+            options: sortOptions(N_SORT)
+          })
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
@@ -6447,7 +6609,8 @@
         }, shown.map(n => /*#__PURE__*/React.createElement(NodeCard, {
           key: n.id,
           n: n,
-          onOpenNode: onOpenNode
+          onOpenNode: onOpenNode,
+          onInspect: onInspect
         }))));
       }
 
@@ -6549,6 +6712,20 @@
       };
       const prettyAction = a => a.replace(/_/g, " ");
 
+      /* Time direction — the ONLY ordering axis the audit log offers. See the
+   Activity section of activity-settings.md: column sorting is deliberately
+   absent because chronology is itself data here, and every column the header
+   shows is already a facet. Reversing time is the one reorder that adds
+   something filtering cannot. */
+      const ACT_DIR = {
+        newest: {
+          label: "Newest first"
+        },
+        oldest: {
+          label: "Oldest first"
+        }
+      };
+
       function Activity({
                           data,
                           onOpenWorkload,
@@ -6557,6 +6734,7 @@
                         }) {
         const PAGE = 8;
         const [q, setQ] = React.useState("");
+        const [dir, setDir] = React.useState("newest");
         const [f, setF] = React.useState({
           target: "all",
           node: "all",
@@ -6608,7 +6786,11 @@
           }));
         };
         const range = ACT_RANGES.find(r => r.value === f.range);
-        const all = data.activity.filter(a => (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase())) && (f.target === "all" || a.target === f.target) && (f.node === "all" || a.node === f.node) && (f.action === "all" || a.action === f.action) && (f.result === "all" || a.result === f.result) && (f.trigger === "all" || a.trigger === f.trigger) && (!range || relMinutes(a.rel) <= range.max));
+        const matched = data.activity.filter(a => (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase())) && (f.target === "all" || a.target === f.target) && (f.node === "all" || a.node === f.node) && (f.action === "all" || a.action === f.action) && (f.result === "all" || a.result === f.result) && (f.trigger === "all" || a.trigger === f.trigger) && (!range || relMinutes(a.rel) <= range.max));
+        /* The fixture is authored newest-first, so oldest-first is a reversal rather
+     than a key sort — the rel strings are not a sortable timestamp. */
+        const all = dir === "oldest" ? [...matched].reverse() : matched;
+        const oldestFirst = dir === "oldest";
         const dirty = q !== "" || Object.keys(f).some(k => f[k] !== "all");
         const setFacet = k => v => {
           setF(p => Object.assign({}, p, {
@@ -6658,7 +6840,16 @@
           total: data.activity.length,
           unit: "events",
           dirty: dirty,
-          onClear: clearAll
+          onClear: clearAll,
+          sort: /*#__PURE__*/React.createElement(SortChip, {
+            label: "Time direction",
+            value: dir,
+            onChange: v => {
+              setDir(v);
+              setShown(PAGE);
+            },
+            options: sortOptions(ACT_DIR)
+          })
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQuery,
@@ -6734,14 +6925,14 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "flag",
           size: 12
-        }), "Beginning of log \xB7 first entry ", all[all.length - 1].t, " UTC") : /*#__PURE__*/React.createElement("button", {
+        }), oldestFirst ? "End of log · latest entry " + all[all.length - 1].t + " UTC" : "Beginning of log · first entry " + all[all.length - 1].t + " UTC") : /*#__PURE__*/React.createElement("button", {
           className: "btn ghost sm",
           disabled: loadingOlder,
           onClick: loadOlder
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "history",
           size: 14
-        }), loadingOlder ? "Loading…" : "Load older")))));
+        }), loadingOlder ? "Loading…" : oldestFirst ? "Load newer" : "Load older")))));
       }
 
       Object.assign(window, {
@@ -6776,7 +6967,8 @@
       }
 
       function PrunePreview({
-                              node
+                              node,
+                              ranAt
                             }) {
         if (node.agent === "offline" || !node.prune) {
           return /*#__PURE__*/React.createElement("div", {
@@ -6815,7 +7007,9 @@
           className: "mono"
         }, "docker system prune"), " on ", /*#__PURE__*/React.createElement("span", {
           className: "mono"
-        }, node.id), ". Running resources are never touched. Review before you run."), /*#__PURE__*/React.createElement("div", {
+        }, node.id), ", ran at ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, ranAt), ". Running resources are never touched. Review before you run."), /*#__PURE__*/React.createElement("div", {
           className: "prune"
         }, cats.map(([k, v, ic, optIn]) => /*#__PURE__*/React.createElement("div", {
           key: k,
@@ -6841,15 +7035,54 @@
         }, "\xB7 volumes excluded by default \xB7 dry-run estimate")));
       }
 
+      /* Prune preview is a dry run against the engine, not a disclosure: it is
+   admin-only, needs a reachable agent, and is specced as an action that
+   "requires a result page". So the card has run / not-run states rather than
+   shown / hidden — it previously rendered pre-populated and expanded, which
+   showed an engine result nobody had asked the engine for, and carried a
+   Show/Hide that duplicated the action-bar button. */
+      function PruneNotRun({
+                             node,
+                             onRun
+                           }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "card-b"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "subtle",
+          style: {
+            fontSize: "var(--text-sm)",
+            lineHeight: 1.5,
+            marginBottom: "var(--space-3)"
+          }
+        }, "No preview yet. Runhold asks ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, node.id), "\u2019s agent for a dry run of", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, " docker system prune"), " \u2014 nothing is deleted, and running resources are never touched."), /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary",
+          onClick: onRun
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "search",
+          size: 15
+        }), "Run prune preview"));
+      }
+
       function NodeDetail({
                             node,
                             data,
                             onBack,
                             onRunPrune,
                             onViewContainers,
-                            onOpenAgentLogs
+                            onOpenAgentLogs,
+                            onOpenWorkload,
+                            onInspect
                           }) {
-        const [showPrune, setShowPrune] = _useStateNode(node.agent !== "offline");
+        const [preview, setPreview] = _useStateNode(null);
+        /* A dry run is a query, so its result carries the time it was taken — a
+     reclaimable figure with no timestamp cannot be judged stale. */
+        const runPreview = () => setPreview({
+          at: new Date().toLocaleTimeString()
+        });
         const offline = node.agent === "offline";
         // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
         // surface it as a header badge, not only via the reclaimable tile colour.
@@ -6927,7 +7160,8 @@
             flexWrap: "wrap"
           }
         }, /*#__PURE__*/React.createElement("button", {
-          className: "btn secondary"
+          className: "btn secondary",
+          onClick: () => onInspect(node)
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
           size: 15
@@ -6941,7 +7175,7 @@
           reason: "Agent offline \u2014 actions are disabled on this node"
         })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
           className: "btn secondary",
-          onClick: () => setShowPrune(v => !v)
+          onClick: runPreview
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "search",
           size: 15
@@ -6962,7 +7196,7 @@
           icon: "scroll-text",
           reason: "Agent offline \u2014 no live log stream"
         }) : /*#__PURE__*/React.createElement("button", {
-          className: "btn ghost",
+          className: "btn secondary",
           onClick: () => onOpenAgentLogs(node)
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "scroll-text",
@@ -7003,6 +7237,19 @@
           className: "sumcard"
         }, /*#__PURE__*/React.createElement("div", {
           className: "k"
+        }, "Capacity"), /*#__PURE__*/React.createElement("div", {
+          className: "v mono",
+          style: {
+            fontSize: "var(--text-base)"
+          }
+        }, node.cpus, " vCPU"), /*#__PURE__*/React.createElement("div", {
+          className: "sub"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, node.memTotal), " RAM")), /*#__PURE__*/React.createElement("div", {
+          className: "sumcard"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "k"
         }, "Disk reclaimable"), /*#__PURE__*/React.createElement("div", {
           className: "v mono",
           style: {
@@ -7011,7 +7258,7 @@
           }
         }, node.disk.reclaimable), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, offline ? "unknown · stale" : "of " + node.disk.total))), /*#__PURE__*/React.createElement("div", {
+        }, offline ? "unknown · stale" : parseFloat(node.disk.used) + " of " + node.disk.total + " used"))), /*#__PURE__*/React.createElement("div", {
           className: "detail-grid",
           style: {
             gridTemplateColumns: "1fr 320px"
@@ -7046,7 +7293,18 @@
         }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Workload"), /*#__PURE__*/React.createElement("th", null, "Image"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", {
           className: "num"
         }, "Replicas"))), /*#__PURE__*/React.createElement("tbody", null, locals.map(s => /*#__PURE__*/React.createElement("tr", {
-          key: s.id
+          key: s.id,
+          className: "rowlink",
+          tabIndex: 0,
+          role: "button",
+          "aria-label": "Open workload " + s.id,
+          onClick: () => onOpenWorkload(s.id),
+          onKeyDown: e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onOpenWorkload(s.id);
+            }
+          }
         }, /*#__PURE__*/React.createElement("td", {
           "data-label": "Workload",
           style: {
@@ -7084,16 +7342,14 @@
           size: 16
         })), /*#__PURE__*/React.createElement("span", {
           className: "t"
-        }, "Prune preview"), !offline && /*#__PURE__*/React.createElement("span", {
-          className: "right"
-        }, /*#__PURE__*/React.createElement("button", {
-          className: "btn ghost sm",
-          onClick: () => setShowPrune(v => !v)
-        }, showPrune ? "Hide" : "Show", /*#__PURE__*/React.createElement(Icon, {
-          name: showPrune ? "chevron-up" : "chevron-down",
-          size: 14
-        })))), (showPrune || offline) && /*#__PURE__*/React.createElement(PrunePreview, {
+        }, "Prune preview")), offline ? /*#__PURE__*/React.createElement(PrunePreview, {
           node: node
+        }) : preview ? /*#__PURE__*/React.createElement(PrunePreview, {
+          node: node,
+          ranAt: preview.at
+        }) : /*#__PURE__*/React.createElement(PruneNotRun, {
+          node: node,
+          onRun: runPreview
         }))), /*#__PURE__*/React.createElement("div", {
           className: "card"
         }, /*#__PURE__*/React.createElement("div", {
@@ -7278,6 +7534,43 @@
         })))));
       }
 
+      /* Container attention tiers. A finished job (desired shutdown + complete) is a
+   normal end state, not a fault, so only genuinely stopped-when-wanted-running
+   instances take tier 0; restarts and a stale reading are the "look at this"
+   middle. */
+      const C_TIER = c => {
+        if (c.state === "failed" || c.state === "rejected") return 0;
+        if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
+        if (c.state === "starting") return 2;
+        return 3;
+      };
+      const C_SORT = {
+        attention: {
+          label: "Attention first",
+          tier: C_TIER
+        },
+        name: {
+          label: "Name A\u2013Z"
+        },
+        workload: {
+          label: "Workload",
+          key: c => c.workload || "\uffff"
+        },
+        node: {
+          label: "Node",
+          key: c => c.node || "\uffff"
+        },
+        restarts: {
+          label: "Restarts high\u2013low",
+          key: c => c.restartCount || 0,
+          dir: -1
+        },
+        newest: {
+          label: "Newest first",
+          key: c => agoMinutes(c.since)
+        }
+      };
+
       function Containers({
                             data,
                             onOpenContainer,
@@ -7288,6 +7581,7 @@
                           }) {
         const [status, setStatus] = React.useState("all");
         const [q, setQ] = React.useState("");
+        const [sort, setSort] = React.useState("attention");
         const offlineNodes = new Set(data.nodes.filter(n => n.agent === "offline").map(n => n.id));
         const wlOf = id => data.workloads.find(w => w.id === id);
         const [node, setNode] = React.useState("all");
@@ -7309,7 +7603,7 @@
           label: "Not running",
           n: forState.filter(c => c.state !== "running").length
         }];
-        const shown = data.containers.filter(c => byStatus(c) && byNode(c) && byQuery(c));
+        const shown = sortCards(data.containers.filter(c => byStatus(c) && byNode(c) && byQuery(c)), C_SORT[sort], c => c.name || c.id);
         const dirty = status !== "all" || node !== "all" || q !== "";
         const clearAll = () => {
           setStatus("all");
@@ -7325,7 +7619,13 @@
           shown: shown.length,
           total: data.containers.length,
           dirty: dirty,
-          onClear: clearAll
+          onClear: clearAll,
+          sort: /*#__PURE__*/React.createElement(SortChip, {
+            label: "Sort containers",
+            value: sort,
+            onChange: setSort,
+            options: sortOptions(C_SORT)
+          })
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
@@ -8304,14 +8604,55 @@
         });
       }
 
+      /* Node inspect — `docker info` shaped (engine info, labels, version data per
+   nodes.md § Operational Actions), NOT a service or container inspect. A node
+   is not a runtime object, so reusing buildServiceInspect here would print a
+   plausible-looking document describing something that does not exist. */
+      function buildNodeInspect(n) {
+        const bytes = s => Math.round((typeof sizeMiB === "function" ? sizeMiB(s) : 0) * 1048576);
+        return {
+          ID: _uuid(n.id),
+          Name: n.id,
+          ServerVersion: n.engine,
+          OSType: "linux",
+          Architecture: "x86_64",
+          NCPU: n.cpus,
+          MemTotal: bytes(n.memTotal),
+          Driver: "overlay2",
+          DockerRootDir: "/var/lib/docker",
+          Containers: n.containers,
+          Labels: [],
+          Swarm: {
+            LocalNodeState: "active",
+            ControlAvailable: n.role === "manager",
+            NodeAvailability: "active",
+            NodeStatus: n.swarm,
+            NodeAddr: n.addr,
+            Managers: n.role === "manager" ? 1 : undefined
+          },
+          /* Runhold's own view of the host, kept in a namespaced block so it is never
+       mistaken for something the Docker API returned. */
+          Runhold: {
+            agent: n.agent,
+            lastSeen: n.lastSeen,
+            leader: !!n.leader,
+            note: n.agent === "offline" ? "Agent unreachable — these values are the last reported reading, not current." : undefined
+          }
+        };
+      }
+
       function InspectView({
                              service,
                              data
                            }) {
         const w = service;
         const standalone = w.type === "Standalone";
-        const tasks = resolveTasks(w, data);
-        const targets = w._container ? [{
+        const tasks = w._node ? [] : resolveTasks(w, data);
+        const targets = w._node ? [{
+          key: "node",
+          label: "Node",
+          obj: buildNodeInspect(w._node)
+        }] : w._container ? [{
           key: "container",
           label: "Container",
           obj: buildContainerInspect(w._container)
@@ -8649,6 +8990,9 @@
                           }) {
         if (!panel) return null;
         const isRes = !!panel.resource;
+        /* A node panel has no container to attach to, so it offers Agent logs +
+     Inspect only — a Terminal tab here would be a dead affordance. */
+        const isNode = !isRes && !!panel.service._node;
         const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
         const [full, setFull] = _useStateOv(false);
         _useEffectOv(() => {
@@ -8766,7 +9110,7 @@
           style: {
             height: 32
           }
-        }, "Logs"), /*#__PURE__*/React.createElement("button", {
+        }, isNode ? "Agent logs" : "Logs"), !isNode && /*#__PURE__*/React.createElement("button", {
           className: "tab" + (tab === "terminal" ? " active" : ""),
           onClick: () => setTab("terminal"),
           style: {
@@ -10529,6 +10873,139 @@
         }), /*#__PURE__*/React.createElement("span", null, "Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the node agent to detach \u2014 it does not terminate the container process. Session contents are never recorded.")));
       }
 
+      /* ---- Agents — the enrolment / fleet surface ------------------------------
+   Deliberately NOT a second agent-health page: Nodes is where an operator reads
+   whether a node's agent is reachable. This list is keyed by ENROLLED AGENT, so
+   it is the only surface that can show an agent bound to no node (`tethys`) —
+   the Nodes page is keyed by node and hides that row entirely. The topbar
+   diagnostics roll-up counts the same list, so the two always agree.
+
+   The agent build target comes from the controller build; skew against it is
+   only visible on a fleet view, which is why it is a column here. */
+      const AGENT_TARGET_VERSION = "0.9.0";
+
+      /* Last error is a verbatim command/transport message of arbitrary length, so it
+   is a click-to-expand disclosure rather than a tooltip: .has-tip is
+   white-space: nowrap and would run a daemon-socket error off the viewport.
+   Expanding also lets the message be copied, which is what an operator
+   actually does with it. */
+      function AgentError({
+                            agent,
+                            open,
+                            onToggle
+                          }) {
+        if (!agent.lastError) return /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\u2014");
+        return /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: "agent-err",
+          "aria-expanded": open,
+          onClick: onToggle,
+          "aria-label": (open ? "Hide" : "Show") + " last error for " + agent.hostname
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-alert",
+          size: 13
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "agent-err-t"
+        }, agent.lastError), /*#__PURE__*/React.createElement(Icon, {
+          name: open ? "chevron-up" : "chevron-down",
+          size: 13
+        }));
+      }
+
+      function AgentsSection({
+                               data
+                             }) {
+        const agents = data && data.agents || [];
+        const [open, setOpen] = React.useState(null);
+        const unbound = agents.filter(a => !a.node).length;
+        const skewed = agents.filter(a => a.version !== AGENT_TARGET_VERSION).length;
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+          title: "Agents",
+          desc: "Enrolment and lifecycle for the node agents. " + agents.length + " enrolled · target build " + AGENT_TARGET_VERSION + "."
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "set-help",
+          style: {
+            marginTop: "var(--space-2)"
+          }
+        }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node. The staleness window that turns an agent Degraded is defined here and only here, so the threshold this page configures is the one Nodes renders."), (unbound > 0 || skewed > 0) && /*#__PURE__*/React.createElement("div", {
+          className: "card-b scope",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 14
+        }), /*#__PURE__*/React.createElement("span", null, unbound > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, unbound, " enrolled agent", unbound > 1 ? "s" : "", " bound to no node."), " An agent can be enrolled before it joins the Swarm, or outlive the node it ran on \u2014 either way it still holds a credential, so it is counted and listed here rather than hidden. "), skewed > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, skewed, " on an older build than the controller."), " Version skew is not an error; it is an upgrade Runhold has not been told to make."))), /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Hostname"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Status"), /*#__PURE__*/React.createElement("th", null, "Build"), /*#__PURE__*/React.createElement("th", null, "Enrolled"), /*#__PURE__*/React.createElement("th", null, "Last seen"), /*#__PURE__*/React.createElement("th", null, "Last error"))), /*#__PURE__*/React.createElement("tbody", null, agents.map(a => /*#__PURE__*/React.createElement(React.Fragment, {
+          key: a.id
+        }, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
+          scope: "row",
+          className: "rowhead mono"
+        }, a.hostname), /*#__PURE__*/React.createElement("td", null, a.node ? /*#__PURE__*/React.createElement("span", {
+          className: "mono",
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, a.node) : /*#__PURE__*/React.createElement(Pill, {
+          variant: "warn"
+        }, "not bound")), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement(AgentPill, {
+          status: a.status
+        })), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
+          className: "mono",
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, a.version), a.version !== AGENT_TARGET_VERSION && /*#__PURE__*/React.createElement("span", {
+          className: "agent-skew",
+          title: "Controller build is " + AGENT_TARGET_VERSION
+        }, "outdated")), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, a.enrolled), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, a.lastSeen), /*#__PURE__*/React.createElement("td", {
+          className: "agent-err-cell"
+        }, /*#__PURE__*/React.createElement(AgentError, {
+          agent: a,
+          open: open === a.id,
+          onToggle: () => setOpen(o => o === a.id ? null : a.id)
+        }))), open === a.id && a.lastError && /*#__PURE__*/React.createElement("tr", {
+          className: "agent-err-row"
+        }, /*#__PURE__*/React.createElement("td", {
+          colSpan: 7
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "agent-err-full"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "k"
+        }, "Last error reported by ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, a.hostname)), /*#__PURE__*/React.createElement("pre", {
+          className: "agent-err-pre"
+        }, a.lastError), /*#__PURE__*/React.createElement(Copyable, {
+          value: a.lastError,
+          what: "Error message"
+        }))))))))), /*#__PURE__*/React.createElement("div", {
+          className: "card-b scope",
+          style: {
+            marginTop: "var(--space-3-5)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 14
+        }), /*#__PURE__*/React.createElement("span", null, "Errors are reported verbatim as the agent received them \u2014 Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking or re-enrolling an agent is an admin action behind the dangerous-action preflight.")));
+      }
+
       /* ---- Notifications — file-defined config, no in-console editor ----------- */
       function NotificationsSection() {
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
@@ -10571,6 +11048,8 @@
       }
 
       function Settings({
+                          data,
+                          initialSection,
                           theme,
                           onTheme,
                           reducedMotion,
@@ -10578,7 +11057,7 @@
                           density,
                           onDensity
                         }) {
-        const [section, setSection] = React.useState("appearance");
+        const [section, setSection] = React.useState(initialSection || "appearance");
         const meta = SETTINGS_SECTIONS.find(s => s.id === section);
 
         function renderSection() {
@@ -10594,6 +11073,10 @@
               });
             case "registries":
               return /*#__PURE__*/React.createElement(RegistriesSection, null);
+            case "agents":
+              return /*#__PURE__*/React.createElement(AgentsSection, {
+                data: data
+              });
             case "terminal":
               return /*#__PURE__*/React.createElement(TerminalSection, null);
             case "notifications":
@@ -10655,6 +11138,25 @@
 // ui_kits/console/Shell.jsx
   try {
     (() => {
+      /*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
       /* Sidebar + Topbar for the Runhold console.
    Navigation taxonomy is canonical per navigation.md (Main Navigation):
    Dashboard / Workloads / Containers / Resources / Nodes / Maintenance /
@@ -10904,7 +11406,7 @@
         }];
         return /*#__PURE__*/React.createElement("div", {
           className: "hm-menu",
-          role: "menu",
+          role: "dialog",
           "aria-label": "Controller diagnostics"
         }, sections.map((s, i) => /*#__PURE__*/React.createElement("div", {
           className: "hm-sec",
@@ -10963,7 +11465,7 @@
           ref: healthBtnRef,
           className: "health" + (connLost ? " bad" : ""),
           onClick: () => setHealthOpen(o => !o),
-          "aria-haspopup": "menu",
+          "aria-haspopup": "dialog",
           "aria-expanded": healthOpen,
           title: "Controller connectivity \u2014 click for diagnostics",
           "aria-label": connLost ? "Controller unreachable" : "Controller connected"
@@ -11953,7 +12455,7 @@
             icon: "copy",
             label: "Copy " + (w.type === "Standalone" ? "container" : "service") + " name",
             onClick: () => onCopy && onCopy(w.id, "name")
-          }, w.update !== "available" && w.update !== "current" && {
+          }, forceRefreshEligible(w) && {
             icon: "refresh-cw",
             label: "Force refresh against policy",
             disabled: blocked,
@@ -12430,7 +12932,7 @@
             icon: "copy",
             label: "Copy workload ID",
             onClick: () => onCopy && onCopy(w.id, "workload ID")
-          }, w.update !== "available" && w.update !== "current" && {
+          }, forceRefreshEligible(w) && {
             icon: "refresh-cw",
             label: "Force refresh against policy",
             disabled: blocked,
@@ -12498,9 +13000,17 @@
           className: "wcard-id"
         }, /*#__PURE__*/React.createElement("div", {
           className: "nm"
-        }, w.id), /*#__PURE__*/React.createElement("div", {
+        }, projectOf(w) && /*#__PURE__*/React.createElement("span", {
+          className: "proj",
+          title: projectOf(w)
+        }, projectOf(w), /*#__PURE__*/React.createElement("span", {
+          className: "psep",
+          "aria-hidden": "true"
+        }, "/")), /*#__PURE__*/React.createElement("span", {
+          className: "nmt"
+        }, w.id)), /*#__PURE__*/React.createElement("div", {
           className: "faint mono sub"
-        }, w.replicas[0], "/", w.replicas[1], " \xB7 ", w.cpu ? (w.cpu * 100).toFixed(1) + "% cpu" : "—")), /*#__PURE__*/React.createElement("span", {
+        }, w.replicas[0], "/", w.replicas[1], " replicas")), /*#__PURE__*/React.createElement("span", {
           className: "typechip"
         }, typeLabel(w.type))), /*#__PURE__*/React.createElement("div", {
           className: "wcard-status"
@@ -12560,6 +13070,54 @@
         releases: w => hasNewRelease(w)
       };
 
+      /* Attention tiers for the default order — coarse buckets, not a ranking
+   (common.jsx § presentation order).
+
+   The rule this has to satisfy: a card's position must agree with the badges
+   the card visibly shows. Any entry in `flags` renders as a warn-coloured
+   ConditionBadge, so a flagged workload can never sort as steady — that held a
+   rollback-detected workload below eight Running ones when the rollback phase
+   was no longer live. Hence a tier for standing conditions, separate from the
+   live-rollback tier above it. `failed` is the most severe value in the status
+   vocabulary and gets tier 0 alone. */
+      const WL_TIER = w => {
+        if (w.status === "failed") return 0;
+        if (hasActiveRollback(w)) return 1;
+        /* Runhold cannot clear these by itself — they wait on a human. */
+        if (w.status === "update-paused" || w.update === "registry-auth") return 2;
+        /* Standing conditions: drift, a past rollback, unmanaged, offline agent.
+     Above in-flight work because `updating` is transient and self-resolving
+     while these persist until someone looks. */
+        if ((w.flags || []).length || w.stale) return 3;
+        if (w.status === "updating") return 4;
+        return 5;
+      };
+
+      /* Type is deliberately absent: it is three buckets and already a facet, and
+   raw status alphabetical orders nothing — "attention first" is the useful
+   version of sorting by status. CPU and memory are absent for a harder reason:
+   they are sampled on demand from the open detail page, not carried per
+   workload on the list payload (workloads.md § Progressive enrichment), so the
+   server cannot order by them — same reason Containers has no such option. The
+   card's fixture CPU figure is not evidence that it could. */
+      const WL_SORT = {
+        attention: {
+          label: "Attention first",
+          tier: WL_TIER
+        },
+        name: {
+          label: "Name A\u2013Z"
+        },
+        project: {
+          label: "Project",
+          key: w => projectOf(w) || "\uffff"
+        },
+        action: {
+          label: "Last action",
+          key: w => agoMinutes(w.lastAction)
+        }
+      };
+
       function Workloads({
                            data,
                            onOpenWorkload,
@@ -12578,6 +13136,7 @@
         const [project, setProject] = _useStateWl("all");
         const [group, setGroup] = _useStateWl("all");
         const [q, setQ] = _useStateWl("");
+        const [sort, setSort] = _useStateWl("attention");
         const all = data.workloads;
         const ql = q.trim().toLowerCase();
         const byQuery = w => !ql || (w.id + " " + w.image + " " + w.type + " " + (projectOf(w) || "") + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
@@ -12624,7 +13183,9 @@
         }] : []);
         /* Absent entirely when nothing declares a group: an empty picker filters nothing. */
         const groupOptions = facetOptions(forFacets.filter(byType).filter(byProject), groupOf);
-        const shown = all.filter(w => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w));
+        const shown = sortCards(all.filter(w => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w)), WL_SORT[sort], w => w.id);
+        /* `dirty` covers narrowing only — Clear filters restores the full set without
+     also throwing away the order the user chose. */
         const dirty = state !== "all" || type !== "all" || project !== "all" || group !== "all" || q !== "";
         const clearAll = () => {
           setState("all");
@@ -12642,7 +13203,13 @@
           shown: shown.length,
           total: all.length,
           dirty: dirty,
-          onClear: clearAll
+          onClear: clearAll,
+          sort: /*#__PURE__*/React.createElement(SortChip, {
+            label: "Sort workloads",
+            value: sort,
+            onChange: setSort,
+            options: sortOptions(WL_SORT)
+          })
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
@@ -13235,7 +13802,7 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "more-horizontal",
           size: size
-        })), open && pos && /*#__PURE__*/React.createElement("div", {
+        })), open && pos && ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
           ref: menuRef,
           className: "ovf-menu",
           role: "menu",
@@ -13271,20 +13838,23 @@
         }, it.checked && /*#__PURE__*/React.createElement(Icon, {
           name: "check",
           size: 15
-        }))))));
+        }))))), document.body));
       }
 
       /* Filter chip with a value menu — the canonical filter-bar control for
    single-select facets (activity log and other audit surfaces). The chip shows
    the facet name while unset and the chosen value once set, and turns selected
    so an active filter is never invisible. Same popover vocabulary as ⋯. */
-      function FilterChip({
-                            label,
-                            value = "all",
-                            options,
-                            onChange,
-                            allLabel
-                          }) {
+      function MenuChip({
+                          chipClass,
+                          chipLabel,
+                          srLabel,
+                          menuLabel,
+                          icon,
+                          items,
+                          value,
+                          onChange
+                        }) {
         const [open, setOpen] = React.useState(false);
         const [pos, setPos] = React.useState(null);
         const menuRef = React.useRef(null);
@@ -13317,29 +13887,26 @@
             window.removeEventListener("resize", close);
           };
         }, [open]);
-        const items = [{
-          value: "all",
-          label: allLabel || label
-        }].concat((options || []).filter(Boolean));
-        const sel = items.find(o => o.value === value) || items[0];
-        const active = value !== "all";
         return /*#__PURE__*/React.createElement("span", {
           className: "ovf"
         }, /*#__PURE__*/React.createElement("button", {
           ref: btnRef,
-          className: "chip filter" + (active ? " on" : ""),
+          className: chipClass,
           "aria-haspopup": "menu",
           "aria-expanded": open,
-          "aria-label": label + ": " + sel.label,
+          "aria-label": srLabel,
           onClick: () => setOpen(o => !o)
-        }, sel.label, /*#__PURE__*/React.createElement(Icon, {
+        }, icon && /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: 13
+        }), chipLabel, /*#__PURE__*/React.createElement(Icon, {
           name: "chevron-down",
           size: 13
         })), open && pos && /*#__PURE__*/React.createElement("div", {
           ref: menuRef,
           className: "ovf-menu fc-menu",
           role: "menu",
-          "aria-label": label,
+          "aria-label": menuLabel,
           style: {
             position: "fixed",
             top: pos.top,
@@ -13362,6 +13929,52 @@
           name: "check",
           size: 15
         }))))));
+      }
+
+      function FilterChip({
+                            label,
+                            value = "all",
+                            options,
+                            onChange,
+                            allLabel
+                          }) {
+        const items = [{
+          value: "all",
+          label: allLabel || label
+        }].concat((options || []).filter(Boolean));
+        const sel = items.find(o => o.value === value) || items[0];
+        return /*#__PURE__*/React.createElement(MenuChip, {
+          chipClass: "chip filter" + (value !== "all" ? " on" : ""),
+          chipLabel: sel.label,
+          srLabel: label + ": " + sel.label,
+          menuLabel: label,
+          items: items,
+          value: value,
+          onChange: onChange
+        });
+      }
+
+      /* Sort chip — presentation ORDER, not narrowing. There is no "unsorted" state,
+   so it never takes the .on treatment that marks an active filter, and it
+   renders in the bar's tail rather than in the facet run. */
+      function SortChip({
+                          label = "Sort",
+                          value,
+                          options,
+                          onChange
+                        }) {
+        const items = (options || []).filter(Boolean);
+        const sel = items.find(o => o.value === value) || items[0];
+        return /*#__PURE__*/React.createElement(MenuChip, {
+          chipClass: "chip sort",
+          icon: "arrow-up-down",
+          chipLabel: sel ? sel.label : label,
+          srLabel: label + ": " + (sel ? sel.label : "default"),
+          menuLabel: label,
+          items: items,
+          value: value,
+          onChange: onChange
+        });
       }
 
       /* ---- Filter bar ----------------------------------------------------------
@@ -13406,7 +14019,8 @@
                            onClear,
                            shown,
                            total,
-                           unit
+                           unit,
+                           sort
                          }) {
         return /*#__PURE__*/React.createElement("div", {
           className: "filterbar",
@@ -13414,7 +14028,7 @@
           "aria-label": label
         }, children, /*#__PURE__*/React.createElement("span", {
           className: "fb-tail"
-        }, dirty && onClear && /*#__PURE__*/React.createElement("button", {
+        }, sort, dirty && onClear && /*#__PURE__*/React.createElement("button", {
           className: "btn ghost sm",
           onClick: onClear
         }, /*#__PURE__*/React.createElement(Icon, {
@@ -13446,6 +14060,101 @@
           label: label ? label(v) : v,
           n: n[v]
         }));
+      }
+
+      /* ---- Presentation order (sort) --------------------------------------------
+   The card grids had no defined order at all — they rendered in whatever order
+   the projection returned, which reads as random. Sort is NOT a filter: it
+   never changes WHICH cards you see, so it sits outside the filter bar's
+   dirty/clear contract (Clear filters must not silently reorder the grid) and
+   lives in .fb-tail, visually apart from the facet chips.
+
+   Every grid defaults to "attention first", and that default is bucketed by
+   health tier rather than finely ranked: a card only moves when it crosses a
+   tier, which is exactly when a jump is informative. A fine-grained ranking
+   would reshuffle the grid under the pointer on every poll. Name breaks ties
+   inside a tier, so positions stay predictable. */
+      function cmpName(a, b) {
+        return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), undefined, {
+          numeric: true,
+          sensitivity: "base"
+        });
+      }
+
+      /* "40s ago" / "6h" / "2d" / "—" → minutes; unknown sorts last. A real
+   projection orders on the timestamp behind these strings — the fixtures only
+   carry the human form, so the sort key is parsed back out of it. */
+      const AGO_UNIT = {
+        s: 1 / 60,
+        m: 1,
+        h: 60,
+        d: 1440,
+        w: 10080
+      };
+
+      function agoMinutes(s) {
+        const m = /(\d+(?:\.\d+)?)\s*([smhdw])/.exec(String(s == null ? "" : s));
+        return m ? parseFloat(m[1]) * AGO_UNIT[m[2]] : Infinity;
+      }
+
+      /* "164 MiB" / "1.2 GB" → MiB. Unit-aware, so 900 MiB never outranks 2 GiB. */
+      const SIZE_UNIT = {
+        k: 1 / 1024,
+        m: 1,
+        g: 1024,
+        t: 1048576
+      };
+
+      function sizeMiB(s) {
+        const m = /(\d+(?:\.\d+)?)\s*([kmgt])/i.exec(String(s == null ? "" : s));
+        return m ? parseFloat(m[1]) * SIZE_UNIT[m[2].toLowerCase()] : -1;
+      }
+
+      /* Apply a sort spec — { label, tier?, key?, dir? } — with name as the stable
+   final tiebreak so equal keys never reorder between renders. */
+      function sortCards(rows, spec, name) {
+        if (!spec) return rows;
+        return [...rows].sort((a, b) => {
+          if (spec.tier) {
+            const t = spec.tier(a) - spec.tier(b);
+            if (t) return t;
+          }
+          if (spec.key) {
+            const va = spec.key(a),
+                vb = spec.key(b);
+            const c = typeof va === "number" && typeof vb === "number" ? va - vb : cmpName(va, vb);
+            if (c) return (spec.dir || 1) * c;
+          }
+          return cmpName(name(a), name(b));
+        });
+      }
+
+      /* Menu options straight off a sort map, in declaration order. */
+      function sortOptions(map) {
+        return Object.keys(map).map(k => ({
+          value: k,
+          label: map[k].label
+        }));
+      }
+
+      /* Force-refresh-against-policy eligibility — ONE definition, because the card
+   overflow and the detail overflow must offer the same action for the same
+   reasons (workloads.md § Progressive enrichment: "hidden until a Semver-pinned
+   or Monitor state is present … digest-only pinned is not override-eligible").
+
+   It was written as `update !== "available" && update !== "current"`, which also
+   offered the override on states where forcing cannot do anything:
+     - digest-pinned — the reference IS a digest, so there is no other digest to
+       move to; overriding the policy changes nothing.
+     - major — adopting a newer major is an IaC change, not a digest refresh.
+     - registry-auth — the check itself failed to authenticate; forcing the
+       dispatch cannot resolve a digest it was never able to read.
+   Offering an override that provably no-ops is worse than hiding it: it invites
+   an operator to bypass a policy for nothing. */
+      function forceRefreshEligible(w) {
+        if (!w) return false;
+        if (w.update === "monitor") return true;
+        return w.update === "pinned" && w.pinKind !== "digest";
       }
 
       /* Stale-data marker — controller has not heard from the agent in-window. */
@@ -13836,6 +14545,14 @@
         Pager,
         SortTh,
         sortRows,
+        MenuChip,
+        SortChip,
+        forceRefreshEligible,
+        sortCards,
+        sortOptions,
+        cmpName,
+        agoMinutes,
+        sizeMiB,
         RetryCountdown,
         typeLabel,
         fmtDigest,
@@ -13889,8 +14606,8 @@
           swarm: "ready",
           agent: "online",
           lastSeen: "now",
-          cpu: 0.34,
-          mem: 0.52,
+          cpus: 8,
+          memTotal: "32 GiB",
           services: 4,
           containers: 9,
           leader: true,
@@ -13915,8 +14632,8 @@
           swarm: "ready",
           agent: "online",
           lastSeen: "now",
-          cpu: 0.61,
-          mem: 0.74,
+          cpus: 8,
+          memTotal: "32 GiB",
           services: 3,
           containers: 7,
           leader: false,
@@ -13936,22 +14653,22 @@
             total: "2.1 GB"
           }
         },
-          /* Degraded — heartbeat late / partial telemetry. Live actions still allowed
-     (nodes.md § Agent status); data may be stale. */
+          /* Degraded — agent connected but cannot reach its local Docker daemon. Node-local
+     actions blocked, same as offline (nodes.md § Agent status); inventory is frozen. */
           {
             id: "rhea",
             role: "worker",
             swarm: "ready",
             agent: "degraded",
             lastSeen: "40s ago",
-            cpu: 0.29,
-            mem: 0.46,
+            cpus: 4,
+            memTotal: "16 GiB",
             services: 1,
             containers: 3,
             leader: false,
             addr: "10.0.1.14",
             engine: "27.2",
-            note: "Heartbeat is late — telemetry below may be a few cycles behind.",
+            note: "Agent cannot reach the Docker daemon — inventory below is last-known.",
             disk: {
               total: "120 GB",
               used: "51 GB",
@@ -13971,8 +14688,8 @@
             swarm: "ready",
             agent: "offline",
             lastSeen: "6m ago",
-            cpu: 0.18,
-            mem: 0.40,
+            cpus: 4,
+            memTotal: "16 GiB",
             services: 2,
             containers: 5,
             leader: false,
@@ -13986,6 +14703,58 @@
             },
             prune: null
           }];
+
+        /* ---- Agents ----------------------------------------------------------------
+     Enrolled agents, which are not the same set as nodes: an agent whose Docker
+     daemon was unreachable from its first start never binds to a node, so it has
+     no row on Nodes. The Agents inventory tile counts this list, not nodes.
+       status    : online | degraded | offline
+       node      : bound node id, or null when the agent never bound to one
+       lastError : last Docker error the agent reported, or null               */
+        /* Agents are enrolled independently of nodes — `agent-tethys` is enrolled but
+     bound to no node, which is why this list is not simply derived from `nodes`
+     and why Settings → Agents is the only surface that can show it at all (the
+     Nodes page is keyed by node). `enrolled` is the join date; `lastSeen`
+     mirrors the node heartbeat for bound agents. `version` carries the agent
+     build, so controller/agent skew is visible on the fleet view. */
+        const AGENT_META = {
+          castor: {
+            enrolled: "2025-11-04",
+            version: "0.9.0"
+          },
+          pollux: {
+            enrolled: "2025-11-04",
+            version: "0.9.0"
+          },
+          rhea: {
+            enrolled: "2026-01-19",
+            version: "0.8.1"
+          },
+          helios: {
+            enrolled: "2026-02-08",
+            version: "0.9.0"
+          }
+        };
+        const DAEMON_UNREACHABLE = "docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?";
+        const agents = [...nodes.map(n => ({
+          id: "agent-" + n.id,
+          hostname: n.id,
+          node: n.id,
+          status: n.agent,
+          version: AGENT_META[n.id].version,
+          enrolled: AGENT_META[n.id].enrolled,
+          lastSeen: n.lastSeen,
+          lastError: n.agent === "degraded" ? DAEMON_UNREACHABLE : n.agent === "offline" ? "heartbeat timeout: no session for 6m · last transport error: read tcp 10.0.1.14:51820: connection reset by peer" : null
+        })), {
+          id: "agent-tethys",
+          hostname: "tethys",
+          node: null,
+          status: "degraded",
+          version: "0.9.0",
+          enrolled: "2026-05-29",
+          lastSeen: "2h ago",
+          lastError: DAEMON_UNREACHABLE
+        }];
 
         /* ---- Workloads -----------------------------------------------------------
      Top-level (list) fields are unchanged; detail fields were added for the
@@ -16540,6 +17309,7 @@
         }));
         return {
           nodes,
+          agents,
           workloads,
           tasks,
           containers,

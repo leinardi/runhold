@@ -38,7 +38,14 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
 
 `.wcard` anatomy (top to bottom):
 
-- **Header:** icon tile + workload name + replica/CPU sub-line + type chip (Swarm / Compose / Standalone).
+- **Header:** icon tile + workload name + replica sub-line + type chip (Swarm / Compose / Standalone). The name line is
+  breadcrumbed with the workload's **project** when it has one — `edge / traefik` — recessive grey with a faint slash, so the
+  workload name stays the primary identifier. Project is the unit operators reason in ("is `edge` healthy?") and a bare name
+  does not carry it; it was already searchable and a facet, so the card was the one place it could not be seen. Capped and
+  truncated so a long project can never squeeze the name, and absent — not blank — for standalone workloads. It is *not* folded
+  into the type chip: that chip is shared vocabulary with container cards, where no project exists. `runhold.group` stays off
+  the card (see the status row) — it is sparse, opaque to Runhold, and deliberately cross-cuts projects, so it cannot locate a
+  workload the way a project does.
 - **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`), and
   (v0.7) the [`runhold.group`](../labels.md) tag when the workload declares one. The tag is styled quieter than the badges beside it — it is a
   label an operator declared, not a condition needing attention — and is absent, not blank, when there is no group.
@@ -61,11 +68,11 @@ underlying signals, the following placeholders are used:
 
 | Field / pill | v0.1 behaviour | Ships in |
 | --- | --- | --- |
-| Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | Not planned — CPU/Mem is sampled on demand from the open detail page (v0.5), and a card grid cannot fan out a sample per workload on every render. The figure is live on Workload Detail, not on the card. |
+| Header CPU figure | **Removed from the card.** CPU/Mem is sampled on demand from the open detail page (v0.5), and a card grid cannot fan out a sample per workload on every render — so on real data the token was a permanent `—`, and a field that can only ever be a dash is chrome that says nothing. The sub-line now carries replicas alone, which come off the service spec and are always real. The figures live on Workload Detail, which has its own "populate once the metrics endpoint reports" note. | Not planned |
 | Update pill | Defaults to `Current` when `updateState` is absent | v0.2 (image digest intelligence) |
 | Update available, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
 | Major available pill | Rendered when `updateState === 'major-available'`, naming the version it found | v0.7 (shipped) |
-| Force refresh against policy overflow action | Hidden until a Semver-pinned or Monitor state is present; resolves registry digest against the tag and dispatches (bypasses policy gate). Digest-only pinned is not override-eligible. | v0.2 |
+| Force refresh against policy overflow action | Hidden unless the workload is **Semver-pinned or Monitor-only** — the two states where a same-reference digest exists but standing policy declines to move to it. Resolves the registry digest against the declared tag and dispatches, bypassing the policy gate for that one run; IaC and the standing policy are untouched. Not offered for **digest-only pinned** (the reference *is* a digest — there is no other digest to move to), **major** (adopting a newer major is an IaC change, not a digest refresh), or **registry-auth** (the check could not authenticate, so there is no digest to dispatch). Offering an override that provably no-ops is worse than hiding it: it invites an operator to bypass a policy for nothing. One predicate — `forceRefreshEligible()` — backs both the card overflow and the detail overflow, so the two cannot diverge. | v0.2 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
 | Condition badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
 | Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
@@ -91,7 +98,7 @@ same bar, with four control roles in a fixed order — see the **Filter bar** sp
 card:
 
 ```text
-[ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ✕ Clear filters   7 of 14
+[ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ⇅ Attention first ▾   ✕ Clear filters   7 of 14
 ```
 
 - **Search** (role 1) — live substring match against name, image reference, and node name. The `✕` button clears the input.
@@ -135,6 +142,62 @@ card:
 - **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
   [Error, empty, and loading states](error-empty-loading-states.md).
 
+### Sort (v0.8)
+
+The grid had no defined order — cards rendered in whatever order the projection returned, which
+reads as random. A **sort chip** in the bar's tail now names the active order.
+
+Sort is not a filter. It never changes *which* cards you see, so it sits outside the filter
+contract: it lives in the tail rather than the facet run, takes no "active" highlight (there is no
+unsorted state to contrast against), and **Clear filters does not reset it** — restoring the full
+set must not also throw away the order the operator chose.
+
+| Option | Order |
+| --- | --- |
+| **Attention first** (default) | Health tier, then name |
+| Name A–Z | Name |
+| Project | Project name, then name; no-project last |
+| Last action | Most recently acted-on first |
+
+Type and status are deliberately absent. Type is three values and already a facet; raw status
+alphabetical orders nothing an operator wants — "Attention first" *is* the useful version of
+sorting by status.
+
+**CPU and memory are absent for a harder reason.** Neither is carried per workload on the list
+payload — CPU/Mem is sampled on demand from the open detail page, and a card grid cannot fan out a
+sample per workload on every render (see Progressive enrichment above, where the card's CPU figure
+is listed as *not planned* and removed from the card). Ordering is server-side, and the server cannot
+order by a figure it never sampled. The same rule keeps CPU and memory off the Containers sort.
+
+#### Attention tiers
+
+The default order is **bucketed by health tier, not finely ranked**. A card only moves when it
+crosses a tier, which is exactly when a jump is informative; a fine-grained ranking would reshuffle
+the grid under the pointer on every poll. Name breaks ties inside a tier, so positions stay
+predictable.
+
+The binding rule: **a card's position must agree with the badges it shows.** Every entry in `flags`
+renders as a warn-coloured condition badge, so a flagged workload can never sort into the steady
+bucket — a `rollback-detected` card whose rollback phase was no longer live used to land below eight
+cards badged only `Running`.
+
+| Tier | Contents | Why it sits here |
+| --- | --- | --- |
+| 0 | `status = failed` | The most severe value in the status vocabulary |
+| 1 | A rollback is in progress (`rollback_started` / `rollback_paused`) | In-flight failure recovery |
+| 2 | `status = update-paused`, `updateState = registry-auth` | Runhold cannot clear these by itself — they wait on a human |
+| 3 | Any `flags` entry — digest drift, finished rollback, unmanaged, orphaned — or an offline agent | Standing conditions: they persist until someone looks |
+| 4 | `status = updating` | Transient and self-resolving |
+| 5 | Everything else | Steady |
+
+Tier 3 sits *above* tier 4 for that last reason: `updating` clears itself, a standing condition does
+not.
+
+Every input to the tier — status, `flags`, `updateState`, agent reachability — is a server-side
+field, so the tier is computed server-side with the rest of the ordering
+(`GET /api/workloads?sort=`), consistent with filtering, counting and pagination. A client cannot
+order what pagination never sent it.
+
 ## Quick Actions
 
 Each workload card exposes common safe actions in the footer action bar. The overflow menu (`⋯`) is the canonical home for destructive actions:
@@ -163,6 +226,24 @@ any destructive action from the overflow menu opens the dangerous-action preflig
 [Actions and edge cases — Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight).
 
 This avoids forcing the user into a detail page for common actions while keeping Remove out of the accidental-click path.
+
+### Restart vs Refresh digest vs Force refresh against policy
+
+Three actions that sound similar and are not. The distinction rests on one fact: **an image tag is a label, not the image.**
+`qbittorrent:5.1.4` can point at different bits this month than last, because a publisher may re-push the same tag.
+
+| Action | What it does | Do the running bits change? |
+| --- | --- | --- |
+| **Restart** | Recreates the tasks/containers from the **same spec** — same tag, same resolved digest. A runtime bounce for a stuck process. Nothing is pulled. | No |
+| **Refresh digest** | Re-resolves the declared tag to the digest the registry serves **now** and redeploys. Offered when policy already permits it, so it is a plain primary action. | Possibly |
+| **Force refresh against policy** | The same re-resolve and redeploy, but run **against a standing policy that declines to do it** — a semver-pinned or monitor-only workload. A one-time override. | Possibly |
+
+What "override" does and does not mean: it applies to **that run only**. The declared IaC is not edited and the standing policy is not
+changed, so the next scheduled check behaves exactly as before. That is why it is a runtime action rather than a configuration change — and why
+it still goes through the dangerous-action preflight: it moves production bits in defiance of a rule someone set deliberately.
+
+It is a *same-reference* refresh in all three cases, which is what makes the exclusions in the table above follow: a newer **version** lives
+behind a different tag, so no amount of forcing will adopt it — that is an IaC change (see the New release axis).
 
 ## Workload Detail
 
@@ -193,7 +274,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
 | Inspect | Enabled | Opens `RuntimeDrawer`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
-| ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned and registry-failure states do not show this action. |
+| ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned, `major`, and registry-failure states do not show this action — see `forceRefreshEligible()` and the eligibility rationale in the progressive-enrichment table. |
 | ⋯ Stop | Conditional | Standalone / Compose workloads only; agent-gated. |
 | ⋯ Remove | Agent + protect-label-gated | Dangerous-action confirmation. |
 

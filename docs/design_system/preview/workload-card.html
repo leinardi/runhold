@@ -80,6 +80,34 @@
       .wcard-id .nm {
           font-weight: var(--weight-semibold);
           font-size: var(--text-md);
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+      }
+
+      /* Project breadcrumb — recessive prefix, so the workload name stays the primary identifier.
+         Capped so a long project can never squeeze the name. Absent for standalone workloads. */
+      .wcard-id .nm .proj {
+          flex: 0 1 auto;
+          min-width: 0;
+          max-width: 45%;
+          color: var(--fg-subtle);
+          font-weight: var(--weight-regular);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .wcard-id .nm .psep {
+          color: var(--fg-faint);
+          margin-left: var(--space-1-5);
+      }
+
+      .wcard-id .nm .nmt {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
       }
 
       .wcard-id .sub {
@@ -177,8 +205,8 @@
   <div class="wcard-h">
     <span class="si"><i data-lucide="box"></i></span>
     <div class="wcard-id">
-      <div class="nm">traefik</div>
-      <div class="sub">2/2 · 0.8% cpu</div>
+      <div class="nm"><span class="proj">edge<span class="psep">/</span></span><span class="nmt">traefik</span></div>
+      <div class="sub">2/2 replicas</div>
     </div>
     <span class="typechip">Swarm</span>
   </div>

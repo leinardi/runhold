@@ -262,7 +262,8 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Internal"><Bool v={n.internal} /></td>
                             <td data-label="Used by" className="num">{n.usedBy == null ? <span className="subtle">?</span> : n.usedBy}</td>
                             <td data-label="Safe to remove?"><SafeCell state={n.safety} /></td>
-                            <td className="col-actions"><ResActions label={n.name} safety={n.safety} removable={n.removable} onOpen={open("network", n)}
+                            <td className="col-actions"><ResActions label={n.name} safety={n.safety} removable={n.removable}
+                                                                    onOpen={open("network", n)}
                                                                     onRemove={() => onPreflight({ kind: "network", name: n.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -293,7 +294,8 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Reclaim candidate?">{v.reclaim ?
                                 <span className="ubadge u-avail"><Icon name="trash-2" size={12} />candidate</span> :
                                 <span className="subtle">—</span>}</td>
-                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim && !v.protected} onOpen={open("volume", v)}
+                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim && !v.protected}
+                                                                    onOpen={open("volume", v)}
                                                                     onRemove={() => onPreflight({ kind: "volume", name: v.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -319,7 +321,8 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                                                                                                              className="label-chip mono">{l}</span>) :
                                 <span className="subtle">—</span>}</td>
                             <td data-label="Safe to remove?"><SafeCell state={c.safety} /></td>
-                            <td className="col-actions"><ResActions label={c.name} safety={c.safety} removable={c.removable} onOpen={open("config", c)}
+                            <td className="col-actions"><ResActions label={c.name} safety={c.safety} removable={c.removable}
+                                                                    onOpen={open("config", c)}
                                                                     onRemove={() => onPreflight({ kind: "config", name: c.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -345,7 +348,8 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                               <td data-label="Used by services" className="num">{s.usedBy == null ? <span className="subtle">?</span> : s.usedBy}</td>
                               <td data-label="Labels"><span className="subtle">—</span></td>
                               <td data-label="Safe to remove?"><SafeCell state={s.safety} /></td>
-                              <td className="col-actions"><ResActions label={s.name} safety={s.safety} removable={s.removable} onOpen={open("secret", s)}
+                              <td className="col-actions"><ResActions label={s.name} safety={s.safety} removable={s.removable}
+                                                                      onOpen={open("secret", s)}
                                                                       onRemove={() => onPreflight({ kind: "secret", name: s.name })} /></td>
                             </tr>
                         ))}</tbody>
@@ -401,7 +405,8 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             it, and the "Check failed" chip is how you find them across a long
                             list. */}
                               <td data-label="Failure">{im.failureClass
-                                  ? <span className="failure-chip mono" title={(im.release && im.release.failureDetail) || im.checkError || undefined}>
+                                  ?
+                                  <span className="failure-chip mono" title={(im.release && im.release.failureDetail) || im.checkError || undefined}>
                                     {im.failureClass}</span>
                                   : <span className="subtle">—</span>}</td>
                               <td data-label="Policy source" className="subtle">{im.policySource || "—"}</td>

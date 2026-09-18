@@ -133,6 +133,28 @@ function App() {
     };
   }, [view, loading]);
 
+  // The sticky detail band carries the page's top padding while at rest; once
+  // pinned that padding reads as dead space, so `.stuck` tightens it. Driven
+  // off the .main scroll port (a sentinel can't be styled from CSS alone).
+  useEffect(() => {
+    const port = mainRef.current && mainRef.current.parentElement;
+    if (!port) return;
+    let band = null;
+    const upd = () => {
+      band = band && band.isConnected ? band : port.querySelector(".detail-band");
+      if (!band) return;
+      band.classList.toggle("stuck", band.getBoundingClientRect().top - port.getBoundingClientRect().top < 2);
+    };
+    const raf = requestAnimationFrame(upd);
+    port.addEventListener("scroll", upd, { passive: true });
+    window.addEventListener("resize", upd);
+    return () => {
+      cancelAnimationFrame(raf);
+      port.removeEventListener("scroll", upd);
+      window.removeEventListener("resize", upd);
+    };
+  }, [view, loading]);
+
   const pushToast = useCallback((t) => {
     const id = Math.random().toString(36).slice(2);
     setToasts((ts) => [...ts, { ...t, id }]);
@@ -606,15 +628,21 @@ function App() {
     });
   };
 
-  const openAgentLogs = (n) => setPanel({
+  /* Node-scoped drawer panels — one shape for both tabs, so "Inspect" and
+     "View agent logs" open the SAME drawer on different tabs rather than two
+     unrelated surfaces. `_node` is what tells the drawer this is a host. */
+  const nodePanel = (n, mode) => setPanel({
     service: {
       id: n.id + " · agent",
       image: "runhold-agent",
       logsAvailable: true,
       replicas: [1, 1],
-      nodes: [n.id]
-    }, mode: "logs"
+      nodes: [n.id],
+      _node: n
+    }, mode
   });
+  const openAgentLogs = (n) => nodePanel(n, "logs");
+  const openNodeInspect = (n) => nodePanel(n, "inspect");
 
   const agentOffline = !!offlineNode;
 
@@ -704,10 +732,11 @@ function App() {
                                                         onTerminal={openTerminal} onRestart={doContainerRestart} />}
                   {view === "resources" &&
                       <Resources data={data} onPreflight={doPreflight} onToast={pushToast} onNav={nav} onOpenResource={openResource} />}
-                  {view === "nodes" && <Nodes data={data} onOpenNode={openNode} />}
+                  {view === "nodes" && <Nodes data={data} onOpenNode={openNode} onInspect={openNodeInspect} />}
                   {view === "node" && selectedNode && (
                       <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
-                                  onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs} />
+                                  onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs}
+                                  onOpenWorkload={openWorkload} onInspect={openNodeInspect} />
                   )}
                   {view === "maintenance" && (
                       <Maintenance data={data} runStates={jobRuns} onOpenJob={openJob} onRunJob={doRunJob}
@@ -722,7 +751,8 @@ function App() {
                   {view === "activity" &&
                       <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
                   {view === "settings" &&
-                      <Settings key={settingsSection} initialSection={settingsSection} theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
+                      <Settings key={settingsSection} data={data} initialSection={settingsSection} theme={theme} onTheme={setTheme}
+                                reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
                                 onDensity={setDensity} />}
                 </React.Fragment>
             )}
