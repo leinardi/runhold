@@ -43,12 +43,36 @@ web/src/demo/
   controllerLost.ts     Demo state flag read by demoFetch (import-cycle-free leaf)
   DemoStateSwitch.vue   Sidebar Demo state switch (demo builds only)
   handlers.ts   URL pattern router (method × path → handler)
-  adapter.ts    data.js shape → components['schemas']['X'] types
+  adapter.ts    Public surface of the adapter (re-exports ./adapter/)
+  adapter/      data.js shape → components['schemas']['X'] types, one module per resource
+  problems.ts   Stand-in for internal/problems over the fixture dataset
   dataset.ts    ?raw import + Function-eval of data.js
   ids.ts        Deterministic slug → UUID-shaped IDs (FNV-32)
   time.ts       Frozen "now" + relative string → ISO-8601 converter
   README.md     This file
 ```
+
+## Fixture notes
+
+Where the adapter derives or simulates what the controller would compute, it mirrors the server
+rather than inventing its own answer:
+
+- **Sort chips.** `GET /api/workloads?sort=` is sorted like `internal/api/workloads/sort.go`:
+  attention tiers by default, name as the final tie-break, empty values last. **Last action** is the
+  newest fixture audit event against the workload or any container behind it. A Swarm service's
+  `project` is its stack namespace. Containers and Nodes sort client-side, as in production.
+- **Activity.** `GET /api/audit` honors `order=asc|desc` and pages by `offset`, newest first by
+  default.
+- **Nodes.** Each node carries `agentId`, service and container counts, and vCPU/RAM from the
+  fixture's `cpus`/`memTotal` (IEC units such as `32 GiB` are parsed). Node inspect returns the same
+  sanitized `docker info` projection a real agent sends, decorated with a `Runhold` block — never
+  proxies, system status or security options.
+- **Agents.** `GET /api/agents` lists `DL.agents`, which includes `tethys`, an agent bound to no
+  node. The controller status reports `targetAgentVersion` `0.9.0` and `rhea` runs `0.8.1`, so the
+  Settings → Agents `differs` marker shows on one row.
+- **Logs.** Container, service and agent log starts (`POST /api/agents/:id/logs` included) all
+  replay `DL.logLines` on one demo stream and then end it, so lease renewal never fires and there is
+  no live follow. `DELETE /api/streams/:id` is a no-op.
 
 ## Updating the dataset
 
