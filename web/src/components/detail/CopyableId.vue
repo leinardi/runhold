@@ -26,6 +26,9 @@ const props = withDefaults(defineProps<{
   value: string
   short?: boolean
   what?: string
+  // Only the copy icon, for a value already shown beside it (a <pre> block, say): the button then
+  // names what it copies instead of repeating the value.
+  iconOnly?: boolean
 }>(), {
   what: 'ID',
 })
@@ -54,9 +57,12 @@ async function copy() {
   <button
     class="idline mono"
     :title="t('detail.copy')"
+    :aria-label="iconOnly ? t('detail.copyWhat', { what: props.what }) : undefined"
     @click="copy"
   >
-    {{ display }}
+    <template v-if="!iconOnly">
+      {{ display }}
+    </template>
     <Check
       v-if="copied"
       :size="13"

@@ -3193,6 +3193,8 @@ export interface components {
             /** Format: date-time */
             lastSeenAt?: string | null;
             lastError?: string | null;
+            /** @description The Runhold build the agent reported in its last hello, null when it did not say which (an agent that predates the field, or one built without version stamping). Compare it with the controller status's `targetAgentVersion`. */
+            version?: string | null;
         };
         Node: {
             nodeId: string;
@@ -4111,6 +4113,8 @@ export interface components {
         ControllerStatus: {
             /** @description The controller build, from the version stamped into the binary. */
             version: string;
+            /** @description The agent build this controller expects: its own build. An agent whose reported `version` differs from it runs a different build; the value says nothing about which of the two is newer. */
+            targetAgentVersion: string;
             /** Format: date-time */
             startedAt: string;
             /** Format: int64 */

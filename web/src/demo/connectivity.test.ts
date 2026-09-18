@@ -46,7 +46,7 @@ describe('demo connectivity simulation', () => {
 
     expect(connectionState.value).toBe('connected')
     expect(streamDegraded.value).toBe(false)
-    expect(controllerStatus.value?.version).toBe('v0.7.0-demo')
+    expect(controllerStatus.value?.version).toBe('0.9.0')
   })
 
   // Every request fails while lost, so the probe keeps confirming the loss on its own timer instead
@@ -58,6 +58,6 @@ describe('demo connectivity simulation', () => {
 
     setDemoControllerLost(false)
 
-    await expect(demoFetch('/api/controller/status')).resolves.toMatchObject({ version: 'v0.7.0-demo' })
+    await expect(demoFetch('/api/controller/status')).resolves.toMatchObject({ version: '0.9.0' })
   })
 })

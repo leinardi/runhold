@@ -36,6 +36,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `last_seen_at` | TEXT |  | Timestamp of last successful heartbeat. |
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
 | `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
+| `agent_version` | TEXT | NOT NULL DEFAULT `''` | Migration 039. The Runhold build the agent reported in its last hello (`internal/buildinfo`), shown in Settings → Agents and compared with the controller's own build. Written on every hello, an empty version included, so a build that no longer reports one clears what an earlier build said. Empty means the agent did not say, and the API answers null. |
 
 Index: `CREATE UNIQUE INDEX ON agents(agent_id)`.
 

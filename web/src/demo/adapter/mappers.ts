@@ -77,6 +77,7 @@ export function maintRunId(slug: string) { return slugToId('maintrun:' + slug) }
 
 // Pre-build all IDs (populates reverse map in ids.ts so lookups work both ways)
 DL.nodes.forEach(n => { nodeId(n.id); agentId(n.id) })
+DL.agents.forEach(a => agentId(a.hostname))
 DL.workloads.forEach(w => serviceId(w.id))
 DL.containers.forEach(c => containerId(c.id))
 Object.entries(DL.tasks).forEach(([, tasks]) => tasks.forEach(t => taskId(t.slot)))
@@ -151,20 +152,24 @@ export function toNode(n: (typeof DL.nodes)[number]): Node {
   }
 }
 
-export function toAgent(n: (typeof DL.nodes)[number]): Agent {
+// The fleet list is keyed by enrolled agent, so it includes the agent bound to no node; a bound one
+// takes its engine facts from the node it runs on.
+export function toAgent(a: (typeof DL.agents)[number]): Agent {
+  const node = a.node ? DL.nodes.find(n => n.id === a.node) : undefined
   return {
-    agentId: agentId(n.id),
-    displayName: n.id,
-    hostname: n.id,
+    agentId: agentId(a.hostname),
+    displayName: a.hostname,
+    hostname: a.hostname,
     os: 'linux',
     arch: 'amd64',
-    engineVersion: n.engine,
-    swarmRole: n.role as Agent['swarmRole'],
-    nodeId: nodeId(n.id),
-    status: n.agent as Agent['status'],
-    enrolledAt: relativeToISO('90d'),
-    lastSeenAt: relativeToISO(n.lastSeen),
-    lastError: n.agent === 'offline' ? 'agent unreachable' : (n.agent === 'degraded' ? 'docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' : null),
+    engineVersion: node?.engine ?? '',
+    swarmRole: (node?.role ?? 'none') as Agent['swarmRole'],
+    nodeId: a.node ? nodeId(a.node) : null,
+    status: a.status as Agent['status'],
+    enrolledAt: `${a.enrolled}T00:00:00Z`,
+    lastSeenAt: relativeToISO(a.lastSeen),
+    lastError: a.lastError,
+    version: a.version,
   }
 }
 

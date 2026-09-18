@@ -33,6 +33,13 @@ GO_BINARIES       := controller agent
 GO_CMD_controller := ./cmd/controller
 GO_CMD_agent      := ./cmd/agent
 
+# Both binaries read their build from internal/buildinfo, not from package main, so the version is
+# stamped there. Recursive (=) because GIT_VERSION and friends are defined by go.mk, included below.
+GO_LDFLAGS = -s -w \
+  -X github.com/leinardi/runhold/internal/buildinfo.version=$(GIT_VERSION) \
+  -X github.com/leinardi/runhold/internal/buildinfo.commit=$(GIT_COMMIT) \
+  -X github.com/leinardi/runhold/internal/buildinfo.date=$(BUILD_DATE)
+
 # Docker image coordinates: one entry per image, each naming its Dockerfile.
 IMAGE_REPO ?= ghcr.io/leinardi/runhold
 IMAGE_TAG  ?= $(GIT_VERSION)

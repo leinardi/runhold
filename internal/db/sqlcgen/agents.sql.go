@@ -73,13 +73,14 @@ const getAgentByID = `-- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name
+       compose_capability_at, display_name, agent_version
 FROM agents
 WHERE agent_id = ?
 `
 
-// display_name is selected last so the projection matches the table's own column order, which is
-// what lets sqlc hand back the shared row type every reader already converts from.
+// display_name and agent_version are selected last so the projection matches the table's own
+// column order, which is what lets sqlc hand back the shared row type every reader already converts
+// from.
 func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, error) {
 	row := q.db.QueryRowContext(ctx, getAgentByID, agentID)
 	var i Agent
@@ -102,6 +103,7 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 		&i.ComposeCapabilitySession,
 		&i.ComposeCapabilityAt,
 		&i.DisplayName,
+		&i.AgentVersion,
 	)
 	return i, err
 }
@@ -179,7 +181,7 @@ const listAgents = `-- name: ListAgents :many
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name
+       compose_capability_at, display_name, agent_version
 FROM agents
 ORDER BY enrolled_at DESC
 `
@@ -212,6 +214,7 @@ func (q *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 			&i.ComposeCapabilitySession,
 			&i.ComposeCapabilityAt,
 			&i.DisplayName,
+			&i.AgentVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -287,6 +290,23 @@ type SetAgentProtocolVersionParams struct {
 // version says so, and merely not-yet-reported if it does not.
 func (q *Queries) SetAgentProtocolVersion(ctx context.Context, arg SetAgentProtocolVersionParams) error {
 	_, err := q.db.ExecContext(ctx, setAgentProtocolVersion, arg.ProtocolVersion, arg.AgentID)
+	return err
+}
+
+const setAgentVersion = `-- name: SetAgentVersion :exec
+UPDATE agents SET agent_version = ? WHERE agent_id = ?
+`
+
+type SetAgentVersionParams struct {
+	AgentVersion string
+	AgentID      string
+}
+
+// The Runhold build the agent reports in Hello. Written on every hello, an empty version included:
+// an agent that no longer says which build it is must not keep the version an earlier build
+// reported.
+func (q *Queries) SetAgentVersion(ctx context.Context, arg SetAgentVersionParams) error {
+	_, err := q.db.ExecContext(ctx, setAgentVersion, arg.AgentVersion, arg.AgentID)
 	return err
 }
 

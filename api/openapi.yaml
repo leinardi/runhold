@@ -189,6 +189,13 @@ components:
         lastError:
           type: string
           nullable: true
+        version:
+          type: string
+          nullable: true
+          description: >-
+            The Runhold build the agent reported in its last hello, null when it did not say which
+            (an agent that predates the field, or one built without version stamping). Compare it
+            with the controller status's `targetAgentVersion`.
 
     # --- Node ---
 
@@ -2153,11 +2160,17 @@ components:
         process can serve HTTP at all: a failed request means the controller is unreachable, and a
         `200` carrying `db.ok: false` means it is reachable but degraded. Reporting a broken
         dependency as a `5xx` would collapse those two into one.
-      required: [version, startedAt, uptimeSeconds, db, agents, lastScan, auditSinks, stream]
+      required: [version, targetAgentVersion, startedAt, uptimeSeconds, db, agents, lastScan, auditSinks, stream]
       properties:
         version:
           type: string
           description: The controller build, from the version stamped into the binary.
+        targetAgentVersion:
+          type: string
+          description: >-
+            The agent build this controller expects: its own build. An agent whose reported
+            `version` differs from it runs a different build; the value says nothing about which of
+            the two is newer.
         startedAt:
           type: string
           format: date-time

@@ -61,6 +61,9 @@ type Agent struct {
 	ComposeCapabilitySession sql.NullString
 	// ComposeCapabilityAt is when the report was accepted.
 	ComposeCapabilityAt sql.NullTime
+	// AgentVersion is the Runhold build the agent reported in its last hello. Empty means it did not
+	// say. See migration 039.
+	AgentVersion string
 }
 
 // Node mirrors a row in the nodes table.

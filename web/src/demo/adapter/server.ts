@@ -68,7 +68,9 @@ export function controllerStatusData(): ControllerStatus {
   const lastScanRun = DL.maintenanceRuns.find(run => run.jobId === 'image-scan')
 
   return {
-    version: 'v0.7.0-demo',
+    // The fixture's agents report bare build numbers, and the controller expects its own build.
+    version: '0.9.0',
+    targetAgentVersion: '0.9.0',
     startedAt: relativeToISO('6h'),
     uptimeSeconds: 6 * 60 * 60,
     db: { ok: true, latencyMs: 0.8 },

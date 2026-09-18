@@ -22,7 +22,7 @@ import { containerId, toNode, toAgent, toService, toTask, toContainer, toNetwork
 
 export const NODE_SLUGS = new Set(DL.nodes.map(n => n.id))
 
-export const ALL_AGENTS: Agent[] = DL.nodes.map(toAgent)
+export const ALL_AGENTS: Agent[] = DL.agents.map(toAgent)
 export const ALL_NODES: Node[] = DL.nodes.map(toNode)
 // Swarm fixtures only. The dataset describes Compose and standalone apps as workloads too, but a
 // controller's /api/services never contains them — they exist there as containers — and serving

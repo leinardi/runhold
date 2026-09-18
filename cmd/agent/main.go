@@ -44,6 +44,7 @@ import (
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/agentstate"
+	"github.com/leinardi/runhold/internal/buildinfo"
 	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/config"
@@ -301,6 +302,9 @@ func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPaylo
 		// Said, not inferred: it is what lets the controller tell "this agent will never report
 		// Compose capability" from "it has not reported yet".
 		ProtocolVersion: wire.ProtocolVersion,
+		// The build, so the console can show which one runs on this host and mark it when it
+		// differs from the controller's.
+		Version: buildinfo.Version(),
 	}
 
 	if info != nil {

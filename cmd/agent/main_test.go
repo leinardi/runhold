@@ -29,6 +29,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"net"
 	"net/http"
@@ -38,7 +39,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/buildinfo"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 func selfSignedCAPEM(t *testing.T) []byte {
@@ -326,5 +330,20 @@ func TestEnroll_FailsWithoutConfiguredCA(t *testing.T) {
 	_, err = enroll(context.Background(), cfg, nil, tlsCfg)
 	if err == nil {
 		t.Fatal("expected enroll to fail against an untrusted self-signed cert, got nil error")
+	}
+}
+
+var errNoEngine = errors.New("no engine")
+
+// TestBuildHelloReportsTheBuild: the console compares each agent's build with the controller's, so
+// the hello has to say which one this is — with or without a reachable Docker engine.
+func TestBuildHelloReportsTheBuild(t *testing.T) {
+	withEngine := buildHello(&dockerclient.EngineInfo{Hostname: "castor"}, nil)
+	withoutEngine := buildHello(nil, errNoEngine)
+
+	for _, hello := range []*wire.HelloPayload{withEngine, withoutEngine} {
+		if hello.Version != buildinfo.Version() {
+			t.Errorf("hello version = %q, want %q", hello.Version, buildinfo.Version())
+		}
 	}
 }

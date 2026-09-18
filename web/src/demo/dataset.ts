@@ -44,6 +44,18 @@ export interface DLNodePrune {
   total: string
 }
 
+// An enrolled agent. Not the same set as nodes: an agent can be enrolled and bound to no node.
+export interface DLAgent {
+  id: string
+  hostname: string
+  node: string | null
+  status: string
+  version: string
+  enrolled: string
+  lastSeen: string
+  lastError: string | null
+}
+
 export interface DLNode {
   id: string
   role: string
@@ -311,6 +323,7 @@ export interface DLMaintenanceRun {
 
 export interface DLDataset {
   nodes: DLNode[]
+  agents: DLAgent[]
   workloads: DLWorkload[]
   tasks: Record<string, DLTask[]>
   containers: DLContainer[]

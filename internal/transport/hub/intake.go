@@ -359,6 +359,17 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 		)
 	}
 
+	// The build the agent says it is, written on every hello, an empty one included: an agent
+	// downgraded to a build that does not report a version must not keep the one it was upgraded
+	// away from.
+	versionErr := hub.queries.SetAgentVersion(ctx, sess.agentID, agentVersionOf(&hello))
+	if versionErr != nil {
+		logger.L().Warn("set agent version",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", versionErr.Error()),
+		)
+	}
+
 	// The name an operator sees, set once from the host's own and never overwritten here: a hello
 	// after a rename must not undo a name someone chose. There is no endpoint to choose one yet —
 	// the admin CLI that would carry it is out of scope for v0.7 (data-model.md).
@@ -391,6 +402,19 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 
 	bindState, bindNodeID := deriveHelloNodeBindingState(&hello)
 	hub.bindAgentNode(ctx, sess, bindState, bindNodeID)
+}
+
+// maxAgentVersionLen bounds the version string an agent can make the controller store and show. A
+// build version is a tag or a commit, far shorter than this.
+const maxAgentVersionLen = 128
+
+// agentVersionOf is the version the hello reports, cut to maxAgentVersionLen.
+func agentVersionOf(hello *wire.HelloPayload) string {
+	if len(hello.Version) > maxAgentVersionLen {
+		return hello.Version[:maxAgentVersionLen]
+	}
+
+	return hello.Version
 }
 
 // updateDockerHealth flips the agent status between "online" and "degraded" based

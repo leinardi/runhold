@@ -39,12 +39,13 @@ INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, sw
 VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?);
 
 -- name: GetAgentByID :one
--- display_name is selected last so the projection matches the table's own column order, which is
--- what lets sqlc hand back the shared row type every reader already converts from.
+-- display_name and agent_version are selected last so the projection matches the table's own
+-- column order, which is what lets sqlc hand back the shared row type every reader already converts
+-- from.
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name
+       compose_capability_at, display_name, agent_version
 FROM agents
 WHERE agent_id = ?;
 
@@ -75,7 +76,7 @@ WHERE status <> 'offline' OR offline_since IS NULL;
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name
+       compose_capability_at, display_name, agent_version
 FROM agents
 ORDER BY enrolled_at DESC;
 
@@ -91,6 +92,12 @@ UPDATE agents SET display_name = ? WHERE agent_id = ? AND display_name = '';
 -- agent ever tell us". An agent that never sends a capability object is unsupported if its protocol
 -- version says so, and merely not-yet-reported if it does not.
 UPDATE agents SET protocol_version = ? WHERE agent_id = ?;
+
+-- name: SetAgentVersion :exec
+-- The Runhold build the agent reports in Hello. Written on every hello, an empty version included:
+-- an agent that no longer says which build it is must not keep the version an earlier build
+-- reported.
+UPDATE agents SET agent_version = ? WHERE agent_id = ?;
 
 -- name: ClearAgentComposeCapability :exec
 -- Run on every new agent connection, before anything the new session says is accepted.

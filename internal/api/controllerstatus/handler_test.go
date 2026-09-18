@@ -73,10 +73,11 @@ func (fsk fakeSinks) SinkStatus() []audit.SinkStatus { return fsk.statuses }
 // statusBody is what a client actually reads. Decoded from JSON rather than from the handler's own
 // types so the field names and the nulls are asserted as they go over the wire.
 type statusBody struct {
-	Version       string `json:"version"`
-	StartedAt     string `json:"startedAt"`
-	UptimeSeconds int64  `json:"uptimeSeconds"`
-	DB            struct {
+	Version            string `json:"version"`
+	TargetAgentVersion string `json:"targetAgentVersion"`
+	StartedAt          string `json:"startedAt"`
+	UptimeSeconds      int64  `json:"uptimeSeconds"`
+	DB                 struct {
 		OK        bool     `json:"ok"`
 		LatencyMs *float64 `json:"latencyMs"`
 		Error     string   `json:"error"`
@@ -145,6 +146,8 @@ func TestStatus_ReportsEverySection(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, code)
 	assert.NotEmpty(t, body.Version)
+	// The agent build the controller expects is its own: the two are released together.
+	assert.Equal(t, body.Version, body.TargetAgentVersion)
 	assert.GreaterOrEqual(t, body.UptimeSeconds, int64(90))
 
 	assert.True(t, body.DB.OK)

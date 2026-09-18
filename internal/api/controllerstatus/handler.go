@@ -31,12 +31,12 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"runtime/debug"
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/buildinfo"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
@@ -104,14 +104,17 @@ type streamJSON struct {
 }
 
 type statusJSON struct {
-	Version       string          `json:"version"`
-	StartedAt     time.Time       `json:"startedAt"`
-	UptimeSeconds int64           `json:"uptimeSeconds"`
-	DB            dbJSON          `json:"db"`
-	Agents        *agentsJSON     `json:"agents"`
-	LastScan      *lastScanJSON   `json:"lastScan"`
-	AuditSinks    []auditSinkJSON `json:"auditSinks"`
-	Stream        streamJSON      `json:"stream"`
+	Version string `json:"version"`
+	// TargetAgentVersion is the agent build this controller expects: its own. Settings -> Agents
+	// marks an agent whose reported build differs from it.
+	TargetAgentVersion string          `json:"targetAgentVersion"`
+	StartedAt          time.Time       `json:"startedAt"`
+	UptimeSeconds      int64           `json:"uptimeSeconds"`
+	DB                 dbJSON          `json:"db"`
+	Agents             *agentsJSON     `json:"agents"`
+	LastScan           *lastScanJSON   `json:"lastScan"`
+	AuditSinks         []auditSinkJSON `json:"auditSinks"`
+	Stream             streamJSON      `json:"stream"`
 }
 
 // Handler serves GET /api/controller/status.
@@ -136,7 +139,7 @@ func New(
 		queries:   queries,
 		sinks:     sinks,
 		startedAt: startedAt,
-		version:   buildVersion(),
+		version:   buildinfo.Version(),
 		now:       time.Now,
 	}
 }
@@ -156,10 +159,11 @@ func (hdl *Handler) Status(resp http.ResponseWriter, req *http.Request) {
 	now := hdl.now()
 
 	out := statusJSON{
-		Version:       hdl.version,
-		StartedAt:     hdl.startedAt.UTC(),
-		UptimeSeconds: int64(now.Sub(hdl.startedAt).Seconds()),
-		AuditSinks:    hdl.auditSinks(),
+		Version:            hdl.version,
+		TargetAgentVersion: hdl.version,
+		StartedAt:          hdl.startedAt.UTC(),
+		UptimeSeconds:      int64(now.Sub(hdl.startedAt).Seconds()),
+		AuditSinks:         hdl.auditSinks(),
 		Stream: streamJSON{
 			HeartbeatIntervalSeconds: int(stream.HeartbeatInterval.Seconds()),
 		},
@@ -324,26 +328,4 @@ func firstError(errs ...error) error {
 	}
 
 	return nil
-}
-
-// buildVersion is what this binary says it is. Read from the build info the toolchain stamps, so a
-// released build reports its module version and a local one reports its revision, without a
-// version string to keep in sync by hand.
-func buildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
-	}
-
-	if info.Main.Version != "" && info.Main.Version != "(devel)" {
-		return info.Main.Version
-	}
-
-	for _, setting := range info.Settings {
-		if setting.Key == "vcs.revision" && setting.Value != "" {
-			return setting.Value
-		}
-	}
-
-	return "devel"
 }

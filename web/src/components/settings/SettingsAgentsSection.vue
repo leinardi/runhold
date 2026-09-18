@@ -18,15 +18,44 @@
   -->
 
 <script setup lang="ts">
-import { Radio } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { ChevronDown, ChevronUp, CircleAlert, Info, Radio } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import AgentPill from '@/components/AgentPill.vue'
+import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type { Agent } from '@/api/agents'
 
-defineProps<{ agentsData: Agent[] | undefined }>()
+const props = defineProps<{
+  agentsData: Agent[] | undefined
+  // The agent build the controller expects (its own), or null before the controller has said.
+  targetVersion?: string | null
+}>()
 
 const { t } = useI18n()
+
+// Keyed by enrolled agent, so this is the one list that can show an agent bound to no node: the
+// Nodes page is keyed by node and has no row for it.
+const agents = computed(() => props.agentsData ?? [])
+const unboundCount = computed(() => agents.value.filter((agent) => !agent.nodeId).length)
+
+// A build differs only when both sides are known. An agent that did not report one, or a controller
+// status that has not arrived, is not evidence of a difference. Nothing here claims which build is
+// newer: a version string does not say.
+function buildDiffers(agent: Agent): boolean {
+  const target = props.targetVersion
+  return !!target && !!agent.version && agent.version !== target
+}
+
+const differingCount = computed(() => agents.value.filter(buildDiffers).length)
+
+// Last error is a verbatim daemon or transport message of arbitrary length, so it opens into its
+// own row rather than a tooltip, where it can be read whole and copied.
+const openErrorFor = ref<string | null>(null)
+
+function toggleError(agentId: string) {
+  openErrorFor.value = openErrorFor.value === agentId ? null : agentId
+}
 </script>
 
 <template>
@@ -38,45 +67,148 @@ const { t } = useI18n()
         </div>
         <div class="d">
           {{ t('settings.agents.desc') }}
+          <template v-if="agentsData?.length">
+            {{ targetVersion
+              ? t('settings.agents.summaryWithTarget', { n: agents.length, version: targetVersion })
+              : t('settings.agents.summary', { n: agents.length }) }}
+          </template>
         </div>
       </div>
     </div>
     <template v-if="agentsData?.length">
-      <table class="set-tbl">
-        <thead>
-          <tr>
-            <th>{{ t('settings.agents.tableHostname') }}</th>
-            <th>{{ t('settings.agents.tableStatus') }}</th>
-            <th>{{ t('settings.agents.tableError') }}</th>
-            <th>{{ t('settings.agents.tableEnrolled') }}</th>
-            <th>{{ t('settings.agents.tableSeen') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="agent in agentsData"
-            :key="agent.agentId"
-          >
-            <td>{{ agent.hostname }}</td>
-            <td>
-              <AgentPill :status="agent.status" />
-            </td>
-            <td
-              class="last-error"
-              :class="{ faint: !agent.lastError }"
-              :title="agent.lastError ?? undefined"
+      <div
+        v-if="unboundCount > 0 || differingCount > 0"
+        class="scope agents-callout"
+      >
+        <Info
+          :size="14"
+          aria-hidden="true"
+        />
+        <span>
+          <template v-if="unboundCount > 0">
+            <b>{{ t('settings.agents.unboundCount', unboundCount) }}</b>
+            {{ t('settings.agents.unboundWhy') }}
+          </template>
+          <template v-if="differingCount > 0">
+            <b>{{ t('settings.agents.differingCount', differingCount) }}</b>
+            {{ t('settings.agents.differingWhy') }}
+          </template>
+        </span>
+      </div>
+      <div class="tbl-scroll">
+        <table class="set-tbl">
+          <thead>
+            <tr>
+              <th>{{ t('settings.agents.tableHostname') }}</th>
+              <th>{{ t('settings.agents.tableNode') }}</th>
+              <th>{{ t('settings.agents.tableStatus') }}</th>
+              <th>{{ t('settings.agents.tableBuild') }}</th>
+              <th>{{ t('settings.agents.tableEnrolled') }}</th>
+              <th>{{ t('settings.agents.tableSeen') }}</th>
+              <th>{{ t('settings.agents.tableError') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template
+              v-for="agent in agents"
+              :key="agent.agentId"
             >
-              <span class="last-error__text">{{ agent.lastError ?? '—' }}</span>
-            </td>
-            <td class="faint">
-              {{ new Date(agent.enrolledAt).toLocaleDateString() }}
-            </td>
-            <td class="faint">
-              {{ agent.lastSeenAt ? new Date(agent.lastSeenAt).toLocaleString() : '—' }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <tr>
+                <td class="mono">
+                  {{ agent.hostname }}
+                </td>
+                <td>
+                  <!-- Absent, not blank: an unbound agent is a state to name, not a gap. -->
+                  <span
+                    v-if="agent.nodeId"
+                    class="mono muted"
+                    :title="agent.nodeId"
+                  >{{ agent.nodeId.slice(0, 12) }}</span>
+                  <span
+                    v-else
+                    class="pill warn not-bound"
+                  >
+                    <span class="d" />
+                    {{ t('settings.agents.notBound') }}
+                  </span>
+                </td>
+                <td>
+                  <AgentPill :status="agent.status" />
+                </td>
+                <td class="build">
+                  <span
+                    class="mono muted"
+                    :class="{ faint: !agent.version }"
+                  >{{ agent.version ?? '—' }}</span>
+                  <span
+                    v-if="buildDiffers(agent)"
+                    class="agent-skew"
+                    :title="t('settings.agents.versionDiffersTitle', { version: targetVersion })"
+                  >{{ t('settings.agents.versionDiffers') }}</span>
+                </td>
+                <td class="faint">
+                  {{ new Date(agent.enrolledAt).toLocaleDateString() }}
+                </td>
+                <td class="faint">
+                  {{ agent.lastSeenAt ? new Date(agent.lastSeenAt).toLocaleString() : '—' }}
+                </td>
+                <td class="agent-err-cell">
+                  <button
+                    v-if="agent.lastError"
+                    type="button"
+                    class="agent-err"
+                    :aria-expanded="openErrorFor === agent.agentId"
+                    :aria-label="openErrorFor === agent.agentId
+                      ? t('settings.agents.hideError', { hostname: agent.hostname })
+                      : t('settings.agents.showError', { hostname: agent.hostname })"
+                    @click="toggleError(agent.agentId)"
+                  >
+                    <CircleAlert
+                      :size="13"
+                      aria-hidden="true"
+                    />
+                    <span class="agent-err-t">{{ agent.lastError }}</span>
+                    <component
+                      :is="openErrorFor === agent.agentId ? ChevronUp : ChevronDown"
+                      :size="13"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <span
+                    v-else
+                    class="faint"
+                  >—</span>
+                </td>
+              </tr>
+              <tr
+                v-if="openErrorFor === agent.agentId && agent.lastError"
+                class="agent-err-row"
+              >
+                <td colspan="7">
+                  <div class="agent-err-full">
+                    <div class="k">
+                      {{ t('settings.agents.errorReportedBy', { hostname: agent.hostname }) }}
+                    </div>
+                    <pre class="agent-err-pre">{{ agent.lastError }}</pre>
+                    <CopyableId
+                      :value="agent.lastError"
+                      :what="t('settings.agents.errorWhat')"
+                      icon-only
+                    />
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="scope agents-callout">
+        <Info
+          :size="14"
+          aria-hidden="true"
+        />
+        <span>{{ t('settings.agents.verbatimNote') }}</span>
+      </div>
     </template>
     <EmptyState
       v-else
@@ -97,18 +229,116 @@ const { t } = useI18n()
   color: var(--fg-faint);
 }
 
-.last-error {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
+.muted {
+  color: var(--fg-muted);
 }
 
-/* Ellipsised on an inner block: max-width on a table cell is not honoured in an auto-layout table,
-   so a long Docker error would widen the column instead of truncating. */
-.last-error__text {
-  display: block;
-  max-width: 40ch;
+.agents-callout {
+  margin-top: var(--space-3);
+}
+
+.agents-callout > svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+}
+
+.tbl-scroll {
+  margin-top: var(--space-3);
+  overflow-x: auto;
+}
+
+.not-bound {
+  white-space: nowrap;
+}
+
+.build {
+  white-space: nowrap;
+}
+
+/* A different build is an upgrade Runhold has not been told to make, not a fault, so the marker is
+   neutral rather than the warn family. */
+.agent-skew {
+  margin-left: var(--space-2);
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: var(--space-0-5) var(--space-1-5);
+}
+
+.agent-err {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--warn-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.agent-err > svg {
+  flex: none;
+}
+
+/* A real cap: under table-layout auto a td max-width is advisory, so the column is sized from this
+   element's intrinsic nowrap width unless it is bounded here. */
+.agent-err .agent-err-t {
+  flex: 0 1 auto;
+  max-width: 28ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.agent-err:hover .agent-err-t,
+.agent-err:focus-visible .agent-err-t {
+  text-decoration: underline;
+}
+
+.set-tbl tr.agent-err-row td {
+  background: var(--surface-1);
+  padding-top: var(--space-2-5);
+  padding-bottom: var(--space-3);
+}
+
+.agent-err-full {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.agent-err-full .k {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+}
+
+.agent-err-pre {
+  margin: 0;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--lh-relaxed);
+  color: var(--fg);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2-5) var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

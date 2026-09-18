@@ -71,7 +71,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	const query = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
 	status, last_error, enrolled_at, last_seen_at, offline_since, protocol_version,
 	compose_cli_version, compose_capability, compose_capability_session, compose_capability_at,
-	display_name
+	display_name, agent_version
 	FROM agents WHERE hostname = ? LIMIT 1`
 
 	row := qrs.raw().QueryRowContext(ctx, query, hostname)
@@ -83,7 +83,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
 		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince, &gen.ProtocolVersion,
 		&gen.ComposeCliVersion, &gen.ComposeCapability, &gen.ComposeCapabilitySession,
-		&gen.ComposeCapabilityAt, &gen.DisplayName,
+		&gen.ComposeCapabilityAt, &gen.DisplayName, &gen.AgentVersion,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
@@ -294,7 +294,7 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 		SELECT a.agent_id, a.token_hash, a.hostname, a.display_name, a.os, a.arch,
 		       a.engine_version, a.swarm_role, a.status, a.enrolled_at, a.last_seen_at,
 		       a.last_error, a.offline_since, a.protocol_version, a.compose_capability,
-		       a.compose_capability_session, n.node_id
+		       a.compose_capability_session, a.agent_version, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
@@ -357,6 +357,20 @@ func (qrs *Queries) SetAgentProtocolVersion(
 	})
 	if err != nil {
 		return fmt.Errorf("set agent protocol version: %w", err)
+	}
+
+	return nil
+}
+
+// SetAgentVersion records the Runhold build the agent reported in its hello. An empty version is
+// written too: it clears what an earlier build said.
+func (qrs *Queries) SetAgentVersion(ctx context.Context, agentID, version string) error {
+	err := qrs.generated.SetAgentVersion(ctx, sqlcgen.SetAgentVersionParams{
+		AgentVersion: version,
+		AgentID:      agentID,
+	})
+	if err != nil {
+		return fmt.Errorf("set agent version: %w", err)
 	}
 
 	return nil
@@ -428,6 +442,7 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 		ComposeCLIVersion:        row.ComposeCliVersion,
 		ComposeCapability:        row.ComposeCapability,
 		ComposeCapabilitySession: row.ComposeCapabilitySession,
+		AgentVersion:             row.AgentVersion,
 	}
 
 	if row.ComposeCapabilityAt.Valid {
@@ -501,13 +516,16 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		// evidence about now -- and a reader that had the report but not its session would have to
 		// treat the fence as someone else's problem.
 		composeCapabilitySession sql.NullString
-		nodeID                   sql.NullString
+		// agentVersion is the build the agent reported, listed because Settings -> Agents compares
+		// every agent's build with the controller's.
+		agentVersion string
+		nodeID       sql.NullString
 	)
 
 	err := row.Scan(
 		&agentID, &tokenHash, &hostname, &displayName, &agentOS, &arch, &engineVersion,
 		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince,
-		&protocolVersion, &composeCapability, &composeCapabilitySession, &nodeID,
+		&protocolVersion, &composeCapability, &composeCapabilitySession, &agentVersion, &nodeID,
 	)
 	if err != nil {
 		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
@@ -533,6 +551,7 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		ProtocolVersion:          int(protocolVersion),
 		ComposeCapability:        composeCapability,
 		ComposeCapabilitySession: composeCapabilitySession,
+		AgentVersion:             agentVersion,
 		NodeID:                   nodeID,
 	}
 

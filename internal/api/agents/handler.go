@@ -81,6 +81,8 @@ type agentJSON struct {
 	LastSeenAt    *string `json:"lastSeenAt"`
 	LastError     *string `json:"lastError"`
 	NodeID        *string `json:"nodeId"`
+	// Version is the Runhold build the agent reported, null when it did not say which.
+	Version *string `json:"version"`
 }
 
 // displayName is what to call this agent. Empty means nobody has named it — a row written before
@@ -227,6 +229,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 		if row.NodeID.Valid {
 			rec.NodeID = &row.NodeID.String
+		}
+
+		if row.AgentVersion != "" {
+			rec.Version = &row.AgentVersion
 		}
 
 		result = append(result, rec)

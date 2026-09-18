@@ -55,7 +55,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 	--mount=type=cache,target=/root/.cache/go-build \
 	go build -trimpath -buildvcs=false \
-		-ldflags="-s -w -X 'main.version=${VERSION}' -X 'main.commit=${COMMIT}' -X 'main.date=${DATE}'" \
+		-ldflags="-s -w -X 'github.com/leinardi/runhold/internal/buildinfo.version=${VERSION}' -X 'github.com/leinardi/runhold/internal/buildinfo.commit=${COMMIT}' -X 'github.com/leinardi/runhold/internal/buildinfo.date=${DATE}'" \
 		-o /out/agent ./cmd/agent
 
 ########################

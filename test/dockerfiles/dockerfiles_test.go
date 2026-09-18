@@ -503,3 +503,34 @@ func runtimeStage(t *testing.T, path string) []string {
 
 	return result
 }
+
+// TestEveryBuildStampsBuildinfo: the controller and the agent report their build from
+// internal/buildinfo, and Settings -> Agents compares the two. A build path that still stamped
+// package main would ship a binary reporting its VCS revision or "devel" while every other path
+// reports the tag — a version difference the console would flag on hosts running the same release.
+func TestEveryBuildStampsBuildinfo(t *testing.T) {
+	t.Parallel()
+
+	paths := []string{
+		"../../deployments/docker/controller.Dockerfile",
+		agentDockerfile,
+		agentComposeDockerfile,
+		releaseWorkflow,
+		makefilePath,
+	}
+
+	for _, path := range paths {
+		content := readFile(t, path)
+
+		if !strings.Contains(content, "internal/buildinfo.version") {
+			t.Errorf("%s does not stamp internal/buildinfo.version", filepath.Base(path))
+		}
+
+		if strings.Contains(content, "main.version") {
+			t.Errorf(
+				"%s still stamps main.version, which no main package declares",
+				filepath.Base(path),
+			)
+		}
+	}
+}

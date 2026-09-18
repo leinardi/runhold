@@ -1,6 +1,7 @@
 {
   "detail": {
     "copy": "Copy",
+    "copyWhat": "Copy {what}",
     "copied": "Copied {what}",
     "ports": {
       "published": "Published",

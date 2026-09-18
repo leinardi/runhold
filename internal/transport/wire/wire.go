@@ -167,6 +167,10 @@ type HelloPayload struct {
 	// yet, resolves on its own), and those two must never be shown as the same state. 0 — the value
 	// a pre-v0.6 agent's Hello decodes to — means exactly "predates this field".
 	ProtocolVersion int `json:"protocolVersion,omitempty"`
+	// Version is the Runhold build this agent binary is (internal/buildinfo.Version). It names the
+	// binary, where ProtocolVersion names the messages it speaks; the console compares it with the
+	// controller's own build. "" from an agent that predates the field.
+	Version string `json:"version,omitempty"`
 }
 
 // ProtocolVersion is the protocol version this build's agent advertises in Hello.

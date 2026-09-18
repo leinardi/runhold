@@ -45,6 +45,9 @@ import SettingsRegistriesSection from '@/components/settings/SettingsRegistriesS
 import SettingsTerminalSection from '@/components/settings/SettingsTerminalSection.vue'
 import { serverKeys, getServerInfo } from '@/api/server'
 import { agentKeys, listAgents } from '@/api/agents'
+// The shell's own poll result, read rather than polled again: AppShell owns the probe, and a second
+// poller here would give a second, disagreeing answer.
+import { controllerStatus } from '@/composables/useControllerProbe'
 
 const { t } = useI18n()
 
@@ -195,6 +198,7 @@ function toggleReducedMotion() {
         <SettingsAgentsSection
           v-else-if="activeSection === 'agents'"
           :agents-data="agentsData"
+          :target-version="controllerStatus?.targetAgentVersion ?? null"
         />
 
         <!-- Registries section -->
