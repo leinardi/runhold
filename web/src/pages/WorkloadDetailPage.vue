@@ -91,7 +91,7 @@ import {
 } from '@/lib/containerInspect'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
-import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
+import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
@@ -993,15 +993,7 @@ async function handleCopyId() {
             @click="openRuntime('inspect')"
           />
           <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <button
-                class="btn secondary icon"
-                :aria-label="t('workloads.detail.action.moreActions')"
-              >
-                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-                <span class="more-glyph">···</span>
-              </button>
-            </DropdownMenuTrigger>
+            <DetailMoreBtn :label="t('workloads.detail.action.moreActions')" />
             <DropdownMenuContent>
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
@@ -1337,11 +1329,6 @@ async function handleCopyId() {
   white-space: nowrap;
 }
 
-.more-glyph {
-  font-size: var(--text-xl);
-  line-height: 1;
-  letter-spacing: var(--space-0-5);
-}
 
 .item-danger {
   color: var(--danger-fg);

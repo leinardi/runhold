@@ -62,7 +62,7 @@ import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import TargetResultsTable from '@/components/maintenance/TargetResultsTable.vue'
 import RunHistoryTable from '@/components/maintenance/RunHistoryTable.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
-import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
+import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
@@ -457,15 +457,7 @@ function goBack() {
           </BlockedBtn>
 
           <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <button
-                class="btn secondary icon"
-                :aria-label="t('maintenance.detail.action.moreActions')"
-              >
-                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-                <span class="more-glyph">···</span>
-              </button>
-            </DropdownMenuTrigger>
+            <DetailMoreBtn :label="t('maintenance.detail.action.moreActions')" />
             <DropdownMenuContent>
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('maintenance.detail.action.copyId') }}
@@ -712,11 +704,6 @@ function goBack() {
   font-family: var(--font-mono);
 }
 
-.more-glyph {
-  font-size: var(--text-xl);
-  line-height: 1;
-  letter-spacing: var(--space-0-5);
-}
 
 .item-danger {
   color: var(--danger-fg);
