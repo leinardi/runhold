@@ -65,6 +65,7 @@ type sinkPayload struct {
 	PrevState    string    `json:"prevState,omitempty"`
 	Result       string    `json:"result"`
 	ErrorDetails string    `json:"errorDetails,omitempty"`
+	Outcome      *Outcome  `json:"outcome,omitempty"`
 	StartedAt    time.Time `json:"startedAt"`
 	EndedAt      time.Time `json:"endedAt,omitzero"`
 }
@@ -85,15 +86,21 @@ func newSinkPayload(evt *Event) sinkPayload {
 		// Sinks receive the in-memory Event, not the stored row, so the insert-site redaction
 		// never ran on this copy: redact again here (security.md §5.7).
 		ErrorDetails: redact.URLUserinfo(evt.ErrorDetails),
-		StartedAt:    evt.StartedAt,
-		EndedAt:      evt.EndedAt,
+		// Sinks receive the in-memory Event, so nothing has validated this outcome: an invalid one
+		// is dropped rather than exported, for the same reason ErrorDetails is redacted again here.
+		Outcome:   validOutcomeOrNil(evt.Outcome),
+		StartedAt: evt.StartedAt,
+		EndedAt:   evt.EndedAt,
 	}
 
 	// terminal.* audits carry the user-supplied command in PrevState (and possibly ErrorDetails);
-	// never export terminal contents off-box (security.md §5.7).
+	// never export terminal contents off-box (security.md §5.7). The outcome is stripped by the
+	// same rule rather than by what its terminal arm happens to hold today: a prefix-based, uniform
+	// rule means a field added to that arm later cannot leak silently.
 	if strings.HasPrefix(evt.Action, terminalActionPrefix) {
 		payload.PrevState = ""
 		payload.ErrorDetails = ""
+		payload.Outcome = nil
 	}
 
 	return payload

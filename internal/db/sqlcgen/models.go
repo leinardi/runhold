@@ -90,6 +90,7 @@ type AuditEvent struct {
 	StartedAt    string
 	EndedAt      sql.NullString
 	RunID        sql.NullString
+	Outcome      sql.NullString
 }
 
 type ComposeDeclarationCoverage struct {

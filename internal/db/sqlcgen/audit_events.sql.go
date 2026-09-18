@@ -176,7 +176,8 @@ func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEv
 
 const getAuditEventByOperationID = `-- name: GetAuditEventByOperationID :one
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id,
+       outcome
 FROM audit_events
 WHERE operation_id = ?
 LIMIT 1
@@ -201,6 +202,7 @@ func (q *Queries) GetAuditEventByOperationID(ctx context.Context, operationID st
 		&i.StartedAt,
 		&i.EndedAt,
 		&i.RunID,
+		&i.Outcome,
 	)
 	return i, err
 }
@@ -210,8 +212,8 @@ const insertAuditEvent = `-- name: InsertAuditEvent :exec
 
 INSERT INTO audit_events (
     operation_id, run_id, trigger, actor, target_type, target_id, target_name,
-    node_id, action, prev_state, result, error_details, started_at, ended_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    node_id, action, prev_state, result, error_details, started_at, ended_at, outcome
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAuditEventParams struct {
@@ -229,6 +231,7 @@ type InsertAuditEventParams struct {
 	ErrorDetails sql.NullString
 	StartedAt    string
 	EndedAt      sql.NullString
+	Outcome      sql.NullString
 }
 
 // This file is part of Runhold.
@@ -277,13 +280,15 @@ func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventPara
 		arg.ErrorDetails,
 		arg.StartedAt,
 		arg.EndedAt,
+		arg.Outcome,
 	)
 	return err
 }
 
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id,
+       outcome
 FROM audit_events
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?
@@ -319,6 +324,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.StartedAt,
 			&i.EndedAt,
 			&i.RunID,
+			&i.Outcome,
 		); err != nil {
 			return nil, err
 		}

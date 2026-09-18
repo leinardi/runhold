@@ -146,6 +146,10 @@ type AuditEvent struct {
 	ErrorDetails sql.NullString
 	StartedAt    time.Time
 	EndedAt      sql.NullTime
+	// Outcome is the structured JSON the console renders the event's Detail column from. NULL for
+	// rows written before migration 040 and for actions whose name is the whole phrase. It is read
+	// back only through audit.ParseOutcome, which validates it totally.
+	Outcome sql.NullString
 }
 
 // Service mirrors a row in the services table.

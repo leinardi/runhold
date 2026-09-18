@@ -34,12 +34,13 @@
 -- name: InsertAuditEvent :exec
 INSERT INTO audit_events (
     operation_id, run_id, trigger, actor, target_type, target_id, target_name,
-    node_id, action, prev_state, result, error_details, started_at, ended_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    node_id, action, prev_state, result, error_details, started_at, ended_at, outcome
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListAuditEvents :many
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id,
+       outcome
 FROM audit_events
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?;
@@ -59,7 +60,8 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
 
 -- name: GetAuditEventByOperationID :one
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id,
+       outcome
 FROM audit_events
 WHERE operation_id = ?
 LIMIT 1;

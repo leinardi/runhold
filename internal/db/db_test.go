@@ -122,6 +122,94 @@ func TestInsertAndListAuditEvents(t *testing.T) {
 	}
 }
 
+// TestListAuditEventsFiltered_ScansEveryColumn guards the one coupling in this package with no
+// compiler check behind it: auditListFilteredSQL's column list and the positional rows.Scan that
+// reads it. Adding a column to the SELECT but not the Scan — or at a different index — compiles
+// cleanly and fails, or silently mis-assigns, only at runtime. Every column is populated and every
+// field asserted, so a shifted index cannot pass.
+func TestListAuditEventsFiltered_ScansEveryColumn(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	startedAt := time.Date(2026, time.March, 4, 9, 30, 0, 0, time.UTC)
+	endedAt := startedAt.Add(time.Minute)
+
+	params := &db.InsertAuditEventParams{
+		OperationID:  "op-every-column",
+		RunID:        sql.NullString{String: "run-1", Valid: true},
+		Trigger:      "schedule",
+		Actor:        "scheduler",
+		TargetType:   "container",
+		TargetID:     "ctr-1",
+		TargetName:   sql.NullString{String: "api", Valid: true},
+		NodeID:       sql.NullString{String: "node-1", Valid: true},
+		Action:       "container.restart",
+		PrevState:    sql.NullString{String: `{"status":"running"}`, Valid: true},
+		Result:       "failure",
+		ErrorDetails: sql.NullString{String: "container is not running", Valid: true},
+		StartedAt:    startedAt,
+		EndedAt:      sql.NullTime{Time: endedAt, Valid: true},
+		Outcome: sql.NullString{
+			String: `{"kind":"error","error":{"code":"conflict"}}`,
+			Valid:  true,
+		},
+	}
+
+	err := queries.InsertAuditEvent(ctx, params)
+	if err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	events, err := queries.ListAuditEventsFiltered(ctx, &db.AuditFilterParams{Limit: 10})
+	if err != nil {
+		t.Fatalf("list filtered: %v", err)
+	}
+
+	if len(events) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(events))
+	}
+
+	evt := events[0]
+
+	checks := []struct {
+		field string
+		got   any
+		want  any
+	}{
+		{"operation_id", evt.OperationID, params.OperationID},
+		{"run_id", evt.RunID, params.RunID},
+		{"trigger", evt.Trigger, params.Trigger},
+		{"actor", evt.Actor, params.Actor},
+		{"target_type", evt.TargetType, params.TargetType},
+		{"target_id", evt.TargetID, params.TargetID},
+		{"target_name", evt.TargetName, params.TargetName},
+		{"node_id", evt.NodeID, params.NodeID},
+		{"action", evt.Action, params.Action},
+		{"prev_state", evt.PrevState, params.PrevState},
+		{"result", evt.Result, params.Result},
+		{"error_details", evt.ErrorDetails, params.ErrorDetails},
+		{"outcome", evt.Outcome, params.Outcome},
+	}
+
+	for _, check := range checks {
+		if check.got != check.want {
+			t.Errorf("%s: got %v, want %v", check.field, check.got, check.want)
+		}
+	}
+
+	if !evt.StartedAt.Equal(startedAt) {
+		t.Errorf("started_at: got %v, want %v", evt.StartedAt, startedAt)
+	}
+
+	if !evt.EndedAt.Valid || !evt.EndedAt.Time.Equal(endedAt) {
+		t.Errorf("ended_at: got %v, want %v", evt.EndedAt, endedAt)
+	}
+
+	if evt.ID == 0 {
+		t.Error("id: got 0, want the row's rowid")
+	}
+}
+
 // TestInsertAuditEvent_RedactsURLUserinfo pins that credentials never reach the table. This is the
 // single runtime insert site — SettleAction, the dispatcher's read-only path and audit.Record all
 // funnel through it — and a Docker error embeds DOCKER_HOST verbatim (security.md §5.7).

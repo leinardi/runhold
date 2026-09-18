@@ -39,9 +39,11 @@ import (
 // suffixes below, never by interpolating a caller-supplied value. id breaks ties between events
 // that started in the same second (started_at is second-resolution RFC3339), so paging by offset
 // never repeats or skips a row across pages.
+// New columns are appended last here and in the Scan below — never inserted mid-list — because the
+// two are coupled by position with no compiler check between them.
 const auditListFilteredSQL = `SELECT id, operation_id, trigger, actor,
        target_type, target_id, target_name, node_id, action, prev_state,
-       result, error_details, started_at, ended_at, run_id
+       result, error_details, started_at, ended_at, run_id, outcome
 FROM audit_events
 WHERE (? IS NULL OR actor = ?)
   AND (? IS NULL OR target_type = ?)
@@ -149,6 +151,7 @@ type InsertAuditEventParams struct {
 	ErrorDetails sql.NullString
 	StartedAt    time.Time
 	EndedAt      sql.NullTime
+	Outcome      sql.NullString
 }
 
 // InsertAuditEvent inserts a single audit event row.
@@ -178,6 +181,7 @@ func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEve
 		ErrorDetails: errorDetails,
 		StartedAt:    params.StartedAt.UTC().Format(time.RFC3339),
 		EndedAt:      nullTimeToNullString(params.EndedAt),
+		Outcome:      params.Outcome,
 	})
 	if err != nil {
 		return fmt.Errorf("insert audit event: %w", err)
@@ -293,7 +297,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 			&row.TargetType, &row.TargetID, &row.TargetName,
 			&row.NodeID, &row.Action, &row.PrevState,
 			&row.Result, &row.ErrorDetails, &row.StartedAt, &row.EndedAt,
-			&row.RunID,
+			&row.RunID, &row.Outcome,
 		)
 		if scanErr != nil {
 			return nil, fmt.Errorf("scan audit event: %w", scanErr)
@@ -464,6 +468,7 @@ func auditEventFromRow(row *sqlcgen.AuditEvent) (AuditEvent, error) {
 		Result:       row.Result,
 		ErrorDetails: row.ErrorDetails,
 		StartedAt:    startedAt,
+		Outcome:      row.Outcome,
 	}
 
 	if row.EndedAt.Valid {

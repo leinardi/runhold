@@ -298,6 +298,52 @@ func TestNewSinkPayload_RedactsURLUserinfo(t *testing.T) {
 	}
 }
 
+// TestNewSinkPayload_StripsTerminalOutcome pins the prefix-based strip: the terminal arm carries no
+// command today, but the rule is uniform so that a field added to it later cannot leak silently.
+func TestNewSinkPayload_StripsTerminalOutcome(t *testing.T) {
+	t.Parallel()
+
+	outcome := &Outcome{
+		Kind:     KindTerminal,
+		Terminal: &TerminalOutcome{Event: TerminalStart, Node: "pollux", Custom: true},
+	}
+
+	terminalPayload := newSinkPayload(&Event{Action: "terminal.start", Outcome: outcome})
+	if terminalPayload.Outcome != nil {
+		t.Errorf("terminal outcome leaked to sink: %+v", terminalPayload.Outcome)
+	}
+
+	// Every other action keeps its phrase.
+	lifecycle := &Outcome{
+		Kind:      KindLifecycle,
+		Lifecycle: &LifecycleOutcome{Op: LifecycleRemove, ObjectKind: TargetContainer},
+	}
+
+	svcPayload := newSinkPayload(&Event{Action: "container.remove", Outcome: lifecycle})
+	if svcPayload.Outcome == nil {
+		t.Error("a non-terminal outcome was stripped")
+	}
+}
+
+// TestNewSinkPayload_DropsInvalidOutcome pins that what reaches a webhook is validated. Sinks
+// receive the in-memory Event, so nothing upstream has checked this copy, and an error code taken
+// from an agent's answer is arbitrary text until this package says otherwise.
+func TestNewSinkPayload_DropsInvalidOutcome(t *testing.T) {
+	t.Parallel()
+
+	payload := newSinkPayload(&Event{
+		Action: "container.restart",
+		Outcome: &Outcome{
+			Kind:  KindError,
+			Error: &ErrorOutcome{Code: "connect tcp://user:secret@host:2376 failed"},
+		},
+	})
+
+	if payload.Outcome != nil {
+		t.Errorf("unvalidated outcome exported to sink: %+v", payload.Outcome)
+	}
+}
+
 func TestParseSyslogAddress(t *testing.T) {
 	t.Parallel()
 

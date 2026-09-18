@@ -46,6 +46,7 @@ type StreamEvent struct {
 	Action       string    `json:"action"`
 	Result       string    `json:"result"`
 	ErrorDetails string    `json:"errorDetails,omitempty"`
+	Outcome      *Outcome  `json:"outcome,omitempty"`
 	StartedAt    time.Time `json:"startedAt"`
 	EndedAt      time.Time `json:"endedAt,omitzero"`
 }
@@ -66,7 +67,13 @@ func NewStreamEvent(evt *Event) StreamEvent {
 		Action:       evt.Action,
 		Result:       string(evt.Result),
 		ErrorDetails: redact.URLUserinfo(evt.ErrorDetails),
-		StartedAt:    evt.StartedAt,
-		EndedAt:      evt.EndedAt,
+		// Validated here for the same reason ErrorDetails is redacted here: the publisher holds the
+		// in-memory Event, which nothing has checked. An invalid outcome is dropped.
+		//
+		// It is carried for terminal.* too, unlike on the sink path: it holds a custom-command flag
+		// and never the command itself, and the console renders every Activity row from it.
+		Outcome:   validOutcomeOrNil(evt.Outcome),
+		StartedAt: evt.StartedAt,
+		EndedAt:   evt.EndedAt,
 	}
 }

@@ -22,6 +22,7 @@ package audit
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -95,6 +96,30 @@ type Event struct {
 	ErrorDetails string
 	StartedAt    time.Time
 	EndedAt      time.Time
+	// Outcome says what the operation actually did, structured so the console can render it as a
+	// localized phrase. Nil where the action name is the whole phrase (inspect.*,
+	// inventory.refresh, debug_write) or where nothing knows the answer yet.
+	Outcome *Outcome
+}
+
+// MarshalOutcome renders evt.Outcome for storage. A nil outcome stores NULL, and so does one that
+// does not validate or cannot be marshaled, rather than failing the write: the audit row itself
+// matters more than the phrase on it.
+//
+// The validity gate is what makes "the column holds no free text" a fact rather than an intention.
+// Part of an outcome originates in an agent's answer, so an unvalidated one could put prose — or a
+// credential-bearing URL — into a column nothing downstream redacts.
+func (evt *Event) MarshalOutcome() sql.NullString {
+	if !evt.Outcome.Valid() {
+		return sql.NullString{}
+	}
+
+	data, err := json.Marshal(evt.Outcome)
+	if err != nil {
+		return sql.NullString{}
+	}
+
+	return sql.NullString{String: string(data), Valid: true}
 }
 
 // Auditor persists audit events.
@@ -139,6 +164,7 @@ func (aud *dbAuditor) Record(ctx context.Context, evt *Event) error {
 		ErrorDetails: toNullString(evt.ErrorDetails),
 		StartedAt:    evt.StartedAt,
 		EndedAt:      toNullTime(evt.EndedAt),
+		Outcome:      evt.MarshalOutcome(),
 	}
 
 	err := aud.queries.InsertAuditEvent(ctx, params)

@@ -53,6 +53,39 @@ func TestNewStreamEvent_OmitsPrevState(t *testing.T) {
 	}
 }
 
+// TestNewStreamEvent_DropsInvalidOutcome pins that what every connected browser receives is
+// validated. The publisher holds the in-memory Event, which nothing has checked, and part of an
+// outcome originates in an agent's answer.
+func TestNewStreamEvent_DropsInvalidOutcome(t *testing.T) {
+	t.Parallel()
+
+	invalid := NewStreamEvent(&Event{
+		Action: "container.restart",
+		Outcome: &Outcome{
+			Kind:  KindError,
+			Error: &ErrorOutcome{Code: "connect tcp://user:secret@host:2376 failed"},
+		},
+	})
+
+	if invalid.Outcome != nil {
+		t.Errorf("unvalidated outcome published to the stream: %+v", invalid.Outcome)
+	}
+
+	// A terminal outcome is carried, unlike on the sink path: it names no command, and the console
+	// renders every Activity row from it.
+	terminal := NewStreamEvent(&Event{
+		Action: "terminal.start",
+		Outcome: &Outcome{
+			Kind:     KindTerminal,
+			Terminal: &TerminalOutcome{Event: TerminalStart, Node: "pollux"},
+		},
+	})
+
+	if terminal.Outcome == nil {
+		t.Error("a valid terminal outcome did not reach the stream")
+	}
+}
+
 // TestNewStreamEvent_RedactsURLUserinfo pins the second half of the same rule: what the projection
 // does carry is redacted, because the publisher holds the in-memory Event rather than the row the
 // insert site already sanitized.
