@@ -48,7 +48,7 @@ type mockOps struct {
 	removeSecretFn     func(ctx context.Context, id string) error
 	inspectContainerFn func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectServiceFn   func(ctx context.Context, id string) (json.RawMessage, error)
-	inspectNodeFn      func(ctx context.Context, id string) (json.RawMessage, error)
+	engineInspectFn    func(ctx context.Context) (json.RawMessage, error)
 	pruneNodeFn        func(ctx context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error)
 	statsFn            func(ctx context.Context, ids []string) ([]dockerclient.ContainerStats, error)
 	// "<kind>:<target>" per resource inspect the executor dispatched, in order.
@@ -147,9 +147,9 @@ func (m *mockOps) InspectServiceJSON(ctx context.Context, id string) (json.RawMe
 	return json.RawMessage(`{}`), nil
 }
 
-func (m *mockOps) InspectNodeJSON(ctx context.Context, id string) (json.RawMessage, error) {
-	if m.inspectNodeFn != nil {
-		return m.inspectNodeFn(ctx, id)
+func (m *mockOps) EngineInspect(ctx context.Context) (json.RawMessage, error) {
+	if m.engineInspectFn != nil {
+		return m.engineInspectFn(ctx)
 	}
 
 	return json.RawMessage(`{}`), nil
@@ -317,6 +317,46 @@ func TestExecute_InspectContainer_Success(t *testing.T) {
 
 	if string(result.OutputRef.Inline) != string(raw) {
 		t.Errorf("inline: got %s, want %s", result.OutputRef.Inline, raw)
+	}
+}
+
+// A node's inspect is the agent's own engine, whatever node id the controller addressed it with.
+func TestExecute_InspectNode_AnswersWithTheEngine(t *testing.T) {
+	t.Parallel()
+
+	raw := json.RawMessage(`{"ID":"ENGINE","Name":"castor"}`)
+	calls := 0
+	ops := &mockOps{
+		engineInspectFn: func(_ context.Context) (json.RawMessage, error) {
+			calls++
+
+			return raw, nil
+		},
+	}
+	ex := executor.New(ops, func() {})
+	result := ex.Execute(context.Background(), makeReq(wire.ActionInspectNode, "node-1"))
+
+	if result.Status != wire.ActionStatusSuccess || result.OutputRef == nil {
+		t.Fatalf("result: %+v", result)
+	}
+
+	if calls != 1 || string(result.OutputRef.Inline) != string(raw) {
+		t.Errorf("calls=%d inline=%s", calls, result.OutputRef.Inline)
+	}
+}
+
+func TestExecute_InspectNode_TooLarge(t *testing.T) {
+	t.Parallel()
+
+	huge := json.RawMessage(`{"data":"` + strings.Repeat("x", 256*1024+1) + `"}`)
+	ops := &mockOps{
+		engineInspectFn: func(_ context.Context) (json.RawMessage, error) { return huge, nil },
+	}
+	result := executor.New(ops, func() {}).
+		Execute(context.Background(), makeReq(wire.ActionInspectNode, "node-1"))
+
+	if result.Error == nil || result.Error.Code != wire.ErrorCodeTooLarge {
+		t.Errorf("error: got %v, want too_large", result.Error)
 	}
 }
 

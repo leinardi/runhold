@@ -110,6 +110,8 @@ const NODE_SORTS: Record<string, SortSpec<Node>> = {
   name: {},
   disk: { key: (n) => liveTelemetry(n)?.diskUsedPercent ?? null, dir: -1 },
   reclaim: { key: (n) => liveTelemetry(n)?.reclaimableBytes ?? null, dir: -1 },
+  // null is an uncounted node, not an empty one — it sorts last.
+  containers: { key: (n) => n.containerCount ?? null, dir: -1 },
 }
 
 const sortOptions = computed(() => [
@@ -117,6 +119,7 @@ const sortOptions = computed(() => [
   { value: 'name', label: t('nodes.page.sort.name') },
   { value: 'disk', label: t('nodes.page.sort.disk') },
   { value: 'reclaim', label: t('nodes.page.sort.reclaim') },
+  { value: 'containers', label: t('nodes.page.sort.containers') },
 ])
 
 const filtered = computed(() =>

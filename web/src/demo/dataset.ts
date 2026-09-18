@@ -52,6 +52,8 @@ export interface DLNode {
   lastSeen: string
   cpu: number
   mem: number
+  cpus: number
+  memTotal: string
   services: number
   containers: number
   leader: boolean

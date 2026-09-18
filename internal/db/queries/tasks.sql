@@ -104,3 +104,13 @@ ORDER BY (finished_at IS NULL) ASC, finished_at DESC, created_at DESC, id DESC;
 DELETE FROM tasks
 WHERE current_state IN ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
   AND COALESCE(finished_at, created_at, collected_at) < ?;
+
+-- name: CountServicesByNode :many
+-- Distinct services with a task Swarm currently wants running on each node. Retained shutdown and
+-- replaced tasks are excluded, so a service rescheduled elsewhere stops counting here.
+SELECT node_id, COUNT(DISTINCT service_id) AS service_count
+FROM tasks
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND service_id IS NOT NULL
+  AND desired_state = 'running'
+GROUP BY node_id;

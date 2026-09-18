@@ -10,6 +10,43 @@ import (
 	"database/sql"
 )
 
+const countContainersByNode = `-- name: CountContainersByNode :many
+SELECT node_id, COUNT(*) AS container_count
+FROM containers
+WHERE node_id IS NOT NULL AND node_id != ''
+GROUP BY node_id
+`
+
+type CountContainersByNodeRow struct {
+	NodeID         sql.NullString
+	ContainerCount int64
+}
+
+// Containers the inventory holds per Swarm node, for the node cards. Rows with no node are skipped:
+// a count keyed by nothing describes no card.
+func (q *Queries) CountContainersByNode(ctx context.Context) ([]CountContainersByNodeRow, error) {
+	rows, err := q.db.QueryContext(ctx, countContainersByNode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountContainersByNodeRow{}
+	for rows.Next() {
+		var i CountContainersByNodeRow
+		if err := rows.Scan(&i.NodeID, &i.ContainerCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteContainerByID = `-- name: DeleteContainerByID :exec
 DELETE FROM containers WHERE container_id = ?
 `

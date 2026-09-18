@@ -114,12 +114,20 @@ describe('NodesPage keyboard list navigation', () => {
 })
 
 describe('NodesPage sort', () => {
-  function withDisk(nodeId: string, hostname: string, agentStatus: string, diskUsedPercent: number, reclaimableBytes: number) {
+  function withDisk(
+    nodeId: string,
+    hostname: string,
+    agentStatus: string,
+    diskUsedPercent: number,
+    reclaimableBytes: number,
+    containerCount: number | null = null,
+  ) {
     return makeNode({
       nodeId,
       hostname,
       agentStatus: agentStatus as never,
       addr: '10.0.0.1',
+      containerCount,
       telemetry: { diskUsedPercent, reclaimableBytes } as never,
     })
   }
@@ -128,10 +136,10 @@ describe('NodesPage sort', () => {
     __resetShortcutContext()
     pressure.byNode = { 'n-press': 'warn' }
     nodes.items = [
-      withDisk('n-ok', 'alpha', 'online', 20, 1),
-      withDisk('n-press', 'bravo', 'online', 90, 50),
-      withDisk('n-deg', 'charlie', 'degraded', 40, 5),
-      withDisk('n-off', 'delta', 'offline', 99, 999),
+      withDisk('n-ok', 'alpha', 'online', 20, 1, 4),
+      withDisk('n-press', 'bravo', 'online', 90, 50, 12),
+      withDisk('n-deg', 'charlie', 'degraded', 40, 5, null),
+      withDisk('n-off', 'delta', 'offline', 99, 999, 0),
     ]
   })
 
@@ -151,6 +159,8 @@ describe('NodesPage sort', () => {
     ['disk', ['n-press', 'n-deg', 'n-ok', 'n-off']],
     ['reclaim', ['n-press', 'n-deg', 'n-ok', 'n-off']],
     ['name', ['n-ok', 'n-press', 'n-deg', 'n-off']],
+    // An uncounted node sorts after every counted one, including a counted zero.
+    ['containers', ['n-press', 'n-ok', 'n-off', 'n-deg']],
   ])('orders by %s', async (value, expected) => {
     const wrapper = mountPage()
     await flushPromises()

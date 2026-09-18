@@ -25,6 +25,11 @@ import { maintenanceKeys } from '@/api/maintenance'
 import { prunePlanForNode } from '@/api/mutations'
 import { prunePolicyNote } from '@/lib/pruneFormat'
 
+// How long a node's dry-run plan is trusted as the blast radius of a real prune. Past this, "Run
+// prune" asks the agent again before the confirmation opens: the plan describes the node at the
+// moment it was taken, and a figure from an hour ago is not what the operator is about to delete.
+const PRUNE_PLAN_TTL_MS = 5 * 60_000
+
 /** One line of the run-prune confirmation's blast radius. */
 interface PruneWhatWillHappenLine {
   kind: 'info' | 'warning' | 'destructive'
@@ -41,6 +46,11 @@ interface PruneWhatWillHappenLine {
  * reachability — the query never fires while it is false. `staleTime: Infinity` means re-showing
  * the preview only re-renders cached data: it never re-dispatches the underlying (audited) agent
  * action just from the user re-opening the same page view.
+ *
+ * `ensurePlan()` is the freshness contract a real prune confirms against: it reuses the cached plan
+ * while it is younger than PRUNE_PLAN_TTL_MS and asks the agent again otherwise. It runs regardless
+ * of `enabled`, so the caller gates it on the same role and reachability. A failed plan does not
+ * throw; it lands in `prunePlanErrored`, and the confirmation says the plan is unknown.
  */
 export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
   const { t } = useI18n()
@@ -50,6 +60,7 @@ export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: May
     isPending: prunePending,
     isError: prunePlanErrored,
     error: prunePlanError,
+    dataUpdatedAt,
     refetch: refetchPrunePlan,
   } = useQuery({
     queryKey: computed(() => maintenanceKeys.nodePrunePlan(toValue(nodeId))),
@@ -58,6 +69,17 @@ export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: May
     staleTime: Infinity,
     retry: false,
   })
+
+  // When the plan on screen was taken, or null before the first one arrives.
+  const prunePlanAt = computed(() => (prunePlan.value && dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null))
+
+  async function ensurePlan() {
+    const takenAt = prunePlanAt.value
+    if (takenAt !== null && !prunePlanErrored.value && Date.now() - takenAt < PRUNE_PLAN_TTL_MS) return
+    // A plan the page's own query already started is joined rather than cancelled and re-sent:
+    // each dispatch is an audited agent action.
+    await refetchPrunePlan({ cancelRefetch: false })
+  }
 
   const pruneErrorMsg = computed(() => errorMessage(prunePlanError.value, t('nodes.detail.pruneError')))
 
@@ -91,5 +113,14 @@ export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: May
     return lines
   })
 
-  return { prunePlan, prunePending, prunePlanErrored, pruneErrorMsg, refetchPrunePlan, pruneWhatWillHappen }
+  return {
+    prunePlan,
+    prunePlanAt,
+    prunePending,
+    prunePlanErrored,
+    pruneErrorMsg,
+    refetchPrunePlan,
+    ensurePlan,
+    pruneWhatWillHappen,
+  }
 }

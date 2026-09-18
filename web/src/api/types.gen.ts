@@ -407,7 +407,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Raw Docker inspect JSON for a node */
+        /**
+         * Sanitized engine inspect for a node
+         * @description The node's own agent describes its engine: an allow-listed projection of `docker info` (identity, versions, OS, CPU and memory, storage driver, container and image counts, runtimes, plugins, labels, Swarm membership, warnings, registry names and mirrors) with URL userinfo scrubbed from every string. Proxy settings, SystemStatus and raw security options are never included. An agent predating protocol 3 still answers with the Swarm `docker node inspect` document. Either way Runhold adds a `Runhold` block with what it knows beside the engine: the bound agent's status and heartbeat, whether the node leads the Swarm, and a note when the agent is not online.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -419,17 +422,40 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Engine document plus the Runhold block */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": {
+                            Runhold: {
+                                /** @description The bound agent's status, or `unknown` when it could not be read. */
+                                agentStatus: string;
+                                /**
+                                 * Format: date-time
+                                 * @description The bound agent's last heartbeat, not the node's inventory time.
+                                 */
+                                lastSeenAt: string | null;
+                                leader: boolean;
+                                note?: string;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                /** @description `no_agent` when the node has no bound agent, `no_output` when the agent returned nothing, `bad_agent_output` when its payload is not a JSON object. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -3170,6 +3196,8 @@ export interface components {
         };
         Node: {
             nodeId: string;
+            /** @description The Runhold agent bound to this node; null when none is. */
+            agentId?: string | null;
             hostname: string;
             /** @enum {string} */
             role: "manager" | "worker";
@@ -3196,6 +3224,16 @@ export interface components {
             agentStatus?: "online" | "degraded" | "offline" | null;
             /** Format: date-time */
             lastSeenAt?: string | null;
+            /**
+             * Format: int64
+             * @description Distinct services with a task Swarm currently wants running on this node. Null when the count could not be read — never 0, which would claim an empty node.
+             */
+            serviceCount?: number | null;
+            /**
+             * Format: int64
+             * @description Containers the inventory holds on this node, in any state. Null when the count could not be read.
+             */
+            containerCount?: number | null;
             telemetry?: components["schemas"]["NodeTelemetry"];
         };
         /** @description The host reading this node's own agent took. Absent when the agent has never reported one, which is a different fact from a figure that could not be measured. The figures are independent: an agent running in a container without Docker's data root mounted into it still reports reclaimableBytes, which it reads from the daemon, while diskUsedPercent and diskTotalBytes — which it reads from the filesystem — are both null. Null is never zero — zero used would render as an empty disk and zero reclaimable as a prune that would free nothing, neither of which was measured. */

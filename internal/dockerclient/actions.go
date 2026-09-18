@@ -227,13 +227,3 @@ func (cli *Client) InspectServiceJSON(
 
 	return json.RawMessage(raw), nil
 }
-
-// InspectNodeJSON returns the raw JSON from docker node inspect.
-func (cli *Client) InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error) {
-	_, raw, err := cli.docker.NodeInspectWithRaw(ctx, nodeID)
-	if err != nil {
-		return nil, fmt.Errorf("inspect node %q: %w", nodeID, err)
-	}
-
-	return json.RawMessage(raw), nil
-}

@@ -385,3 +385,27 @@ describe('demo controller status', () => {
     expect(adapter.controllerStatusData().stream.heartbeatIntervalSeconds).toBe(15)
   })
 })
+
+describe('demo adapter nodes', () => {
+  it('maps counts, capacity in IEC units, and the bound agent', async () => {
+    const adapter = await import('./adapter')
+    const node = adapter.listNodesData().find(item => item.cpuCount === 8)
+
+    expect(node).toBeDefined()
+    expect(node!.memBytes).toBe(32 * 1024 ** 3)
+    expect(node!.serviceCount).toEqual(expect.any(Number))
+    expect(node!.containerCount).toEqual(expect.any(Number))
+    expect(node!.agentId).toBeTruthy()
+  })
+
+  it('answers inspect with the sanitized engine shape and a Runhold block', async () => {
+    const adapter = await import('./adapter')
+    const node = adapter.listNodesData()[0]
+    const doc = adapter.inspectNodeData(node.nodeId)
+
+    expect(doc).toMatchObject({ ServerVersion: node.engineVersion, NCPU: node.cpuCount, Swarm: { LocalNodeState: 'active' } })
+    expect(doc).toHaveProperty('Runhold.agentStatus', node.agentStatus)
+    expect(doc).not.toHaveProperty('HTTPProxy')
+    expect(doc).not.toHaveProperty('Spec')
+  })
+})

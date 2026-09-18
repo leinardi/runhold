@@ -119,3 +119,29 @@ describe('NodeCard disk row', () => {
     expect(wrapper.find('.pressure-tag').exists()).toBe(false)
   })
 })
+
+// The counts come from the controller's inventory and are null when it could not read them —
+// which the card shows as '—', never as a zero that would claim an empty node.
+describe('NodeCard stats', () => {
+  function stats(wrapper: ReturnType<typeof mountCard>) {
+    return wrapper.findAll('.nstat').map((stat) => stat.text().replace(/\s+/g, ' ').trim())
+  }
+
+  it('shows counts and capacity in a 2x2 grid', () => {
+    const wrapper = mountCard({ serviceCount: 3, containerCount: 12, cpuCount: 8, memBytes: 32_000_000_000 })
+
+    expect(stats(wrapper)).toEqual(['3 services', '12 containers', '8 vCPU', '32.0 GB RAM'])
+  })
+
+  it('shows zero counts as zero', () => {
+    const wrapper = mountCard({ serviceCount: 0, containerCount: 0 })
+
+    expect(stats(wrapper).slice(0, 2)).toEqual(['0 services', '0 containers'])
+  })
+
+  it('shows a dash for anything unknown', () => {
+    const wrapper = mountCard({ serviceCount: null, containerCount: null, cpuCount: null, memBytes: null })
+
+    expect(stats(wrapper)).toEqual(['— services', '— containers', '— vCPU', '— RAM'])
+  })
+})

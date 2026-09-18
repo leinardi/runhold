@@ -26,7 +26,8 @@
         "attention": "Attention first",
         "name": "Name A–Z",
         "disk": "Disk used high–low",
-        "reclaim": "Reclaimable high–low"
+        "reclaim": "Reclaimable high–low",
+        "containers": "Containers high–low"
       }
     },
     "card": {
@@ -46,7 +47,8 @@
       },
       "services": "services",
       "containers": "containers",
-      "cpu": "CPU",
+      "vcpu": "vCPU",
+      "ram": "RAM",
       "action": {
         "inspect": "Inspect",
         "inspectTitle": "Inspect",
@@ -83,16 +85,19 @@
         "agent": "Agent",
         "dockerEngine": "Docker engine",
         "swarmRole": "Swarm role",
+        "capacity": "Capacity",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} RAM",
         "diskReclaimable": "Disk reclaimable",
         "lastSeen": "last seen {relative}",
         "diskPending": "no reading reported yet",
-        "diskUsed": "{percent}% of {total} used",
+        "diskUsed": "{used} of {total} used",
         "diskUnknown": "unknown · stale",
         "availability": "availability {value}"
       },
       "card": {
         "workloadsOnNode": "Workloads on this node",
-        "workloadCount": "{n} workloads",
+        "workloadCount": "{n} workloads · {containers} containers",
         "prunePreview": "Prune preview",
         "recentNodeEvents": "Recent node events"
       },
@@ -104,9 +109,11 @@
       },
       "heartbeat": "heartbeat",
       "noWorkloads": "No workloads on this node.",
+      "openWorkload": "Open workload {name}",
       "pruneOffline": "Prune preview is unavailable while {hostname}'s agent is offline.",
+      "pruneNotRun": "No preview yet. Runhold asks {hostname}'s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
       "pruneAdminOnly": "Prune preview requires the admin role.",
-      "pruneDryRun": "Dry-run of docker system prune on {hostname}. Running resources are never touched. Review before you run.",
+      "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Running resources are never touched. Review before you run.",
       "prunePending": "Computing against live runtime state…",
       "pruneError": "Failed to compute the prune preview.",
       "pruneNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
@@ -116,15 +123,14 @@
         "inspect": "Inspect",
         "inspectTitle": "Inspect",
         "prunePreview": "Prune preview",
+        "runPrunePreview": "Run prune preview",
         "inspectOfflineTitle": "Agent offline — cannot reach the Docker engine",
         "actionsOfflineTitle": "Agent offline — actions are disabled on this node",
         "runPrune": "Run prune",
         "pruneRetry": "Retry",
         "viewContainers": "View containers",
         "viewAgentLogs": "View agent logs",
-        "agentLogsOffline": "Agent offline — no live log stream",
-        "showPrune": "Show",
-        "hidePrune": "Hide"
+        "agentLogsOffline": "Agent offline — no live log stream"
       }
     }
   }

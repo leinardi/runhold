@@ -88,18 +88,23 @@ DL.activity.forEach((_, i) => auditId(i))
 // The design fixture states disk as human strings ("120 GB", "8.2 GB", "—"), because the mock was
 // read by a human. The API states it as a percentage and two byte counts, so the demo converts
 // rather than inventing a second set of numbers: what the console renders in demo is then the same
-// arithmetic it does against a real agent's reading. Decimal units, matching lib/pruneFormat.
+// arithmetic it does against a real agent's reading. Decimal units, matching lib/pruneFormat; the
+// fixture's memory figures are IEC ("32 GiB"), so those units are understood too.
 const SIZE_UNITS: Record<string, number> = {
   B: 1,
   KB: 1e3,
   MB: 1e6,
   GB: 1e9,
   TB: 1e12,
+  KiB: 1024,
+  MiB: 1024 ** 2,
+  GiB: 1024 ** 3,
+  TiB: 1024 ** 4,
 }
 
 function parseSize(value: string | undefined): number | null {
   if (!value) return null
-  const match = /^([\d.]+)\s*([A-Z]+)$/.exec(value.trim())
+  const match = /^([\d.]+)\s*([A-Za-z]+)$/.exec(value.trim())
   const unit = match ? SIZE_UNITS[match[2]] : undefined
   if (!match || unit === undefined) return null
 
@@ -136,8 +141,11 @@ export function toNode(n: (typeof DL.nodes)[number]): Node {
     arch: 'amd64',
     addr: n.addr,
     labels: {},
-    cpuCount: 4,
-    memBytes: 8 * 1024 * 1024 * 1024,
+    cpuCount: n.cpus,
+    memBytes: parseSize(n.memTotal),
+    serviceCount: n.services,
+    containerCount: n.containers,
+    agentId: agentId(n.id),
     agentStatus: n.agent as Node['agentStatus'],
     lastSeenAt: relativeToISO(n.lastSeen),
   }

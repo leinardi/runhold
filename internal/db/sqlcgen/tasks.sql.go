@@ -10,6 +10,45 @@ import (
 	"database/sql"
 )
 
+const countServicesByNode = `-- name: CountServicesByNode :many
+SELECT node_id, COUNT(DISTINCT service_id) AS service_count
+FROM tasks
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND service_id IS NOT NULL
+  AND desired_state = 'running'
+GROUP BY node_id
+`
+
+type CountServicesByNodeRow struct {
+	NodeID       sql.NullString
+	ServiceCount int64
+}
+
+// Distinct services with a task Swarm currently wants running on each node. Retained shutdown and
+// replaced tasks are excluded, so a service rescheduled elsewhere stops counting here.
+func (q *Queries) CountServicesByNode(ctx context.Context) ([]CountServicesByNodeRow, error) {
+	rows, err := q.db.QueryContext(ctx, countServicesByNode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountServicesByNodeRow{}
+	for rows.Next() {
+		var i CountServicesByNodeRow
+		if err := rows.Scan(&i.NodeID, &i.ServiceCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteStaleTasks = `-- name: DeleteStaleTasks :exec
 DELETE FROM tasks
 WHERE current_state IN ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')

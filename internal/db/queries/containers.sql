@@ -93,3 +93,11 @@ DELETE FROM containers WHERE collected_at < ?;
 
 -- name: DeleteContainerByID :exec
 DELETE FROM containers WHERE container_id = ?;
+
+-- name: CountContainersByNode :many
+-- Containers the inventory holds per Swarm node, for the node cards. Rows with no node are skipped:
+-- a count keyed by nothing describes no card.
+SELECT node_id, COUNT(*) AS container_count
+FROM containers
+WHERE node_id IS NOT NULL AND node_id != ''
+GROUP BY node_id;

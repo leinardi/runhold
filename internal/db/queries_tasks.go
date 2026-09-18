@@ -308,3 +308,19 @@ func taskFromRow(row *sqlcgen.Task) Task {
 		FinishedAt:   row.FinishedAt,
 	}
 }
+
+// CountServicesByNode returns how many distinct services have a task Swarm wants running on each
+// node, keyed by node id. A node with none is absent rather than zero.
+func (qrs *Queries) CountServicesByNode(ctx context.Context) (map[string]int64, error) {
+	rows, err := qrs.generated.CountServicesByNode(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("count services by node: %w", err)
+	}
+
+	counts := make(map[string]int64, len(rows))
+	for idx := range rows {
+		counts[rows[idx].NodeID.String] = rows[idx].ServiceCount
+	}
+
+	return counts, nil
+}

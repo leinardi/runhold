@@ -39,22 +39,60 @@ export function getNodeData(id: string): Node | undefined {
   return NODE_BY_ID.get(id)
 }
 
+// The same shape a real agent answers node inspect with: an allow-listed projection of its own
+// `docker info` (dockerclient.EngineInspect), decorated by the controller with a Runhold block that
+// carries the bound agent's heartbeat. Proxies, SystemStatus and security options are never part of it.
 export function inspectNodeData(id: string): Record<string, unknown> | undefined {
   const n = NODE_BY_ID.get(id)
   if (!n) return undefined
   const src = DL.nodes.find(x => nodeId(x.id) === id)
+  const agent = n.agentId ? AGENT_BY_ID.get(n.agentId) : undefined
+  const containers = src?.containers ?? 0
+  const managers = DL.nodes.filter(x => x.role === 'manager').length
+
   return {
     ID: n.nodeId,
-    Description: {
-      Hostname: n.hostname,
-      Resources: { NanoCPUs: 4_000_000_000, MemoryBytes: 8_589_934_592 },
-      Engine: { EngineVersion: n.engineVersion },
+    Name: n.hostname,
+    ServerVersion: n.engineVersion,
+    OSType: n.os,
+    OperatingSystem: 'Ubuntu 24.04 LTS',
+    KernelVersion: '6.8.0-45-generic',
+    Architecture: 'x86_64',
+    NCPU: n.cpuCount,
+    MemTotal: n.memBytes,
+    Driver: 'overlay2',
+    DriverStatus: [['Backing Filesystem', 'extfs'], ['Supports d_type', 'true']],
+    DockerRootDir: '/var/lib/docker',
+    Containers: containers,
+    ContainersRunning: containers,
+    ContainersPaused: 0,
+    ContainersStopped: 0,
+    Images: containers + 4,
+    LoggingDriver: 'json-file',
+    CgroupDriver: 'systemd',
+    CgroupVersion: '2',
+    DefaultRuntime: 'runc',
+    Runtimes: ['io.containerd.runc.v2', 'runc'],
+    Plugins: { Volume: ['local'], Network: ['bridge', 'host', 'overlay'], Authorization: [], Log: ['json-file', 'local'] },
+    Labels: [],
+    Swarm: {
+      LocalNodeState: 'active',
+      ControlAvailable: n.role === 'manager',
+      NodeID: n.nodeId,
+      NodeAddr: n.addr,
+      Managers: managers,
+      Nodes: DL.nodes.length,
     },
-    Spec: { Role: n.role, Availability: 'active' },
-    Status: { State: n.status, Addr: n.addr },
-    ManagerStatus: n.role === 'manager'
-      ? { Leader: src?.leader ?? false, Reachability: 'reachable' }
-      : null,
+    Warnings: [],
+    RegistryConfig: { IndexConfigs: ['docker.io'], Mirrors: [], InsecureRegistryCIDRs: ['127.0.0.0/8'] },
+    Runhold: {
+      agentStatus: n.agentStatus ?? 'unknown',
+      lastSeenAt: agent?.lastSeenAt ?? null,
+      leader: src?.leader ?? false,
+      ...(n.agentStatus === 'online'
+        ? {}
+        : { note: 'the agent on this node is not online; this document is its last answer and may be stale' }),
+    },
   }
 }
 

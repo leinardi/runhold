@@ -54,7 +54,7 @@ type Operations interface {
 	RefreshServiceImageDigest(ctx context.Context, serviceID, newDigest string) error
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
-	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
+	EngineInspect(ctx context.Context) (json.RawMessage, error)
 	InspectNetworkJSON(ctx context.Context, networkID string) (json.RawMessage, error)
 	InspectVolumeJSON(ctx context.Context, volumeName string) (json.RawMessage, error)
 	InspectConfigJSON(ctx context.Context, configID string) (json.RawMessage, error)
@@ -227,7 +227,15 @@ func (ex *Executor) dispatch(
 		return inspectJSON(ctx, req.TargetID, ex.ops.InspectServiceJSON)
 
 	case wire.ActionInspectNode:
-		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNodeJSON)
+		// The agent describes its own engine rather than asking Swarm about the node: node inspect is
+		// manager-only, and a node's inspect is always dispatched to the agent on that node.
+		return inspectJSON(
+			ctx,
+			req.TargetID,
+			func(ctx context.Context, _ string) (json.RawMessage, error) {
+				return ex.ops.EngineInspect(ctx)
+			},
+		)
 
 	case wire.ActionInspectNetwork:
 		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNetworkJSON)

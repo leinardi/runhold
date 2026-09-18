@@ -28,6 +28,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -41,8 +42,6 @@ import (
 	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
-
-const contentTypeJSON = "application/json"
 
 // percentScale turns a used/total ratio into the percentage the console renders and the
 // telemetry.disk thresholds are expressed in.
@@ -62,12 +61,12 @@ type planner interface {
 // Handler provides the HTTP handler for the /api/nodes route.
 type Handler struct {
 	queries    *db.Queries
-	dispatcher *dispatcher.Dispatcher
+	dispatcher dispatcher.Runner
 	planner    planner
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher, pln planner) *Handler {
+func New(queries *db.Queries, disp dispatcher.Runner, pln planner) *Handler {
 	return &Handler{queries: queries, dispatcher: disp, planner: pln}
 }
 
@@ -138,8 +137,18 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	_, _ = resp.Write(result.OutputRef.Inline)
+	hdl.writeDecoratedInspect(req.Context(), resp, row, result.OutputRef.Inline)
+}
+
+// inspectRunholdJSON is what Runhold knows about the node beside what its engine reported, carried
+// in the inspect document under "Runhold" so the two are never confused.
+type inspectRunholdJSON struct {
+	AgentStatus string `json:"agentStatus"`
+	// LastSeenAt is the bound agent's own heartbeat, not the manager's inventory time for the node:
+	// the engine document above came from that agent, so its freshness is what this dates.
+	LastSeenAt *string `json:"lastSeenAt"`
+	Leader     bool    `json:"leader"`
+	Note       string  `json:"note,omitempty"`
 }
 
 // PrunePlan handles POST /api/nodes/{id}/prune/plan — a single-node dry-run prune preview using
@@ -309,6 +318,10 @@ type nodeJSON struct {
 	MemBytes      *int64           `json:"memBytes"`
 	LastSeenAt    *string          `json:"lastSeenAt"`
 	AgentStatus   *string          `json:"agentStatus"`
+	// ServiceCount and ContainerCount are null when the counts could not be read — never 0, which
+	// would claim an empty node.
+	ServiceCount   *int64 `json:"serviceCount"`
+	ContainerCount *int64 `json:"containerCount"`
 	// Telemetry is absent when this node's agent has never reported a reading, which is a
 	// different fact from a reading that could not be taken — see nodeTelemetryJSON.
 	Telemetry *nodeTelemetryJSON `json:"telemetry,omitempty"`
@@ -326,55 +339,20 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 	agentStatusByID := hdl.loadAgentStatusMap(req.Context())
 	telemetryByAgent := hdl.loadTelemetryMap(req.Context())
+	counts := hdl.loadNodeCounts(req.Context())
 
 	result := make([]nodeJSON, 0, len(nodeRows))
 
 	for idx := range nodeRows {
 		row := &nodeRows[idx]
-		rec := nodeJSON{
-			NodeID:        row.NodeID,
-			Hostname:      row.Hostname,
-			Role:          row.Role,
-			Availability:  row.Availability,
-			Status:        row.Status,
-			EngineVersion: row.EngineVersion,
-			OS:            row.OS,
-			Arch:          row.Arch,
-		}
+		rec := baseNodeJSON(row, counts)
 
 		if row.AgentID.Valid {
-			rec.AgentID = &row.AgentID.String
-
 			if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
 				rec.AgentStatus = &agentStatus
 			}
 
 			rec.Telemetry = telemetryByAgent[row.AgentID.String]
-		}
-
-		if row.ManagerStatus.Valid {
-			rec.ManagerStatus = &row.ManagerStatus.String
-		}
-
-		if row.Addr.Valid {
-			rec.Addr = &row.Addr.String
-		}
-
-		if row.Labels.Valid {
-			raw := json.RawMessage(row.Labels.String)
-			rec.Labels = &raw
-		}
-
-		if row.CPUCount.Valid {
-			rec.CPUCount = &row.CPUCount.Int64
-		}
-
-		if row.MemBytes.Valid {
-			rec.MemBytes = &row.MemBytes.Int64
-		}
-
-		if row.LastSeenAt.Valid {
-			rec.LastSeenAt = &row.LastSeenAt.String
 		}
 
 		result = append(result, rec)
@@ -405,6 +383,93 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	rec := baseNodeJSON(row, hdl.loadNodeCounts(req.Context()))
+
+	if row.AgentID.Valid {
+		agentStatusByID := hdl.loadAgentStatusMap(req.Context())
+		if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
+			rec.AgentStatus = &agentStatus
+		}
+
+		rec.Telemetry = hdl.loadTelemetry(req.Context(), row.AgentID.String)
+	}
+
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode node", rec)
+}
+
+// writeDecoratedInspect adds the Runhold block to the agent's document and writes it.
+//
+// The agent's payload is only ever treated as a JSON object: anything else is a malformed reply and
+// answers 502 rather than being passed through, because the console renders this document as the
+// node's facts. An agent predating protocol 3 still answers with the Swarm node-inspect document,
+// which is an object and is decorated the same way.
+func (hdl *Handler) writeDecoratedInspect(
+	ctx context.Context,
+	resp http.ResponseWriter,
+	row *db.Node,
+	inline json.RawMessage,
+) {
+	var doc map[string]json.RawMessage
+
+	err := json.Unmarshal(inline, &doc)
+	if err != nil || doc == nil {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"bad_agent_output",
+			"agent returned an inspect payload that is not a JSON object",
+		)
+
+		return
+	}
+
+	block, err := json.Marshal(hdl.inspectRunhold(ctx, row))
+	if err != nil {
+		apierr.WriteInternal(resp, "encode node inspect decoration", err)
+
+		return
+	}
+
+	doc[inspectRunholdKey] = block
+
+	apierr.WriteJSONStatus(resp, http.StatusOK, "encode node inspect", doc)
+}
+
+// inspectRunholdKey is the top-level key the Runhold block is added under. The Engine API has no
+// field of that name, so it cannot shadow one.
+const inspectRunholdKey = "Runhold"
+
+// agentStatusOnline is the only agent status that needs no note beside the document.
+const agentStatusOnline = "online"
+
+func (hdl *Handler) inspectRunhold(ctx context.Context, row *db.Node) inspectRunholdJSON {
+	block := inspectRunholdJSON{
+		AgentStatus: "unknown",
+		Leader:      row.ManagerStatus.Valid && row.ManagerStatus.String == "leader",
+	}
+
+	agent, err := hdl.queries.GetAgentByID(ctx, row.AgentID.String)
+	if err != nil {
+		apierr.LogDegraded("get agent for node inspect", err)
+	} else {
+		block.AgentStatus = agent.Status
+
+		if agent.LastSeenAt.Valid {
+			seen := agent.LastSeenAt.Time.UTC().Format(time.RFC3339)
+			block.LastSeenAt = &seen
+		}
+	}
+
+	if block.AgentStatus != agentStatusOnline {
+		block.Note = "the agent on this node is not online; this document is its last answer and may be stale"
+	}
+
+	return block
+}
+
+// baseNodeJSON maps the stored node row and its counts onto the wire shape; the agent-derived
+// fields are the caller's, since List and Get load them differently.
+func baseNodeJSON(row *db.Node, counts *nodeCounts) nodeJSON {
 	rec := nodeJSON{
 		NodeID:        row.NodeID,
 		Hostname:      row.Hostname,
@@ -418,13 +483,6 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 
 	if row.AgentID.Valid {
 		rec.AgentID = &row.AgentID.String
-
-		agentStatusByID := hdl.loadAgentStatusMap(req.Context())
-		if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
-			rec.AgentStatus = &agentStatus
-		}
-
-		rec.Telemetry = hdl.loadTelemetry(req.Context(), row.AgentID.String)
 	}
 
 	if row.ManagerStatus.Valid {
@@ -452,7 +510,52 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		rec.LastSeenAt = &row.LastSeenAt.String
 	}
 
-	apierr.WriteJSONStatus(resp, http.StatusOK, "encode node", rec)
+	rec.ServiceCount = counts.of(counts.services, row.NodeID)
+	rec.ContainerCount = counts.of(counts.containers, row.NodeID)
+
+	return rec
+}
+
+// nodeCounts holds the per-node service and container counts. A nil map means that count could not
+// be read, which is reported as null rather than as zero.
+type nodeCounts struct {
+	services   map[string]int64
+	containers map[string]int64
+}
+
+// of returns one node's count, zero when the map was read and has no entry for it, and nil when the
+// map could not be read at all.
+func (*nodeCounts) of(byNode map[string]int64, nodeID string) *int64 {
+	if byNode == nil {
+		return nil
+	}
+
+	count := byNode[nodeID]
+
+	return &count
+}
+
+// loadNodeCounts reads both per-node counts. Each failure is logged and leaves only that count
+// unknown, with the same best-effort contract as the telemetry below: a node list without counts
+// is still a node list.
+func (hdl *Handler) loadNodeCounts(ctx context.Context) *nodeCounts {
+	counts := &nodeCounts{}
+
+	services, err := hdl.queries.CountServicesByNode(ctx)
+	if err != nil {
+		apierr.LogDegraded("count services by node", err)
+	} else {
+		counts.services = services
+	}
+
+	containers, err := hdl.queries.CountContainersByNode(ctx)
+	if err != nil {
+		apierr.LogDegraded("count containers by node", err)
+	} else {
+		counts.containers = containers
+	}
+
+	return counts
 }
 
 // loadTelemetryMap returns a map of agentID → host reading for fast node enrichment.

@@ -21,7 +21,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
+import { Server, Boxes, Box, Cpu, MemoryStick, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
@@ -158,24 +158,41 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     </div>
 
     <!-- Stats row -->
+    <!-- Counts from the controller's inventory, '—' when it could not count them (null is not zero).
+         Capacity, not usage: vCPU and RAM come off the node payload like the rest, stay true while
+         the agent is offline, and need no per-card sampling. -->
     <div class="ncard-stats">
       <span class="nstat">
         <Boxes
           :size="14"
           class="faint"
+          aria-hidden="true"
         />
-        <b class="mono">—</b> {{ t('nodes.card.services') }}
+        <b class="mono">{{ node.serviceCount ?? '—' }}</b> {{ t('nodes.card.services') }}
       </span>
       <span class="nstat">
         <Box
           :size="14"
           class="faint"
+          aria-hidden="true"
         />
-        <b class="mono">—</b> {{ t('nodes.card.containers') }}
+        <b class="mono">{{ node.containerCount ?? '—' }}</b> {{ t('nodes.card.containers') }}
       </span>
       <span class="nstat">
-        <span class="faint">{{ t('nodes.card.cpu') }}</span>
-        <b class="mono">{{ node.cpuCount ?? '—' }}</b>
+        <Cpu
+          :size="14"
+          class="faint"
+          aria-hidden="true"
+        />
+        <b class="mono">{{ node.cpuCount ?? '—' }}</b> {{ t('nodes.card.vcpu') }}
+      </span>
+      <span class="nstat">
+        <MemoryStick
+          :size="14"
+          class="faint"
+          aria-hidden="true"
+        />
+        <b class="mono">{{ node.memBytes == null ? '—' : formatBytes(node.memBytes) }}</b> {{ t('nodes.card.ram') }}
       </span>
     </div>
 
@@ -391,10 +408,10 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 }
 
 .ncard-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  font-size: var(--text-caption);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
   color: var(--fg-subtle);
 }
 

@@ -17,12 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { makeNode } from '@/test/fixtures'
+import { makeNode, makeService } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
@@ -63,7 +63,6 @@ const nodeFixture = await vi.hoisted(async () => {
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { detail: (id: string) => ['nodes', 'detail', id] },
   getNode: vi.fn().mockResolvedValue(nodeFixture),
-  inspectNode: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/api/tasks', () => ({
@@ -109,7 +108,7 @@ vi.mock('@/api/problems', () => ({
 }))
 
 const globalStubs = {
-  InspectDrawer: true,
+  RuntimeDrawer: true,
   RunOutcome: true,
   PrunePlanCategories: true,
 }
@@ -160,38 +159,91 @@ describe('NodeDetailPage command palette deep link', () => {
   })
 })
 
-// Prune preview auto-loads (showPrune defaults to true) as soon as the node card is visible —
-// unlike every other mutating/admin-only surface on this page, it isn't behind an explicit
-// click. It must never dispatch POST /nodes/{id}/prune/plan for a non-admin just from opening
-// the page.
-describe('NodeDetailPage prune preview admin gate', () => {
-  beforeEach(() => {
+function findActionBtn(wrapper: ReturnType<typeof mountPage>, label: string) {
+  const btn = wrapper.findAllComponents(ActionBtn).find((candidate) => candidate.props('label') === label)
+  expect(btn).toBeDefined()
+  return btn!
+}
+
+// A prune preview is a dry run against the engine: nothing asks the agent for one until the
+// operator does, and POST /nodes/{id}/prune/plan is admin-only.
+describe('NodeDetailPage prune preview on demand', () => {
+  beforeEach(async () => {
+    routeMocks.query = {}
     sessionMocks.isAdmin.value = false
     vi.clearAllMocks()
+
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'would_prune',
+      detail: 'would delete 3 containers · ~1.2 GB reclaimable',
+      prune: {},
+      prunePolicy: { volumes: false, allImages: false },
+    } as never)
   })
 
-  it('does not call prunePlanForNode for a viewer, even though the card is open by default', async () => {
+  it('does not ask for a plan when an admin opens the page', async () => {
+    sessionMocks.isAdmin.value = true
     const { prunePlanForNode } = await import('@/api/mutations')
-    mountPage()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(prunePlanForNode).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('No preview yet.')
+  })
+
+  it('asks for a plan when an admin runs the preview, and stamps the result', async () => {
+    sessionMocks.isAdmin.value = true
+    const { prunePlanForNode } = await import('@/api/mutations')
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune preview').vm.$emit('click')
+    await flushPromises()
+
+    expect(prunePlanForNode).toHaveBeenCalledWith('node-1')
+    expect(wrapper.text()).toContain('ran at')
+    expect(wrapper.text()).not.toContain('No preview yet.')
+  })
+
+  it('shows a viewer the preview button, disabled, with the reason', async () => {
+    const { prunePlanForNode } = await import('@/api/mutations')
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const cta = findActionBtn(wrapper, 'Run prune preview')
+    expect(cta.props('disabled')).toBe(true)
+    expect(wrapper.text()).toContain('Prune preview requires the admin role.')
+
+    cta.vm.$emit('click')
     await flushPromises()
 
     expect(prunePlanForNode).not.toHaveBeenCalled()
   })
 
-  it('shows an admin-only note instead of the dry-run content for a viewer', async () => {
-    const wrapper = mountPage()
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Prune preview requires the admin role.')
-  })
-
-  it('calls prunePlanForNode for an admin on an online node', async () => {
+  it('runs the preview from a ?preview=prune link for an admin', async () => {
     sessionMocks.isAdmin.value = true
+    routeMocks.query = { preview: 'prune' }
     const { prunePlanForNode } = await import('@/api/mutations')
     mountPage()
     await flushPromises()
 
     expect(prunePlanForNode).toHaveBeenCalledWith('node-1')
+  })
+
+  it('says the preview is unavailable, and asks for nothing, while the agent is offline', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { preview: 'prune' }
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentStatus: 'offline' }))
+    const { prunePlanForNode } = await import('@/api/mutations')
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(prunePlanForNode).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Prune preview is unavailable')
   })
 })
 
@@ -219,7 +271,7 @@ describe('NodeDetailPage disk telemetry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('8.2 GB')
-    expect(wrapper.text()).toContain('91% of 120.0 GB used')
+    expect(wrapper.text()).toContain('109.4 GB of 120.0 GB used')
   })
 
   it('says no reading has arrived rather than showing a zero', async () => {
@@ -264,7 +316,7 @@ describe('NodeDetailPage disk telemetry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('unknown · stale')
-    expect(wrapper.text()).not.toContain('91% of 120.0 GB used')
+    expect(wrapper.text()).not.toContain('109.4 GB of 120.0 GB used')
   })
 })
 
@@ -304,7 +356,7 @@ describe('NodeDetailPage disk telemetry on a degraded agent', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('91% of 120.0 GB used')
+    expect(wrapper.text()).toContain('109.4 GB of 120.0 GB used')
     expect(wrapper.get('.disktag').text()).toContain('Disk pressure')
   })
 })
@@ -436,5 +488,170 @@ describe('NodeDetailPage run prune', () => {
     await flushPromises()
 
     expect(pruneNode).toHaveBeenCalledWith('node-1', true)
+  })
+})
+
+// "Run prune" confirms against this node's own dry-run plan, so it fetches one first unless the
+// cached plan is under five minutes old.
+describe('NodeDetailPage run prune plan freshness', () => {
+  const T0 = new Date('2026-06-03T14:00:00Z').getTime()
+
+  beforeEach(async () => {
+    routeMocks.query = {}
+    sessionMocks.isAdmin.value = true
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(T0)
+
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'would_prune',
+      detail: 'would delete 3 containers · ~1.2 GB reclaimable',
+      prune: {},
+      prunePolicy: { volumes: false, allImages: false },
+    } as never)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('waits for a plan before opening the confirmation', async () => {
+    const { prunePlanForNode } = await import('@/api/mutations')
+    let resolvePlan!: (plan: unknown) => void
+    vi.mocked(prunePlanForNode).mockImplementationOnce(() => new Promise((resolve) => { resolvePlan = resolve }) as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune').vm.$emit('click')
+    await flushPromises()
+
+    expect(prunePlanForNode).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+
+    resolvePlan({ result: 'would_prune', detail: 'would delete 1 image', prune: {}, prunePolicy: { volumes: false, allImages: false } })
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('open')).toBe(true)
+    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
+    expect(lines[0].text).toContain('would delete 1 image')
+  })
+
+  it('reuses a plan taken 4m59s ago and asks again once it is 5m00s old', async () => {
+    const { prunePlanForNode } = await import('@/api/mutations')
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune preview').vm.$emit('click')
+    await flushPromises()
+    expect(prunePlanForNode).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(T0 + 4 * 60_000 + 59_000)
+    findActionBtn(wrapper, 'Run prune').vm.$emit('click')
+    await flushPromises()
+
+    expect(prunePlanForNode).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+
+    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('cancel')
+    await flushPromises()
+
+    vi.setSystemTime(T0 + 5 * 60_000)
+    findActionBtn(wrapper, 'Run prune').vm.$emit('click')
+    await flushPromises()
+
+    expect(prunePlanForNode).toHaveBeenCalledTimes(2)
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+  })
+
+  it('opens the confirmation on a failed plan, saying the plan is unknown', async () => {
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockRejectedValue(new Error('agent unreachable'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune').vm.$emit('click')
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('open')).toBe(true)
+    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
+    expect(lines[0].text).toContain('No preview is available')
+  })
+})
+
+describe('NodeDetailPage navigation and capacity', () => {
+  beforeEach(async () => {
+    routeMocks.query = {}
+    routerMocks.push.mockClear()
+    sessionMocks.isAdmin.value = false
+    vi.clearAllMocks()
+
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({
+      ...nodeFixture,
+      cpuCount: 8,
+      memBytes: 32_000_000_000,
+      containerCount: 5,
+    }))
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({
+      items: [{ taskId: 't-1', nodeId: 'node-1', serviceId: 'svc-1' }],
+      total: 1,
+    } as never)
+    const { listServices } = await import('@/api/services')
+    vi.mocked(listServices).mockResolvedValue({
+      items: [makeService({ serviceId: 'svc-1', name: 'web' })],
+      total: 1,
+    } as never)
+  })
+
+  it('shows the host capacity in one tile', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const tile = wrapper.findAll('.sumcard').find((card) => card.text().includes('Capacity'))
+    expect(tile).toBeDefined()
+    expect(tile!.text()).toContain('8 vCPU')
+    expect(tile!.text()).toContain('32.0 GB RAM')
+  })
+
+  it('counts the workloads and containers on this node', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('1 workloads · 5 containers')
+  })
+
+  it('opens a workload from its row by click, Enter and Space', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const row = wrapper.get('tr.rowlink')
+    expect(row.attributes('role')).toBe('button')
+    expect(row.attributes('tabindex')).toBe('0')
+
+    await row.trigger('click')
+    await row.trigger('keydown', { key: 'Enter' })
+    await row.trigger('keydown', { key: ' ' })
+
+    expect(routerMocks.push).toHaveBeenCalledTimes(3)
+    expect(routerMocks.push).toHaveBeenCalledWith('/workloads/svc-1')
+  })
+
+  it('opens the containers list filtered to this node', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const viewContainers = wrapper.findAll('button').find((btn) => btn.text().includes('View containers'))
+    expect(viewContainers).toBeDefined()
+    await viewContainers!.trigger('click')
+
+    expect(routerMocks.push).toHaveBeenCalledWith({ path: '/containers', query: { node: 'node-1' } })
   })
 })

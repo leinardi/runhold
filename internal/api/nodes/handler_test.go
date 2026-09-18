@@ -33,7 +33,9 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
@@ -430,5 +432,233 @@ func TestNodePruneMalformedBodyIsRejected(t *testing.T) {
 
 	if planner.nodeID != "" {
 		t.Error("a malformed request must not reach the runner")
+	}
+}
+
+type countsJSON struct {
+	NodeID         string `json:"nodeId"`
+	ServiceCount   *int64 `json:"serviceCount"`
+	ContainerCount *int64 `json:"containerCount"`
+}
+
+func seedCountedNode(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	ctx := context.Background()
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: testNodeID, CollectedAt: now})
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-empty", CollectedAt: now})
+
+	for _, svc := range []string{"svc-a", "svc-b"} {
+		apitest.SeedService(t, queries, &db.UpsertServiceParams{ServiceID: svc})
+	}
+
+	// Two tasks of svc-a count once; a retained shutdown task of svc-b does not count at all.
+	tasks := []db.UpsertTaskParams{
+		{
+			TaskID:       "t1",
+			ServiceID:    sql.NullString{String: "svc-a", Valid: true},
+			DesiredState: "running",
+		},
+		{
+			TaskID:       "t2",
+			ServiceID:    sql.NullString{String: "svc-a", Valid: true},
+			DesiredState: "running",
+		},
+		{
+			TaskID:       "t3",
+			ServiceID:    sql.NullString{String: "svc-b", Valid: true},
+			DesiredState: "shutdown",
+		},
+	}
+	for idx := range tasks {
+		tasks[idx].NodeID = sql.NullString{String: testNodeID, Valid: true}
+		tasks[idx].ImageRef = "nginx:1"
+		tasks[idx].CurrentState = "running"
+		tasks[idx].CollectedAt = now
+
+		err := queries.UpsertTask(ctx, &tasks[idx])
+		if err != nil {
+			t.Fatalf("seed task: %v", err)
+		}
+	}
+
+	for _, id := range []string{"c1", "c2", "c3"} {
+		apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+			ContainerID: id,
+			NodeID:      sql.NullString{String: testNodeID, Valid: true},
+		})
+	}
+}
+
+func listCounts(t *testing.T, hdl *nodes.Handler) map[string]countsJSON {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/nodes",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	byID := map[string]countsJSON{}
+	for _, node := range apitest.Decode[[]countsJSON](t, rec) {
+		byID[node.NodeID] = node
+	}
+
+	return byID
+}
+
+func TestNodeCounts(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedCountedNode(t, queries)
+
+	byID := listCounts(t, nodes.New(queries, nil, nil))
+
+	busy := byID[testNodeID]
+	if busy.ServiceCount == nil || *busy.ServiceCount != 1 {
+		t.Errorf(
+			"serviceCount = %v, want 1: distinct services with a running-desired task",
+			busy.ServiceCount,
+		)
+	}
+
+	if busy.ContainerCount == nil || *busy.ContainerCount != 3 {
+		t.Errorf("containerCount = %v, want 3", busy.ContainerCount)
+	}
+
+	empty := byID["node-empty"]
+	if empty.ServiceCount == nil || *empty.ServiceCount != 0 || empty.ContainerCount == nil ||
+		*empty.ContainerCount != 0 {
+		t.Errorf("an empty node counts zero, not null: %+v", empty)
+	}
+}
+
+// A count that could not be read is null, never zero: zero would claim the node runs nothing.
+func TestNodeCountsUnreadableAreNull(t *testing.T) {
+	t.Parallel()
+
+	sqlDB := dbtest.Open(t)
+	queries := db.New(sqlDB)
+	seedCountedNode(t, queries)
+
+	_, err := sqlDB.ExecContext(context.Background(), "DROP TABLE tasks")
+	if err != nil {
+		t.Fatalf("drop tasks: %v", err)
+	}
+
+	busy := listCounts(t, nodes.New(queries, nil, nil))[testNodeID]
+
+	if busy.ServiceCount != nil {
+		t.Errorf("serviceCount = %d, want null when the count failed", *busy.ServiceCount)
+	}
+
+	if busy.ContainerCount == nil || *busy.ContainerCount != 3 {
+		t.Errorf(
+			"containerCount = %v, want 3: one failed count must not take the other with it",
+			busy.ContainerCount,
+		)
+	}
+}
+
+// answeringDispatcher answers every inspect with a fixed payload.
+type answeringDispatcher struct {
+	inline []byte
+}
+
+func (d *answeringDispatcher) Run(
+	_ context.Context,
+	_ *dispatcher.Options,
+) (wire.ActionResultPayload, error) {
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: d.inline},
+	}, nil
+}
+
+func inspectNode(t *testing.T, hdl *nodes.Handler) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/nodes/"+testNodeID+"/inspect", http.NoBody,
+	)
+	req = apitest.WithChiParam(req, "id", testNodeID)
+
+	rec := httptest.NewRecorder()
+	hdl.Inspect(rec, req)
+
+	return rec
+}
+
+func TestNodeInspectIsDecoratedWithTheAgentsView(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedBoundNode(t, queries)
+	apitest.SetAgentStatus(t, queries, testAgentID, "degraded")
+
+	heartbeat := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+
+	err := queries.UpdateAgentLastSeen(context.Background(), db.UpdateAgentLastSeenParams{
+		AgentID: testAgentID, LastSeenAt: heartbeat,
+	})
+	if err != nil {
+		t.Fatalf("set last seen: %v", err)
+	}
+
+	disp := &answeringDispatcher{inline: []byte(`{"ID":"ENGINE","NCPU":8}`)}
+	rec := inspectNode(t, nodes.New(queries, disp, nil))
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	//nolint:tagliatelle // the Engine API's own field names, which the document keeps
+	doc := apitest.Decode[struct {
+		ID      string `json:"ID"`
+		NCPU    int    `json:"NCPU"`
+		Runhold struct {
+			AgentStatus string  `json:"agentStatus"`
+			LastSeenAt  *string `json:"lastSeenAt"`
+			Leader      bool    `json:"leader"`
+			Note        string  `json:"note"`
+		} `json:"Runhold"`
+	}](t, rec)
+
+	if doc.ID != "ENGINE" || doc.NCPU != 8 {
+		t.Errorf("the engine document must pass through: %+v", doc)
+	}
+
+	if doc.Runhold.AgentStatus != "degraded" || doc.Runhold.Note == "" {
+		t.Errorf("runhold block = %+v, want the agent status and a note", doc.Runhold)
+	}
+
+	if doc.Runhold.LastSeenAt == nil || *doc.Runhold.LastSeenAt != heartbeat.Format(time.RFC3339) {
+		t.Errorf(
+			"lastSeenAt = %v, want the agent heartbeat %s",
+			doc.Runhold.LastSeenAt,
+			heartbeat.Format(time.RFC3339),
+		)
+	}
+}
+
+func TestNodeInspectRejectsANonObjectPayload(t *testing.T) {
+	t.Parallel()
+
+	for _, inline := range []string{`[1,2]`, `"text"`, `not json`, `null`} {
+		queries := dbtest.Queries(t)
+		seedBoundNode(t, queries)
+
+		rec := inspectNode(t, nodes.New(queries, &answeringDispatcher{inline: []byte(inline)}, nil))
+
+		apitest.RequireStatus(t, rec, http.StatusBadGateway)
+
+		if code := errorCode(t, rec); code != "bad_agent_output" {
+			t.Errorf("%s: code = %q, want bad_agent_output", inline, code)
+		}
 	}
 }

@@ -198,6 +198,10 @@ components:
       properties:
         nodeId:
           type: string
+        agentId:
+          type: string
+          nullable: true
+          description: The Runhold agent bound to this node; null when none is.
         hostname:
           type: string
         role:
@@ -243,6 +247,20 @@ components:
           type: string
           format: date-time
           nullable: true
+        serviceCount:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Distinct services with a task Swarm currently wants running on this node. Null when the
+            count could not be read — never 0, which would claim an empty node.
+        containerCount:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Containers the inventory holds on this node, in any state. Null when the count could
+            not be read.
         telemetry:
           $ref: "#/components/schemas/NodeTelemetry"
 
@@ -2570,7 +2588,16 @@ paths:
   /api/nodes/{nodeId}/inspect:
     get:
       tags: [nodes]
-      summary: Raw Docker inspect JSON for a node
+      summary: Sanitized engine inspect for a node
+      description: >-
+        The node's own agent describes its engine: an allow-listed projection of `docker info`
+        (identity, versions, OS, CPU and memory, storage driver, container and image counts,
+        runtimes, plugins, labels, Swarm membership, warnings, registry names and mirrors) with URL
+        userinfo scrubbed from every string. Proxy settings, SystemStatus and raw security options
+        are never included. An agent predating protocol 3 still answers with the Swarm
+        `docker node inspect` document. Either way Runhold adds a `Runhold` block with what it
+        knows beside the engine: the bound agent's status and heartbeat, whether the node leads
+        the Swarm, and a note when the agent is not online.
       parameters:
         - name: nodeId
           in: path
@@ -2579,15 +2606,42 @@ paths:
             type: string
       responses:
         "200":
-          description: Raw inspect JSON
+          description: Engine document plus the Runhold block
           content:
             application/json:
               schema:
                 type: object
+                required: [Runhold]
+                properties:
+                  Runhold:
+                    type: object
+                    required: [agentStatus, lastSeenAt, leader]
+                    properties:
+                      agentStatus:
+                        type: string
+                        description: The bound agent's status, or `unknown` when it could not be read.
+                      lastSeenAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: The bound agent's last heartbeat, not the node's inventory time.
+                      leader:
+                        type: boolean
+                      note:
+                        type: string
+                additionalProperties: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "502":
+          description: >-
+            `no_agent` when the node has no bound agent, `no_output` when the agent returned
+            nothing, `bad_agent_output` when its payload is not a JSON object.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
