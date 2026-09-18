@@ -45,6 +45,7 @@
     "card": {
       "openAriaLabel": "Open {name}",
       "actionsAriaLabel": "Actions for {name}",
+      "replicas": "{running}/{desired} replicas",
       "action": {
         "logs": "Logs",
         "restart": "Restart",
@@ -62,7 +63,6 @@
         "adminOnly": "Admin role required",
         "inFlight": "Update in progress — wait for completion",
         "swarmOnly": "Available for Swarm services only",
-        "mixedImages": "Instances run different images — no single digest to refresh",
         "refreshUnsupported": "Digest refresh is not available for this workload type",
         "refreshNoCommand": "This node has not reported the command a refresh would run",
         "protected": "Protected by runhold.prune.protect"

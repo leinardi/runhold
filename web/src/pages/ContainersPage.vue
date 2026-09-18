@@ -18,12 +18,12 @@
   -->
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Search } from '@lucide/vue'
-import { containerKeys, listContainers } from '@/api/containers'
+import { containerKeys, listAllContainers } from '@/api/containers'
 import { serviceKeys, listServices } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
@@ -35,7 +35,10 @@ import FilterSheet from '@/components/FilterSheet.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import { facetOptions } from '@/lib/facets'
+import { sortCards, type SortSpec } from '@/lib/sortCards'
+import { containerStatus } from '@/lib/containerStatus'
 import { useNodeNames } from '@/composables/useNodeNames'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
@@ -61,9 +64,11 @@ const {
   initial: { node: typeof route.query.node === 'string' ? route.query.node : '' },
 })
 
+// The whole inventory, not a first page: every filter, facet count and sort below is taken over the
+// rows the browser holds, and taken over one page they would describe that page, not the cluster.
 const { data, isPending, isError } = useQuery({
-  queryKey: containerKeys.list(),
-  queryFn: ({ signal }) => listContainers({ limit: 200 }, signal),
+  queryKey: containerKeys.inventory(),
+  queryFn: ({ signal }) => listAllContainers(signal),
 })
 
 const { data: servicesData } = useQuery({
@@ -157,8 +162,58 @@ function matchesNode(c: Container): boolean {
   return nodeFilter.value === '' || c.nodeId === nodeFilter.value
 }
 
+// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
+// leaves it alone (lib/sortCards.ts).
+const sort = ref('attention')
+
+function isStale(c: Container): boolean {
+  return c.nodeId ? offlineNodeIds.value.has(c.nodeId) : false
+}
+
+// Attention tiers, bounded by what the payload carries and agreeing with the card: tier 0 is the
+// card's failed badge (exited or dead — a finished job shares it, since task desired-state is not
+// projected); tier 1 is the "look at this" middle — restarts, an unhealthy check, or the same stale
+// marker the card shows for an offline node; tier 2 is still coming up.
+// fallow-ignore-next-line complexity
+function attentionTier(c: Container): number {
+  const status = containerStatus(c)
+  if (status === 'failed') return 0
+  if ((c.restartCount ?? 0) > 0 || c.healthStatus === 'unhealthy' || isStale(c)) return 1
+  if (status === 'pending' || status === 'starting' || status === 'restarting') return 2
+
+  return 3
+}
+
+function createdAtMs(c: Container): number | null {
+  const ms = c.createdAt ? Date.parse(c.createdAt) : NaN
+
+  return Number.isNaN(ms) ? null : ms
+}
+
+const CONTAINER_SORTS: Record<string, SortSpec<Container>> = {
+  attention: { tier: attentionTier },
+  name: {},
+  workload: { key: (c) => workloadFor(c)?.id ?? null },
+  node: { key: (c) => (c.nodeId ? (nameOf.value(c.nodeId) ?? c.nodeId) : null) },
+  restarts: { key: (c) => c.restartCount ?? 0, dir: -1 },
+  newest: { key: createdAtMs, dir: -1 },
+}
+
+const sortOptions = computed(() => [
+  { value: 'attention', label: t('containers.page.sort.attention') },
+  { value: 'name', label: t('containers.page.sort.name') },
+  { value: 'workload', label: t('containers.page.sort.workload') },
+  { value: 'node', label: t('containers.page.sort.node') },
+  { value: 'restarts', label: t('containers.page.sort.restarts') },
+  { value: 'newest', label: t('containers.page.sort.newest') },
+])
+
 const filtered = computed(() =>
-  containers.value.filter((c) => matchesSearch(c) && matchesStatus(c) && matchesNode(c)),
+  sortCards(
+    containers.value.filter((c) => matchesSearch(c) && matchesStatus(c) && matchesNode(c)),
+    CONTAINER_SORTS[sort.value] ?? CONTAINER_SORTS.attention,
+    (c) => c.name,
+  ),
 )
 
 // No `open`: a card is a role="button" and owns Enter itself, so Enter on a focused card runs the
@@ -262,6 +317,14 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
       :dirty="isFiltered"
       @clear="clearFilters"
     >
+      <template #sort>
+        <SortChip
+          v-model="sort"
+          :label="t('containers.page.sort.ariaLabel')"
+          :options="sortOptions"
+        />
+      </template>
+
       <div class="search-wrap">
         <Search
           class="search-wrap__icon"
@@ -329,7 +392,7 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
           v-for="container in filtered"
           :key="container.containerId"
           :container="container"
-          :stale="container.nodeId ? offlineNodeIds.has(container.nodeId) : false"
+          :stale="isStale(container)"
           :workload="workloadFor(container)"
           v-bind="{ [SHORTCUT_ROW_ATTR]: container.containerId }"
           :tabindex="rowTabIndex(container.containerId)"

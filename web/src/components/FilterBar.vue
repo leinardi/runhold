@@ -25,6 +25,9 @@
   Clear filters, which appears the moment any control leaves its default, and the "X of Y" tally.
   Both are pinned right and kept together when the bar wraps, so a filtered list always says how
   much it is hiding and always offers the way back.
+
+  The #sort slot leads the tail. A sort is presentation order, not narrowing, so it plays no part in
+  `dirty`: Clear filters restores the full set without also throwing away the order the user chose.
 -->
 
 <script setup lang="ts">
@@ -67,6 +70,8 @@ const tally = computed(() => {
     <slot />
 
     <span class="fb-tail">
+      <slot name="sort" />
+
       <button
         v-if="dirty"
         class="fb-clear"

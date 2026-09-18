@@ -35,6 +35,13 @@ vi.mock('@tanstack/vue-query', () => ({
   }),
 }))
 
+// The pressure verdict the cards render, keyed by node id.
+const pressure = vi.hoisted(() => ({ byNode: {} as Record<string, 'warn' | 'danger'> }))
+
+vi.mock('@/composables/useProblems', () => ({
+  useNodeDiskPressure: () => ({ severityFor: (nodeId: string) => pressure.byNode[nodeId] }),
+}))
+
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { list: () => ['nodes', 'list'] },
   listNodes: vi.fn(),
@@ -103,5 +110,54 @@ describe('NodesPage keyboard list navigation', () => {
     moveFocus(1)
 
     expect(openFocused()).toBe(false)
+  })
+})
+
+describe('NodesPage sort', () => {
+  function withDisk(nodeId: string, hostname: string, agentStatus: string, diskUsedPercent: number, reclaimableBytes: number) {
+    return makeNode({
+      nodeId,
+      hostname,
+      agentStatus: agentStatus as never,
+      addr: '10.0.0.1',
+      telemetry: { diskUsedPercent, reclaimableBytes } as never,
+    })
+  }
+
+  beforeEach(() => {
+    __resetShortcutContext()
+    pressure.byNode = { 'n-press': 'warn' }
+    nodes.items = [
+      withDisk('n-ok', 'alpha', 'online', 20, 1),
+      withDisk('n-press', 'bravo', 'online', 90, 50),
+      withDisk('n-deg', 'charlie', 'degraded', 40, 5),
+      withDisk('n-off', 'delta', 'offline', 99, 999),
+    ]
+  })
+
+  function order(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('data-shortcut-row'))
+  }
+
+  it('puts offline, then degraded, then disk pressure first by default', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(order(wrapper)).toEqual(['n-off', 'n-deg', 'n-press', 'n-ok'])
+  })
+
+  // An offline node's reading is frozen, so it sorts last on both disk orders.
+  it.each([
+    ['disk', ['n-press', 'n-deg', 'n-ok', 'n-off']],
+    ['reclaim', ['n-press', 'n-deg', 'n-ok', 'n-off']],
+    ['name', ['n-ok', 'n-press', 'n-deg', 'n-off']],
+  ])('orders by %s', async (value, expected) => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', value)
+    await flushPromises()
+
+    expect(order(wrapper)).toEqual(expected)
   })
 })

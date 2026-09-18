@@ -65,4 +65,28 @@ describe('FilterBar', () => {
 
     expect(w.emitted('clear')).toHaveLength(1)
   })
+
+  // Sort is order, not narrowing: it leads the tail, apart from the facet run, and never makes the
+  // bar dirty on its own — only the caller's filters do.
+  it('renders the sort slot first in the tail', () => {
+    const w = mount(FilterBar, {
+      props: { label: 'Filter nodes', shown: 3, total: 4, dirty: true },
+      slots: { sort: '<button class="sort-probe">Sort</button>' },
+      global: { plugins: [makeTestI18n()] },
+    })
+
+    const tail = w.get('.fb-tail')
+    expect(tail.element.firstElementChild?.classList.contains('sort-probe')).toBe(true)
+  })
+
+  it('shows no Clear filters just because a sort is present', () => {
+    const w = mount(FilterBar, {
+      props: { label: 'Filter nodes', shown: 4, total: 4 },
+      slots: { sort: '<button class="sort-probe">Sort</button>' },
+      global: { plugins: [makeTestI18n()] },
+    })
+
+    expect(w.find('.sort-probe').exists()).toBe(true)
+    expect(w.find('.fb-clear').exists()).toBe(false)
+  })
 })

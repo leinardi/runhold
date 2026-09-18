@@ -97,7 +97,10 @@ roles in their fixed order (see the **Filter bar** spec card):
   Attention tiers, coarse buckets with name as the tiebreak: `failed` or `rejected` → a restart
   count above zero, an unhealthy probe, or a stale reading → `starting` → everything else. A
   finished job (desired `shutdown`, state `complete`) is a normal end state, not a fault, so it
-  stays steady. There is no CPU or memory option — those are sampled on the open detail page, not
+  stays steady. *Implementation limit:* the list payload carries the Engine state only — task
+  desired/current state is not projected onto a container — so `rejected` and `complete` cannot be
+  told apart from other exits: every `exited`/`dead` container takes the failed tier, a finished
+  job included, matching the card's `failed` badge. There is no CPU or memory option — those are sampled on the open detail page, not
   carried per instance on the list payload, and a card grid cannot fan out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.

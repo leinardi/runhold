@@ -374,8 +374,9 @@ describe('WorkloadCard force refresh override', () => {
 
   // A group running two images has no single current digest, so there is nothing an override could
   // target. The two facts are independent — imageState comes from the tasks, updateState from the
-  // service row — so a semver-pinned service can be mixed at the same time.
-  it('is blocked while the instances run different images', () => {
+  // service row — so a semver-pinned service can be mixed at the same time. Forcing provably does
+  // nothing there, so the override is hidden rather than offered disabled (lib/forceRefresh.ts).
+  it('is hidden while the instances run different images', () => {
     mocks.isAdmin.value = true
 
     const wrapper = mountCard({
@@ -387,9 +388,20 @@ describe('WorkloadCard force refresh override', () => {
             'the backing instances run different images; there is no single current digest to refresh',
         })
 
-    const item = forceRefreshItem(wrapper)
-    expect(item.attributes('disabled')).toBeDefined()
-    expect(item.text()).toContain('no single digest to refresh')
+    expect(forceRefreshItem(wrapper)).toBeUndefined()
+  })
+
+  it('is hidden on a digest-pinned workload', () => {
+    mocks.isAdmin.value = true
+
+    expect(forceRefreshItem(mountCard(withWorkload({ updateState: 'pinned' })))).toBeUndefined()
+  })
+
+  it('names the offline agent as the reason while stale', () => {
+    mocks.isAdmin.value = true
+
+    const item = forceRefreshItem(mountCard({ ...semverPinned, stale: true }))
+    expect(item.text()).toContain('Agent offline — action unavailable')
   })
 })
 
@@ -424,6 +436,30 @@ describe('WorkloadCard protected workloads', () => {
 
 // runhold.group is surfaced read-only: the card shows the grouping the declaration states, and
 // offers nothing that would change it.
+// The sub-line carries replicas only; the card has no CPU reading to show.
+describe('WorkloadCard identity line', () => {
+  it('shows replicas without a trailing placeholder', () => {
+    const wrapper = mountCard(withWorkload({ replicasRunning: 2, replicasDesired: 3 }))
+
+    expect(wrapper.find('.sub').text()).toBe('2/3 replicas')
+  })
+
+  it('breadcrumbs the project before the name', () => {
+    const wrapper = mountCard(withWorkload({ project: 'edge' }))
+
+    expect(wrapper.find('.proj').text()).toBe('edge/')
+    expect(wrapper.find('.proj').attributes('title')).toBe('edge')
+    expect(wrapper.find('.nmt').text()).toBe('api')
+  })
+
+  it('shows the bare name when there is no project', () => {
+    const wrapper = mountCard(withWorkload())
+
+    expect(wrapper.find('.proj').exists()).toBe(false)
+    expect(wrapper.find('.nm').text()).toBe('api')
+  })
+})
+
 describe('WorkloadCard group label', () => {
   it('shows the declared group', () => {
     const wrapper = mountCard(withWorkload({ group: 'edge' }))

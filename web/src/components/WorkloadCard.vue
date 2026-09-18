@@ -39,6 +39,7 @@ import { auditKeys } from '@/api/audit'
 import { workloadKeys } from '@/api/workloads'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { refreshGate } from '@/lib/refreshGate'
+import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
@@ -91,12 +92,13 @@ const stale = computed(() => props.workload.stale)
 
 const isProtected = computed(() => props.workload.protected)
 
-const subLine = computed(() => {
-  const running = props.workload.replicasRunning ?? 0
-  const desired = props.workload.replicasDesired ?? 0
-
-  return `${running}/${desired} · —`
-})
+// Replicas only. The CPU figure that used to follow is not planned for the card
+// (ui/workloads.md § Progressive enrichment): it is sampled on demand from the open detail page, so
+// on the card it was a permanent —.
+const subLine = computed(() => t('workloads.card.replicas', {
+  running: props.workload.replicasRunning ?? 0,
+  desired: props.workload.replicasDesired ?? 0,
+}))
 
 const computedStatus = computed(() => props.workload.status)
 
@@ -110,13 +112,9 @@ const imageLabel = computed(() =>
     : props.workload.imageRef,
 )
 
-const overridableStates = ['semver-pinned', 'monitor']
-
-const showForceRefresh = computed(() => {
-  const state = props.workload.updateState
-
-  return isSwarm.value && !!state && overridableStates.includes(state)
-})
+// Shared with the detail page (lib/forceRefresh.ts) so both overflows offer the override for the
+// same states and hide it where forcing cannot do anything — mixed images included.
+const showForceRefresh = computed(() => forceRefreshEligible(props.workload))
 
 // The primary refresh button appears when there is something to refresh to. A Compose workload
 // reaches that state exactly as a Swarm service does — Phase 6.2 runs image checks against both —
@@ -167,21 +165,16 @@ const refreshDigestBlockedHint = computed(() => {
 // Force refresh overrides a policy, not a fact. The two policy reasons the server sends —
 // "semver-pinned, a refresh needs an explicit override" and "monitor-only" — are exactly what this
 // action exists to override, so gating on them would disable the override with the policy it
-// overrides. Mixed images are not a policy: a group running two images has no single current digest
-// to refresh from, so there is nothing for an override to target and the action stays blocked.
-const isMixedImages = computed(() => props.workload.imageState === 'mixed')
-
-const forceRefreshBlocked = computed(
-  () => stale.value || !isAdmin.value || inFlight.value || isMixedImages.value,
-)
-const forceRefreshHint = computed(() => {
-  if (stale.value) return staleTooltip
-  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
-  if (inFlight.value) return t('workloads.card.hint.inFlight')
-  if (isMixedImages.value) return t('workloads.card.hint.mixedImages')
-
-  return null
-})
+// overrides. What does block it comes from the helper the detail page uses too; the card knows
+// reachability only through the projection's stale bit.
+const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
+  reachability: stale.value ? 'offline' : 'reachable',
+  isAdmin: isAdmin.value,
+  inFlight: inFlight.value,
+}))
+const forceRefreshBlocked = computed(() => forceRefreshReasonKey.value !== null)
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts
+const forceRefreshHint = computed(() => (forceRefreshReasonKey.value ? t(forceRefreshReasonKey.value) : null))
 
 function navigateToDetail() {
   void router.push(`/workloads/${props.workload.id}`)
@@ -360,8 +353,19 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         />
       </span>
       <div class="wcard-id">
+        <!-- Project is the unit people reason in ("is edge healthy?"), and a bare workload name does
+             not carry it. Breadcrumbed onto the name line as a recessive prefix, capped so a long
+             project can never squeeze the name out. -->
         <div class="nm">
-          {{ workload.name }}
+          <span
+            v-if="workload.project"
+            class="proj"
+            :title="workload.project"
+          >{{ workload.project }}<span
+            class="psep"
+            aria-hidden="true"
+          >/</span></span>
+          <span class="nmt">{{ workload.name }}</span>
         </div>
         <div class="sub faint mono">
           {{ subLine }}
@@ -742,9 +746,34 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
 }
 
 .nm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: var(--weight-semibold);
   font-size: var(--text-md);
   color: var(--fg);
+  min-width: 0;
+}
+
+/* console.css .wcard-id .nm .proj/.psep/.nmt */
+.proj {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  color: var(--fg-subtle);
+  font-weight: var(--weight-regular);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.psep {
+  color: var(--fg-faint);
+  margin-left: var(--space-1-5);
+}
+
+.nmt {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

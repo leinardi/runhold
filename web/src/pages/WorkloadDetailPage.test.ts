@@ -452,6 +452,93 @@ describe('WorkloadDetailPage command palette deep links', () => {
 
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — the bar
 // must never show a viewer an enabled button whose click would just 403.
+// The override is offered by the same predicate as the card overflow (lib/forceRefresh.ts): only
+// semver-pinned and monitor Swarm workloads, never where forcing provably does nothing. What blocks
+// it is the shared reason helper, fed by this page's normalized reachability.
+describe('WorkloadDetailPage force refresh override', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+    sessionMocks.isAdmin.value = true
+  })
+
+  afterEach(async () => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve(workloadFixture))
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({ items: [], total: 0 })
+    const { listNodes } = await import('@/api/nodes')
+    vi.mocked(listNodes).mockResolvedValue([])
+  })
+
+  async function mountWith(overrides: Record<string, unknown>) {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve({ ...workloadFixture, ...overrides } as never))
+    // The leaf stub renders its label, so the override is found by what it says rather than by
+    // its position in a menu whose length is what these cases vary.
+    const wrapper = mountWithQuery(WorkloadDetailPage, {
+      stubs: { ...globalStubs, DropdownMenuItem: { props: ['disabled'], template: '<div><slot /></div>' } },
+    })
+    await flushPromises()
+
+    return wrapper
+  }
+
+  function forceRefreshItem(wrapper: Awaited<ReturnType<typeof mountWith>>) {
+    return wrapper.findAllComponents(DropdownMenuItem).find((item) => item.text().includes('Force refresh'))
+  }
+
+  it('offers it, enabled, on a reachable semver-pinned workload', async () => {
+    const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))
+
+    expect(item).toBeDefined()
+    expect(item!.props('disabled')).toBe(false)
+  })
+
+  it('hides it on a digest-pinned workload', async () => {
+    expect(forceRefreshItem(await mountWith({ updateState: 'pinned' }))).toBeUndefined()
+  })
+
+  it('hides it while the instances run different images', async () => {
+    expect(forceRefreshItem(await mountWith({ updateState: 'monitor', imageState: 'mixed' }))).toBeUndefined()
+  })
+
+  // A degraded agent is connected but cannot reach Docker, so it cannot run the refresh either.
+  it('blocks it with the agent-offline reason when the desired task node is degraded', async () => {
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({
+      items: [{ taskId: 't1', nodeId: 'node-a', desiredState: 'running', currentState: 'running' }],
+      total: 1,
+    } as never)
+    const { listNodes } = await import('@/api/nodes')
+    vi.mocked(listNodes).mockResolvedValue([{ nodeId: 'node-a', hostname: 'node-a', agentStatus: 'degraded' }] as never)
+
+    const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
+
+    expect(item.props('disabled')).toBe(true)
+    expect(item.attributes('title')).toBe('Agent offline — action unavailable')
+  })
+
+  it('keeps the reachability-unknown reason when the tasks query fails', async () => {
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockRejectedValue(new Error('network error'))
+
+    const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
+
+    expect(item.props('disabled')).toBe(true)
+    expect(item.attributes('title')).toBe('Node reachability unknown — action unavailable')
+  })
+
+  it('blocks it for a viewer', async () => {
+    sessionMocks.isAdmin.value = false
+
+    const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))!
+
+    expect(item.props('disabled')).toBe(true)
+    expect(item.attributes('title')).toBe('Admin role required')
+  })
+})
+
 describe('WorkloadDetailPage restart/remove admin gating', () => {
   beforeEach(() => {
     routeMocks.query = {}

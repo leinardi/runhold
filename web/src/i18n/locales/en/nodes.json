@@ -20,7 +20,14 @@
       },
       "stateAxisAriaLabel": "Agent connectivity",
       "roleFacet": "Role",
-      "roleFacetAll": "All roles"
+      "roleFacetAll": "All roles",
+      "sort": {
+        "ariaLabel": "Sort nodes",
+        "attention": "Attention first",
+        "name": "Name A–Z",
+        "disk": "Disk used high–low",
+        "reclaim": "Reclaimable high–low"
+      }
     },
     "card": {
       "openAriaLabel": "Open node {name}",

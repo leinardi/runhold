@@ -51,6 +51,7 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { refreshGate } from '@/lib/refreshGate'
+import { forceRefreshBlockedReason, forceRefreshEligible, type Reachability } from '@/lib/forceRefresh'
 import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
 import { formatDateTime, formatRelative } from '@/composables/useTimeFormat'
 import { hostnamesOf } from '@/composables/useNodeNames'
@@ -321,6 +322,21 @@ const isBlocked = computed(() => {
   })
 })
 
+// The same inputs as isBlocked, normalized into the one reachability state the shared force-refresh
+// helper takes (lib/forceRefresh.ts). confirmedOffline wins over unknown for the reason given on
+// blockedReason below; a degraded agent is told apart from an offline one so the helper, not this
+// page, decides how each reads.
+const reachability = computed((): Reachability => {
+  if (confirmedOffline.value) return 'offline'
+  if (reachabilityUnknown.value) return 'unknown'
+  const nodeMap = new Map(nodes.value.map(n => [n.nodeId, n]))
+  const statuses = reachableTaskNodeIds.value.map(id => nodeMap.get(id)?.agentStatus)
+  if (statuses.includes('offline')) return 'offline'
+  if (statuses.some(status => isAgentUnreachable(status))) return 'degraded'
+
+  return 'reachable'
+})
+
 // Single source of truth for "why is this action blocked by reachability" text, shared by every
 // action gated on isBlocked (Logs, Terminal, Restart, Refresh, Force Refresh, Remove) so they
 // can never drift on whether a query failure (unknown) vs a confirmed offline agent gets
@@ -443,12 +459,16 @@ const removeBlocked = computed(() => swarmOnly.value || removeGateBlocked.value)
 // DropdownMenuItem's :disabled already checks, surfaced here as one reason string for its title
 // tooltip — mirrors restartReason/removeReason so all four reachability-gated actions never
 // disagree on why they're disabled.
-const forceRefreshReason = computed(() => {
-  if (isBlocked.value) return blockedReason.value
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
-  if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
-  return undefined
-})
+const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
+  reachability: reachability.value,
+  isAdmin: isAdmin.value,
+  inFlight: inFlight.value,
+}))
+const forceRefreshBlocked = computed(() => forceRefreshReasonKey.value !== null)
+const forceRefreshReason = computed(() =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts
+  forceRefreshReasonKey.value ? t(forceRefreshReasonKey.value) : undefined,
+)
 
 // Replica display text
 const replicaText = computed(() => {
@@ -564,8 +584,6 @@ const majorIsTheOnlyRefusal = computed(() =>
   && workload.value?.imageState !== 'mixed',
 )
 
-const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor'])
-
 // Which refresh operation this workload gets and whether it may be offered — the same gate the
 // workload card runs, so the two surfaces cannot disagree about a refusal or dispatch to different
 // endpoints. Everything after the gate is the Swarm update-state matrix, which has no Compose
@@ -630,10 +648,9 @@ const refreshBlocked = computed(() => {
   return t('workloads.detail.actionReason.notOverrideEligible')
 })
 
-const refreshRequiresOverride = computed(() => {
-  const state = service.value?.updateState
-  return !!state && state !== 'update-available' && refreshableStates.has(state)
-})
+// The same predicate as the card overflow (lib/forceRefresh.ts), read off the projection both
+// surfaces render from, so the two never offer the override for different states.
+const refreshRequiresOverride = computed(() => forceRefreshEligible(workload.value))
 
 type ConfirmAction = 'refresh-digest' | 'restart' | 'remove'
 
@@ -991,7 +1008,7 @@ async function handleCopyId() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 v-if="refreshRequiresOverride"
-                :disabled="isBlocked || actionPending || inFlight || !isAdmin"
+                :disabled="forceRefreshBlocked || actionPending"
                 :title="forceRefreshReason"
                 @click="showForceRefreshConfirm = true"
               >

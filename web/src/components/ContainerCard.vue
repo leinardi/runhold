@@ -41,6 +41,7 @@ import UpdateBadge from './UpdateBadge.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
+import { containerStatus as statusOf } from '@/lib/containerStatus'
 
 export interface CardWorkload {
   id: string
@@ -83,18 +84,7 @@ const showRestartConfirm = ref(false)
 const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
 const actionPending = ref(false)
 
-type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
-
-// fallow-ignore-next-line complexity
-const containerStatus = computed((): ContainerStatus => {
-  const s = props.container.status.toLowerCase()
-  if (s === 'running') return 'running'
-  if (s === 'exited' || s === 'dead') return 'failed'
-  if (s === 'paused') return 'paused'
-  if (s === 'restarting') return 'restarting'
-  if (s === 'created') return 'pending'
-  return 'pending'
-})
+const containerStatus = computed(() => statusOf(props.container))
 
 // Shorten Swarm-task names: "service.slot.taskid25charhash" → "service.slot.taskid6"
 const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/

@@ -28,6 +28,11 @@ import { stubViewport } from '@/test/viewport'
 
 const queryData = vi.hoisted(() => ({
   containers: { items: [] as Record<string, unknown>[] },
+  // When set, the containers query runs its real queryFn — listAllContainers over a paged apiFetch —
+  // instead of answering with the fixture above.
+  runContainersQuery: false,
+  agents: [] as Record<string, unknown>[],
+  apiFetch: vi.fn(),
 }))
 
 // The page seeds its node facet from ?node=, which is where "View containers on this node" lands.
@@ -38,19 +43,30 @@ vi.mock('vue-router', () => ({ useRoute: () => routeMocks }))
 // The page reads four queries with different shapes: containers and services answer {items}, agents
 // and nodes answer bare arrays.
 vi.mock('@tanstack/vue-query', () => ({
-  useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+  useQuery: ({ queryKey, queryFn }: {
+    queryKey: readonly unknown[]
+    queryFn: (ctx: { signal?: AbortSignal }) => Promise<unknown>
+  }) => {
     const kind = queryKey[0]
+    if (kind === 'containers' && queryData.runContainersQuery) {
+      const data = ref<unknown>(undefined)
+      void queryFn({}).then((result) => { data.value = result })
+
+      return { data, isPending: ref(false), isError: ref(false) }
+    }
     const data = kind === 'containers'
       ? queryData.containers
-      : kind === 'services' ? { items: [] } : []
+      : kind === 'services' ? { items: [] } : kind === 'agents' ? queryData.agents : []
 
     return { data: ref(data), isPending: ref(false), isError: ref(false) }
   },
 }))
 
-vi.mock('@/api/containers', () => ({
-  containerKeys: { list: (params?: unknown) => ['containers', 'list', params ?? {}] },
-  listContainers: vi.fn(),
+// The containers module stays real, so the page's inventory load is exercised end to end; only the
+// transport beneath it is replaced.
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  apiFetch: queryData.apiFetch,
 }))
 
 vi.mock('@/api/services', () => ({
@@ -196,5 +212,118 @@ describe('ContainersPage filter sheet', () => {
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
+  })
+})
+
+// The grid filters and sorts client-side, so it must hold the whole inventory: sorted over the first
+// page alone, an exited container on page two would never lead the grid.
+describe('ContainersPage inventory and sort', () => {
+  const inventory = Array.from({ length: 700 }, (_, i) =>
+    makeContainer({
+      containerId: `ctr-${String(i).padStart(3, '0')}`,
+      name: `app-${String(i).padStart(3, '0')}`,
+      nodeId: 'node-1',
+      // The one failed container sits on the second page of 500.
+      status: i === 650 ? 'exited' : 'running',
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    }))
+
+  beforeEach(() => {
+    __resetShortcutContext()
+    queryData.runContainersQuery = true
+    queryData.apiFetch.mockReset().mockImplementation((url: string) => {
+      const params = new URL(url, 'http://x').searchParams
+      const limit = Number(params.get('limit'))
+      const offset = Number(params.get('offset') ?? 0)
+
+      return Promise.resolve({ items: inventory.slice(offset, offset + limit), total: inventory.length })
+    })
+  })
+
+  afterEach(() => {
+    queryData.runContainersQuery = false
+  })
+
+  function renderedIds(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper.findAll('[data-shortcut-row]').map((card) => card.attributes('data-shortcut-row'))
+  }
+
+  it('pages through the whole inventory', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(queryData.apiFetch).toHaveBeenCalledTimes(2)
+    expect(queryData.apiFetch.mock.calls[1]![0]).toContain('offset=500')
+    expect(renderedIds(wrapper)).toHaveLength(700)
+    expect(wrapper.get('.fb-count').text()).toBe('700 of 700')
+  })
+
+  it('leads with an exited container from the second page', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(renderedIds(wrapper)[0]).toBe('ctr-650')
+  })
+
+  it('offers the kit orders and applies newest first', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('.sort-chip').text()).toContain('Attention first')
+
+    const chip = wrapper.findComponent({ name: 'SortChip' })
+    expect(chip.props('options').map((o: { value: string }) => o.value))
+      .toEqual(['attention', 'name', 'workload', 'node', 'restarts', 'newest'])
+    chip.vm.$emit('update:modelValue', 'newest')
+    await flushPromises()
+
+    expect(renderedIds(wrapper)[0]).toBe('ctr-699')
+  })
+
+  // Sort is order, not narrowing: it must not make the bar dirty, and Clear filters keeps it.
+  it('keeps the chosen order through Clear filters', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', 'restarts')
+    await flushPromises()
+    expect(wrapper.find('.fb-clear').exists()).toBe(false)
+
+    await wrapper.find('input[type="search"]').setValue('app')
+    await wrapper.get('.fb-clear').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.sort-chip').text()).toContain('Restarts high–low')
+  })
+})
+
+describe('ContainersPage attention tiers', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+  })
+
+  afterEach(() => {
+    queryData.agents = []
+  })
+
+  it('orders failed, then restarting, unhealthy or stale, then starting, then running', async () => {
+    // The same offline-node input the card's stale marker reads.
+    queryData.agents = [{ agentId: 'agent-2', nodeId: 'node-2', status: 'offline' }]
+    queryData.containers = {
+      items: [
+        makeContainer({ containerId: 'ok', name: 'a-ok', status: 'running' }),
+        makeContainer({ containerId: 'created', name: 'b-created', status: 'created' }),
+        makeContainer({ containerId: 'unhealthy', name: 'c-unhealthy', status: 'running', healthStatus: 'unhealthy' }),
+        makeContainer({ containerId: 'restarted', name: 'd-restarted', status: 'running', restartCount: 3 }),
+        makeContainer({ containerId: 'dead', name: 'e-dead', status: 'dead' }),
+        makeContainer({ containerId: 'stale', name: 'f-stale', status: 'running', nodeId: 'node-2' }),
+      ],
+    }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-shortcut-row]').map((c) => c.attributes('data-shortcut-row')))
+      .toEqual(['dead', 'unhealthy', 'restarted', 'stale', 'created', 'ok'])
   })
 })

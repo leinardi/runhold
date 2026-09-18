@@ -267,7 +267,7 @@ function toggleReducedMotion() {
 
 .settings-grid {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: 232px minmax(0, 1fr);
   gap: var(--space-4-5);
   align-items: start;
 }

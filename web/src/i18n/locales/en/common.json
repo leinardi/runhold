@@ -24,6 +24,9 @@
       "triggerActive": "Filters ({count})",
       "done": "Done",
       "clear": "Clear filters"
+    },
+    "sort": {
+      "label": "Sort"
     }
   }
 }

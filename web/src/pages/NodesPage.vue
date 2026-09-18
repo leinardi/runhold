@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX } from '@lucide/vue'
@@ -30,7 +30,9 @@ import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
+import SortChip from '@/components/SortChip.vue'
 import { facetOptions } from '@/lib/facets'
+import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useNodeDiskPressure } from '@/composables/useProblems'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -85,8 +87,44 @@ function matchesRole(n: Node): boolean {
   return roleFilter.value === '' || n.role === roleFilter.value
 }
 
+// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
+// leaves it alone (lib/sortCards.ts).
+const sort = ref('attention')
+
+// An offline agent never sits below a healthy node. The pressure tier reads the same verdict the
+// card's pressure tag renders, so a card's position always agrees with the badge it shows.
+function attentionTier(n: Node): number {
+  if (n.agentStatus === 'offline') return 0
+  if (n.agentStatus !== 'online') return 1
+
+  return diskPressureFor(n.nodeId) ? 2 : 3
+}
+
+// An offline node's disk reading is frozen, not zero, and the card shows none — it sorts last.
+function liveTelemetry(n: Node) {
+  return n.agentStatus === 'offline' ? undefined : n.telemetry
+}
+
+const NODE_SORTS: Record<string, SortSpec<Node>> = {
+  attention: { tier: attentionTier },
+  name: {},
+  disk: { key: (n) => liveTelemetry(n)?.diskUsedPercent ?? null, dir: -1 },
+  reclaim: { key: (n) => liveTelemetry(n)?.reclaimableBytes ?? null, dir: -1 },
+}
+
+const sortOptions = computed(() => [
+  { value: 'attention', label: t('nodes.page.sort.attention') },
+  { value: 'name', label: t('nodes.page.sort.name') },
+  { value: 'disk', label: t('nodes.page.sort.disk') },
+  { value: 'reclaim', label: t('nodes.page.sort.reclaim') },
+])
+
 const filtered = computed(() =>
-  nodes.value.filter((n) => matchesSearch(n) && matchesAgent(n) && matchesRole(n)),
+  sortCards(
+    nodes.value.filter((n) => matchesSearch(n) && matchesAgent(n) && matchesRole(n)),
+    NODE_SORTS[sort.value] ?? NODE_SORTS.attention,
+    (n) => n.hostname,
+  ),
 )
 
 // No `open`: a card is a role="button" and owns Enter itself — see WorkloadsPage.
@@ -144,6 +182,14 @@ const roleOptions = computed(() =>
       :dirty="isFiltered"
       @clear="clearFilters"
     >
+      <template #sort>
+        <SortChip
+          v-model="sort"
+          :label="t('nodes.page.sort.ariaLabel')"
+          :options="sortOptions"
+        />
+      </template>
+
       <SearchInput
         ref="searchRef"
         v-model="searchQuery"

@@ -22,7 +22,16 @@
       },
       "stateAxisAriaLabel": "Container state",
       "nodeFacet": "Node",
-      "nodeFacetAll": "All nodes"
+      "nodeFacetAll": "All nodes",
+      "sort": {
+        "ariaLabel": "Sort containers",
+        "attention": "Attention first",
+        "name": "Name A–Z",
+        "workload": "Workload",
+        "node": "Node",
+        "restarts": "Restarts high–low",
+        "newest": "Newest first"
+      }
     },
     "card": {
       "openAriaLabel": "Open {name}",
