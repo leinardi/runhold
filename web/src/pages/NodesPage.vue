@@ -158,6 +158,11 @@ const roleOptions = computed(() =>
         :options="stateOptions"
       />
 
+      <span
+        class="fb-sep"
+        aria-hidden="true"
+      />
+
       <FacetChip
         v-model="roleFilter"
         :label="t('nodes.page.roleFacet')"

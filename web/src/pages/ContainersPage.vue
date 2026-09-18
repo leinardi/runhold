@@ -285,19 +285,21 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
         :label="t('containers.page.filtersSheetTitle')"
         :active-count="activeSheetFilters"
       >
-        <div class="filter-controls">
-          <QuickFilters
-            v-model="activeFilter"
-            :label="t('containers.page.stateAxisAriaLabel')"
-            :options="stateOptions"
-          />
-          <FacetChip
-            v-model="nodeFilter"
-            :label="t('containers.page.nodeFacet')"
-            :all-label="t('containers.page.nodeFacetAll')"
-            :options="nodeOptions"
-          />
-        </div>
+        <QuickFilters
+          v-model="activeFilter"
+          :label="t('containers.page.stateAxisAriaLabel')"
+          :options="stateOptions"
+        />
+        <span
+          class="fb-sep"
+          aria-hidden="true"
+        />
+        <FacetChip
+          v-model="nodeFilter"
+          :label="t('containers.page.nodeFacet')"
+          :all-label="t('containers.page.nodeFacetAll')"
+          :options="nodeOptions"
+        />
       </FilterSheet>
     </FilterBar>
 
@@ -411,15 +413,6 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
 
 .search-wrap__input:focus {
   border-color: var(--ring);
-}
-
-.filter-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  /* Wraps: inside the filter sheet this row has only a phone's width to itself, and controls that
-     cannot wrap become a horizontal scroll inside a bottom sheet. */
-  flex-wrap: wrap;
 }
 
 .containers__grid {

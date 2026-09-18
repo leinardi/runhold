@@ -23,7 +23,9 @@
   a bottom-sheet form on mobile").
 
   The chips are the caller's own — this holds them, it does not define them, so a page's filters
-  read the same in both places and nothing here has to know what any of them mean. The count in the
+  read the same in both places and nothing here has to know what any of them mean. Pass them flat,
+  with no wrapper: inline they become the filter bar's own flex items, so each one wraps to the next
+  row by itself instead of dragging the whole group down with it (ui_kits/console/Workloads.jsx). The count in the
   button is how many are active, because a collapsed filter set that says nothing about itself is
   how an operator ends up staring at a filtered list wondering where the rest went.
 -->
@@ -118,13 +120,20 @@ const swipe = useSwipeDismiss(close)
   touch-action: none;
 }
 
+/* Wraps as a row: the callers pass their controls flat, and a phone's width is all this has. */
 .filtersheet__body {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) 0;
   max-height: 60vh;
   overflow-y: auto;
+}
+
+/* The role separator divides controls in the bar; in the sheet they already stack. */
+.filtersheet__body :deep(.fb-sep) {
+  display: none;
 }
 
 .filtersheet__done {

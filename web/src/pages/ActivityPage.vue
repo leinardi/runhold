@@ -280,54 +280,52 @@ const activeSheetFilters = computed(
         :label="t('activity.page.filtersSheetTitle')"
         :active-count="activeSheetFilters"
       >
-        <div class="filter-facets">
-          <FacetChip
-            v-model="targetTypeFilter"
-            :label="t('activity.page.facet.resource.label')"
-            :all-label="t('activity.page.facet.resource.all')"
-            :options="targetTypeOptions"
-          />
-          <FacetChip
-            v-model="nodeFilter"
-            :label="t('activity.page.facet.node.label')"
-            :all-label="t('activity.page.facet.node.all')"
-            :options="nodeOptions"
-          />
-          <FacetChip
-            v-model="actionFilter"
-            :label="t('activity.page.facet.action.label')"
-            :all-label="t('activity.page.facet.action.all')"
-            :options="actionOptions"
-          />
-          <FacetChip
-            v-model="resultFilter"
-            :label="t('activity.page.facet.result.label')"
-            :all-label="t('activity.page.facet.result.all')"
-            :options="resultOptions"
-          />
-          <FacetChip
-            v-model="triggerFilter"
-            :label="t('activity.page.facet.trigger.label')"
-            :all-label="t('activity.page.facet.trigger.all')"
-            :options="triggerOptions"
-          />
-          <FacetChip
-            v-model="rangeFilter"
-            :label="t('activity.page.facet.range.label')"
-            :all-label="t('activity.page.facet.range.all')"
-            :options="rangeOptions"
-          />
-          <!-- Not a facet: the run filter exists only when an operator arrived from a maintenance
-               run, and it is a toggle that undoes itself rather than one value out of many. -->
-          <FilterChip
-            v-if="runIdFilter"
-            active
-            :title="t('activity.page.runIdFilterClear')"
-            @click="clearRunIdFilter"
-          >
-            {{ t('activity.page.runIdFilter', { id: runIdFilter.slice(0, 8) }) }}
-          </FilterChip>
-        </div>
+        <FacetChip
+          v-model="targetTypeFilter"
+          :label="t('activity.page.facet.resource.label')"
+          :all-label="t('activity.page.facet.resource.all')"
+          :options="targetTypeOptions"
+        />
+        <FacetChip
+          v-model="nodeFilter"
+          :label="t('activity.page.facet.node.label')"
+          :all-label="t('activity.page.facet.node.all')"
+          :options="nodeOptions"
+        />
+        <FacetChip
+          v-model="actionFilter"
+          :label="t('activity.page.facet.action.label')"
+          :all-label="t('activity.page.facet.action.all')"
+          :options="actionOptions"
+        />
+        <FacetChip
+          v-model="resultFilter"
+          :label="t('activity.page.facet.result.label')"
+          :all-label="t('activity.page.facet.result.all')"
+          :options="resultOptions"
+        />
+        <FacetChip
+          v-model="triggerFilter"
+          :label="t('activity.page.facet.trigger.label')"
+          :all-label="t('activity.page.facet.trigger.all')"
+          :options="triggerOptions"
+        />
+        <FacetChip
+          v-model="rangeFilter"
+          :label="t('activity.page.facet.range.label')"
+          :all-label="t('activity.page.facet.range.all')"
+          :options="rangeOptions"
+        />
+        <!-- Not a facet: the run filter exists only when an operator arrived from a maintenance
+             run, and it is a toggle that undoes itself rather than one value out of many. -->
+        <FilterChip
+          v-if="runIdFilter"
+          active
+          :title="t('activity.page.runIdFilterClear')"
+          @click="clearRunIdFilter"
+        >
+          {{ t('activity.page.runIdFilter', { id: runIdFilter.slice(0, 8) }) }}
+        </FilterChip>
       </FilterSheet>
     </FilterBar>
 
@@ -427,15 +425,6 @@ const activeSheetFilters = computed(
   opacity: 0.4;
   cursor: not-allowed;
 }
-
-/* The six facets wrap as a unit after the separator, rather than stranding one chip on a line. */
-.filter-facets {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
 
 .card {
   background: var(--surface-2);

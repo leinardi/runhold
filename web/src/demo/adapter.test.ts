@@ -250,7 +250,7 @@ describe('demo release fixtures', () => {
     expect(page.counts.releasesAvailable).toBe(7)
   })
 
-  it('filters the workload list by the New release chip', () => {
+  it('filters the workload list by the New releases chip', () => {
     const filtered = adapter.listWorkloadsData(
       new URLSearchParams({ limit: '500', chip: 'newRelease' }),
     )
@@ -261,7 +261,7 @@ describe('demo release fixtures', () => {
 
   // The chip counts exactly what the chip filters — a count taken one way and a list taken another
   // is how a filter comes to show three rows above a badge claiming seven.
-  it('counts exactly the workloads the New release chip returns', () => {
+  it('counts exactly the workloads the New releases chip returns', () => {
     const page = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' }))
     const filtered = adapter.listWorkloadsData(
       new URLSearchParams({ limit: '500', chip: 'newRelease' }),

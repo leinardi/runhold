@@ -315,29 +315,32 @@ function loadMore() {
           :options="chipOptions"
         />
 
-        <div class="filter-facets">
-          <FacetChip
-            v-model="typeFilter"
-            :label="t('workloads.page.typeFilterAriaLabel')"
-            :all-label="t('workloads.page.type.all')"
-            :options="typeOptions"
-          />
-          <FacetChip
-            v-if="projects.length"
-            v-model="projectFilter"
-            :label="t('workloads.page.projectFilterAriaLabel')"
-            :all-label="t('workloads.page.project.all')"
-            :options="projectOptions"
-          />
-          <!-- Absent when nothing declares a group: an empty picker filters nothing. -->
-          <FacetChip
-            v-if="groups.length"
-            v-model="groupFilter"
-            :label="t('workloads.page.groupFilterAriaLabel')"
-            :all-label="t('workloads.page.group.all')"
-            :options="groupOptions"
-          />
-        </div>
+        <span
+          class="fb-sep"
+          aria-hidden="true"
+        />
+
+        <FacetChip
+          v-model="typeFilter"
+          :label="t('workloads.page.typeFilterAriaLabel')"
+          :all-label="t('workloads.page.type.all')"
+          :options="typeOptions"
+        />
+        <FacetChip
+          v-if="projects.length"
+          v-model="projectFilter"
+          :label="t('workloads.page.projectFilterAriaLabel')"
+          :all-label="t('workloads.page.project.all')"
+          :options="projectOptions"
+        />
+        <!-- Absent when nothing declares a group: an empty picker filters nothing. -->
+        <FacetChip
+          v-if="groups.length"
+          v-model="groupFilter"
+          :label="t('workloads.page.groupFilterAriaLabel')"
+          :all-label="t('workloads.page.group.all')"
+          :options="groupOptions"
+        />
       </FilterSheet>
     </FilterBar>
 
@@ -458,15 +461,6 @@ function loadMore() {
   font-size: var(--text-sm);
   color: var(--fg-subtle);
   margin: 0;
-}
-
-/* The three facets sit together after the quick-filter axis, and wrap as a unit rather than
-   letting one chip strand itself on a line of its own. */
-.filter-facets {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 .group {

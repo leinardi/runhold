@@ -80,7 +80,7 @@ underlying signals, the following placeholders are used:
   Docker happened to overwrite the field. The chip counts `rollback_started` and `rollback_paused`.
 - **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
   `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
-- **New release** (v0.7) — workloads whose repository publishes a newer version, from the projected
+- **New releases** (v0.7) — workloads whose repository publishes a newer version, from the projected
   `release` object rather than from `updateState`: a newer minor or patch never changes the update
   state, so counting only `major-available` would undercount the chip.
 
@@ -102,8 +102,8 @@ card:
       above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
       no rollback does not count).
     - **Updates available** — workloads with a same-reference digest available (update-available
-      state). Digest-only: a newer *version* is the New release chip's, not this one's.
-    - **New release** (v0.7) — workloads whose repository publishes a newer version. Separate from
+      state). Digest-only: a newer *version* is the New releases chip's, not this one's.
+    - **New releases** (v0.7) — workloads whose repository publishes a newer version. Separate from
       Updates available because the two mean different things: one offers an action Runhold can
       perform, the other reports something only an IaC change can adopt.
 - **Type** (role 3, v0.6) — single-select facet menu: `All types` / `Swarm` / `Compose` /

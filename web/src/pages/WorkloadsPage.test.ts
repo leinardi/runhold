@@ -252,26 +252,48 @@ describe('WorkloadsPage server-side filtering', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(chipByText(wrapper, 'New release').text()).toContain('6')
+    expect(chipByText(wrapper, 'New releases').text()).toContain('6')
     expect(chipByText(wrapper, 'Updates available').text()).toContain('9')
+  })
+
+  // Each control is its own filter-bar item, as in the UI kit: a wrapper around the facets would
+  // make them wrap to the next row as one block instead of one at a time.
+  it('lays the filter controls flat in the bar, with a separator between axis and facets', async () => {
+    response.items = [makeWorkload()]
+    response.total = 1
+    response.projects = ['shop']
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const bar = wrapper.get('.filterbar').element
+    const children = Array.from(bar.children)
+    const axis = bar.querySelector('[role="radiogroup"]')!
+    const sep = bar.querySelector('.fb-sep')!
+    const facets = Array.from(bar.querySelectorAll('.facet-chip'))
+
+    expect(facets.length).toBeGreaterThan(1)
+    for (const el of [axis, sep, ...facets]) expect(el.parentElement).toBe(bar)
+    expect(children.indexOf(axis)).toBeLessThan(children.indexOf(sep))
+    expect(children.indexOf(sep)).toBeLessThan(children.indexOf(facets[0]!))
   })
 
   // The count is the server's over the whole matching set, so the filtered page has to be the
   // server's too — a client-side narrowing of the loaded page would show fewer cards than the chip
   // it was reached from claims.
-  it('re-queries the server when the New release chip is selected', async () => {
+  it('re-queries the server when the New releases chip is selected', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
     expect(lastParams().chip).toBe('all')
 
-    await chipByText(wrapper, 'New release').trigger('click')
+    await chipByText(wrapper, 'New releases').trigger('click')
     await flushPromises()
 
     expect(lastParams().chip).toBe('newRelease')
   })
 
-  it('asks the server for the New release chip a URL names', async () => {
+  it('asks the server for the New releases chip a URL names', async () => {
     routeMocks.query = { filter: 'newRelease' }
 
     mountPage()
