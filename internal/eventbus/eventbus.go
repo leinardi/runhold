@@ -50,7 +50,10 @@ const (
 	// /unknown, from Docker's own NodeState) changes across an inventory snapshot — distinct from
 	// EventAgentStatusChanged, which reports the agent WS connection / local Docker daemon health,
 	// not Swarm's view of node reachability (notifications.md "node.unhealthy").
-	EventNodeStatusChanged    EventType = "node.status_changed"
+	EventNodeStatusChanged EventType = "node.status_changed"
+	// EventAuditEvent announces an audit event that has already been persisted. Its payload is an
+	// audit.StreamEvent — the non-secret projection — never the audit.Event itself: the browser
+	// stream marshals the payload verbatim, and an Event carries PrevState (security.md §5.7).
 	EventAuditEvent           EventType = "audit.event"
 	EventLogsChunk            EventType = "logs.chunk"
 	EventLogsEnd              EventType = "logs.end"

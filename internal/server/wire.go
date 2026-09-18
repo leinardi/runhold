@@ -89,7 +89,9 @@ type busAuditor struct {
 func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
 	err := ba.inner.Record(ctx, evt)
 	if err == nil {
-		ba.PublishAudit(evt)
+		// Only the bus: a sink-backed inner auditor has already fanned this event out from its own
+		// Record, and announcing it again here would deliver it to every sink twice.
+		ba.publishBus(evt)
 	}
 
 	return err //nolint:wrapcheck // pass-through; the inner auditor already provides error context
@@ -98,10 +100,26 @@ func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
 // PublishAudit announces an already-recorded audit event, satisfying dispatcher.AuditPublisher.
 //
 // The dispatcher appends its own events inside the settle transaction rather than through Record,
-// so that exactly one event exists per operation even when a completing action races the sweep;
-// this is how those events still reach the browser stream.
+// so that exactly one event exists per operation even when a completing action races the sweep.
+// That bypass is also why the sink fan-out is repeated here: Record's own fan-out never ran for
+// these events, so without this a container restart, removal, prune or digest refresh would reach
+// no webhook or syslog sink at all.
 func (ba *busAuditor) PublishAudit(evt *audit.Event) {
-	ba.bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent, Payload: *evt})
+	ba.publishBus(evt)
+
+	fanout, ok := ba.inner.(audit.SinkFanout)
+	if ok {
+		fanout.Fanout(evt)
+	}
+}
+
+// publishBus publishes the safe projection of evt — never the Event itself, which carries
+// PrevState (security.md §5.7).
+func (ba *busAuditor) publishBus(evt *audit.Event) {
+	ba.bus.Publish(eventbus.Event{
+		Type:    eventbus.EventAuditEvent,
+		Payload: audit.NewStreamEvent(evt),
+	})
 }
 
 // wireReleaseDetection installs what release detection needs on the image-check engine.

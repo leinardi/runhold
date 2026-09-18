@@ -32,6 +32,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 // Timeline lanes (observability/services.md §7.3.2). The lane tells the operator where a fact
@@ -261,9 +262,11 @@ func auditTimelineEntries(rows []db.AuditEvent, nodeHostnames map[string]string)
 			node = hostnameOr(nodeHostnames, row.NodeID.String)
 		}
 
+		// Rows written before the insert site redacted still hold raw text, so the lane redacts
+		// again on the way out (security.md §5.7).
 		summary := row.Actor
 		if row.ErrorDetails.Valid && row.ErrorDetails.String != "" {
-			summary = joinSummary(summary, row.ErrorDetails.String)
+			summary = joinSummary(summary, redact.URLUserinfo(row.ErrorDetails.String))
 		}
 
 		entries = append(entries, timelineEntry{

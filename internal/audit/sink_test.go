@@ -25,6 +25,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -190,6 +191,110 @@ func TestSinkAuditor_InnerFailureSkipsFanout(t *testing.T) {
 
 	if hit != 0 {
 		t.Errorf("webhook was hit %d times; a failed Record must not fan out", hit)
+	}
+}
+
+// countingSink records every delivered event so a test can assert both what arrived and how often.
+type countingSink struct {
+	delivered chan Event
+}
+
+func newCountingSink() *countingSink {
+	return &countingSink{delivered: make(chan Event, 8)}
+}
+
+func (*countingSink) Name() string   { return "counting" }
+func (*countingSink) Target() string { return "memory" }
+
+func (s *countingSink) Deliver(_ context.Context, evt *Event) error {
+	s.delivered <- *evt
+
+	return nil
+}
+
+// TestSinkAuditor_FanoutDeliversWithoutRecording pins that an event appended outside Record — as
+// the dispatcher does, inside its settle transaction — still reaches the sinks, and that it is
+// neither written again nor delivered twice.
+func TestSinkAuditor_FanoutDeliversWithoutRecording(t *testing.T) {
+	t.Parallel()
+
+	inner := &recordingAuditor{}
+	sink := newCountingSink()
+	sinkAud := NewSinkAuditor(inner, []Sink{sink})
+
+	defer sinkAud.Close()
+
+	sinkAud.Fanout(&Event{OperationID: "op-fanout", Action: "container.restart"})
+
+	select {
+	case got := <-sink.delivered:
+		if got.OperationID != "op-fanout" {
+			t.Errorf("delivered operation ID = %q, want op-fanout", got.OperationID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("sink received no event")
+	}
+
+	select {
+	case got := <-sink.delivered:
+		t.Fatalf("event delivered twice: %+v", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	inner.mu.Lock()
+	recorded := len(inner.events)
+	inner.mu.Unlock()
+
+	if recorded != 0 {
+		t.Errorf("Fanout wrote %d events; it must never persist", recorded)
+	}
+}
+
+// TestSinkAuditor_RecordDeliversOnce pins that routing Record through Fanout did not double up the
+// fan-out it already performed.
+func TestSinkAuditor_RecordDeliversOnce(t *testing.T) {
+	t.Parallel()
+
+	sink := newCountingSink()
+	sinkAud := NewSinkAuditor(&recordingAuditor{}, []Sink{sink})
+
+	defer sinkAud.Close()
+
+	err := sinkAud.Record(context.Background(), &Event{OperationID: "op-once"})
+	if err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+
+	select {
+	case <-sink.delivered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("sink received no event")
+	}
+
+	select {
+	case got := <-sink.delivered:
+		t.Fatalf("event delivered twice: %+v", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// TestNewSinkPayload_RedactsURLUserinfo pins that a Docker error carrying a DOCKER_HOST credential
+// is stripped before it leaves the box. Sinks receive the in-memory Event, not the stored row, so
+// the insert-site redaction never ran on this copy (security.md §5.7).
+func TestNewSinkPayload_RedactsURLUserinfo(t *testing.T) {
+	t.Parallel()
+
+	payload := newSinkPayload(&Event{
+		Action:       "container.restart",
+		ErrorDetails: `Cannot connect to the Docker daemon at tcp://user:secret@host:2376`,
+	})
+
+	if strings.Contains(payload.ErrorDetails, "secret") {
+		t.Errorf("credential leaked to sink: %q", payload.ErrorDetails)
+	}
+
+	if !strings.Contains(payload.ErrorDetails, "tcp://***@host:2376") {
+		t.Errorf("ErrorDetails = %q, want the redacted host kept", payload.ErrorDetails)
 	}
 }
 

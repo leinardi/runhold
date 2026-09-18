@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/db/sqlcgen"
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 // auditListFilteredSQL is a hand-written query using the double-pass (? IS NULL OR col = ?)
@@ -151,7 +152,17 @@ type InsertAuditEventParams struct {
 }
 
 // InsertAuditEvent inserts a single audit event row.
+//
+// ErrorDetails is redacted here rather than at each caller: this is the single runtime insert site
+// — SettleAction, the dispatcher's read-only path and audit.Record all funnel through it — and a
+// Docker error embeds DOCKER_HOST verbatim, which can carry credentials. internal/redact's contract
+// is that credentials are removed before text is stored (security.md §5.7).
 func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEventParams) error {
+	errorDetails := params.ErrorDetails
+	if errorDetails.Valid {
+		errorDetails.String = redact.URLUserinfo(errorDetails.String)
+	}
+
 	err := qrs.generated.InsertAuditEvent(ctx, sqlcgen.InsertAuditEventParams{
 		OperationID:  params.OperationID,
 		RunID:        params.RunID,
@@ -164,7 +175,7 @@ func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEve
 		Action:       params.Action,
 		PrevState:    params.PrevState,
 		Result:       params.Result,
-		ErrorDetails: params.ErrorDetails,
+		ErrorDetails: errorDetails,
 		StartedAt:    params.StartedAt.UTC().Format(time.RFC3339),
 		EndedAt:      nullTimeToNullString(params.EndedAt),
 	})

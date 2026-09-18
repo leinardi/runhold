@@ -122,6 +122,51 @@ func TestInsertAndListAuditEvents(t *testing.T) {
 	}
 }
 
+// TestInsertAuditEvent_RedactsURLUserinfo pins that credentials never reach the table. This is the
+// single runtime insert site — SettleAction, the dispatcher's read-only path and audit.Record all
+// funnel through it — and a Docker error embeds DOCKER_HOST verbatim (security.md §5.7).
+func TestInsertAuditEvent_RedactsURLUserinfo(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	err := queries.InsertAuditEvent(ctx, &db.InsertAuditEventParams{
+		OperationID: "op-credential",
+		Trigger:     "manual",
+		Actor:       "admin",
+		TargetType:  "container",
+		TargetID:    "ctr-1",
+		Action:      "container.restart",
+		Result:      "failure",
+		ErrorDetails: sql.NullString{
+			String: "Cannot connect to the Docker daemon at tcp://user:secret@host:2376",
+			Valid:  true,
+		},
+		StartedAt: time.Now().UTC().Truncate(time.Second),
+	})
+	if err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	events, err := queries.ListAuditEvents(ctx, db.ListAuditEventsParams{Limit: 10, Offset: 0})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+
+	if len(events) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(events))
+	}
+
+	stored := events[0].ErrorDetails.String
+
+	if strings.Contains(stored, "secret") {
+		t.Errorf("credential stored verbatim: %q", stored)
+	}
+
+	if !strings.Contains(stored, "tcp://***@host:2376") {
+		t.Errorf("error_details = %q, want the redacted host kept", stored)
+	}
+}
+
 func TestInsertAndGetAgent(t *testing.T) {
 	queries := migratedDB(t)
 	ctx := context.Background()

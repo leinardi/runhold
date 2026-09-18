@@ -25,6 +25,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -387,6 +388,44 @@ func TestList_NoPrevState_InResponse(t *testing.T) {
 
 	if _, hasPrevState := body.Events[0]["prev_state"]; hasPrevState {
 		t.Error("prev_state must not appear in the API response")
+	}
+}
+
+// TestList_RedactsStoredCredentials pins that the response redacts on the way out, not only at the
+// insert site: a row written before that redaction existed still carries a DOCKER_HOST credential
+// (security.md §5.7).
+func TestList_RedactsStoredCredentials(t *testing.T) {
+	t.Parallel()
+
+	database := dbtest.Open(t)
+	queries := db.New(database)
+
+	_, err := database.ExecContext(
+		t.Context(),
+		`INSERT INTO audit_events
+		 (operation_id, trigger, actor, target_type, target_id, action, result, error_details, started_at)
+		 VALUES ('op-raw', 'manual', 'alice', 'service', 'svc-1', 'service.restart', 'failure', ?, ?)`,
+		"Cannot connect to the Docker daemon at tcp://user:secret@host:2376",
+		time.Now().UTC().Format(time.RFC3339),
+	)
+	if err != nil {
+		t.Fatalf("insert raw audit event: %v", err)
+	}
+
+	body := listAudit(t, queries, "/api/audit")
+
+	if len(body.Events) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(body.Events))
+	}
+
+	details, _ := body.Events[0]["errorDetails"].(string)
+
+	if strings.Contains(details, "secret") {
+		t.Errorf("credential leaked in the response: %q", details)
+	}
+
+	if !strings.Contains(details, "tcp://***@host:2376") {
+		t.Errorf("errorDetails = %q, want the redacted host kept", details)
 	}
 }
 

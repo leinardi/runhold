@@ -30,6 +30,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 const (
@@ -70,18 +71,20 @@ type sinkPayload struct {
 
 func newSinkPayload(evt *Event) sinkPayload {
 	payload := sinkPayload{
-		OperationID:  evt.OperationID,
-		RunID:        evt.RunID,
-		Trigger:      string(evt.Trigger),
-		Actor:        evt.Actor,
-		TargetType:   string(evt.TargetType),
-		TargetID:     evt.TargetID,
-		TargetName:   evt.TargetName,
-		NodeID:       evt.NodeID,
-		Action:       evt.Action,
-		PrevState:    evt.PrevState,
-		Result:       string(evt.Result),
-		ErrorDetails: evt.ErrorDetails,
+		OperationID: evt.OperationID,
+		RunID:       evt.RunID,
+		Trigger:     string(evt.Trigger),
+		Actor:       evt.Actor,
+		TargetType:  string(evt.TargetType),
+		TargetID:    evt.TargetID,
+		TargetName:  evt.TargetName,
+		NodeID:      evt.NodeID,
+		Action:      evt.Action,
+		PrevState:   evt.PrevState,
+		Result:      string(evt.Result),
+		// Sinks receive the in-memory Event, not the stored row, so the insert-site redaction
+		// never ran on this copy: redact again here (security.md §5.7).
+		ErrorDetails: redact.URLUserinfo(evt.ErrorDetails),
 		StartedAt:    evt.StartedAt,
 		EndedAt:      evt.EndedAt,
 	}
@@ -120,6 +123,12 @@ type SinkStatus struct {
 // SinkStatusProvider exposes sink delivery health. The server type-asserts its Auditor against it.
 type SinkStatusProvider interface {
 	SinkStatus() []SinkStatus
+}
+
+// SinkFanout delivers an already-persisted audit event to external sinks. The server type-asserts
+// its Auditor against it so that events appended outside Record still reach sinks.
+type SinkFanout interface {
+	Fanout(evt *Event)
 }
 
 // sinkWorker owns one sink and drains its bounded queue on a dedicated goroutine, so a slow or
@@ -259,17 +268,27 @@ func (sa *SinkAuditor) Record(ctx context.Context, evt *Event) error {
 		return err //nolint:wrapcheck // pass-through; the inner auditor already provides error context
 	}
 
-	sa.mu.RLock()
-
-	if !sa.closed {
-		for _, worker := range sa.workers {
-			worker.enqueue(evt)
-		}
-	}
-
-	sa.mu.RUnlock()
+	sa.Fanout(evt)
 
 	return nil
+}
+
+// Fanout delivers an already-persisted event to the sinks without recording it again.
+//
+// The dispatcher appends its events inside the settle transaction rather than through Record, so
+// Record's own fan-out never runs for them; without this they would reach no sink at all. Callers
+// must only pass events that are already persisted — Fanout writes nothing itself.
+func (sa *SinkAuditor) Fanout(evt *Event) {
+	sa.mu.RLock()
+	defer sa.mu.RUnlock()
+
+	if sa.closed {
+		return
+	}
+
+	for _, worker := range sa.workers {
+		worker.enqueue(evt)
+	}
 }
 
 // SinkStatus returns a snapshot of every sink's delivery health.

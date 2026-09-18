@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,6 +225,62 @@ func TestServicesTimeline_AuditLaneScopedByTargetType(t *testing.T) {
 // different resource type reusing the same target_id (e.g. an agent ID that happens to collide
 // with a service ID) leaking into the service timeline — target_id alone is not unique across
 // resource types, so the lookup must also scope by target_type.
+// insertRawAuditEvent writes a row straight to the table, bypassing db.Queries.InsertAuditEvent and
+// therefore its redaction — which is how rows stored before that redaction existed still look.
+func insertRawAuditEvent(t *testing.T, database *sql.DB, operationID, errorDetails string) {
+	t.Helper()
+
+	_, err := database.ExecContext(
+		context.Background(),
+		`INSERT INTO audit_events
+		 (operation_id, trigger, actor, target_type, target_id, action, result, error_details, started_at)
+		 VALUES (?, 'manual', 'roberto', 'service', 'svc-1', 'service.restart', 'failure', ?, ?)`,
+		operationID,
+		errorDetails,
+		"2026-01-02T15:04:50Z",
+	)
+	if err != nil {
+		t.Fatalf("insert raw audit event: %v", err)
+	}
+}
+
+// TestServicesTimeline_AuditLaneRedactsStoredCredentials pins that the audit lane redacts on the
+// way out, not only at the insert site: a row written before that redaction existed still carries
+// a DOCKER_HOST credential (security.md §5.7).
+func TestServicesTimeline_AuditLaneRedactsStoredCredentials(t *testing.T) {
+	database := dbtest.Open(t)
+	queries := db.New(database)
+	seedTimelineFixture(t, queries)
+	insertRawAuditEvent(
+		t,
+		database,
+		"op-raw-credential",
+		"Cannot connect to the Docker daemon at tcp://user:secret@host:2376",
+	)
+
+	resp := getTimeline(t, queries, "")
+
+	found := false
+
+	for _, item := range resp.Items {
+		if item.Source != "audit" {
+			continue
+		}
+
+		if strings.Contains(item.Summary, "secret") {
+			t.Errorf("credential leaked to the timeline: %q", item.Summary)
+		}
+
+		if strings.Contains(item.Summary, "tcp://***@host:2376") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Error("redacted error details did not reach the timeline summary")
+	}
+}
+
 func TestServicesTimeline_NotifyLaneScopedByTargetType(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedTimelineFixture(t, queries)

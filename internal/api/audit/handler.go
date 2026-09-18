@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 type auditEventJSON struct {
@@ -282,8 +283,11 @@ func auditEventToJSON(row *db.AuditEvent) auditEventJSON {
 		evt.NodeID = &row.NodeID.String
 	}
 
+	// Rows written before the insert site redacted still hold raw text, so every projection
+	// redacts again on the way out (security.md §5.7).
 	if row.ErrorDetails.Valid {
-		evt.ErrorDetails = &row.ErrorDetails.String
+		errorDetails := redact.URLUserinfo(row.ErrorDetails.String)
+		evt.ErrorDetails = &errorDetails
 	}
 
 	if row.EndedAt.Valid {
