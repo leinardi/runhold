@@ -21,6 +21,7 @@ package audit_test
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -388,6 +389,128 @@ func TestList_NoPrevState_InResponse(t *testing.T) {
 
 	if _, hasPrevState := body.Events[0]["prev_state"]; hasPrevState {
 		t.Error("prev_state must not appear in the API response")
+	}
+}
+
+// insertRawAuditRow writes a row straight to the table so a test can store an outcome the writing
+// side would never produce — including one that does not validate.
+func insertRawAuditRow(t *testing.T, database *sql.DB, operationID, outcome string) {
+	t.Helper()
+
+	_, err := database.ExecContext(
+		t.Context(),
+		`INSERT INTO audit_events
+		 (operation_id, trigger, actor, target_type, target_id, action, result, started_at, outcome)
+		 VALUES (?, 'manual', 'alice', 'container', 'ctr-1', 'container.remove', 'success', ?, ?)`,
+		operationID,
+		time.Now().UTC().Format(time.RFC3339),
+		outcome,
+	)
+	if err != nil {
+		t.Fatalf("insert raw audit event: %v", err)
+	}
+}
+
+func TestList_OutcomeInResponse(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+
+	err := aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-outcome",
+		Trigger:     audit.TriggerManual,
+		Actor:       "alice",
+		TargetType:  audit.TargetContainer,
+		TargetID:    "ctr-1",
+		Action:      "container.remove",
+		Result:      audit.ResultSuccess,
+		StartedAt:   time.Now().UTC(),
+		Outcome: &audit.Outcome{
+			Kind: audit.KindLifecycle,
+			Lifecycle: &audit.LifecycleOutcome{
+				Op:         audit.LifecycleRemove,
+				ObjectKind: audit.TargetContainer,
+				PriorState: audit.PriorExited,
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+
+	body := listAudit(t, queries, "/api/audit")
+
+	if len(body.Events) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(body.Events))
+	}
+
+	outcome, ok := body.Events[0]["outcome"].(map[string]any)
+	if !ok {
+		t.Fatalf("outcome missing from the response: %v", body.Events[0])
+	}
+
+	if outcome["kind"] != "lifecycle" {
+		t.Errorf("outcome kind = %v, want lifecycle", outcome["kind"])
+	}
+
+	arm, ok := outcome["lifecycle"].(map[string]any)
+	if !ok {
+		t.Fatalf("lifecycle arm missing: %v", outcome)
+	}
+
+	if arm["op"] != "remove" || arm["priorState"] != "exited" {
+		t.Errorf("lifecycle arm = %v, want the remove/exited facts", arm)
+	}
+}
+
+// TestList_InvalidOutcomeOmitted pins that a stored outcome this controller cannot read costs the
+// row its phrase and nothing else: no 500, and every other field still answers. Each case is
+// well-formed JSON, which is exactly why validation cannot be a json.Valid check.
+func TestList_InvalidOutcomeOmitted(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		value string
+	}{
+		{"bare string", `"secret"`},
+		{"mismatched kind and arm", `{"kind":"error","prune":{"reclaimedBytes":0,"removed":0}}`},
+		{
+			"agent-supplied error code of arbitrary prose",
+			`{"kind":"error","error":{"code":"connect tcp://user:secret@host:2376 failed"}}`,
+		},
+		{"negative count", `{"kind":"run","run":{"scanned":-1}}`},
+		{
+			"malformed digest",
+			`{"kind":"digest","digest":{"change":"refreshed","from":"sha256:beef"}}`,
+		},
+		{"truncated", `{"kind":"error","error":{"code":"timeo`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			database := dbtest.Open(t)
+			queries := db.New(database)
+			insertRawAuditRow(t, database, "op-invalid", tc.value)
+
+			body := listAudit(t, queries, "/api/audit")
+
+			if len(body.Events) != 1 {
+				t.Fatalf("expected 1 event, got %d", len(body.Events))
+			}
+
+			_, present := body.Events[0]["outcome"]
+			if present {
+				t.Errorf("invalid outcome reached the response: %v", body.Events[0]["outcome"])
+			}
+
+			if body.Events[0]["operationId"] != "op-invalid" {
+				t.Errorf("the rest of the row did not answer: %v", body.Events[0])
+			}
+		})
 	}
 }
 

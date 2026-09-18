@@ -176,6 +176,28 @@ func seedOpenAPIFixtures(t *testing.T, queries *db.Queries) {
 		t.Fatalf("seed secret: %v", err)
 	}
 
+	// An audit row carrying an outcome. Without one the AuditEvent schema is validated vacuously
+	// for the field the whole Detail column is built from: a response that never emits an outcome
+	// satisfies the schema whatever the schema says about it.
+	err = queries.InsertAuditEvent(ctx, &db.InsertAuditEventParams{
+		OperationID: "22222222-2222-4222-8222-222222222222",
+		Trigger:     "manual",
+		Actor:       "fixture-admin",
+		TargetType:  "container",
+		TargetID:    "ctr-fixture",
+		Action:      "container.remove",
+		Result:      "success",
+		StartedAt:   time.Now().UTC(),
+		Outcome: sql.NullString{
+			String: `{"kind":"lifecycle","lifecycle":` +
+				`{"op":"remove","objectKind":"container","priorState":"exited"}}`,
+			Valid: true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("seed audit event: %v", err)
+	}
+
 	seedOpenAPIWorkloadFixtures(t, queries, agentRef, now)
 }
 

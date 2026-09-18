@@ -28,6 +28,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	auditmodel "github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/redact"
 )
@@ -46,6 +47,10 @@ type auditEventJSON struct {
 	ErrorDetails *string `json:"errorDetails"`
 	StartedAt    string  `json:"startedAt"`
 	EndedAt      *string `json:"endedAt"`
+	// Outcome is omitempty rather than an explicit null like the pointers above it: every row
+	// recorded before migration 040 has none, and those would otherwise carry "outcome": null
+	// forever. runId set the same precedent.
+	Outcome *auditmodel.Outcome `json:"outcome,omitempty"`
 }
 
 type paginationMeta struct {
@@ -293,6 +298,16 @@ func auditEventToJSON(row *db.AuditEvent) auditEventJSON {
 	if row.EndedAt.Valid {
 		endedAt := row.EndedAt.Time.UTC().Format(time.RFC3339)
 		evt.EndedAt = &endedAt
+	}
+
+	// A stored outcome is validated on the way out, not trusted: part of it originated in an
+	// agent's answer, and the row may predate the vocabulary it names. One that does not validate
+	// is omitted — the row keeps its other fields and the console falls back.
+	if row.Outcome.Valid {
+		outcome, ok := auditmodel.ParseOutcome([]byte(row.Outcome.String))
+		if ok {
+			evt.Outcome = outcome
+		}
 	}
 
 	return evt

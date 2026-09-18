@@ -791,6 +791,14 @@ components:
           type: string
           format: date-time
           nullable: true
+        outcome:
+          allOf:
+            - $ref: "#/components/schemas/AuditOutcome"
+          description: >-
+            What the operation actually did, structured so the console can render it as a localized
+            phrase. Absent — rather than null — where the event carries none: an action whose own
+            name is the whole phrase (inspect.*, inventory.refresh), an event recorded before the
+            outcome existed, or a stored value that failed validation on read.
 
     # --- Workloads (v0.6) ---
 
@@ -1988,6 +1996,232 @@ components:
           $ref: "#/components/schemas/PruneCategoryResult"
         volumes:
           $ref: "#/components/schemas/PruneCategoryResult"
+
+    AuditOutcome:
+      type: object
+      description: >
+        What an audited operation actually did — the phrase behind the Activity list's Detail
+        column ("reclaimed 1.84 GB", "no change · digest current", "401 Unauthorized · registry auth
+        failed"). It is structured rather than prose for two reasons: the console is localized and
+        assembles every phrase itself, and a field that can hold free text is a field that can hold
+        a credential. Only enums, counts, bytes, digests and hostnames are carried.
+
+        `kind` names which sibling object is present, and exactly one is. That last part is not
+        expressible here — the schema is a required discriminator plus optional siblings, matching
+        the TargetResult.prune/prunePlan idiom above, and deliberately not a closed `oneOf`, which
+        would make a kind this client does not know fail the whole response. The controller enforces
+        it on both the read and the write side instead.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [lifecycle, digest, prune, run, reason, terminal, error]
+          description: >-
+            The kind says what happened, never which action was dispatched: a container.remove that
+            times out is `error`, not `lifecycle`.
+        lifecycle:
+          $ref: "#/components/schemas/AuditOutcomeLifecycle"
+        digest:
+          $ref: "#/components/schemas/AuditOutcomeDigest"
+        prune:
+          $ref: "#/components/schemas/AuditOutcomePrune"
+        run:
+          $ref: "#/components/schemas/AuditOutcomeRun"
+        reason:
+          $ref: "#/components/schemas/AuditOutcomeReason"
+        terminal:
+          $ref: "#/components/schemas/AuditOutcomeTerminal"
+        error:
+          $ref: "#/components/schemas/AuditOutcomeError"
+
+    AuditOutcomeLifecycle:
+      type: object
+      description: A restart, stop or removal that took effect.
+      required: [op, objectKind]
+      properties:
+        op:
+          type: string
+          enum: [restart, stop, remove]
+        objectKind:
+          type: string
+          enum: [service, container, node, agent, job, agent_token, network, volume, config, secret, compose_service]
+        priorState:
+          type: string
+          enum: [created, running, paused, restarting, removing, exited, dead, stopped, unknown]
+          description: The state the object was in before the operation, where it was known.
+        mode:
+          type: string
+          enum: [rolling, forced]
+          description: Absent where the distinction does not apply.
+
+    AuditOutcomeDigest:
+      type: object
+      description: A same-reference digest refresh.
+      required: [change]
+      properties:
+        change:
+          type: string
+          enum: [refreshed, unchanged, mixed, unknown]
+        from:
+          type: string
+          description: The digest before the refresh, as sha256 followed by 64 lowercase hex digits.
+        to:
+          type: string
+          description: The digest after the refresh, in the same shape.
+        instances:
+          $ref: "#/components/schemas/AuditOutcomeDigestInstances"
+
+    AuditOutcomeDigestInstances:
+      type: object
+      description: How many Compose instances the refresh covered.
+      required: [total, refreshed, settled]
+      properties:
+        total:
+          type: integer
+          format: int64
+        refreshed:
+          type: integer
+          format: int64
+        settled:
+          type: integer
+          format: int64
+
+    AuditOutcomePrune:
+      type: object
+      description: What a prune reclaimed. Per-category counts are absent where the category was zero.
+      required: [reclaimedBytes, removed]
+      properties:
+        dryRun:
+          type: boolean
+        reclaimedBytes:
+          type: integer
+          format: int64
+        removed:
+          type: integer
+          format: int64
+        containers:
+          type: integer
+          format: int64
+        networks:
+          type: integer
+          format: int64
+        images:
+          type: integer
+          format: int64
+        buildCache:
+          type: integer
+          format: int64
+        volumes:
+          type: integer
+          format: int64
+        protectedSkipped:
+          type: integer
+          format: int64
+          description: Candidates excluded solely by runhold.prune.protect=true.
+
+    AuditOutcomeRun:
+      type: object
+      description: What a maintenance job run covered.
+      required: [scanned, updated, skipped, failed]
+      properties:
+        dryRun:
+          type: boolean
+        scanned:
+          type: integer
+          format: int64
+        updated:
+          type: integer
+          format: int64
+        skipped:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+
+    AuditOutcomeReason:
+      type: object
+      description: Something Runhold decided not to do, or a blocking condition an operator lifted.
+      required: [phase, reason]
+      properties:
+        phase:
+          type: string
+          enum: [preflight, policy, blocked, cleared]
+          description: Where the decision was reached; it supplies the phrase's prefix.
+        reason:
+          type: string
+          description: >-
+            A slug from a closed vocabulary — the Compose preflight refusals, the image-check
+            states, and the controller's own pre-dispatch decisions. Left unenumerated here because
+            the set grows with those three sources; the controller rejects any slug it does not
+            name, so no free text reaches this field. A client renders a key where it has one and a
+            generic line where it does not.
+          example: auth-failed
+        registryHost:
+          type: string
+          description: >-
+            The registry the decision concerned, derived from the parsed image reference — never
+            from failure text. A bare host with an optional port.
+          example: registry.local:5000
+
+    AuditOutcomeTerminal:
+      type: object
+      description: One step in a terminal session's life.
+      required: [event]
+      properties:
+        event:
+          type: string
+          enum: [start, attach, detach, end_requested, end]
+          description: >-
+            `start` means the controller accepted the session — it is recorded before anything is
+            dispatched, so it never means a shell was resolved or opened.
+        node:
+          type: string
+        custom:
+          type: boolean
+          description: >-
+            Whether a command other than the configured default shells was asked for. The command
+            itself and the resolved shell name are never carried.
+        takeover:
+          type: boolean
+        durationMs:
+          type: integer
+          format: int64
+        exitCode:
+          type: integer
+          format: int64
+          description: The process exit status, where one was reported. -1 means the process never ran.
+        endReason:
+          type: string
+          description: >-
+            Why the session ended, from the controller's own closed set (client_disconnected,
+            idle_timeout, ended_by_operator, …). Unenumerated here for the same reason as
+            `reason` above.
+          example: idle_timeout
+
+    AuditOutcomeError:
+      type: object
+      description: An operation that did not reach its intent.
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: >-
+            An allowlisted code: every error an agent can report, plus the ones the controller
+            decides on its own when no agent answer settles the operation (timeout, canceled,
+            send_failed, orphaned, run_failed, unrecognized_status, malformed_payload). Allowlisted
+            rather than taken as given, because a code decoded from an agent's answer is arbitrary
+            text until the controller recognizes it.
+          example: timeout
+        status:
+          type: integer
+          format: int64
+          description: The HTTP status behind the failure, where one applies.
+          example: 401
+        reason:
+          type: string
+          description: A slug from the same closed vocabulary as AuditOutcomeReason.reason.
+          example: auth-failed
 
     Job:
       type: object
