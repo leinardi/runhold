@@ -376,8 +376,9 @@ describe('WorkloadsPage server-side filtering', () => {
   })
 })
 
-describe('WorkloadsPage project grouping', () => {
-  it('groups Compose workloads under their project and lists project-less ones last', async () => {
+describe('WorkloadsPage card grid', () => {
+  // One flat grid in the server's order, as in the UI kit: no per-project sections.
+  it('renders every workload in one grid with no section headings', async () => {
     response.items = [
       makeWorkload({ id: 'svc-1', name: 'api', type: 'swarm' }),
       makeWorkload({ id: 'cmp_a', name: 'web', type: 'compose', project: 'media' }),
@@ -389,39 +390,15 @@ describe('WorkloadsPage project grouping', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const headings = wrapper.findAll('.group__head').map((h) => h.text())
-    expect(headings).toHaveLength(2)
-    expect(headings[0]).toContain('media')
-    expect(headings[0]).toContain('2')
-    expect(headings[1]).toContain('No project')
-  })
-
-  it('renders no group heading when everything falls in one group', async () => {
-    response.items = [makeWorkload()]
-    response.total = 1
-
-    const wrapper = mountPage()
-    await flushPromises()
-
-    expect(wrapper.find('.group__head').exists()).toBe(false)
-    expect(wrapper.findAllComponents(WorkloadCard)).toHaveLength(1)
-  })
-
-  it('passes each workload straight to its card', async () => {
-    response.items = [makeWorkload({ id: 'svc-9', name: 'edge' })]
-    response.total = 1
-
-    const wrapper = mountPage()
-    await flushPromises()
-
-    const card = wrapper.findAllComponents(WorkloadCard)[0]
-    expect((card.props('workload') as Workload).id).toBe('svc-9')
+    expect(wrapper.findAll('.cardgrid')).toHaveLength(1)
+    expect(wrapper.find('h2').exists()).toBe(false)
+    expect(wrapper.findAllComponents(WorkloadCard).map((c) => (c.props('workload') as Workload).id))
+      .toEqual(['svc-1', 'cmp_a', 'cmp_b'])
   })
 })
 
 // The page is a list, so it answers j/k/Enter (docs/features/ui/keyboard-shortcuts.md). The rows it
-// registers are the ones on screen, groups flattened in reading order, which is what makes the
-// keyboard follow the eye rather than the fetch.
+// registers are the ones on screen, in reading order.
 describe('WorkloadsPage keyboard list navigation', () => {
   it('walks the rendered cards in reading order', async () => {
     response.items = [
@@ -435,8 +412,6 @@ describe('WorkloadsPage keyboard list navigation', () => {
 
     const { moveFocus } = useShortcutContext()
 
-    // Grouped output puts the project section first and the project-less one last, and j follows
-    // what is on screen rather than the order the page fetched.
     expect(moveFocus(1)).toBe(true)
     await nextTick()
     await nextTick()

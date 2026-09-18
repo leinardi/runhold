@@ -160,40 +160,8 @@ const groups = computed(() => latestPage.value?.groups ?? [])
 
 const hasMore = computed(() => hasNextPage.value)
 
-// Grouping is over the loaded page, and says so in the heading counts: the server sorts by name, so
-// a project's cards are not guaranteed to be contiguous across pages. Selecting the project itself
-// is the way to see all of it, which is what the heading does.
-type ProjectGroup = { project: string; items: Workload[] }
-
-const grouped = computed<ProjectGroup[]>(() => {
-  const byProject = new Map<string, Workload[]>()
-
-  for (const workload of workloads.value) {
-    const key = workload.project ?? ''
-    const bucket = byProject.get(key)
-    if (bucket) bucket.push(workload)
-    else byProject.set(key, [workload])
-  }
-
-  const projectGroups = [...byProject.entries()]
-    .filter(([project]) => project !== '')
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([project, items]) => ({ project, items }))
-
-  const ungrouped = byProject.get('') ?? []
-
-  // Ungrouped last: Swarm services and standalone containers have no project, and leading with them
-  // would push the projects — the thing the grouping exists to show — below the fold.
-  return ungrouped.length ? [...projectGroups, { project: '', items: ungrouped }] : projectGroups
-})
-
-// A single section is not a grouping; showing one heading over the whole list would be chrome that
-// says nothing.
-const showGroupHeadings = computed(() => grouped.value.length > 1)
-
-// j/k walk the cards in the order they are rendered, groups included — the flat reading order, not
-// the fetch order, so the keyboard follows the eye across project sections.
-const rowIds = computed(() => grouped.value.flatMap((group) => group.items.map((item) => item.id)))
+// j/k walk the cards in the order they are rendered, which is the server's order.
+const rowIds = computed(() => workloads.value.map((item) => item.id))
 
 // No `open`: a card is a role="button" and owns Enter itself, so pressing it on a focused card runs
 // the card's own handler and navigates. Registering a second opener here would be a second
@@ -265,10 +233,6 @@ const projectOptions = computed(() =>
 )
 
 const groupOptions = computed(() => countedOptions(facetCounts.value?.groups, groupFilter.value))
-
-function selectProject(project: string) {
-  projectFilter.value = projectFilter.value === project ? '' : project
-}
 
 function loadMore() {
   void fetchNextPage()
@@ -361,42 +325,19 @@ function loadMore() {
     </div>
 
     <template v-else-if="workloads.length">
-      <section
-        v-for="group in grouped"
-        :key="group.project || 'ungrouped'"
-        class="group"
+      <div
+        class="cardgrid"
+        role="list"
+        :aria-label="t('workloads.page.listAriaLabel')"
       >
-        <h2
-          v-if="showGroupHeadings"
-          class="group__head"
-        >
-          <button
-            v-if="group.project"
-            type="button"
-            class="group__filter"
-            :aria-pressed="projectFilter === group.project"
-            @click="selectProject(group.project)"
-          >
-            {{ group.project }}
-          </button>
-          <span v-else>{{ t('workloads.page.project.ungrouped') }}</span>
-          <span class="group__count">{{ group.items.length }}</span>
-        </h2>
-
-        <div
-          class="cardgrid"
-          role="list"
-          :aria-label="group.project || t('workloads.page.listAriaLabel')"
-        >
-          <WorkloadCard
-            v-for="workload in group.items"
-            :key="workload.id"
-            :workload="workload"
-            v-bind="{ [SHORTCUT_ROW_ATTR]: workload.id }"
-            :tabindex="rowTabIndex(workload.id)"
-          />
-        </div>
-      </section>
+        <WorkloadCard
+          v-for="workload in workloads"
+          :key="workload.id"
+          :workload="workload"
+          v-bind="{ [SHORTCUT_ROW_ATTR]: workload.id }"
+          :tabindex="rowTabIndex(workload.id)"
+        />
+      </div>
 
       <div
         v-if="hasMore"
@@ -461,47 +402,6 @@ function loadMore() {
   font-size: var(--text-sm);
   color: var(--fg-subtle);
   margin: 0;
-}
-
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2-5);
-  margin-bottom: var(--space-5);
-}
-
-.group__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
-  margin: 0;
-}
-
-.group__filter {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.group__filter:hover {
-  color: var(--fg);
-}
-
-.group__filter:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.group__count {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
 }
 
 .loadmore {

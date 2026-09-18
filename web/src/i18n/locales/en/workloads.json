@@ -23,8 +23,7 @@
         "standalone": "Standalone"
       },
       "project": {
-        "all": "All projects",
-        "ungrouped": "No project"
+        "all": "All projects"
       },
       "group": {
         "all": "All groups"

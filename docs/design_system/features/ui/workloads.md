@@ -135,19 +135,6 @@ card:
 - **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
   [Error, empty, and loading states](error-empty-loading-states.md).
 
-### Project Grouping (v0.6)
-
-`object-model.md` §6.2 makes **Project** a first-class Compose object, so the grid is sectioned by it
-whenever more than one section exists:
-
-- One section per Compose project present on the loaded page, ordered by project name, each headed by
-  the project name and the number of cards in it. The heading is a button that filters to that project.
-- Workloads with no project — Swarm services and standalone containers — form a final `No project`
-  section, last so the projects stay above the fold.
-- A single section renders no heading: one heading over the whole list is chrome that says nothing.
-- Grouping is over the loaded page. The server orders by name, so a large project's cards may span
-  pages; selecting the project is what shows all of it, which is what the heading does.
-
 ## Quick Actions
 
 Each workload card exposes common safe actions in the footer action bar. The overflow menu (`⋯`) is the canonical home for destructive actions:
