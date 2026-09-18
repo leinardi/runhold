@@ -528,7 +528,13 @@ func derivedOutcome(
 	res audit.Result,
 ) (*audit.Outcome, error) {
 	if opts.OutcomeFn != nil {
-		return callOutcomeFn(opts.OutcomeFn, result)
+		outcome, err := callOutcomeFn(opts.OutcomeFn, result)
+		if err != nil || outcome != nil {
+			return outcome, err
+		}
+		// A builder that produced neither an outcome nor an error has not described this answer —
+		// an agent reporting a bare failure carries no payload to build one from. Fall through to
+		// what the answer itself says rather than recording nothing.
 	}
 
 	if result.Status == wire.ActionStatusFailure {

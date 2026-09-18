@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -96,6 +97,10 @@ func (pr *Pruner) Prune(
 		TargetName: node.Hostname,
 		NodeID:     node.NodeID,
 		Params:     prunePolicyParams(policy, dryRun, override),
+		// The counts and bytes are in the agent's own answer, so the outcome is derived from it
+		// rather than supplied beforehand. The dispatcher decodes nothing: this package owns the
+		// payload shape, and an error here says the payload could not be read at all.
+		OutcomeFn: pruneOutcomeFn(dryRun),
 		// A dry run asks the agent what a prune would remove and removes nothing, so it must not
 		// take the node's dispatch lease or be refused while the node is quarantined — seeing what
 		// a prune would do is exactly the diagnostic an operator needs before acknowledging one.
@@ -178,16 +183,20 @@ func fillPruneOutcome(target *TargetResult, result *wire.ActionResultPayload, dr
 		target.Result = pruneResultWouldPrune
 	}
 
-	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+	envelope, err := decodePruneEnvelope(result)
+	if err != nil {
+		// The target result stays "pruned": the agent said the prune ran, and only its report of
+		// what it removed is unreadable. The audit row is stricter — the dispatcher settles an
+		// unreadable payload as indeterminate — and the two are deliberately allowed to differ.
+		// Calling this a failed target here would fire the prune.failed notification and raise a
+		// Dashboard problem for a prune that did happen, which is a louder claim than the evidence
+		// supports.
+		target.Detail = err.Error()
+
 		return
 	}
 
-	var envelope pruneDispatchEnvelope
-
-	err := json.Unmarshal(result.OutputRef.Inline, &envelope)
-	if err != nil {
-		target.Detail = "decode prune result: " + err.Error()
-
+	if envelope == nil {
 		return
 	}
 
@@ -197,6 +206,99 @@ func fillPruneOutcome(target *TargetResult, result *wire.ActionResultPayload, dr
 	if envelope.Result != nil {
 		target.Detail = formatPruneDetail(envelope.Result)
 	}
+}
+
+// decodePruneEnvelope reads the node.prune answer. One decoder for both readers — the target
+// result above and the audit outcome below — so a phrase and a per-category breakdown can never be
+// built from different readings of the same payload.
+//
+// A nil envelope with no error means the agent reported no payload at all, which is not the same
+// as one that could not be read: the first leaves the record without a phrase, the second is an
+// outcome Runhold does not have.
+func decodePruneEnvelope(result *wire.ActionResultPayload) (*pruneDispatchEnvelope, error) {
+	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+		return nil, nil //nolint:nilnil // no payload and no error: nothing was reported
+	}
+
+	var envelope pruneDispatchEnvelope
+
+	err := json.Unmarshal(result.OutputRef.Inline, &envelope)
+	if err != nil {
+		return nil, fmt.Errorf("decode prune result: %w", err)
+	}
+
+	return &envelope, nil
+}
+
+// pruneOutcomeFn builds the audit outcome from the agent's own answer.
+//
+// A failed prune is described by its error, never by counts. The agent reports a bare failure with
+// no payload to build a phrase from, and one that somehow carried both still did not reclaim what
+// it listed — "reclaimed 1.84 GB" beside a failed action would be the wrong sentence twice over.
+// Returning nothing lets the dispatcher fall back to the code the agent reported.
+func pruneOutcomeFn(dryRun bool) func(*wire.ActionResultPayload) (*audit.Outcome, error) {
+	return func(result *wire.ActionResultPayload) (*audit.Outcome, error) {
+		if result.Status == wire.ActionStatusFailure {
+			return nil, nil
+		}
+
+		envelope, err := decodePruneEnvelope(result)
+		if err != nil {
+			return nil, err
+		}
+
+		if envelope == nil || envelope.Result == nil {
+			return nil, nil
+		}
+
+		return pruneOutcomeOf(envelope.Result, dryRun), nil
+	}
+}
+
+// pruneOutcomeOf totals the categories the policy left enabled. A prune that removed nothing still
+// records an outcome — "nothing to prune" is a result, not the absence of one.
+func pruneOutcomeOf(result *dockerclient.PruneResult, dryRun bool) *audit.Outcome {
+	arm := &audit.PruneOutcome{DryRun: dryRun}
+
+	categories := []struct {
+		result *dockerclient.PruneCategoryResult
+		count  *int64
+	}{
+		{result.Containers, &arm.Containers},
+		{result.Networks, &arm.Networks},
+		{result.Images, &arm.Images},
+		{result.BuildCache, &arm.BuildCache},
+		{result.Volumes, &arm.Volumes},
+	}
+
+	var reclaimed uint64
+
+	for _, category := range categories {
+		if category.result == nil {
+			continue
+		}
+
+		*category.count = int64(category.result.Count)
+		arm.Removed += int64(category.result.Count)
+		reclaimed += category.result.SpaceReclaimed
+		arm.ProtectedSkipped += int64(category.result.ProtectedSkipped)
+	}
+
+	// Clamped once, on the total rather than per category: clamping each term would still let the
+	// sum wrap negative, and a negative byte count fails the outcome's own validation — costing
+	// the row the phrase the clamp exists to keep. No real prune reclaims eight exabytes.
+	arm.ReclaimedBytes = clampToInt64(reclaimed)
+
+	return &audit.Outcome{Kind: audit.KindPrune, Prune: arm}
+}
+
+// clampToInt64 caps a value that cannot be represented signed.
+func clampToInt64(val uint64) int64 {
+	if val > math.MaxInt64 {
+		return math.MaxInt64
+	}
+
+	return int64(val)
 }
 
 // formatPruneDetail renders a human-readable per-category summary (maintenance.md §10.6: "Would

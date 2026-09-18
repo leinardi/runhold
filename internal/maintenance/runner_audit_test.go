@@ -30,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/protectoverride"
 )
 
 // TestRunner_Run_Success_AuditEventCarriesRunID locks in that recordRunAudit's job.run event
@@ -65,6 +66,17 @@ func TestRunner_Run_Success_AuditEventCarriesRunID(t *testing.T) {
 
 	if events[0].RunID != report.RunID {
 		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+
+	// The counts are duplicated into the outcome, not moved: prev_state still carries the summary
+	// sinks have always exported.
+	outcome := events[0].Outcome
+	if outcome == nil || outcome.Kind != audit.KindRun {
+		t.Fatalf("outcome = %+v, want a run arm", outcome)
+	}
+
+	if events[0].PrevState == "" {
+		t.Error("the run summary must stay in prev_state as well")
 	}
 }
 
@@ -106,6 +118,17 @@ func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
 
 	if events[0].Action != "job.skip" {
 		t.Errorf("Action = %q, want job.skip", events[0].Action)
+	}
+
+	// The phrase is a closed slug; the sentence naming the holding run stays in error_details.
+	outcome := events[0].Outcome
+	if outcome == nil || outcome.Kind != audit.KindReason ||
+		outcome.Reason.Reason != audit.ReasonJobLocked {
+		t.Fatalf("outcome = %+v, want reason/job-locked", outcome)
+	}
+
+	if events[0].ErrorDetails == "" {
+		t.Error("the skip sentence must still be recorded in error details")
 	}
 
 	if events[0].RunID != report.RunID {
@@ -151,6 +174,13 @@ func TestRunner_Run_Failed_AuditEventCarriesRunID(t *testing.T) {
 
 	if events[0].RunID != report.RunID {
 		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+
+	// A run that never reached target evaluation has no counts to report.
+	outcome := events[0].Outcome
+	if outcome == nil || outcome.Kind != audit.KindError ||
+		outcome.Error.Code != audit.ErrRunFailed {
+		t.Fatalf("outcome = %+v, want error/run_failed", outcome)
 	}
 }
 
@@ -210,6 +240,21 @@ func TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID(t *testing.T) {
 
 	if events[0].OperationID == events[1].OperationID {
 		t.Error("expected distinct OperationIDs for the two events of one run")
+	}
+
+	// Lifting the protect label is a decision about targets, so it reads as one: "protect labels
+	// overridden", not as a job that ran.
+	for _, evt := range events {
+		if evt.Action != protectoverride.Action {
+			continue
+		}
+
+		outcome, ok := audit.ParseOutcome([]byte(evt.Outcome.String))
+		if !ok || outcome.Kind != audit.KindReason ||
+			outcome.Reason.Reason != audit.ReasonProtectOverridden {
+			t.Errorf("override outcome = %q, want reason/protect-labels-overridden",
+				evt.Outcome.String)
+		}
 	}
 
 	for _, evt := range events {

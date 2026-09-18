@@ -326,15 +326,48 @@ func TestDispatcher_TimeoutDiscardsTheCallerOutcome(t *testing.T) {
 	}
 }
 
-// TestDispatcher_ReportedErrorCodeBecomesTheOutcome: where no OutcomeFn is set, a failure is
-// described by the code the agent reported.
+// TestDispatcher_ReportedErrorCodeBecomesTheOutcome: a failure is described by the code the agent
+// reported — both where no OutcomeFn is set, and where one is set but produced nothing, which is
+// what a builder does with a bare failure that carries no payload to read.
 func TestDispatcher_ReportedErrorCodeBecomesTheOutcome(t *testing.T) {
 	t.Parallel()
 
+	cases := []struct {
+		name      string
+		targetID  string
+		outcomeFn func(*wire.ActionResultPayload) (*audit.Outcome, error)
+	}{
+		{name: "no builder", targetID: "ctr-failure"},
+		{
+			name:     "a builder that describes nothing",
+			targetID: "ctr-failure-builder",
+			outcomeFn: func(*wire.ActionResultPayload) (*audit.Outcome, error) {
+				return nil, nil //nolint:nilnil // exactly what a bare failure gives a builder
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertReportedErrorCode(t, testCase.targetID, testCase.outcomeFn)
+		})
+	}
+}
+
+func assertReportedErrorCode(
+	t *testing.T,
+	targetID string,
+	outcomeFn func(*wire.ActionResultPayload) (*audit.Outcome, error),
+) {
+	t.Helper()
+
 	evt := settledEvent(t, &dispatcher.Options{
 		Action:     wire.ActionContainerRestart,
-		TargetID:   "ctr-failure",
+		TargetID:   targetID,
 		TargetType: audit.TargetContainer,
+		OutcomeFn:  outcomeFn,
 	}, func(conn *websocket.Conn) {
 		go func() {
 			ctx := context.Background()

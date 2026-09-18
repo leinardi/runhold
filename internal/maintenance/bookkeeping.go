@@ -61,6 +61,11 @@ func (rn *Runner) failRun(
 			RunID: runID, Trigger: opts.Trigger, Actor: opts.Actor, TargetType: audit.TargetJob,
 			TargetID: job.Name, TargetName: job.Name, Action: auditActionJobRun,
 			Result: audit.ResultFailure, ErrorDetails: runErr.Error(),
+			// The run itself failed, so there are no counts to report: nothing was evaluated.
+			Outcome: &audit.Outcome{
+				Kind:  audit.KindError,
+				Error: &audit.ErrorOutcome{Code: audit.ErrRunFailed},
+			},
 			StartedAt: started, EndedAt: ended,
 		})
 		if auditErr != nil {
@@ -178,7 +183,7 @@ func (rn *Runner) recordSkippedRun(
 		}
 	}
 
-	rn.recordSkipAudit(ctx, runID, job.Name, opts, started, ended, reason)
+	rn.recordSkipAudit(ctx, runID, job.Name, opts, started, ended, audit.ReasonJobLocked, reason)
 
 	report := RunReport{
 		RunID:      runID,

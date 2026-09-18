@@ -23,6 +23,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -655,6 +656,242 @@ func TestPruner_Prune_DryRunDispatchesReadOnly(t *testing.T) {
 			}
 		})
 	}
+}
+
+// dispatchedPruneOutcome dispatches one prune against the given payload and runs the OutcomeFn the
+// Pruner supplied, so the builder is exercised exactly as the dispatcher would run it.
+func dispatchedPruneOutcome(
+	t *testing.T,
+	payload wire.ActionResultPayload,
+	dryRun bool,
+) (*audit.Outcome, error) {
+	t.Helper()
+
+	disp := &scriptedDispatcher{result: payload}
+	pruner := maintenance.NewPruner(disp)
+
+	pruner.Prune(
+		context.Background(),
+		&db.Node{
+			NodeID:   "node-1",
+			Hostname: "node-1.local",
+			AgentID:  sql.NullString{String: "agent-1", Valid: true},
+		},
+		config.PrunePolicyConfig{Containers: true},
+		dryRun,
+		false,
+	)
+
+	if disp.lastOptions == nil || disp.lastOptions.OutcomeFn == nil {
+		t.Fatal("the prune dispatch must supply an OutcomeFn")
+	}
+
+	outcome, err := disp.lastOptions.OutcomeFn(&payload)
+	if err != nil {
+		return nil, fmt.Errorf("prune outcome: %w", err)
+	}
+
+	return outcome, nil
+}
+
+// inlinePrunePayload wraps a prune envelope the way the agent reports one.
+func inlinePrunePayload(t *testing.T, envelope pruneEnvelopeFixture) wire.ActionResultPayload {
+	t.Helper()
+
+	raw, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatalf("marshal prune envelope: %v", err)
+	}
+
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: raw},
+	}
+}
+
+// TestPruner_PruneOutcome covers what the Activity row says a prune did. The counts and bytes come
+// from the agent's own answer, so the builder and the per-category detail string read one decoding
+// of one payload — a phrase and a breakdown that disagreed would be worse than either alone.
+func TestPruner_PruneOutcome(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a real run totals every enabled category", func(t *testing.T) {
+		t.Parallel()
+
+		payload := inlinePrunePayload(t, pruneEnvelopeFixture{
+			Plan: &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{
+					Count:          15,
+					SpaceReclaimed: 5_000_000_000,
+				},
+			},
+			Result: &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{
+					Count:            12,
+					SpaceReclaimed:   1_840_000_000,
+					ProtectedSkipped: 2,
+				},
+				Images: &dockerclient.PruneCategoryResult{Count: 3, SpaceReclaimed: 160_000_000},
+			},
+		})
+
+		outcome, err := dispatchedPruneOutcome(t, payload, false)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		if outcome.Kind != audit.KindPrune {
+			t.Fatalf("kind = %q, want prune", outcome.Kind)
+		}
+
+		arm := outcome.Prune
+		if arm.DryRun {
+			t.Error("a real run must not be recorded as a dry run")
+		}
+
+		if arm.Removed != 15 || arm.ReclaimedBytes != 2_000_000_000 {
+			t.Errorf("removed=%d reclaimed=%d, want 15 and 2000000000",
+				arm.Removed, arm.ReclaimedBytes)
+		}
+
+		if arm.Containers != 12 || arm.Images != 3 || arm.ProtectedSkipped != 2 {
+			t.Errorf("per-category counts = %+v, want 12 containers, 3 images, 2 protected", arm)
+		}
+
+		// The plan is the pre-execution preview; the phrase describes what actually happened.
+		if arm.Containers == 15 {
+			t.Error("the outcome must total the result, not the plan")
+		}
+	})
+
+	t.Run("a dry run says so", func(t *testing.T) {
+		t.Parallel()
+
+		payload := inlinePrunePayload(t, pruneEnvelopeFixture{
+			Result: &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{Count: 4, SpaceReclaimed: 400},
+			},
+		})
+
+		outcome, err := dispatchedPruneOutcome(t, payload, true)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		if !outcome.Prune.DryRun || outcome.Prune.Removed != 4 {
+			t.Errorf("dry-run outcome = %+v, want dryRun with 4 removed", outcome.Prune)
+		}
+	})
+
+	// A category the policy left disabled is nil in the answer and contributes nothing to the
+	// totals. The stored outcome does not distinguish it from a category that ran and removed
+	// nothing — both are absent from the JSON — because the phrase names what was reclaimed, not
+	// which categories were enabled; the policy itself is already on the run report.
+	t.Run("every category disabled", func(t *testing.T) {
+		t.Parallel()
+
+		payload := inlinePrunePayload(t, pruneEnvelopeFixture{
+			Result: &dockerclient.PruneResult{},
+		})
+
+		outcome, err := dispatchedPruneOutcome(t, payload, false)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		arm := outcome.Prune
+		if arm.Removed != 0 || arm.ReclaimedBytes != 0 || arm.Containers != 0 {
+			t.Errorf("outcome = %+v, want all zero", arm)
+		}
+	})
+
+	// Nothing to prune is a result, not the absence of one: the row still gets a phrase.
+	t.Run("nothing to prune", func(t *testing.T) {
+		t.Parallel()
+
+		payload := inlinePrunePayload(t, pruneEnvelopeFixture{
+			Result: &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{Count: 0, SpaceReclaimed: 0},
+			},
+		})
+
+		outcome, err := dispatchedPruneOutcome(t, payload, false)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		if outcome == nil || outcome.Prune.Removed != 0 {
+			t.Errorf("outcome = %+v, want a prune arm reporting nothing removed", outcome)
+		}
+	})
+
+	// A payload that cannot be read is an outcome Runhold does not have — the dispatcher settles
+	// it indeterminate rather than recording the success the status claimed.
+	t.Run("a payload that cannot be read", func(t *testing.T) {
+		t.Parallel()
+
+		payload := wire.ActionResultPayload{
+			Status:    wire.ActionStatusSuccess,
+			OutputRef: &wire.OutputRef{Inline: []byte(`{"result":`)},
+		}
+
+		outcome, err := dispatchedPruneOutcome(t, payload, false)
+		if err == nil {
+			t.Fatalf("malformed payload accepted: %+v", outcome)
+		}
+
+		if outcome != nil {
+			t.Errorf("outcome = %+v, want none", outcome)
+		}
+	})
+
+	// A failed prune is described by its error, not by counts. The builder yields nothing so the
+	// dispatcher falls back to the code the agent reported; a payload that somehow came with the
+	// failure must not turn into "reclaimed N".
+	t.Run("a failed prune", func(t *testing.T) {
+		t.Parallel()
+
+		payload := inlinePrunePayload(t, pruneEnvelopeFixture{
+			Result: &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{Count: 7, SpaceReclaimed: 700},
+			},
+		})
+		payload.Status = wire.ActionStatusFailure
+		payload.Error = &wire.ErrorPayload{
+			Code:    wire.ErrorCodeDockerUnavailable,
+			Message: "prune node: cannot connect to the daemon",
+		}
+
+		outcome, err := dispatchedPruneOutcome(t, payload, false)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		if outcome != nil {
+			t.Errorf(
+				"outcome = %+v, want none so the agent's error code describes the row",
+				outcome,
+			)
+		}
+	})
+
+	// No payload at all is not the same as one that could not be read: no phrase, no error.
+	t.Run("no payload reported", func(t *testing.T) {
+		t.Parallel()
+
+		outcome, err := dispatchedPruneOutcome(
+			t,
+			wire.ActionResultPayload{Status: wire.ActionStatusSuccess},
+			false,
+		)
+		if err != nil {
+			t.Fatalf("outcome: %v", err)
+		}
+
+		if outcome != nil {
+			t.Errorf("outcome = %+v, want none", outcome)
+		}
+	})
 }
 
 type scriptedDispatcher struct {

@@ -75,12 +75,30 @@ func (rn *Runner) recordRunAudit(
 		Action:     action,
 		PrevState:  string(summaryJSON),
 		Result:     result,
-		StartedAt:  started,
-		EndedAt:    ended,
+		// The summary is duplicated into the outcome rather than moved out of PrevState: sinks
+		// export prevState verbatim, and removing it would silently break operator parsing.
+		Outcome:   runOutcome(summary, dryRun),
+		StartedAt: started,
+		EndedAt:   ended,
 	})
 	if err != nil {
 		logger.L().
 			Warn("record job run audit", slog.String("job", jobName), slog.String("err", err.Error()))
+	}
+}
+
+// runOutcome is the phrase for a job run: what the run covered, which is exactly what RunSummary
+// already counts.
+func runOutcome(summary RunSummary, dryRun bool) *audit.Outcome {
+	return &audit.Outcome{
+		Kind: audit.KindRun,
+		Run: &audit.RunOutcome{
+			DryRun:  dryRun,
+			Scanned: int64(summary.Scanned),
+			Updated: int64(summary.Updated),
+			Skipped: int64(summary.Skipped),
+			Failed:  int64(summary.Failed),
+		},
 	}
 }
 
@@ -106,8 +124,15 @@ func (rn *Runner) recordProtectOverrideAudit(
 		TargetName: jobName,
 		Action:     protectoverride.Action,
 		Result:     audit.ResultSuccess,
-		StartedAt:  started,
-		EndedAt:    ended,
+		Outcome: &audit.Outcome{
+			Kind: audit.KindReason,
+			Reason: &audit.ReasonOutcome{
+				Phase:  audit.PhaseCleared,
+				Reason: audit.ReasonProtectOverridden,
+			},
+		},
+		StartedAt: started,
+		EndedAt:   ended,
 	})
 	if err != nil {
 		logger.L().Warn("record prune protect override audit",
@@ -115,12 +140,19 @@ func (rn *Runner) recordProtectOverrideAudit(
 	}
 }
 
+// recordSkipAudit records a run that never started.
+//
+// reason is a closed slug rather than free text: it is what the console renders the row's phrase
+// from, and a phrase assembled from a sentence could not be localized. details is the sentence
+// itself, which still says which run holds the lock — it lives in error_details, where free text
+// already belongs and is redacted.
 func (rn *Runner) recordSkipAudit(
 	ctx context.Context,
 	runID, jobName string,
 	opts RunOptions,
 	started, ended time.Time,
-	reason string,
+	reason audit.ReasonSlug,
+	details string,
 ) {
 	if rn.auditor == nil {
 		return
@@ -135,9 +167,13 @@ func (rn *Runner) recordSkipAudit(
 		TargetName:   jobName,
 		Action:       "job.skip",
 		Result:       audit.ResultSuccess,
-		ErrorDetails: reason,
-		StartedAt:    started,
-		EndedAt:      ended,
+		ErrorDetails: details,
+		Outcome: &audit.Outcome{
+			Kind:   audit.KindReason,
+			Reason: &audit.ReasonOutcome{Phase: audit.PhaseBlocked, Reason: reason},
+		},
+		StartedAt: started,
+		EndedAt:   ended,
 	})
 	if err != nil {
 		logger.L().
