@@ -29,6 +29,7 @@ import (
 	"github.com/robfig/cron/v3"
 
 	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/clientip"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
@@ -57,6 +58,12 @@ const pruneVolumeAcknowledgement = "I_UNDERSTAND_THIS_CAN_DELETE_DATA"
 var errAuthModeEmpty = errors.New(
 	"auth.mode: must be set to one of none, reverse_proxy, local_admin, api_tokens " +
 		"(none disables authentication and is for local development only)",
+)
+
+// errAuthReverseProxyNoTrustedProxies is returned in reverse_proxy mode without trusted proxies.
+var errAuthReverseProxyNoTrustedProxies = errors.New(
+	"server.trusted_proxies: required when auth.mode is reverse_proxy — list the CIDR networks of " +
+		"the proxies that set the user header; the header is ignored from any other peer",
 )
 
 // errAuthLocalAdminMissingPasswordFile is returned in local_admin mode without a password file.
@@ -169,7 +176,8 @@ func (c *Config) Warnings() []string {
 // steps, and the count is what a complexity limit is for.
 func validateAll(cfg *Config) error {
 	validators := []func() error{
-		func() error { return validateAuth(&cfg.Auth) },
+		func() error { return validateServer(&cfg.Server) },
+		func() error { return validateAuth(&cfg.Auth, &cfg.Server) },
 		func() error { return validateImage(&cfg.Image) },
 		func() error { return validateAgents(&cfg.Agents) },
 		func() error { return validateTelemetryThresholds(&cfg.Telemetry) },
@@ -203,11 +211,17 @@ func validateAll(cfg *Config) error {
 // was not mounted is the failure this check exists for. Turning authentication off is spelled out
 // as mode none. Each mode's own required fields are checked here too, so a mode that would reject
 // every request (a missing password file, no tokens) fails at startup instead of at first login.
-func validateAuth(cfg *AuthConfig) error {
+func validateAuth(cfg *AuthConfig, server *ServerConfig) error {
 	switch cfg.Mode {
 	case AuthModeNone:
 		return nil
 	case AuthModeReverseProxy:
+		// The user header is believed only from a trusted peer, so with no trusted proxy every
+		// request would be refused.
+		if len(server.TrustedProxies) == 0 {
+			return errAuthReverseProxyNoTrustedProxies
+		}
+
 		return validateRoleMap(cfg.ReverseProxy.RoleMap)
 	case AuthModeLocalAdmin:
 		if strings.TrimSpace(cfg.LocalAdmin.PasswordFile) == "" {
@@ -225,6 +239,23 @@ func validateAuth(cfg *AuthConfig) error {
 			cfg.Mode,
 		)
 	}
+}
+
+// validateServer rejects a trusted_proxies entry that is not a CIDR network.
+func validateServer(cfg *ServerConfig) error {
+	for idx, cidr := range cfg.TrustedProxies {
+		_, err := clientip.ParsePrefixes([]string{cidr})
+		if err != nil {
+			return fmt.Errorf(
+				"server.trusted_proxies[%d] %q: must be a CIDR network: %w",
+				idx,
+				cidr,
+				err,
+			)
+		}
+	}
+
+	return nil
 }
 
 // validateRoleMap rejects a reverse-proxy role mapping to anything but the two roles. An unknown

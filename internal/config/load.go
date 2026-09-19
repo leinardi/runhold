@@ -91,9 +91,9 @@ func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 		key = strings.ToLower(key)
 		key = strings.ReplaceAll(key, envHierarchySep, ".")
 
-		// terminal.default_shells is the only slice-typed config field; env vars carry it as a
-		// comma-separated list since koanf/mapstructure does not split scalar env values.
-		if key == "terminal.default_shells" {
+		// Slice-typed config fields: env vars carry them as a comma-separated list since
+		// koanf/mapstructure does not split scalar env values.
+		if key == "terminal.default_shells" || key == "server.trusted_proxies" {
 			return key, strings.Split(value, ",")
 		}
 

@@ -27,7 +27,65 @@ import (
 
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/auth/reverseproxy"
+	"github.com/leinardi/runhold/internal/clientip"
 )
+
+func trustedPeers(t *testing.T, cidrs ...string) *clientip.Resolver {
+	t.Helper()
+
+	prefixes, err := clientip.ParsePrefixes(cidrs)
+	if err != nil {
+		t.Fatalf("ParsePrefixes: %v", err)
+	}
+
+	return clientip.New(prefixes)
+}
+
+// TestMiddleware_UntrustedPeerIsRejected pins that the user header is not proof of anything when
+// it did not come from a trusted proxy: a client that reaches the controller directly and writes
+// the header itself is unauthenticated, as is every request when no proxy is trusted at all.
+func TestMiddleware_UntrustedPeerIsRejected(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]*clientip.Resolver{
+		"peer_outside_trusted_network": trustedPeers(t, "10.0.0.0/8"),
+		"no_trusted_proxies":           clientip.New(nil),
+		"nil_resolver":                 nil,
+	}
+
+	for name, peers := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			reached := false
+			inner := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })
+			mw := reverseproxy.Middleware(reverseproxy.Config{
+				RoleMap: map[string]string{"alice": "admin"},
+				Peers:   peers,
+			})(inner)
+
+			req := httptest.NewRequestWithContext(
+				context.Background(),
+				http.MethodGet,
+				"/",
+				http.NoBody,
+			)
+			req.RemoteAddr = "198.51.100.7:4000"
+			req.Header.Set("X-Forwarded-User", "alice")
+
+			rec := httptest.NewRecorder()
+			mw.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusUnauthorized || reached {
+				t.Errorf(
+					"status %d, reached handler %v; want 401 and not reached",
+					rec.Code,
+					reached,
+				)
+			}
+		})
+	}
+}
 
 func TestMiddleware(t *testing.T) {
 	t.Parallel()
@@ -62,7 +120,13 @@ func TestMiddleware(t *testing.T) {
 				resp.WriteHeader(http.StatusOK)
 			})
 
-			mw := reverseproxy.Middleware(reverseproxy.Config{RoleMap: roleMap})(inner)
+			mw := reverseproxy.Middleware(reverseproxy.Config{
+				RoleMap: roleMap,
+				Peers: trustedPeers(
+					t,
+					"192.0.2.0/24",
+				), // httptest's default RemoteAddr is 192.0.2.1
+			})(inner)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -110,6 +174,7 @@ func TestMiddleware_CustomHeader(t *testing.T) {
 
 	mw := reverseproxy.Middleware(reverseproxy.Config{
 		TrustedHeaderUser: "X-Remote-User",
+		Peers:             trustedPeers(t, "192.0.2.0/24"),
 	})(inner)
 
 	req := httptest.NewRequestWithContext(

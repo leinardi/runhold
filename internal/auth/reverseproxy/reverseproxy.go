@@ -26,6 +26,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/clientip"
 )
 
 const defaultTrustedHeader = "X-Forwarded-User"
@@ -38,10 +39,18 @@ type Config struct {
 	// RoleMap maps actor names to roles ("viewer" or "admin").
 	// Actors not present in the map default to viewer.
 	RoleMap map[string]string
+	// Peers decides which immediate peers are trusted proxies. The user header is read only
+	// from a trusted peer; a request from any other peer is unauthenticated whatever it carries.
+	// nil trusts nobody.
+	Peers *clientip.Resolver
 }
 
 // Middleware returns an http.Handler middleware that authenticates requests by
 // reading TrustedHeaderUser and mapping the actor to a role via RoleMap.
+//
+// The header is proof of identity only when it was written by the proxy, so it is believed only
+// when the immediate peer is inside server.trusted_proxies. This does not help a client that can
+// reach the controller directly from inside a trusted network — see security.md.
 func Middleware(cfg Config) func(http.Handler) http.Handler {
 	header := cfg.TrustedHeaderUser
 	if header == "" {
@@ -51,7 +60,7 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 			actor := req.Header.Get(header)
-			if actor == "" {
+			if actor == "" || !cfg.Peers.PeerTrusted(req) {
 				apierr.WriteUnauthenticated(resp)
 
 				return

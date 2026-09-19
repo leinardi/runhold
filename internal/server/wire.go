@@ -45,6 +45,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/volumes"
 	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/clientip"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
@@ -327,6 +328,7 @@ func New(
 	srv := &Server{
 		auditor:            wrappedAuditor,
 		authCfg:            cfg.Auth,
+		clientIP:           clientip.New(cfg.Server.TrustedProxyPrefixes()),
 		metricsCfg:         cfg.Metrics,
 		imagePolicyDefault: cfg.Image.UpdatePolicy,
 		registryHosts:      registryHosts,

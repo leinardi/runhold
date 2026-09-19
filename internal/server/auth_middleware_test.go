@@ -46,10 +46,24 @@ import (
 func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server {
 	t.Helper()
 
+	// httptest clients connect over loopback, so trusting it stands in for the proxy.
+	return newAuthTestServerWithProxies(t, authCfg, []string{"127.0.0.0/8", "::1/128"})
+}
+
+// newAuthTestServerWithProxies is newAuthTestServer with an explicit server.trusted_proxies.
+//
+//nolint:gocritic // AuthConfig passed by value intentionally; test callers use inline literals
+func newAuthTestServerWithProxies(
+	t *testing.T,
+	authCfg config.AuthConfig,
+	trustedProxies []string,
+) *httptest.Server {
+	t.Helper()
+
 	queries := dbtest.Queries(t)
 	srv := server.New(
 		&config.Config{
-			Server:    config.ServerConfig{Addr: ":0"},
+			Server:    config.ServerConfig{Addr: ":0", TrustedProxies: trustedProxies},
 			Auth:      authCfg,
 			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
@@ -166,6 +180,29 @@ func TestAuthMode_ReverseProxy(t *testing.T) {
 			t.Errorf("got %d, want 200", status)
 		}
 	})
+}
+
+// TestAuthMode_ReverseProxyUntrustedPeer verifies the user header is ignored when the immediate
+// peer is not a trusted proxy: the request is unauthenticated even though it names an admin.
+func TestAuthMode_ReverseProxyUntrustedPeer(t *testing.T) {
+	t.Parallel()
+
+	authCfg := config.AuthConfig{
+		Mode: config.AuthModeReverseProxy,
+		ReverseProxy: config.ReverseProxyAuthConfig{
+			RoleMap: map[string]string{"alice": "admin"},
+		},
+	}
+
+	// The test client connects from loopback, which this list does not cover.
+	testSrv := newAuthTestServerWithProxies(t, authCfg, []string{"10.0.0.0/8"})
+
+	status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+		req.Header.Set("X-Forwarded-User", "alice")
+	})
+	if status != http.StatusUnauthorized {
+		t.Errorf("header from an untrusted peer: got %d, want 401", status)
+	}
 }
 
 // TestAuthMode_LocalAdmin verifies Basic auth against a bcrypt password file.

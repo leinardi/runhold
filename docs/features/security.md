@@ -35,6 +35,15 @@ any other value it does not recognise denies every request. `none` exists for lo
 and logs a startup warning; it must never be used on a controller reachable by others. See
 [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode).
 
+Proxy trust: a forwarded header (`X-Forwarded-For`, and the `reverse_proxy` user header) is believed
+only when the immediate peer is inside `server.trusted_proxies`; `reverse_proxy` mode refuses to
+start without that list. **Direct-reachability bypass:** the check is on the network peer, so it
+protects only against clients outside the trusted networks. A process that can reach the
+controller's port directly from an address inside a trusted CIDR — another container on a broad
+overlay subnet, a host on the same LAN range — can write the user header itself and authenticate as
+anyone. Trust only the proxies' own addresses, and make the proxy the controller's only network
+path (publish no port, attach the controller only to a network it shares with the proxy).
+
 CSRF: `local_admin` (HTTP Basic) and `reverse_proxy` (often a cookie-backed proxy session) are
 ambient credentials — the browser attaches them to a cross-site form post on its own, and several
 mutating endpoints take no body at all. Every unsafe method (anything but GET, HEAD, OPTIONS,

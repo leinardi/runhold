@@ -235,6 +235,7 @@ func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 		return reverseproxy.Middleware(reverseproxy.Config{
 			TrustedHeaderUser: srv.authCfg.ReverseProxy.TrustedHeaderUser,
 			RoleMap:           srv.authCfg.ReverseProxy.RoleMap,
+			Peers:             srv.clientIP,
 		})
 
 	case config.AuthModeLocalAdmin:

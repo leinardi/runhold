@@ -31,7 +31,10 @@ const (
 	// credential must carry. A browser attaches Basic credentials and proxy session cookies to a
 	// cross-site form post on its own, but it cannot add a custom header to a cross-origin request
 	// without a CORS preflight, which the controller never grants.
-	CSRFHeader = "X-Runhold-CSRF"
+	//
+	// It is spelled here in Go's canonical form; header names are case-insensitive, so this is the
+	// X-Runhold-CSRF the web client and the docs write.
+	CSRFHeader = "X-Runhold-Csrf"
 	// CSRFHeaderValue is the only accepted value of CSRFHeader.
 	CSRFHeaderValue = "1"
 )

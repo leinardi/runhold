@@ -161,6 +161,27 @@ func TestLoad_EmptyPathNeedsAuthModeFromEnv(t *testing.T) {
 	}
 }
 
+// TestLoad_TrustedProxiesFromEnv pins that the list can be set from the environment as a
+// comma-separated value, like the other slice-typed key.
+func TestLoad_TrustedProxiesFromEnv(t *testing.T) {
+	t.Setenv("RUNHOLD_AUTH__MODE", config.AuthModeNone)
+	t.Setenv("RUNHOLD_SERVER__TRUSTED_PROXIES", "10.0.0.0/24,fd00::/64")
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	want := []string{"10.0.0.0/24", "fd00::/64"}
+	if strings.Join(cfg.Server.TrustedProxies, ",") != strings.Join(want, ",") {
+		t.Errorf("TrustedProxies = %v, want %v", cfg.Server.TrustedProxies, want)
+	}
+
+	if got := len(cfg.Server.TrustedProxyPrefixes()); got != len(want) {
+		t.Errorf("TrustedProxyPrefixes() has %d entries, want %d", got, len(want))
+	}
+}
+
 func TestLoad_AuthModeRequiredFields(t *testing.T) {
 	t.Parallel()
 
@@ -199,9 +220,20 @@ func TestLoad_AuthModeRequiredFields(t *testing.T) {
 		},
 		{
 			name: "ReverseProxyRoleMapWithUnknownRole",
-			yamlCfg: "auth:\n  mode: reverse_proxy\n  reverse_proxy:\n" +
+			yamlCfg: "server:\n  trusted_proxies: [10.0.0.0/24]\n" +
+				"auth:\n  mode: reverse_proxy\n  reverse_proxy:\n" +
 				"    role_map:\n      alice: superuser\n",
 			wantErr: `role_map["alice"] "superuser"`,
+		},
+		{
+			name:    "ReverseProxyWithoutTrustedProxies",
+			yamlCfg: "auth:\n  mode: reverse_proxy\n",
+			wantErr: "server.trusted_proxies: required when auth.mode is reverse_proxy",
+		},
+		{
+			name:    "TrustedProxyNotACIDR",
+			yamlCfg: "server:\n  trusted_proxies: [10.0.0.1]\nauth:\n  mode: none\n",
+			wantErr: `server.trusted_proxies[0] "10.0.0.1": must be a CIDR network`,
 		},
 	}
 
@@ -225,7 +257,8 @@ func TestLoad_AuthModeValidConfigs(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
-		"ReverseProxy": "auth:\n  mode: reverse_proxy\n  reverse_proxy:\n" +
+		"ReverseProxy": "server:\n  trusted_proxies: [10.0.0.0/24]\n" +
+			"auth:\n  mode: reverse_proxy\n  reverse_proxy:\n" +
 			"    role_map:\n      alice: admin\n      bob: viewer\n",
 		"LocalAdmin": validAuthYAML,
 		"APITokens": "auth:\n  mode: api_tokens\n  api_tokens:\n" +

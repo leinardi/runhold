@@ -14,6 +14,7 @@ Example:
 server:
   public_url: "https://runhold.example.internal"
   timezone: Europe/Berlin
+  trusted_proxies: ["10.0.9.2/32"]   # the reverse proxy in front of the controller; see 13.1.2
 
 auth:
   mode: reverse_proxy
@@ -138,7 +139,7 @@ means "no authentication".
 
 | Mode | Meaning | Required fields |
 | --- | --- | --- |
-| `reverse_proxy` | Trust the user header set by an upstream proxy | `role_map` values must be `viewer` or `admin` |
+| `reverse_proxy` | Trust the user header set by an upstream proxy | non-empty `server.trusted_proxies`; `role_map` values must be `viewer` or `admin` |
 | `local_admin` | HTTP Basic against a bcrypt password file | `local_admin.password_file` |
 | `api_tokens` | Bearer tokens read from files | at least one `api_tokens[]` entry with `name`, `role` (`viewer`/`admin`), `token_file` |
 | `none` | Authentication disabled; every request is an anonymous admin | — (logs a startup warning; development only) |
@@ -151,6 +152,25 @@ to defaults. Without `-config`, only defaults and environment variables apply, s
 > admin access, and ignored a `-config` path that did not exist. Both are now startup errors.
 > Existing deployments that relied on the empty mode must set `auth.mode` explicitly — a real mode
 > for anything reachable by others, or `none` for a local development controller.
+
+### 13.1.2 Trusted Proxies (`server.trusted_proxies`)
+
+A list of CIDR networks (a bare address is refused; write `/32` or `/128`) whose peers are the
+reverse proxies in front of the controller. It is a server setting, not part of
+`auth.reverse_proxy`, because the question "which peer may tell me who the client is" arises in
+every auth mode — the public agent-enrollment endpoint needs a client address to rate-limit
+whichever mode protects the console. Empty (the default) trusts no peer.
+
+- The effective client address is the immediate peer, unless that peer is trusted. Behind a
+  trusted peer, `X-Forwarded-For` is read from the right, skipping trusted proxies; the first
+  untrusted hop is the client and anything to its left is ignored.
+- In `reverse_proxy` auth mode the user header is accepted only from a trusted peer, and the list
+  must not be empty.
+- As an env var the list is comma-separated: `RUNHOLD_SERVER__TRUSTED_PROXIES=10.0.9.2/32,fd00::2/128`.
+
+Keep the networks as narrow as the proxies themselves. Anything else that can connect to the
+controller from inside a trusted network can forge the headers — see
+[Security §5.2](security.md#52-authentication).
 
 ### 13.2 Default Ports
 

@@ -46,6 +46,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/volumes"
 	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/clientip"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -96,9 +97,12 @@ type handlers struct {
 
 // Server wraps an http.Server with chi routing.
 type Server struct {
-	httpSrv            *http.Server
-	auditor            audit.Auditor
-	authCfg            config.AuthConfig
+	httpSrv *http.Server
+	auditor audit.Auditor
+	authCfg config.AuthConfig
+	// clientIP is the one answer to "is this peer a trusted proxy" and "who is the client",
+	// built from server.trusted_proxies and shared by every consumer whatever the auth mode.
+	clientIP           *clientip.Resolver
 	metricsCfg         config.MetricsConfig
 	imagePolicyDefault string
 	registryHosts      []string

@@ -20,7 +20,10 @@
 package config
 
 import (
+	"net/netip"
 	"time"
+
+	"github.com/leinardi/runhold/internal/clientip"
 )
 
 // EventsConfig controls retention of the Docker daemon events forwarded by agents and
@@ -104,6 +107,28 @@ type PrometheusConfig struct {
 type ServerConfig struct {
 	Addr            string `koanf:"addr"`
 	ShutdownTimeout int    `koanf:"shutdown_timeout"`
+	// TrustedProxies lists the CIDR networks of the reverse proxies in front of the controller.
+	// Only a peer inside one of them is believed about who the client is (X-Forwarded-For) or,
+	// in reverse_proxy auth mode, who the user is. It is server-level rather than part of
+	// auth.reverse_proxy because the question arises in every auth mode — the public enrollment
+	// endpoint needs a client address to rate-limit whatever mode authenticates the console.
+	// Empty means no peer is trusted.
+	TrustedProxies []string `koanf:"trusted_proxies"`
+}
+
+// TrustedProxyPrefixes returns TrustedProxies parsed. Load has already rejected an invalid entry;
+// one that reaches here anyway (a hand-built Config) is dropped, so it is simply not trusted.
+func (c *ServerConfig) TrustedProxyPrefixes() []netip.Prefix {
+	prefixes := make([]netip.Prefix, 0, len(c.TrustedProxies))
+
+	for _, cidr := range c.TrustedProxies {
+		prefix, err := clientip.ParsePrefixes([]string{cidr})
+		if err == nil {
+			prefixes = append(prefixes, prefix...)
+		}
+	}
+
+	return prefixes
 }
 
 // LogConfig holds logging settings.
