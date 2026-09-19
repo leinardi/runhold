@@ -331,6 +331,7 @@ func New(
 		auditor:            wrappedAuditor,
 		authCfg:            cfg.Auth,
 		clientIP:           clientip.New(cfg.Server.TrustedProxyPrefixes()),
+		wsTickets:          wsTickets,
 		metricsCfg:         cfg.Metrics,
 		imagePolicyDefault: cfg.Image.UpdatePolicy,
 		registryHosts:      registryHosts,

@@ -47,7 +47,7 @@ func TestStream_InventoryEvents(t *testing.T) {
 	defer wsCancel()
 
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial WS event stream")
 
 	defer conn.CloseNow()
@@ -107,7 +107,7 @@ func TestStream_DockerEvents(t *testing.T) {
 	defer wsCancel()
 
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial WS event stream")
 
 	defer conn.CloseNow()

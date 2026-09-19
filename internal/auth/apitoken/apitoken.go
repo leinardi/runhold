@@ -48,7 +48,7 @@ type tokenEntry struct {
 }
 
 // Middleware returns an http.Handler middleware that authenticates requests via
-// a Bearer token from the Authorization header or a ?token= query parameter.
+// a Bearer token from the Authorization header (never from the query string).
 // Tokens are read from files at startup; raw values are never logged.
 func Middleware(tokens []TokenConfig) func(http.Handler) http.Handler {
 	entries := loadEntries(tokens)
@@ -104,15 +104,17 @@ func loadEntries(tokens []TokenConfig) []tokenEntry {
 	return entries
 }
 
+// extractBearer reads the token from the Authorization header, and only from there. There is no
+// query-string fallback on any route: a long-lived token in a URL ends up in proxy access logs and
+// browser history. The WebSocket routes, whose browser clients cannot set the header, redeem a
+// single-use ticket instead (POST /api/stream/tickets).
 func extractBearer(req *http.Request) string {
-	authHeader := req.Header.Get("Authorization")
-
-	after, ok := strings.CutPrefix(authHeader, "Bearer ")
-	if ok {
-		return strings.TrimSpace(after)
+	after, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return ""
 	}
 
-	return req.URL.Query().Get("token")
+	return strings.TrimSpace(after)
 }
 
 func matchToken(entries []tokenEntry, rawToken string) *tokenEntry {

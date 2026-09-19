@@ -58,6 +58,7 @@ import (
 	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/hub"
+	"github.com/leinardi/runhold/internal/wsticket"
 )
 
 const (
@@ -103,7 +104,9 @@ type Server struct {
 	authCfg config.AuthConfig
 	// clientIP is the one answer to "is this peer a trusted proxy" and "who is the client",
 	// built from server.trusted_proxies and shared by every consumer whatever the auth mode.
-	clientIP           *clientip.Resolver
+	clientIP *clientip.Resolver
+	// wsTickets holds the single-use WebSocket tickets; in memory only, so a restart voids them.
+	wsTickets          *wsticket.Store
 	metricsCfg         config.MetricsConfig
 	imagePolicyDefault string
 	registryHosts      []string

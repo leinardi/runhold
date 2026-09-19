@@ -23,11 +23,25 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { TerminalAttachInfo, TerminalStreamHandle, TerminalStreamHandlers } from './useTerminalStream'
 
-const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
+// Each ticket request answers with a new ticket, so a test can tell which connection used which.
+const mockTickets = vi.hoisted(() => ({ issued: 0, fail: false }))
+const mockCreateStreamTicket = vi.hoisted(() =>
+  vi.fn(() => {
+    if (mockTickets.fail) return Promise.reject(new Error('ticket refused'))
+    mockTickets.issued++
+    return Promise.resolve({ ticket: `tk-${mockTickets.issued}`, route: 'terminal', expiresAt: '' })
+  }),
+)
 
-vi.mock('@/api/auth', () => ({
-  useAuthToken: () => ({ getToken: () => mockAuth.token }),
+vi.mock('@/api/streamTickets', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/streamTickets')>(),
+  createStreamTicket: mockCreateStreamTicket,
 }))
+
+// The socket opens once the ticket request has resolved.
+async function flush() {
+  await vi.advanceTimersByTimeAsync(0)
+}
 
 type WsHandler<E = Event> = ((e: E) => void) | null
 
@@ -83,7 +97,8 @@ describe('useTerminalStream', () => {
     vi.useFakeTimers()
     vi.clearAllMocks()
     lastWs = null
-    mockAuth.token = null
+    mockTickets.issued = 0
+    mockTickets.fail = false
     vi.stubGlobal('WebSocket', MockWebSocket)
 
     handlers = {
@@ -105,6 +120,7 @@ describe('useTerminalStream', () => {
       }),
       { attachTo: document.body },
     )
+    await flush()
   })
 
   afterEach(() => {
@@ -118,18 +134,69 @@ describe('useTerminalStream', () => {
     expect(lastWs!.url).toContain('containerId=ctr-1')
     expect(lastWs!.url).toContain('cols=80')
     expect(lastWs!.url).toContain('rows=24')
+    expect(lastWs!.url).toContain('ticket=tk-1')
     expect(lastWs!.url).not.toContain('token=')
+    expect(mockCreateStreamTicket).toHaveBeenCalledWith({ route: 'terminal', containerId: 'ctr-1' })
   })
 
-  it('includes the auth token and cmd when provided', async () => {
-    mockAuth.token = 'tok-1'
+  it('includes cmd when provided, and never a long-lived token', async () => {
     const { useTerminalStream } = await import('./useTerminalStream')
     mount(defineComponent({
       setup() { useTerminalStream({ containerId: 'ctr-2', cols: 80, rows: 24, cmd: '/busybox/sh' }, handlers) },
       template: '<div/>',
     }))
-    expect(lastWs!.url).toContain('token=tok-1')
+    await flush()
     expect(lastWs!.url).toContain('cmd=%2Fbusybox%2Fsh')
+    expect(lastWs!.url).not.toContain('token=')
+  })
+
+  // A ticket works once, so a reconnect — which is a new call — must never reuse the last one.
+  it('fetches a fresh ticket for every connection, including a reconnect', async () => {
+    const first = lastWs!
+    first.close()
+
+    const { useTerminalStream } = await import('./useTerminalStream')
+    mount(defineComponent({
+      setup() { useTerminalStream({ sessionId: 'sess-1', previousAttachmentId: 'att-1', cols: 80, rows: 24 }, handlers) },
+      template: '<div/>',
+    }))
+    await flush()
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+    expect(mockCreateStreamTicket).toHaveBeenLastCalledWith({ route: 'terminal', sessionId: 'sess-1' })
+    expect(first.url).toContain('ticket=tk-1')
+    expect(lastWs!.url).toContain('ticket=tk-2')
+  })
+
+  it('a failed ticket request closes without opening a socket', async () => {
+    mockTickets.fail = true
+    lastWs = null
+    const onClose = vi.fn<() => void>()
+
+    const { useTerminalStream } = await import('./useTerminalStream')
+    mount(defineComponent({
+      setup() { useTerminalStream({ containerId: 'ctr-3', cols: 80, rows: 24 }, { ...handlers, onClose }) },
+      template: '<div/>',
+    }))
+    await flush()
+
+    expect(lastWs).toBeNull()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('close() before the ticket arrives opens nothing', async () => {
+    lastWs = null
+
+    const { useTerminalStream } = await import('./useTerminalStream')
+    let early: TerminalStreamHandle | undefined
+    mount(defineComponent({
+      setup() { early = useTerminalStream({ containerId: 'ctr-4', cols: 80, rows: 24 }, handlers) },
+      template: '<div/>',
+    }))
+    early!.close()
+    await flush()
+
+    expect(lastWs).toBeNull()
   })
 
   // Attach mode is a different request from a start. Sending containerId alongside sessionId would
@@ -152,7 +219,9 @@ describe('useTerminalStream', () => {
       },
       template: '<div/>',
     }))
+    await flush()
 
+    expect(mockCreateStreamTicket).toHaveBeenLastCalledWith({ route: 'terminal', sessionId: 'sess-9' })
     expect(lastWs!.url).toContain('sessionId=sess-9')
     expect(lastWs!.url).toContain('previousAttachmentId=att-8')
     expect(lastWs!.url).toContain('cols=100')
@@ -169,6 +238,7 @@ describe('useTerminalStream', () => {
       },
       template: '<div/>',
     }))
+    await flush()
 
     expect(lastWs!.url).toContain('takeover=true')
     expect(lastWs!.url).not.toContain('previousAttachmentId')

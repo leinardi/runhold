@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/rbac"
 	"github.com/leinardi/runhold/internal/auth/reverseproxy"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/wsticket"
 )
 
 func (srv *Server) buildRouter() *chi.Mux {
@@ -61,6 +62,21 @@ func (srv *Server) buildRouter() *chi.Mux {
 		// Public endpoints — no auth.
 		apiRouter.Post("/agents/enroll", srv.handlers.agents.Enroll)
 		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)
+
+		// WebSocket endpoints — authenticated by a single-use ticket from POST
+		// /api/stream/tickets instead of the auth middleware, then role-checked as usual on the
+		// ticket's identity. Nothing else in /api accepts a credential in the URL.
+		apiRouter.Group(func(eventsRouter chi.Router) {
+			eventsRouter.Use(ticketAuth(srv.wsTickets, wsticket.RouteEvents))
+			eventsRouter.Use(rbac.RequireRole(identity.RoleViewer))
+			eventsRouter.Get("/stream/events", srv.handlers.stream.EventsHandler)
+		})
+		apiRouter.Group(func(terminalRouter chi.Router) {
+			terminalRouter.Use(ticketAuth(srv.wsTickets, wsticket.RouteTerminal))
+			// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
+			terminalRouter.Use(rbac.RequireRole(identity.RoleAdmin))
+			terminalRouter.Get("/stream/terminal", srv.handlers.terminal.StreamHandler)
+		})
 
 		// Protected endpoints — require authentication.
 		apiRouter.Group(func(protectedRouter chi.Router) {
@@ -126,7 +142,6 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Post("/agents/{agentId}/logs", srv.handlers.logs.StartAgentLogs)
 			protectedRouter.Delete("/streams/{streamId}", srv.handlers.logs.StopStream)
 			protectedRouter.Post("/streams/{streamId}/keepalive", srv.handlers.logs.RenewStream)
-			protectedRouter.Get("/stream/events", srv.handlers.stream.EventsHandler)
 			// Viewer role: role checks for the ticket's route happen when it is redeemed.
 			protectedRouter.Post("/stream/tickets", srv.handlers.streamTickets.Issue)
 
@@ -209,8 +224,6 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Post("/nodes/{id}/prune/plan", srv.handlers.nodes.PrunePlan)
 				adminRouter.Post("/nodes/{id}/prune", srv.handlers.nodes.Prune)
 
-				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
-				adminRouter.Get("/stream/terminal", srv.handlers.terminal.StreamHandler)
 				// Live-session visibility and the end action (roadmap §16.8). Ownership limits
 				// who may attach; any admin may see a session and end it.
 				adminRouter.Get("/terminal/sessions", srv.handlers.terminal.ListSessions)

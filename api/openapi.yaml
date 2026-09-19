@@ -6,7 +6,9 @@ info:
   description: >
     Runhold controller REST API. All endpoints return JSON.
     Mutating endpoints require the `admin` role; read endpoints accept `viewer` or `admin`.
-    Authentication: Bearer token in the `Authorization` header.
+    Authentication: Bearer token in the `Authorization` header (never in the query string).
+    The two WebSocket routes authenticate with a single-use ticket from
+    `POST /api/stream/tickets` instead — the one narrow exception to "no credentials in URLs".
     CSRF: when the caller is authenticated by an ambient credential (`local_admin` Basic auth, or
     `reverse_proxy`), every unsafe method (anything but GET, HEAD, OPTIONS, TRACE) must send the
     header `X-Runhold-CSRF: 1`; without it the request is refused with 403 and code
@@ -5250,12 +5252,26 @@ paths:
         - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast
         - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
 
-        No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
-        `Authorization` header or as a `?token=` query parameter (for browser WebSocket
-        clients that cannot set headers).
+        Authentication is a single-use ticket from `POST /api/stream/tickets` (route `events`),
+        passed as the `ticket` query parameter; it is the only credential this route accepts.
+        Long-lived credentials — including API tokens — are never accepted in a URL. The ticket
+        is consumed only by a real WebSocket upgrade, and its identity must hold the viewer role.
+      parameters:
+        - name: ticket
+          in: query
+          required: true
+          description: Single-use ticket issued for route `events`.
+          schema:
+            type: string
       responses:
         "101":
           description: Switching Protocols (WebSocket upgrade)
+        "426":
+          description: Not a WebSocket upgrade request; the ticket is not consumed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -5374,10 +5390,18 @@ paths:
         is reported as an `error` frame rather than an HTTP status, since the connection has
         already switched protocols.
 
-        No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
-        `Authorization` header or as a `?token=` query parameter (for browser WebSocket
-        clients that cannot set headers).
+        Authentication is a single-use ticket from `POST /api/stream/tickets` (route `terminal`),
+        passed as the `ticket` query parameter; it is the only credential this route accepts.
+        The ticket must name the same target as the upgrade — the `containerId` of a start or
+        the `sessionId` of an attach (a `sessionId` makes the request an attach, as above). It
+        is consumed only by a real WebSocket upgrade, and its identity must hold the admin role.
       parameters:
+        - name: ticket
+          in: query
+          required: true
+          description: Single-use ticket issued for route `terminal` and this target.
+          schema:
+            type: string
         - name: containerId
           in: query
           description: Start mode. Required unless `sessionId` is given.
@@ -5419,6 +5443,12 @@ paths:
       responses:
         "101":
           description: Switching Protocols (WebSocket upgrade)
+        "426":
+          description: Not a WebSocket upgrade request; the ticket is not consumed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

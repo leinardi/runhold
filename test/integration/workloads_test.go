@@ -199,7 +199,7 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 	wsURL := terminalWSURL(fix.baseURL, firstID, url.Values{"cmd": {"/bin/echo hello"}})
 
 	//nolint:bodyclose // the body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial the terminal WS for a Compose instance")
 
 	defer func() { _ = conn.CloseNow() }()

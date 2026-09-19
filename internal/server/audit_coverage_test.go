@@ -1260,7 +1260,7 @@ func verifyTerminalEndRequestedAudit(
 		"/api/stream/terminal?containerId=" + auditTestContainerID + "&cols=80&rows=24"
 
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	browserConn, _, dialErr := websocket.Dial(ctx, withTicket(ctx, t, wsURL, ""), nil)
 	require.NoError(t, dialErr, "open terminal session")
 
 	defer browserConn.CloseNow()

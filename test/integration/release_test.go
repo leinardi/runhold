@@ -175,7 +175,7 @@ func TestRelease_Detection(t *testing.T) {
 		wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial the browser event stream")
 
 		defer conn.CloseNow()

@@ -88,7 +88,7 @@ func TestLogs_Basic(t *testing.T) {
 	defer wsCancel()
 
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial WS event stream")
 
 	defer conn.CloseNow()
@@ -158,7 +158,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
 
 		defer conn.CloseNow()
@@ -222,7 +222,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
 
 		defer conn.CloseNow()
@@ -302,7 +302,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
 
 		defer conn.CloseNow()

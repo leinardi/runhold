@@ -3075,11 +3075,14 @@ export interface paths {
          * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
          *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane - `terminal.session_changed` — a terminal session started, was attached, was detached, or ended, carrying `sessionId`, `containerId`, `owner` and `state`; never carries terminal output - `release.detected` — release detection found a newer release of one or more image references, carrying `imageRef`, `repository`, `kind` (`major` or `minor_patch`), `runningTag`, `latestTag` and the workloads running it; informational, and never a mutation Runhold will perform - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
-         *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
+         *     Authentication is a single-use ticket from `POST /api/stream/tickets` (route `events`), passed as the `ticket` query parameter; it is the only credential this route accepts. Long-lived credentials — including API tokens — are never accepted in a URL. The ticket is consumed only by a real WebSocket upgrade, and its identity must hold the viewer role.
          */
         get: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description Single-use ticket issued for route `events`. */
+                    ticket: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -3094,6 +3097,15 @@ export interface paths {
                     content?: never;
                 };
                 401: components["responses"]["Unauthorized"];
+                /** @description Not a WebSocket upgrade request; the ticket is not consumed. */
+                426: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         put?: never;
@@ -3211,11 +3223,13 @@ export interface paths {
          *     Client→server JSON frames: `stdin` (`data`, base64), `resize` (`cols`, `rows`), `ping`. Server→client JSON frames: `started` (`sessionId`, `attachmentId`, `shell`, `idleTimeoutMs` — 0 when no idle timeout is configured), `attached` (the same plus `replayTruncated`), `stdout` (`data`, base64), `exit` (`code`, `reason`), `error` (`code`, `message`), `pong`. See wire-protocol.md for the underlying controller↔agent terminal.* message catalog.
          *     `exit.reason` values include `eof`, `shell_not_found`, `superseded`, `slow_client`, `idle_timeout`, `lifetime_exceeded`, `ended_by_operator`, `start_timeout`, `agent_disconnected`, `controller_shutdown` and `controller_overrun`. (`start_failed` appears only in the `terminal.end` audit record: a session that never reached the agent is answered with an `error` frame, since no attachment exists to send an `exit` to.) `error.code` values include `not_found`, `no_agent`, `terminal_disabled`, `session_not_found`, `not_owner`, `session_starting`, `session_ending`, `already_attached`, `superseded`, `slow_client`, `session_limit`, `closing` and `input_dropped`.
          *     Returns `403` before the upgrade when terminal sessions are disabled by config (`terminal.enabled: false`) or the caller lacks the admin role. Once upgraded, every other failure — a missing container, an unknown or unowned session, a live attachment — is reported as an `error` frame rather than an HTTP status, since the connection has already switched protocols.
-         *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
+         *     Authentication is a single-use ticket from `POST /api/stream/tickets` (route `terminal`), passed as the `ticket` query parameter; it is the only credential this route accepts. The ticket must name the same target as the upgrade — the `containerId` of a start or the `sessionId` of an attach (a `sessionId` makes the request an attach, as above). It is consumed only by a real WebSocket upgrade, and its identity must hold the admin role.
          */
         get: {
             parameters: {
-                query?: {
+                query: {
+                    /** @description Single-use ticket issued for route `terminal` and this target. */
+                    ticket: string;
                     /** @description Start mode. Required unless `sessionId` is given. */
                     containerId?: string;
                     /** @description Attach mode. Re-attaches to an existing session owned by the caller. */
@@ -3244,6 +3258,15 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
+                /** @description Not a WebSocket upgrade request; the ticket is not consumed. */
+                426: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         put?: never;

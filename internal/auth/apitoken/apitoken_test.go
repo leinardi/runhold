@@ -87,7 +87,9 @@ func TestMiddleware_ValidBearerToken(t *testing.T) {
 	}
 }
 
-func TestMiddleware_ValidQueryToken(t *testing.T) {
+// TestMiddleware_QueryTokenIsNeverAccepted pins that a valid token in the query string does not
+// authenticate: long-lived credentials never travel in URLs.
+func TestMiddleware_QueryTokenIsNeverAccepted(t *testing.T) {
 	t.Parallel()
 
 	tokenPath := writeTokenFile(t, "ws-token")
@@ -105,8 +107,8 @@ func TestMiddleware_ValidQueryToken(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mw.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Errorf("status: got %d, want 200", rec.Code)
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("status: got %d, want 401", rec.Code)
 	}
 }
 

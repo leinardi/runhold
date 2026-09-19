@@ -60,7 +60,8 @@ func setupTerminalController(
 }
 
 // terminalWSURL builds the /api/stream/terminal URL for containerID with the given extra query
-// params (e.g. "cmd", "token").
+// params (e.g. "cmd"). A "token" param names the API token withTicket requests the ticket as; it
+// never reaches the upgrade.
 func terminalWSURL(baseURL, containerID string, params url.Values) string {
 	if params == nil {
 		params = url.Values{}
@@ -177,7 +178,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
 
 		defer conn.CloseNow()
@@ -203,7 +204,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
 
 		defer conn.CloseNow()
@@ -263,7 +264,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer probeCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		probeConn, _, dialErr := websocket.Dial(probeCtx, probeURL, nil)
+		probeConn, _, dialErr := websocket.Dial(probeCtx, withTicket(probeCtx, subT, probeURL), nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
 
 		defer probeConn.CloseNow()
@@ -286,7 +287,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer cmdCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		cmdConn, _, dialErr2 := websocket.Dial(cmdCtx, cmdURL, nil)
+		cmdConn, _, dialErr2 := websocket.Dial(cmdCtx, withTicket(cmdCtx, subT, cmdURL), nil)
 		require.NoError(subT, dialErr2, "dial terminal WS with custom command")
 
 		defer cmdConn.CloseNow()
@@ -331,7 +332,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // resp is inspected directly on dial failure
-		conn, resp, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, resp, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.Error(subT, dialErr, "viewer must be rejected before upgrade")
 
 		if conn != nil {
@@ -354,7 +355,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // resp is inspected directly on dial failure
-		conn, resp, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, resp, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.Error(subT, dialErr, "disabled terminal must reject before upgrade")
 
 		if conn != nil {
@@ -388,7 +389,7 @@ func TestTerminal_Session(t *testing.T) {
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+		conn, _, dialErr := websocket.Dial(wsCtx, withTicket(wsCtx, subT, wsURL), nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
 
 		defer conn.CloseNow()

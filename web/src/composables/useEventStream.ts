@@ -20,7 +20,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import { useAuthToken } from '@/api/auth'
+import { createStreamTicket, streamUrl } from '@/api/streamTickets'
 import { agentReadKeys } from '@/api/agentReads'
 import { serviceKeys } from '@/api/services'
 import { workloadKeys } from '@/api/workloads'
@@ -95,12 +95,10 @@ let ws: WebSocket | null = null
 let connection: { socket: WebSocket; queue: InvalidationQueue } | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let refCount = 0
-
-function buildWsUrl(token: string | null): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  const base = `${protocol}://${window.location.host}/api/stream/events`
-  return token ? `${base}?token=${encodeURIComponent(token)}` : base
-}
+// A ticket request is in flight: connect() must not start a second one.
+let connecting = false
+// Bumped by disconnect(), so a ticket that arrives after the last consumer left opens nothing.
+let generation = 0
 
 // Every invalidation a stream message asks for goes through the connection's queue and lands in
 // one pass per window (createInvalidationQueue). Only invalidateQueries is coalesced. Everything
@@ -301,10 +299,38 @@ function buildHandlers(queue: InvalidationQueue): Record<string, EventHandler> {
   }
 }
 
-function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
-  if (ws && ws.readyState < WebSocket.CLOSING) return
+// Every connection — the first and each reconnect — fetches its own single-use ticket first: the
+// upgrade is authenticated by nothing else, and a ticket is spent by the socket it opened.
+async function connect(queryClient: ReturnType<typeof useQueryClient>) {
+  if (connecting || (ws && ws.readyState < WebSocket.CLOSING)) return
 
-  const socket = new WebSocket(buildWsUrl(getToken()))
+  connecting = true
+  const started = generation
+  let ticket: string | null = null
+
+  try {
+    ticket = (await createStreamTicket({ route: 'events' })).ticket
+  } catch {
+    // Handled below with the other outcomes.
+  }
+
+  connecting = false
+
+  // Torn down while the ticket was on its way. If a consumer has come back since, it found a
+  // request in flight and relied on it, so this one starts afresh on its behalf.
+  if (started !== generation) {
+    if (refCount > 0) void connect(queryClient)
+    return
+  }
+
+  if (refCount === 0) return
+
+  if (ticket === null) {
+    schedule(queryClient)
+    return
+  }
+
+  const socket = new WebSocket(streamUrl('/api/stream/events', ticket))
   const queue = createInvalidationQueue(queryClient, { windowMs: INVALIDATION_WINDOW_MS })
   const handlers = buildHandlers(queue)
   ws = socket
@@ -339,7 +365,7 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
     streamConnected.value = false
     clearOverdueTimer()
     if (refCount > 0) {
-      schedule(queryClient, getToken)
+      schedule(queryClient)
     }
   }
 
@@ -370,17 +396,18 @@ function armOverdueTimer() {
   }, heartbeatDeadlineMs())
 }
 
-function schedule(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
+function schedule(queryClient: ReturnType<typeof useQueryClient>) {
   if (reconnectTimer) return
   isReconnecting.value = true
   const delay = scheduleRetry()
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
-    if (refCount > 0) connect(queryClient, getToken)
+    if (refCount > 0) void connect(queryClient)
   }, delay)
 }
 
 function disconnect() {
+  generation++
   if (reconnectTimer) {
     clearTimeout(reconnectTimer)
     reconnectTimer = null
@@ -410,12 +437,11 @@ export function useEventStream() {
   }
 
   const queryClient = useQueryClient()
-  const { getToken } = useAuthToken()
 
   onMounted(() => {
     refCount++
     if (refCount === 1) {
-      connect(queryClient, getToken)
+      void connect(queryClient)
     }
   })
 

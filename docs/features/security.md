@@ -44,6 +44,27 @@ overlay subnet, a host on the same LAN range — can write the user header itsel
 anyone. Trust only the proxies' own addresses, and make the proxy the controller's only network
 path (publish no port, attach the controller only to a network it shares with the proxy).
 
+Credentials in URLs: **long-lived credentials never appear in URLs** — no REST route accepts
+an API token or any other credential in the query string. Browsers cannot set an `Authorization`
+header on a WebSocket handshake, so the two WebSocket routes (`/api/stream/events`,
+`/api/stream/terminal`) are the one narrow exception, and they take only an ephemeral ticket: the
+client trades its normal credential for one with `POST /api/stream/tickets`, then passes it once as
+`?ticket=` on the upgrade. A ticket lives about 30 seconds, works for one upgrade only, only on the
+route and (for the terminal) the container or session it was issued for, and runs the upgrade as the
+identity that requested it, with the same role checks as any other request. It is held in memory as
+a hash and does not survive a controller restart.
+
+That is a narrow exception, not a free one. **A ticket is still a secret in a URL until it is
+consumed**, and a reverse proxy or load balancer in front of the controller can write the upgrade
+URL to its access log before the controller ever sees the request; a ticket that is logged and not
+yet redeemed can be replayed by whoever reads that log within its lifetime. Therefore:
+
+- **Require TLS** between the browser and the proxy, and between the proxy and the controller when
+  they are on different hosts, so the URL is not visible on the wire.
+- **Redact the query string upstream**: configure the proxy's access log to drop the query string on
+  `/api/stream/*`, or to mask the `ticket` parameter.
+- The controller scrubs `ticket=` values from everything it logs, stores or exports.
+
 CSRF: `local_admin` (HTTP Basic) and `reverse_proxy` (often a cookie-backed proxy session) are
 ambient credentials — the browser attaches them to a cross-site form post on its own, and several
 mutating endpoints take no body at all. Every unsafe method (anything but GET, HEAD, OPTIONS,

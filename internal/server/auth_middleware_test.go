@@ -317,7 +317,8 @@ func TestAuthMode_APITokens(t *testing.T) {
 		}
 	})
 
-	t.Run("query_token_200", func(t *testing.T) {
+	// REST never accepts a credential in the query string, on any route.
+	t.Run("query_token_401", func(t *testing.T) {
 		t.Parallel()
 
 		req, buildErr := http.NewRequestWithContext(
@@ -337,8 +338,8 @@ func TestAuthMode_APITokens(t *testing.T) {
 
 		_ = resp.Body.Close()
 
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("got %d, want 200", resp.StatusCode)
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", resp.StatusCode)
 		}
 	})
 }

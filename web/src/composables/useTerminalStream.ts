@@ -18,7 +18,7 @@
  */
 
 import { onScopeDispose } from 'vue'
-import { useAuthToken } from '@/api/auth'
+import { createStreamTicket, streamUrl, type StreamTicketRequest } from '@/api/streamTickets'
 
 // Keeps stdin JSON frames well under the 4 MiB wire.MaxMessageBytes limit and avoids a single
 // huge synchronous JSON.stringify() call when a user pastes a large block of text.
@@ -107,8 +107,7 @@ function base64ToBytes(base64: string): Uint8Array {
   return bytes
 }
 
-function buildWsUrl(params: TerminalStreamParams, token: string | null): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+function buildQuery(params: TerminalStreamParams): URLSearchParams {
   const query = new URLSearchParams({
     cols: String(params.cols),
     rows: String(params.rows),
@@ -125,8 +124,14 @@ function buildWsUrl(params: TerminalStreamParams, token: string | null): string 
     if (params.cmd) query.set('cmd', params.cmd)
   }
 
-  if (token) query.set('token', token)
-  return `${protocol}://${window.location.host}/api/stream/terminal?${query.toString()}`
+  return query
+}
+
+// The ticket is bound to the same target the query names, with the same precedence.
+function ticketRequest(params: TerminalStreamParams): StreamTicketRequest {
+  return params.sessionId
+    ? { route: 'terminal', sessionId: params.sessionId }
+    : { route: 'terminal', containerId: params.containerId }
 }
 
 /**
@@ -136,62 +141,23 @@ function buildWsUrl(params: TerminalStreamParams, token: string | null): string 
  * Closing this socket detaches; it does not end the session. Reconnecting attaches to the PTY that
  * kept running, replaying its recent output — the caller decides whether to attach or to start
  * something new.
+ *
+ * Every call first fetches its own single-use ticket for exactly this target, then opens the
+ * socket with it; a reconnect is a new call and so a new ticket. Input sent before the socket is
+ * open is dropped, as it would be on a socket still connecting. A failed ticket request ends in
+ * onClose exactly like a socket that could not connect, so the caller's reconnect and sign-in
+ * handling applies to it unchanged.
  */
 export function useTerminalStream(params: TerminalStreamParams, handlers: TerminalStreamHandlers): TerminalStreamHandle {
-  const { getToken } = useAuthToken()
-
-  const ws = new WebSocket(buildWsUrl(params, getToken()))
+  let ws: WebSocket | null = null
   let closed = false
   let pingTimer: ReturnType<typeof setInterval> | null = null
 
   function send(frame: ClientFrame) {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame))
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame))
   }
 
-  ws.onopen = () => {
-    pingTimer = setInterval(() => send({ type: 'ping' }), PING_INTERVAL_MS)
-  }
-
-  ws.onmessage = (event: MessageEvent<string>) => {
-    let frame: ServerFrame
-    try {
-      frame = JSON.parse(event.data) as ServerFrame
-    } catch {
-      return
-    }
-    switch (frame.type) {
-      case 'started':
-        handlers.onStarted({
-          sessionId: frame.sessionId,
-          attachmentId: frame.attachmentId,
-          shell: frame.shell,
-          idleTimeoutMs: frame.idleTimeoutMs,
-        })
-        break
-      case 'attached':
-        handlers.onAttached({
-          sessionId: frame.sessionId,
-          attachmentId: frame.attachmentId,
-          shell: frame.shell,
-          idleTimeoutMs: frame.idleTimeoutMs,
-          replayTruncated: frame.replayTruncated,
-        })
-        break
-      case 'stdout':
-        handlers.onStdout(base64ToBytes(frame.data))
-        break
-      case 'exit':
-        handlers.onExit(frame.code, frame.reason)
-        break
-      case 'error':
-        handlers.onError(frame.code, frame.message)
-        break
-      case 'pong':
-        break
-    }
-  }
-
-  ws.onclose = () => {
+  function finish() {
     if (pingTimer) clearInterval(pingTimer)
     pingTimer = null
     if (!closed) {
@@ -200,9 +166,68 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
     }
   }
 
-  ws.onerror = () => {
-    ws.close()
+  function open(socket: WebSocket) {
+    ws = socket
+
+    socket.onopen = () => {
+      pingTimer = setInterval(() => send({ type: 'ping' }), PING_INTERVAL_MS)
+    }
+
+    socket.onmessage = (event: MessageEvent<string>) => {
+      let frame: ServerFrame
+      try {
+        frame = JSON.parse(event.data) as ServerFrame
+      } catch {
+        return
+      }
+      switch (frame.type) {
+        case 'started':
+          handlers.onStarted({
+            sessionId: frame.sessionId,
+            attachmentId: frame.attachmentId,
+            shell: frame.shell,
+            idleTimeoutMs: frame.idleTimeoutMs,
+          })
+          break
+        case 'attached':
+          handlers.onAttached({
+            sessionId: frame.sessionId,
+            attachmentId: frame.attachmentId,
+            shell: frame.shell,
+            idleTimeoutMs: frame.idleTimeoutMs,
+            replayTruncated: frame.replayTruncated,
+          })
+          break
+        case 'stdout':
+          handlers.onStdout(base64ToBytes(frame.data))
+          break
+        case 'exit':
+          handlers.onExit(frame.code, frame.reason)
+          break
+        case 'error':
+          handlers.onError(frame.code, frame.message)
+          break
+        case 'pong':
+          break
+      }
+    }
+
+    socket.onclose = finish
+
+    socket.onerror = () => {
+      socket.close()
+    }
   }
+
+  createStreamTicket(ticketRequest(params)).then(
+    ({ ticket }) => {
+      if (closed) return
+      open(new WebSocket(streamUrl('/api/stream/terminal', ticket, buildQuery(params))))
+    },
+    () => {
+      if (!closed) finish()
+    },
+  )
 
   function sendInput(data: Uint8Array) {
     for (let offset = 0; offset < data.length; offset += STDIN_CHUNK_BYTES) {
@@ -220,7 +245,7 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
     closed = true
     if (pingTimer) clearInterval(pingTimer)
     pingTimer = null
-    ws.close()
+    ws?.close()
   }
 
   onScopeDispose(close)

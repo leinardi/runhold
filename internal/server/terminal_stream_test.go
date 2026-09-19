@@ -84,26 +84,7 @@ func TestTerminalStream_Disabled403(t *testing.T) {
 		config.TerminalConfig{Enabled: false},
 	)
 
-	req, err := http.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		sq.URL+"/api/stream/terminal?containerId=whatever",
-		http.NoBody,
-	)
-	if err != nil {
-		t.Fatalf("build request: %v", err)
-	}
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("execute request: %v", err)
-	}
-
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
-	}
+	assertUpgradeStatus(t, sq.URL, "", http.StatusForbidden)
 }
 
 // TestTerminalStream_ViewerForbidden covers WP4: a viewer-role caller must be rejected by the
@@ -127,27 +108,36 @@ func TestTerminalStream_ViewerForbidden(t *testing.T) {
 
 	sq, _ := newTerminalTestServer(t, authCfg, config.TerminalConfig{Enabled: true})
 
-	req, err := http.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		sq.URL+"/api/stream/terminal?containerId=whatever",
-		http.NoBody,
-	)
-	if err != nil {
-		t.Fatalf("build request: %v", err)
+	// The viewer may obtain a terminal ticket — role checks happen at the upgrade, on the
+	// ticket's identity — and the upgrade is then refused by the admin gate.
+	assertUpgradeStatus(t, sq.URL, "viewer-tok", http.StatusForbidden)
+}
+
+// assertUpgradeStatus dials a terminal start with a valid ticket issued to bearer and asserts the
+// upgrade is refused with want before any WebSocket is established.
+func assertUpgradeStatus(t *testing.T, serverURL, bearer string, want int) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + serverURL[len("http"):] + "/api/stream/terminal?containerId=whatever"
+
+	conn, resp, err := websocket.Dial(ctx, withTicket(ctx, t, wsURL, bearer), nil)
+	if err == nil {
+		conn.CloseNow()
+
+		t.Fatal("upgrade succeeded, want it refused")
 	}
 
-	req.Header.Set("Authorization", "Bearer viewer-tok")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("execute request: %v", err)
+	if resp == nil {
+		t.Fatalf("dial failed without an HTTP response: %v", err)
 	}
 
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	if resp.StatusCode != want {
+		t.Errorf("status = %d, want %d", resp.StatusCode, want)
 	}
 }
 
@@ -172,7 +162,7 @@ func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 	wsURL := "ws" + sq.URL[len("http"):] + "/api/stream/terminal?containerId=does-not-exist"
 
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
+	conn, _, err := websocket.Dial(ctx, withTicket(ctx, t, wsURL, ""), nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -227,7 +217,7 @@ func TestTerminalStream_UnknownSession_ErrorFrame(t *testing.T) {
 	wsURL := "ws" + sq.URL[len("http"):] + "/api/stream/terminal?sessionId=does-not-exist"
 
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
+	conn, _, err := websocket.Dial(ctx, withTicket(ctx, t, wsURL, ""), nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -290,7 +280,7 @@ func TestTerminalStream_StalledBrowserDoesNotStallTheAgent(t *testing.T) {
 		"/api/stream/terminal?containerId=" + containerID + "&cols=80&rows=24"
 
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	browserConn, _, dialErr := websocket.Dial(ctx, withTicket(ctx, t, wsURL, ""), nil)
 	require.NoError(t, dialErr)
 
 	defer browserConn.CloseNow()
@@ -389,7 +379,7 @@ func TestTerminalSessions_EndLifecycle(t *testing.T) {
 		"/api/stream/terminal?containerId=" + containerID + "&cols=80&rows=24"
 
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	browserConn, _, dialErr := websocket.Dial(ctx, withTicket(ctx, t, wsURL, ""), nil)
 	require.NoError(t, dialErr)
 
 	defer browserConn.CloseNow()

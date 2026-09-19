@@ -169,7 +169,7 @@ func sessionDialStart(
 	wsURL := terminalWSURL(fix.baseURL, containerID, url.Values{"token": {sessionOwnerToken}})
 
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(ctx, withTicket(ctx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial terminal WS")
 
 	return conn
@@ -199,7 +199,7 @@ func sessionDialAttach(
 		"/api/stream/terminal?" + params.Encode()
 
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
-	conn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	conn, _, dialErr := websocket.Dial(ctx, withTicket(ctx, t, wsURL), nil)
 	require.NoError(t, dialErr, "dial terminal WS in attach mode")
 
 	return conn

@@ -31,16 +31,24 @@ const mockHeartbeatOverdue = ref(false)
 const mockRecordHeartbeat = vi.fn()
 const mockShowReleaseToast = vi.hoisted(() => vi.fn())
 
-// Mutable token so reconnect tests can rotate it
-const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
+// Each ticket request answers with a new ticket, so a test can tell which connection used which.
+const mockTickets = vi.hoisted(() => ({ issued: 0, fail: false }))
+const mockCreateStreamTicket = vi.hoisted(() =>
+  vi.fn(() => {
+    if (mockTickets.fail) return Promise.reject(new Error('ticket refused'))
+    mockTickets.issued++
+    return Promise.resolve({ ticket: `tk-${mockTickets.issued}`, route: 'events', expiresAt: '' })
+  }),
+)
 
 // The real module otherwise: the invalidation queue needs its hashKey and partialMatchKey.
 vi.mock('@tanstack/vue-query', async (importOriginal) => ({
   ...await importOriginal<typeof import('@tanstack/vue-query')>(),
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }))
-vi.mock('@/api/auth', () => ({
-  useAuthToken: () => ({ getToken: () => mockAuth.token }),
+vi.mock('@/api/streamTickets', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/streamTickets')>(),
+  createStreamTicket: mockCreateStreamTicket,
 }))
 vi.mock('@/api/logEvents', () => ({
   dispatchLogChunk: mockDispatchLogChunk,
@@ -137,7 +145,8 @@ describe('useEventStream / onmessage dispatch', () => {
     vi.clearAllMocks()
     vi.resetModules()
     lastWs = null
-    mockAuth.token = null
+    mockTickets.issued = 0
+    mockTickets.fail = false
     mockIsConnected.value = false
     mockIsReconnecting.value = false
     vi.stubGlobal('WebSocket', MockWebSocket)
@@ -150,6 +159,8 @@ describe('useEventStream / onmessage dispatch', () => {
       }),
       { attachTo: document.body },
     )
+    // The socket opens once its ticket request has resolved.
+    await vi.advanceTimersByTimeAsync(0)
   })
 
   afterEach(() => {
@@ -542,7 +553,8 @@ describe('useEventStream reconnect behavior', () => {
     vi.resetModules()
     wsInstances.length = 0
     lastWs = null
-    mockAuth.token = null
+    mockTickets.issued = 0
+    mockTickets.fail = false
     mockIsConnected.value = false
     mockIsReconnecting.value = false
 
@@ -562,6 +574,8 @@ describe('useEventStream reconnect behavior', () => {
       }),
       { attachTo: document.body },
     )
+    // The socket opens once its ticket request has resolved.
+    await vi.advanceTimersByTimeAsync(0)
   })
 
   afterEach(() => {
@@ -571,17 +585,51 @@ describe('useEventStream reconnect behavior', () => {
     vi.unstubAllGlobals()
   })
 
-  it('uses the latest token from getToken on each reconnect', async () => {
+  // A ticket works once: a reconnect that reused the last one would be refused every time.
+  it('fetches a fresh ticket for every connection, including each reconnect', async () => {
     expect(wsInstances).toHaveLength(1)
+    expect(wsInstances[0].url).toContain('ticket=tk-1')
     expect(wsInstances[0].url).not.toContain('token=')
+    expect(mockCreateStreamTicket).toHaveBeenCalledWith({ route: 'events' })
 
-    mockAuth.token = 'tok-v2'
     // close() sets readyState=CLOSED then fires onclose → schedule → reconnect
     lastWs!.close()
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(wsInstances).toHaveLength(2)
-    expect(wsInstances[1].url).toContain('token=tok-v2')
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+    expect(wsInstances[1].url).toContain('ticket=tk-2')
+  })
+
+  it('a failed ticket request is retried like a failed connection', async () => {
+    mockTickets.fail = true
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(wsInstances).toHaveLength(1)
+    expect(mockIsReconnecting.value).toBe(true)
+
+    mockTickets.fail = false
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(wsInstances).toHaveLength(2)
+  })
+
+  it('opens nothing when the last consumer leaves while the ticket is in flight', async () => {
+    let release: (ticket: { ticket: string; route: 'events'; expiresAt: string }) => void = () => {}
+    mockCreateStreamTicket.mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve }),
+    )
+
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+
+    wrapper.unmount()
+    release({ ticket: 'tk-late', route: 'events', expiresAt: '' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(wsInstances).toHaveLength(1)
   })
 
   // Each socket owns its queue. A late onclose from a superseded socket flushes only what that
