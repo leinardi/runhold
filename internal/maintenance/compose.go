@@ -435,6 +435,9 @@ func (rn *Runner) applyComposeTarget(
 		},
 		Timeout:                   dispatcher.ComposeRefreshTimeout,
 		QuarantineOnIndeterminate: true,
+		// The agent is the only party that looked at the node afterwards, so the phrase is built
+		// from its answer rather than from what this run expected to happen.
+		OutcomeFn: ComposeOutcomeOf,
 	})
 
 	recordErr := rn.refresher.RecordDispatch(ctx, &DispatchRecord{

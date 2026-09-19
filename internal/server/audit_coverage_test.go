@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -82,6 +83,9 @@ var auditCoverageCases = []struct {
 	// proven to survive ParseOutcome — which omits anything it cannot name, silently. Left nil for
 	// an action whose name is the whole phrase.
 	wantOutcome *audit.LifecycleOutcome
+	// wantDigestChange is the same assertion for the refresh actions, whose outcome is the digest
+	// arm rather than the lifecycle one.
+	wantDigestChange audit.DigestChange
 	// verify overrides the generic 202+operationId assertion below for routes whose response
 	// shape or timing doesn't fit it (e.g. the async maintenance job trigger). When set, the
 	// generic block is skipped entirely and this func is run instead.
@@ -151,12 +155,13 @@ var auditCoverageCases = []struct {
 		},
 	},
 	{
-		name:           "service refresh digest",
-		method:         http.MethodPost,
-		path:           "/api/services/" + auditTestServiceID + "/refresh-digest",
-		specRoute:      "POST /api/services/{serviceId}/refresh-digest",
-		wantAction:     string(wire.ActionServiceDigestRefresh),
-		wantTargetType: audit.TargetService,
+		name:             "service refresh digest",
+		method:           http.MethodPost,
+		path:             "/api/services/" + auditTestServiceID + "/refresh-digest",
+		specRoute:        "POST /api/services/{serviceId}/refresh-digest",
+		wantAction:       string(wire.ActionServiceDigestRefresh),
+		wantTargetType:   audit.TargetService,
+		wantDigestChange: audit.DigestRefreshed,
 	},
 	{
 		name:           "service remove",
@@ -329,6 +334,20 @@ func startRecordingAgentResponder(
 				Status:      wire.ActionStatusSuccess,
 			}
 
+			if req.Action == wire.ActionComposeDigestRefresh {
+				// A bare success carries nothing to build a phrase from. A real agent answers a
+				// Compose refresh with what it observed afterwards, and the audited outcome is
+				// derived from exactly this, so the fake has to speak the same way.
+				result.ComposeRefresh = &wire.ComposeRefreshResult{
+					Version:       wire.ComposeRefreshResultVersion,
+					Determination: string(composecli.DeterminationRefreshed),
+					Digest:        auditTestLandedDigest,
+					Instances: []wire.ComposeInstanceResult{
+						{Number: 1, Refreshed: true, Settled: true},
+					},
+				}
+			}
+
 			payload, marshalErr := json.Marshal(result)
 			if marshalErr != nil {
 				return
@@ -494,6 +513,10 @@ func composeRefreshAuditRecorded(ctx context.Context, testSrvURL string) bool {
 		Events []struct {
 			TargetType string `json:"targetType"`
 			TargetName string `json:"targetName"`
+			Outcome    *struct {
+				Kind   string               `json:"kind"`
+				Digest *audit.DigestOutcome `json:"digest"`
+			} `json:"outcome"`
 		} `json:"events"`
 	}
 
@@ -501,9 +524,24 @@ func composeRefreshAuditRecorded(ctx context.Context, testSrvURL string) bool {
 		return false
 	}
 
-	return len(list.Events) == 1 &&
-		list.Events[0].TargetType == string(audit.TargetComposeService) &&
-		list.Events[0].TargetName == auditTestComposeProject+"/"+auditTestComposeService
+	if len(list.Events) != 1 {
+		return false
+	}
+
+	event := list.Events[0]
+	if event.TargetType != string(audit.TargetComposeService) ||
+		event.TargetName != auditTestComposeProject+"/"+auditTestComposeService {
+		return false
+	}
+
+	// Built by ComposeOutcomeOf from the agent's own answer, not from what the controller asked
+	// for: the digest recorded is the one seen afterwards.
+	return event.Outcome != nil && event.Outcome.Digest != nil &&
+		event.Outcome.Digest.Change == audit.DigestRefreshed &&
+		event.Outcome.Digest.To == auditTestLandedDigest &&
+		event.Outcome.Digest.Instances != nil &&
+		event.Outcome.Digest.Instances.Total == 1 &&
+		event.Outcome.Digest.Instances.Refreshed == 1
 }
 
 // seedAuditInventory pushes one service and one container owned by the test
@@ -654,6 +692,11 @@ func seedAuditInventory(
 // generic driver above: its response is a single TargetResult (200 OK), not the generic
 // 202+operationId shape — the underlying node.prune dispatch is still audited automatically
 // (dispatcher.Run), so this polls /api/audit the same way verifyMaintenanceJobRunAudit does.
+// auditTestLandedDigest is the digest the fake agent reports a Compose refresh landed on. Of the
+// stored shape, because an outcome carrying anything else is dropped on write.
+const auditTestLandedDigest = "sha256:" +
+	"2222222222222222222222222222222222222222222222222222222222222222"
+
 // auditTestQuarantineID is the target the quarantine-acknowledgement case seeds and clears.
 const auditTestQuarantineID = "ctr-quarantined-fixture"
 
@@ -1108,6 +1151,7 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 				Outcome    *struct {
 					Kind      string                  `json:"kind"`
 					Lifecycle *audit.LifecycleOutcome `json:"lifecycle"`
+					Digest    *audit.DigestOutcome    `json:"digest"`
 				} `json:"outcome"`
 			}
 
@@ -1127,6 +1171,13 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 					"the row must carry the outcome its Activity phrase is rendered from")
 				assert.Equal(t, string(audit.KindLifecycle), event.Outcome.Kind)
 				assert.Equal(t, testCase.wantOutcome, event.Outcome.Lifecycle)
+			}
+
+			if testCase.wantDigestChange != "" {
+				require.NotNil(t, event.Outcome,
+					"a refresh must record what it did to the digest")
+				require.NotNil(t, event.Outcome.Digest)
+				assert.Equal(t, testCase.wantDigestChange, event.Outcome.Digest.Change)
 			}
 
 			if testCase.agentScoped {

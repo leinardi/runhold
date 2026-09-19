@@ -160,6 +160,37 @@ type DigestOutcome struct {
 	Instances *DigestInstances `json:"instances,omitempty"`
 }
 
+// DigestRefresh builds the outcome for a same-reference digest refresh, keeping only digests of
+// the shape a stored outcome may carry.
+//
+// A digest that is not sha256 followed by 64 lowercase hex characters is dropped rather than
+// stored: the arm is optional, so a refresh with no readable digest still renders its verdict,
+// while one malformed value would fail validation and take the whole phrase down to NULL with it.
+func DigestRefresh(
+	change DigestChange,
+	before, after string,
+	instances *DigestInstances,
+) *Outcome {
+	return &Outcome{
+		Kind: KindDigest,
+		Digest: &DigestOutcome{
+			Change:    change,
+			From:      storableDigest(before),
+			To:        storableDigest(after),
+			Instances: instances,
+		},
+	}
+}
+
+// storableDigest returns val when it is a digest this package may store, and empty otherwise.
+func storableDigest(val string) string {
+	if digestPattern.MatchString(val) {
+		return val
+	}
+
+	return ""
+}
+
 // DigestChange is the verdict a refresh reached.
 type DigestChange string
 

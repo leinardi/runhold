@@ -142,6 +142,9 @@ func dispatchOptions(plan *refreshPlan) *dispatcher.Options {
 		// dispatch until an operator says otherwise. Retrying into an in-flight `compose up` is how
 		// one ambiguous timeout becomes two concurrent mutations.
 		QuarantineOnIndeterminate: true,
+		// Same builder the scheduled path uses: one operator-facing phrase per determination,
+		// whoever asked for the refresh.
+		OutcomeFn: maintenance.ComposeOutcomeOf,
 	}
 }
 

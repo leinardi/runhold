@@ -206,6 +206,12 @@ func (ref *Refresher) Apply(
 		TargetName: svc.Name,
 		PrevState:  prevState,
 		Params:     map[string]string{paramDigest: eval.Check.RemoteDigest},
+		// A Swarm refresh answers with a bare success, so what it did is what this run asked for:
+		// the reference now resolves to the checked digest. Supplied as a static outcome rather
+		// than built from the answer, and discarded by the dispatcher on a timeout or a failure,
+		// where the move can no longer be claimed.
+		Outcome: audit.DigestRefresh(
+			audit.DigestRefreshed, oldDigest.String, eval.Check.RemoteDigest, nil),
 	})
 
 	outcome := OutcomeOfDispatch(result, err)
