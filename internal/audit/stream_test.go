@@ -105,3 +105,37 @@ func TestNewStreamEvent_RedactsURLUserinfo(t *testing.T) {
 		t.Errorf("ErrorDetails = %q, want the redacted host kept", payload.ErrorDetails)
 	}
 }
+
+// TestNewStreamEvent_TerminalOutcomeCarriesNoCommand: every connected browser receives this
+// payload, and the terminal arm is the one place a command could plausibly have been put.
+func TestNewStreamEvent_TerminalOutcomeCarriesNoCommand(t *testing.T) {
+	t.Parallel()
+
+	payload := NewStreamEvent(&Event{
+		OperationID: "op-terminal",
+		Action:      "terminal.start",
+		PrevState:   `{"cmd":"mysql -phunter2","shell":"/bin/bash,/bin/sh"}`,
+		Outcome: &Outcome{
+			Kind:     KindTerminal,
+			Terminal: &TerminalOutcome{Event: TerminalStart, Custom: true},
+		},
+		Result: ResultSuccess,
+	})
+
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	encoded := string(data)
+	for _, forbidden := range []string{"mysql -phunter2", "hunter2", "/bin/bash", "/bin/sh"} {
+		if strings.Contains(encoded, forbidden) {
+			t.Errorf("stream payload %q carries %q", encoded, forbidden)
+		}
+	}
+
+	// The phrase itself still arrives: this is a strip of the command, not of the record.
+	if !strings.Contains(encoded, `"custom":true`) {
+		t.Errorf("stream payload %q lost the outcome it should carry", encoded)
+	}
+}

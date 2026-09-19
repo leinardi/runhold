@@ -74,6 +74,10 @@ func (mgr *Manager) RecordEndRequest(
 			AgentID:   sess.agentID,
 			Owner:     sess.owner.Actor,
 		}),
+		Outcome: &audit.Outcome{
+			Kind:     audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{Event: audit.TerminalEndRequested},
+		},
 		Result:    outcome,
 		StartedAt: now,
 		EndedAt:   now,
@@ -130,6 +134,10 @@ func (mgr *Manager) queueDetachAudit(sess *session, reason string) {
 			AgentID:   sess.agentID,
 			Reason:    reason,
 		}),
+		Outcome: &audit.Outcome{
+			Kind:     audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{Event: audit.TerminalDetach},
+		},
 		Result:    audit.ResultSuccess,
 		StartedAt: now,
 		EndedAt:   now,
@@ -178,10 +186,31 @@ func (mgr *Manager) recordEndAudit(sess *session) {
 		NodeID:     sess.nodeID,
 		Action:     "terminal.end",
 		PrevState:  marshalDetails(details),
-		Result:     audit.ResultSuccess,
-		StartedAt:  endedAt,
-		EndedAt:    endedAt,
+		Outcome: &audit.Outcome{
+			Kind: audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{
+				Event:      audit.TerminalEnd,
+				DurationMs: details.DurationMs,
+				ExitCode:   exitCode64(sess.exitCode),
+				EndReason:  audit.EndReasonOf(sess.endReason),
+			},
+		},
+		Result:    audit.ResultSuccess,
+		StartedAt: endedAt,
+		EndedAt:   endedAt,
 	})
+}
+
+// exitCode64 widens the session's exit code for the outcome, keeping nil as nil: a session whose
+// process never reported one must not record a zero, which reads as a clean exit.
+func exitCode64(code *int) *int64 {
+	if code == nil {
+		return nil
+	}
+
+	widened := int64(*code)
+
+	return &widened
 }
 
 func marshalDetails(details any) string {
@@ -236,12 +265,53 @@ func (mgr *Manager) recordStartAuditSync(
 		NodeID:     nodeID,
 		Action:     "terminal.start",
 		PrevState:  marshalDetails(details),
-		Result:     audit.ResultSuccess,
-		StartedAt:  now,
-		EndedAt:    now,
+		// Accepted, not opened: this is written before anything is dispatched, so a phrase about a
+		// shell would describe a session an agent may still refuse. Custom says only *that* a
+		// command other than the configured default shells was asked for — never which one, and
+		// never a shell name, which the controller does not know in any case (it stores the
+		// candidate list). The command itself stays in prev_state, which never reaches the API.
+		//
+		Outcome: &audit.Outcome{
+			Kind: audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{
+				Event: audit.TerminalStart,
+				// The host an operator would name, so the row reads "session accepted on pollux"
+				// rather than naming an ID nobody recognizes.
+				Node:   mgr.sessionHostname(ctx, nodeID, agentID),
+				Custom: params.Cmd != "",
+			},
+		},
+		Result:    audit.ResultSuccess,
+		StartedAt: now,
+		EndedAt:   now,
 	}
 
 	return mgr.recordSync(ctx, evt)
+}
+
+// sessionHostname is the host a session was accepted on, for the record's phrase.
+//
+// Best effort in both directions. The node row is asked first, because a node ID is the more
+// specific identity; the agent is the fallback for a container the inventory has not bound to a
+// node yet. A lookup that fails costs the phrase a word — it must never cost the session, which is
+// why no error escapes here and the caller is not given one to fail the start on.
+//
+// The name is held to the shape a stored outcome may carry. A hostname the inventory holds that is
+// not one would fail validation and take the whole outcome to NULL with it.
+func (mgr *Manager) sessionHostname(ctx context.Context, nodeID, agentID string) string {
+	if nodeID != "" {
+		node, err := mgr.queries.GetNodeByID(ctx, nodeID)
+		if err == nil {
+			return audit.HostOrEmpty(node.Hostname)
+		}
+	}
+
+	agent, err := mgr.queries.GetAgentByID(ctx, agentID)
+	if err != nil {
+		return ""
+	}
+
+	return audit.HostOrEmpty(agent.Hostname)
 }
 
 // recordAttachAuditSync writes terminal.attach before the replacement becomes final.
@@ -276,6 +346,13 @@ func (mgr *Manager) recordAttachAuditSync(
 			Takeover:        decision.takeover,
 			ReplayTruncated: decision.replayTruncated,
 		}),
+		Outcome: &audit.Outcome{
+			Kind: audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{
+				Event:    audit.TerminalAttach,
+				Takeover: decision.takeover,
+			},
+		},
 		Result:    audit.ResultSuccess,
 		StartedAt: now,
 		EndedAt:   now,

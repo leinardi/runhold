@@ -53,7 +53,7 @@ func TestDetach_KeepsSessionAliveAndAudits(t *testing.T) {
 		t.Error("the hub sink was unregistered by a detach")
 	}
 
-	waitForAudit(t, auditor, "terminal.detach", 1)
+	waitForAudit(t, auditor, "terminal.detach")
 
 	detach, _ := auditor.lastOf("terminal.detach")
 	if reason, _ := detailsOf(t, &detach)["reason"].(string); reason != "client_disconnected" {

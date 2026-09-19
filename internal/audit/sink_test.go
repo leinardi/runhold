@@ -594,3 +594,35 @@ func TestSinkAuditor_CloseAbandonsBacklog(t *testing.T) {
 		t.Errorf("delivered %d events; Close must abandon the backlog after the in-flight one", got)
 	}
 }
+
+// TestNewSinkPayload_TerminalCommandNeverExported is the whole-payload form of the terminal rule: a
+// webhook receives JSON, so the assertion is over the JSON rather than over one field that happens
+// to be nil today.
+func TestNewSinkPayload_TerminalCommandNeverExported(t *testing.T) {
+	t.Parallel()
+
+	payload := newSinkPayload(&Event{
+		OperationID: "op-terminal",
+		Action:      "terminal.start",
+		TargetType:  TargetContainer,
+		TargetID:    "ctr-1",
+		PrevState:   `{"cmd":"mysql -phunter2","shell":"/bin/bash,/bin/sh"}`,
+		Outcome: &Outcome{
+			Kind:     KindTerminal,
+			Terminal: &TerminalOutcome{Event: TerminalStart, Custom: true},
+		},
+		Result: ResultSuccess,
+	})
+
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	encoded := string(data)
+	for _, forbidden := range []string{"mysql -phunter2", "hunter2", "/bin/bash", "/bin/sh"} {
+		if strings.Contains(encoded, forbidden) {
+			t.Errorf("sink payload %q carries %q", encoded, forbidden)
+		}
+	}
+}

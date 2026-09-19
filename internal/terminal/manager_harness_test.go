@@ -592,19 +592,21 @@ func waitForNoSessions(t *testing.T, mgr *terminal.Manager) {
 	t.Fatalf("live sessions = %d, want 0", len(mgr.Sessions(context.Background())))
 }
 
-func waitForAudit(t *testing.T, auditor *fakeAuditor, action string, want int) {
+// waitForAudit waits for action to have been recorded at least once. Queued records are written off
+// the caller's goroutine, so a test that asserts on one has to wait for it.
+func waitForAudit(t *testing.T, auditor *fakeAuditor, action string) {
 	t.Helper()
 
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if auditor.countOf(action) >= want {
+		if auditor.countOf(action) >= 1 {
 			return
 		}
 
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Fatalf("%s records = %d, want %d", action, auditor.countOf(action), want)
+	t.Fatalf("%s records = 0, want at least one", action)
 }
 
 func waitForResizeRows(t *testing.T, fake *fakeHub, want int) []uint16 {

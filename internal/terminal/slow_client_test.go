@@ -66,7 +66,7 @@ func TestSlowClient_DetachesWithoutStallingTheAgent(t *testing.T) {
 		t.Fatalf("sessions = %+v, want one detached session", sessions)
 	}
 
-	waitForAudit(t, auditor, "terminal.detach", 1)
+	waitForAudit(t, auditor, "terminal.detach")
 
 	detach, _ := auditor.lastOf("terminal.detach")
 	if reason, _ := detailsOf(t, &detach)["reason"].(string); reason != "slow_client" {

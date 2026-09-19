@@ -455,3 +455,57 @@ func TestLifecycle_Validates(t *testing.T) {
 		})
 	}
 }
+
+// TestEndReasonOf covers the filter that stops a caller-supplied end cause from invalidating the
+// whole terminal outcome. A session can be ended with an arbitrary cause string, and that value
+// reaches this function.
+func TestEndReasonOf(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]EndReason{
+		"ended_by_operator":  EndEndedByOperator,
+		"agent_disconnected": EndAgentDisconnected,
+		"stopped":            EndAgentStopped,
+		"idle_timeout":       EndIdleTimeout,
+		"":                   "",
+		"because I said so":  "",
+		"Ended_By_Operator":  "",
+	}
+
+	for reason, want := range cases {
+		t.Run(reason, func(t *testing.T) {
+			t.Parallel()
+
+			if got := EndReasonOf(reason); got != want {
+				t.Errorf("EndReasonOf(%q) = %q, want %q", reason, got, want)
+			}
+		})
+	}
+}
+
+// TestHostOrEmpty: a hostname read out of the inventory is not guaranteed to look like one, and one
+// that does not would take the outcome it is part of down to NULL.
+func TestHostOrEmpty(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"pollux":            "pollux",
+		"pollux.lan":        "pollux.lan",
+		"registry.local:50": "registry.local:50",
+		"[::1]:5000":        "[::1]:5000",
+		"":                  "",
+		"pollux (lab)":      "",
+		"https://pollux":    "",
+		"user:pw@pollux":    "",
+	}
+
+	for name, want := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := HostOrEmpty(name); got != want {
+				t.Errorf("HostOrEmpty(%q) = %q, want %q", name, got, want)
+			}
+		})
+	}
+}

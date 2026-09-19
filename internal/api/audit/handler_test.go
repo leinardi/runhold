@@ -842,3 +842,49 @@ func TestList_InvalidOrder_Returns400(t *testing.T) {
 
 	apitest.RequireStatus(t, rec, http.StatusBadRequest)
 }
+
+// TestList_TerminalCommandNotInResponse: the outcome is the one terminal field the API does return,
+// so the command and the shell candidates have to be absent from it as well as from prev_state.
+func TestList_TerminalCommandNotInResponse(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+
+	err := aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-terminal",
+		Trigger:     audit.TriggerManual,
+		Actor:       "alice",
+		TargetType:  audit.TargetContainer,
+		TargetID:    "ctr-1",
+		Action:      "terminal.start",
+		Result:      audit.ResultSuccess,
+		PrevState:   `{"cmd":"mysql -phunter2","shell":"/bin/bash,/bin/sh"}`,
+		Outcome: &audit.Outcome{
+			Kind:     audit.KindTerminal,
+			Terminal: &audit.TerminalOutcome{Event: audit.TerminalStart, Custom: true},
+		},
+		StartedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+
+	hdl := apiAudit.New(queries)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/audit", http.NoBody)
+	rec := httptest.NewRecorder()
+
+	hdl.List(rec, req)
+
+	encoded := rec.Body.String()
+	for _, forbidden := range []string{"mysql -phunter2", "hunter2", "/bin/bash", "/bin/sh"} {
+		if strings.Contains(encoded, forbidden) {
+			t.Errorf("response %q carries %q", encoded, forbidden)
+		}
+	}
+
+	if !strings.Contains(encoded, `"custom":true`) {
+		t.Errorf("response %q lost the outcome the Activity row renders", encoded)
+	}
+}

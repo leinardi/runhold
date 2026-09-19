@@ -288,6 +288,34 @@ const (
 	TerminalEnd          TerminalEvent = "end"
 )
 
+// HostOrEmpty returns name when it is a host this package may store, and empty otherwise.
+//
+// A caller reads a hostname out of the inventory, where nothing guarantees its shape, and one that
+// does not look like a host would fail validation and take the whole outcome to NULL. Dropping the
+// name costs a word in the phrase; storing it costs the record.
+func HostOrEmpty(name string) string {
+	if validHost(name) {
+		return name
+	}
+
+	return ""
+}
+
+// EndReasonOf maps a session's end reason onto the closed vocabulary, and returns empty for
+// anything this package cannot name.
+//
+// The terminal package's reasons are protocol values with the same spellings, but one of them is
+// whatever cause the caller that ended the session supplied. Empty is a field the phrase can do
+// without; an unknown value would fail validation and take the duration and the exit code with it.
+func EndReasonOf(reason string) EndReason {
+	end := EndReason(reason)
+	if _, ok := endReasons[end]; ok {
+		return end
+	}
+
+	return ""
+}
+
 // EndReason mirrors internal/terminal's own session end reasons.
 type EndReason string
 

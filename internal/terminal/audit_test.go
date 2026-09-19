@@ -23,6 +23,9 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/terminal"
 )
 
 // TestAudit_SlowAuditorNeverDelaysTheAgent pins that automatic records go through the queue: a
@@ -77,5 +80,154 @@ func TestAudit_QueueSaturationLosesNothing(t *testing.T) {
 
 	if got := auditor.countOf("terminal.end"); got != sessions {
 		t.Errorf("terminal.end records = %d, want %d", got, sessions)
+	}
+}
+
+// TestAudit_AttachDetachOutcomes covers the two mid-session events: the record has to say a
+// takeover happened, because that is the part an operator would object to.
+func TestAudit_AttachDetachOutcomes(t *testing.T) {
+	t.Parallel()
+
+	mgr, fake, auditor := setupManager(t, enabledCfg())
+
+	att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+	second, err := mgr.Attach(context.Background(), aliceIdent, terminal.AttachParams{
+		SessionID: att.SessionID,
+		Takeover:  true,
+		Cols:      80,
+		Rows:      24,
+	})
+	if err != nil {
+		t.Fatalf("Attach: %v", err)
+	}
+
+	waitForAudit(t, auditor, "terminal.attach")
+
+	attach, _ := auditor.lastOf("terminal.attach")
+	if attach.Outcome == nil || attach.Outcome.Terminal == nil {
+		t.Fatalf("attach outcome = %+v, want a terminal arm", attach.Outcome)
+	}
+
+	if attach.Outcome.Terminal.Event != audit.TerminalAttach ||
+		!attach.Outcome.Terminal.Takeover {
+		t.Errorf(
+			"attach outcome = %+v, want an attach event with takeover",
+			attach.Outcome.Terminal,
+		)
+	}
+
+	mgr.Detach(att.SessionID, second.ID, "client_disconnected")
+	waitForAudit(t, auditor, "terminal.detach")
+
+	detach, _ := auditor.lastOf("terminal.detach")
+	if detach.Outcome == nil || detach.Outcome.Terminal == nil ||
+		detach.Outcome.Terminal.Event != audit.TerminalDetach {
+		t.Errorf("detach outcome = %+v, want a detach event", detach.Outcome)
+	}
+}
+
+// TestAudit_EndOutcome: the end record is the one with something to say beyond its event — how long
+// the session lasted, why it ended, and whether a process reported an exit code.
+//
+// The exit code is a pointer all the way through for one reason: a session whose process never
+// reported one must not record a zero, which reads as a clean exit.
+func TestAudit_EndOutcome(t *testing.T) {
+	t.Parallel()
+
+	zero := 0
+
+	cases := []struct {
+		name     string
+		exitCode *int
+	}{
+		{"no exit reported", nil},
+		{"clean exit", &zero},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mgr, fake, auditor := setupManager(t, enabledCfg())
+
+			att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+			endErr := mgr.End(context.Background(), aliceIdent, att.SessionID)
+			if endErr != nil {
+				t.Fatalf("End: %v", endErr)
+			}
+
+			awaitKind(t, att)
+
+			fake.deliver(t, att.SessionID, endEnv(att.SessionID, "stopped", tc.exitCode))
+			waitForNoSessions(t, mgr)
+
+			closeErr := mgr.Close(context.Background())
+			if closeErr != nil {
+				t.Fatalf("Close: %v", closeErr)
+			}
+
+			end, ok := auditor.lastOf("terminal.end")
+			if !ok {
+				t.Fatal("no terminal.end recorded")
+			}
+
+			if end.Outcome == nil || end.Outcome.Terminal == nil {
+				t.Fatalf("end outcome = %+v, want a terminal arm", end.Outcome)
+			}
+
+			ended := end.Outcome.Terminal
+			if ended.Event != audit.TerminalEnd {
+				t.Errorf("event = %q, want %q", ended.Event, audit.TerminalEnd)
+			}
+
+			if ended.DurationMs < 0 {
+				t.Errorf("durationMs = %d, want the session's own duration", ended.DurationMs)
+			}
+
+			// The operator's own reason wins over the agent's account of how it stopped.
+			if ended.EndReason != audit.EndEndedByOperator {
+				t.Errorf("endReason = %q, want %q", ended.EndReason, audit.EndEndedByOperator)
+			}
+
+			switch {
+			case tc.exitCode == nil && ended.ExitCode != nil:
+				t.Errorf("exitCode = %d, want none: no exit was reported", *ended.ExitCode)
+			case tc.exitCode != nil && (ended.ExitCode == nil || *ended.ExitCode != 0):
+				t.Errorf("exitCode = %v, want 0 kept as a reported value", ended.ExitCode)
+			}
+
+			if !end.Outcome.Valid() {
+				t.Error("the end outcome must validate, or it is stored as NULL")
+			}
+		})
+	}
+}
+
+// TestAudit_EndRequestedOutcome: the request is a record of its own, made before the session has
+// ended and kept even when the end is then refused.
+func TestAudit_EndRequestedOutcome(t *testing.T) {
+	t.Parallel()
+
+	mgr, fake, auditor := setupManager(t, enabledCfg())
+
+	att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+	err := mgr.RecordEndRequest(
+		context.Background(), aliceIdent, att.SessionID, audit.ResultSuccess, nil,
+	)
+	if err != nil {
+		t.Fatalf("RecordEndRequest: %v", err)
+	}
+
+	evt, ok := auditor.lastOf("terminal.end_requested")
+	if !ok {
+		t.Fatal("no terminal.end_requested recorded")
+	}
+
+	if evt.Outcome == nil || evt.Outcome.Terminal == nil ||
+		evt.Outcome.Terminal.Event != audit.TerminalEndRequested {
+		t.Errorf("outcome = %+v, want an end_requested event", evt.Outcome)
 	}
 }
