@@ -7,6 +7,11 @@ info:
     Runhold controller REST API. All endpoints return JSON.
     Mutating endpoints require the `admin` role; read endpoints accept `viewer` or `admin`.
     Authentication: Bearer token in the `Authorization` header.
+    CSRF: when the caller is authenticated by an ambient credential (`local_admin` Basic auth, or
+    `reverse_proxy`), every unsafe method (anything but GET, HEAD, OPTIONS, TRACE) must send the
+    header `X-Runhold-CSRF: 1`; without it the request is refused with 403 and code
+    `csrf_header_required`. Bearer API tokens and auth mode `none` are exempt, as are the agent
+    enroll and connect endpoints.
     Real-time event streaming: `GET /api/stream/events` (WebSocket — see note below).
 
 servers:
@@ -2587,7 +2592,9 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Forbidden:
-      description: Authenticated but lacks required role.
+      description: >
+        Authenticated but lacks required role, or (code `csrf_header_required`) an unsafe request
+        authenticated by an ambient credential did not carry the `X-Runhold-CSRF: 1` header.
       content:
         application/json:
           schema:

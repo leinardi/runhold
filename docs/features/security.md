@@ -35,6 +35,15 @@ any other value it does not recognise denies every request. `none` exists for lo
 and logs a startup warning; it must never be used on a controller reachable by others. See
 [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode).
 
+CSRF: `local_admin` (HTTP Basic) and `reverse_proxy` (often a cookie-backed proxy session) are
+ambient credentials — the browser attaches them to a cross-site form post on its own, and several
+mutating endpoints take no body at all. Every unsafe method (anything but GET, HEAD, OPTIONS,
+TRACE) authenticated by one of them must carry the header `X-Runhold-CSRF: 1`, which a cross-site
+form cannot set and a cross-origin script cannot send without a CORS preflight the controller never
+grants; otherwise it is refused with 403 `csrf_header_required`. The log-stream lifecycle routes
+are covered like any other. Bearer API tokens, mode `none` and the agent enroll/connect endpoints
+are exempt. The web UI sends the header on every request.
+
 Recommended OIDC configuration shape (canonical schema is in
 [Configuration and Security — Authentication Config Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
 

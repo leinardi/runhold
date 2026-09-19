@@ -75,9 +75,12 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   const { getToken } = useAuthToken()
   const token = getToken()
 
+  // X-Runhold-CSRF is the controller's CSRF defence for ambient credentials (Basic auth, proxy
+  // cookies): a cross-site form cannot set a custom header, so every request of ours carries it.
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
+    'X-Runhold-CSRF': '1',
   }
 
   if (token) {

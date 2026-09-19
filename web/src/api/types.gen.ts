@@ -4500,7 +4500,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Authenticated but lacks required role. */
+        /** @description Authenticated but lacks required role, or (code `csrf_header_required`) an unsafe request authenticated by an ambient credential did not carry the `X-Runhold-CSRF: 1` header. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;

@@ -65,6 +65,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 		// Protected endpoints — require authentication.
 		apiRouter.Group(func(protectedRouter chi.Router) {
 			protectedRouter.Use(authMW)
+			// After auth, so the identity's source is known: ambient credentials (Basic auth,
+			// proxy cookies) need a CSRF header on every unsafe method, log-stream lifecycle
+			// routes included.
+			protectedRouter.Use(requireCSRFHeader)
 
 			protectedRouter.Get("/me", srv.handleMe)
 			protectedRouter.Get("/server/info", srv.handleServerInfo)
