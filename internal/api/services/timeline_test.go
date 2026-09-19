@@ -22,6 +22,7 @@ package services_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -31,18 +32,21 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/services"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 type timelineEntry struct {
-	ID      string `json:"id"`
-	At      string `json:"at"`
-	Source  string `json:"source"`
-	Kind    string `json:"kind"`
-	Action  string `json:"action"`
-	Summary string `json:"summary"`
-	Node    string `json:"node"`
+	ID      string         `json:"id"`
+	At      string         `json:"at"`
+	Source  string         `json:"source"`
+	Kind    string         `json:"kind"`
+	Action  string         `json:"action"`
+	Summary string         `json:"summary"`
+	Node    string         `json:"node"`
+	Result  string         `json:"result"`
+	Outcome *audit.Outcome `json:"outcome"`
 }
 
 type timelineResponse struct {
@@ -499,3 +503,183 @@ func parseAt(t *testing.T, value string) time.Time {
 
 	return parsed
 }
+
+// insertRawTimelineOutcome writes a row with a stored outcome straight to the table, so a test can
+// store one the writing side would never produce — including one that does not validate.
+func insertRawTimelineOutcome(
+	t *testing.T,
+	database *sql.DB,
+	operationID, outcome, errorDetails string,
+) {
+	t.Helper()
+
+	_, err := database.ExecContext(
+		context.Background(),
+		`INSERT INTO audit_events
+		 (operation_id, trigger, actor, target_type, target_id, action, result, error_details,
+		  started_at, outcome)
+		 VALUES (?, 'manual', 'roberto', 'service', 'svc-1', 'service.restart', ?, ?, ?, ?)`,
+		operationID,
+		"success",
+		errorDetails,
+		"2026-01-02T15:04:52Z",
+		outcome,
+	)
+	if err != nil {
+		t.Fatalf("insert raw audit event with outcome: %v", err)
+	}
+}
+
+func timelineRow(t *testing.T, resp timelineResponse, operationID string) timelineEntry {
+	t.Helper()
+
+	for idx := range resp.Items {
+		if resp.Items[idx].ID == "audit:"+operationID {
+			return resp.Items[idx]
+		}
+	}
+
+	t.Fatalf("no audit entry for %q in %#v", operationID, resp.Items)
+
+	return timelineEntry{}
+}
+
+// TestServicesTimeline_AuditLaneCarriesOutcome: the timeline renders the same phrase the Activity
+// list does, from the same field, rather than a second English sentence built in Go.
+func TestServicesTimeline_AuditLaneCarriesOutcome(t *testing.T) {
+	database := dbtest.Open(t)
+	queries := db.New(database)
+	seedTimelineFixture(t, queries)
+	insertRawTimelineOutcome(
+		t, database, "op-outcome",
+		`{"kind":"lifecycle","lifecycle":{"op":"restart","objectKind":"service","mode":"rolling"}}`,
+		"",
+	)
+
+	row := timelineRow(t, getTimeline(t, queries, ""), "op-outcome")
+
+	if row.Outcome == nil || row.Outcome.Lifecycle == nil {
+		t.Fatalf("outcome = %+v, want a lifecycle arm", row.Outcome)
+	}
+
+	if row.Outcome.Lifecycle.Mode != audit.ModeRolling {
+		t.Errorf("mode = %q, want %q", row.Outcome.Lifecycle.Mode, audit.ModeRolling)
+	}
+}
+
+// TestServicesTimeline_OutcomeReplacesErrorInSummary: with a phrase to render, the raw error is not
+// appended beside it. The row would otherwise say the same thing twice, the second time in the
+// agent's own words.
+func TestServicesTimeline_OutcomeReplacesErrorInSummary(t *testing.T) {
+	database := dbtest.Open(t)
+	queries := db.New(database)
+	seedTimelineFixture(t, queries)
+	insertRawTimelineOutcome(
+		t, database, "op-outcome-and-error",
+		`{"kind":"error","error":{"code":"timeout"}}`,
+		"context deadline exceeded",
+	)
+
+	row := timelineRow(t, getTimeline(t, queries, ""), "op-outcome-and-error")
+
+	if row.Outcome == nil || row.Outcome.Error == nil {
+		t.Fatalf("outcome = %+v, want an error arm", row.Outcome)
+	}
+
+	if strings.Contains(row.Summary, "context deadline exceeded") {
+		t.Errorf("summary = %q, want the phrase to stand alone", row.Summary)
+	}
+
+	// Without a phrase, the error is still the only detail there is.
+	insertRawAuditEvent(t, database, "op-error-only", "context deadline exceeded")
+
+	bare := timelineRow(t, getTimeline(t, queries, ""), "op-error-only")
+	if !strings.Contains(bare.Summary, "context deadline exceeded") {
+		t.Errorf("summary = %q, want the error when there is no phrase", bare.Summary)
+	}
+}
+
+// TestServicesTimeline_InvalidOutcomeOmitted: part of an outcome originates in an agent's answer,
+// and this endpoint reads back what is stored. One it cannot name is omitted — never returned, and
+// never a 500.
+func TestServicesTimeline_InvalidOutcomeOmitted(t *testing.T) {
+	cases := map[string]string{
+		"a bare JSON string":                    `"secret"`,
+		"a kind and a mismatched arm":           `{"kind":"digest","lifecycle":{"op":"restart","objectKind":"service"}}`,
+		"an agent-supplied error code of prose": `{"kind":"error","error":{"code":"tcp://user:pw@host failed"}}`,
+		"a negative count":                      `{"kind":"run","run":{"scanned":-1,"updated":0,"skipped":0,"failed":0}}`,
+		"a malformed digest":                    `{"kind":"digest","digest":{"change":"refreshed","to":"sha256:nope"}}`,
+		"truncated JSON":                        `{"kind":"run","run":{`,
+	}
+
+	idx := 0
+
+	for name, stored := range cases {
+		idx++
+
+		t.Run(name, func(t *testing.T) {
+			database := dbtest.Open(t)
+			queries := db.New(database)
+			seedTimelineFixture(t, queries)
+
+			operationID := fmt.Sprintf("op-invalid-%d", idx)
+			insertRawTimelineOutcome(t, database, operationID, stored, "")
+
+			row := timelineRow(t, getTimeline(t, queries, ""), operationID)
+			if row.Outcome != nil {
+				t.Errorf("outcome = %+v, want it omitted", row.Outcome)
+			}
+		})
+	}
+}
+
+// TestServicesTimeline_IndeterminateKind: an unresolved outcome is an absence of knowledge, so it
+// gets the neutral dot rather than the amber one a degraded action would.
+func TestServicesTimeline_IndeterminateKind(t *testing.T) {
+	database := dbtest.Open(t)
+	queries := db.New(database)
+	seedTimelineFixture(t, queries)
+
+	_, err := database.ExecContext(
+		context.Background(),
+		`INSERT INTO audit_events
+		 (operation_id, trigger, actor, target_type, target_id, action, result, started_at)
+		 VALUES ('op-indeterminate', 'manual', 'roberto', 'service', 'svc-1', 'service.restart',
+		         'indeterminate', '2026-01-02T15:04:53Z')`,
+	)
+	if err != nil {
+		t.Fatalf("insert indeterminate audit event: %v", err)
+	}
+
+	row := timelineRow(t, getTimeline(t, queries, ""), "op-indeterminate")
+	if row.Kind != "info" {
+		t.Errorf("kind = %q, want info", row.Kind)
+	}
+
+	// The result travels with the entry because the phrase depends on it: the console renders
+	// "timed out" for a reported failure and "timed out — outcome unknown" for this, and the two
+	// carry the same error code.
+	if row.Result != string(audit.ResultIndeterminate) {
+		t.Errorf("result = %q, want %q", row.Result, audit.ResultIndeterminate)
+	}
+}
+
+// TestServicesTimeline_ResultOnlyOnTheAuditLane: no other lane settles an audit result, and a
+// value there would be Runhold inventing one for the daemon's own events.
+func TestServicesTimeline_ResultOnlyOnTheAuditLane(t *testing.T) {
+	queries := dbtest.Queries(t)
+	seedTimelineFixture(t, queries)
+
+	resp := getTimeline(t, queries, "")
+
+	for idx := range resp.Items {
+		item := &resp.Items[idx]
+
+		if item.Source != sourceAuditLane && item.Result != "" {
+			t.Errorf("%s entry carries result %q", item.Source, item.Result)
+		}
+	}
+}
+
+// sourceAuditLane is the lane name the handler uses for Runhold's own records.
+const sourceAuditLane = "audit"

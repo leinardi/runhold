@@ -31,6 +31,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/redact"
 )
@@ -89,6 +90,15 @@ type timelineEntryJSON struct {
 	Action  string `json:"action"`
 	Summary string `json:"summary,omitempty"`
 	Node    string `json:"node,omitempty"`
+	// Result is the audit result this entry settled with, and is empty on every other lane. It
+	// travels with the outcome because the phrase depends on it: the codes timeout and canceled
+	// mean "nobody knows whether the mutation took effect" on an indeterminate row and "the agent
+	// reported one" on a failed one, and the console renders those differently.
+	Result string `json:"result,omitempty"`
+	// Outcome is the structured phrase the console renders for an audit row, read back through
+	// audit.ParseOutcome like every other reader: one it cannot name is omitted, never returned
+	// and never allowed to fail the response.
+	Outcome *audit.Outcome `json:"outcome,omitempty"`
 }
 
 // timelineEntry is the internal form carrying a parsed timestamp so the lanes can be merged
@@ -101,6 +111,8 @@ type timelineEntry struct {
 	action  string
 	summary string
 	node    string
+	result  string
+	outcome *audit.Outcome
 }
 
 // Timeline handles GET /api/services/{id}/timeline: the combined event feed described in
@@ -262,10 +274,16 @@ func auditTimelineEntries(rows []db.AuditEvent, nodeHostnames map[string]string)
 			node = hostnameOr(nodeHostnames, row.NodeID.String)
 		}
 
+		outcome := timelineOutcome(row)
+
 		// Rows written before the insert site redacted still hold raw text, so the lane redacts
 		// again on the way out (security.md §5.7).
+		//
+		// The error is appended only when there is no outcome to render. With one, the client shows
+		// the phrase, and appending the raw error beside it would say the same thing twice — the
+		// second time in the agent's own words.
 		summary := row.Actor
-		if row.ErrorDetails.Valid && row.ErrorDetails.String != "" {
+		if outcome == nil && row.ErrorDetails.Valid && row.ErrorDetails.String != "" {
 			summary = joinSummary(summary, redact.URLUserinfo(row.ErrorDetails.String))
 		}
 
@@ -277,10 +295,30 @@ func auditTimelineEntries(rows []db.AuditEvent, nodeHostnames map[string]string)
 			action:  row.Action,
 			summary: summary,
 			node:    node,
+			result:  row.Result,
+			outcome: outcome,
 		})
 	}
 
 	return entries
+}
+
+// timelineOutcome reads a stored outcome back, or nil when there is none this build can name.
+//
+// Part of an outcome originates in an agent's answer, so the same total validator every other
+// reader uses runs here too: an outcome that does not validate is omitted rather than returned,
+// and never fails the response.
+func timelineOutcome(row *db.AuditEvent) *audit.Outcome {
+	if !row.Outcome.Valid || row.Outcome.String == "" {
+		return nil
+	}
+
+	outcome, ok := audit.ParseOutcome([]byte(row.Outcome.String))
+	if !ok {
+		return nil
+	}
+
+	return outcome
 }
 
 // taskTimelineEntries emits up to two rows per task: when it started running, and when it
@@ -517,6 +555,8 @@ func timelineEntryToJSON(entry *timelineEntry) timelineEntryJSON {
 		Action:  entry.action,
 		Summary: truncateSummary(entry.summary),
 		Node:    entry.node,
+		Result:  entry.result,
+		Outcome: entry.outcome,
 	}
 }
 
@@ -536,6 +576,11 @@ func auditKind(result string) string {
 		return kindOK
 	case "failure":
 		return kindDanger
+	case string(audit.ResultIndeterminate):
+		// Neutral, not amber, matching ActivityRow: an unresolved outcome is an absence of
+		// knowledge, and coloring it like a warning would suggest the action degraded rather than
+		// that nobody knows what it did.
+		return kindInfo
 	default: // partial
 		return kindWarn
 	}

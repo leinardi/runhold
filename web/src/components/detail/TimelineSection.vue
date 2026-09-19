@@ -21,6 +21,7 @@
 import { useI18n } from 'vue-i18n'
 import { GitCommitHorizontal } from '@lucide/vue'
 import type { components } from '@/api/types.gen'
+import { auditOutcomePhrase } from '@/lib/auditOutcome'
 import { fmtEventTime } from '@/lib/eventFormat'
 import Section from '@/components/detail/Section.vue'
 import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
@@ -34,6 +35,16 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+
+// The audit lane's own phrase, rendered client-side by the same formatter the Activity list uses.
+// The alternative would be a second English formatter in Go, which could not be translated and
+// would drift from this one.
+//
+// The entry's result travels with it because the phrase depends on it: "timed out" and "timed out
+// — outcome unknown" are the same code, and only the result says which one this row is.
+function outcomePhrase(entry: TimelineEntry): string {
+  return auditOutcomePhrase(t, entry.outcome, entry.result)
+}
 
 // Lane label per entry source. Spelled out rather than interpolated: the i18n lint rule
 // rejects dynamic message keys, since they cannot be checked for missing translations.
@@ -108,6 +119,7 @@ function timelineActionLabel(action: string): string {
         <span class="dot" />
         <span class="tx">
           {{ timelineActionLabel(entry.action) }}
+          <template v-if="outcomePhrase(entry)"> · {{ outcomePhrase(entry) }}</template>
           <template v-if="entry.summary"> · {{ entry.summary }}</template>
           <template v-if="entry.node"> · {{ entry.node }}</template>
           <span class="src">{{ timelineSourceLabel(entry.source) }}</span>

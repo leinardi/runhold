@@ -4024,6 +4024,13 @@ export interface components {
             summary?: string;
             /** @description Hostname the event happened on, when known. */
             node?: string;
+            /**
+             * @description The audit result this entry settled with, for an entry from the audit lane; absent on every other lane. It travels with the outcome because the phrase depends on it: the codes timeout and canceled mean the outcome is unknown on an indeterminate entry and a reported failure on a failed one.
+             * @enum {string}
+             */
+            result?: "success" | "failure" | "partial" | "indeterminate";
+            /** @description What the operation actually did, for an entry from the audit lane, structured so the console can render it as a localized phrase — the same field and the same vocabulary as AuditEvent.outcome. Absent on every other lane, and on an audit entry that carries none. When it is present, summary does not repeat the error text: the phrase is the detail. */
+            outcome?: components["schemas"]["AuditOutcome"];
         };
         ServiceTimelineList: {
             items: components["schemas"]["ServiceTimelineEntry"][];
