@@ -472,3 +472,44 @@ describe('ActivityPage paging and order', () => {
     expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
   })
 })
+
+// An empty log is only "filtered to nothing" when something narrows it. With no filter set there is
+// nothing to clear, so the Clear filters CTA would be a button that does nothing.
+describe('ActivityPage empty state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setRouteQuery({})
+    eventsFixture = []
+    facetsFixture = undefined
+  })
+
+  it('says there is no activity yet, with no Clear filters, when nothing is filtered', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.get('.empty-state')
+    expect(empty.text()).toContain('No activity yet.')
+    expect(empty.find('button').exists()).toBe(false)
+  })
+
+  // The search matches on the trimmed query, so whitespace alone narrows nothing.
+  it('treats a whitespace-only search as no filter', async () => {
+    setRouteQuery({ q: '   ' })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.get('.empty-state')
+    expect(empty.text()).toContain('No activity yet.')
+    expect(empty.find('button').exists()).toBe(false)
+  })
+
+  it('offers Clear filters once a filter narrows the log to nothing', async () => {
+    setRouteQuery({ q: 'bob' })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.get('.empty-state')
+    expect(empty.text()).toContain('No activity matches these filters.')
+    expect(empty.get('button').text()).toBe('Clear filters')
+  })
+})

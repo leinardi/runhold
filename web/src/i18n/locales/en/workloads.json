@@ -37,7 +37,7 @@
         },
         "none": {
           "heading": "No workloads yet.",
-          "body": "Services and standalone containers will appear here once they are running."
+          "body": "Workloads appear when services, Compose stacks, or standalone containers are running."
         }
       },
       "stateAxisAriaLabel": "Workload state",

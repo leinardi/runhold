@@ -79,7 +79,8 @@ export interface RemovableKind<Row extends RemovableRow> extends ResourceKindBas
   resourceKind: ResourceKind
   columns: readonly ResourceColumn<Row>[]
   kindNoun: (t: Translate) => string
-  emptyHeading: (t: Translate) => string
+  /** The empty tab's heading: filtered to nothing, or nothing reported at all. */
+  emptyHeading: (t: Translate, filtered: boolean) => string
   /** Secrets say once, above the table, that only their metadata is shown. */
   metadataOnlyNote: boolean
   /** What the removal affects: the whole cluster, or the one node the resource lives on. */
@@ -128,7 +129,7 @@ export const NETWORKS: RemovableKind<Network> = {
     { ...actions, label: (t) => t('resources.table.networks.actions') },
   ],
   kindNoun: (t) => t('resources.removal.kind.network'),
-  emptyHeading: (t) => t('resources.empty.networks'),
+  emptyHeading: (t, filtered) => (filtered ? t('resources.empty.networks.noMatch') : t('resources.empty.networks.none')),
   // Swarm-scoped objects — overlay networks, configs and secrets — are gone everywhere at once; a
   // local network or a volume is gone on one node, and another node may hold a different resource
   // of the same name.
@@ -177,7 +178,7 @@ export const VOLUMES: RemovableKind<Volume> = {
     { ...actions, label: (t) => t('resources.table.volumes.actions') },
   ],
   kindNoun: (t) => t('resources.removal.kind.volume'),
-  emptyHeading: (t) => t('resources.empty.volumes'),
+  emptyHeading: (t, filtered) => (filtered ? t('resources.empty.volumes.noMatch') : t('resources.empty.volumes.none')),
   removalScope: () => 'node',
   drawerTarget: (row) => ({
     kind: 'volume',
@@ -220,7 +221,7 @@ export const CONFIGS: RemovableKind<SwarmConfig> = {
     { ...actions, label: (t) => t('resources.table.configs.actions') },
   ],
   kindNoun: (t) => t('resources.removal.kind.config'),
-  emptyHeading: (t) => t('resources.empty.configs'),
+  emptyHeading: (t, filtered) => (filtered ? t('resources.empty.configs.noMatch') : t('resources.empty.configs.none')),
   removalScope: () => 'cluster',
   drawerTarget: (row) => ({
     kind: 'config',
@@ -261,7 +262,7 @@ export const SECRETS: RemovableKind<SwarmSecret> = {
     { ...actions, label: (t) => t('resources.table.secrets.actions') },
   ],
   kindNoun: (t) => t('resources.removal.kind.secret'),
-  emptyHeading: (t) => t('resources.empty.secrets'),
+  emptyHeading: (t, filtered) => (filtered ? t('resources.empty.secrets.noMatch') : t('resources.empty.secrets.none')),
   removalScope: () => 'cluster',
   drawerTarget: (row) => ({
     kind: 'secret',

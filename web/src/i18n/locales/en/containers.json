@@ -18,6 +18,10 @@
         "noMatch": {
           "heading": "No containers match these filters.",
           "cta": "Clear filters"
+        },
+        "none": {
+          "heading": "No containers yet.",
+          "body": "Containers appear here once an agent reports them from its node."
         }
       },
       "stateAxisAriaLabel": "Container state",

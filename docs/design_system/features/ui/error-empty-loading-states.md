@@ -43,13 +43,24 @@ Empty states are not errors. Use them to invite the next action.
 
 | Surface | When empty | Recommended copy | CTA |
 | --- | --- | --- | --- |
-| Workloads | No workloads detected on the cluster | `No workloads yet. Workloads appear when services, Compose stacks, or standalone containers are running.` | Link to `docs/features/observability/services.md` |
+| Workloads | No workloads detected on the cluster | `No workloads yet. Workloads appear when services, Compose stacks, or standalone containers are running.` | Link to `docs/features/observability/services.md` (deferred until a public docs site exists; none until then) |
 | Workloads (filtered) | Filters match nothing | `No workloads match these filters.` | `Clear filters` |
+| Containers | No containers reported by any agent | `No containers yet. Containers appear here once an agent reports them from its node.` | — |
+| Containers (filtered) | Filters match nothing | `No containers match these filters.` | `Clear filters` |
+| Nodes | No node has enrolled | `No nodes yet. Nodes appear here once an agent enrolls and connects to the controller.` | — |
+| Nodes (filtered) | Filters match nothing | `No nodes match these filters.` | `Clear filters` |
+| Resources (networks, volumes, configs, secrets) | The tab has no objects | `No networks reported.` (per tab) | — |
+| Resources (filtered) | Filters match nothing on the tab | `No networks match this filter.` (per tab) | `Clear filters` |
 | Dashboard / Problems | No actionable problems | `Nothing needs your attention.` | Link to Available Maintenance |
 | Dashboard / Available Maintenance | No opportunities | `No maintenance opportunities right now.` | Link to Maintenance |
-| Activity | No events in the selected range | `No activity in this time range.` | `Reset time range` |
+| Activity | No events recorded | `No activity yet. Actions, maintenance runs and runtime events are recorded here as they happen.` | — |
+| Activity (filtered) | Filters (time range included) match nothing | `No activity matches these filters.` | `Clear filters` |
 | Maintenance / Recent Runs | No runs yet | `No runs have completed for this job.` | `Run now` |
 | Notifications | No notifications | `You're caught up.` | — |
+
+A list's "filtered" state applies only while a filter is actually set. With nothing filtered, the list shows its
+unfiltered empty state and no `Clear filters` CTA: a button that clears nothing is worse than none at all (the same rule
+the filter bar follows for its own Clear filters).
 
 Empty CTAs must never imply Runhold can author IaC. CTAs link to docs, filters, or runtime-only actions.
 

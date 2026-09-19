@@ -78,7 +78,8 @@ roles in their fixed order (see the **Filter bar** spec card):
   zero.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
-- **Empty state** — when no cards match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the grid to nothing, show a "Clear filters" link; with no filter set, show
+  the unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
 
 Row keyboard shortcuts follow the canonical set — see
 [Keyboard shortcuts](keyboard-shortcuts.md#row-and-detail-actions).

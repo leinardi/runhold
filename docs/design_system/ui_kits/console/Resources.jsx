@@ -197,6 +197,9 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
     setFailedOnly(false);
   };
 
+  // Narrowing only; drives both Clear filters and which empty state an empty tab shows.
+  const dirty = q !== "" || safeOnly || failedOnly;
+
   return (
       <div>
         <div className="page-head">
@@ -215,7 +218,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
         </div>
 
         <FilterBar label={"Filter " + tab} shown={rows.length} total={r[tab].length}
-                   dirty={q !== "" || safeOnly || failedOnly} onClear={clearAll}>
+                   dirty={dirty} onClear={clearAll}>
           <SearchInput value={q} onChange={setQ} placeholder={"Filter " + tab + " by name…"} />
           {/* Independent boolean narrowing — these are not one axis, so they stay
             loose .chip toggles rather than a segmented group. */}
@@ -237,7 +240,12 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
         </FilterBar>
 
         {isEmpty ? (
-            <Empty icon="filter-x" title={"No " + tab + " match this filter."} cta="Clear filters" onCta={clearAll} />
+            dirty
+                ? <Empty icon="filter-x" title={"No " + tab + " match this filter."} cta="Clear filters" onCta={clearAll} />
+                : tab === "images"
+                    ? <Empty icon="layers" title="No tracked images yet."
+                             body="Images appear here once services or containers are discovered and image checks run." />
+                    : <Empty icon={(RES_TABS.find((t) => t.id === tab) || {}).icon} title={"No " + tab + " reported."} />
         ) : (
             <div className="card" style={{ overflow: "hidden" }}>
               <div className="tbl-wrap">

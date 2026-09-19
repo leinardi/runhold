@@ -104,7 +104,8 @@ roles in their fixed order (see the **Filter bar** spec card):
   carried per instance on the list payload, and a card grid cannot fan out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
-- **Empty state** — when no cards match, show a `Clear filters` CTA button. See [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button; with no filter set,
+  show the unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
 
 ### Log Drawer
 

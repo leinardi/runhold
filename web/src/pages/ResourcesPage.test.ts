@@ -24,6 +24,8 @@ import { mountWithI18n } from '@/test/mount'
 import { makeConfig, makeNetwork, makeSecret, makeVolume } from '@/test/fixtures'
 import ResourcesPage from './ResourcesPage.vue'
 import ResourceDrawer from '@/components/ResourceDrawer.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import SearchInput from '@/components/SearchInput.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
@@ -988,5 +990,66 @@ describe('ResourcesPage keyboard list navigation', () => {
     expect(imagesPage.find('tr.multiarch-row').exists()).toBe(true)
 
     imagesPage.unmount()
+  })
+})
+
+// An empty tab is only "filtered to nothing" when something narrows it. With no filter set there is
+// nothing to clear, so the Clear filters CTA would be a button that does nothing.
+describe('ResourcesPage empty state', () => {
+  it('says the tab has nothing reported, with no Clear filters, when nothing is filtered', () => {
+    route.params.type = 'networks'
+
+    const empty = mountPage().getComponent(EmptyState)
+
+    expect(empty.props('heading')).toBe('No networks reported.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  it('offers Clear filters once a filter narrows the tab to nothing', async () => {
+    route.params.type = 'networks'
+    queryItems.networks = resourceFixtures.networks
+
+    const wrapper = mountPage()
+    wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', 'no-such-network')
+    await nextTick()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No networks match this filter.')
+    expect(empty.props('ctaLabel')).toBe('Clear filters')
+  })
+
+  // The search matches on the trimmed query, so whitespace alone narrows nothing.
+  it('treats a whitespace-only search as no filter', async () => {
+    route.params.type = 'networks'
+
+    const wrapper = mountPage()
+    wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', '   ')
+    await nextTick()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No networks reported.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  // Search is not the only narrowing on Images: the Check failed chip is always offered there, and
+  // with no failed check it empties the tab on its own. That must read as filtered, not as a table
+  // with no rows, and Clear filters must bring the rows back.
+  it('offers Clear filters when Check failed alone empties the Images tab', async () => {
+    route.params.type = 'images'
+    queryItems.images = resourceFixtures.images
+
+    const wrapper = mountPage()
+    await wrapper.get('button.filter-chip').trigger('click')
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No items match this filter.')
+    expect(empty.props('ctaLabel')).toBe('Clear filters')
+
+    empty.vm.$emit('cta')
+    await nextTick()
+
+    expect(wrapper.findComponent(EmptyState).exists()).toBe(false)
+    expect(wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text()))
+      .toEqual(['registry.example/app:latest'])
   })
 })

@@ -60,7 +60,8 @@ independent boolean toggles — because its tabs already carry the axis a quick-
   independent narrowings, not one axis.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
-- **Empty state** — when no rows match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the tab to nothing, show a "Clear filters" link; with no filter set, show
+  the tab's unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
 
 > **Implementation availability:** live as of v0.6. The **Safe to remove** chip shows only
 > resources whose consumer answer is `safe`; `unknown` is excluded, since it means the evidence

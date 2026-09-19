@@ -84,6 +84,9 @@ function tabFromRouteParam(value: unknown): ResTab {
 }
 
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
+// The tab's own icon heads its empty state when nothing is filtered: a filter icon there would
+// promise a Clear filters that has nothing to clear.
+const activeTabIcon = computed(() => RES_TABS.find((tab) => tab.id === activeTab.value)?.icon ?? Layers)
 // Command palette deep link (?q=) prefills the search box so a resource found in the palette lands
 // pre-filtered on this page (command-search.md), and a later ?q= link re-scopes it.
 // safe: the safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
@@ -100,6 +103,7 @@ const {
   facets: { safe: false, failed: false },
   searchRouteKey: 'q',
   followRoute: true,
+  trimSearch: true,
 })
 const sortKey = ref<string | null>(null)
 const sortDir = ref<SortDir>(null)
@@ -528,12 +532,20 @@ const removalConsequences = computed(() => {
       <EmptyState
         v-if="!removableTab.filtered().length"
         :key="`${activeTab}-empty`"
-        :heading="removableTab.kind.emptyHeading(t)"
-        :cta-label="t('resources.empty.clearFilters')"
+        :heading="removableTab.kind.emptyHeading(t, hasFilters)"
+        :cta-label="hasFilters ? t('resources.empty.clearFilters') : undefined"
         @cta="clearFilters"
       >
         <template #icon>
-          <FilterX :size="20" />
+          <FilterX
+            v-if="hasFilters"
+            :size="20"
+          />
+          <component
+            :is="activeTabIcon"
+            v-else
+            :size="20"
+          />
         </template>
       </EmptyState>
       <ResourceTable
@@ -553,13 +565,14 @@ const removalConsequences = computed(() => {
     <!-- Images -->
     <template v-else>
       <div v-if="imagesPending || imagesError" />
-      <div v-else-if="filteredImages.length === 0 && ql">
+      <div v-else-if="filteredImages.length === 0 && hasFilters">
         <EmptyState
           :heading="t('resources.empty.noMatch')"
-          :body="t('resources.empty.clearFilters')"
+          :cta-label="t('resources.empty.clearFilters')"
+          @cta="clearFilters"
         >
           <template #icon>
-            <Layers :size="20" />
+            <FilterX :size="20" />
           </template>
         </EmptyState>
       </div>

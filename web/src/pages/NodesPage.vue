@@ -21,7 +21,7 @@
 import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import { FilterX } from '@lucide/vue'
+import { FilterX, Server } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import NodeCard from '@/components/NodeCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -48,7 +48,7 @@ const {
   facets: { agent: agentFilter, role: roleFilter },
   hasFilters: isFiltered,
   clearFilters,
-} = useResourceFilters({ facets: { agent: 'all' as AgentFilter, role: '' } })
+} = useResourceFilters({ facets: { agent: 'all' as AgentFilter, role: '' }, trimSearch: true })
 
 // One projection answers for the whole grid: the cards render the verdict, the page fetches it.
 const { severityFor: diskPressureFor } = useNodeDiskPressure()
@@ -253,14 +253,26 @@ const roleOptions = computed(() =>
       </div>
     </template>
 
+    <!-- filtered to zero -->
     <EmptyState
-      v-else
+      v-else-if="isFiltered"
       :heading="t('nodes.page.empty.noMatch.heading')"
       :cta-label="t('nodes.page.empty.noMatch.cta')"
       @cta="clearFilters"
     >
       <template #icon>
         <FilterX :size="20" />
+      </template>
+    </EmptyState>
+
+    <!-- nothing reported at all: no Clear filters, there is nothing to clear -->
+    <EmptyState
+      v-else
+      :heading="t('nodes.page.empty.none.heading')"
+      :body="t('nodes.page.empty.none.body')"
+    >
+      <template #icon>
+        <Server :size="20" />
       </template>
     </EmptyState>
   </div>

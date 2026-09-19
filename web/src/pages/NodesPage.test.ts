@@ -21,6 +21,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import NodesPage from './NodesPage.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import SearchInput from '@/components/SearchInput.vue'
 import { mountWithI18n } from '@/test/mount'
 import { makeNode } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
@@ -169,5 +171,48 @@ describe('NodesPage sort', () => {
     await flushPromises()
 
     expect(order(wrapper)).toEqual(expected)
+  })
+})
+
+// An empty list is only "filtered to nothing" when something narrows it. With no filter set there is
+// nothing to clear, so the Clear filters CTA would be a button that does nothing.
+describe('NodesPage empty state', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    nodes.items = []
+  })
+
+  it('says there are no nodes yet, with no Clear filters, when nothing is filtered', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No nodes yet.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  // The search matches on the trimmed query, so whitespace alone narrows nothing.
+  it('treats a whitespace-only search as no filter', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', '   ')
+    await nextTick()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No nodes yet.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  it('offers Clear filters once a filter narrows the list to nothing', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', 'alpha')
+    await nextTick()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No nodes match these filters.')
+    expect(empty.props('ctaLabel')).toBe('Clear filters')
   })
 })

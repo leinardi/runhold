@@ -22,7 +22,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useInfiniteQuery } from '@tanstack/vue-query'
-import { Download, History } from '@lucide/vue'
+import { Download, FilterX, History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import type { ListAuditParams, ListAuditResponse } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
@@ -87,6 +87,7 @@ const {
 } = useResourceFilters({
   facets: { targetType: '', node: '', action: '', result: '', trigger: '', range: '' },
   searchRouteKey: 'q',
+  trimSearch: true,
   extraActive: () => runIdFilter.value !== '',
   onClear: clearRunIdFilter,
 })
@@ -389,12 +390,25 @@ const activeSheetFilters = computed(
           @load-more="loadMore"
         />
       </template>
+      <!-- filtered to zero -->
+      <EmptyState
+        v-else-if="isFiltered"
+        variant="plain"
+        :heading="t('activity.page.empty.noMatch.heading')"
+        :cta-label="t('activity.page.empty.noMatch.cta')"
+        @cta="clearFilters"
+      >
+        <template #icon>
+          <FilterX :size="20" />
+        </template>
+      </EmptyState>
+
+      <!-- nothing recorded at all: no Clear filters, there is nothing to clear -->
       <EmptyState
         v-else
         variant="plain"
-        :heading="t('activity.page.empty.heading')"
-        :cta-label="t('activity.page.empty.cta')"
-        @cta="clearFilters"
+        :heading="t('activity.page.empty.none.heading')"
+        :body="t('activity.page.empty.none.body')"
       >
         <template #icon>
           <History :size="20" />

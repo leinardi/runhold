@@ -109,10 +109,22 @@
       "removeAdminOnly": "Requires the admin role"
     },
     "empty": {
-      "networks": "No networks match this filter.",
-      "volumes": "No volumes match this filter.",
-      "configs": "No configs match this filter.",
-      "secrets": "No secrets match this filter.",
+      "networks": {
+        "noMatch": "No networks match this filter.",
+        "none": "No networks reported."
+      },
+      "volumes": {
+        "noMatch": "No volumes match this filter.",
+        "none": "No volumes reported."
+      },
+      "configs": {
+        "noMatch": "No configs match this filter.",
+        "none": "No configs reported."
+      },
+      "secrets": {
+        "noMatch": "No secrets match this filter.",
+        "none": "No secrets reported."
+      },
       "clearFilters": "Clear filters",
       "noMatch": "No items match this filter.",
       "images": {

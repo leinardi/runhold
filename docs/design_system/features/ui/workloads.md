@@ -139,7 +139,8 @@ card:
   window would stop growing at that clamp while the button kept offering more. A page that comes
   back empty ends the list whatever the total said. Changing any filter starts again from the first
   page.
-- **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
+- **Empty state** — when a filter narrows the grid to nothing, the `<Empty>` component replaces the grid entirely with a
+  "Clear filters" link; with no filter set, it shows the unfiltered empty state instead. See
   [Error, empty, and loading states](error-empty-loading-states.md).
 
 ### Sort (v0.8)

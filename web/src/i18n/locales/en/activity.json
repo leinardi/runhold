@@ -31,8 +31,14 @@
       "export": "Export",
       "exportBlocked": "Export available in v0.4",
       "empty": {
-        "heading": "No activity matches these filters.",
-        "cta": "Clear filters"
+        "noMatch": {
+          "heading": "No activity matches these filters.",
+          "cta": "Clear filters"
+        },
+        "none": {
+          "heading": "No activity yet.",
+          "body": "Actions, maintenance runs and runtime events are recorded here as they happen."
+        }
       },
       "tallyUnit": "events",
       "facet": {

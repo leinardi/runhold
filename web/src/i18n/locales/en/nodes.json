@@ -16,6 +16,10 @@
         "noMatch": {
           "heading": "No nodes match these filters.",
           "cta": "Clear filters"
+        },
+        "none": {
+          "heading": "No nodes yet.",
+          "body": "Nodes appear here once an agent enrolls and connects to the controller."
         }
       },
       "stateAxisAriaLabel": "Agent connectivity",

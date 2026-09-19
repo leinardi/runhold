@@ -282,7 +282,9 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRest
         </FilterBar>
 
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No workloads match these filters." cta="Clear filters" onCta={clearAll} />
+            dirty
+                ? <Empty icon="filter-x" title="No workloads match these filters." cta="Clear filters" onCta={clearAll} />
+                : <Empty icon="boxes" title="No workloads yet." body="Workloads appear when services, Compose stacks, or standalone containers are running." />
         ) : (
             <div className="cardgrid" role="list" aria-label="Workloads">
               {shown.map((w) => (

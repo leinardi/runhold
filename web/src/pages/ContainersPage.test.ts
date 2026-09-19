@@ -21,6 +21,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { mountWithI18n } from '@/test/mount'
 import { makeContainer } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
@@ -325,5 +326,46 @@ describe('ContainersPage attention tiers', () => {
 
     expect(wrapper.findAll('[data-shortcut-row]').map((c) => c.attributes('data-shortcut-row')))
       .toEqual(['dead', 'unhealthy', 'restarted', 'stale', 'created', 'ok'])
+  })
+})
+
+// An empty list is only "filtered to nothing" when something narrows it. With no filter set there is
+// nothing to clear, so the Clear filters CTA would be a button that does nothing.
+describe('ContainersPage empty state', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    queryData.containers = { items: [] }
+  })
+
+  it('says there are no containers yet, with no Clear filters, when nothing is filtered', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No containers yet.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  // The search matches on the trimmed query, so whitespace alone narrows nothing.
+  it('treats a whitespace-only search as no filter', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.find('input[type="search"]').setValue('   ')
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No containers yet.')
+    expect(empty.props('ctaLabel')).toBeUndefined()
+  })
+
+  it('offers Clear filters once a filter narrows the list to nothing', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.find('input[type="search"]').setValue('app')
+
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.props('heading')).toBe('No containers match these filters.')
+    expect(empty.props('ctaLabel')).toBe('Clear filters')
   })
 })

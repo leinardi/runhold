@@ -159,7 +159,9 @@ function Nodes({ data, onOpenNode, onInspect }) {
                       options={facetOptions(data.nodes.filter((n) => byAgent(n) && byQuery(n)), (n) => n.role)} />
         </FilterBar>
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No nodes match these filters." cta="Clear filters" onCta={clearAll} />
+            dirty
+                ? <Empty icon="filter-x" title="No nodes match these filters." cta="Clear filters" onCta={clearAll} />
+                : <Empty icon="server" title="No nodes yet." body="Nodes appear here once an agent enrolls and connects to the controller." />
         ) : (
             <div className="cardgrid narrow" role="list" aria-label="Nodes">
               {shown.map((n) => <NodeCard key={n.id} n={n} onOpenNode={onOpenNode} onInspect={onInspect} />)}
@@ -347,7 +349,9 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
         </FilterBar>
         <div className="card" style={{ overflow: "hidden" }}>
           {all.length === 0
-              ? <Empty icon="history" title="No activity matches these filters." cta="Clear filters" onCta={clearAll} />
+              ? (dirty
+                  ? <Empty icon="filter-x" title="No activity matches these filters." cta="Clear filters" onCta={clearAll} />
+                  : <Empty icon="history" title="No activity yet." body="Actions, maintenance runs and runtime events are recorded here as they happen." />)
               : (
                   <React.Fragment>
                     <ActivityRows rows={rows} resolveTarget={resolveTarget} onOpenTarget={openTarget} />

@@ -409,7 +409,9 @@ function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal,
                       options={facetOptions(data.containers.filter((c) => byStatus(c) && byQuery(c)), (c) => c.node)} />
         </FilterBar>
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No containers match these filters." cta="Clear filters" onCta={clearAll} />
+            dirty
+                ? <Empty icon="filter-x" title="No containers match these filters." cta="Clear filters" onCta={clearAll} />
+                : <Empty icon="container" title="No containers yet." body="Containers appear here once an agent reports them from its node." />
         ) : (
             <div className="cardgrid" role="list" aria-label="Containers">
               {shown.map((c) => (

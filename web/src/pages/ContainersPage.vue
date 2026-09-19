@@ -22,7 +22,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { FilterX, Search } from '@lucide/vue'
+import { Container as ContainerIcon, FilterX, Search } from '@lucide/vue'
 import { containerKeys, listAllContainers } from '@/api/containers'
 import { serviceKeys, listServices } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -62,6 +62,7 @@ const {
 } = useResourceFilters({
   facets: { status: 'all' as Filter, node: '' },
   initial: { node: typeof route.query.node === 'string' ? route.query.node : '' },
+  trimSearch: true,
 })
 
 // The whole inventory, not a first page: every filter, facet count and sort below is taken over the
@@ -400,14 +401,26 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
       </div>
     </template>
 
+    <!-- filtered to zero -->
     <EmptyState
-      v-else
+      v-else-if="isFiltered"
       :heading="t('containers.page.empty.noMatch.heading')"
       :cta-label="t('containers.page.empty.noMatch.cta')"
       @cta="clearFilters"
     >
       <template #icon>
         <FilterX :size="20" />
+      </template>
+    </EmptyState>
+
+    <!-- nothing reported at all: no Clear filters, there is nothing to clear -->
+    <EmptyState
+      v-else
+      :heading="t('containers.page.empty.none.heading')"
+      :body="t('containers.page.empty.none.body')"
+    >
+      <template #icon>
+        <ContainerIcon :size="20" />
       </template>
     </EmptyState>
   </div>
