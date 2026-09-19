@@ -1,0 +1,73 @@
+# dclint disable service-image-require-explicit-tag
+# Runhold lab: Compose project rhlab-jobs. Deployed by lab.sh with --env-file .lab.env, which
+# supplies LAB_ID, LAB_REGISTRY_PORT and LAB_PINNED_IMAGE; never run it by hand. The stale and pinned images are
+# interpolated on purpose (registry port, resolved digest), hence the dclint rule disabled above.
+
+services:
+  crashloop:
+    image: alpine:3.20
+    command:
+      - "sh"
+      - "-c"
+      - "echo 'crashing' >&2; exit 1"
+    restart: on-failure:5
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+
+  pinned:
+    image: ${LAB_PINNED_IMAGE}
+    command:
+      - "sleep"
+      - "infinity"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+    init: true
+
+  # Runs the lab registry's app:stable; after 'lab.sh bump' the registry advertises a newer digest.
+  stale:
+    image: localhost:${LAB_REGISTRY_PORT}/rhlab/app:stable
+    command:
+      - "sleep"
+      - "infinity"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+    init: true
+
+  # The one Compose service that is deliberately not opted in.
+  unmanaged:
+    image: alpine:3.20
+    command:
+      - "sleep"
+      - "infinity"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+    init: true
+
+networks:
+  default:
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"

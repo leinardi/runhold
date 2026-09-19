@@ -1,0 +1,137 @@
+# Runhold lab: Compose project rhlab-web. Deployed by lab.sh with --env-file .lab.env, which
+# supplies LAB_ID; never run it by hand.
+
+services:
+  api:
+    image: bash:5.2
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      web:
+        condition: service_healthy
+    volumes:
+      - data:/data
+    configs:
+      - source: app_config
+        target: /etc/rhlab/app.conf
+    secrets:
+      - api_token
+    networks:
+      - backend
+    command:
+      - "sleep"
+      - "infinity"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+    init: true
+
+  # lab.sh stops this one after up, so the project holds a stopped service.
+  cache:
+    image: busybox:1.36
+    networks:
+      - backend
+    command:
+      - "sleep"
+      - "infinity"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+    init: true
+
+  init:
+    image: alpine:3.20
+    networks:
+      - backend
+    command:
+      - "sh"
+      - "-c"
+      - "echo 'init done'"
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+
+  migrate:
+    image: alpine:3.20
+    networks:
+      - backend
+    command:
+      - "sh"
+      - "-c"
+      - "echo 'migration failed' >&2; exit 1"
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+
+  web:
+    image: traefik/whoami:v1.10.0
+    ports:
+      # Long syntax with no published port: each replica gets its own ephemeral host port.
+      - target: 8080
+        host_ip: 127.0.0.1
+        protocol: tcp
+    networks:
+      - backend
+    # whoami is a scratch image with no shell and no HTTP client, so the probe execs the binary itself.
+    healthcheck:
+      test:
+        - "CMD"
+        - "/whoami"
+        - "-help"
+      interval: 2s
+      timeout: 2s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+    deploy:
+      replicas: 2
+
+networks:
+  backend:
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+
+volumes:
+  data:
+    labels:
+      runhold.lab.id: ${LAB_ID}
+      runhold.managed: "true"
+
+secrets:
+  api_token:
+    file: ./secret.txt
+
+configs:
+  app_config:
+    content: |
+      # Runhold lab fixture config
+      mode=lab
