@@ -192,7 +192,7 @@ func (rn *Runner) evaluateComposeTargets(
 	ctx context.Context,
 	job *JobDefinition,
 	dryRun bool,
-	actor string,
+	identity runIdentity,
 ) ([]TargetResult, RunSummary, error) {
 	inputs, err := rn.composeInputs(ctx)
 	if err != nil {
@@ -220,7 +220,7 @@ func (rn *Runner) evaluateComposeTargets(
 			continue
 		}
 
-		result := rn.evaluateComposeTarget(ctx, inputs, target, dryRun, actor)
+		result := rn.evaluateComposeTarget(ctx, inputs, target, dryRun, identity)
 
 		results = append(results, result)
 		summary.Scanned++
@@ -301,15 +301,13 @@ func (rn *Runner) evaluateComposeTarget(
 	inputs *composeInputs,
 	target *composeTarget,
 	dryRun bool,
-	actor string,
+	identity runIdentity,
 ) TargetResult {
 	start := time.Now()
 
-	line := newTargetResult(TargetRef{
-		Type: audit.TargetComposeService,
-		ID:   target.id,
-		Name: target.project + "/" + target.service,
-	}, target.imageRef)
+	ref := composeTargetRef(target)
+
+	line := newTargetResult(ref, target.imageRef)
 
 	line.OldDigest = target.imageDigest
 
@@ -321,21 +319,37 @@ func (rn *Runner) evaluateComposeTarget(
 		return line
 	}
 
+	// refuse is finish for a skip the audit log should carry: the same report line, plus one
+	// refresh.skipped row when this reason is new information about this target. The detail
+	// sentence stays in the run report and does not travel to the audit row unless it is text this
+	// package wrote — skipReason and availabilityDetail can both return a registry's own answer.
+	refuse := func(detail string, phase audit.ReasonPhase, reason audit.ReasonSlug) TargetResult {
+		rn.noteRefreshSkip(ctx, identity, ref, composeNode(target), dryRun, refreshSkip{
+			phase:  phase,
+			reason: reason,
+		})
+
+		return finish(resultSkipped, detail)
+	}
+
 	if target.mixed {
-		return finish(resultSkipped,
-			"skipped: the instances run different images; there is no single digest to refresh")
+		return refuse(
+			"skipped: the instances run different images; there is no single digest to refresh",
+			audit.PhasePreflight, audit.ReasonMixedImages)
 	}
 
 	if target.stopped > 0 {
 		// `up` would start a stopped instance rather than refresh it, so the agent refuses the whole
 		// operation when it sees one. Said here, with the reason, rather than dispatched and refused.
-		return finish(resultSkipped,
-			"skipped: not every instance is running, and a refresh must not start one")
+		return refuse(
+			"skipped: not every instance is running, and a refresh must not start one",
+			audit.PhasePreflight, audit.ReasonInstanceStopped)
 	}
 
 	state, reason := composeImageState(inputs, target)
 	if state != checkmodel.StateUpdateAvailable {
-		return finish(resultSkipped, "skipped: "+skipReason(state, reason))
+		return refuse("skipped: "+skipReason(state, reason),
+			audit.PhasePolicy, reasonForImageState(state))
 	}
 
 	// The checks are the resolved reference's; the host is the running one's. See RegistryFacts:
@@ -347,8 +361,9 @@ func (rn *Runner) evaluateComposeTarget(
 		target.platform,
 	)
 	if !ok || target.platform == "" {
-		return finish(resultSkipped,
-			"skipped: the engine did not report one platform and registry for this workload")
+		return refuse(
+			"skipped: the engine did not report one platform and registry for this workload",
+			audit.PhasePreflight, audit.ReasonNoSinglePlatform)
 	}
 
 	availability, availabilityReason := composecap.TargetAvailability(
@@ -365,9 +380,9 @@ func (rn *Runner) evaluateComposeTarget(
 		},
 	)
 	if availability != composecap.AvailabilityEligible {
-		return finish(
-			resultSkipped,
+		return refuse(
 			"skipped: "+availabilityDetail(availability, availabilityReason),
+			audit.PhasePreflight, audit.ReasonAgentIneligible,
 		)
 	}
 
@@ -377,14 +392,22 @@ func (rn *Runner) evaluateComposeTarget(
 	if quarantine, blocked := rn.quarantineReason(
 		ctx, string(audit.TargetComposeService), target.id,
 	); blocked {
+		rn.noteRefreshSkip(ctx, identity, ref, composeNode(target), dryRun, refreshSkip{
+			phase:  audit.PhaseBlocked,
+			reason: audit.ReasonQuarantined,
+			detail: quarantineSkipDetail(quarantine),
+		})
+
 		return finish(resultSkipped, quarantineSkipDetail(quarantine))
 	}
 
+	// A dry run's own "would refresh" line is not audited: a preview is not an event, and
+	// noteRefreshSkip drops every skip above for the same reason.
 	if dryRun {
 		return finish(resultWouldRefresh, "would refresh to the digest the tag now resolves to")
 	}
 
-	return rn.applyComposeTarget(ctx, target, facts, actor, finish)
+	return rn.applyComposeTarget(ctx, target, facts, identity, finish)
 }
 
 // applyComposeTarget dispatches the refresh and records what it did.
@@ -392,7 +415,7 @@ func (rn *Runner) applyComposeTarget(
 	ctx context.Context,
 	target *composeTarget,
 	facts composeplan.Facts,
-	actor string,
+	identity runIdentity,
 	finish func(result, detail string) TargetResult,
 ) TargetResult {
 	startedAt := time.Now().UTC()
@@ -415,14 +438,10 @@ func (rn *Runner) applyComposeTarget(
 	})
 
 	recordErr := rn.refresher.RecordDispatch(ctx, &DispatchRecord{
-		Target: TargetRef{
-			Type: audit.TargetComposeService,
-			ID:   target.id,
-			Name: target.project + "/" + target.service,
-		},
+		Target:    composeTargetRef(target),
 		ImageRef:  target.imageRef,
 		OldDigest: target.imageDigest,
-		Actor:     actor,
+		Actor:     identity.Actor,
 		StartedAt: startedAt,
 		Result:    result,
 		Err:       err,
@@ -441,6 +460,13 @@ func (rn *Runner) applyComposeTarget(
 		// The target became blocked between resolution and dispatch. Nothing was dispatched, so
 		// this is a skip, not a failure — reporting it as failed would page someone over a working
 		// guard.
+		//
+		// Audited here rather than by the dispatcher: the lease was refused before an intent
+		// existed, so nothing downstream has a record to write. dryRun is false — a dry run
+		// returned before this function was called.
+		rn.noteRefreshSkip(ctx, identity, composeTargetRef(target), composeNode(target),
+			false, refreshSkip{phase: audit.PhaseBlocked, reason: busySkipReason(err)})
+
 		return finish(resultSkipped, "skipped: "+err.Error())
 	case NeedsAttention(outcome):
 		return finish(resultFailed, composeAttentionDetail(outcome, result))

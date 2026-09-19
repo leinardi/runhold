@@ -40,6 +40,19 @@ const (
 	TriggerAPIToken Trigger = "api_token"
 )
 
+// Valid reports whether the trigger is one the audit_events CHECK constraint accepts.
+//
+// A writer that assembles an event from values threaded through several layers can check here
+// rather than discover the constraint as a failed insert per row.
+func (trg Trigger) Valid() bool {
+	switch trg {
+	case TriggerManual, TriggerSchedule, TriggerAPIToken:
+		return true
+	default:
+		return false
+	}
+}
+
 // TargetType classifies the resource acted on.
 type TargetType string
 

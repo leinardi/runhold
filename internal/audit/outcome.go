@@ -344,17 +344,26 @@ const (
 
 	// ReasonAgentOffline and the slugs after it are the controller's own pre-dispatch decisions,
 	// which no other package names.
-	ReasonAgentOffline        ReasonSlug = "agent-offline"
-	ReasonQuarantined         ReasonSlug = "quarantined"
-	ReasonPolicyBlocked       ReasonSlug = "policy-blocked"
-	ReasonTargetBusy          ReasonSlug = "target-busy"
-	ReasonDryRun              ReasonSlug = "dry-run"
-	ReasonProtectOverridden   ReasonSlug = "protect-labels-overridden"
-	ReasonProtected           ReasonSlug = "protected"
-	ReasonInstanceStopped     ReasonSlug = "instance-stopped"
-	ReasonNoSinglePlatform    ReasonSlug = "no-single-platform"
-	ReasonAgentIneligible     ReasonSlug = "agent-capability-ineligible"
-	ReasonJobLocked           ReasonSlug = "job-locked"
+	ReasonAgentOffline      ReasonSlug = "agent-offline"
+	ReasonQuarantined       ReasonSlug = "quarantined"
+	ReasonPolicyBlocked     ReasonSlug = "policy-blocked"
+	ReasonTargetBusy        ReasonSlug = "target-busy"
+	ReasonDryRun            ReasonSlug = "dry-run"
+	ReasonProtectOverridden ReasonSlug = "protect-labels-overridden"
+	ReasonProtected         ReasonSlug = "protected"
+	ReasonInstanceStopped   ReasonSlug = "instance-stopped"
+	ReasonNoSinglePlatform  ReasonSlug = "no-single-platform"
+	ReasonAgentIneligible   ReasonSlug = "agent-capability-ineligible"
+	ReasonJobLocked         ReasonSlug = "job-locked"
+	// ReasonNoImageCheck means no image check has resolved this workload's image yet, so there is
+	// no state to decide from. Distinct from every checkmodel state: those are answers, this is
+	// the absence of one.
+	ReasonNoImageCheck ReasonSlug = "no-image-check"
+	// ReasonUnknownImageState means a check resolved the image to a state this build has no name
+	// for. Separate from ReasonNoImageCheck: one is an answer nobody here understands, the other is
+	// the absence of an answer, and reporting the first as the second would be a lie about what the
+	// registry said.
+	ReasonUnknownImageState   ReasonSlug = "unknown-image-state"
 	ReasonRegistryAuthFailure ReasonSlug = "registry-auth-failed"
 )
 
@@ -461,6 +470,8 @@ var (
 		ReasonNoSinglePlatform:           {},
 		ReasonAgentIneligible:            {},
 		ReasonJobLocked:                  {},
+		ReasonNoImageCheck:               {},
+		ReasonUnknownImageState:          {},
 		ReasonRegistryAuthFailure:        {},
 	}
 )

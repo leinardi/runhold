@@ -207,6 +207,34 @@ func (q *Queries) GetAuditEventByOperationID(ctx context.Context, operationID st
 	return i, err
 }
 
+const getLastAuditEventForTarget = `-- name: GetLastAuditEventForTarget :one
+SELECT action, outcome FROM audit_events
+WHERE target_type = ? AND target_id = ?
+ORDER BY started_at DESC, id DESC
+LIMIT 1
+`
+
+type GetLastAuditEventForTargetParams struct {
+	TargetType string
+	TargetID   string
+}
+
+type GetLastAuditEventForTargetRow struct {
+	Action  string
+	Outcome sql.NullString
+}
+
+// The most recent audit event recorded about one target. It says whether the record already tells
+// the same story about this target, which is what keeps a condition that persists across every scan
+// tick (a 401, a pinned tag) from writing one row per tick. Ordered by id as well as by time,
+// because started_at is second-resolution.
+func (q *Queries) GetLastAuditEventForTarget(ctx context.Context, arg GetLastAuditEventForTargetParams) (GetLastAuditEventForTargetRow, error) {
+	row := q.db.QueryRowContext(ctx, getLastAuditEventForTarget, arg.TargetType, arg.TargetID)
+	var i GetLastAuditEventForTargetRow
+	err := row.Scan(&i.Action, &i.Outcome)
+	return i, err
+}
+
 const insertAuditEvent = `-- name: InsertAuditEvent :exec
 
 

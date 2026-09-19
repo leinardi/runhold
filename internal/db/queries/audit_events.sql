@@ -66,6 +66,16 @@ FROM audit_events
 WHERE operation_id = ?
 LIMIT 1;
 
+-- name: GetLastAuditEventForTarget :one
+-- The most recent audit event recorded about one target. It says whether the record already tells
+-- the same story about this target, which is what keeps a condition that persists across every scan
+-- tick (a 401, a pinned tag) from writing one row per tick. Ordered by id as well as by time,
+-- because started_at is second-resolution.
+SELECT action, outcome FROM audit_events
+WHERE target_type = ? AND target_id = ?
+ORDER BY started_at DESC, id DESC
+LIMIT 1;
+
 -- name: CountAuditEventFacets :many
 -- One grouped count per filter-bar facet, each with every filter applied except its own, so a
 -- count is what the list would show if that value were chosen. One statement so the five scans

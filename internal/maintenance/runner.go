@@ -467,7 +467,8 @@ func (rn *Runner) runTargets(
 	} else {
 		var err error
 
-		results, summary, err = rn.evaluateRefreshTargets(ctx, job, effectiveDryRun, opts.Actor)
+		results, summary, err = rn.evaluateRefreshTargets(ctx, job, effectiveDryRun,
+			runIdentity{Trigger: opts.Trigger, Actor: opts.Actor})
 		if err != nil {
 			return rn.failRun(ctx, runID, job, opts, started,
 				fmt.Errorf("discover targets for job %q: %w", job.Name, err))
@@ -717,7 +718,7 @@ func (rn *Runner) evaluateRefreshTargets(
 	ctx context.Context,
 	job *JobDefinition,
 	dryRun bool,
-	actor string,
+	identity runIdentity,
 ) ([]TargetResult, RunSummary, error) {
 	var (
 		results []TargetResult
@@ -730,14 +731,14 @@ func (rn *Runner) evaluateRefreshTargets(
 			return nil, RunSummary{}, err
 		}
 
-		results, summary = rn.evaluateTargets(ctx, job, services, dryRun, actor)
+		results, summary = rn.evaluateTargets(ctx, job, services, dryRun, identity)
 	}
 
 	if job.Type != JobTypeDigestRefresh || !job.Targets.ComposeContainers.Enabled {
 		return results, summary, nil
 	}
 
-	composeResults, composeSummary, err := rn.evaluateComposeTargets(ctx, job, dryRun, actor)
+	composeResults, composeSummary, err := rn.evaluateComposeTargets(ctx, job, dryRun, identity)
 	if err != nil {
 		return nil, RunSummary{}, err
 	}
@@ -760,7 +761,7 @@ func (rn *Runner) evaluateTargets(
 	job *JobDefinition,
 	targets []db.Service,
 	dryRun bool,
-	actor string,
+	identity runIdentity,
 ) ([]TargetResult, RunSummary) {
 	limit := job.Concurrency
 	if limit < 1 {
@@ -780,7 +781,7 @@ func (rn *Runner) evaluateTargets(
 		svc := &targets[idx]
 
 		grp.Go(func() error {
-			target := rn.evaluateTarget(gctx, svc, dryRun, actor)
+			target := rn.evaluateTarget(gctx, svc, dryRun, identity)
 
 			resultsMu.Lock()
 			defer resultsMu.Unlock()
@@ -835,7 +836,7 @@ func (rn *Runner) evaluateTarget(
 	ctx context.Context,
 	svc *db.Service,
 	dryRun bool,
-	actor string,
+	identity runIdentity,
 ) TargetResult {
 	start := time.Now()
 
@@ -848,10 +849,21 @@ func (rn *Runner) evaluateTarget(
 		target.OldDigest = svc.ImageDigest.String
 	}
 
+	ref := ServiceTarget(svc)
+
 	if !svc.AgentID.Valid {
 		target.Result = resultSkipped
 		target.Detail = "agent offline"
 		target.DurationMS = time.Since(start).Milliseconds()
+
+		// No node ID: target.Node holds the agent ID, and a Swarm service runs tasks on however
+		// many nodes Swarm chose. audit_events.node_id is a node ID everywhere else and is what
+		// the Activity node filter matches on, so the honest answer is to leave it empty — the
+		// same thing a service action records.
+		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
+			phase:  audit.PhasePreflight,
+			reason: audit.ReasonAgentOffline,
+		})
 
 		return target
 	}
@@ -868,6 +880,12 @@ func (rn *Runner) evaluateTarget(
 		target.Result = resultSkipped
 		target.Detail = quarantineSkipDetail(reason)
 		target.DurationMS = time.Since(start).Milliseconds()
+
+		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
+			phase:  audit.PhaseBlocked,
+			reason: audit.ReasonQuarantined,
+			detail: target.Detail,
+		})
 
 		return target
 	}
@@ -889,7 +907,7 @@ func (rn *Runner) evaluateTarget(
 			target.Result = resultWouldRefresh
 			target.Detail = "would refresh to new digest"
 		} else {
-			rn.applyEligibleTarget(ctx, svc, &eval, actor, &target)
+			rn.applyEligibleTarget(ctx, svc, &eval, identity.Actor, &target)
 		}
 	case ClassNoRemoteDigest:
 		target.Result = resultFailed
@@ -897,9 +915,22 @@ func (rn *Runner) evaluateTarget(
 	case ClassRegistryFailure:
 		target.Result = resultFailed
 		target.Detail = registryFailureDetail(eval.Check.UpdateState, eval.Check.Reason)
+
+		// The state slug, and no detail: registryFailureDetail returns the engine's own failure
+		// text verbatim for a missing credential, which is arbitrary prose that can name a
+		// registry URL. It stays in the run report, which is not the audit record.
+		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
+			phase:  audit.PhasePreflight,
+			reason: reasonForImageState(eval.Check.UpdateState),
+		})
 	case ClassPolicyBlocked:
 		target.Result = resultSkipped
 		target.Detail = "skipped: " + policyBlockedDetail(eval.Check.UpdateState)
+
+		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
+			phase:  audit.PhasePolicy,
+			reason: reasonForImageState(eval.Check.UpdateState),
+		})
 	case ClassDigestOnlyPinned:
 		target.Result = resultSkipped
 		target.Detail = "skipped: pinned digest"

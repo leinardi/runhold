@@ -190,6 +190,37 @@ func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEve
 	return nil
 }
 
+// LastAuditEvent is the most recent audit event recorded about one target, reduced to the two
+// fields a "has anything changed" decision needs.
+type LastAuditEvent struct {
+	Action string
+	// Outcome is the stored JSON, unvalidated: the caller reads it through audit.ParseOutcome like
+	// every other reader.
+	Outcome sql.NullString
+}
+
+// GetLastAuditEventForTarget returns the most recent audit event about a target, or sql.ErrNoRows
+// when nothing has ever been recorded about it.
+//
+// Absence is reported the way GetAgentByID reports it rather than as a found boolean: one way of
+// saying "no row" in this package is enough.
+func (qrs *Queries) GetLastAuditEventForTarget(
+	ctx context.Context,
+	targetType, targetID string,
+) (*LastAuditEvent, error) {
+	row, err := qrs.generated.GetLastAuditEventForTarget(
+		ctx,
+		sqlcgen.GetLastAuditEventForTargetParams{TargetType: targetType, TargetID: targetID},
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"get last audit event for %s/%s: %w", targetType, targetID, err,
+		)
+	}
+
+	return &LastAuditEvent{Action: row.Action, Outcome: row.Outcome}, nil
+}
+
 // ListAuditEventsParams holds pagination parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	Limit  int64
