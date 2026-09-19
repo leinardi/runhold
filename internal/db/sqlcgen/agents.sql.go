@@ -35,6 +35,7 @@ func (q *Queries) ClearAgentComposeCapability(ctx context.Context, agentID strin
 const countAgentsByStatus = `-- name: CountAgentsByStatus :many
 SELECT status, COUNT(*) AS count
 FROM agents
+WHERE revoked_at IS NULL
 GROUP BY status
 `
 
@@ -44,8 +45,13 @@ type CountAgentsByStatusRow struct {
 }
 
 // One row per status the enrolled agents are currently in, for the controller-status summary.
-// Grouped in SQL rather than counted over ListAgents because the caller wants four numbers, not
+// Grouped in SQL rather than counted over ListAgents because the caller wants a few numbers, not
 // every agent's token hash and capability record.
+//
+// Revoked rows are excluded: their status still reads 'offline' (a revoked agent's session is torn
+// down), but they are no longer part of the fleet an operator is watching, and counting them there
+// would show a permanent offline agent for every credential ever withdrawn. CountRevokedAgents
+// reports them separately.
 func (q *Queries) CountAgentsByStatus(ctx context.Context) ([]CountAgentsByStatusRow, error) {
 	rows, err := q.db.QueryContext(ctx, countAgentsByStatus)
 	if err != nil {
@@ -67,6 +73,21 @@ func (q *Queries) CountAgentsByStatus(ctx context.Context) ([]CountAgentsByStatu
 		return nil, err
 	}
 	return items, nil
+}
+
+const countRevokedAgents = `-- name: CountRevokedAgents :one
+SELECT COUNT(*) AS count
+FROM agents
+WHERE revoked_at IS NOT NULL
+`
+
+// How many enrolled rows have had their credential withdrawn -- the separate fact the status
+// counts above deliberately exclude.
+func (q *Queries) CountRevokedAgents(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRevokedAgents)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const getAgentByID = `-- name: GetAgentByID :one

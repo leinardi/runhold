@@ -151,6 +151,11 @@ Recommended:
 - Agent tokens for simpler setups.
 - Optional certificate pinning.
 - Explicit agent enrollment.
+- Explicit revocation: an admin can withdraw an agent's token at any time
+  (`POST /api/agents/{agentId}/revoke`, audited as `agent.revoke`). Revocation ends the live
+  session and fences it, so nothing that agent already sent is acted on afterwards, and no later
+  upgrade is accepted. It is also the only way to free a hostname for re-enrollment — see
+  [wire-protocol.md](wire-protocol.md#revocation).
 
 ### 5.5 Network Exposure
 

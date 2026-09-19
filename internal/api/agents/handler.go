@@ -53,11 +53,28 @@ type Handler struct {
 	queries        *db.Queries
 	bootstrapToken string
 	limiter        EnrollLimiter
+	fence          SessionFence
+	publisher      AuditPublisher
 }
 
-// New returns a Handler. limiter throttles enrollment attempts.
-func New(queries *db.Queries, bootstrapToken string, limiter EnrollLimiter) *Handler {
-	return &Handler{queries: queries, bootstrapToken: bootstrapToken, limiter: limiter}
+// New returns a Handler. limiter throttles enrollment attempts; fence and publisher are what
+// revocation needs — the hub's per-agent fence and the announcer for an audit row this package
+// writes itself (see Revoke). publisher may be nil, in which case revocations are still recorded
+// and simply announced to nobody; fence may not.
+func New(
+	queries *db.Queries,
+	bootstrapToken string,
+	limiter EnrollLimiter,
+	fence SessionFence,
+	publisher AuditPublisher,
+) *Handler {
+	return &Handler{
+		queries:        queries,
+		bootstrapToken: bootstrapToken,
+		limiter:        limiter,
+		fence:          fence,
+		publisher:      publisher,
+	}
 }
 
 // maxEnrollBodyBytes bounds the enrollment body; a real one is a few hundred bytes.
@@ -101,16 +118,20 @@ type agentJSON struct {
 	// DisplayName is what an operator calls this host; Hostname is what the machine calls itself.
 	// Both are sent, because a console that showed only the chosen name would hide the identity a
 	// `docker node ls` prints.
-	DisplayName   string  `json:"displayName"`
-	OS            string  `json:"os"`
-	Arch          string  `json:"arch"`
-	EngineVersion string  `json:"engineVersion"`
-	SwarmRole     string  `json:"swarmRole"`
-	Status        string  `json:"status"`
-	EnrolledAt    string  `json:"enrolledAt"`
-	LastSeenAt    *string `json:"lastSeenAt"`
-	LastError     *string `json:"lastError"`
-	NodeID        *string `json:"nodeId"`
+	DisplayName   string `json:"displayName"`
+	OS            string `json:"os"`
+	Arch          string `json:"arch"`
+	EngineVersion string `json:"engineVersion"`
+	SwarmRole     string `json:"swarmRole"`
+	Status        string `json:"status"`
+	// RevokedAt is when an admin withdrew this agent's credential, null while it is enrolled.
+	// Status keeps its connection meaning — a revoked agent reads as offline, because its session
+	// was torn down — and revocation is reported as the separate fact it is.
+	RevokedAt  *string `json:"revokedAt"`
+	EnrolledAt string  `json:"enrolledAt"`
+	LastSeenAt *string `json:"lastSeenAt"`
+	LastError  *string `json:"lastError"`
+	NodeID     *string `json:"nodeId"`
 	// Version is the Runhold build the agent reported, null when it did not say which.
 	Version *string `json:"version"`
 }
@@ -206,6 +227,11 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			SwarmRole:     row.SwarmRole,
 			Status:        row.Status,
 			EnrolledAt:    row.EnrolledAt.Format(time.RFC3339),
+		}
+
+		if row.RevokedAt.Valid {
+			revokedAt := row.RevokedAt.Time.Format(time.RFC3339)
+			rec.RevokedAt = &revokedAt
 		}
 
 		if row.LastSeenAt.Valid {

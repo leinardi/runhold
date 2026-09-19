@@ -46,6 +46,12 @@ const (
 	// (notifications.md).
 	EventServiceUpdateStatusChanged EventType = "service.update_status_changed"
 	EventAgentStatusChanged         EventType = "agent.status_changed"
+	// EventAgentRevoked is published when an admin withdraws an agent's credential, carrying
+	// map[string]string{"agentId": ...}. It replaces the offline EventAgentStatusChanged the
+	// session teardown would otherwise publish: the agent is gone because someone decided so, and
+	// consumers that treat a departing agent as an outage (the notifier's flap window) use this to
+	// tell the two apart.
+	EventAgentRevoked EventType = "agent.revoked"
 	// EventNodeStatusChanged is published when a node's Swarm status (ready/down/disconnected
 	// /unknown, from Docker's own NodeState) changes across an inventory snapshot — distinct from
 	// EventAgentStatusChanged, which reports the agent WS connection / local Docker daemon health,

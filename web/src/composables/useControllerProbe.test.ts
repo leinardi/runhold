@@ -41,7 +41,7 @@ function healthyStatus(heartbeatSeconds = 15) {
     startedAt: '2026-09-03T10:00:00Z',
     uptimeSeconds: 60,
     db: { ok: true },
-    agents: { total: 1, online: 1, degraded: 0, offline: 0 },
+    agents: { total: 1, online: 1, degraded: 0, offline: 0, revoked: 0 },
     lastScan: null,
     auditSinks: [],
     stream: { heartbeatIntervalSeconds: heartbeatSeconds },
@@ -88,7 +88,7 @@ describe('useControllerProbe', () => {
 
   // An agent that enrolled seconds after page load must not wait out the healthy interval.
   it('asks again on demand, with the fresh answer replacing the old one', async () => {
-    getControllerStatus.mockResolvedValue({ ...healthyStatus(), agents: { total: 0, online: 0, degraded: 0, offline: 0 } })
+    getControllerStatus.mockResolvedValue({ ...healthyStatus(), agents: { total: 0, online: 0, degraded: 0, offline: 0, revoked: 0 } })
     const wrapper = mountProbe()
     await flush()
 

@@ -49,14 +49,20 @@ type fakePinger struct{ err error }
 func (fpg fakePinger) PingContext(context.Context) error { return fpg.err }
 
 type fakeQueries struct {
-	counts    map[string]int64
-	countsErr error
-	run       db.OpsHistory
-	runErr    error
+	counts     map[string]int64
+	countsErr  error
+	revoked    int64
+	revokedErr error
+	run        db.OpsHistory
+	runErr     error
 }
 
 func (fqr *fakeQueries) CountAgentsByStatus(context.Context) (map[string]int64, error) {
 	return fqr.counts, fqr.countsErr
+}
+
+func (fqr *fakeQueries) CountRevokedAgents(context.Context) (int64, error) {
+	return fqr.revoked, fqr.revokedErr
 }
 
 func (fqr *fakeQueries) LatestOpsRunByJobType(
@@ -87,6 +93,7 @@ type statusBody struct {
 		Online   int64 `json:"online"`
 		Degraded int64 `json:"degraded"`
 		Offline  int64 `json:"offline"`
+		Revoked  int64 `json:"revoked"`
 	} `json:"agents"`
 	LastScan *struct {
 		RunID      string  `json:"runId"`
@@ -130,7 +137,8 @@ func TestStatus_ReportsEverySection(t *testing.T) {
 	hdl := controllerstatus.New(
 		fakePinger{},
 		&fakeQueries{
-			counts: map[string]int64{"online": 2, "degraded": 1, "offline": 3},
+			counts:  map[string]int64{"online": 2, "degraded": 1, "offline": 3},
+			revoked: 4,
 			run: db.OpsHistory{
 				RunID:   "run-1",
 				JobType: "scan",
@@ -155,10 +163,16 @@ func TestStatus_ReportsEverySection(t *testing.T) {
 	assert.Empty(t, body.DB.Error)
 
 	require.NotNil(t, body.Agents)
-	assert.Equal(t, int64(6), body.Agents.Total, "total counts every enrolled agent")
+	assert.Equal(t, int64(6), body.Agents.Total, "total counts every live agent, revoked excluded")
 	assert.Equal(t, int64(2), body.Agents.Online)
 	assert.Equal(t, int64(1), body.Agents.Degraded)
 	assert.Equal(t, int64(3), body.Agents.Offline)
+	assert.Equal(
+		t,
+		int64(4),
+		body.Agents.Revoked,
+		"revoked agents are reported on their own, outside the fleet's total",
+	)
 
 	require.NotNil(t, body.LastScan)
 	assert.Equal(t, "run-1", body.LastScan.RunID)
@@ -277,4 +291,28 @@ func TestStatus_ReportsSinksSetAfterConstruction(t *testing.T) {
 	_, after := serve(t, hdl)
 	require.Len(t, after.AuditSinks, 1)
 	assert.False(t, after.AuditSinks[0].Healthy)
+}
+
+// TestStatus_RevokedCountFailureIsNotHalfAnAnswer: the two counts are one fact. A summary that
+// reported a fleet while the revoked number was unknown would invite the reader to subtract, so a
+// failure of either leaves the whole section null and marks the database.
+func TestStatus_RevokedCountFailureIsNotHalfAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	hdl := controllerstatus.New(
+		fakePinger{},
+		&fakeQueries{
+			counts:     map[string]int64{"online": 1},
+			revokedErr: errDatabaseDown,
+		},
+		nil,
+		time.Now().UTC(),
+	)
+
+	code, body := serve(t, hdl)
+
+	assert.Equal(t, http.StatusOK, code)
+	assert.Nil(t, body.Agents)
+	assert.False(t, body.DB.OK)
+	assert.Equal(t, "query_failed", body.DB.Error)
 }

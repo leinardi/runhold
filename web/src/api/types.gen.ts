@@ -340,6 +340,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/{agentId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an agent's credential
+         * @description Admin only, and audited under `agent.revoke`. Withdraws the agent's persistent token: the stored hash is replaced with a sentinel no token can verify against, `revokedAt` is stamped, and the agent's live session — if it has one — is torn down and refused any further message, including a result for an action already in flight.
+         *     The row itself is kept, so audit, history and inventory references survive. Enrolling the same hostname afterwards reuses the same `agentId` and issues a fresh token.
+         *     This is a controller-local mutation: nothing is dispatched to the agent, which by definition may be unreachable. It changes no deployment intent — the agent's containers and services keep running exactly as declared, and the controller simply stops accepting anything that host says.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    agentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Credential revoked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description `agent_revoked` — this agent's credential was already revoked. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nodes": {
         parameters: {
             query?: never;
@@ -3094,7 +3147,7 @@ export interface paths {
          * Real-time event stream (WebSocket)
          * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
-         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane - `terminal.session_changed` — a terminal session started, was attached, was detached, or ended, carrying `sessionId`, `containerId`, `owner` and `state`; never carries terminal output - `release.detected` — release detection found a newer release of one or more image references, carrying `imageRef`, `repository`, `kind` (`major` or `minor_patch`), `runningTag`, `latestTag` and the workloads running it; informational, and never a mutation Runhold will perform - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
+         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `agent.revoked` — an admin withdrew an agent's credential, carrying `agentId`; published instead of the `offline` `agent.status_changed` a revoke teardown would otherwise emit, so a client can tell an intentional removal from an outage - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane - `terminal.session_changed` — a terminal session started, was attached, was detached, or ended, carrying `sessionId`, `containerId`, `owner` and `state`; never carries terminal output - `release.detected` — release detection found a newer release of one or more image references, carrying `imageRef`, `repository`, `kind` (`major` or `minor_patch`), `runningTag`, `latestTag` and the workloads running it; informational, and never a mutation Runhold will perform - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
          *     Authentication is a single-use ticket from `POST /api/stream/tickets` (route `events`), passed as the `ticket` query parameter; it is the only credential this route accepts. Long-lived credentials — including API tokens — are never accepted in a URL. The ticket is consumed only by a real WebSocket upgrade, and its identity must hold the viewer role.
          */
         get: {
@@ -3394,6 +3447,11 @@ export interface components {
             nodeId?: string | null;
             /** @enum {string} */
             status: "online" | "degraded" | "offline";
+            /**
+             * Format: date-time
+             * @description When an admin revoked this agent's credential, null while it is enrolled. A revoked agent's token can never authenticate again; the row is kept so its history stays attached, and enrolling its hostname again reuses the same `agentId`.
+             */
+            revokedAt?: string | null;
             /** Format: date-time */
             enrolledAt: string;
             /** Format: date-time */
@@ -4494,7 +4552,10 @@ export interface components {
                 /** @description A class, never a driver message: this endpoint is readable by any viewer, and a raw error can carry a file path or a connection string. One of `timeout`, `canceled`, `unavailable`, `unconfigured` or `query_failed`. */
                 error?: string;
             };
-            /** @description The fleet in four numbers, or null when the count could not be read. Null rather than zeros, because "no agents enrolled" and "could not ask" are different answers. */
+            /**
+             * @description The fleet in five numbers, or null when the count could not be read. Null rather than zeros, because "no agents enrolled" and "could not ask" are different answers.
+             *     `total`, `online`, `degraded` and `offline` count only agents whose credential is live; `revoked` counts the rest, which are kept for their history and can never connect. A revoked agent is therefore in `revoked` and in none of the others.
+             */
             agents: {
                 /** Format: int64 */
                 total: number;
@@ -4504,6 +4565,8 @@ export interface components {
                 degraded: number;
                 /** Format: int64 */
                 offline: number;
+                /** Format: int64 */
+                revoked: number;
             } | null;
             /** @description The most recent image scan run, whatever its outcome, or null when none has run or the lookup failed. */
             lastScan: {

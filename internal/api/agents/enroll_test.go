@@ -83,7 +83,7 @@ func TestEnroll_IssuesAToken(t *testing.T) {
 	t.Parallel()
 
 	queries := dbtest.Queries(t)
-	hdl := agents.New(queries, testBootstrap, allowAll{})
+	hdl := newTestHandler(queries, testBootstrap, allowAll{})
 
 	got := postEnroll(t, hdl, testBootstrap, validEnrollBody)
 	if got.status != http.StatusCreated || got.agentID == "" || got.agentToken == "" {
@@ -129,7 +129,7 @@ func TestEnroll_BootstrapTokenIsTheBearerToken(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := agents.New(dbtest.Queries(t), tc.configured, allowAll{})
+			hdl := newTestHandler(dbtest.Queries(t), tc.configured, allowAll{})
 			if got := postEnroll(t, hdl, tc.bearer, tc.body); got.status != tc.want {
 				t.Errorf("status %d, want %d", got.status, tc.want)
 			}
@@ -204,7 +204,7 @@ func TestEnroll_RejectsMalformedBodies(t *testing.T) {
 			t.Parallel()
 
 			queries := dbtest.Queries(t)
-			hdl := agents.New(queries, testBootstrap, allowAll{})
+			hdl := newTestHandler(queries, testBootstrap, allowAll{})
 
 			got := postEnroll(t, hdl, testBootstrap, tc.body)
 			if got.status != tc.want || got.code != tc.code {
@@ -227,7 +227,7 @@ func TestEnroll_MissingSwarmRoleMeansNone(t *testing.T) {
 	t.Parallel()
 
 	queries := dbtest.Queries(t)
-	hdl := agents.New(queries, testBootstrap, allowAll{})
+	hdl := newTestHandler(queries, testBootstrap, allowAll{})
 
 	got := postEnroll(
 		t,
@@ -248,7 +248,7 @@ func TestEnroll_MissingSwarmRoleMeansNone(t *testing.T) {
 func TestEnroll_RateLimitedBeforeAuthentication(t *testing.T) {
 	t.Parallel()
 
-	hdl := agents.New(dbtest.Queries(t), testBootstrap, denyAll{})
+	hdl := newTestHandler(dbtest.Queries(t), testBootstrap, denyAll{})
 
 	got := postEnroll(t, hdl, testBootstrap, validEnrollBody)
 	if got.status != http.StatusTooManyRequests || got.code != "rate_limited" {
@@ -263,7 +263,7 @@ func TestEnroll_DuplicateHostnameConflictsUntilRevoked(t *testing.T) {
 	t.Parallel()
 
 	queries := dbtest.Queries(t)
-	hdl := agents.New(queries, testBootstrap, allowAll{})
+	hdl := newTestHandler(queries, testBootstrap, allowAll{})
 
 	first := postEnroll(t, hdl, testBootstrap, validEnrollBody)
 	if first.status != http.StatusCreated {
@@ -311,7 +311,7 @@ func TestEnroll_ConcurrentSameHostnameExactlyOneWins(t *testing.T) {
 
 	for _, revokedFirst := range []bool{false, true} {
 		queries := dbtest.Queries(t)
-		hdl := agents.New(queries, testBootstrap, allowAll{})
+		hdl := newTestHandler(queries, testBootstrap, allowAll{})
 
 		if revokedFirst {
 			seeded := postEnroll(t, hdl, testBootstrap, validEnrollBody)

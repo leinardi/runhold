@@ -25,7 +25,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/leinardi/runhold/internal/api/agents"
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
@@ -60,7 +59,7 @@ func TestListReportsTheAgentBuild(t *testing.T) {
 		http.NoBody,
 	)
 	rec := httptest.NewRecorder()
-	agents.New(queries, "", allowAll{}).List(rec, req)
+	newTestHandler(queries, "", allowAll{}).List(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)

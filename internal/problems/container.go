@@ -88,6 +88,10 @@ func containerLive(status string) bool {
 // unreportingAgents is the set of agents that have stopped reporting inventory — offline ones,
 // whose session is gone, and degraded ones, whose collector cannot reach Docker — so nothing they
 // last reported can be read as a current fact.
+//
+// A revoked agent belongs here too, and is included by its offline status: no agent problem is
+// raised for it (see agentProblem), but its last inventory is every bit as stale as a disconnected
+// agent's, and the containers it reported must not go on producing rows of their own.
 func unreportingAgents(agents []db.Agent) map[string]bool {
 	unreporting := make(map[string]bool)
 

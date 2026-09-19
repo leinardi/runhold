@@ -94,8 +94,26 @@ Authorization: Bearer 550e8400-e29b-41d4-a716-446655440000:<agentToken>
 ```
 
 The controller looks up the agent row by the `agentId` half and validates the `agentToken` half
-against the hash in `agents.token_hash`. A rejected upgrade returns HTTP `401`. Agents must not
-retry immediately; apply exponential backoff.
+against the hash in `agents.token_hash`. A revoked row (`agents.revoked_at` set) is refused before
+the hash is even considered. A rejected upgrade returns HTTP `401`. Agents must not retry
+immediately; apply exponential backoff.
+
+The credential is re-read once more, under the agent's write lock, at the moment the session is
+registered. Authentication happens before registration, so without that re-read an agent revoked in
+between could still install itself as the live session; the same check refuses a connection whose
+credential was replaced by a re-enrollment while it was in flight.
+
+### Revocation
+
+`POST /api/agents/{agentId}/revoke` (admin) withdraws a credential. Nothing is sent to the agent:
+the controller stamps `agents.revoked_at`, replaces the token hash with an unusable sentinel and
+records the action, then marks the live session revoked and force-closes the socket. From that
+moment the session is fenced — any message already in flight or waiting on the agent's write lock
+is dropped, including an `action.result` for an action dispatched moments earlier, so a host whose
+credential has been withdrawn cannot report the outcome of a mutation.
+
+An agent that is revoked while connected sees its socket closed and its next upgrade answered with
+`401`. Enrolling its hostname again issues a fresh token for the same `agentId`.
 
 ---
 

@@ -631,7 +631,8 @@ func (qrs *Queries) ReenrollRevokedAgent(
 	return agentID, nil
 }
 
-// CountAgentsByStatus returns how many enrolled agents are in each status, keyed by that status.
+// CountAgentsByStatus returns how many live agents are in each status, keyed by that status.
+// Revoked agents are not counted here at all — see CountRevokedAgents.
 //
 // Counted in SQL rather than over ListAgents because the caller wants a handful of numbers, and
 // ListAgents carries every agent's token hash and capability record to produce them.
@@ -647,4 +648,16 @@ func (qrs *Queries) CountAgentsByStatus(ctx context.Context) (map[string]int64, 
 	}
 
 	return counts, nil
+}
+
+// CountRevokedAgents returns how many enrolled rows have had their credential withdrawn. Revoked
+// is a fact of its own rather than a status (see CountAgentsByStatus), so the summary reports it
+// as its own number.
+func (qrs *Queries) CountRevokedAgents(ctx context.Context) (int64, error) {
+	count, err := qrs.generated.CountRevokedAgents(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count revoked agents: %w", err)
+	}
+
+	return count, nil
 }

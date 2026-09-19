@@ -242,6 +242,14 @@ var auditCoverageCases = []struct {
 		},
 	},
 	{
+		name:       "agent revoke",
+		method:     http.MethodPost,
+		path:       "/api/agents/" + auditTestRevokedAgentID + "/revoke",
+		specRoute:  "POST /api/agents/{agentId}/revoke",
+		wantAction: "agent.revoke",
+		verify:     verifyAgentRevokeAudit,
+	},
+	{
 		name:       "quarantine acknowledge",
 		method:     http.MethodPost,
 		path:       "/api/quarantines/container/" + auditTestQuarantineID + "/acknowledge",
@@ -699,6 +707,78 @@ func seedAuditInventory(
 // stored shape, because an outcome carrying anything else is dropped on write.
 const auditTestLandedDigest = "sha256:" +
 	"2222222222222222222222222222222222222222222222222222222222222222"
+
+// auditTestRevokedAgentID is the agent the revocation case seeds and revokes. A row of its own,
+// never the fixture's connected agent: the cases after this one still need that session.
+const auditTestRevokedAgentID = "agent-revoked-fixture"
+
+// verifyAgentRevokeAudit revokes a seeded agent through the admin endpoint and asserts both that
+// the credential is gone and that withdrawing it was audited.
+func verifyAgentRevokeAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	queries *db.Queries,
+) {
+	t.Helper()
+
+	require.NoError(t, queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       auditTestRevokedAgentID,
+		TokenHash:     "not-a-real-hash",
+		Hostname:      "revoke-fixture-host",
+		DisplayName:   "revoke-fixture-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: testEngineVersion,
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	}), "seed agent")
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/agents/"+auditTestRevokedAgentID+"/revoke",
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	agentRec, err := queries.GetAgentByID(ctx, auditTestRevokedAgentID)
+	require.NoError(t, err)
+	require.True(t, agentRec.RevokedAt.Valid, "revocation must stamp revoked_at")
+	require.NotEqual(t, "not-a-real-hash", agentRec.TokenHash, "the old hash must be unusable")
+
+	require.Eventually(t, func() bool {
+		auditResp, getErr := doGet(
+			ctx, testSrvURL,
+			"/api/audit?target_id="+auditTestRevokedAgentID+"&action=agent.revoke",
+		)
+		if getErr != nil {
+			return false
+		}
+
+		defer auditResp.Body.Close()
+
+		var body struct {
+			Events []struct {
+				Action string `json:"action"`
+				Result string `json:"result"`
+			} `json:"events"`
+		}
+
+		if json.NewDecoder(auditResp.Body).Decode(&body) != nil {
+			return false
+		}
+
+		return len(body.Events) == 1 && body.Events[0].Result == string(audit.ResultSuccess)
+	}, waitTimeout, waitPoll, "the revocation must be audited")
+}
 
 // auditTestQuarantineID is the target the quarantine-acknowledgement case seeds and clears.
 const auditTestQuarantineID = "ctr-quarantined-fixture"

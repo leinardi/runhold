@@ -50,7 +50,14 @@ type session struct {
 	// agent_node_bindings claims and InventorySnapshotPayload.Generation comparisons to this one
 	// session; a reconnect gets a fresh sessionID and starts both over. See node_binding.go and
 	// docs/features/data-model.md "Inventory completeness".
-	sessionID        string
+	sessionID string
+	// tokenHash is the agent's stored credential hash as it read at authentication time. Kept so
+	// registration can re-check, under the per-agent write lock, that the credential this socket
+	// was accepted on is still the agent's current one: a revoke (sentinel hash) or a re-enrollment
+	// (fresh hash) that commits between the handshake and becomeOnline must not end with the old
+	// connection registered as the live session. Never the token itself — a hash the database
+	// already holds, compared for equality.
+	tokenHash        string
 	conn             *websocket.Conn
 	sendCh           chan wire.Envelope
 	done             chan struct{} // closed when the session's read loop exits
@@ -72,6 +79,13 @@ type session struct {
 	// is exactly the condition the probe exists to catch. Atomic for the same reason as lastPongAt.
 	protocolVersion atomic.Int64
 	helloSeen       atomic.Bool
+	// revoked marks a session whose agent's credential has been withdrawn. Set by RevokeAgent
+	// while it holds the agent's write lock, and checked under that same lock before anything this
+	// session says is acted on — so a message that was already blocked on the lock when the
+	// revocation committed observes it and is dropped rather than writing after the fact. Atomic
+	// because the setter is the revoking request's goroutine and the readers are the session's own
+	// read loop.
+	revoked atomic.Bool
 }
 
 // AnyConnectedAgentID returns the ID of any currently connected agent.
@@ -126,6 +140,7 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	sess := &session{
 		agentID:   agentID,
 		sessionID: uuid.NewString(),
+		tokenHash: agentRec.TokenHash,
 		conn:      conn,
 		sendCh:    make(chan wire.Envelope, sessionSendBufSize),
 		done:      make(chan struct{}),
@@ -259,12 +274,22 @@ func (hub *Hub) publishAgentStatus(agentID, status string) {
 // read loop exits and stops ingesting — without this, the superseded connection stays live and
 // can keep writing inventory/state to the DB concurrently with the new session, corrupting state
 // or duplicating timeline events.
-func (hub *Hub) becomeOnline(ctx context.Context, sess *session) {
+//
+// It reports whether the session was registered. The credential is re-read here, under the lock,
+// because authentication happened before it: a revocation that commits in that window holds the
+// same lock (see RevokeAgent), so by the time it is released the row either still carries the hash
+// this socket authenticated against or it does not, and a session that authenticated on a
+// withdrawn credential must never become the agent's live session.
+func (hub *Hub) becomeOnline(ctx context.Context, sess *session) bool {
 	log := logger.L().With(slog.String("agent_id", sess.agentID))
 
 	lock := hub.agentWriteLock(sess.agentID)
 	lock.Lock()
 	defer lock.Unlock()
+
+	if !hub.credentialStillValid(ctx, sess) {
+		return false
+	}
 
 	hub.mu.Lock()
 	previous := hub.sessions[sess.agentID]
@@ -296,6 +321,44 @@ func (hub *Hub) becomeOnline(ctx context.Context, sess *session) {
 
 	hub.publishAgentStatus(sess.agentID, "online")
 	metrics.SetAgentConnected(sess.agentID, true)
+
+	return true
+}
+
+// credentialStillValid reports whether the credential sess authenticated on is still the agent's
+// current one. Callers must hold the agent's write lock: that is what makes the answer good for
+// the span in which the caller acts on it.
+//
+// A read failure answers "no". The alternative is registering a session whose standing could not
+// be established, and an agent whose row cannot be read has nothing useful to report anyway —
+// every handler this session would run needs the same database.
+func (hub *Hub) credentialStillValid(ctx context.Context, sess *session) bool {
+	log := logger.L().With(slog.String("agent_id", sess.agentID))
+
+	current, err := hub.queries.GetAgentByID(ctx, sess.agentID)
+	if err != nil {
+		log.Warn("re-read agent credential", slog.String("err", err.Error()))
+
+		return false
+	}
+
+	if current.RevokedAt.Valid {
+		log.Info("refusing a session for a revoked agent")
+
+		return false
+	}
+
+	// Compared by equality rather than re-verified: a bcrypt verification proves the presented
+	// token matches this hash, and the token is not kept. What has to be ruled out here is the row
+	// having moved on — a re-enrollment issuing a new hash for the same agent_id — and that is
+	// exactly what an inequality says.
+	if current.TokenHash != sess.tokenHash {
+		log.Info("refusing a session whose credential has been replaced")
+
+		return false
+	}
+
+	return true
 }
 
 // isCurrentSession reports whether sess is still the agent's registered session — false once a
@@ -399,7 +462,12 @@ func (hub *Hub) becomeOfflineIfCurrent(ctx context.Context, sess *session) bool 
 func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	log := logger.L().With(slog.String("agent_id", sess.agentID))
 
-	hub.becomeOnline(ctx, sess)
+	// Refused registration means this socket never became the agent's session: there is nothing to
+	// tear down, nothing to mark offline, and nothing it says may be read. The caller closes the
+	// connection when this returns.
+	if !hub.becomeOnline(ctx, sess) {
+		return
+	}
 
 	log.Info("agent connected")
 
@@ -486,6 +554,19 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 			return
 		}
 
+		// Revocation commits under this same lock and sets the flag before releasing it, so a
+		// message that was already waiting here when an admin revoked the agent sees it and is
+		// dropped — including an action result the controller is still waiting on. Checked
+		// separately from currency because a revoked session is not superseded by anything: no
+		// replacement exists, and none can be opened.
+		if sess.revoked.Load() {
+			writeLock.Unlock()
+			log.Info("dropping message from a revoked session",
+				slog.String("type", string(env.Type)))
+
+			return
+		}
+
 		err = hub.handleMessage(ctx, sess, &env)
 		writeLock.Unlock()
 
@@ -500,6 +581,16 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 
 //nolint:gocyclo,cyclop // inherent: dispatches over all wire message types
 func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Envelope) error {
+	// The fence, restated where the writes actually are: callers hold the agent's write lock, and
+	// the flag is set under it, so nothing a revoked agent sent can reach a state write or be
+	// accepted as an action result from here on. In the live path a revoked session has also been
+	// evicted, so runSession usually turns such a message away as superseded before reaching here
+	// (see tearDownRevokedSession); this check is what makes the guarantee a property of the
+	// handler rather than of that eviction.
+	if sess.revoked.Load() {
+		return errSessionRevoked
+	}
+
 	switch env.Type {
 	case wire.TypeHeartbeat:
 		err := hub.handleHeartbeat(ctx, sess, env)

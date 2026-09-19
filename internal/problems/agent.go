@@ -70,6 +70,14 @@ func agentProblem(agent *db.Agent) (Problem, bool) {
 		since  string
 	)
 
+	// A revoked agent is offline by construction — revocation tears its session down — but that is
+	// an operator's decision, not a fault, and the row is kept only so its history stays attached.
+	// Reporting it would leave a permanent warning on the dashboard for every credential ever
+	// withdrawn, with no action available to clear it.
+	if agent.RevokedAt.Valid {
+		return Problem{}, false
+	}
+
 	switch agent.Status {
 	case agentStatusOffline:
 		kind, detail, since = KindAgentOffline, "agent offline", offlineSince(agent)

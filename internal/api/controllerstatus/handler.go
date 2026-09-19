@@ -53,10 +53,11 @@ type Pinger interface {
 	PingContext(ctx context.Context) error
 }
 
-// Queries is the read half. Two methods, both counted rather than listed, so a status probe never
+// Queries is the read half. Every method is counted rather than listed, so a status probe never
 // pulls the whole agent inventory through the API layer.
 type Queries interface {
 	CountAgentsByStatus(ctx context.Context) (map[string]int64, error)
+	CountRevokedAgents(ctx context.Context) (int64, error)
 	LatestOpsRunByJobType(ctx context.Context, jobType string) (db.OpsHistory, error)
 }
 
@@ -69,14 +70,20 @@ type dbJSON struct {
 	Error string `json:"error,omitempty"`
 }
 
-// agentsJSON is the fleet in four numbers. Null, not zeros, when the count could not be read —
+// agentsJSON is the fleet in five numbers. Null, not zeros, when the count could not be read —
 // "no agents enrolled" and "could not ask" are different answers and the UI renders them
 // differently.
+//
+// Revoked agents are counted on their own and in nothing else, Total included: their rows survive
+// for the history attached to them, but a withdrawn credential is not part of the fleet an
+// operator watches, and counting it as an offline agent would show a permanent outage for every
+// agent ever retired.
 type agentsJSON struct {
 	Total    int64 `json:"total"`
 	Online   int64 `json:"online"`
 	Degraded int64 `json:"degraded"`
 	Offline  int64 `json:"offline"`
+	Revoked  int64 `json:"revoked"`
 }
 
 // lastScanJSON is the most recent image scan, whatever its outcome.
@@ -227,14 +234,25 @@ func (hdl *Handler) agentCounts(ctx context.Context) (*agentsJSON, error) {
 		return nil, err
 	}
 
+	// Both counts come from the same query context: a summary that reported a live fleet and a
+	// stale revoked number would be worse than no summary at all.
+	revoked, err := hdl.queries.CountRevokedAgents(queryCtx)
+	if err != nil {
+		//nolint:wrapcheck // the class, not the message, is what leaves this package
+		return nil, err
+	}
+
 	out := agentsJSON{
 		Online:   counts["online"],
 		Degraded: counts["degraded"],
 		Offline:  counts["offline"],
+		Revoked:  revoked,
 	}
 
 	// Total is summed over what the database reports rather than over the three named states, so a
-	// status this build does not know about still counts as an enrolled agent.
+	// status this build does not know about still counts as an enrolled agent. Revoked rows are
+	// not in that map at all (CountAgentsByStatus excludes them), so they are outside this sum by
+	// construction.
 	for _, count := range counts {
 		out.Total += count
 	}

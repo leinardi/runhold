@@ -215,6 +215,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Post("/images/check", srv.handlers.images.CheckAll)
 				adminRouter.Post("/services/{id}/check", srv.handlers.images.CheckService)
 
+				// Withdrawing an agent's credential: admin only, because it ends that host's
+				// session and is what has to happen before its hostname can enroll again.
+				adminRouter.Post("/agents/{agentId}/revoke", srv.handlers.agents.Revoke)
+
 				// Maintenance job trigger (v0.4a).
 				adminRouter.Post("/jobs/{jobName}/run", srv.handlers.jobs.Run)
 

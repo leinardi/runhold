@@ -232,7 +232,13 @@ func New(
 	)
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor, queries)
-	agentsHdl := agents.New(queries, cfg.Auth.BootstrapToken, newEnrollLimiter(clientIP))
+	agentsHdl := agents.New(
+		queries,
+		cfg.Auth.BootstrapToken,
+		newEnrollLimiter(clientIP),
+		agentHub,
+		wrappedAuditor,
+	)
 	engine := imagecheck.New(queries, regClient, bus, labels.Defaults{
 		Update:       labels.UpdatePolicy(cfg.Image.UpdatePolicy),
 		ReleaseCheck: labels.ReleaseCheckPolicy(cfg.Image.ReleaseCheck),

@@ -63,7 +63,7 @@ function healthyStatus() {
     startedAt: '2026-09-03T09:00:00Z',
     uptimeSeconds: 7_200,
     db: { ok: true, latencyMs: 1.25 },
-    agents: { total: 4, online: 2, degraded: 1, offline: 1 },
+    agents: { total: 4, online: 2, degraded: 1, offline: 1, revoked: 0 },
     lastScan: { runId: 'run-1', status: 'ok', finishedAt: '2026-09-03T10:58:00Z' },
     auditSinks: [{ type: 'webhook', target: 'https://example', healthy: true }],
     stream: { heartbeatIntervalSeconds: 15 },

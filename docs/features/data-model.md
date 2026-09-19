@@ -37,8 +37,31 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
 | `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
 | `agent_version` | TEXT | NOT NULL DEFAULT `''` | Migration 039. The Runhold build the agent reported in its last hello (`internal/buildinfo`), shown in Settings → Agents and compared with the controller's own build. Written on every hello, an empty version included, so a build that no longer reports one clears what an earlier build said. Empty means the agent did not say, and the API answers null. |
+| `revoked_at` | TEXT |  | Migration 041. When an admin withdrew this agent's credential (`POST /api/agents/{agentId}/revoke`), NULL while it is enrolled. Revocation also overwrites `token_hash` with a sentinel that is not a bcrypt hash, so no token can verify against it even if a reader forgot to check this column. The row is kept rather than deleted: audit, history and inventory all reference `agent_id`. |
 
-Index: `CREATE UNIQUE INDEX ON agents(agent_id)`.
+Indexes: `CREATE UNIQUE INDEX ON agents(agent_id)`, `CREATE UNIQUE INDEX ON agents(hostname)`
+(migration 041 — a hostname belongs to one agent, which is what makes concurrent first enrollments
+of one host resolve to a single row).
+
+### Revocation
+
+Revocation is a controller-local mutation, audited as `agent.revoke`, and never an instruction sent
+to the agent — the host may be unreachable, and is in any case no longer trusted to be told
+anything. The order is: take the hub's per-agent fence (the same lock that serializes one agent's
+message handling and its online/offline transitions), stamp `revoked_at` and the sentinel hash and
+append the audit row in **one transaction**, commit, announce the audit event, then mark the live
+session revoked and force-close it. A failed insert or commit changes nothing: the token still
+verifies and the session is untouched.
+
+The projections keep the two facts apart. `status` still means what it always meant — whether the
+agent's session is up — so a revoked agent reads `offline`, and revocation is reported separately
+as `revokedAt`. The controller-status summary counts revoked agents on their own and excludes them
+from `total` and the per-status numbers; the problems feed raises no row for them, and an
+intentional revocation publishes `agent.revoked` rather than the offline status change, so it never
+becomes an outage notification.
+
+Enrolling a revoked hostname again reclaims the same row — same `agent_id`, fresh token hash,
+`revoked_at` cleared — so everything referring to that agent still refers to this host.
 
 ---
 

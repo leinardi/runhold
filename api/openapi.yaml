@@ -225,7 +225,18 @@ components:
           description: Swarm node ID; null on non-Swarm hosts.
         status:
           type: string
+          # Status keeps its connection meaning. Revocation is a separate fact, reported by
+          # `revokedAt`: a revoked agent cannot connect, so it reads as `offline`, and a client
+          # that wants to distinguish "unreachable" from "credential withdrawn" reads both.
           enum: [online, degraded, offline]
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When an admin revoked this agent's credential, null while it is enrolled. A revoked
+            agent's token can never authenticate again; the row is kept so its history stays
+            attached, and enrolling its hostname again reuses the same `agentId`.
         enrolledAt:
           type: string
           format: date-time
@@ -2495,9 +2506,13 @@ components:
           type: object
           nullable: true
           description: >-
-            The fleet in four numbers, or null when the count could not be read. Null rather than
+            The fleet in five numbers, or null when the count could not be read. Null rather than
             zeros, because "no agents enrolled" and "could not ask" are different answers.
-          required: [total, online, degraded, offline]
+
+            `total`, `online`, `degraded` and `offline` count only agents whose credential is
+            live; `revoked` counts the rest, which are kept for their history and can never
+            connect. A revoked agent is therefore in `revoked` and in none of the others.
+          required: [total, online, degraded, offline, revoked]
           properties:
             total:
               type: integer
@@ -2509,6 +2524,9 @@ components:
               type: integer
               format: int64
             offline:
+              type: integer
+              format: int64
+            revoked:
               type: integer
               format: int64
         lastScan:
@@ -2884,6 +2902,46 @@ paths:
                   $ref: "#/components/schemas/Agent"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/agents/{agentId}/revoke:
+    post:
+      tags: [agents]
+      summary: Revoke an agent's credential
+      description: >-
+        Admin only, and audited under `agent.revoke`. Withdraws the agent's persistent token: the
+        stored hash is replaced with a sentinel no token can verify against, `revokedAt` is
+        stamped, and the agent's live session — if it has one — is torn down and refused any
+        further message, including a result for an action already in flight.
+
+        The row itself is kept, so audit, history and inventory references survive. Enrolling the
+        same hostname afterwards reuses the same `agentId` and issues a fresh token.
+
+        This is a controller-local mutation: nothing is dispatched to the agent, which by
+        definition may be unreachable. It changes no deployment intent — the agent's containers
+        and services keep running exactly as declared, and the controller simply stops accepting
+        anything that host says.
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Credential revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`agent_revoked` — this agent's credential was already revoked."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   # ---------- Nodes ----------
 
@@ -5272,6 +5330,7 @@ paths:
         - `service.status_changed` — a service changed state
         - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane
         - `agent.status_changed` — an agent went online/offline/degraded
+        - `agent.revoked` — an admin withdrew an agent's credential, carrying `agentId`; published instead of the `offline` `agent.status_changed` a revoke teardown would otherwise emit, so a client can tell an intentional removal from an outage
         - `audit.event` — a mutating action completed
         - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`
         - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane

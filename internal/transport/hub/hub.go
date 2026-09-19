@@ -72,6 +72,9 @@ var (
 	// ErrAgentSendBufferFull is returned when the per-agent send buffer is full.
 	// Callers should treat this as transient.
 	ErrAgentSendBufferFull = errors.New("agent send buffer full")
+	// errSessionRevoked is returned by handleMessage when the session's agent has had its
+	// credential withdrawn — see RevokeAgent and session.revoked.
+	errSessionRevoked = errors.New("session revoked")
 	// errInvalidCollectedAt is returned when an inventory snapshot's collectedAt does not parse
 	// as RFC 3339 — see handleInventorySnapshot.
 	errInvalidCollectedAt = errors.New("invalid or missing collectedAt")

@@ -74,7 +74,9 @@ export function controllerStatusData(): ControllerStatus {
     startedAt: relativeToISO('6h'),
     uptimeSeconds: 6 * 60 * 60,
     db: { ok: true, latencyMs: 0.8 },
-    agents: { total: ALL_AGENTS.length, ...counts },
+    // The fixture holds no revoked agent: every demo host is one an operator is still watching,
+    // and a revoked row would be a retired credential nothing in the tour refers to.
+    agents: { total: ALL_AGENTS.length, ...counts, revoked: 0 },
     lastScan: lastScanRun
       ? {
         runId: maintRunId(`${lastScanRun.jobId}:status`),

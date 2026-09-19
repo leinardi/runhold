@@ -128,11 +128,24 @@ WHERE agent_id = ?;
 
 -- name: CountAgentsByStatus :many
 -- One row per status the enrolled agents are currently in, for the controller-status summary.
--- Grouped in SQL rather than counted over ListAgents because the caller wants four numbers, not
+-- Grouped in SQL rather than counted over ListAgents because the caller wants a few numbers, not
 -- every agent's token hash and capability record.
+--
+-- Revoked rows are excluded: their status still reads 'offline' (a revoked agent's session is torn
+-- down), but they are no longer part of the fleet an operator is watching, and counting them there
+-- would show a permanent offline agent for every credential ever withdrawn. CountRevokedAgents
+-- reports them separately.
 SELECT status, COUNT(*) AS count
 FROM agents
+WHERE revoked_at IS NULL
 GROUP BY status;
+
+-- name: CountRevokedAgents :one
+-- How many enrolled rows have had their credential withdrawn -- the separate fact the status
+-- counts above deliberately exclude.
+SELECT COUNT(*) AS count
+FROM agents
+WHERE revoked_at IS NOT NULL;
 
 -- name: RevokeAgent :execrows
 -- Revokes an agent's credential: revoked_at is stamped and token_hash overwritten with a sentinel

@@ -128,6 +128,7 @@ const PROBLEM_EVENTS = new Set([
   'service.update_status_changed',
   'container.status_changed',
   'agent.status_changed',
+  'agent.revoked',
   'image.check_completed',
   'registry.auth_failed',
   'digest_refresh.applied',
@@ -142,6 +143,22 @@ function invalidateProblems(queue: InvalidationQueue, eventType: string) {
   if (!PROBLEM_EVENTS.has(eventType)) return
 
   queue.add(problemKeys.all)
+}
+
+// invalidateAgentViews refreshes everything an agent's departure moves, whether it dropped off or
+// had its credential withdrawn.
+function invalidateAgentViews(queue: InvalidationQueue) {
+  // The diagnostics popover's agent counts come from the controller probe, not a query, so
+  // invalidation alone would leave them a poll interval behind the lists refreshed here.
+  refreshControllerStatus()
+  queue.add(agentKeys.all)
+  queue.add(nodeKeys.all)
+  // The agent-offline condition badge on services/containers is derived server-side from the
+  // owning node's agent status, so those grids go stale the moment an agent's status changes —
+  // not just the agents/nodes lists themselves.
+  queue.add(serviceKeys.all)
+  queue.add(containerKeys.all)
+  queue.add(workloadKeys.all)
 }
 
 function buildHandlers(queue: InvalidationQueue): Record<string, EventHandler> {
@@ -174,17 +191,13 @@ function buildHandlers(queue: InvalidationQueue): Record<string, EventHandler> {
       queue.add(workloadKeys.all)
     },
     'agent.status_changed': () => {
-      // The diagnostics popover's agent counts come from the controller probe, not a query, so
-      // invalidation alone would leave them a poll interval behind the lists refreshed here.
-      refreshControllerStatus()
-      queue.add(agentKeys.all)
-      queue.add(nodeKeys.all)
-      // The agent-offline condition badge on services/containers is derived server-side from
-      // the owning node's agent status, so those grids go stale the moment an agent's status
-      // changes — not just the agents/nodes lists themselves.
-      queue.add(serviceKeys.all)
-      queue.add(containerKeys.all)
-      queue.add(workloadKeys.all)
+      invalidateAgentViews(queue)
+    },
+    // A revoked agent is gone for a different reason, but everything that showed it is just as
+    // stale: its session ended, it leaves the fleet counts and joins the revoked one, and the
+    // condition badges derived from its status change with it.
+    'agent.revoked': () => {
+      invalidateAgentViews(queue)
     },
     // Audit entries are one of the service timeline's lanes. The payload does not name the
     // service in a stable shape, so every open timeline is refreshed rather than one.

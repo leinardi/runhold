@@ -266,6 +266,18 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
   })
 
+  // A revocation ends a session without an agent.status_changed, so the popover counts — which
+  // gain a revoked number the moment it lands — would otherwise trail by a poll interval.
+  it('agent.revoked re-probes the controller status and invalidates the agent views', async () => {
+    mockRefreshControllerStatus.mockClear()
+    await fireMessage({ type: 'agent.revoked', payload: { agentId: 'agent-1' } })
+    expect(mockRefreshControllerStatus).toHaveBeenCalledOnce()
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
   it('agent.status_changed invalidates agents, nodes, services, and containers (agent-offline badge)', async () => {
     await fireMessage({ type: 'agent.status_changed' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
@@ -285,6 +297,7 @@ describe('useEventStream / onmessage dispatch', () => {
     'service.update_status_changed',
     'container.status_changed',
     'agent.status_changed',
+    'agent.revoked',
     'image.check_completed',
     'registry.auth_failed',
     'digest_refresh.applied',

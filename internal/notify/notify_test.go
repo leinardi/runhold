@@ -544,6 +544,39 @@ func TestNotifier_AgentOfflineFlapSuppression(t *testing.T) {
 	}
 }
 
+// TestNotifier_RevocationCancelsAPendingOfflineAlert: an operator usually revokes a host that has
+// already gone away, so the flap timer for it may well be running. Revoking is a decision, not an
+// outage, and the alert it would otherwise fire is about a host nobody is waiting for any more.
+func TestNotifier_RevocationCancelsAPendingOfflineAlert(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	cfg := &config.NotificationsConfig{
+		Routes:                routeAllTo("webhook"),
+		FlapSuppressionWindow: 500 * time.Millisecond,
+	}
+	startNotifier(t, bus, cfg, map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type:    eventbus.EventAgentStatusChanged,
+		Payload: map[string]string{"agentId": "agent-1", "status": "offline"},
+	})
+
+	// Revoked well inside the flap window, so the pending timer is the one under test.
+	bus.Publish(eventbus.Event{
+		Type:    eventbus.EventAgentRevoked,
+		Payload: map[string]string{"agentId": "agent-1"},
+	})
+
+	time.Sleep(700 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf("expected a revocation to suppress agent.offline, got %+v", calls)
+	}
+}
+
 func TestNotifier_AgentOfflineFiresAfterWindow(t *testing.T) {
 	t.Parallel()
 

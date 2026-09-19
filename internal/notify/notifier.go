@@ -368,10 +368,10 @@ func (notifier *Notifier) handle(ctx context.Context, evt eventbus.Event) {
 		if ok {
 			notifier.handleRunReport(ctx, report)
 		}
-	case eventbus.EventAgentStatusChanged:
+	case eventbus.EventAgentStatusChanged, eventbus.EventAgentRevoked:
 		payload, ok := evt.Payload.(map[string]string)
 		if ok {
-			notifier.handleAgentStatus(ctx, payload["agentId"], payload["status"])
+			notifier.handleAgentEvent(ctx, evt.Type, payload)
 		}
 	case eventbus.EventNodeStatusChanged:
 		payload, ok := evt.Payload.(map[string]string)
@@ -439,6 +439,36 @@ func (notifier *Notifier) handleAgentStatus(ctx context.Context, agentID, status
 			})
 		})
 
+		return
+	}
+
+	notifier.flap.cancel(agentID)
+}
+
+// handleAgentEvent routes the two events that describe an agent leaving: a status change, which
+// may be an outage, and a revocation, which never is.
+func (notifier *Notifier) handleAgentEvent(
+	ctx context.Context,
+	eventType eventbus.EventType,
+	payload map[string]string,
+) {
+	if eventType == eventbus.EventAgentRevoked {
+		notifier.handleAgentRevoked(payload["agentId"])
+
+		return
+	}
+
+	notifier.handleAgentStatus(ctx, payload["agentId"], payload["status"])
+}
+
+// handleAgentRevoked reacts to agent.revoked (internal/transport/hub publishes
+// map[string]string{"agentId": ...} when an admin withdraws a credential). An intentional removal
+// is not an outage, so no notification is emitted and any pending agent.offline timer for that
+// agent is canceled: the agent may well have been offline — and its flap window already
+// running — when the operator decided to revoke it, and firing "has been offline for at least …"
+// afterwards would page someone about a host nobody is waiting for any more.
+func (notifier *Notifier) handleAgentRevoked(agentID string) {
+	if agentID == "" {
 		return
 	}
 
