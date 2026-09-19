@@ -117,6 +117,46 @@ Decided (v0.6):
 - Without an entry, image status stays informational-only and the refresh action is shown disabled with its reason, rather than guessed at or hidden.
   See [Environments §3.2](environments.md#32-docker-compose).
 
+#### Known limitation: YAML anchors, aliases and merge keys
+
+Before a configured project may be refreshed, the agent scans its own files (`internal/composescan`) to learn every local path the project depends
+on: the Compose files, `env_file`, `label_file`, file-backed `configs:` and `secrets:`, and bind-mount sources. It then proves each one is readable
+and, for a containerized agent, that it names the same file to the agent as to the daemon. The Compose CLI cannot answer this question itself, so the
+scan exists to keep a refresh from reading one set of files while the daemon reads another. It is fail-closed: a construct it cannot account for
+refuses the whole project rather than being scanned partially, because a path it missed is exactly the path nobody proved.
+
+As of v0.6 the scan refuses **any** YAML anchor (`&name`), alias (`*name`) or merge key (`<<:`), anywhere in the file, and a project that uses one is
+observable but not refreshable. The agent's Compose capability reports the reason, for example
+`YAML anchors are not supported (&logging)`. The refusal was the simple way to close two real gaps:
+
+- **An alias can carry a path into a position the scanner does not inspect.** The scan walks the raw YAML node tree, where an alias is a reference,
+  not a value: `x-data: &data ./data:/data` followed by `volumes: [*data]` puts a bind mount behind the alias.
+- **An alias bounds nothing by itself.** The scan's node and depth limits are counted on the raw tree, and nested aliases can expand exponentially
+  (the "billion laughs" shape). A merge key adds a separate ambiguity: which value wins must match what Compose decides, and the scanner refuses to
+  guess, the same reason it refuses a duplicate key.
+
+**Why this should be supported later.** Anchors on `x-` extension fields are a documented Compose idiom ("fragments"), most often used to share a
+`logging`, `restart`, `environment` or `deploy` block between services. Real-world projects use them routinely, so today the refusal quietly excludes
+a meaningful share of them from digest refresh, which is the point of configuring a `compose_projects` entry. The Runhold lab hit it on its own first
+Compose file and had to repeat its logging block in every service. Nothing in the refresh's safety model requires the refusal; it is a limitation of
+how the scan reads YAML, not an invariant.
+
+**How support can keep the scan fail-closed** (direction, not a committed design):
+
+1. **Resolve, then inspect.** Build an expanded tree first, replacing every alias with a copy of its anchored node and applying `<<:` with YAML
+   merge-key semantics (keys written in the mapping win, and among several merge sources the earlier one wins). The existing checks then run unchanged
+   on the expanded tree, so a path behind an alias lands in a position they already read.
+2. **Bound the expansion, not the source.** Count nodes while expanding and refuse the moment the existing per-file or aggregate node limit is
+   exceeded; that bounds alias amplification. Alias cycles stay refused.
+3. **Prove the reading matches Compose's.** Extend the pinned-plugin integration tests (`test/integration/compose_cli_test.go`) with anchored and
+   merged fixtures, and compare the paths and images the scan derives against what the pinned `docker compose config` renders. Merge semantics are
+   where a hand-written resolver could diverge from compose-go, so this comparison is the gate, not a nicety.
+4. **Keep refusing what is not proven.** Compose-specific tags such as `!reset` and `!override` change merge results and need the same proof before
+   they are accepted.
+
+Separately, and cheaper: the refresh preflight collapses every scan refusal into the generic "the project's files are a shape this refresh cannot
+account for". Surfacing the specific scan reason there, as the capability report already does, would tell an operator which construct to change.
+
 ### 15.9 Prune vs Active Updates
 
 Prune and image refresh can overlap badly.

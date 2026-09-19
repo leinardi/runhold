@@ -396,6 +396,10 @@ Items that sibling docs acknowledge as future work, with no committed version:
 - **Compose project detail page** — a page for the project itself, above its services. Dropped from
   v0.7 during planning; the project is reachable today through its services' detail pages. See
   [UI — Containers](ui/containers.md).
+- **YAML anchors in refreshable Compose projects** — the Compose file scan refuses anchors, aliases and
+  merge keys outright, so a project that shares blocks through `x-` fragments is observable but not
+  refreshable. Support means expanding them within the scan's limits and proving the result matches
+  the pinned Compose plugin. See [Edge cases §15.8](edge-cases.md#known-limitation-yaml-anchors-aliases-and-merge-keys).
 - **Custom release feeds** — release detection reads repository tag lists and nothing else. Vendor
   feeds, changelog sources and non-tag release channels have no committed version. See
   [Images §9.2](images.md) and [Open questions](open-questions.md).
