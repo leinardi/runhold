@@ -88,6 +88,7 @@ type handlers struct {
 	problems         *apiProblems.Handler
 	logs             *apiLogs.Handler
 	stream           *stream.Handler
+	streamTickets    *stream.TicketHandler
 	terminal         *apiTerminal.Handler
 	audit            *apiAudit.Handler
 	controllerStatus *controllerstatus.Handler

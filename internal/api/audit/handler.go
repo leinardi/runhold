@@ -291,7 +291,7 @@ func auditEventToJSON(row *db.AuditEvent) auditEventJSON {
 	// Rows written before the insert site redacted still hold raw text, so every projection
 	// redacts again on the way out (security.md §5.7).
 	if row.ErrorDetails.Valid {
-		errorDetails := redact.URLUserinfo(row.ErrorDetails.String)
+		errorDetails := redact.Credentials(row.ErrorDetails.String)
 		evt.ErrorDetails = &errorDetails
 	}
 

@@ -3003,6 +3003,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stream/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a single-use WebSocket ticket
+         * @description Trades the caller's normal credential for a short-lived, single-use ticket that authenticates one WebSocket upgrade. Browsers cannot set an `Authorization` header on a WebSocket handshake, so the credential has to travel in the URL; long-lived credentials never do, and this ticket is the one narrow exception. It is valid for about 30 seconds, for exactly one upgrade, only on the route it names and, for the terminal, only for the one container (start) or session (attach) it names. It is bound to the calling identity: the upgrade runs as that identity with the same role checks as any other request. Tickets are held in memory only and do not survive a controller restart. Any authenticated viewer may request one; role checks happen at the upgrade. The response is never cached. Read-only bookkeeping: no audit event is recorded.
+         */
+        post: operations["createStreamTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/controller/status": {
         parameters: {
             query?: never;
@@ -3248,6 +3268,26 @@ export interface components {
              * @description Present on mutating-action errors to allow log correlation.
              */
             operationId?: string;
+        };
+        /** @description For `terminal`, exactly one of `containerId` and `sessionId` is required and must match the upgrade request; for `events`, neither may be set. */
+        StreamTicketRequest: {
+            /**
+             * @description The WebSocket endpoint the ticket may open: `events` is `GET /api/stream/events`, `terminal` is `GET /api/stream/terminal`.
+             * @enum {string}
+             */
+            route: "events" | "terminal";
+            /** @description Terminal start mode — the container the session may be opened in. */
+            containerId?: string;
+            /** @description Terminal attach mode — the session that may be attached to. */
+            sessionId?: string;
+        };
+        StreamTicket: {
+            /** @description The single-use secret to pass as the `ticket` query parameter of the upgrade. */
+            ticket: string;
+            /** @enum {string} */
+            route: "events" | "terminal";
+            /** Format: date-time */
+            expiresAt: string;
         };
         PaginationMeta: {
             total: number;
@@ -4714,6 +4754,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    createStreamTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Ticket issued. */
+            201: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `too_many_tickets` — the caller, or the controller as a whole, already holds the maximum number of unredeemed tickets. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getControllerStatus: {

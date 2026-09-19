@@ -79,6 +79,41 @@ components:
           format: uuid
           description: Present on mutating-action errors to allow log correlation.
 
+    StreamTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [route]
+      properties:
+        route:
+          type: string
+          enum: [events, terminal]
+          description: >-
+            The WebSocket endpoint the ticket may open: `events` is `GET /api/stream/events`,
+            `terminal` is `GET /api/stream/terminal`.
+        containerId:
+          type: string
+          description: Terminal start mode — the container the session may be opened in.
+        sessionId:
+          type: string
+          description: Terminal attach mode — the session that may be attached to.
+      description: >-
+        For `terminal`, exactly one of `containerId` and `sessionId` is required and must match the
+        upgrade request; for `events`, neither may be set.
+
+    StreamTicket:
+      type: object
+      required: [ticket, route, expiresAt]
+      properties:
+        ticket:
+          type: string
+          description: The single-use secret to pass as the `ticket` query parameter of the upgrade.
+        route:
+          type: string
+          enum: [events, terminal]
+        expiresAt:
+          type: string
+          format: date-time
+
     PaginationMeta:
       type: object
       required: [total, limit, offset]
@@ -5102,6 +5137,55 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/stream/tickets:
+    post:
+      tags: [stream]
+      summary: Issue a single-use WebSocket ticket
+      operationId: createStreamTicket
+      description: >-
+        Trades the caller's normal credential for a short-lived, single-use ticket that
+        authenticates one WebSocket upgrade. Browsers cannot set an `Authorization` header on a
+        WebSocket handshake, so the credential has to travel in the URL; long-lived credentials
+        never do, and this ticket is the one narrow exception. It is valid for about 30 seconds,
+        for exactly one upgrade, only on the route it names and, for the terminal, only for the
+        one container (start) or session (attach) it names. It is bound to the calling identity:
+        the upgrade runs as that identity with the same role checks as any other request. Tickets
+        are held in memory only and do not survive a controller restart. Any authenticated viewer
+        may request one; role checks happen at the upgrade. The response is never cached.
+        Read-only bookkeeping: no audit event is recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StreamTicketRequest"
+      responses:
+        "201":
+          description: Ticket issued.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreamTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: >-
+            `too_many_tickets` — the caller, or the controller as a whole, already holds the maximum
+            number of unredeemed tickets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/controller/status:
     get:

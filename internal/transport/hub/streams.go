@@ -356,7 +356,7 @@ func (hub *Hub) handleLogsChunk(sess *session, payload json.RawMessage) {
 	// passed through as the workload wrote them.
 	if entry.kind == StreamKindAgent {
 		for i := range chunk.Lines {
-			chunk.Lines[i].Line = redact.URLUserinfo(chunk.Lines[i].Line)
+			chunk.Lines[i].Line = redact.Credentials(chunk.Lines[i].Line)
 		}
 	}
 

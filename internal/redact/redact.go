@@ -36,3 +36,26 @@ var urlUserinfo = regexp.MustCompile(`://[^\s"']*@`)
 func URLUserinfo(text string) string {
 	return urlUserinfo.ReplaceAllString(text, "://***@")
 }
+
+// queryTicket matches the value of a ticket query parameter: everything after "ticket=" up to the
+// next parameter separator, fragment, whitespace, quote or backslash. The backslash matters in log
+// lines: slog escapes a quote inside a value as \", and swallowing the backslash would leave an
+// unescaped quote that breaks the JSON or logfmt line. A ticket never contains one.
+//
+//nolint:gochecknoglobals // compiled once, never mutated
+var queryTicket = regexp.MustCompile(`([?&]ticket=)[^&#\s"'\\]*`)
+
+// QueryTicket replaces the value of every ticket query parameter in text with "***":
+// "/api/stream/events?ticket=abc&x=1" becomes "/api/stream/events?ticket=***&x=1". A WebSocket
+// ticket is single-use and short-lived, but until it is redeemed it is a working credential, and
+// an upgrade URL that lands in an error message must not carry one.
+func QueryTicket(text string) string {
+	return queryTicket.ReplaceAllString(text, "${1}***")
+}
+
+// Credentials applies every scrubber in this package: URL userinfo and ticket query parameters.
+// It is what free text from outside the controller passes through before it is stored or
+// exported.
+func Credentials(text string) string {
+	return QueryTicket(URLUserinfo(text))
+}

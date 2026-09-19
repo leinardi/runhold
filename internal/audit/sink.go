@@ -85,7 +85,7 @@ func newSinkPayload(evt *Event) sinkPayload {
 		Result:      string(evt.Result),
 		// Sinks receive the in-memory Event, not the stored row, so the insert-site redaction
 		// never ran on this copy: redact again here (security.md §5.7).
-		ErrorDetails: redact.URLUserinfo(evt.ErrorDetails),
+		ErrorDetails: redact.Credentials(evt.ErrorDetails),
 		// Sinks receive the in-memory Event, so nothing has validated this outcome: an invalid one
 		// is dropped rather than exported, for the same reason ErrorDetails is redacted again here.
 		Outcome:   validOutcomeOrNil(evt.Outcome),

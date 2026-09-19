@@ -75,3 +75,63 @@ func TestURLUserinfo(t *testing.T) {
 		})
 	}
 }
+
+func TestQueryTicket(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, in, want string
+	}{
+		{
+			"only parameter",
+			"/api/stream/events?ticket=abc-DEF_123",
+			"/api/stream/events?ticket=***",
+		},
+		{
+			"followed by other parameters",
+			"/api/stream/terminal?ticket=abc&containerId=c1",
+			"/api/stream/terminal?ticket=***&containerId=c1",
+		},
+		{
+			"after other parameters",
+			"/api/stream/terminal?containerId=c1&ticket=abc",
+			"/api/stream/terminal?containerId=c1&ticket=***",
+		},
+		{
+			"inside quotes",
+			`GET "wss://h/api/stream/events?ticket=abc": 401`,
+			`GET "wss://h/api/stream/events?ticket=***": 401`,
+		},
+		{
+			"slog-escaped quote",
+			`{"err":"Get \"wss://h/api/stream/events?ticket=abc\": 401"}`,
+			`{"err":"Get \"wss://h/api/stream/events?ticket=***\": 401"}`,
+		},
+		{"before a fragment", "/x?ticket=abc#frag", "/x?ticket=***#frag"},
+		{"several", "/a?ticket=1 /b?ticket=2", "/a?ticket=*** /b?ticket=***"},
+		{"not a query parameter", "the ticket=abc was rejected", "the ticket=abc was rejected"},
+		{"similar parameter name", "/x?subticket=abc", "/x?subticket=abc"},
+		{"empty", "", ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := redact.QueryTicket(tc.in); got != tc.want {
+				t.Errorf("QueryTicket(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCredentials_AppliesEveryScrubber(t *testing.T) {
+	t.Parallel()
+
+	in := "dial wss://u:p@host/api/stream/events?ticket=abc failed"
+	want := "dial wss://***@host/api/stream/events?ticket=*** failed"
+
+	if got := redact.Credentials(in); got != want {
+		t.Errorf("Credentials(%q) = %q, want %q", in, got, want)
+	}
+}

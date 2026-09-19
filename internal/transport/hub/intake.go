@@ -446,7 +446,7 @@ func (hub *Hub) updateDockerHealth(
 	err := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
 		AgentID:   sess.agentID,
 		Status:    status,
-		LastError: redact.URLUserinfo(dockerErr),
+		LastError: redact.Credentials(dockerErr),
 	})
 	if err != nil {
 		logger.L().Warn("update agent docker health",

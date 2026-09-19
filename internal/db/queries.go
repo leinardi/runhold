@@ -163,7 +163,7 @@ type InsertAuditEventParams struct {
 func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEventParams) error {
 	errorDetails := params.ErrorDetails
 	if errorDetails.Valid {
-		errorDetails.String = redact.URLUserinfo(errorDetails.String)
+		errorDetails.String = redact.Credentials(errorDetails.String)
 	}
 
 	err := qrs.generated.InsertAuditEvent(ctx, sqlcgen.InsertAuditEventParams{

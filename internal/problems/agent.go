@@ -125,7 +125,7 @@ func degradedDetail(agent *db.Agent) string {
 // controllers may still carry DOCKER_HOST credentials — then line breaks and tabs collapse to single
 // spaces, and the result is cut to limit runes, with an ellipsis marking the cut.
 func sanitiseDockerError(raw string, limit int) string {
-	clean := redact.URLUserinfo(raw)
+	clean := redact.Credentials(raw)
 	clean = strings.TrimSpace(whitespaceRuns.ReplaceAllString(clean, " "))
 
 	if utf8.RuneCountInString(clean) <= limit {

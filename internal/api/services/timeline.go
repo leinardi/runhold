@@ -284,7 +284,7 @@ func auditTimelineEntries(rows []db.AuditEvent, nodeHostnames map[string]string)
 		// second time in the agent's own words.
 		summary := row.Actor
 		if outcome == nil && row.ErrorDetails.Valid && row.ErrorDetails.String != "" {
-			summary = joinSummary(summary, redact.URLUserinfo(row.ErrorDetails.String))
+			summary = joinSummary(summary, redact.Credentials(row.ErrorDetails.String))
 		}
 
 		entries = append(entries, timelineEntry{

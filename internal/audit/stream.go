@@ -66,7 +66,7 @@ func NewStreamEvent(evt *Event) StreamEvent {
 		NodeID:       evt.NodeID,
 		Action:       evt.Action,
 		Result:       string(evt.Result),
-		ErrorDetails: redact.URLUserinfo(evt.ErrorDetails),
+		ErrorDetails: redact.Credentials(evt.ErrorDetails),
 		// Validated here for the same reason ErrorDetails is redacted here: the publisher holds the
 		// in-memory Event, which nothing has checked. An invalid outcome is dropped.
 		//

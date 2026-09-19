@@ -127,6 +127,8 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Delete("/streams/{streamId}", srv.handlers.logs.StopStream)
 			protectedRouter.Post("/streams/{streamId}/keepalive", srv.handlers.logs.RenewStream)
 			protectedRouter.Get("/stream/events", srv.handlers.stream.EventsHandler)
+			// Viewer role: role checks for the ticket's route happen when it is redeemed.
+			protectedRouter.Post("/stream/tickets", srv.handlers.streamTickets.Issue)
 
 			// Audit log — viewer role sufficient.
 			protectedRouter.Get("/audit", srv.handlers.audit.List)

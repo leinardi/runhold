@@ -60,6 +60,7 @@ import (
 	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/hub"
+	"github.com/leinardi/runhold/internal/wsticket"
 )
 
 // newControllerStatus builds the controller-status handler and, when the auditor can report sink
@@ -297,6 +298,7 @@ func New(
 	})
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
+	wsTickets := wsticket.New()
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, bus, cfg.Terminal)
 	terminalHdl := apiTerminal.New(terminalMgr, cfg.Terminal)
 	auditHdl := apiAudit.New(queries)
@@ -357,6 +359,7 @@ func New(
 			problems:         problemsHdl,
 			logs:             logsHdl,
 			stream:           streamHdl,
+			streamTickets:    stream.NewTicketHandler(wsTickets),
 			terminal:         terminalHdl,
 			audit:            auditHdl,
 			controllerStatus: controllerStatusHdl,

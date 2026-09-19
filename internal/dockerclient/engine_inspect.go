@@ -204,7 +204,7 @@ func projectEngineInfo(info *system.Info) engineInspect {
 func redactStrings(node any) any {
 	switch value := node.(type) {
 	case string:
-		return redact.URLUserinfo(value)
+		return redact.Credentials(value)
 	case []any:
 		for idx := range value {
 			value[idx] = redactStrings(value[idx])

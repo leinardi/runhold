@@ -282,6 +282,9 @@ var auditExemptSpecRoutes = map[string]struct{}{
 	"DELETE /api/streams/{streamId}":  {},
 	// Renewing a stream's lease is bookkeeping on a read-only stream.
 	"POST /api/streams/{streamId}/keepalive": {},
+	// Issuing a WebSocket ticket is in-memory bookkeeping that authorizes one later upgrade;
+	// nothing changes until the upgrade, whose own actions are audited.
+	"POST /api/stream/tickets": {},
 	// Image-check endpoints query the remote registry; they do not mutate Docker state.
 	"POST /api/images/check":               {},
 	"POST /api/services/{serviceId}/check": {},

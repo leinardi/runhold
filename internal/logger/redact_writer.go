@@ -29,10 +29,10 @@ import (
 )
 
 // redactWriter is the one output every configured handler writes through. It scrubs URL userinfo
-// from each formatted line before the line reaches stdout or the ring, so a credential a daemon or
-// transport error carried never lands in the process output, a log collector, or a browser reading
-// the agent's logs back. The handler formats first and this redacts after, which covers the
-// message and every attribute alike, whatever the format.
+// and WebSocket ticket query parameters from each formatted line before the line reaches stdout or
+// the ring, so a credential a daemon or transport error carried never lands in the process output,
+// a log collector, or a browser reading the agent's logs back. The handler formats first and this
+// redacts after, which covers the message and every attribute alike, whatever the format.
 type redactWriter struct {
 	mu   sync.Mutex
 	out  io.Writer
@@ -55,7 +55,7 @@ func (writer *redactWriter) Write(payload []byte) (int, error) {
 			continue
 		}
 
-		text := redact.URLUserinfo(string(line))
+		text := redact.Credentials(string(line))
 		redacted.WriteString(text)
 
 		if writer.ring != nil {
