@@ -30,17 +30,16 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"sort"
 	"time"
 
+	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
-	"github.com/leinardi/runhold/internal/logger"
 )
 
 // Queries is the read surface List needs. *db.Queries satisfies it.
@@ -126,7 +125,7 @@ func List(ctx context.Context, queries Queries, defaults labels.Defaults) ([]Ima
 	// whole page over an informational column would be the wrong trade.
 	releases, err := queries.ListImageReleaseChecks(ctx)
 	if err != nil {
-		logger.L().Warn("list image release checks", slog.String("err", err.Error()))
+		apierr.LogDegraded("list image release checks", err)
 
 		releases = nil
 	}

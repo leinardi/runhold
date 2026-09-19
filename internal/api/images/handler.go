@@ -214,8 +214,7 @@ func (hdl *Handler) resultsWithReleases(
 
 	releases, err := hdl.engine.CheckReleasesForRefs(ctx, refs, false)
 	if err != nil {
-		logger.L().Warn("release check for checked refs failed",
-			slog.String("err", err.Error()))
+		apierr.LogDegraded("release check for checked refs failed", err)
 
 		// Reported inside the release object rather than as the endpoint's error: the caller asked
 		// whether their image moved and that question was answered. check-failed also keeps
@@ -501,6 +500,9 @@ func (hdl *Handler) serveRefreshHistory(
 		Total: len(items),
 	})
 	if encErr != nil {
+		// Not LogDegraded: the status line is already sent, so the request did fail, and a write to
+		// a hung-up socket fails with a stream error that does not wrap context.Canceled — a client
+		// disconnect would still warn. A shared LogEncodeFailure is the follow-up for that.
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
 }

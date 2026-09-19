@@ -93,14 +93,26 @@ func LogFailure(action string, err error) {
 
 // LogDegraded records a best-effort read that failed and was skipped rather than failing the
 // request. Same level rule as WriteInternal: a caller that hung up is debug, anything else warns.
-func LogDegraded(action string, err error) {
+// attrs carry the read's own context (which service, which node) ahead of the error.
+//
+// It is for reads on the request context only. Its cancel detection is context.Canceled, so it is
+// the wrong tool for a failed response write (a hung-up socket fails with a stream error that does
+// not wrap it) and pointless on the detached operation context, which a client cannot cancel.
+func LogDegraded(action string, err error, attrs ...slog.Attr) {
+	args := make([]any, 0, len(attrs)+1)
+	for _, attr := range attrs {
+		args = append(args, attr)
+	}
+
+	args = append(args, slog.String("err", err.Error()))
+
 	if IsCanceled(err) {
-		logger.L().Debug(action, slog.String("err", err.Error()))
+		logger.L().Debug(action, args...)
 
 		return
 	}
 
-	logger.L().Warn(action, slog.String("err", err.Error()))
+	logger.L().Warn(action, args...)
 }
 
 // WriteInternalError logs err and writes a 500 JSON error response.

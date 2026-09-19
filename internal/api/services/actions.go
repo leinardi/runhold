@@ -254,6 +254,8 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	delErr := hdl.queries.DeleteServiceByID(operation.Ctx, serviceID)
 	if delErr != nil {
+		// A real warning, not LogDegraded: this runs on the detached operation context, which a
+		// client hanging up cannot cancel.
 		logger.L().Warn("delete service row",
 			slog.String("service_id", serviceID),
 			slog.String("err", delErr.Error()),

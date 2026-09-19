@@ -212,6 +212,8 @@ func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 	if removal.Forget != nil {
 		forgetErr := removal.Forget(operation.Ctx)
 		if forgetErr != nil {
+			// A real warning, not LogDegraded: this runs on the detached operation context, which a
+			// client hanging up cannot cancel.
 			logger.L().Warn("forget removed resource",
 				slog.String("target_type", string(removal.TargetType)),
 				slog.String("target_id", removal.TargetID),

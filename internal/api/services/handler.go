@@ -280,7 +280,7 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string][]db.ImageC
 func (hdl *Handler) loadReleasesByRef(ctx context.Context) map[string]db.ImageReleaseCheck {
 	releases, err := hdl.queries.ListImageReleaseChecks(ctx)
 	if err != nil {
-		logger.L().Warn("list image release checks", slog.String("err", err.Error()))
+		apierr.LogDegraded("list image release checks", err)
 
 		return nil
 	}
@@ -442,6 +442,9 @@ func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) 
 		Total: len(items),
 	})
 	if encErr != nil {
+		// Not LogDegraded: the status line is already sent, so the request did fail, and a write to
+		// a hung-up socket fails with a stream error that does not wrap context.Canceled — a client
+		// disconnect would still warn. A shared LogEncodeFailure is the follow-up for that.
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
 }
@@ -463,9 +466,10 @@ func (hdl *Handler) loadTransitions(ctx context.Context, serviceID string) []tra
 		forensicsTransitionLimit,
 	)
 	if err != nil {
-		logger.L().Warn("list service update transitions",
+		apierr.LogDegraded(
+			"list service update transitions",
+			err,
 			slog.String("service_id", serviceID),
-			slog.String("err", err.Error()),
 		)
 
 		return nil

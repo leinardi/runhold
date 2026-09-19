@@ -330,6 +330,8 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	delErr := hdl.queries.DeleteContainerByID(operation.Ctx, containerID)
 	if delErr != nil {
+		// A real warning, not LogDegraded: this runs on the detached operation context, which a
+		// client hanging up cannot cancel.
 		logger.L().Warn("delete container row",
 			slog.String("container_id", containerID),
 			slog.String("err", delErr.Error()),

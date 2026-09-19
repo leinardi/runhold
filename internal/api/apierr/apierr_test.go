@@ -123,6 +123,39 @@ func TestLogDegraded_Levels(t *testing.T) {
 	}
 }
 
+// The diagnostic context a caller passes must survive at both levels: dropping it to fit the
+// signature would leave a warning that says a read failed without saying for what.
+//
+// Not parallel: it swaps the process-global logger.
+func TestLogDegraded_KeepsAttrs(t *testing.T) {
+	for _, err := range []error{context.Canceled, errBoom} {
+		t.Run(err.Error(), func(t *testing.T) {
+			logged := captureLogs(t)
+
+			apierr.LogDegraded(
+				"list service update transitions",
+				err,
+				slog.String("service_id", "svc-1"),
+			)
+
+			//nolint:tagliatelle // the log attribute's own snake_case key
+			var record struct {
+				ServiceID string `json:"service_id"`
+				Err       string `json:"err"`
+			}
+
+			decodeErr := json.Unmarshal(logged.Bytes(), &record)
+			if decodeErr != nil {
+				t.Fatalf("decode log line %q: %v", logged.String(), decodeErr)
+			}
+
+			if record.ServiceID != "svc-1" || record.Err != err.Error() {
+				t.Errorf("record = %+v, want service_id svc-1 and err %q", record, err.Error())
+			}
+		})
+	}
+}
+
 var errBoom = errors.New("boom")
 
 // captureLogs points the global logger at a buffer for the duration of the test.
