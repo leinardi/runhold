@@ -109,6 +109,27 @@ func (r *Resolver) ClientAddr(req *http.Request) (netip.Addr, bool) {
 	return current, true
 }
 
+// LimitKey returns the key a per-client rate limit should count the request under: the effective
+// client address, with IPv6 widened to its /64. A single IPv6 host is routinely handed a whole /64
+// and can pick a fresh address for every request, so counting per address would let it through
+// unthrottled. ok is false when the client address cannot be determined.
+func (r *Resolver) LimitKey(req *http.Request) (string, bool) {
+	addr, ok := r.ClientAddr(req)
+	if !ok {
+		return "", false
+	}
+
+	if addr.Is4() {
+		return addr.String(), true
+	}
+
+	return netip.PrefixFrom(addr.WithZone(""), ipv6LimitPrefixBits).Masked().String(), true
+}
+
+// ipv6LimitPrefixBits is the IPv6 prefix a rate-limit key covers: the standard subnet size handed
+// to a single site or host.
+const ipv6LimitPrefixBits = 64
+
 // PeerAddr parses the request's immediate peer address from RemoteAddr.
 func PeerAddr(req *http.Request) (netip.Addr, bool) {
 	addrPort, err := netip.ParseAddrPort(req.RemoteAddr)

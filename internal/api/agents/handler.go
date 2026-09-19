@@ -21,13 +21,18 @@
 package agents
 
 import (
+	"context"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 
@@ -37,31 +42,56 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 )
 
+// EnrollLimiter decides whether an enrollment attempt may proceed. Enrollment is public in every
+// auth mode, so it is throttled per client before the bootstrap token is even checked.
+type EnrollLimiter interface {
+	AllowEnroll(req *http.Request) bool
+}
+
 // Handler provides HTTP handlers for the /api/agents routes.
 type Handler struct {
 	queries        *db.Queries
 	bootstrapToken string
+	limiter        EnrollLimiter
 }
 
-// New returns a Handler.
-func New(queries *db.Queries, bootstrapToken string) *Handler {
-	return &Handler{queries: queries, bootstrapToken: bootstrapToken}
+// New returns a Handler. limiter throttles enrollment attempts.
+func New(queries *db.Queries, bootstrapToken string, limiter EnrollLimiter) *Handler {
+	return &Handler{queries: queries, bootstrapToken: bootstrapToken, limiter: limiter}
 }
 
-// enrollRequest is the body expected by POST /api/agents/enroll.
+// maxEnrollBodyBytes bounds the enrollment body; a real one is a few hundred bytes.
+const maxEnrollBodyBytes = 4 << 10
+
+// Field bounds. A hostname is at most 253 characters (RFC 1035); the rest are short version and
+// platform strings.
+const (
+	maxHostnameLen = 253
+	maxFieldLen    = 128
+)
+
+// hostnamePattern is what an enrolling hostname may look like: DNS-ish characters, starting with a
+// letter or digit. "~" is excluded on purpose — migration 041 renames revoked duplicates with a
+// "~revoked-" suffix, and no live enrollment may claim a name of that shape.
+var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// swarmRoles are the accepted swarmRole values; empty means none.
+var swarmRoles = map[string]bool{"manager": true, "worker": true, "none": true}
+
+// enrollRequest is the body expected by POST /api/agents/enroll. The bootstrap token is not part of
+// it: it travels as the bearer token.
 type enrollRequest struct {
-	BootstrapToken string `json:"bootstrapToken"`
-	Hostname       string `json:"hostname"`
-	OS             string `json:"os"`
-	Arch           string `json:"arch"`
-	EngineVersion  string `json:"engineVersion"`
-	SwarmRole      string `json:"swarmRole"`
+	Hostname      string `json:"hostname"`
+	OS            string `json:"os"`
+	Arch          string `json:"arch"`
+	EngineVersion string `json:"engineVersion"`
+	SwarmRole     string `json:"swarmRole,omitempty"`
 }
 
 // enrollResponse is returned by a successful enrollment.
 type enrollResponse struct {
-	AgentID string `json:"agentId"`
-	Token   string `json:"token"`
+	AgentID    string `json:"agentId"`
+	AgentToken string `json:"agentToken"`
 }
 
 // agentJSON is the JSON representation returned by GET /api/agents.
@@ -97,99 +127,59 @@ func displayName(row *db.Agent) string {
 }
 
 // Enroll handles POST /api/agents/enroll.
+//
+// Order matters: the rate limit runs first so brute-forcing the bootstrap token is throttled, then
+// the token, then the body. A hostname is enrolled at most once — a new one is inserted, a revoked
+// one is reclaimed with its agent_id intact, and any other existing one is a conflict until an
+// admin revokes it. Both writes are single statements the database arbitrates, so of any number of
+// concurrent enrollments of one hostname exactly one succeeds and the rest see 409.
 func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
-	var body enrollRequest
+	if !hdl.limiter.AllowEnroll(req) {
+		apierr.WriteError(resp, http.StatusTooManyRequests, "rate_limited",
+			"too many enrollment attempts; retry later")
 
-	err := json.NewDecoder(req.Body).Decode(&body)
+		return
+	}
+
+	if !hdl.bootstrapTokenValid(req) {
+		apierr.WriteUnauthenticated(resp)
+
+		return
+	}
+
+	body, ok := decodeEnrollRequest(resp, req)
+	if !ok {
+		return
+	}
+
+	rawToken, hash, err := agenttoken.Generate()
 	if err != nil {
-		http.Error(resp, "invalid request body", http.StatusBadRequest)
+		apierr.WriteInternal(resp, "generate agent token", err)
 
 		return
 	}
 
-	if hdl.bootstrapToken == "" ||
-		subtle.ConstantTimeCompare([]byte(body.BootstrapToken), []byte(hdl.bootstrapToken)) != 1 {
-		http.Error(resp, "unauthorized", http.StatusUnauthorized)
+	agentID, err := hdl.enrollHostname(req.Context(), &body, hash)
 
-		return
-	}
-
-	rawToken, hash, tokenErr := agenttoken.Generate()
-	if tokenErr != nil {
-		logger.L().Error("generate agent token", slog.String("err", tokenErr.Error()))
-		http.Error(resp, "internal error", http.StatusInternalServerError)
-
-		return
-	}
-
-	now := time.Now().UTC()
-
-	existing, hostnameErr := hdl.queries.GetAgentByHostname(req.Context(), body.Hostname)
-	if hostnameErr != nil && !errors.Is(hostnameErr, sql.ErrNoRows) {
-		logger.L().Error("check hostname", slog.String("err", hostnameErr.Error()))
-		http.Error(resp, "internal error", http.StatusInternalServerError)
-
-		return
-	}
-
-	var agentID string
-
-	if existing != nil {
-		agentID, hostnameErr = hdl.queries.ReenrollAgent(req.Context(), &db.ReenrollAgentParams{
-			Hostname:      body.Hostname,
-			TokenHash:     hash,
-			OS:            body.OS,
-			Arch:          body.Arch,
-			EngineVersion: body.EngineVersion,
-			SwarmRole:     body.SwarmRole,
-			EnrolledAt:    now,
-		})
-		if hostnameErr != nil {
-			logger.L().Error("reenroll agent", slog.String("err", hostnameErr.Error()))
-			http.Error(resp, "internal error", http.StatusInternalServerError)
-
-			return
-		}
-
-		logger.L().Info("agent re-enrolled",
-			slog.String("agent_id", agentID),
-			slog.String("hostname", body.Hostname),
+	switch {
+	case errors.Is(err, errHostnameEnrolled):
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"hostname_enrolled",
+			"this hostname already has an enrolled agent; an admin must revoke it before it can enroll again",
 		)
-	} else {
-		agentID = uuid.New().String()
-
-		insertErr := hdl.queries.InsertAgent(req.Context(), &db.InsertAgentParams{
-			AgentID:   agentID,
-			TokenHash: hash,
-			Hostname:  body.Hostname,
-			// Named by its host until an operator says otherwise: an unnamed agent would show as a
-			// blank in every list that prefers the display name.
-			DisplayName:   body.Hostname,
-			OS:            body.OS,
-			Arch:          body.Arch,
-			EngineVersion: body.EngineVersion,
-			SwarmRole:     body.SwarmRole,
-			EnrolledAt:    now,
-		})
-		if insertErr != nil {
-			logger.L().Error("insert agent", slog.String("err", insertErr.Error()))
-			http.Error(resp, "internal error", http.StatusInternalServerError)
-
-			return
-		}
-
+	case err != nil:
+		apierr.WriteInternal(resp, "enroll agent", err)
+	default:
 		logger.L().Info("agent enrolled",
 			slog.String("agent_id", agentID),
 			slog.String("hostname", body.Hostname),
 		)
-	}
 
-	apierr.WriteJSONStatus(
-		resp,
-		http.StatusCreated,
-		"encode enroll response",
-		enrollResponse{AgentID: agentID, Token: rawToken},
-	)
+		apierr.WriteJSONStatus(resp, http.StatusCreated, "encode enroll response",
+			enrollResponse{AgentID: agentID, AgentToken: rawToken})
+	}
 }
 
 // List handles GET /api/agents.
@@ -239,4 +229,141 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	apierr.WriteJSONStatus(resp, http.StatusOK, "encode agents list", result)
+}
+
+// errHostnameEnrolled is enrollHostname's answer when the hostname belongs to a live agent.
+var errHostnameEnrolled = errors.New("hostname already enrolled")
+
+// enrollHostname inserts a new agent for body.Hostname or, when the hostname exists, reclaims it if
+// and only if its agent is revoked. It returns the agent ID the token was issued for.
+func (hdl *Handler) enrollHostname(
+	ctx context.Context,
+	body *enrollRequest,
+	hash string,
+) (string, error) {
+	now := time.Now().UTC()
+	agentID := uuid.New().String()
+
+	err := hdl.queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:   agentID,
+		TokenHash: hash,
+		Hostname:  body.Hostname,
+		// Named by its host until an operator says otherwise: an unnamed agent would show as a
+		// blank in every list that prefers the display name.
+		DisplayName:   body.Hostname,
+		OS:            body.OS,
+		Arch:          body.Arch,
+		EngineVersion: body.EngineVersion,
+		SwarmRole:     body.SwarmRole,
+		EnrolledAt:    now,
+	})
+	if err == nil {
+		return agentID, nil
+	}
+
+	if !errors.Is(err, db.ErrAgentHostnameTaken) {
+		return "", fmt.Errorf("insert agent: %w", err)
+	}
+
+	agentID, err = hdl.queries.ReenrollRevokedAgent(ctx, &db.ReenrollAgentParams{
+		Hostname:      body.Hostname,
+		TokenHash:     hash,
+		OS:            body.OS,
+		Arch:          body.Arch,
+		EngineVersion: body.EngineVersion,
+		SwarmRole:     body.SwarmRole,
+		EnrolledAt:    now,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errHostnameEnrolled
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("reenroll revoked agent: %w", err)
+	}
+
+	return agentID, nil
+}
+
+// bootstrapTokenValid reports whether req carries the configured bootstrap token as its bearer
+// token. With no bootstrap token configured, enrollment is closed.
+func (hdl *Handler) bootstrapTokenValid(req *http.Request) bool {
+	presented, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
+
+	return ok && hdl.bootstrapToken != "" &&
+		subtle.ConstantTimeCompare(
+			[]byte(strings.TrimSpace(presented)),
+			[]byte(hdl.bootstrapToken),
+		) == 1
+}
+
+// decodeEnrollRequest reads and validates the enrollment body: bounded in size, strict about
+// unknown fields and trailing data, and every field checked. On failure it writes the response
+// itself and returns ok=false.
+func decodeEnrollRequest(resp http.ResponseWriter, req *http.Request) (enrollRequest, bool) {
+	var body enrollRequest
+
+	dec := json.NewDecoder(http.MaxBytesReader(resp, req.Body, maxEnrollBodyBytes))
+	dec.DisallowUnknownFields()
+
+	err := dec.Decode(&body)
+	if err == nil && dec.More() {
+		err = errTrailingData
+	}
+
+	var tooLarge *http.MaxBytesError
+
+	switch {
+	case errors.As(err, &tooLarge):
+		apierr.WriteError(resp, http.StatusRequestEntityTooLarge, "body_too_large",
+			"request body too large")
+
+		return enrollRequest{}, false
+	case err != nil:
+		apierr.WriteError(resp, http.StatusBadRequest, "invalid_body", "invalid request body")
+
+		return enrollRequest{}, false
+	}
+
+	if body.SwarmRole == "" {
+		body.SwarmRole = "none"
+	}
+
+	problem := validateEnrollRequest(&body)
+	if problem != "" {
+		apierr.WriteError(resp, http.StatusBadRequest, "invalid_field", problem)
+
+		return enrollRequest{}, false
+	}
+
+	return body, true
+}
+
+// errTrailingData marks a body with anything after its JSON object.
+var errTrailingData = errors.New("trailing data after the request object")
+
+// validateEnrollRequest returns a description of the first invalid field, or "" when all are valid.
+func validateEnrollRequest(body *enrollRequest) string {
+	if len(body.Hostname) > maxHostnameLen || !hostnamePattern.MatchString(body.Hostname) {
+		return "hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit"
+	}
+
+	for name, value := range map[string]string{
+		"os": body.OS, "arch": body.Arch, "engineVersion": body.EngineVersion,
+	} {
+		if len(value) > maxFieldLen || strings.ContainsFunc(value, isControlOrSpaceOtherThanBlank) {
+			return name + " must be at most 128 printable characters"
+		}
+	}
+
+	if !swarmRoles[body.SwarmRole] {
+		return "swarmRole must be manager, worker or none"
+	}
+
+	return ""
+}
+
+// isControlOrSpaceOtherThanBlank rejects control characters and any whitespace but a plain space.
+func isControlOrSpaceOtherThanBlank(r rune) bool {
+	return unicode.IsControl(r) || (unicode.IsSpace(r) && r != ' ')
 }

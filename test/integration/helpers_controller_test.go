@@ -246,22 +246,60 @@ func (fix *ctrlFixture) enroll(t *testing.T, hostname string) (agentID, rawToken
 	t.Helper()
 
 	body := map[string]string{
-		"bootstrapToken": testBootstrapToken,
-		"hostname":       hostname,
-		"os":             "linux",
-		"arch":           "amd64",
-		"engineVersion":  "27.0.0",
-		"swarmRole":      "manager",
+		"hostname":      hostname,
+		"os":            "linux",
+		"arch":          "amd64",
+		"engineVersion": "27.0.0",
+		"swarmRole":     "manager",
 	}
 
-	var resp struct {
-		AgentID string `json:"agentId"`
-		Token   string `json:"token"`
+	var resp enrollResult
+
+	fix.postEnroll(t, testBootstrapToken, body, http.StatusCreated, &resp)
+
+	return resp.AgentID, resp.AgentToken
+}
+
+// enrollResult is the body of a successful enrollment.
+type enrollResult struct {
+	AgentID    string `json:"agentId"`
+	AgentToken string `json:"agentToken"`
+}
+
+// postEnroll POSTs an enrollment body with bootstrapToken as the bearer token, asserts the status
+// and optionally decodes the response.
+func (fix *ctrlFixture) postEnroll(
+	t *testing.T,
+	bootstrapToken string,
+	body map[string]string,
+	wantStatus int,
+	out any,
+) {
+	t.Helper()
+
+	data, err := json.Marshal(body)
+	require.NoError(t, err)
+
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		fix.baseURL+"/api/agents/enroll",
+		bytes.NewReader(data),
+	)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+bootstrapToken)
+
+	resp, err := fix.client.Do(req)
+	require.NoError(t, err, "POST /api/agents/enroll")
+
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, wantStatus, resp.StatusCode, "POST /api/agents/enroll")
+
+	if out != nil && resp.StatusCode == wantStatus {
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(out), "decode enroll response")
 	}
-
-	fix.mustPost(t, "/api/agents/enroll", body, http.StatusCreated, &resp)
-
-	return resp.AgentID, resp.Token
 }
 
 // mustPost POSTs JSON, asserts status, and optionally decodes the response.

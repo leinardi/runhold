@@ -201,6 +201,7 @@ export interface paths {
         /**
          * Enroll a new agent
          * @description Exchange a bootstrap token (issued by controller admin) for a persistent agent token. The bootstrap token is sent as the bearer token. Returns the persistent agent token exactly once.
+         *     A hostname can be enrolled once. Enrolling a hostname that already has an agent returns `409` until an admin revokes that agent; enrolling a revoked hostname then reuses the same `agentId`, so its history stays attached. The body is limited in size and decoded strictly (unknown fields are rejected). The endpoint is public in every auth mode, so it is rate-limited per client address — the immediate peer, or the forwarded client when the peer is in `server.trusted_proxies`; IPv6 clients are counted per /64.
          */
         post: {
             parameters: {
@@ -224,9 +225,28 @@ export interface paths {
                         "application/json": components["schemas"]["AgentEnrollResponse"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                /** @description Hostname already enrolled (idempotent re-enrollment requires explicit revoke first) */
+                /** @description `hostname_enrolled` — the hostname already has an agent (re-enrollment requires an explicit revoke first), or a concurrent enrollment of the same hostname won. */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `body_too_large` — the request body exceeds the enrollment limit. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `rate_limited` — too many enrollment attempts from this client; retry later. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3346,6 +3366,11 @@ export interface components {
             os: string;
             arch: string;
             engineVersion: string;
+            /**
+             * @description The host's Swarm role when it enrolls; omitted or empty means `none`.
+             * @enum {string}
+             */
+            swarmRole?: "manager" | "worker" | "none";
         };
         AgentEnrollResponse: {
             /** Format: uuid */

@@ -244,8 +244,9 @@ func enrollTestServer(t *testing.T) (srv *httptest.Server, caFile string) {
 	mux.HandleFunc("/api/agents/enroll", func(w http.ResponseWriter, r *http.Request) {
 		var reqBody enrollRequestBody
 
+		// The bootstrap token travels as the bearer token, never in the body.
 		err := json.NewDecoder(r.Body).Decode(&reqBody)
-		if err != nil || reqBody.BootstrapToken != "test-bootstrap-token" {
+		if err != nil || r.Header.Get("Authorization") != "Bearer test-bootstrap-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 
 			return
@@ -253,7 +254,7 @@ func enrollTestServer(t *testing.T) (srv *httptest.Server, caFile string) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(enrollResponseBody{AgentID: "agent-1", Token: "tok-1"})
+		_ = json.NewEncoder(w).Encode(enrollResponseBody{AgentID: "agent-1", AgentToken: "tok-1"})
 	})
 
 	server := httptest.NewUnstartedServer(mux)

@@ -330,18 +330,19 @@ func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPaylo
 	return hello
 }
 
+// enrollRequestBody is the enrollment body. The bootstrap token is not in it: it is sent as the
+// bearer token.
 type enrollRequestBody struct {
-	BootstrapToken string `json:"bootstrapToken"`
-	Hostname       string `json:"hostname"`
-	OS             string `json:"os"`
-	Arch           string `json:"arch"`
-	EngineVersion  string `json:"engineVersion"`
-	SwarmRole      string `json:"swarmRole"`
+	Hostname      string `json:"hostname"`
+	OS            string `json:"os"`
+	Arch          string `json:"arch"`
+	EngineVersion string `json:"engineVersion"`
+	SwarmRole     string `json:"swarmRole"`
 }
 
 type enrollResponseBody struct {
-	AgentID string `json:"agentId"`
-	Token   string `json:"token"`
+	AgentID    string `json:"agentId"`
+	AgentToken string `json:"agentToken"`
 }
 
 func enroll(
@@ -350,10 +351,7 @@ func enroll(
 	info *dockerclient.EngineInfo,
 	tlsCfg *tls.Config,
 ) (*agentstate.State, error) {
-	reqBody := enrollRequestBody{
-		BootstrapToken: cfg.Controller.BootstrapToken,
-		SwarmRole:      "none",
-	}
+	reqBody := enrollRequestBody{SwarmRole: "none"}
 
 	if info != nil {
 		reqBody.Hostname = info.Hostname
@@ -386,6 +384,7 @@ func enroll(
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+cfg.Controller.BootstrapToken)
 
 	// Reuse the same controller.tls settings the WebSocket dial uses (buildTLSConfig), not
 	// http.DefaultClient -- otherwise a controller.tls.ca_file/skip_verify config that lets the
@@ -416,7 +415,7 @@ func enroll(
 
 	logger.L().Info("enrolled with controller")
 
-	return &agentstate.State{AgentID: result.AgentID, Token: result.Token}, nil
+	return &agentstate.State{AgentID: result.AgentID, Token: result.AgentToken}, nil
 }
 
 func buildTLSConfig(cfg *config.AgentConfig) (*tls.Config, error) {

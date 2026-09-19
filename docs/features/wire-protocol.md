@@ -35,16 +35,16 @@ cert) is deferred to v0.8 (`technical-stack/decisions.md`).
 
 Before an agent can connect, it must be enrolled. Enrollment is a one-time HTTP call using
 a **bootstrap token** (a pre-shared secret set by the operator in the controller config).
-`POST /api/agents/enroll` is a public, unauthenticated route (`internal/server/server.go`) — the
-bootstrap token travels in the JSON body, not an `Authorization` header, and is checked with a
+`POST /api/agents/enroll` sits outside the console's auth middleware in every auth mode; the
+bootstrap token travels as the bearer token in the `Authorization` header and is checked with a
 constant-time comparison (`internal/api/agents/handler.go`):
 
 ```
 POST /api/agents/enroll
 Content-Type: application/json
+Authorization: Bearer <bootstrap-token>
 
 {
-  "bootstrapToken": "<bootstrap-token>",
   "hostname": "node-01.example.com",
   "os": "linux",
   "arch": "amd64",
@@ -58,17 +58,30 @@ Response `201 Created`:
 ```json
 {
   "agentId": "550e8400-e29b-41d4-a716-446655440000",
-  "token": "<persistent-token>"
+  "agentToken": "<persistent-token>"
 }
 ```
 
-`token` is a randomly generated UUID v4 (`google/uuid`, `internal/auth/agenttoken.Generate`),
-returned exactly once. The agent stores it in its config directory. The controller stores
-only a bcrypt hash. Lost tokens require re-enrollment.
+`agentToken` is a randomly generated secret (`internal/auth/agenttoken.Generate`), returned
+exactly once. The agent stores it in its config directory. The controller stores only a bcrypt
+hash. Lost tokens require re-enrollment.
+
+The endpoint is hardened because it is public:
+
+- The body is capped at 4 KiB (`413 body_too_large`), decoded strictly — unknown fields and
+  trailing data are `400 invalid_body` — and every field is validated (`400 invalid_field`).
+- A hostname is enrolled once. Enrolling a hostname that already has an agent is
+  `409 hostname_enrolled` until an admin revokes that agent; enrolling a revoked hostname then
+  reuses the same `agentId`, so its history stays attached. The decision is a single database
+  statement per case, so of concurrent enrollments of one hostname exactly one succeeds.
+- Attempts are rate-limited per client (`429 rate_limited`), before the bootstrap token is
+  checked. The client is the immediate peer, or the forwarded client when the peer is listed in
+  `server.trusted_proxies`; IPv6 clients are counted per /64. The limiter tracks a bounded number
+  of clients, forgetting idle ones first, so it cannot itself be used to exhaust memory.
 
 ### Connection authentication
 
-Every WebSocket connection sends `<agentId>:<token>` (both from the enrollment response) as a
+Every WebSocket connection sends `<agentId>:<agentToken>` (both from the enrollment response) as a
 single bearer token in the HTTP `Authorization` header during the WebSocket upgrade handshake —
 not the token alone, since this is also how the controller identifies *which* agent is connecting
 (`internal/transport/hub/hub.go`'s `parseBearerToken`; there is no separate `agent_id` field on
@@ -77,10 +90,10 @@ not the token alone, since this is also how the controller identifies *which* ag
 ```
 GET /api/agents/connect HTTP/1.1
 Upgrade: websocket
-Authorization: Bearer 550e8400-e29b-41d4-a716-446655440000:<token>
+Authorization: Bearer 550e8400-e29b-41d4-a716-446655440000:<agentToken>
 ```
 
-The controller looks up the agent row by the `agentId` half and validates the `token` half
+The controller looks up the agent row by the `agentId` half and validates the `agentToken` half
 against the hash in `agents.token_hash`. A rejected upgrade returns HTTP `401`. Agents must not
 retry immediately; apply exponential backoff.
 

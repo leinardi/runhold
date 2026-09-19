@@ -60,7 +60,7 @@ func TestListReportsTheAgentBuild(t *testing.T) {
 		http.NoBody,
 	)
 	rec := httptest.NewRecorder()
-	agents.New(queries, "").List(rec, req)
+	agents.New(queries, "", allowAll{}).List(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)

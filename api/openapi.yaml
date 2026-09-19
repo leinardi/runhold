@@ -155,6 +155,7 @@ components:
 
     AgentEnrollRequest:
       type: object
+      additionalProperties: false
       required: [hostname, os, arch, engineVersion]
       properties:
         hostname:
@@ -169,6 +170,10 @@ components:
           type: string
         engineVersion:
           type: string
+        swarmRole:
+          type: string
+          enum: [manager, worker, none]
+          description: The host's Swarm role when it enrolls; omitted or empty means `none`.
 
     AgentEnrollResponse:
       type: object
@@ -2801,6 +2806,13 @@ paths:
       description: >
         Exchange a bootstrap token (issued by controller admin) for a persistent agent token.
         The bootstrap token is sent as the bearer token. Returns the persistent agent token exactly once.
+
+        A hostname can be enrolled once. Enrolling a hostname that already has an agent returns
+        `409` until an admin revokes that agent; enrolling a revoked hostname then reuses the same
+        `agentId`, so its history stays attached. The body is limited in size and decoded
+        strictly (unknown fields are rejected). The endpoint is public in every auth mode, so it
+        is rate-limited per client address — the immediate peer, or the forwarded client when the
+        peer is in `server.trusted_proxies`; IPv6 clients are counted per /64.
       security:
         - bearerAuth: []
       requestBody:
@@ -2816,10 +2828,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentEnrollResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
-          description: Hostname already enrolled (idempotent re-enrollment requires explicit revoke first)
+          description: >-
+            `hostname_enrolled` — the hostname already has an agent (re-enrollment requires an
+            explicit revoke first), or a concurrent enrollment of the same hostname won.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "`body_too_large` — the request body exceeds the enrollment limit."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited` — too many enrollment attempts from this client; retry later."
           content:
             application/json:
               schema:

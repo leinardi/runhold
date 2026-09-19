@@ -166,3 +166,35 @@ func TestParsePrefixes_RejectsBareAddress(t *testing.T) {
 		t.Error("ParsePrefixes accepted a bare address, want an error")
 	}
 }
+
+func TestLimitKey(t *testing.T) {
+	t.Parallel()
+
+	resolver := newResolver(t, "10.0.0.0/24")
+
+	cases := map[string]struct {
+		remoteAddr, forwardedFor, want string
+	}{
+		"ipv4_peer":           {"198.51.100.7:4000", "", "198.51.100.7"},
+		"ipv4_behind_proxy":   {"10.0.0.2:4000", "203.0.113.9", "203.0.113.9"},
+		"ipv6_widened_to_64":  {"[2001:db8:1:2:3:4:5:6]:4000", "", "2001:db8:1:2::/64"},
+		"ipv6_with_zone":      {"[fe80::1%eth0]:4000", "", "fe80::/64"},
+		"ipv4_mapped_is_ipv4": {"[::ffff:198.51.100.7]:4000", "", "198.51.100.7"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var forwarded []string
+			if tc.forwardedFor != "" {
+				forwarded = []string{tc.forwardedFor}
+			}
+
+			got, ok := resolver.LimitKey(request(tc.remoteAddr, forwarded...))
+			if !ok || got != tc.want {
+				t.Errorf("LimitKey = (%q, %v), want (%q, true)", got, ok, tc.want)
+			}
+		})
+	}
+}

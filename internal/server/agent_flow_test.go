@@ -141,19 +141,17 @@ func enrollTestAgent(t *testing.T, serverURL, bootstrapToken string) (agentID, r
 	t.Helper()
 
 	body := struct {
-		BootstrapToken string `json:"bootstrapToken"`
-		Hostname       string `json:"hostname"`
-		OS             string `json:"os"`
-		Arch           string `json:"arch"`
-		EngineVersion  string `json:"engineVersion"`
-		SwarmRole      string `json:"swarmRole"`
+		Hostname      string `json:"hostname"`
+		OS            string `json:"os"`
+		Arch          string `json:"arch"`
+		EngineVersion string `json:"engineVersion"`
+		SwarmRole     string `json:"swarmRole"`
 	}{
-		BootstrapToken: bootstrapToken,
-		Hostname:       "test-host",
-		OS:             "linux",
-		Arch:           "amd64",
-		EngineVersion:  testEngineVersion,
-		SwarmRole:      "manager",
+		Hostname:      "test-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: testEngineVersion,
+		SwarmRole:     "manager",
 	}
 
 	bodyJSON, err := json.Marshal(body)
@@ -168,6 +166,7 @@ func enrollTestAgent(t *testing.T, serverURL, bootstrapToken string) (agentID, r
 	require.NoError(t, err)
 
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+bootstrapToken)
 
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -177,14 +176,14 @@ func enrollTestAgent(t *testing.T, serverURL, bootstrapToken string) (agentID, r
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 
 	var result struct {
-		AgentID string `json:"agentId"`
-		Token   string `json:"token"`
+		AgentID    string `json:"agentId"`
+		AgentToken string `json:"agentToken"`
 	}
 
 	err = json.NewDecoder(resp.Body).Decode(&result)
 	require.NoError(t, err)
 
-	return result.AgentID, result.Token
+	return result.AgentID, result.AgentToken
 }
 
 // dialTestAgent upgrades a WebSocket connection to the hub using the agent bearer token.

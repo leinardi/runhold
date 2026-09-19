@@ -195,22 +195,18 @@ func enrollDockerUnavailable(
 	t.Helper()
 
 	body := map[string]string{
-		"bootstrapToken": testBootstrapToken,
-		"hostname":       hostname,
-		"os":             "linux",
-		"arch":           "amd64",
-		"engineVersion":  "",
-		"swarmRole":      "none",
+		"hostname":      hostname,
+		"os":            "linux",
+		"arch":          "amd64",
+		"engineVersion": "",
+		"swarmRole":     "none",
 	}
 
-	var resp struct {
-		AgentID string `json:"agentId"`
-		Token   string `json:"token"`
-	}
+	var resp enrollResult
 
-	fix.mustPost(t, "/api/agents/enroll", body, http.StatusCreated, &resp)
+	fix.postEnroll(t, testBootstrapToken, body, http.StatusCreated, &resp)
 
-	return resp.AgentID, resp.Token
+	return resp.AgentID, resp.AgentToken
 }
 
 // TestAgent_PingPongKeepsSessionOnline drives the controller's liveness probe against a

@@ -223,6 +223,7 @@ func New(
 	regClient registry.Client,
 ) *Server {
 	registryHosts := configuredRegistryHosts(cfg.Registries)
+	clientIP := clientip.New(cfg.Server.TrustedProxyPrefixes())
 	bus := eventbus.New()
 	agentHub := hub.New(
 		queries,
@@ -231,7 +232,7 @@ func New(
 	)
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor, queries)
-	agentsHdl := agents.New(queries, cfg.Auth.BootstrapToken)
+	agentsHdl := agents.New(queries, cfg.Auth.BootstrapToken, newEnrollLimiter(clientIP))
 	engine := imagecheck.New(queries, regClient, bus, labels.Defaults{
 		Update:       labels.UpdatePolicy(cfg.Image.UpdatePolicy),
 		ReleaseCheck: labels.ReleaseCheckPolicy(cfg.Image.ReleaseCheck),
@@ -330,7 +331,7 @@ func New(
 	srv := &Server{
 		auditor:            wrappedAuditor,
 		authCfg:            cfg.Auth,
-		clientIP:           clientip.New(cfg.Server.TrustedProxyPrefixes()),
+		clientIP:           clientIP,
 		wsTickets:          wsTickets,
 		metricsCfg:         cfg.Metrics,
 		imagePolicyDefault: cfg.Image.UpdatePolicy,
