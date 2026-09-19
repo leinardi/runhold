@@ -55,8 +55,9 @@ import {
   Network,
   X,
 } from '@lucide/vue'
-import { inspectNetwork, inspectConfig, inspectSecret, networkKeys, configKeys, secretKeys } from '@/api/swarmResources'
-import { inspectVolume, volumeKeys } from '@/api/volumes'
+import { agentReadKeys } from '@/api/agentReads'
+import { inspectNetwork, inspectConfig, inspectSecret } from '@/api/swarmResources'
+import { inspectVolume } from '@/api/volumes'
 import { getImage, imageKeys } from '@/api/images'
 import type { components } from '@/api/types.gen'
 
@@ -151,10 +152,13 @@ const inspectKey = computed(() => {
   if (!target) return ['resource-inspect', 'none'] as const
 
   switch (target.kind) {
-    case 'network': return [...networkKeys.all, 'inspect', target.id] as const
-    case 'config': return [...configKeys.all, 'inspect', target.id] as const
-    case 'secret': return [...secretKeys.all, 'inspect', target.id] as const
-    case 'volume': return [...volumeKeys.all, 'inspect', target.agentId ?? '', target.id] as const
+    // The four agent-backed documents sit under agentReadKeys, outside every list root, so a list
+    // invalidation does not re-ask a node. The image branch reads the controller's own record, not
+    // a node, and stays where it was.
+    case 'network': return agentReadKeys.inspectNetwork(target.id)
+    case 'config': return agentReadKeys.inspectConfig(target.id)
+    case 'secret': return agentReadKeys.inspectSecret(target.id)
+    case 'volume': return agentReadKeys.inspectVolume(target.agentId ?? '', target.id)
     default: return [...imageKeys.all, 'detail', target.id] as const
   }
 })

@@ -46,7 +46,6 @@ export const serviceKeys = {
   // land on a timeline lane without naming the service they belong to (audit entries).
   timelines: () => [...serviceKeys.all, 'timeline'] as const,
   timeline: (id: string) => [...serviceKeys.all, 'timeline', id] as const,
-  stats: (id: string) => [...serviceKeys.all, 'stats', id] as const,
 }
 
 export function listServices(params: ListServicesParams = {}, signal?: AbortSignal): Promise<ListServicesResponse> {

@@ -34,7 +34,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, History, Layers, MapPin, ScrollText, Settings2 } from '@lucide/vue'
-import { containerKeys, inspectContainer, type Container } from '@/api/containers'
+import { agentReadKeys } from '@/api/agentReads'
+import { inspectContainer, type Container } from '@/api/containers'
 import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
@@ -97,7 +98,7 @@ const representative = computed<Container | undefined>(
 )
 
 const { data: inspectData } = useQuery({
-  queryKey: computed(() => [...containerKeys.detail(representative.value?.containerId ?? ''), 'inspect']),
+  queryKey: computed(() => agentReadKeys.inspectContainer(representative.value?.containerId ?? '')),
   queryFn: ({ signal }) => inspectContainer(representative.value!.containerId, signal),
   enabled: computed(() => !!representative.value),
 })

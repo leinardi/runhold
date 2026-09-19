@@ -20,6 +20,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
+import { agentReadKeys } from '@/api/agentReads'
 import { deleteConfig, deleteNetwork, deleteSecret, deleteVolume } from '@/api/mutations'
 import { configKeys, networkKeys, secretKeys } from '@/api/swarmResources'
 import { volumeKeys } from '@/api/volumes'
@@ -91,6 +92,7 @@ export function useResourceRemoval() {
       await dispatchRemoval(pending, override)
       toast.success(t('resources.removal.accepted', { name: pending.name }))
       await invalidate(pending.kind)
+      evictInspect(pending)
       close()
     } catch (err) {
       // The server re-validates everything the client checked, so a refusal here is a real answer
@@ -127,6 +129,21 @@ export function useResourceRemoval() {
     }[kind]
 
     await queryClient.invalidateQueries({ queryKey: keys })
+  }
+
+  // The inspect sits under agentReadKeys, outside the list roots invalidate() clears, so it has to
+  // go explicitly — otherwise an object recreated with the same identity inside the stale window
+  // would be shown the removed one's document. Removed, not invalidated: there is nothing to
+  // refetch.
+  function evictInspect(pending: RemovalTarget): void {
+    const key = {
+      network: () => agentReadKeys.inspectNetwork(pending.id),
+      volume: () => agentReadKeys.inspectVolume(pending.agentId ?? '', pending.id),
+      config: () => agentReadKeys.inspectConfig(pending.id),
+      secret: () => agentReadKeys.inspectSecret(pending.id),
+    }[pending.kind]()
+
+    queryClient.removeQueries({ queryKey: key })
   }
 
   return { target, isOpen, submitting, open, close, confirm }

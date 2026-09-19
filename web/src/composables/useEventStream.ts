@@ -21,6 +21,7 @@ import { onMounted, onUnmounted } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { useAuthToken } from '@/api/auth'
+import { agentReadKeys } from '@/api/agentReads'
 import { serviceKeys } from '@/api/services'
 import { workloadKeys } from '@/api/workloads'
 import { nodeKeys } from '@/api/nodes'
@@ -238,7 +239,12 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       showReleaseToast({ summary: p.summary, imageRef: p.imageRef })
     },
     'digest_refresh.applied': (payload) => {
-      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
+      const serviceId = (payload as GenericPayload | undefined)?.serviceId
+      invalidateService(queryClient, serviceId)
+      // The one event that refetches an inspect: an applied refresh rewrote the image in the spec.
+      // An inspect document changes when the spec changes, not when a task moves, so no other
+      // event here touches agentReadKeys.
+      if (serviceId) void queryClient.invalidateQueries({ queryKey: agentReadKeys.inspectService(serviceId) })
       void queryClient.invalidateQueries({ queryKey: imageKeys.all })
       void queryClient.invalidateQueries({ queryKey: auditKeys.all })
     },

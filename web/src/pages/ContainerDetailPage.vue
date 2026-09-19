@@ -41,6 +41,7 @@ import {
   Gauge,
   Info,
 } from '@lucide/vue'
+import { agentReadKeys } from '@/api/agentReads'
 import { containerKeys, getContainer, getContainerStats, inspectContainer, listContainers } from '@/api/containers'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
@@ -122,7 +123,7 @@ const { data: container, isPending } = useQuery({
 })
 
 const { data: containerInspect } = useQuery({
-  queryKey: computed(() => [...containerKeys.detail(containerId.value), 'inspect']),
+  queryKey: computed(() => agentReadKeys.inspectContainer(containerId.value)),
   queryFn: ({ signal }) => inspectContainer(containerId.value, signal),
 })
 
@@ -135,7 +136,7 @@ const isRunning = computed(() => container.value?.status === 'running')
 // only while the page is open. A stopped container is not polled — there is nothing to sample.
 const STATS_POLL_MS = 5000
 const { data: statsData, isPending: statsPending } = useQuery({
-  queryKey: computed(() => containerKeys.stats(containerId.value)),
+  queryKey: computed(() => agentReadKeys.statsContainer(containerId.value)),
   queryFn: ({ signal }) => getContainerStats(containerId.value, signal),
   enabled: isRunning,
   refetchInterval: STATS_POLL_MS,

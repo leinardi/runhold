@@ -31,6 +31,7 @@ import SiblingList from '@/components/detail/SiblingList.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
+import { agentReadKeys } from '@/api/agentReads'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
@@ -82,7 +83,6 @@ vi.mock('@/api/containers', () => ({
     all: ['containers'],
     detail: (id: string) => ['containers', 'detail', id],
     list: (params?: unknown) => ['containers', 'list', params ?? {}],
-    stats: (id: string) => ['containers', 'stats', id],
   },
   getContainer: vi.fn().mockResolvedValue(containerFixture),
   inspectContainer: vi.fn().mockResolvedValue({}),
@@ -329,7 +329,7 @@ describe('ContainerDetailPage on-demand CPU/Mem', () => {
     vi.mocked(getContainer).mockResolvedValueOnce({ ...containerFixture, status: 'exited' })
 
     const wrapper = mountPage(queryClient => {
-      queryClient.setQueryData(['containers', 'stats', 'ctr-1'], liveSample)
+      queryClient.setQueryData(agentReadKeys.statsContainer('ctr-1'), liveSample)
     })
     await flushPromises()
 

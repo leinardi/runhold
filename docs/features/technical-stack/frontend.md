@@ -118,7 +118,30 @@ After mutations:
 - Restart workload -> invalidate workload, workload-instances, activity.
 - Refresh image -> invalidate workload, workload-instances, resources/images, maintenance-job history.
 - Prune node -> invalidate node disk usage, resources/images, containers, maintenance-job history.
-- Remove resource -> invalidate corresponding resource list and activity.
+- Remove resource -> invalidate corresponding resource list and activity, and remove (not
+  invalidate) the removed object's cached inspect.
+
+### Agent round-trip queries
+
+Inspects and on-demand stats dispatch to a node and wait for its answer, so a refetch costs an agent
+round trip rather than a controller read. Their keys live under their own root, `['agent-read']`
+(`agentReadKeys` in `web/src/api/agentReads.ts`), never nested under a list root such as
+`serviceKeys.all`: TanStack matches invalidations by prefix, and `inventory.updated` invalidates the
+list roots on every inventory change — many times a second during a rollout.
+
+The rule for what may invalidate them: **an inspect document changes when the spec changes, not
+when a task moves.**
+
+- Only a spec change refetches an inspect: `digest_refresh.applied` and the digest-refresh mutation
+  invalidate the service's inspect. Restart and remove do not — a restart does not change a spec.
+- No other stream event touches `['agent-read']` — not `inventory.updated`, the status and rollout
+  events, `docker.event`, `audit.event` or `agent.status_changed`. Container inspects get no event
+  invalidation at all; refetch-on-mount and `staleTime` bound their staleness.
+- Stats never refetch on an event: they poll, and that is their contract.
+- Removing a resource evicts its inspect with `removeQueries`, since the list invalidation no
+  longer reaches it.
+- The Topbar Refresh button's bare `invalidateQueries()` still reaches them, deliberately: an
+  explicit refresh is the operator asking the agents.
 
 ## UI Principles
 

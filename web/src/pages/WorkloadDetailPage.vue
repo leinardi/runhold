@@ -42,6 +42,7 @@ import {
   listServiceTimeline,
   getServiceStats,
 } from '@/api/services'
+import { agentReadKeys } from '@/api/agentReads'
 import { taskKeys, listTasks, type Task } from '@/api/tasks'
 import { getWorkload, workloadKeys } from '@/api/workloads'
 import { parseWorkloadId } from '@/lib/workloadId'
@@ -178,7 +179,7 @@ const { data: service } = useQuery({
 
 // Service inspect — non-blocking, for extended fields
 const { data: serviceInspect } = useQuery({
-  queryKey: computed(() => [...serviceKeys.detail(serviceId.value), 'inspect']),
+  queryKey: computed(() => agentReadKeys.inspectService(serviceId.value)),
   queryFn: ({ signal }) => inspectService(serviceId.value, signal),
   enabled: isSwarm,
 })
@@ -209,7 +210,7 @@ const { data: timelineData, isPending: timelinePending, isError: timelineErrored
 // keeps a backgrounded tab from sampling the cluster forever.
 const STATS_POLL_MS = 5000
 const { data: statsData, isPending: statsPending, isError: statsErrored } = useQuery({
-  queryKey: computed(() => serviceKeys.stats(serviceId.value)),
+  queryKey: computed(() => agentReadKeys.statsService(serviceId.value)),
   queryFn: ({ signal }) => getServiceStats(serviceId.value, signal),
   enabled: isSwarm,
   refetchInterval: STATS_POLL_MS,
@@ -793,7 +794,15 @@ async function handleRefreshDigest(override = false) {
     success: () => t('toast.workload.digestRefresh.success', { name: refreshName.value }),
     successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
     invalidate: () => [
-      ...(serviceId.value ? [serviceKeys.detail(serviceId.value), serviceKeys.timeline(serviceId.value)] : []),
+      // The inspect too: a Swarm refresh rewrites the image in the spec, which is the one kind of
+      // change an inspect document reflects. Restart and remove leave the spec alone and do not.
+      ...(serviceId.value
+        ? [
+            serviceKeys.detail(serviceId.value),
+            serviceKeys.timeline(serviceId.value),
+            agentReadKeys.inspectService(serviceId.value),
+          ]
+        : []),
       workloadKeys.detail(workloadId.value),
       auditKeys.all,
     ],

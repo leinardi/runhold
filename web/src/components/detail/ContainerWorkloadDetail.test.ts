@@ -22,8 +22,9 @@ import { flushPromises } from '@vue/test-utils'
 import ContainerWorkloadDetail from './ContainerWorkloadDetail.vue'
 import InstancesSection from './InstancesSection.vue'
 import { makeContainer, makeWorkload } from '@/test/fixtures'
-import { mountWithQuery } from '@/test/mountQuery'
-import type { Container } from '@/api/containers'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
+import type { QueryClient } from '@tanstack/vue-query'
+import { containerKeys, type Container } from '@/api/containers'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
 
@@ -96,8 +97,10 @@ const standaloneIdentity: StandaloneIdentity = {
 function mountDetail(
   identity: ComposeIdentity | StandaloneIdentity = composeIdentity,
   wl: Workload = workload(),
+  queryClient?: QueryClient,
 ) {
   return mountWithQuery(ContainerWorkloadDetail, {
+    queryClient,
     props: { workload: wl, identity, blocked: false },
     stubs: {
       LogsSupport: true, ChipList: true, PortsTable: true, NetworksTable: true,
@@ -182,6 +185,23 @@ describe('ContainerWorkloadDetail instance sourcing', () => {
     expect(api.inspectContainer).toHaveBeenCalledTimes(1)
     expect(api.inspectContainer).toHaveBeenCalledWith('ctr-running', expect.anything())
     expect(wrapper.text()).toContain('media-web-1')
+  })
+
+  // The inspect is an agent round trip, keyed outside containerKeys.all. With the component
+  // mounted its query has an active observer, so an invalidation that reached it would refetch —
+  // which is exactly what every inventory.updated used to do to it by prefix.
+  it('does not re-inspect when the container list root is invalidated', async () => {
+    const queryClient = makeQueryClient()
+    mountDetail(composeIdentity, workload(), queryClient)
+    await flushPromises()
+
+    expect(api.inspectContainer).toHaveBeenCalledTimes(1)
+
+    await queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    await flushPromises()
+
+    expect(api.listContainers).toHaveBeenCalledTimes(2)
+    expect(api.inspectContainer).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -47,7 +47,6 @@ export const containerKeys = {
   // capped page fetched under list().
   inventory: () => [...containerKeys.all, 'inventory'] as const,
   detail: (id: string) => [...containerKeys.all, 'detail', id] as const,
-  stats: (id: string) => [...containerKeys.all, 'stats', id] as const,
 }
 
 export function listContainers(params: ListContainersParams = {}, signal?: AbortSignal): Promise<ListContainersResponse> {

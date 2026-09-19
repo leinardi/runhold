@@ -83,7 +83,6 @@ vi.mock('@/api/services', () => ({
     detail: (id: string) => ['services', 'detail', id],
     refreshHistory: (id: string) => ['services', 'refresh-history', id],
     timeline: (id: string) => ['services', 'timeline', id],
-    stats: (id: string) => ['services', 'stats', id],
   },
   getService: vi.fn().mockResolvedValue(serviceFixture),
   inspectService: vi.fn().mockResolvedValue({}),

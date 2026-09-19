@@ -168,6 +168,35 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
   })
 
+  // An inspect or stats query costs a node round trip. It sits under ['agent-read'], outside every
+  // list root, and an inventory change is exactly the event that must not reach it: a rollout
+  // emits one after another, and each would re-ask the agent.
+  it('inventory.updated invalidates no agent round-trip query', () => {
+    fireMessage({ type: 'inventory.updated' })
+    const keys = mockInvalidateQueries.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)
+    expect(keys.filter((key) => key[0] === 'agent-read')).toEqual([])
+  })
+
+  // An inspect document changes when the spec changes, not when a task moves.
+  it.each([
+    'service.status_changed',
+    'service.update_status_changed',
+    'container.status_changed',
+    'docker.event',
+    'audit.event',
+    'agent.status_changed',
+  ])('%s invalidates no agent round-trip query', (type) => {
+    fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
+    const keys = mockInvalidateQueries.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)
+    expect(keys.filter((key) => key[0] === 'agent-read')).toEqual([])
+  })
+
+  // The one spec change the stream reports: an applied digest refresh rewrote the service's image.
+  it('digest_refresh.applied refetches that service inspect', () => {
+    fireMessage({ type: 'digest_refresh.applied', payload: { serviceId: 'svc-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agent-read', 'inspect', 'service', 'svc-1'] })
+  })
+
   // The popover's agent counts are the probe's answer, not a query: without a re-probe they would
   // trail the Dashboard's agent tile by up to a poll interval.
   it('agent.status_changed re-probes the controller status', () => {
