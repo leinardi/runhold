@@ -72,6 +72,12 @@ make go-test-integration   # DinD integration tests (Docker required; RUN=Test f
 make sweep-test-leaks      # GC leaked DinD containers/networks
 make docs-screenshots      # re-render design-system screenshots (only when asked — see below)
 make docker-build          # all three container images
+make lab-up                # deploy the Runhold lab scenarios on the local engine (lab-up-standalone|compose|swarm)
+make lab-status            # show the lab's objects and observed states
+make lab-bump              # publish a new digest so the lab's stale-digest fixtures show an update
+make lab-run               # make run with an agent that may refresh the lab's Compose projects
+make lab-down              # remove only what the lab created (LAB_PURGE_IMAGES=1 also drops its pulls)
+make lab-reset             # lab-down, then lab-up
 ```
 
 Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh: `make mk-common-update`.

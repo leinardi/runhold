@@ -1,0 +1,56 @@
+ifndef MK_LOCAL_LAB_INCLUDED
+MK_LOCAL_LAB_INCLUDED := 1
+
+# Local snippet (NOT part of make-common): the Runhold lab, a repeatable set of Swarm, Compose and
+# standalone runtime scenarios on the local Docker engine. See deployments/lab/README.md.
+#
+#   make lab-up                      deploy every scope (lab-up-standalone|compose|swarm for one)
+#   make lab-run                     make run, with an agent that may refresh the lab's Compose projects
+#   make lab-down                    remove everything the lab created
+#   make lab-down LAB_PURGE_IMAGES=1 ...and the images it pulled that were absent before
+#
+# LAB_REGISTRY_PORT (default 5055) moves the lab's local registry.
+
+LAB_SH           := $(REPO_ROOT)/deployments/lab/lab.sh
+LAB_AGENT_CONFIG := $(REPO_ROOT)/deployments/lab/.state/agent.yaml
+LAB_ENV          := $(if $(LAB_REGISTRY_PORT),LAB_REGISTRY_PORT=$(LAB_REGISTRY_PORT)) \
+                    $(if $(LAB_PURGE_IMAGES),LAB_PURGE_IMAGES=$(LAB_PURGE_IMAGES))
+
+.PHONY: lab-up
+lab-up: ## Deploy the lab's Swarm, Compose and standalone scenarios on the local engine
+	@$(LAB_ENV) "$(LAB_SH)" up all
+
+.PHONY: lab-up-standalone
+lab-up-standalone: ## Deploy only the lab's standalone container scenarios
+	@$(LAB_ENV) "$(LAB_SH)" up standalone
+
+.PHONY: lab-up-compose
+lab-up-compose: ## Deploy only the lab's Compose projects (rhlab-web, rhlab-jobs)
+	@$(LAB_ENV) "$(LAB_SH)" up compose
+
+.PHONY: lab-up-swarm
+lab-up-swarm: ## Deploy only the lab's Swarm stack (runs swarm init on a bare engine)
+	@$(LAB_ENV) "$(LAB_SH)" up swarm
+
+.PHONY: lab-down
+lab-down: ## Remove everything the lab created (LAB_PURGE_IMAGES=1 also removes images it pulled)
+	@$(LAB_ENV) "$(LAB_SH)" down
+
+.PHONY: lab-status
+lab-status: ## Show the lab's objects and their observed states
+	@$(LAB_ENV) "$(LAB_SH)" status
+
+.PHONY: lab-bump
+lab-bump: ## Publish a new registry digest for the lab's app image so its stale fixtures show an update
+	@$(LAB_ENV) "$(LAB_SH)" bump
+
+.PHONY: lab-reset
+lab-reset: ## Remove the lab, then deploy it again
+	@$(LAB_ENV) "$(LAB_SH)" reset all
+
+.PHONY: lab-run
+lab-run: ## Like run, but the agent reads the lab's compose_projects so Compose refresh works
+	@test -f "$(LAB_AGENT_CONFIG)" || { echo "no $(LAB_AGENT_CONFIG); run 'make lab-up' (or lab-up-compose) first" >&2; exit 1; }
+	@$(MAKE) --no-print-directory run AGENT_ARGS="-config '$(LAB_AGENT_CONFIG)'"
+
+endif  # MK_LOCAL_LAB_INCLUDED
