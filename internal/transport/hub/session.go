@@ -103,7 +103,9 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if !agenttoken.Verify(rawToken, agentRec.TokenHash) {
+	// A revoked agent never authenticates. The sentinel hash revocation writes cannot verify
+	// either; checking revoked_at as well means the refusal does not rest on that alone.
+	if agentRec.RevokedAt.Valid || !agenttoken.Verify(rawToken, agentRec.TokenHash) {
 		http.Error(resp, "unauthorized", http.StatusUnauthorized)
 
 		return

@@ -73,12 +73,12 @@ const getAgentByID = `-- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name, agent_version
+       compose_capability_at, display_name, agent_version, revoked_at
 FROM agents
 WHERE agent_id = ?
 `
 
-// display_name and agent_version are selected last so the projection matches the table's own
+// display_name, agent_version and revoked_at are selected last so the projection matches the table's own
 // column order, which is what lets sqlc hand back the shared row type every reader already converts
 // from.
 func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, error) {
@@ -104,6 +104,7 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 		&i.ComposeCapabilityAt,
 		&i.DisplayName,
 		&i.AgentVersion,
+		&i.RevokedAt,
 	)
 	return i, err
 }
@@ -181,7 +182,7 @@ const listAgents = `-- name: ListAgents :many
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name, agent_version
+       compose_capability_at, display_name, agent_version, revoked_at
 FROM agents
 ORDER BY enrolled_at DESC
 `
@@ -215,6 +216,7 @@ func (q *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 			&i.ComposeCapabilityAt,
 			&i.DisplayName,
 			&i.AgentVersion,
+			&i.RevokedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -252,6 +254,75 @@ WHERE status <> 'offline' OR offline_since IS NULL
 // immediately hand off a live agent's node.
 func (q *Queries) ReconcileAgentLiveness(ctx context.Context, offlineSince sql.NullString) (int64, error) {
 	result, err := q.db.ExecContext(ctx, reconcileAgentLiveness, offlineSince)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const reenrollRevokedAgent = `-- name: ReenrollRevokedAgent :one
+UPDATE agents
+SET token_hash     = ?,
+    os             = ?,
+    arch           = ?,
+    engine_version = ?,
+    swarm_role     = ?,
+    enrolled_at    = ?,
+    status         = 'offline',
+    last_error     = NULL,
+    revoked_at     = NULL
+WHERE hostname = ? AND revoked_at IS NOT NULL
+RETURNING agent_id
+`
+
+type ReenrollRevokedAgentParams struct {
+	TokenHash     string
+	Os            string
+	Arch          string
+	EngineVersion string
+	SwarmRole     string
+	EnrolledAt    string
+	Hostname      string
+}
+
+// Enrollment of a hostname whose agent was revoked: the same row, so the same agent_id and every
+// history and audit reference to it, gets a fresh token hash and is un-revoked. One statement,
+// conditional on the row still being revoked: an enrollment racing another for the same hostname
+// finds the row already reclaimed, updates nothing and gets no row back, which the caller reports
+// as a conflict rather than silently taking over the winner's identity.
+func (q *Queries) ReenrollRevokedAgent(ctx context.Context, arg ReenrollRevokedAgentParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, reenrollRevokedAgent,
+		arg.TokenHash,
+		arg.Os,
+		arg.Arch,
+		arg.EngineVersion,
+		arg.SwarmRole,
+		arg.EnrolledAt,
+		arg.Hostname,
+	)
+	var agent_id string
+	err := row.Scan(&agent_id)
+	return agent_id, err
+}
+
+const revokeAgent = `-- name: RevokeAgent :execrows
+UPDATE agents
+SET revoked_at = ?,
+    token_hash = '!revoked'
+WHERE agent_id = ? AND revoked_at IS NULL
+`
+
+type RevokeAgentParams struct {
+	RevokedAt sql.NullString
+	AgentID   string
+}
+
+// Revokes an agent's credential: revoked_at is stamped and token_hash overwritten with a sentinel
+// that is not a bcrypt hash, so no token can ever verify against it again even if a reader forgot
+// to check revoked_at. The row is kept (see migration 041). Guarded on not already revoked, so a
+// second revoke changes nothing and reports zero rows.
+func (q *Queries) RevokeAgent(ctx context.Context, arg RevokeAgentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeAgent, arg.RevokedAt, arg.AgentID)
 	if err != nil {
 		return 0, err
 	}

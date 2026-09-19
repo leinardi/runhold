@@ -50,6 +50,7 @@ type Agent struct {
 	ComposeCapabilityAt      sql.NullString
 	DisplayName              string
 	AgentVersion             string
+	RevokedAt                sql.NullString
 }
 
 type AgentNodeBinding struct {

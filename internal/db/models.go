@@ -46,6 +46,10 @@ type Agent struct {
 	// OfflineSince is set the instant this agent's WebSocket session disconnects and cleared the
 	// instant it reconnects; NULL whenever Status is not "offline". See migration 029.
 	OfflineSince sql.NullTime
+	// RevokedAt is when an admin revoked this agent's credential; NULL while it is not revoked.
+	// A revoked agent cannot authenticate, and its row is kept so history stays attached — see
+	// migration 041.
+	RevokedAt sql.NullTime
 	// ProtocolVersion is what the agent advertises about itself in Hello. 0 means the agent
 	// predates the field, which is how "will never report Compose capability" is distinguished
 	// from "has not reported it yet". See migration 031.

@@ -39,13 +39,13 @@ INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, sw
 VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?);
 
 -- name: GetAgentByID :one
--- display_name and agent_version are selected last so the projection matches the table's own
+-- display_name, agent_version and revoked_at are selected last so the projection matches the table's own
 -- column order, which is what lets sqlc hand back the shared row type every reader already converts
 -- from.
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name, agent_version
+       compose_capability_at, display_name, agent_version, revoked_at
 FROM agents
 WHERE agent_id = ?;
 
@@ -76,7 +76,7 @@ WHERE status <> 'offline' OR offline_since IS NULL;
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at, display_name, agent_version
+       compose_capability_at, display_name, agent_version, revoked_at
 FROM agents
 ORDER BY enrolled_at DESC;
 
@@ -133,3 +133,32 @@ WHERE agent_id = ?;
 SELECT status, COUNT(*) AS count
 FROM agents
 GROUP BY status;
+
+-- name: RevokeAgent :execrows
+-- Revokes an agent's credential: revoked_at is stamped and token_hash overwritten with a sentinel
+-- that is not a bcrypt hash, so no token can ever verify against it again even if a reader forgot
+-- to check revoked_at. The row is kept (see migration 041). Guarded on not already revoked, so a
+-- second revoke changes nothing and reports zero rows.
+UPDATE agents
+SET revoked_at = ?,
+    token_hash = '!revoked'
+WHERE agent_id = ? AND revoked_at IS NULL;
+
+-- name: ReenrollRevokedAgent :one
+-- Enrollment of a hostname whose agent was revoked: the same row, so the same agent_id and every
+-- history and audit reference to it, gets a fresh token hash and is un-revoked. One statement,
+-- conditional on the row still being revoked: an enrollment racing another for the same hostname
+-- finds the row already reclaimed, updates nothing and gets no row back, which the caller reports
+-- as a conflict rather than silently taking over the winner's identity.
+UPDATE agents
+SET token_hash     = ?,
+    os             = ?,
+    arch           = ?,
+    engine_version = ?,
+    swarm_role     = ?,
+    enrolled_at    = ?,
+    status         = 'offline',
+    last_error     = NULL,
+    revoked_at     = NULL
+WHERE hostname = ? AND revoked_at IS NOT NULL
+RETURNING agent_id;

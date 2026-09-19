@@ -71,7 +71,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	const query = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
 	status, last_error, enrolled_at, last_seen_at, offline_since, protocol_version,
 	compose_cli_version, compose_capability, compose_capability_session, compose_capability_at,
-	display_name, agent_version
+	display_name, agent_version, revoked_at
 	FROM agents WHERE hostname = ? LIMIT 1`
 
 	row := qrs.raw().QueryRowContext(ctx, query, hostname)
@@ -83,7 +83,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
 		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince, &gen.ProtocolVersion,
 		&gen.ComposeCliVersion, &gen.ComposeCapability, &gen.ComposeCapabilitySession,
-		&gen.ComposeCapabilityAt, &gen.DisplayName, &gen.AgentVersion,
+		&gen.ComposeCapabilityAt, &gen.DisplayName, &gen.AgentVersion, &gen.RevokedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
@@ -294,7 +294,7 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 		SELECT a.agent_id, a.token_hash, a.hostname, a.display_name, a.os, a.arch,
 		       a.engine_version, a.swarm_role, a.status, a.enrolled_at, a.last_seen_at,
 		       a.last_error, a.offline_since, a.protocol_version, a.compose_capability,
-		       a.compose_capability_session, a.agent_version, n.node_id
+		       a.compose_capability_session, a.agent_version, a.revoked_at, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
@@ -479,7 +479,26 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 		agent.OfflineSince = sql.NullTime{Time: offSince, Valid: true}
 	}
 
+	agent.RevokedAt, err = parseNullTime("revoked_at", row.RevokedAt)
+	if err != nil {
+		return Agent{}, err
+	}
+
 	return agent, nil
+}
+
+// parseNullTime parses an optional RFC 3339 column; NULL stays NULL.
+func parseNullTime(column string, value sql.NullString) (sql.NullTime, error) {
+	if !value.Valid {
+		return sql.NullTime{}, nil
+	}
+
+	parsed, err := time.Parse(time.RFC3339, value.String)
+	if err != nil {
+		return sql.NullTime{}, fmt.Errorf("parse %s %q: %w", column, value.String, err)
+	}
+
+	return sql.NullTime{Time: parsed, Valid: true}, nil
 }
 
 func agentFromJoinRow(row *sql.Rows) (Agent, error) {
@@ -519,13 +538,16 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		// agentVersion is the build the agent reported, listed because Settings -> Agents compares
 		// every agent's build with the controller's.
 		agentVersion string
-		nodeID       sql.NullString
+		// revokedAt is listed so every agent list can show a revoked agent as revoked.
+		revokedAt sql.NullString
+		nodeID    sql.NullString
 	)
 
 	err := row.Scan(
 		&agentID, &tokenHash, &hostname, &displayName, &agentOS, &arch, &engineVersion,
 		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince,
-		&protocolVersion, &composeCapability, &composeCapabilitySession, &agentVersion, &nodeID,
+		&protocolVersion, &composeCapability, &composeCapabilitySession, &agentVersion, &revokedAt,
+		&nodeID,
 	)
 	if err != nil {
 		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
@@ -577,7 +599,55 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		agent.OfflineSince = sql.NullTime{Time: offSince, Valid: true}
 	}
 
+	agent.RevokedAt, err = parseNullTime("revoked_at", revokedAt)
+	if err != nil {
+		return Agent{}, err
+	}
+
 	return agent, nil
+}
+
+// RevokeAgent revokes agentID's credential at revokedAt: the row is stamped and its token hash
+// replaced by a sentinel that no token verifies against (see migration 041). It reports whether a
+// row changed — false when the agent does not exist or is already revoked.
+func (qrs *Queries) RevokeAgent(
+	ctx context.Context,
+	agentID string,
+	revokedAt time.Time,
+) (bool, error) {
+	affected, err := qrs.generated.RevokeAgent(ctx, sqlcgen.RevokeAgentParams{
+		RevokedAt: sql.NullString{String: revokedAt.UTC().Format(time.RFC3339), Valid: true},
+		AgentID:   agentID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("revoke agent %q: %w", agentID, err)
+	}
+
+	return affected > 0, nil
+}
+
+// ReenrollRevokedAgent gives the revoked agent enrolled under params.Hostname a fresh token and
+// clears its revocation, in one statement that only matches while the row is still revoked. It
+// returns the agent's existing ID, or an error wrapping sql.ErrNoRows when no revoked row has that
+// hostname — including when a concurrent enrollment reclaimed it first.
+func (qrs *Queries) ReenrollRevokedAgent(
+	ctx context.Context,
+	params *ReenrollAgentParams,
+) (string, error) {
+	agentID, err := qrs.generated.ReenrollRevokedAgent(ctx, sqlcgen.ReenrollRevokedAgentParams{
+		TokenHash:     params.TokenHash,
+		Os:            params.OS,
+		Arch:          params.Arch,
+		EngineVersion: params.EngineVersion,
+		SwarmRole:     params.SwarmRole,
+		EnrolledAt:    params.EnrolledAt.UTC().Format(time.RFC3339),
+		Hostname:      params.Hostname,
+	})
+	if err != nil {
+		return "", fmt.Errorf("reenroll revoked agent %q: %w", params.Hostname, err)
+	}
+
+	return agentID, nil
 }
 
 // CountAgentsByStatus returns how many enrolled agents are in each status, keyed by that status.
