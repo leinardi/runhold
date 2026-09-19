@@ -34,7 +34,9 @@ const mockShowReleaseToast = vi.hoisted(() => vi.fn())
 // Mutable token so reconnect tests can rotate it
 const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
 
-vi.mock('@tanstack/vue-query', () => ({
+// The real module otherwise: the invalidation queue needs its hashKey and partialMatchKey.
+vi.mock('@tanstack/vue-query', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tanstack/vue-query')>(),
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }))
 vi.mock('@/api/auth', () => ({
@@ -113,14 +115,25 @@ class MockWebSocket {
   }
 }
 
-function fireMessage(data: unknown) {
+// Delivers one message and lets the invalidation window close, so a test sees the pass that message
+// produced. Needs fake timers, which both describes install.
+async function fireMessage(data: unknown) {
+  deliver(data)
+  await vi.advanceTimersByTimeAsync(INVALIDATION_WINDOW_MS)
+}
+
+// Delivers one message without advancing time: whatever it invalidates is still queued.
+function deliver(data: unknown) {
   lastWs!.onmessage!(new MessageEvent('message', { data: JSON.stringify(data) }))
 }
+
+const INVALIDATION_WINDOW_MS = 250
 
 describe('useEventStream / onmessage dispatch', () => {
   let wrapper: ReturnType<typeof mount>
 
   beforeEach(async () => {
+    vi.useFakeTimers()
     vi.clearAllMocks()
     vi.resetModules()
     lastWs = null
@@ -141,6 +154,7 @@ describe('useEventStream / onmessage dispatch', () => {
 
   afterEach(() => {
     wrapper?.unmount()
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -161,8 +175,8 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockIsConnected.value).toBe(false)
   })
 
-  it('inventory.updated invalidates services, nodes, containers', () => {
-    fireMessage({ type: 'inventory.updated' })
+  it('inventory.updated invalidates services, nodes, containers', async () => {
+    await fireMessage({ type: 'inventory.updated' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
@@ -171,8 +185,8 @@ describe('useEventStream / onmessage dispatch', () => {
   // An inspect or stats query costs a node round trip. It sits under ['agent-read'], outside every
   // list root, and an inventory change is exactly the event that must not reach it: a rollout
   // emits one after another, and each would re-ask the agent.
-  it('inventory.updated invalidates no agent round-trip query', () => {
-    fireMessage({ type: 'inventory.updated' })
+  it('inventory.updated invalidates no agent round-trip query', async () => {
+    await fireMessage({ type: 'inventory.updated' })
     const keys = mockInvalidateQueries.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)
     expect(keys.filter((key) => key[0] === 'agent-read')).toEqual([])
   })
@@ -185,61 +199,64 @@ describe('useEventStream / onmessage dispatch', () => {
     'docker.event',
     'audit.event',
     'agent.status_changed',
-  ])('%s invalidates no agent round-trip query', (type) => {
-    fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
+  ])('%s invalidates no agent round-trip query', async (type) => {
+    await fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
     const keys = mockInvalidateQueries.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)
     expect(keys.filter((key) => key[0] === 'agent-read')).toEqual([])
   })
 
   // The one spec change the stream reports: an applied digest refresh rewrote the service's image.
-  it('digest_refresh.applied refetches that service inspect', () => {
-    fireMessage({ type: 'digest_refresh.applied', payload: { serviceId: 'svc-1' } })
+  it('digest_refresh.applied refetches that service inspect', async () => {
+    await fireMessage({ type: 'digest_refresh.applied', payload: { serviceId: 'svc-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agent-read', 'inspect', 'service', 'svc-1'] })
   })
 
   // The popover's agent counts are the probe's answer, not a query: without a re-probe they would
   // trail the Dashboard's agent tile by up to a poll interval.
-  it('agent.status_changed re-probes the controller status', () => {
+  it('agent.status_changed re-probes the controller status', async () => {
     mockRefreshControllerStatus.mockClear()
-    fireMessage({ type: 'agent.status_changed' })
+    await fireMessage({ type: 'agent.status_changed' })
     expect(mockRefreshControllerStatus).toHaveBeenCalledOnce()
   })
 
-  it('service.status_changed with serviceId invalidates specific service + list', () => {
-    fireMessage({ type: 'service.status_changed', payload: { serviceId: 'svc-1' } })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
+  // The detail is queued too, but ['services'] covers it by prefix, so the pass invalidates the root
+  // alone — a separate detail invalidation would only be cancelled and restarted by the root's.
+  it('service.status_changed with serviceId invalidates the service root, which covers its detail', async () => {
+    await fireMessage({ type: 'service.status_changed', payload: { serviceId: 'svc-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
   })
 
-  it('service.status_changed without serviceId only invalidates list', () => {
-    fireMessage({ type: 'service.status_changed', payload: {} })
+  it('service.status_changed without serviceId only invalidates list', async () => {
+    await fireMessage({ type: 'service.status_changed', payload: {} })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
     expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
   })
 
-  it('service.update_status_changed invalidates the service detail, its timeline and the list', () => {
-    fireMessage({ type: 'service.update_status_changed', payload: { serviceId: 'svc-1' } })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline', 'svc-1'] })
+  it('service.update_status_changed invalidates the service root, which covers its detail and timeline', async () => {
+    await fireMessage({ type: 'service.update_status_changed', payload: { serviceId: 'svc-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['services', 'timeline', 'svc-1'] })
   })
 
-  it('container.status_changed with containerId invalidates specific container + list', () => {
-    fireMessage({ type: 'container.status_changed', payload: { containerId: 'ctr-1' } })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'ctr-1'] })
+  it('container.status_changed with containerId invalidates the container root, which covers its detail', async () => {
+    await fireMessage({ type: 'container.status_changed', payload: { containerId: 'ctr-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'ctr-1'] })
   })
 
-  it('container.status_changed without containerId only invalidates list', () => {
-    fireMessage({ type: 'container.status_changed', payload: {} })
+  it('container.status_changed without containerId only invalidates list', async () => {
+    await fireMessage({ type: 'container.status_changed', payload: {} })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
     const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
     expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
   })
 
-  it('agent.status_changed invalidates agents, nodes, services, and containers (agent-offline badge)', () => {
-    fireMessage({ type: 'agent.status_changed' })
+  it('agent.status_changed invalidates agents, nodes, services, and containers (agent-offline badge)', async () => {
+    await fireMessage({ type: 'agent.status_changed' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
@@ -265,18 +282,18 @@ describe('useEventStream / onmessage dispatch', () => {
     'job.run_started',
     'job.run_completed',
     'job.run_skipped',
-  ])('%s invalidates the problems projection', (type) => {
-    fireMessage({ type, payload: {} })
+  ])('%s invalidates the problems projection', async (type) => {
+    await fireMessage({ type, payload: {} })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['problems'] })
   })
 
-  it('leaves the problems projection alone for an event that cannot change it', () => {
-    fireMessage({ type: 'stream.heartbeat' })
+  it('leaves the problems projection alone for an event that cannot change it', async () => {
+    await fireMessage({ type: 'stream.heartbeat' })
     expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['problems'] })
   })
 
-  it('image.check_completed invalidates images, services, and containers (digest-drift badge)', () => {
-    fireMessage({ type: 'image.check_completed' })
+  it('image.check_completed invalidates images, services, and containers (digest-drift badge)', async () => {
+    await fireMessage({ type: 'image.check_completed' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['images'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
@@ -291,15 +308,15 @@ describe('useEventStream / onmessage dispatch', () => {
     'image.check_completed',
     'digest_refresh.applied',
     'digest_refresh.skipped',
-  ])('%s invalidates the workloads projection', (type) => {
-    fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
+  ])('%s invalidates the workloads projection', async (type) => {
+    await fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
   })
 
   // Three surfaces read the release answer and no other event refreshes them: the Images tab, a
   // service's Image panel, and the workload projection the lists and the dashboard row derive from.
-  it('release.detected invalidates images, services, and the workloads projection', () => {
-    fireMessage({ type: 'release.detected', payload: [{ imageRef: 'nginx:1.2.3' }] })
+  it('release.detected invalidates images, services, and the workloads projection', async () => {
+    await fireMessage({ type: 'release.detected', payload: [{ imageRef: 'nginx:1.2.3' }] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['images'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
@@ -307,8 +324,8 @@ describe('useEventStream / onmessage dispatch', () => {
 
   // A ui-only notification is a real delivery: nothing else on the stream says a newer version
   // exists, and the controller has already worded the summary for an operator.
-  it('notification.ui shows the release toast with the summary the controller sent', () => {
-    fireMessage({
+  it('notification.ui shows the release toast with the summary the controller sent', async () => {
+    await fireMessage({
       type: 'notification.ui',
       payload: {
         event: 'release.major_available',
@@ -325,8 +342,8 @@ describe('useEventStream / onmessage dispatch', () => {
 
   // The ui-only channel carries release notifications today and could carry others tomorrow. One
   // titled "New release available" would be worse than one the browser drops.
-  it('notification.ui ignores a notification that is not about a release', () => {
-    fireMessage({
+  it('notification.ui ignores a notification that is not about a release', async () => {
+    await fireMessage({
       type: 'notification.ui',
       payload: { event: 'agent.offline', summary: 'agent-1 has been offline for 5m' },
     })
@@ -336,10 +353,10 @@ describe('useEventStream / onmessage dispatch', () => {
 
   // The beat is the only thing that separates a quiet stream from a dead one, so receiving it has
   // to register as liveness rather than being handled as an unknown event and dropped.
-  it('stream.heartbeat records liveness', () => {
+  it('stream.heartbeat records liveness', async () => {
     mockRecordHeartbeat.mockClear()
 
-    fireMessage({ type: 'stream.heartbeat', ts: '2026-09-03T10:00:00Z' })
+    await fireMessage({ type: 'stream.heartbeat', ts: '2026-09-03T10:00:00Z' })
 
     expect(mockRecordHeartbeat).toHaveBeenCalled()
   })
@@ -352,69 +369,69 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockRecordHeartbeat).toHaveBeenCalled()
   })
 
-  it('audit.event invalidates audit and every open service timeline', () => {
-    fireMessage({ type: 'audit.event' })
+  it('audit.event invalidates audit and every open service timeline', async () => {
+    await fireMessage({ type: 'audit.event' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline'] })
   })
 
-  it('docker.event with serviceId invalidates that service detail and its timeline', () => {
-    fireMessage({ type: 'docker.event', payload: { serviceId: 'svc-1' } })
+  it('docker.event with serviceId invalidates that service detail and its timeline', async () => {
+    await fireMessage({ type: 'docker.event', payload: { serviceId: 'svc-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline', 'svc-1'] })
   })
 
-  it('docker.event with only a containerId leaves service timelines alone', () => {
-    fireMessage({ type: 'docker.event', payload: { containerId: 'cnt-1' } })
+  it('docker.event with only a containerId leaves service timelines alone', async () => {
+    await fireMessage({ type: 'docker.event', payload: { containerId: 'cnt-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'cnt-1'] })
     expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['services', 'timeline'] })
   })
 
-  it('job.run_started invalidates maintenance', () => {
-    fireMessage({ type: 'job.run_started' })
+  it('job.run_started invalidates maintenance', async () => {
+    await fireMessage({ type: 'job.run_started' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
   })
 
-  it('job.run_completed with runId invalidates maintenance, the run, and audit', () => {
-    fireMessage({ type: 'job.run_completed', payload: { runId: 'run-1' } })
+  it('job.run_completed with runId invalidates maintenance, which covers the run, and audit', async () => {
+    await fireMessage({ type: 'job.run_completed', payload: { runId: 'run-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-1'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-1'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
   })
 
-  it('job.run_completed without runId only invalidates maintenance + audit', () => {
-    fireMessage({ type: 'job.run_completed', payload: {} })
+  it('job.run_completed without runId only invalidates maintenance + audit', async () => {
+    await fireMessage({ type: 'job.run_completed', payload: {} })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
     const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
     expect(calls.every((c) => c[0].queryKey[1] !== 'run')).toBe(true)
   })
 
-  it('job.run_skipped with runId invalidates maintenance, the run, and audit', () => {
-    fireMessage({ type: 'job.run_skipped', payload: { runId: 'run-2' } })
+  it('job.run_skipped with runId invalidates maintenance, which covers the run, and audit', async () => {
+    await fireMessage({ type: 'job.run_skipped', payload: { runId: 'run-2' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-2'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-2'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
   })
 
-  it('logs.chunk with streamId calls dispatchLogChunk', () => {
+  it('logs.chunk with streamId calls dispatchLogChunk', async () => {
     const lines = [{ line: 'hello' }, { line: 'world' }]
-    fireMessage({ type: 'logs.chunk', payload: { streamId: 'stream-1', lines } })
+    await fireMessage({ type: 'logs.chunk', payload: { streamId: 'stream-1', lines } })
     expect(mockDispatchLogChunk).toHaveBeenCalledWith('stream-1', lines)
   })
 
-  it('logs.chunk without streamId does not call dispatchLogChunk', () => {
-    fireMessage({ type: 'logs.chunk', payload: {} })
+  it('logs.chunk without streamId does not call dispatchLogChunk', async () => {
+    await fireMessage({ type: 'logs.chunk', payload: {} })
     expect(mockDispatchLogChunk).not.toHaveBeenCalled()
   })
 
-  it('logs.end with streamId calls dispatchLogEnd', () => {
-    fireMessage({ type: 'logs.end', payload: { streamId: 'stream-1' } })
+  it('logs.end with streamId calls dispatchLogEnd', async () => {
+    await fireMessage({ type: 'logs.end', payload: { streamId: 'stream-1' } })
     expect(mockDispatchLogEnd).toHaveBeenCalledWith('stream-1', { reason: undefined, code: undefined, message: undefined })
   })
 
-  it('logs.end with reason/code/message forwards them to dispatchLogEnd', () => {
-    fireMessage({
+  it('logs.end with reason/code/message forwards them to dispatchLogEnd', async () => {
+    await fireMessage({
       type: 'logs.end',
       payload: { streamId: 'stream-1', reason: 'unsupported', code: 'log_driver_unsupported', message: 'driver "none" unsupported' },
     })
@@ -425,13 +442,13 @@ describe('useEventStream / onmessage dispatch', () => {
     })
   })
 
-  it('logs.end without streamId does not call dispatchLogEnd', () => {
-    fireMessage({ type: 'logs.end', payload: {} })
+  it('logs.end without streamId does not call dispatchLogEnd', async () => {
+    await fireMessage({ type: 'logs.end', payload: {} })
     expect(mockDispatchLogEnd).not.toHaveBeenCalled()
   })
 
-  it('unknown event type does not throw or invalidate', () => {
-    expect(() => fireMessage({ type: 'unknown.event' })).not.toThrow()
+  it('unknown event type does not throw or invalidate', async () => {
+    await fireMessage({ type: 'unknown.event' })
     expect(mockInvalidateQueries).not.toHaveBeenCalled()
   })
 
@@ -451,6 +468,66 @@ describe('useEventStream / onmessage dispatch', () => {
     const ws = lastWs!
     wrapper.unmount()
     expect(ws.close).toHaveBeenCalled()
+  })
+
+  // A rollout arrives as a burst. Inside one window, every distinct key is invalidated once —
+  // not once per message — and the problems projection once, not once per problem event.
+  it('coalesces a burst inside one window into one invalidation per distinct key', async () => {
+    const burst = [
+      { type: 'inventory.updated' },
+      { type: 'service.status_changed', payload: { serviceId: 'svc-1' } },
+      { type: 'container.status_changed', payload: { containerId: 'ctr-1' } },
+      { type: 'docker.event', payload: { serviceId: 'svc-1' } },
+      { type: 'audit.event' },
+      { type: 'service.update_status_changed', payload: { serviceId: 'svc-1' } },
+      { type: 'agent.status_changed' },
+    ]
+    for (let idx = 0; idx < 21; idx++) deliver(burst[idx % burst.length])
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(INVALIDATION_WINDOW_MS)
+
+    const keys = mockInvalidateQueries.mock.calls.map(([filters]) => JSON.stringify((filters as { queryKey: unknown[] }).queryKey))
+    expect(keys.length).toBe(new Set(keys).size)
+    expect(keys.filter((key) => key === JSON.stringify(['problems']))).toHaveLength(1)
+    expect(keys).toContain(JSON.stringify(['services']))
+    expect(keys).toContain(JSON.stringify(['containers']))
+    expect(keys).toContain(JSON.stringify(['audit']))
+  })
+
+  // The window is fixed: later messages do not push the flush back, so a long burst still updates
+  // the page every window instead of only at its end.
+  it('flushes on the first message\'s window, not the last', async () => {
+    deliver({ type: 'audit.event' })
+    await vi.advanceTimersByTimeAsync(INVALIDATION_WINDOW_MS - 50)
+    deliver({ type: 'audit.event' })
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+  })
+
+  // Log lines are not invalidations: they must reach the stream the moment they arrive, in order.
+  it('delivers logs.chunk immediately, without waiting for the window', () => {
+    const lines = [{ ts: '2026-01-01T00:00:00Z', stream: 'stdout', line: 'hello' }]
+    deliver({ type: 'logs.chunk', payload: { streamId: 'stream-1', lines } })
+    expect(mockDispatchLogChunk).toHaveBeenCalledWith('stream-1', lines)
+  })
+
+  // A queued invalidation lost at teardown is a page that lies.
+  it('flushes what is queued when the last consumer unmounts', () => {
+    deliver({ type: 'audit.event' })
+    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+  })
+
+  it('flushes what is queued when the socket closes', () => {
+    deliver({ type: 'audit.event' })
+    lastWs!.onclose!(new CloseEvent('close'))
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
   })
 })
 
@@ -505,6 +582,24 @@ describe('useEventStream reconnect behavior', () => {
 
     expect(wsInstances).toHaveLength(2)
     expect(wsInstances[1].url).toContain('token=tok-v2')
+  })
+
+  // Each socket owns its queue. A late onclose from a superseded socket flushes only what that
+  // socket queued, never the batch the replacement is still collecting.
+  it('a superseded socket\'s late close does not flush its replacement\'s queue', async () => {
+    const first = lastWs!
+    first.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wsInstances).toHaveLength(2)
+
+    mockInvalidateQueries.mockClear()
+    deliver({ type: 'audit.event' })
+
+    first.onclose!(new CloseEvent('close'))
+    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(INVALIDATION_WINDOW_MS)
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
   })
 
   it('keeps retrying indefinitely at the capped delay after BACKOFF_MAX_ATTEMPT', async () => {

@@ -34,6 +34,7 @@ import { problemKeys } from '@/api/problems'
 import { terminalSessionKeys } from '@/api/terminal'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
+import { createInvalidationQueue, type InvalidationQueue } from '@/lib/queryInvalidationQueue'
 import {
   heartbeatDeadlineMs,
   heartbeatOverdue,
@@ -87,6 +88,11 @@ interface LogsEndPayload {
 type EventHandler = (payload: unknown) => void
 
 let ws: WebSocket | null = null
+// The live socket and the invalidation queue that belongs to it. Held at module level because
+// disconnect() has no access to connect()'s closure and must flush the queue on teardown; the socket
+// callbacks close over their own queue instead, so a late onclose from a superseded socket flushes
+// only what it queued itself and never touches the connection that replaced it.
+let connection: { socket: WebSocket; queue: InvalidationQueue } | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let refCount = 0
 
@@ -96,14 +102,19 @@ function buildWsUrl(token: string | null): string {
   return token ? `${base}?token=${encodeURIComponent(token)}` : base
 }
 
-type QueryClient = ReturnType<typeof useQueryClient>
+// Every invalidation a stream message asks for goes through the connection's queue and lands in
+// one pass per window (createInvalidationQueue). Only invalidateQueries is coalesced. Everything
+// else a handler does runs immediately and in order — refreshControllerStatus(), heartbeat
+// recording, toasts, and dispatchLogChunk/dispatchLogEnd, because a log stream must stay live and
+// ordered.
+const INVALIDATION_WINDOW_MS = 250
 
 // Three events say the same thing about one service — this service changed, and so did every list
 // that derives from it. Written out three times it was three chances to update two of them.
-function invalidateService(queryClient: QueryClient, serviceId?: string) {
-  if (serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId) })
-  void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-  void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+function invalidateService(queue: InvalidationQueue, serviceId?: string) {
+  if (serviceId) queue.add(serviceKeys.detail(serviceId))
+  queue.add(serviceKeys.all)
+  queue.add(workloadKeys.all)
 }
 
 // The events that can change what the current-problems projection answers. It reads services,
@@ -129,89 +140,89 @@ const PROBLEM_EVENTS = new Set([
   'job.run_skipped',
 ])
 
-function invalidateProblems(queryClient: QueryClient, eventType: string) {
+function invalidateProblems(queue: InvalidationQueue, eventType: string) {
   if (!PROBLEM_EVENTS.has(eventType)) return
 
-  void queryClient.invalidateQueries({ queryKey: problemKeys.all })
+  queue.add(problemKeys.all)
 }
 
-function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
+function buildHandlers(queue: InvalidationQueue): Record<string, EventHandler> {
   return {
     'inventory.updated': () => {
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
-      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(serviceKeys.all)
+      queue.add(nodeKeys.all)
+      queue.add(containerKeys.all)
+      queue.add(workloadKeys.all)
     },
     'service.status_changed': (payload) => {
-      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
+      invalidateService(queue, (payload as GenericPayload | undefined)?.serviceId)
     },
     // A Swarm rollout transition (updating → paused → rollback_*). It feeds both the forensics
     // panel and the timeline's swarm lane, neither of which is refreshed by any other event.
     'service.update_status_changed': (payload) => {
       const p = payload as GenericPayload | undefined
       if (p?.serviceId) {
-        void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-        void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+        queue.add(serviceKeys.detail(p.serviceId))
+        queue.add(serviceKeys.timeline(p.serviceId))
       }
       // The rollback-detected condition badge is derived server-side, so the grid is stale too.
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(serviceKeys.all)
+      queue.add(workloadKeys.all)
     },
     'container.status_changed': (payload) => {
       const p = payload as GenericPayload | undefined
-      if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
-      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      if (p?.containerId) queue.add(containerKeys.detail(p.containerId))
+      queue.add(containerKeys.all)
+      queue.add(workloadKeys.all)
     },
     'agent.status_changed': () => {
       // The diagnostics popover's agent counts come from the controller probe, not a query, so
       // invalidation alone would leave them a poll interval behind the lists refreshed here.
       refreshControllerStatus()
-      void queryClient.invalidateQueries({ queryKey: agentKeys.all })
-      void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+      queue.add(agentKeys.all)
+      queue.add(nodeKeys.all)
       // The agent-offline condition badge on services/containers is derived server-side from
       // the owning node's agent status, so those grids go stale the moment an agent's status
       // changes — not just the agents/nodes lists themselves.
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(serviceKeys.all)
+      queue.add(containerKeys.all)
+      queue.add(workloadKeys.all)
     },
     // Audit entries are one of the service timeline's lanes. The payload does not name the
     // service in a stable shape, so every open timeline is refreshed rather than one.
     'audit.event': () => {
-      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.timelines() })
+      queue.add(auditKeys.all)
+      queue.add(serviceKeys.timelines())
     },
     // A raw Docker daemon event forwarded by an agent. The controller has already persisted it
     // before publishing, so invalidating here re-reads a timeline that includes this event.
     'docker.event': (payload) => {
       const p = payload as DockerEventPayload | undefined
       if (p?.serviceId) {
-        void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-        void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+        queue.add(serviceKeys.detail(p.serviceId))
+        queue.add(serviceKeys.timeline(p.serviceId))
       }
-      if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
+      if (p?.containerId) queue.add(containerKeys.detail(p.containerId))
     },
     // A terminal session started, was attached, was detached, or ended. The payload carries no
     // terminal output — session contents leave the controller only through the owner's terminal
     // WebSocket — so the list is refetched rather than patched from the event.
     'terminal.session_changed': () => {
-      void queryClient.invalidateQueries({ queryKey: terminalSessionKeys.all })
+      queue.add(terminalSessionKeys.all)
     },
     // A notification-dispatch attempt was persisted (the timeline's `notify` lane). The
     // controller only publishes this after the write succeeds, so refetching here is safe.
     'notification.dispatched': (payload) => {
       const p = payload as GenericPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+      if (p?.serviceId) queue.add(serviceKeys.timeline(p.serviceId))
     },
     'image.check_completed': () => {
-      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+      queue.add(imageKeys.all)
       // The image-digest-drift condition badge is derived server-side from the image check
       // result, so services/containers go stale too — not just the images list.
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(serviceKeys.all)
+      queue.add(containerKeys.all)
+      queue.add(workloadKeys.all)
     },
     // The beat proves this socket still carries data. A quiet cluster produces no events of its
     // own, so silence alone cannot tell a healthy stream from a dead one.
@@ -223,9 +234,9 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
     // Images tab, a service's Image panel and the workload projection the lists and the dashboard
     // row are built from. None of them is refreshed by any other event.
     'release.detected': () => {
-      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(imageKeys.all)
+      queue.add(serviceKeys.all)
+      queue.add(workloadKeys.all)
     },
     // A notification whose route asked for no external delivery. The controller has already worded
     // it for an operator, so the summary is shown as it was sent rather than re-derived here.
@@ -240,42 +251,42 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
     },
     'digest_refresh.applied': (payload) => {
       const serviceId = (payload as GenericPayload | undefined)?.serviceId
-      invalidateService(queryClient, serviceId)
+      invalidateService(queue, serviceId)
       // The one event that refetches an inspect: an applied refresh rewrote the image in the spec.
       // An inspect document changes when the spec changes, not when a task moves, so no other
       // event here touches agentReadKeys.
-      if (serviceId) void queryClient.invalidateQueries({ queryKey: agentReadKeys.inspectService(serviceId) })
-      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
-      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+      if (serviceId) queue.add(agentReadKeys.inspectService(serviceId))
+      queue.add(imageKeys.all)
+      queue.add(auditKeys.all)
     },
     'digest_refresh.skipped': (payload) => {
-      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
+      invalidateService(queue, (payload as GenericPayload | undefined)?.serviceId)
     },
     'digest_refresh.failed': (payload) => {
       const p = payload as GenericPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+      if (p?.serviceId) queue.add(serviceKeys.detail(p.serviceId))
+      queue.add(auditKeys.all)
     },
     'registry.auth_failed': (payload) => {
       const p = payload as { imageRef?: string; registry?: string } | undefined
       const label = p?.registry ?? p?.imageRef ?? 'registry'
       toast.error(`Registry auth failed for ${label}`)
-      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+      queue.add(imageKeys.all)
+      queue.add(serviceKeys.all)
+      queue.add(workloadKeys.all)
     },
-    'job.run_started': () => void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all }),
+    'job.run_started': () => queue.add(maintenanceKeys.all),
     'job.run_completed': (payload) => {
       const p = payload as JobRunPayload | undefined
-      void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all })
-      if (p?.runId) void queryClient.invalidateQueries({ queryKey: maintenanceKeys.run(p.runId) })
-      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+      queue.add(maintenanceKeys.all)
+      if (p?.runId) queue.add(maintenanceKeys.run(p.runId))
+      queue.add(auditKeys.all)
     },
     'job.run_skipped': (payload) => {
       const p = payload as JobRunPayload | undefined
-      void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all })
-      if (p?.runId) void queryClient.invalidateQueries({ queryKey: maintenanceKeys.run(p.runId) })
-      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+      queue.add(maintenanceKeys.all)
+      if (p?.runId) queue.add(maintenanceKeys.run(p.runId))
+      queue.add(auditKeys.all)
     },
     'logs.chunk': (payload) => {
       const chunk = payload as LogsChunkPayload | undefined
@@ -293,8 +304,11 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
 function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
   if (ws && ws.readyState < WebSocket.CLOSING) return
 
-  ws = new WebSocket(buildWsUrl(getToken()))
-  const handlers = buildHandlers(queryClient)
+  const socket = new WebSocket(buildWsUrl(getToken()))
+  const queue = createInvalidationQueue(queryClient, { windowMs: INVALIDATION_WINDOW_MS })
+  const handlers = buildHandlers(queue)
+  ws = socket
+  connection = { socket, queue }
 
   ws.onopen = () => {
     streamConnected.value = true
@@ -315,10 +329,13 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
       return
     }
     handlers[envelope.type]?.(envelope.payload)
-    invalidateProblems(queryClient, envelope.type)
+    invalidateProblems(queue, envelope.type)
   }
 
   ws.onclose = () => {
+    // A queued invalidation lost here would leave a page showing what the stream already said
+    // was stale.
+    queue.flush()
     streamConnected.value = false
     clearOverdueTimer()
     if (refCount > 0) {
@@ -368,6 +385,10 @@ function disconnect() {
     clearTimeout(reconnectTimer)
     reconnectTimer = null
   }
+  // Synchronously, before the socket goes: close() is asynchronous in a browser, so waiting for
+  // onclose could strand the pending batch.
+  connection?.queue.flush()
+  connection = null
   ws?.close()
   ws = null
   streamConnected.value = false
