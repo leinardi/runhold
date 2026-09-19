@@ -89,4 +89,112 @@ describe('ActivityRow', () => {
 
     expect(wrapper.find('.act-jump').exists()).toBe(false)
   })
+
+  // The detail cell is what an operator scans, and until now it said only the target type and the
+  // trigger — the same two words on every row. Each kind of outcome renders its own phrase.
+  it.each([
+    [
+      'a rolling service restart',
+      { kind: 'lifecycle', lifecycle: { op: 'restart', objectKind: 'service', mode: 'rolling' } },
+      'rolling restart',
+    ],
+    [
+      'a removal, with what was removed',
+      { kind: 'lifecycle', lifecycle: { op: 'remove', objectKind: 'container', priorState: 'exited' } },
+      'removed stopped container',
+    ],
+    [
+      'a digest refresh',
+      {
+        kind: 'digest',
+        digest: { change: 'refreshed', to: `sha256:${'b'.repeat(64)}` },
+      },
+      'updated to sha256:bbbbbbbbb…bbbb',
+    ],
+    [
+      'a prune',
+      { kind: 'prune', prune: { reclaimedBytes: 1_840_000_000, removed: 12 } },
+      'reclaimed 1.8 GB · 12 removed',
+    ],
+    [
+      'a job run',
+      { kind: 'run', run: { scanned: 4, updated: 1, skipped: 3, failed: 0 } },
+      '4 scanned · 1 updated · 3 skipped · 0 failed',
+    ],
+    [
+      'a refusal, with the phase as its prefix',
+      { kind: 'reason', reason: { phase: 'preflight', reason: 'auth-failed' } },
+      'Refused before anything ran: registry authentication failed',
+    ],
+    [
+      'a terminal session',
+      { kind: 'terminal', terminal: { event: 'start', node: 'pollux', custom: true } },
+      'session accepted on pollux · custom command',
+    ],
+    [
+      'a failure the agent reported as a timeout',
+      { kind: 'error', error: { code: 'timeout' } },
+      'timed out',
+    ],
+  ])('renders the phrase for %s', (_label, outcome, expected) => {
+    const wrapper = mountRow({
+      event: event({ outcome: outcome as AuditEvent['outcome'] }),
+    })
+
+    expect(wrapper.find('.act-detail').text()).toBe(expected)
+  })
+
+  // The same code means two different things. An exchange the agent never answered settles
+  // indeterminate, and that is the row that has to say the outcome is unknown — the one place an
+  // operator must not read "it failed" and move on.
+  it('says the outcome is unknown only when the result is indeterminate', () => {
+    const wrapper = mountRow({
+      event: event({
+        result: 'indeterminate',
+        outcome: { kind: 'error', error: { code: 'timeout' } } as AuditEvent['outcome'],
+      }),
+    })
+
+    expect(wrapper.find('.act-detail').text()).toBe('timed out — outcome unknown')
+  })
+
+  // A slug the frontend has no key for still says something: the backend's vocabulary grows on its
+  // own schedule, and a blank cell would be the worst answer to a new refusal reason.
+  it('names a reason slug it has no key for', () => {
+    const wrapper = mountRow({
+      event: event({
+        outcome: { kind: 'reason', reason: { phase: 'preflight', reason: 'config-hash-drift' } } as AuditEvent['outcome'],
+      }),
+    })
+
+    expect(wrapper.find('.act-detail').text()).toBe(
+      'Refused before anything ran: reason: config-hash-drift',
+    )
+  })
+
+  // The three rungs of the fallback chain, in order.
+  it('falls back to the error when there is no outcome', () => {
+    const wrapper = mountRow({
+      event: event({ result: 'failure', errorDetails: 'no such container' }),
+    })
+
+    expect(wrapper.find('.act-detail').text()).toBe('no such container')
+  })
+
+  it('falls back to the target type and trigger on a row written before outcomes existed', () => {
+    const wrapper = mountRow({ event: event() })
+
+    expect(wrapper.find('.act-detail').text()).toBe('service · manual')
+  })
+
+  it('falls back rather than rendering half a phrase for a kind it does not know', () => {
+    const wrapper = mountRow({
+      event: event({
+        errorDetails: 'something the agent said',
+        outcome: { kind: 'teleported' } as unknown as AuditEvent['outcome'],
+      }),
+    })
+
+    expect(wrapper.find('.act-detail').text()).toBe('something the agent said')
+  })
 })

@@ -33,6 +33,7 @@ import {
 import type { RouteLocationRaw } from 'vue-router'
 import type { AuditEvent } from '@/api/audit'
 import RelTime from './RelTime.vue'
+import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const { t } = useI18n()
@@ -85,10 +86,10 @@ const iconClass = computed(() => {
 // The icon's colour is not the only carrier of the result — it is also its accessible name.
 const resultLabel = computed(() => auditResultLabel(props.event.result))
 
-const detail = computed(() => {
-  const parts = [props.event.targetType, props.event.trigger].filter(Boolean)
-  return parts.join(' · ')
-})
+const detailText = useAuditDetailText()
+
+// The same chain the Activity search reads, so what an operator can see is what they can find.
+const detail = computed(() => detailText(props.event))
 
 // The jump opens the event's SUBJECT, when that subject has a page of its own: a job with a run
 // goes to its run report (maintenance.md §10.7), a service to its workload, a container or a node

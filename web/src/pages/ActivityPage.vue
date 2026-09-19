@@ -34,6 +34,7 @@ import SortChip from '@/components/SortChip.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useNodeNames } from '@/composables/useNodeNames'
+import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useResourceFilters } from '@/composables/useResourceFilters'
 import { countedOptions } from '@/lib/facets'
@@ -47,6 +48,7 @@ const route = useRoute()
 const router = useRouter()
 const { namedNodes } = useNodeNames()
 const auditResultLabel = useAuditResultLabel()
+const detailText = useAuditDetailText()
 
 const PAGE_SIZE = 100
 
@@ -162,7 +164,12 @@ const filtered = computed(() => {
       (e.targetName ?? '').toLowerCase().includes(q) ||
       e.targetType.toLowerCase().includes(q) ||
       e.operationId.toLowerCase().includes(q) ||
-      (e.runId ?? '').toLowerCase().includes(q),
+      (e.runId ?? '').toLowerCase().includes(q) ||
+      // The detail column as it is rendered, not as it is stored: an operator searching for
+      // "rolling restart", "reclaimed" or the error a failed action reported is searching for what
+      // they can see, and the stored form is enums and byte counts. Same function the column uses,
+      // so the two cannot drift apart.
+      detailText(e).toLowerCase().includes(q),
   )
 })
 

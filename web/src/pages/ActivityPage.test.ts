@@ -123,6 +123,55 @@ describe('ActivityPage', () => {
     expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(1)
   })
 
+  // The kit searches the detail column, and so does this: an operator types what the row shows
+  // them. The stored form is enums and byte counts, so matching it would find nothing.
+  it('searches the rendered detail phrase, not the stored outcome', async () => {
+    eventsFixture = [
+      event({
+        operationId: 'op-rolling',
+        outcome: {
+          kind: 'lifecycle',
+          lifecycle: { op: 'restart', objectKind: 'service', mode: 'rolling' },
+        } as AuditEvent['outcome'],
+      }),
+      event({
+        operationId: 'op-removed',
+        action: 'container.remove',
+        outcome: {
+          kind: 'lifecycle',
+          lifecycle: { op: 'remove', objectKind: 'container', priorState: 'exited' },
+        } as AuditEvent['outcome'],
+      }),
+    ]
+
+    setRouteQuery({ q: 'rolling restart' })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAllComponents(ActivityRow)
+    expect(rows).toHaveLength(1)
+    expect((rows[0].props() as { event: AuditEvent }).event.operationId).toBe('op-rolling')
+  })
+
+  // A row with no outcome shows the error the action reported. That is the text an operator sees
+  // during an incident, so it has to be the text they can search for.
+  it('finds a row by the error its detail cell shows', async () => {
+    eventsFixture = [
+      event({ operationId: 'op-failed', result: 'failure', errorDetails: 'no such container' }),
+      event({ operationId: 'op-ok' }),
+    ]
+
+    setRouteQuery({ q: 'no such container' })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAllComponents(ActivityRow)
+    expect(rows).toHaveLength(1)
+    expect((rows[0].props() as { event: AuditEvent }).event.operationId).toBe('op-failed')
+  })
+
   it('?runId= filters server-side and shows a dismissible chip', async () => {
     setRouteQuery({ runId: 'run-12345678' })
     const wrapper = mountPage()

@@ -1,0 +1,38 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { useI18n } from 'vue-i18n'
+
+import type { AuditEvent } from '@/api/audit'
+import { auditDetailText } from '@/lib/auditOutcome'
+
+/**
+ * useAuditDetailText binds the Activity detail formatter to the live translator.
+ *
+ * The formatting itself lives in `lib/auditOutcome.ts`, as a pure mapping from an event to the
+ * sentence its Detail column shows: it is a long explicit switch — @intlify/vue-i18n/no-dynamic-keys
+ * is an error here, so no key may be interpolated — and that is worth testing directly rather than
+ * through a component. Both the column and the Activity search call this, so an operator can always
+ * find what they can see.
+ */
+export function useAuditDetailText(): (event: AuditEvent) => string {
+  const { t } = useI18n()
+
+  return (event: AuditEvent): string => auditDetailText(t, event)
+}

@@ -23,6 +23,9 @@ import type { components } from './types.gen'
 export type AuditEvent = components['schemas']['AuditEvent']
 export type PaginationMeta = components['schemas']['PaginationMeta']
 export type AuditFacets = components['schemas']['AuditFacets']
+// The structured phrase an Activity row renders. Absent on rows written before it existed, and on
+// actions whose name is the whole phrase.
+export type AuditOutcome = components['schemas']['AuditOutcome']
 
 export interface ListAuditParams {
   actor?: string

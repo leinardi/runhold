@@ -89,6 +89,122 @@
       "1h": "Last hour",
       "24h": "Last 24 hours",
       "7d": "Last 7 days"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Refused before anything ran:",
+        "policy": "Skipped by policy:",
+        "blocked": "Blocked:",
+        "cleared": "Cleared:"
+      },
+      "reason": {
+        "agentOffline": "the node's agent is offline",
+        "quarantined": "quarantined after an unresolved outcome",
+        "policyBlocked": "update policy",
+        "targetBusy": "another action holds this target",
+        "protectOverridden": "protect labels overridden",
+        "jobLocked": "another run of this job is active",
+        "current": "already current",
+        "pinned": "pinned digest",
+        "semverPinned": "semver-pinned",
+        "monitor": "monitor-only",
+        "authFailed": "registry authentication failed",
+        "forbidden": "registry access forbidden",
+        "noCredential": "no registry credential",
+        "instanceStopped": "not every instance is running",
+        "mixedImages": "the instances run different images",
+        "noImageCheck": "no image check has resolved this image yet",
+        "registryHost": "registry {host}",
+        "dryRun": "preview only, nothing was changed",
+        "protected": "protected by runhold.prune.protect",
+        "noSinglePlatform": "the engine did not report one platform and registry",
+        "agentIneligible": "this node's agent cannot refresh it",
+        "registryAuthFailed": "registry authentication failed",
+        "noRegistryCredential": "no registry credential"
+      },
+      "reasonSlug": "reason: {reason}",
+      "lifecycle": {
+        "rollingRestart": "rolling restart",
+        "restarted": "restarted {object}",
+        "stopped": "stopped {object}",
+        "removed": "removed {object}"
+      },
+      "priorState": {
+        "created": "created",
+        "running": "running",
+        "paused": "paused",
+        "restarting": "restarting",
+        "removing": "removing",
+        "stopped": "stopped",
+        "dead": "dead"
+      },
+      "object": {
+        "service": "service",
+        "composeService": "Compose service",
+        "container": "container",
+        "node": "node",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret",
+        "resource": "resource"
+      },
+      "digest": {
+        "refreshedFromTo": "updated {from} → {to}",
+        "refreshed": "updated to {to}",
+        "unchanged": "no change · digest current",
+        "mixed": "instances ended on different digests",
+        "unknown": "the digest afterwards could not be read",
+        "instances": "{refreshed} of {total} instances refreshed",
+        "refreshedUnnamed": "updated, digest unreadable"
+      },
+      "prune": {
+        "reclaimed": "reclaimed {bytes}",
+        "wouldReclaim": "would reclaim {bytes}",
+        "removed": "{count} removed",
+        "protectedSkipped": "{count} protected",
+        "nothingToPrune": "nothing to prune",
+        "nothingRemoved": "nothing removed"
+      },
+      "run": {
+        "dryRun": "dry run",
+        "counts": "{scanned} scanned · {updated} updated · {skipped} skipped · {failed} failed"
+      },
+      "terminal": {
+        "accepted": "session accepted",
+        "acceptedOn": "session accepted on {node}",
+        "custom": "custom command",
+        "attached": "attached",
+        "attachedTakeover": "attached · takeover",
+        "detached": "detached",
+        "endRequested": "end requested",
+        "ended": "ended",
+        "endedAfter": "ended after {duration}",
+        "exit": "exit {code}",
+        "noExit": "no process ran",
+        "endReason": {
+          "endedByOperator": "ended by an operator",
+          "idleTimeout": "idle too long",
+          "lifetimeExceeded": "maximum session length reached",
+          "agentDisconnected": "the node's agent disconnected",
+          "superseded": "superseded by another session",
+          "controllerShutdown": "the controller shut down",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "timed out",
+        "canceled": "canceled",
+        "sendFailed": "never reached the agent",
+        "orphaned": "the controller restarted before this settled",
+        "runFailed": "the run failed",
+        "unrecognizedStatus": "the agent's answer could not be read",
+        "malformedPayload": "the agent's answer could not be read",
+        "code": "failed: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "timed out — outcome unknown",
+        "canceledUnknown": "canceled — outcome unknown"
+      }
     }
   }
 }
