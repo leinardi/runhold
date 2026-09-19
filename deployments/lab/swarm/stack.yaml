@@ -1,0 +1,263 @@
+# Runhold lab: Swarm stack rhlab. Deployed by lab.sh with LAB_ID and LAB_APP_IMAGE in the
+# environment (docker stack deploy interpolates from there); never deploy it by hand.
+#
+# Service labels (deploy.labels) carry the ownership and opt-in labels Runhold reads. Container
+# labels carry only runhold.lab.id, so the lab's teardown can also find a straggling task container.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "1m"
+    max-file: "2"
+
+x-managed: &managed
+  runhold.lab.id: ${LAB_ID}
+  runhold.managed: "true"
+
+x-owned: &owned
+  runhold.lab.id: ${LAB_ID}
+
+services:
+  replicated:
+    image: traefik/whoami:v1.10.0
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    ports:
+      - target: 8080
+        published: 5056
+        protocol: tcp
+        mode: ingress
+    deploy:
+      replicas: 3
+      labels: *managed
+
+  global:
+    image: registry.k8s.io/pause:3.10
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      mode: global
+      labels: *managed
+
+  scaled-zero:
+    image: busybox:1.36
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      replicas: 0
+      labels: *managed
+
+  job-ok:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - echo 'job done'
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      mode: replicated-job
+      labels: *managed
+
+  job-fail:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - echo 'job failed' >&2; exit 1
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: none
+      labels: *managed
+
+  global-job:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - echo 'global job done'
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      mode: global-job
+      labels: *managed
+
+  crashloop:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - echo 'crashing' >&2; exit 1
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      restart_policy:
+        condition: any
+        delay: 5s
+      labels: *managed
+
+  pending:
+    image: busybox:1.36
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      placement:
+        constraints:
+          - node.labels.rhlab.unsatisfiable == true
+      labels: *managed
+
+  # Pinned to the digest the lab registry served at deploy time; after 'lab.sh bump' the registry
+  # advertises a newer one.
+  stale-digest:
+    image: ${LAB_APP_IMAGE}
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      labels: *managed
+
+  outdated:
+    image: alpine:3.18.0
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      labels: *managed
+
+  bash:
+    image: bash:5.2
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    volumes:
+      - data:/data
+    secrets:
+      - token
+    configs:
+      - source: app_conf
+        target: /etc/rhlab/app.conf
+    deploy:
+      labels: *managed
+
+  no-shell:
+    image: traefik/whoami:v1.10.0
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    ports:
+      - target: 8080
+        published: 5057
+        protocol: tcp
+        mode: host
+    deploy:
+      labels: *managed
+
+  # The one stack service that is deliberately not opted in.
+  unmanaged:
+    image: alpine:3.20
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      labels: *owned
+
+  # swarm/post-deploy.sh pushes a failing update into each of the next two.
+  rollback:
+    image: busybox:1.36
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      update_config:
+        failure_action: rollback
+        monitor: 5s
+      labels: *managed
+
+  update-paused:
+    image: busybox:1.36
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      update_config:
+        failure_action: pause
+        monitor: 5s
+      labels: *managed
+
+networks:
+  appnet:
+    driver: overlay
+    attachable: true
+    labels: *managed
+
+volumes:
+  data:
+    labels: *managed
+
+secrets:
+  token:
+    file: ../compose/web/secret.txt
+    labels: *managed
+
+configs:
+  app_conf:
+    file: ./app.conf
+    labels: *managed
