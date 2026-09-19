@@ -136,6 +136,16 @@ Audit record fields:
 - End time.
 - Result.
 - Error details.
+- Outcome: what the operation actually did, structured so the console can render it as a localized
+  phrase.
+
+The outcome carries no free text. It is a closed union of enums, counts, bytes, digests and
+hostnames, every value of it drawn from a vocabulary this codebase names, and anything else is
+rejected on read rather than displayed — so there is nothing in it to redact. Two fields are
+forbidden by construction because they are prose that can quote a registry URL or a credential: a
+Compose refusal's agent-built `detail`, and the engine's own registry failure text. The terminal
+arm in particular carries only *whether* a command other than the configured default shells was
+asked for: never the command itself, and never a shell name.
 
 Terminal sessions record `terminal.start` (acceptance, before the start is dispatched),
 `terminal.attach`, `terminal.detach`, `terminal.end_requested` (the admin who asked, who need not

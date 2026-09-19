@@ -180,14 +180,22 @@ const TIMELINE_SOURCE: Record<string, ServiceTimelineEntry['source']> = {
 export function listServiceTimelineData(id: string): ServiceTimelineList {
   const workload = DL.workloads.find(w => serviceId(w.id) === id)
   const rows = (workload ? DL.timeline[workload.id] : undefined) ?? []
-  const items = rows.map((row, idx) => {
-    const entry = row as { t: string; kind: string; src: string; text: string }
+  const items = rows.map((entry, idx): ServiceTimelineEntry => {
+    // An audit-lane fixture carries the same structured fields the real endpoint returns, so demo
+    // mode renders the phrase through the app's own formatter. Every other lane has only its
+    // sentence, which is the action token the kit shows.
+    const source = TIMELINE_SOURCE[entry.src] ?? 'docker'
+
     return {
       id: `${id}-tl-${idx}`,
       at: relativeToISO(entry.t),
-      source: TIMELINE_SOURCE[entry.src] ?? 'docker',
+      source,
       kind: (entry.kind as ServiceTimelineEntry['kind']) ?? 'info',
-      action: entry.text,
+      action: entry.action ?? entry.text,
+      ...(entry.summary ? { summary: entry.summary } : {}),
+      ...(entry.node ? { node: entry.node } : {}),
+      ...(entry.result ? { result: entry.result as ServiceTimelineEntry['result'] } : {}),
+      ...(entry.outcome ? { outcome: entry.outcome as ServiceTimelineEntry['outcome'] } : {}),
     }
   })
   return { items, total: items.length }

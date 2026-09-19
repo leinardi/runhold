@@ -423,6 +423,15 @@ External sink delivery (v0.5: webhook, syslog) reads from this table.
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
 | `run_id` | TEXT |  | The maintenance run that produced this event, `NULL` for manual work (v0.4a). |
+| `outcome` | TEXT |  | v0.6 (migration 040). JSON: what the operation actually did, as a discriminated union keyed on `kind` — `lifecycle`, `digest`, `prune`, `run`, `reason`, `terminal`, `error`. Structured, never prose: enums, counts, bytes, digests and hostnames only. `NULL` for rows written before it existed and for actions whose own name is the whole phrase. |
+
+`outcome` is what the console renders the Activity "Detail" column and the service timeline from.
+It is structured rather than a sentence for two reasons: the console is localized, so English
+stored here could not be translated; and a column with no free text in it has nothing to redact —
+the fields an agent or a registry can influence are closed vocabularies, and the two that carry
+arbitrary prose (a Compose refusal's `detail`, the engine's own registry failure text) are
+forbidden by construction. Every reader goes through one total validator, and a stored value it
+cannot name is omitted rather than returned.
 
 `indeterminate` (v0.6) is a **terminal** result, not a "still running" one: it records that the
 outcome of a mutation can no longer be learned — a forced kill, a lost transport, or an intent the

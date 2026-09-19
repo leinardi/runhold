@@ -1440,6 +1440,10 @@ window.DL = (function() {
 
   /* Event timeline — merges Docker events, task state changes, Runhold
      operations, notifications, and audit entries. `src` is the lane. */
+  /* Timeline rows. text is what this kit renders; the audit-lane rows also carry the structured
+     fields the product's own endpoint returns — action, summary, node, result and outcome — so
+     demo mode exercises the same client-side formatter the Activity list uses rather than showing
+     a sentence nothing produces. */
   const timeline = {
     traefik: [
       { t: "13:47:51", kind: "ok", src: "task", text: "Rollback completed · 2 tasks healthy on previous spec" },
@@ -1447,7 +1451,11 @@ window.DL = (function() {
       { t: "13:47:02", kind: "danger", src: "task", text: "Task traefik.2 rejected on pollux · health check failed" },
       { t: "13:46:40", kind: "warn", src: "event", text: "Update paused · max failure ratio exceeded" },
       { t: "13:46:02", kind: "info", src: "op", text: "Manual restart by roberto (rolling · 2 tasks)" },
-      { t: "13:45:58", kind: "info", src: "audit", text: "service_restart recorded · actor roberto" }
+      {
+        t: "13:45:58", kind: "ok", src: "audit", text: "service.restart · roberto · rolling restart",
+        action: "service.restart", summary: "roberto", node: "castor", result: "success",
+        outcome: { kind: "lifecycle", lifecycle: { op: "restart", objectKind: "service", mode: "rolling" } }
+      }
     ],
     "redis-cache": [
       { t: "14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
@@ -1457,7 +1465,12 @@ window.DL = (function() {
       { t: "14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
       { t: "14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
       { t: "14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
-      { t: "14:00:29", kind: "info", src: "audit", text: "image_digest_refresh recorded · actor scheduler" }
+      {
+        t: "14:00:29", kind: "ok", src: "audit",
+        text: "service.image_digest_refresh · scheduler · no change · digest current",
+        action: "service.image_digest_refresh", summary: "scheduler", node: "castor",
+        result: "success", outcome: { kind: "digest", digest: { change: "unchanged" } }
+      }
     ],
     payments: [
       { t: "13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
@@ -1465,7 +1478,15 @@ window.DL = (function() {
       { t: "13:55:10", kind: "info", src: "event", text: "Service update started" }
     ],
     "internal-api": [
-      { t: "08:00:12", kind: "warn", src: "op", text: "Image check failed · 401 Unauthorized (ghcr.io/acme)" },
+      {
+        /* The refusal case: the row shows the phrase, and the raw error is not repeated beside
+           it — the backend leaves it out of summary once there is an outcome. */
+        t: "08:00:12", kind: "info", src: "audit",
+        text: "refresh.skipped · scheduler · registry authentication failed",
+        action: "refresh.skipped", summary: "scheduler", node: "castor",
+        result: "success",
+        outcome: { kind: "reason", reason: { phase: "preflight", reason: "auth-failed" } }
+      },
       { t: "08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
     ],
     "backup-runner": [
@@ -1713,141 +1734,225 @@ window.DL = (function() {
     }
   ];
 
-  /* Activity (audit/event log). Canonical format: YYYY-MM-DD HH:MM · actor ·
-     action_type (snake_case) · target · result detail — the timestamp matches
-     the Recent-runs table so the two surfaces read identically. Each row links
-     to its entry. */
+  /* Activity (audit/event log). Every action here is one the product actually emits: the
+     dispatched ones from internal/transport/wire/wire.go, plus the records the controller writes
+     by itself (job.run, refresh.skipped, terminal.*). Every detail string is what the console's
+     own formatter produces from the outcome beside it (web/src/lib/auditOutcome.ts), and every
+     outcome is one the backend can actually write and audit.ParseOutcome accepts on read.
+
+     Each row carries three things the earlier fixtures did not: targetType, because a target name
+     alone cannot say whether "traefik" is a service or a container; result in the API's own
+     vocabulary (success | failure | partial | indeterminate) rather than the ok/warn/fail/skip
+     shorthand; and outcome, the structured record the Detail column is rendered from. detail is
+     kept as the rendered string so this kit stays readable on its own. */
   const activity = [
     {
       t: "2026-06-03 14:01",
       rel: "4m ago",
       actor: "roberto",
-      action: "image_digest_refresh",
+      action: "service.image_digest_refresh",
       target: "traefik",
+      targetType: "service",
       node: "castor",
       trigger: "manual",
-      result: "ok",
-      detail: "updated sha256:8be4… → sha256:e210…"
+      result: "success",
+      outcome: {
+        kind: "digest",
+        digest: {
+          change: "refreshed",
+          from: "sha256:8be4d1b1a31cbb1bb9b34a4d1f8a8e3d2c0b9a87665544332211ffeeddccbbaa",
+          to: "sha256:e2109b0d3c4a5f6e7d8c9b0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e"
+        }
+      },
+      detail: "updated sha256:8be4d1b1a…bbaa → sha256:e2109b0d3…3d4e"
     },
     {
       t: "2026-06-03 14:00",
       rel: "5m ago",
       actor: "scheduler",
-      action: "service_update",
-      target: "api-gateway",
+      action: "compose.image_digest_refresh",
+      target: "media/jellyfin",
+      targetType: "compose_service",
       node: "castor",
       trigger: "scheduled",
-      result: "ok",
-      detail: "rolling update started · 3 tasks"
+      result: "success",
+      outcome: {
+        kind: "digest",
+        digest: {
+          change: "refreshed",
+          to: "sha256:aa17c4e6d5b8f9021324354657687980a1b2c3d4e5f60718293a4b5c6d7e8f90",
+          instances: { total: 3, refreshed: 3, settled: 3 }
+        }
+      },
+      detail: "updated to sha256:aa17c4e6d…8f90 · 3 of 3 instances refreshed"
     },
     {
+      /* A refresh the controller never got an answer for. It is the one result an operator must
+         not read past: the target stays blocked until someone acknowledges it. */
       t: "2026-06-03 13:56",
       rel: "9m ago",
       actor: "scheduler",
-      action: "service_rollback",
+      action: "service.image_digest_refresh",
       target: "payments",
+      targetType: "service",
       node: "pollux",
-      trigger: "auto",
-      result: "warn",
-      detail: "rollback paused · failure ratio exceeded"
+      trigger: "scheduled",
+      result: "indeterminate",
+      outcome: { kind: "error", error: { code: "timeout" } },
+      detail: "timed out — outcome unknown"
     },
     {
       t: "2026-06-03 13:46",
       rel: "19m ago",
       actor: "roberto",
-      action: "service_restart",
+      action: "service.restart",
       target: "traefik",
+      targetType: "service",
       node: "castor",
       trigger: "manual",
-      result: "ok",
-      detail: "rolling · 2 tasks"
+      result: "success",
+      /* No task count: the honest one would have to come from the agent, and the controller
+         does not have it. See STATUS.md's recorded gap. */
+      outcome: {
+        kind: "lifecycle",
+        lifecycle: { op: "restart", objectKind: "service", mode: "rolling" }
+      },
+      detail: "rolling restart"
     },
     {
       t: "2026-06-03 13:04",
       rel: "1h ago",
       actor: "scheduler",
-      action: "job_run",
-      target: "backup-runner",
+      action: "job.run",
+      target: "digest-refresh",
+      targetType: "job",
       node: "castor",
       trigger: "scheduled",
-      result: "ok",
-      detail: "completed · exit 0 · 1.2 GB"
+      result: "success",
+      outcome: { kind: "run", run: { scanned: 12, updated: 2, skipped: 10, failed: 0 } },
+      detail: "12 scanned · 2 updated · 10 skipped · 0 failed"
     },
     {
       t: "2026-06-03 11:20",
       rel: "3h ago",
       actor: "scheduler",
-      action: "node_prune",
+      action: "node.prune",
       target: "pollux",
+      targetType: "node",
       node: "pollux",
       trigger: "scheduled",
-      result: "ok",
-      detail: "reclaimed 1.84 GB"
+      result: "success",
+      outcome: {
+        kind: "prune",
+        prune: { reclaimedBytes: 1840000000, removed: 12, containers: 4, images: 8, protectedSkipped: 2 }
+      },
+      detail: "reclaimed 1.8 GB · 12 removed · 2 protected"
     },
     {
       t: "2026-06-03 10:58",
       rel: "3h ago",
       actor: "ada",
-      action: "container_remove",
-      target: "redis-cache.1",
+      action: "container.remove",
+      target: "redis-cache.1.b3f0aa",
+      targetType: "container",
       node: "helios",
       trigger: "manual",
-      result: "ok",
+      result: "success",
+      outcome: {
+        kind: "lifecycle",
+        lifecycle: { op: "remove", objectKind: "container", priorState: "exited" }
+      },
       detail: "removed stopped container"
     },
     {
       t: "2026-06-03 08:31",
       rel: "6h ago",
       actor: "scheduler",
-      action: "image_scan",
-      target: "helios",
+      action: "refresh.skipped",
+      target: "redis-cache",
+      targetType: "service",
       node: "helios",
       trigger: "scheduled",
-      result: "warn",
-      detail: "partial · agent offline · 1 skipped"
+      result: "success",
+      /* A skip is a decision the run carried out, so it is a success — the reason is the point.
+         Recorded once per change, not once per scan tick. */
+      outcome: { kind: "reason", reason: { phase: "preflight", reason: "agent-offline" } },
+      detail: "Refused before anything ran: the node's agent is offline"
     },
     {
       t: "2026-06-03 08:00",
       rel: "6h ago",
       actor: "scheduler",
-      action: "image_digest_refresh",
+      action: "refresh.skipped",
       target: "internal-api",
+      targetType: "service",
       node: "castor",
       trigger: "scheduled",
-      result: "fail",
-      detail: "401 Unauthorized · token expired"
+      result: "success",
+      /* A registry that rejects the credential is a refusal, not a failed action: the refresh
+         never ran, so the run records why it was skipped. The reason is the image-check state
+         slug and nothing else — never the registry's own failure text, which is prose that can
+         name a URL. */
+      outcome: { kind: "reason", reason: { phase: "preflight", reason: "auth-failed" } },
+      detail: "Refused before anything ran: registry authentication failed"
     },
     {
+      /* The failure case: an action the agent ran and answered for, carrying the error code it
+         reported. The container was gone by the time the restart reached the node. */
+      t: "2026-06-03 07:12",
+      rel: "7h ago",
+      actor: "ada",
+      action: "container.restart",
+      target: "api-gateway.1.g1a7e3",
+      targetType: "container",
+      node: "castor",
+      trigger: "manual",
+      result: "failure",
+      outcome: { kind: "error", error: { code: "not_found" } },
+      detail: "failed: not_found"
+    },
+    {
+      /* terminal.start records that the controller ACCEPTED the session. It is written before
+         anything is dispatched, so it cannot say a shell was opened — an agent that refuses the
+         start would still have produced this row. */
       t: "2026-06-03 03:30",
       rel: "11h ago",
       actor: "roberto",
-      action: "terminal_session",
-      target: "jellyfin",
+      action: "terminal.start",
+      target: "jellyfin.1",
+      targetType: "container",
       node: "pollux",
       trigger: "manual",
-      result: "ok",
-      detail: "opened shell on pollux"
+      result: "success",
+      outcome: { kind: "terminal", terminal: { event: "start", node: "pollux" } },
+      detail: "session accepted on pollux"
     },
     {
       t: "2026-06-03 03:01",
       rel: "11h ago",
       actor: "scheduler",
-      action: "image_digest_refresh",
+      action: "refresh.skipped",
       target: "qbittorrent",
+      targetType: "service",
       node: "castor",
       trigger: "scheduled",
-      result: "skip",
-      detail: "skipped: pinned tag"
+      result: "success",
+      /* Not "pinned": a digest-only pinned reference writes no skip row at all on the Swarm
+         path (ClassDigestOnlyPinned). Policy-blocked there means semver-pinned or monitor. */
+      outcome: { kind: "reason", reason: { phase: "policy", reason: "semver-pinned" } },
+      detail: "Skipped by policy: semver-pinned"
     },
     {
       t: "2026-06-03 03:00",
       rel: "11h ago",
       actor: "scheduler",
-      action: "image_digest_refresh",
+      action: "service.image_digest_refresh",
       target: "postgres",
+      targetType: "service",
       node: "castor",
       trigger: "scheduled",
-      result: "ok",
+      result: "success",
+      outcome: { kind: "digest", digest: { change: "unchanged" } },
       detail: "no change · digest current"
     }
   ];

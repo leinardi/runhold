@@ -43,7 +43,7 @@ describe('demo adapter timestamps', () => {
       event => event.targetName === 'traefik' && event.action === 'service.restart',
     )
     const timeline = traefik
-      ? adapter.listServiceTimelineData(traefik.serviceId).items.find(entry => entry.action.includes('service_restart recorded'))
+      ? adapter.listServiceTimelineData(traefik.serviceId).items.find(entry => entry.action === 'service.restart')
       : undefined
 
     expect(audit).toBeDefined()

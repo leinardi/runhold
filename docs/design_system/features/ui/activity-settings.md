@@ -46,11 +46,31 @@ date/time (mono) | icon tile | actor | action (mono) | target | detail | jump ic
 Example rows:
 
 ```text
-2026-06-02 03:00:00  scheduler  image_digest_refresh  traefik       updated sha256:aaa -> sha256:bbb  ›
-2026-06-02 03:01:00  scheduler  image_digest_refresh  qbittorrent   skipped: pinned tag               ›
-2026-06-02 03:30:00  roberto    terminal.start        jellyfin      started /bin/sh on castor         ›
-2026-06-02 04:00:00  scheduler  node_prune            pollux         reclaimed 1.4 GB                 ›
+2026-06-02 03:00:00  scheduler  service.image_digest_refresh  traefik      updated sha256:8be4d1b1a…bbaa → sha256:e2109b0d3…3d4e  ›
+2026-06-02 03:01:00  scheduler  refresh.skipped               qbittorrent  Skipped by policy: semver-pinned                         ›
+2026-06-02 03:30:00  roberto    terminal.start                jellyfin.1   session accepted on pollux                               ›
+2026-06-02 04:00:00  scheduler  node.prune                    pollux       reclaimed 1.8 GB · 12 removed · 2 protected              ›
 ```
+
+### What the detail cell is backed by
+
+The cell is rendered client-side from the event's structured `outcome` — enums, counts, bytes,
+digests and hostnames, never a stored sentence. Two reasons, both load-bearing: the console is
+localized and `@intlify/vue-i18n/no-dynamic-keys` is an error, so every phrase is assembled by an
+explicit switch in the frontend and English stored in the column could not be translated; and with
+no free text in the column there is nothing in it to redact.
+
+When an event carries no outcome — an action whose own name is the whole phrase (`inspect.*`,
+`inventory.refresh`), a row written before outcomes existed, or a stored value that failed
+validation on read — the cell falls back to the error the action reported, and then to the target
+type and trigger. The free-text search reads the same three rungs, so what an operator can see is
+what they can find.
+
+`terminal.start` records that the controller **accepted** a session, not that a shell was opened:
+the row is written before anything is dispatched, so an agent that refuses the start would still
+have produced it. A phrase naming a shell — "started /bin/sh on castor" — is therefore not
+producible, and the controller does not know the resolved shell in any case; it stores the
+candidate list. The session's own record says `session accepted on <node>`.
 
 The jump icon opens the row's **subject**: a workload, a container, or a node goes to its detail
 page, and a job-targeted event carrying a `runId` goes to that run report. When the target has no

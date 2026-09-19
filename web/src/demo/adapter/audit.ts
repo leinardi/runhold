@@ -24,33 +24,54 @@ import { countFacet, nodeId, serviceId, containerId, auditId, type AuditEvent, t
 import { NODE_SLUGS } from './indexes'
 import { ALL_MAINT_RUNS } from './maintenance'
 
-function resolveAuditTargetType(action: string, target: string): AuditEvent['targetType'] {
-  if (action.startsWith('node_') || NODE_SLUGS.has(target)) return 'node'
-  if (action.startsWith('container_')) return 'container'
-  return 'service'
+// The fixture states its own target type. It used to be guessed from the action name's prefix,
+// which only worked while the fixtures spelled actions with underscores: the real vocabulary is
+// dotted (container.remove, node.prune), so every row would now resolve to a service — and the id
+// resolver, which guessed again on its own, would mint a service id for a container.
+function resolveAuditTargetType(targetType: string, target: string): AuditEvent['targetType'] {
+  if (targetType) return targetType as AuditEvent['targetType']
+
+  return NODE_SLUGS.has(target) ? 'node' : 'service'
 }
 
-function resolveAuditTargetId(action: string, target: string): string {
-  const type = resolveAuditTargetType(action, target)
+function resolveAuditTargetId(type: AuditEvent['targetType'], target: string): string {
   if (type === 'node') return nodeId(target)
   if (type === 'container') return containerId(target)
+  // A job is addressed by its own name, which is what the controller records as both the id and
+  // the name of the target (internal/maintenance/runner_audit.go). Hashing it would send the run
+  // report link to a job that does not exist.
+  if (type === 'job') return target
+  // A Compose target is named "project/service" but addressed by the workload it is, and the demo
+  // workloads are keyed by the Compose service name alone.
+  if (type === 'compose_service') return serviceId(target.slice(target.lastIndexOf('/') + 1))
+
   return serviceId(target)
 }
 
+// The fixtures speak the API's own result vocabulary. Collapsing everything that was not "ok" to
+// partial, as this did, meant demo mode could never show a failure or an unresolved outcome — the
+// two rows an operator most needs to recognize.
+const AUDIT_RESULTS = new Set(['success', 'failure', 'partial', 'indeterminate'])
+
+function resolveAuditResult(result: string): AuditEvent['result'] {
+  return (AUDIT_RESULTS.has(result) ? result : 'partial') as AuditEvent['result']
+}
+
 function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
-  // "ok" → "success"; "warn" | "skip" → "partial" (no direct equivalent in real schema)
-  const result: AuditEvent['result'] = a.result === 'ok' ? 'success' : 'partial'
+  const targetType = resolveAuditTargetType(a.targetType, a.target)
+
   return {
     operationId: auditId(index),
     trigger: a.trigger === 'manual' ? 'manual' : 'schedule',
     actor: a.actor,
-    targetType: resolveAuditTargetType(a.action, a.target),
-    targetId: resolveAuditTargetId(a.action, a.target),
+    targetType,
+    targetId: resolveAuditTargetId(targetType, a.target),
     targetName: a.target,
     nodeId: a.node ? nodeId(a.node) : null,
-    action: a.action.replace(/_/g, '.'),
-    result,
+    action: a.action,
+    result: resolveAuditResult(a.result),
     errorDetails: null,
+    outcome: a.outcome as AuditEvent['outcome'],
     startedAt: relativeToISO(a.t),
     endedAt: relativeToISO(a.t),
   }

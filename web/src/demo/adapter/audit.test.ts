@@ -1,0 +1,128 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+
+import { listAuditData } from '@/demo/adapter/audit'
+import { listJobsData } from '@/demo/adapter/maintenance'
+// AuditEvent comes from the adapter's own mappers, which is where the adapter takes it from too.
+// The same name is also exported by @/api/audit, and importing it from both here would make the
+// pair ambiguous to resolve.
+import { auditId, containerId, nodeId, serviceId, type AuditEvent } from '@/demo/adapter/mappers'
+import { DL } from '@/demo/dataset'
+import { auditDetailText, type Translate } from '@/lib/auditOutcome'
+import { makeTestI18n } from '@/test/i18n'
+
+function events(): AuditEvent[] {
+  return listAuditData(new URLSearchParams({ limit: '200' })).events as AuditEvent[]
+}
+
+function byAction(action: string): AuditEvent {
+  const found = events().find((e) => e.action === action)
+  expect(found, `no demo audit event for ${action}`).toBeDefined()
+
+  return found!
+}
+
+describe('demo audit adapter', () => {
+  // The fixtures speak the product's own dotted action vocabulary. The target type used to be
+  // guessed from an action's underscore prefix, so every dotted action resolved to a service — and
+  // the id resolver guessed again on its own, minting a service id for a container.
+  it.each([
+    ['container.remove', 'container', containerId],
+    ['node.prune', 'node', nodeId],
+    ['service.restart', 'service', serviceId],
+  ])('%s resolves to a %s target, with the id that kind is addressed by', (action, targetType, id) => {
+    const event = byAction(action)
+
+    expect(event.targetType).toBe(targetType)
+    expect(event.targetId).toBe(id(event.targetName!))
+  })
+
+  // A job is addressed by its own name, not by a hash of it, and that name has to be a job this
+  // demo has: the run report link and the target_id filter are both built from it, so a fixture
+  // naming the design-system's human id groups with nothing and opens nothing.
+  it('addresses a job run by a job name this demo serves', () => {
+    const event = events().find((e) => e.action === 'job.run' && !e.runId)
+    const names = listJobsData().items.map((job) => job.name)
+
+    expect(event?.targetType).toBe('job')
+    expect(event?.targetId).toBe(event?.targetName)
+    expect(names).toContain(event?.targetId)
+  })
+
+  // A Compose target is named "project/service" but addressed by the workload it is, so the id has
+  // to be the workload's, or the row's jump opens a page nothing backs.
+  it('maps a Compose refresh to its own target type, addressed by its workload', () => {
+    const event = events().find((e) => e.targetType === 'compose_service')
+
+    expect(event?.action).toBe('compose.image_digest_refresh')
+    expect(event?.targetName).toBe('media/jellyfin')
+    expect(event?.targetId).toBe(serviceId('jellyfin'))
+  })
+
+  // Collapsing everything that was not "ok" to partial meant demo mode could never show a real
+  // failure or an unresolved outcome — the two rows an operator most needs to recognize.
+  it.each([
+    ['failure', 'api-gateway.1.g1a7e3'],
+    ['indeterminate', 'payments'],
+  ])('keeps a %s result rather than collapsing it', (result, targetName) => {
+    const event = events().find((e) => e.targetName === targetName)
+
+    expect(event?.result).toBe(result)
+  })
+
+  // Without the outcome the demo Activity column would fall back to the target type and trigger,
+  // which is the state this whole milestone replaced.
+  it('carries the structured outcome each row renders its phrase from', () => {
+    const restart = byAction('service.restart')
+
+    expect(restart.outcome?.kind).toBe('lifecycle')
+    expect(restart.outcome?.lifecycle?.mode).toBe('rolling')
+  })
+
+  it('renders every fixture row from an outcome, with none left blank', () => {
+    const fixtureRows = events().filter((e) => !e.runId)
+    const withoutOutcome = fixtureRows.filter((e) => !e.outcome)
+
+    expect(withoutOutcome.map((e) => e.action)).toEqual([])
+  })
+
+  // The kit renders its own `detail` string, the console renders the outcome beside it, and the
+  // fixture header claims the two are the same sentence. They drift silently otherwise — a digest
+  // one character too long reads as a different abbreviation and as nothing the backend would
+  // have stored.
+  it('renders each row to the detail string its fixture claims', () => {
+    const t = makeTestI18n().global.t as unknown as Translate
+    const byOperation = new Map(events().map((e) => [e.operationId, e]))
+
+    const paired = DL.activity
+      .map((row, index) => ({ row, event: byOperation.get(auditId(index)) }))
+      .filter((pair): pair is { row: (typeof DL.activity)[number], event: AuditEvent } => pair.event !== undefined)
+
+    // Without this the comparison below would pass by comparing nothing.
+    expect(paired).toHaveLength(DL.activity.length)
+
+    const drifted = paired
+      .filter(({ row, event }) => auditDetailText(t, event) !== row.detail)
+      .map(({ row, event }) => `${row.action}: rendered "${auditDetailText(t, event)}", fixture says "${row.detail}"`)
+
+    expect(drifted).toEqual([])
+  })
+})

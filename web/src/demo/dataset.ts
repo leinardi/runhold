@@ -252,10 +252,35 @@ export interface DLActivity {
   actor: string
   action: string
   target: string
+  // targetType is stated rather than guessed from the action name: "traefik" alone cannot say
+  // whether it is a service or a container, and a resolver reading the action would have to be
+  // taught every new one.
+  targetType: string
   node: string
   trigger: string
+  // result is the API's own vocabulary (success | failure | partial | indeterminate), so demo mode
+  // can show a real failure and a real unresolved outcome rather than collapsing both to partial.
   result: string
   detail: string
+  // outcome is the structured record the Detail column is rendered from. Shaped like the API's
+  // AuditEvent.outcome; left unknown here because the union is defined by the generated types and
+  // the fixtures are plain data.
+  outcome?: unknown
+}
+
+// DLTimelineEntry is one row of a workload's event timeline. text is what the design-system kit
+// renders; the audit-lane rows also carry the structured fields the product's endpoint returns, so
+// demo mode exercises the real client-side formatter.
+export interface DLTimelineEntry {
+  t: string
+  kind: string
+  src: string
+  text: string
+  action?: string
+  summary?: string
+  node?: string
+  result?: string
+  outcome?: unknown
 }
 
 export interface DLLogLine {
@@ -328,7 +353,7 @@ export interface DLDataset {
   tasks: Record<string, DLTask[]>
   containers: DLContainer[]
   resources: DLResources
-  timeline: Record<string, unknown[]>
+  timeline: Record<string, DLTimelineEntry[]>
   maintenance: DLMaintenanceJob[]
   maintenanceRuns: DLMaintenanceRun[]
   activity: DLActivity[]
