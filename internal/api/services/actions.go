@@ -158,6 +158,11 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 		TargetType: audit.TargetService,
 		TargetName: svc.Name,
 		PrevState:  prevState,
+		// Rolling is what a service restart is: Swarm replaces tasks under the service's own update
+		// config. No task count — the honest one would have to come from the agent, and a number
+		// this handler guessed would be worse than none.
+		Outcome: audit.Lifecycle(
+			audit.LifecycleRestart, audit.TargetService, "", audit.ModeRolling),
 	})
 	if err != nil {
 		writeDispatchError(resp, err)
@@ -259,6 +264,9 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		TargetType: audit.TargetService,
 		TargetName: svc.Name,
 		PrevState:  prevState,
+		// No prior state: a service is not in one runtime state, its tasks are, and they are not
+		// what this row is about.
+		Outcome: audit.Lifecycle(audit.LifecycleRemove, audit.TargetService, "", ""),
 	})
 	if err != nil {
 		writeDispatchError(resp, err)

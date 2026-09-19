@@ -78,6 +78,10 @@ var auditCoverageCases = []struct {
 	// agentScoped appends the enrolled agent's ID to path, for the one endpoint whose target is
 	// identified by (name, agent) rather than by a globally unique Docker ID.
 	agentScoped bool
+	// wantOutcome is the structured outcome the row must carry, asserted through the API so it is
+	// proven to survive ParseOutcome — which omits anything it cannot name, silently. Left nil for
+	// an action whose name is the whole phrase.
+	wantOutcome *audit.LifecycleOutcome
 	// verify overrides the generic 202+operationId assertion below for routes whose response
 	// shape or timing doesn't fit it (e.g. the async maintenance job trigger). When set, the
 	// generic block is skipped entirely and this func is run instead.
@@ -90,6 +94,11 @@ var auditCoverageCases = []struct {
 		specRoute:      "POST /api/containers/{containerId}/restart",
 		wantAction:     string(wire.ActionContainerRestart),
 		wantTargetType: audit.TargetContainer,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRestart,
+			ObjectKind: audit.TargetContainer,
+			PriorState: audit.PriorRunning,
+		},
 	},
 	{
 		name:           "container stop",
@@ -98,6 +107,11 @@ var auditCoverageCases = []struct {
 		specRoute:      "POST /api/containers/{containerId}/stop",
 		wantAction:     string(wire.ActionContainerStop),
 		wantTargetType: audit.TargetContainer,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleStop,
+			ObjectKind: audit.TargetContainer,
+			PriorState: audit.PriorRunning,
+		},
 	},
 	{
 		// Placed before the container-remove case: that one deletes the container this session
@@ -117,6 +131,11 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/containers/{containerId}",
 		wantAction:     string(wire.ActionContainerRemove),
 		wantTargetType: audit.TargetContainer,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetContainer,
+			PriorState: audit.PriorRunning,
+		},
 	},
 	{
 		name:           "service restart",
@@ -125,6 +144,11 @@ var auditCoverageCases = []struct {
 		specRoute:      "POST /api/services/{serviceId}/restart",
 		wantAction:     string(wire.ActionServiceRestart),
 		wantTargetType: audit.TargetService,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRestart,
+			ObjectKind: audit.TargetService,
+			Mode:       audit.ModeRolling,
+		},
 	},
 	{
 		name:           "service refresh digest",
@@ -141,6 +165,10 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/services/{serviceId}",
 		wantAction:     string(wire.ActionServiceRemove),
 		wantTargetType: audit.TargetService,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetService,
+		},
 	},
 	{
 		name:       "node prune plan",
@@ -165,6 +193,10 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/networks/{networkId}",
 		wantAction:     string(wire.ActionNetworkRemove),
 		wantTargetType: audit.TargetNetwork,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetNetwork,
+		},
 	},
 	{
 		// agentId is required: a volume name means nothing without the node it lives on.
@@ -174,7 +206,11 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/volumes/{volumeName}",
 		wantAction:     string(wire.ActionVolumeRemove),
 		wantTargetType: audit.TargetVolume,
-		agentScoped:    true,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetVolume,
+		},
+		agentScoped: true,
 	},
 	{
 		name:           "config remove",
@@ -183,6 +219,10 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/configs/{configId}",
 		wantAction:     string(wire.ActionConfigRemove),
 		wantTargetType: audit.TargetConfig,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetConfig,
+		},
 	},
 	{
 		name:           "secret remove",
@@ -191,6 +231,10 @@ var auditCoverageCases = []struct {
 		specRoute:      "DELETE /api/secrets/{secretId}",
 		wantAction:     string(wire.ActionSecretRemove),
 		wantTargetType: audit.TargetSecret,
+		wantOutcome: &audit.LifecycleOutcome{
+			Op:         audit.LifecycleRemove,
+			ObjectKind: audit.TargetSecret,
+		},
 	},
 	{
 		name:       "quarantine acknowledge",
@@ -695,7 +739,14 @@ func verifyQuarantineAcknowledgeAudit(
 
 		var body struct {
 			Events []struct {
-				Action string `json:"action"`
+				Action  string `json:"action"`
+				Outcome *struct {
+					Kind   string `json:"kind"`
+					Reason *struct {
+						Phase  string `json:"phase"`
+						Reason string `json:"reason"`
+					} `json:"reason"`
+				} `json:"outcome"`
 			} `json:"events"`
 		}
 
@@ -703,8 +754,19 @@ func verifyQuarantineAcknowledgeAudit(
 			return false
 		}
 
-		return len(body.Events) == 1
-	}, waitTimeout, waitPoll, "clearing a quarantine must be audited")
+		if len(body.Events) != 1 {
+			return false
+		}
+
+		// The phrase the Activity row renders. Asserted through the API rather than off the row so
+		// the outcome is proven to survive ParseOutcome, which omits anything it cannot name.
+		outcome := body.Events[0].Outcome
+
+		return outcome != nil && outcome.Kind == string(audit.KindReason) &&
+			outcome.Reason != nil &&
+			outcome.Reason.Phase == string(audit.PhaseCleared) &&
+			outcome.Reason.Reason == string(audit.ReasonQuarantined)
+	}, waitTimeout, waitPoll, "clearing a quarantine must be audited, with the phrase it renders")
 }
 
 func verifyNodePrunePlanAudit(
@@ -1043,6 +1105,10 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 				TargetID   string  `json:"targetId"`
 				TargetType string  `json:"targetType"`
 				NodeID     *string `json:"nodeId"`
+				Outcome    *struct {
+					Kind      string                  `json:"kind"`
+					Lifecycle *audit.LifecycleOutcome `json:"lifecycle"`
+				} `json:"outcome"`
 			}
 
 			err = json.NewDecoder(auditResp.Body).Decode(&event)
@@ -1054,6 +1120,13 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 			if testCase.wantTargetType != "" {
 				assert.Equal(t, string(testCase.wantTargetType), event.TargetType,
 					"the action must be audited under its own target type")
+			}
+
+			if testCase.wantOutcome != nil {
+				require.NotNil(t, event.Outcome,
+					"the row must carry the outcome its Activity phrase is rendered from")
+				assert.Equal(t, string(audit.KindLifecycle), event.Outcome.Kind)
+				assert.Equal(t, testCase.wantOutcome, event.Outcome.Lifecycle)
 			}
 
 			if testCase.agentScoped {

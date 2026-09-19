@@ -93,6 +93,8 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 		TargetName: cont.Name,
 		NodeID:     cont.NodeID.String,
 		PrevState:  prevState,
+		Outcome: audit.Lifecycle(
+			audit.LifecycleRestart, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
 		writeDispatchError(resp, err)
@@ -154,6 +156,8 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 		TargetName: cont.Name,
 		NodeID:     cont.NodeID.String,
 		PrevState:  prevState,
+		Outcome: audit.Lifecycle(
+			audit.LifecycleStop, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
 		writeDispatchError(resp, err)
@@ -310,6 +314,11 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		TargetName: cont.Name,
 		NodeID:     cont.NodeID.String,
 		PrevState:  prevState,
+		// The state it was in is read here, before the removal: afterwards there is no row to ask,
+		// and "removed a stopped container" is a materially different record from "removed a
+		// running one".
+		Outcome: audit.Lifecycle(
+			audit.LifecycleRemove, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
 		writeDispatchError(resp, err)

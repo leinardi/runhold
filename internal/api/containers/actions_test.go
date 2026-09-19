@@ -212,6 +212,23 @@ func TestContainerRemove_ProtectOverride_IsAudited(t *testing.T) {
 	if events[0].Actor != "test-admin" {
 		t.Errorf("actor = %q, want the admin who overrode it", events[0].Actor)
 	}
+
+	// The row renders "protect labels overridden" from this, not from its action name.
+	outcome := events[0].Outcome
+	if outcome == nil || outcome.Reason == nil {
+		t.Fatalf("outcome = %+v, want a reason arm", outcome)
+	}
+
+	if outcome.Reason.Phase != audit.PhaseCleared ||
+		outcome.Reason.Reason != audit.ReasonProtectOverridden {
+		t.Errorf("outcome reason = %q/%q, want %q/%q",
+			outcome.Reason.Phase, outcome.Reason.Reason,
+			audit.PhaseCleared, audit.ReasonProtectOverridden)
+	}
+
+	if !outcome.Valid() {
+		t.Error("the outcome must validate, or it is stored as NULL")
+	}
 }
 
 // TestContainerRemove_ProtectedWithoutOverride_RecordsNothing: the event marks a decision. A

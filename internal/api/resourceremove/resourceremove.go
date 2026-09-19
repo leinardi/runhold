@@ -193,6 +193,9 @@ func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 		TargetName:   removal.TargetName,
 		NodeID:       removal.NodeID,
 		PrevState:    removal.PrevState,
+		// One outcome for four resource kinds: the kind is already the thing that distinguishes
+		// them, and none of a network, volume, config or secret is in a runtime state to record.
+		Outcome: audit.Lifecycle(audit.LifecycleRemove, removal.TargetType, "", ""),
 	})
 	if err != nil {
 		apierr.WriteDispatchError(resp, err)

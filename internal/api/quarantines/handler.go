@@ -188,7 +188,16 @@ func (hdl *Handler) recordAcknowledgement(operation *opctx.Op, quarantine *db.Ac
 		Action:      ActionQuarantineAcknowledge,
 		Result:      audit.ResultSuccess,
 		PrevState:   string(prevState),
-		StartedAt:   now,
-		EndedAt:     now,
+		// Cleared, not blocked: this row is the operator lifting the block, and the block's own
+		// provenance is in prev_state above.
+		Outcome: &audit.Outcome{
+			Kind: audit.KindReason,
+			Reason: &audit.ReasonOutcome{
+				Phase:  audit.PhaseCleared,
+				Reason: audit.ReasonQuarantined,
+			},
+		},
+		StartedAt: now,
+		EndedAt:   now,
 	})
 }

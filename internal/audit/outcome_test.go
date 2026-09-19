@@ -371,3 +371,87 @@ func strings64(char byte) string {
 
 	return string(out)
 }
+
+// TestPriorStateOf covers the mapping from a container inventory row's status word onto the closed
+// vocabulary. The unknown arms matter most: passing a word through would build an outcome that
+// fails validation and is stored as NULL, losing the whole record of what was removed.
+func TestPriorStateOf(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]PriorState{
+		"running":     PriorRunning,
+		"exited":      PriorExited,
+		"created":     PriorCreated,
+		"paused":      PriorPaused,
+		"restarting":  PriorRestarting,
+		"removing":    PriorRemoving,
+		"dead":        PriorDead,
+		"stopped":     PriorStopped,
+		"":            PriorUnknown,
+		"hibernating": PriorUnknown,
+		"Running":     PriorUnknown,
+	}
+
+	for status, want := range cases {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+
+			if got := PriorStateOf(status); got != want {
+				t.Errorf("PriorStateOf(%q) = %q, want %q", status, got, want)
+			}
+		})
+	}
+}
+
+// TestLifecycle_Validates builds the outcome every lifecycle handler now supplies and checks it
+// survives its own validator: one that does not is stored as NULL, which is the silent failure
+// mode this whole union is meant to avoid.
+func TestLifecycle_Validates(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		outcome *Outcome
+	}{
+		{
+			"container remove with prior state",
+			Lifecycle(LifecycleRemove, TargetContainer, PriorExited, ""),
+		},
+		{
+			"service rolling restart",
+			Lifecycle(LifecycleRestart, TargetService, "", ModeRolling),
+		},
+		{
+			"network remove without state or mode",
+			Lifecycle(LifecycleRemove, TargetNetwork, "", ""),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if !tc.outcome.Valid() {
+				t.Fatalf("outcome %+v does not validate", tc.outcome.Lifecycle)
+			}
+
+			stored := MarshalOutcome(tc.outcome)
+			if !stored.Valid {
+				t.Fatal("a valid outcome must be stored, not dropped to NULL")
+			}
+
+			parsed, ok := ParseOutcome([]byte(stored.String))
+			if !ok || parsed.Lifecycle == nil {
+				t.Fatalf("stored outcome %q did not parse back into a lifecycle arm", stored.String)
+			}
+
+			if !reflect.DeepEqual(parsed.Lifecycle, tc.outcome.Lifecycle) {
+				t.Errorf(
+					"round-tripped arm = %+v, want %+v",
+					parsed.Lifecycle,
+					tc.outcome.Lifecycle,
+				)
+			}
+		})
+	}
+}

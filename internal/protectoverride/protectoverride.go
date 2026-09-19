@@ -107,8 +107,15 @@ func Record(ctx context.Context, auditor audit.Auditor, target Target) error {
 		NodeID:     target.NodeID,
 		Action:     Action,
 		Result:     audit.ResultSuccess,
-		StartedAt:  now,
-		EndedAt:    now,
+		Outcome: &audit.Outcome{
+			Kind: audit.KindReason,
+			Reason: &audit.ReasonOutcome{
+				Phase:  audit.PhaseCleared,
+				Reason: audit.ReasonProtectOverridden,
+			},
+		},
+		StartedAt: now,
+		EndedAt:   now,
 	})
 	if err != nil {
 		logger.L().Error("record prune protect override audit",

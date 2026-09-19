@@ -114,6 +114,43 @@ const (
 	PriorUnknown    PriorState = "unknown"
 )
 
+// Lifecycle builds the outcome for a restart, stop or removal that took effect.
+//
+// Called before dispatch, from the inventory row the handler already read: it is what the caller
+// knows to be true if the agent reports plain success. It describes an intention until then, which
+// is why the dispatcher discards it on a timeout and on a failure — those are error outcomes, and
+// the object's prior state is no longer something this record can claim.
+//
+// prior and mode are each optional; pass the empty value where the distinction does not apply. A
+// network has no runtime state, and only a Swarm service restarts in a mode.
+func Lifecycle(op LifecycleOp, kind TargetType, prior PriorState, mode LifecycleMode) *Outcome {
+	return &Outcome{
+		Kind: KindLifecycle,
+		Lifecycle: &LifecycleOutcome{
+			Op:         op,
+			ObjectKind: kind,
+			PriorState: prior,
+			Mode:       mode,
+		},
+	}
+}
+
+// PriorStateOf maps a container inventory row's status onto the closed PriorState vocabulary.
+//
+// The inventory stores Docker's own state word (dockerclient.ContainerInfo.Status is the list
+// response's State), so the mapping is one to one. Anything else — an empty status, a word a newer
+// daemon introduced — is PriorUnknown rather than passed through: an outcome that fails validation
+// is stored as NULL, which would lose the whole record of what was removed over one unfamiliar
+// word.
+func PriorStateOf(status string) PriorState {
+	state := PriorState(status)
+	if _, ok := priorStates[state]; ok {
+		return state
+	}
+
+	return PriorUnknown
+}
+
 // DigestOutcome describes a same-reference digest refresh —
 // "updated sha256:8be4… → sha256:e210…", "no change · digest current".
 type DigestOutcome struct {
