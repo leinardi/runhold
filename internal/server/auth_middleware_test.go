@@ -91,15 +91,45 @@ func probeAgents(t *testing.T, serverURL string, modifyReq func(*http.Request)) 
 	return resp.StatusCode
 }
 
-// TestAuthMode_NoMode verifies unauthenticated (dev) mode allows all requests.
-func TestAuthMode_NoMode(t *testing.T) {
+// TestAuthMode_None verifies the explicit unauthenticated (dev) mode allows all requests.
+func TestAuthMode_None(t *testing.T) {
 	t.Parallel()
 
-	testSrv := newAuthTestServer(t, config.AuthConfig{})
+	testSrv := newAuthTestServer(t, config.AuthConfig{Mode: config.AuthModeNone})
 
 	status := probeAgents(t, testSrv.URL, nil)
 	if status != http.StatusOK {
-		t.Errorf("no-auth mode: got %d, want 200", status)
+		t.Errorf("none mode: got %d, want 200", status)
+	}
+}
+
+// TestAuthMode_EmptyOrUnknownIsRejected verifies the router fails closed: only the explicit none
+// mode grants the anonymous admin, so an empty or unknown mode that reached the server around
+// config validation denies every request, credentials or not.
+func TestAuthMode_EmptyOrUnknownIsRejected(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []string{"", "oidc", "None"} {
+		t.Run("mode_"+mode, func(t *testing.T) {
+			t.Parallel()
+
+			testSrv := newAuthTestServer(t, config.AuthConfig{Mode: mode})
+
+			for name, header := range map[string][2]string{
+				"no_credentials": {},
+				"proxy_header":   {"X-Forwarded-User", "alice"},
+				"bearer":         {"Authorization", "Bearer anything"},
+			} {
+				status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+					if header[0] != "" {
+						req.Header.Set(header[0], header[1])
+					}
+				})
+				if status != http.StatusUnauthorized {
+					t.Errorf("mode %q, %s: got %d, want 401", mode, name, status)
+				}
+			}
+		})
 	}
 }
 

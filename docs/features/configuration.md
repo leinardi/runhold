@@ -130,6 +130,28 @@ warning at startup: nothing expires a session by time, so a detached session liv
 or the controller restarts, or until `max_sessions` refuses new ones. To turn terminals off, set
 `terminal.enabled: false` rather than zeroing a limit.
 
+### 13.1.1 Authentication Mode (`auth.mode`)
+
+`auth.mode` is **required** and has no default. The controller refuses to start when it is empty
+or names an unknown mode — a misspelled key or a config file that was not mounted never silently
+means "no authentication".
+
+| Mode | Meaning | Required fields |
+| --- | --- | --- |
+| `reverse_proxy` | Trust the user header set by an upstream proxy | `role_map` values must be `viewer` or `admin` |
+| `local_admin` | HTTP Basic against a bcrypt password file | `local_admin.password_file` |
+| `api_tokens` | Bearer tokens read from files | at least one `api_tokens[]` entry with `name`, `role` (`viewer`/`admin`), `token_file` |
+| `none` | Authentication disabled; every request is an anonymous admin | — (logs a startup warning; development only) |
+
+A config path passed with `-config` must exist: a missing file is a startup error, not a fall-back
+to defaults. Without `-config`, only defaults and environment variables apply, so
+`RUNHOLD_AUTH__MODE` must be set (for example `RUNHOLD_AUTH__MODE=none` for local development).
+
+> **Upgrade notice (breaking).** Earlier versions treated an unset `auth.mode` as unauthenticated
+> admin access, and ignored a `-config` path that did not exist. Both are now startup errors.
+> Existing deployments that relied on the empty mode must set `auth.mode` explicitly — a real mode
+> for anything reachable by others, or `none` for a local development controller.
+
 ### 13.2 Default Ports
 
 | Component | Port | Protocol | Purpose |
@@ -141,14 +163,16 @@ Ports are configurable via the config file (`server.port`, `agent.port`).
 
 ### 13.3 Environment Variables
 
-Use env vars for bootstrap and container deployment convenience.
+Use env vars for bootstrap and container deployment convenience. Every config key can be set as
+`RUNHOLD_` followed by its path, with nested keys joined by a double underscore; env vars override
+the config file. The config file itself is passed with the controller's `-config` flag.
 
 Examples:
 
 ```text
-RUNHOLD_CONFIG=/config/runhold.yaml
-RUNHOLD_LOG_LEVEL=info
-RUNHOLD_DB_PATH=/data/runhold.db
+RUNHOLD_AUTH__MODE=local_admin
+RUNHOLD_LOG__LEVEL=info
+RUNHOLD_DB__PATH=/data/runhold.db
 ```
 
 ### 13.4 Registry Credentials (v0.2+)

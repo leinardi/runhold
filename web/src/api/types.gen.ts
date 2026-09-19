@@ -4441,7 +4441,7 @@ export interface components {
             };
         };
         ServerInfo: {
-            /** @description Active authentication mode: reverse_proxy, local_admin, api_tokens, or empty (dev). */
+            /** @description Active authentication mode: reverse_proxy, local_admin, api_tokens, or none (authentication disabled; development only). */
             authMode: string;
             /** @description Actor → role mapping (reverse_proxy mode only). */
             roleMap?: {

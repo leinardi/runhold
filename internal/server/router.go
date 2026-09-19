@@ -26,6 +26,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/apitoken"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/auth/localadmin"
@@ -222,8 +223,8 @@ func (srv *Server) buildRouter() *chi.Mux {
 }
 
 // buildAuthMiddleware returns the auth middleware for the configured mode.
-// When mode is "" (development), a passthrough middleware is returned that
-// injects an admin identity so all routes remain accessible.
+// Only mode "none" (development) gets the passthrough that injects an admin identity; an empty
+// or unknown mode denies every request.
 func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 	switch srv.authCfg.Mode {
 	case config.AuthModeReverseProxy:
@@ -250,12 +251,21 @@ func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 
 		return apitoken.Middleware(tokens)
 
-	default:
-		// No auth mode configured — inject admin identity to allow all access.
+	case config.AuthModeNone:
+		// Authentication explicitly disabled (development only) — inject an admin identity.
 		return func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 				ident := identity.Identity{Actor: "anon", Role: identity.RoleAdmin, Source: "none"}
 				next.ServeHTTP(resp, req.WithContext(identity.NewContext(req.Context(), ident)))
+			})
+		}
+
+	default:
+		// Empty or unknown mode. Config validation refuses both, so this is reached only by a
+		// caller that built the server around validation; it fails closed rather than guessing.
+		return func(http.Handler) http.Handler {
+			return http.HandlerFunc(func(resp http.ResponseWriter, _ *http.Request) {
+				apierr.WriteUnauthenticated(resp)
 			})
 		}
 	}

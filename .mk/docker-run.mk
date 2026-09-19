@@ -11,6 +11,9 @@
 DOCKER_SOCKET   ?= /var/run/docker.sock
 CONTROLLER_PORT ?= 8080
 DOCKER_RUN_ARGS ?=
+# auth.mode has no default and the controller refuses to start without one. The local smoke run
+# uses none (unauthenticated, development only); override for anything reachable by others.
+DOCKER_RUN_AUTH_MODE ?= none
 
 # TODO: adjust port, volume paths, and env vars as configuration stabilises.
 .PHONY: docker-run-controller
@@ -18,6 +21,7 @@ docker-run-controller: ## Run the controller image locally
 	docker run --rm \
 		--name "runhold-controller" \
 		-p "$(CONTROLLER_PORT):$(CONTROLLER_PORT)" \
+		-e "RUNHOLD_AUTH__MODE=$(DOCKER_RUN_AUTH_MODE)" \
 		"$(IMAGE_REPO)-controller:$(IMAGE_TAG)" \
 		$(DOCKER_RUN_ARGS)
 

@@ -64,8 +64,8 @@ type ctrlFixture struct {
 // default. Every flag defaults to false, so nothing is implicitly turned on and each caller states
 // what it needs.
 type controllerOpts struct {
-	// auth is the auth configuration. nil means {BootstrapToken: testBootstrapToken}, which is
-	// passthrough admin.
+	// auth is the auth configuration. nil means {Mode: none, BootstrapToken: testBootstrapToken},
+	// which is passthrough admin.
 	auth          *config.AuthConfig
 	terminal      config.TerminalConfig
 	maintenance   config.MaintenanceConfig
@@ -118,7 +118,7 @@ func newController(t *testing.T, opts *controllerOpts) (*ctrlFixture, *server.Se
 		auditor = opts.auditor(t, queries)
 	}
 
-	authCfg := config.AuthConfig{BootstrapToken: testBootstrapToken}
+	authCfg := config.AuthConfig{Mode: config.AuthModeNone, BootstrapToken: testBootstrapToken}
 	if opts.auth != nil {
 		authCfg = *opts.auth
 	}

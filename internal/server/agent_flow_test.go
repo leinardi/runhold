@@ -95,7 +95,7 @@ func newLiveServerWithQueries(
 	srv := server.New(
 		&config.Config{
 			Server: cfg,
-			Auth:   config.AuthConfig{BootstrapToken: bootstrapToken},
+			Auth:   config.AuthConfig{Mode: config.AuthModeNone, BootstrapToken: bootstrapToken},
 			// Terminals are enabled with real limits: the audit-coverage suite drives the terminal
 			// end endpoint through this server, and a zero limit would refuse every session.
 			Terminal: config.TerminalConfig{

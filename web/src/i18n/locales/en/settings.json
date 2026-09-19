@@ -26,7 +26,7 @@
         "reverse_proxy": "Reverse proxy (trusted header)",
         "local_admin": "Local admin (bcrypt password file)",
         "api_tokens": "API tokens (bearer token files)",
-        "": "Unauthenticated (development only)"
+        "none": "None — unauthenticated (development only)"
       },
       "headerUser": "Trusted header",
       "headerUserHelp": "Upstream reverse proxy sets this header to the authenticated username.",

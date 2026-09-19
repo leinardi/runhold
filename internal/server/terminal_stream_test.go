@@ -78,7 +78,11 @@ func newTerminalTestServer(
 func TestTerminalStream_Disabled403(t *testing.T) {
 	t.Parallel()
 
-	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{Enabled: false})
+	sq, _ := newTerminalTestServer(
+		t,
+		config.AuthConfig{Mode: config.AuthModeNone},
+		config.TerminalConfig{Enabled: false},
+	)
 
 	req, err := http.NewRequestWithContext(
 		context.Background(),
@@ -153,10 +157,14 @@ func TestTerminalStream_ViewerForbidden(t *testing.T) {
 func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 	t.Parallel()
 
-	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{
-		Enabled:       true,
-		DefaultShells: []string{"/bin/sh"},
-	})
+	sq, _ := newTerminalTestServer(
+		t,
+		config.AuthConfig{Mode: config.AuthModeNone},
+		config.TerminalConfig{
+			Enabled:       true,
+			DefaultShells: []string{"/bin/sh"},
+		},
+	)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -201,13 +209,17 @@ func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 func TestTerminalStream_UnknownSession_ErrorFrame(t *testing.T) {
 	t.Parallel()
 
-	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{
-		Enabled:             true,
-		DefaultShells:       []string{"/bin/sh"},
-		MaxSessions:         8,
-		MaxSessionsPerOwner: 8,
-		MaxSessionsPerAgent: 8,
-	})
+	sq, _ := newTerminalTestServer(
+		t,
+		config.AuthConfig{Mode: config.AuthModeNone},
+		config.TerminalConfig{
+			Enabled:             true,
+			DefaultShells:       []string{"/bin/sh"},
+			MaxSessions:         8,
+			MaxSessionsPerOwner: 8,
+			MaxSessionsPerAgent: 8,
+		},
+	)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -246,7 +258,8 @@ func TestTerminalStream_StalledBrowserDoesNotStallTheAgent(t *testing.T) {
 
 	const bootstrapToken = "stalled-browser-bootstrap"
 
-	sq, queries := newTerminalTestServer(t, config.AuthConfig{BootstrapToken: bootstrapToken},
+	sq, queries := newTerminalTestServer(t,
+		config.AuthConfig{Mode: config.AuthModeNone, BootstrapToken: bootstrapToken},
 		config.TerminalConfig{
 			Enabled:             true,
 			DefaultShells:       []string{"/bin/sh"},
@@ -342,7 +355,8 @@ func TestTerminalSessions_EndLifecycle(t *testing.T) {
 
 	const bootstrapToken = "end-session-bootstrap"
 
-	sq, queries := newTerminalTestServer(t, config.AuthConfig{BootstrapToken: bootstrapToken},
+	sq, queries := newTerminalTestServer(t,
+		config.AuthConfig{Mode: config.AuthModeNone, BootstrapToken: bootstrapToken},
 		config.TerminalConfig{
 			Enabled:             true,
 			DefaultShells:       []string{"/bin/sh"},

@@ -154,6 +154,7 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 
 	srv := server.New(
 		&config.Config{
+			Auth:          config.AuthConfig{Mode: config.AuthModeNone},
 			Server:        config.ServerConfig{Addr: ":0"},
 			Maintenance:   maintenanceCfg,
 			Inventory:     config.InventoryConfig{CompletenessStaleAfter: time.Minute},
@@ -291,6 +292,7 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 
 	srv := server.New(
 		&config.Config{
+			Auth:   config.AuthConfig{Mode: config.AuthModeNone},
 			Server: config.ServerConfig{Addr: ":0"},
 			Maintenance: config.MaintenanceConfig{
 				Timezone:      "UTC",
@@ -402,6 +404,7 @@ func TestStartupSweep_RunsTheReleasePass(t *testing.T) {
 
 	srv := server.New(
 		&config.Config{
+			Auth:   config.AuthConfig{Mode: config.AuthModeNone},
 			Server: config.ServerConfig{Addr: ":0"},
 			Image:  config.ImageConfig{ReleaseCheckInterval: 6 * time.Hour},
 			Maintenance: config.MaintenanceConfig{

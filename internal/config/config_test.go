@@ -31,7 +31,7 @@ import (
 func TestLoad_TerminalDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestLoad_TerminalValidation(t *testing.T) {
 
 			tmp := t.TempDir() + "/runhold.yaml"
 
-			err := writeFile(tmp, tc.yamlCfg)
+			err := writeControllerConfig(tmp, tc.yamlCfg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,7 +178,7 @@ terminal:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ terminal:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ terminal:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ terminal:
 func TestLoad_MaintenanceDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -325,7 +325,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +367,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ maintenance:
 
 			tmp := t.TempDir() + "/runhold.yaml"
 
-			err := writeFile(tmp, yamlCfg)
+			err := writeControllerConfig(tmp, yamlCfg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -467,7 +467,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +481,7 @@ maintenance:
 func TestLoad_MaintenanceScheduleEnvOverride(t *testing.T) {
 	t.Setenv("RUNHOLD_MAINTENANCE__DIGEST_REFRESH__SCHEDULE", "*/5 * * * *")
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -497,7 +497,7 @@ func TestLoad_MaintenanceScheduleEnvOverride(t *testing.T) {
 func TestLoad_TerminalDefaultShellsEnvOverride(t *testing.T) {
 	t.Setenv("RUNHOLD_TERMINAL__DEFAULT_SHELLS", "/bin/ash,/bin/dash")
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -517,7 +517,7 @@ func TestLoad_TerminalDefaultShellsEnvOverride(t *testing.T) {
 func TestLoad_PruneDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -565,7 +565,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -588,7 +588,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -612,7 +612,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +636,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +663,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -708,7 +708,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -734,7 +734,7 @@ maintenance:
 func TestLoad_DigestRefreshNotifyDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -756,7 +756,7 @@ func TestLoad_DigestRefreshNotifyDefaults(t *testing.T) {
 func TestLoad_ImageScanNotifyDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -774,7 +774,7 @@ func TestLoad_ImageScanNotifyDefaults(t *testing.T) {
 func TestLoad_ImageScanStaleAfterDefault(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -795,7 +795,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -821,7 +821,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -885,7 +885,7 @@ inventory:
 func TestLoad_InventoryCompletenessStaleAfterDefault(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -905,7 +905,7 @@ inventory:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -932,7 +932,7 @@ maintenance:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -946,7 +946,7 @@ maintenance:
 func TestLoad_NotificationsDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1058,7 +1058,7 @@ notifications:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1085,7 +1085,7 @@ notifications:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1109,7 +1109,7 @@ notifications:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1168,7 +1168,7 @@ func TestParseByteSize(t *testing.T) {
 func TestLoad_MetricsDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1194,7 +1194,7 @@ metrics:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1228,7 +1228,7 @@ metrics:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1254,7 +1254,7 @@ metrics:
 
 		tmp := t.TempDir() + "/runhold.yaml"
 
-		err := writeFile(tmp, yamlCfg)
+		err := writeControllerConfig(tmp, yamlCfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1280,7 +1280,7 @@ metrics:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1306,7 +1306,7 @@ audit:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1420,7 +1420,7 @@ audit:
 
 		tmp := t.TempDir() + "/runhold.yaml"
 
-		err := writeFile(tmp, yamlCfg)
+		err := writeControllerConfig(tmp, yamlCfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1514,7 +1514,7 @@ registries:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1528,7 +1528,7 @@ registries:
 func TestLoad_ReleaseDetectionDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1560,7 +1560,7 @@ image:
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1618,7 +1618,7 @@ func TestLoad_ReleaseDetectionRejectsOutOfRange(t *testing.T) {
 
 			tmp := t.TempDir() + "/runhold.yaml"
 
-			err := writeFile(tmp, tc.yaml)
+			err := writeControllerConfig(tmp, tc.yaml)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1644,7 +1644,7 @@ func TestLoad_ReleaseCheckEnvOverride(t *testing.T) {
 	t.Setenv("RUNHOLD_IMAGE__RELEASE_CHECK_INTERVAL", "12h")
 	t.Setenv("RUNHOLD_IMAGE__RELEASE_TAG_HARD_LIMIT", "1500")
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1670,7 +1670,7 @@ func TestLoad_ReleaseCheckExplicitSemverIsNotTheSameAsUnset(t *testing.T) {
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, "image:\n  release_check: semver\n")
+	err := writeControllerConfig(tmp, "image:\n  release_check: semver\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1688,7 +1688,7 @@ func TestLoad_ReleaseCheckExplicitSemverIsNotTheSameAsUnset(t *testing.T) {
 func TestLoad_AgentsPingDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1737,7 +1737,7 @@ func TestLoad_AgentsPingRejected(t *testing.T) {
 
 			tmp := t.TempDir() + "/runhold.yaml"
 
-			err := writeFile(tmp, tc.yaml)
+			err := writeControllerConfig(tmp, tc.yaml)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1755,7 +1755,7 @@ func TestLoad_AgentsPingYAMLOverride(t *testing.T) {
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, "agents:\n  ping_interval: 45s\n  ping_timeout: 5s\n")
+	err := writeControllerConfig(tmp, "agents:\n  ping_interval: 45s\n  ping_timeout: 5s\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1777,7 +1777,7 @@ func TestLoad_AgentsPingYAMLOverride(t *testing.T) {
 func TestLoad_TelemetryDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.Load("")
+	cfg, err := loadDefaults(t)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -1845,7 +1845,7 @@ telemetry:
 
 			tmp := t.TempDir() + "/runhold.yaml"
 
-			err := writeFile(tmp, yamlCfg)
+			err := writeControllerConfig(tmp, yamlCfg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1865,7 +1865,7 @@ func assertLoadRejects(t *testing.T, yamlCfg, failMsg string) {
 
 	tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
+	err := writeControllerConfig(tmp, yamlCfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,6 +28,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
@@ -50,6 +51,23 @@ var errNoDigestRefreshTargets = errors.New(
 // maintenance.prune.policy.volume_prune_acknowledgement to enable volume pruning
 // (maintenance.md §10.10). This is a deliberate speed bump, not a secret.
 const pruneVolumeAcknowledgement = "I_UNDERSTAND_THIS_CAN_DELETE_DATA"
+
+// errAuthModeEmpty is returned when auth.mode is not set. There is no default mode: an unset one
+// used to mean "unauthenticated", which a missing config file or a typo could select silently.
+var errAuthModeEmpty = errors.New(
+	"auth.mode: must be set to one of none, reverse_proxy, local_admin, api_tokens " +
+		"(none disables authentication and is for local development only)",
+)
+
+// errAuthLocalAdminMissingPasswordFile is returned in local_admin mode without a password file.
+var errAuthLocalAdminMissingPasswordFile = errors.New(
+	"auth.local_admin.password_file: required when auth.mode is local_admin",
+)
+
+// errAuthAPITokensEmpty is returned in api_tokens mode without any configured token.
+var errAuthAPITokensEmpty = errors.New(
+	"auth.api_tokens: at least one token is required when auth.mode is api_tokens",
+)
 
 // errNotificationsEmailIncomplete is returned when notifications.channels.email.enabled is true
 // without the fields a working SMTP send needs (notifications.md).
@@ -134,6 +152,13 @@ func (c *Config) Warnings() []string {
 		)
 	}
 
+	if c.Auth.Mode == AuthModeNone {
+		warnings = append(warnings,
+			"auth.mode is none: authentication is disabled and every request is served as an "+
+				"anonymous admin; use it only for local development",
+		)
+	}
+
 	return warnings
 }
 
@@ -144,6 +169,7 @@ func (c *Config) Warnings() []string {
 // steps, and the count is what a complexity limit is for.
 func validateAll(cfg *Config) error {
 	validators := []func() error{
+		func() error { return validateAuth(&cfg.Auth) },
 		func() error { return validateImage(&cfg.Image) },
 		func() error { return validateAgents(&cfg.Agents) },
 		func() error { return validateTelemetryThresholds(&cfg.Telemetry) },
@@ -168,6 +194,94 @@ func validateAll(cfg *Config) error {
 	}
 
 	return nil
+}
+
+// validateAuth rejects an auth configuration the controller cannot enforce.
+//
+// The mode has no default and an empty one is refused rather than read as "no authentication":
+// a controller that silently serves every request as admin because a key was misspelled or a file
+// was not mounted is the failure this check exists for. Turning authentication off is spelled out
+// as mode none. Each mode's own required fields are checked here too, so a mode that would reject
+// every request (a missing password file, no tokens) fails at startup instead of at first login.
+func validateAuth(cfg *AuthConfig) error {
+	switch cfg.Mode {
+	case AuthModeNone:
+		return nil
+	case AuthModeReverseProxy:
+		return validateRoleMap(cfg.ReverseProxy.RoleMap)
+	case AuthModeLocalAdmin:
+		if strings.TrimSpace(cfg.LocalAdmin.PasswordFile) == "" {
+			return errAuthLocalAdminMissingPasswordFile
+		}
+
+		return nil
+	case AuthModeAPITokens:
+		return validateAPITokens(cfg.APITokens)
+	case "":
+		return errAuthModeEmpty
+	default:
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"auth.mode %q: must be one of none, reverse_proxy, local_admin, api_tokens",
+			cfg.Mode,
+		)
+	}
+}
+
+// validateRoleMap rejects a reverse-proxy role mapping to anything but the two roles. An unknown
+// role would otherwise be read as viewer, silently demoting an actor the operator meant to promote.
+func validateRoleMap(roleMap map[string]string) error {
+	for actor, role := range roleMap {
+		if !isValidRole(role) {
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"auth.reverse_proxy.role_map[%q] %q: must be viewer or admin",
+				actor,
+				role,
+			)
+		}
+	}
+
+	return nil
+}
+
+// validateAPITokens requires at least one fully specified token in api_tokens mode: with none, every
+// request would be rejected.
+func validateAPITokens(tokens []APITokenAuthConfig) error {
+	if len(tokens) == 0 {
+		return errAuthAPITokensEmpty
+	}
+
+	for idx := range tokens {
+		token := &tokens[idx]
+
+		if strings.TrimSpace(token.Name) == "" {
+			return fmt.Errorf( //nolint:err113 // dynamic value: index into user config
+				"auth.api_tokens[%d].name: must not be empty",
+				idx,
+			)
+		}
+
+		if strings.TrimSpace(token.TokenFile) == "" {
+			return fmt.Errorf( //nolint:err113 // dynamic value: index into user config
+				"auth.api_tokens[%d].token_file: must not be empty",
+				idx,
+			)
+		}
+
+		if !isValidRole(token.Role) {
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"auth.api_tokens[%d].role %q: must be viewer or admin",
+				idx,
+				token.Role,
+			)
+		}
+	}
+
+	return nil
+}
+
+// isValidRole reports whether role names one of the two roles.
+func isValidRole(role string) bool {
+	return role == string(identity.RoleViewer) || role == string(identity.RoleAdmin)
 }
 
 // validateTerminal rejects a terminal policy that cannot be enforced.

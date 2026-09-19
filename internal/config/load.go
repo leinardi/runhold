@@ -37,7 +37,9 @@ const (
 )
 
 // Load builds a Config from defaults, an optional YAML file, and environment variables.
-// configPath may be empty; in that case only defaults and env vars are used.
+// configPath may be empty; in that case only defaults and env vars are used, and the result still
+// has to pass validation — auth.mode has no default, so RUNHOLD_AUTH__MODE must then be set. A
+// non-empty configPath that does not exist is an error.
 func Load(configPath string) (*Config, error) {
 	kfg, err := loadKoanf(defaultConfigYAML, configPath)
 	if err != nil {
@@ -69,13 +71,18 @@ func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 		return nil, fmt.Errorf("load defaults: %w", err)
 	}
 
+	// A path that was given but cannot be read is an error, never a silent fall-back to defaults:
+	// the file is where the operator put auth and every other policy, and starting without it
+	// would run the controller on settings nobody chose.
 	if configPath != "" {
 		_, statErr := os.Stat(configPath)
-		if statErr == nil {
-			err = kfg.Load(file.Provider(configPath), yaml.Parser())
-			if err != nil {
-				return nil, fmt.Errorf("load config file %q: %w", configPath, err)
-			}
+		if statErr != nil {
+			return nil, fmt.Errorf("config file %q: %w", configPath, statErr)
+		}
+
+		err = kfg.Load(file.Provider(configPath), yaml.Parser())
+		if err != nil {
+			return nil, fmt.Errorf("load config file %q: %w", configPath, err)
 		}
 	}
 

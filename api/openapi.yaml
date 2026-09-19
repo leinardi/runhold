@@ -2516,7 +2516,7 @@ components:
       properties:
         authMode:
           type: string
-          description: "Active authentication mode: reverse_proxy, local_admin, api_tokens, or empty (dev)."
+          description: "Active authentication mode: reverse_proxy, local_admin, api_tokens, or none (authentication disabled; development only)."
         roleMap:
           type: object
           additionalProperties:

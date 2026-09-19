@@ -82,6 +82,7 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 
 	srv := server.New(
 		&config.Config{
+			Auth:      config.AuthConfig{Mode: config.AuthModeNone},
 			Server:    config.ServerConfig{Addr: ":0"},
 			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
@@ -335,6 +336,7 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 	queries := db.New(&sql.DB{})
 	srv := server.New(
 		&config.Config{
+			Auth:      config.AuthConfig{Mode: config.AuthModeNone},
 			Server:    config.ServerConfig{Addr: ":0"},
 			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},

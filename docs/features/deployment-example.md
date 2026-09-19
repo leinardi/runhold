@@ -19,10 +19,12 @@ The controller dials each agent over the overlay network. Agents must be reachab
 services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
+    command: ["-config", "/config/runhold.yaml"]
     environment:
-      RUNHOLD_CONFIG: /config/runhold.yaml
-      RUNHOLD_DB_PATH: /data/runhold.db
-      RUNHOLD_LOG_LEVEL: info
+      RUNHOLD_DB__PATH: /data/runhold.db
+      RUNHOLD_LOG__LEVEL: info
+      # auth.mode is required and has no default: set it in runhold.yaml, or here as
+      # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
     volumes:
       - runhold-data:/data
       - ./runhold.yaml:/config/runhold.yaml:ro
@@ -85,10 +87,12 @@ impractical (firewall-restricted nodes, remote sites).
 services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
+    command: ["-config", "/config/runhold.yaml"]
     environment:
-      RUNHOLD_CONFIG: /config/runhold.yaml
-      RUNHOLD_DB_PATH: /data/runhold.db
-      RUNHOLD_LOG_LEVEL: info
+      RUNHOLD_DB__PATH: /data/runhold.db
+      RUNHOLD_LOG__LEVEL: info
+      # auth.mode is required and has no default: set it in runhold.yaml, or here as
+      # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
     volumes:
       - runhold-data:/data
       - ./runhold.yaml:/config/runhold.yaml:ro

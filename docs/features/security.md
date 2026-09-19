@@ -29,6 +29,12 @@ Recommended options:
 
 OIDC should be supported as the preferred multi-user authentication integration after the bootstrap/simple mode.
 
+Authentication fails closed. `auth.mode` has no default: an empty or unknown mode is a startup
+error, and the router grants the anonymous admin identity only for the explicit `none` mode —
+any other value it does not recognise denies every request. `none` exists for local development
+and logs a startup warning; it must never be used on a controller reachable by others. See
+[Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode).
+
 Recommended OIDC configuration shape (canonical schema is in
 [Configuration and Security — Authentication Config Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
 

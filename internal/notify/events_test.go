@@ -40,6 +40,8 @@ func TestEventNames_AreAllRoutableInConfig(t *testing.T) {
 
 	var routes strings.Builder
 
+	// auth.mode has no default, so any config that is to load needs one.
+	routes.WriteString("auth:\n  mode: none\n")
 	routes.WriteString("notifications:\n  routes:\n")
 
 	for _, event := range notify.EventNames {

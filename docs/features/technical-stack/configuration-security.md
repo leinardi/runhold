@@ -38,6 +38,15 @@ Avoid initially:
 This section is the canonical source for `auth` YAML shapes. [Security model — Authentication](../security.md#52-authentication) and
 [Configuration](../configuration.md) reference this page and should match these examples.
 
+`auth.mode` is required and has no default; an empty or unknown mode refuses to start. The
+implemented modes are `reverse_proxy`, `local_admin`, `api_tokens` and `none` (authentication
+disabled, development only, logged as a warning at startup):
+
+```yaml
+auth:
+  mode: none   # local development only — every request is an anonymous admin
+```
+
 OIDC:
 
 ```yaml
@@ -57,6 +66,7 @@ Local admin bootstrap:
 
 ```yaml
 auth:
+  mode: local_admin
   local_admin:
     enabled: true
     password_file: /run/secrets/runhold_admin_password
@@ -66,6 +76,7 @@ API tokens for automation (role assigned at issuance):
 
 ```yaml
 auth:
+  mode: api_tokens
   api_tokens:
     - name: ci-token
       role: admin

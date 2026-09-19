@@ -119,6 +119,9 @@ type DBConfig struct {
 }
 
 const (
+	// AuthModeNone disables authentication: every request is served as an anonymous admin. It is
+	// for local development only and must be chosen explicitly — an empty mode is rejected.
+	AuthModeNone = "none"
 	// AuthModeReverseProxy trusts a header set by an upstream reverse proxy.
 	AuthModeReverseProxy = "reverse_proxy"
 	// AuthModeLocalAdmin verifies HTTP Basic auth against a bcrypt password file.
@@ -151,8 +154,9 @@ type APITokenAuthConfig struct {
 
 // AuthConfig holds controller authentication settings.
 type AuthConfig struct {
-	// Mode selects the authentication mode: "reverse_proxy", "local_admin",
-	// "api_tokens", or "" (unauthenticated — for development only).
+	// Mode selects the authentication mode: "reverse_proxy", "local_admin", "api_tokens", or
+	// "none" (unauthenticated — for development only). It has no default: an empty or unknown
+	// mode fails validation, so a controller never starts unauthenticated by omission.
 	Mode           string                 `koanf:"mode"`
 	BootstrapToken string                 `koanf:"bootstrap_token"`
 	ReverseProxy   ReverseProxyAuthConfig `koanf:"reverse_proxy"`

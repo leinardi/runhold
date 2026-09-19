@@ -16,6 +16,7 @@ run: frontend-build go-build ## Build frontend + controller + agent and start th
 	mkdir -p "$$DATA_DIR" "$$CTRL_DATA_DIR"; \
 	echo "Runhold dev stack — http://localhost:8080  (Ctrl+C to stop)"; \
 	RUNHOLD_LOG__LEVEL=debug \
+	RUNHOLD_AUTH__MODE=none \
 	RUNHOLD_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
 	RUNHOLD_DB__PATH="$$CTRL_DATA_DIR/runhold.db" \
 	  ./dist/controller & CTRL_PID=$$!; \
