@@ -30,6 +30,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -203,15 +204,10 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	writeInspectResult(resp, hdl.dispatcher, req, &dispatcher.Options{
-		AgentID:    cont.AgentID.String,
-		Action:     wire.ActionInspectContainer,
-		TargetID:   containerID,
-		TargetType: audit.TargetContainer,
-		TargetName: cont.Name,
-		NodeID:     cont.NodeID.String,
-		// Reads never take the lease: see Options.ReadOnly.
-		ReadOnly: true,
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
+		AgentID:  cont.AgentID.String,
+		Action:   wire.ActionInspectContainer,
+		TargetID: containerID,
 	})
 }
 
@@ -378,40 +374,6 @@ func buildContainerPrevState(cont *db.Container) string {
 // performed-but-unrecorded case.
 func writeDispatchError(resp http.ResponseWriter, err error) {
 	apierr.WriteDispatchError(resp, err)
-}
-
-func writeInspectResult(
-	resp http.ResponseWriter,
-	disp *dispatcher.Dispatcher,
-	req *http.Request,
-	opts *dispatcher.Options,
-) {
-	result, err := disp.Run(req.Context(), opts)
-	if err != nil {
-		writeDispatchError(resp, err)
-
-		return
-	}
-
-	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
-
-		return
-	}
-
-	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
-		apierr.WriteError(
-			resp,
-			http.StatusBadGateway,
-			"no_output",
-			"agent returned empty inspect payload",
-		)
-
-		return
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	_, _ = resp.Write(result.OutputRef.Inline)
 }
 
 func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {

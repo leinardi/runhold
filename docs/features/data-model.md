@@ -403,7 +403,10 @@ Docker Swarm secret inventory. Metadata only — secret values are never stored 
 
 ## audit_events
 
-Immutable append-only log. Every mutating action creates a row. Reads are not audited.
+Immutable append-only log. Every mutating action creates a row. Observational reads — inspects,
+stats, log streams — are not audited; the one read that is, as a stated exception, is an explicit
+maintenance preview (the prune dry run), because a preview of a destructive operation is worth
+recording.
 External sink delivery (v0.5: webhook, syslog) reads from this table.
 
 | Column | Type | Constraints | Description |

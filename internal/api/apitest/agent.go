@@ -1,0 +1,115 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package apitest
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/leinardi/runhold/internal/transport/hub"
+	"github.com/leinardi/runhold/internal/transport/wire"
+)
+
+// sessionSettle is how long AnswerOnce waits after the handshake for the hub to register the
+// session; a dispatch sent before then would find no agent.
+const sessionSettle = 50 * time.Millisecond
+
+// AnswerOnce connects a fake agent to agentHub as agentID, answers the first action request with
+// success carrying inline as its output, and reports the action it was asked for on the returned
+// channel. The agent row must already exist.
+//
+// It is how a handler test that holds a concrete *dispatcher.Dispatcher drives a whole dispatch
+// without a real node.
+func AnswerOnce(
+	tb testing.TB,
+	agentHub *hub.Hub,
+	agentID string,
+	inline []byte,
+) <-chan wire.ActionType {
+	tb.Helper()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/connect", agentHub.ConnectHandler)
+
+	srv := httptest.NewServer(mux)
+	tb.Cleanup(srv.Close)
+
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/connect"
+
+	conn, wsResp, err := websocket.Dial(context.Background(), wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		_ = wsResp.Body.Close()
+	}
+
+	if err != nil {
+		tb.Fatalf("dial fake agent: %v", err)
+	}
+
+	tb.Cleanup(func() { _ = conn.CloseNow() })
+
+	time.Sleep(sessionSettle)
+
+	actions := make(chan wire.ActionType, 1)
+
+	go answer(conn, inline, actions)
+
+	return actions
+}
+
+func answer(conn *websocket.Conn, inline []byte, actions chan<- wire.ActionType) {
+	ctx := context.Background()
+
+	var reqEnv wire.Envelope
+
+	err := wsjson.Read(ctx, conn, &reqEnv)
+	if err != nil {
+		return
+	}
+
+	var request wire.ActionRequestPayload
+
+	_ = json.Unmarshal(reqEnv.Payload, &request)
+	actions <- request.Action
+
+	payload, err := json.Marshal(wire.ActionResultPayload{
+		OperationID: reqEnv.ID,
+		Status:      wire.ActionStatusSuccess,
+		OutputRef:   &wire.OutputRef{Inline: inline},
+	})
+	if err != nil {
+		return
+	}
+
+	_ = wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeActionResult,
+		ID:      reqEnv.ID,
+		Payload: payload,
+	})
+}

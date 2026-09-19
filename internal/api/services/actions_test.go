@@ -347,6 +347,51 @@ func TestServiceRestart_Success(t *testing.T) {
 	}
 }
 
+// An inspect is a read: it goes through the unaudited Call, so the document comes back and the
+// append-only audit log is left exactly as it was.
+func TestServiceInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-svc-inspect"
+		serviceID = "svc-inspect"
+	)
+
+	queries := setupActionDB(t, agentID, serviceID, "inspected-svc", sql.NullString{})
+	agentHub := hub.New(queries, nil)
+	actions := apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"ID":"svc-inspect"}`))
+
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
+	hdl := services.New(queries, disp, nil, nil, nil)
+
+	router := chi.NewRouter()
+	router.Get("/services/{id}/inspect", hdl.Inspect)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		"/services/"+serviceID+"/inspect",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	if rec.Body.String() != `{"ID":"svc-inspect"}` {
+		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
+	}
+
+	if action := <-actions; action != wire.ActionInspectService {
+		t.Errorf("action = %q, want %q", action, wire.ActionInspectService)
+	}
+
+	apitest.RequireNoAuditRows(t, queries)
+}
+
 func TestRefreshDigest_HappyPath(t *testing.T) {
 	t.Parallel()
 

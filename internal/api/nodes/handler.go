@@ -33,6 +33,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
@@ -61,12 +62,12 @@ type planner interface {
 // Handler provides the HTTP handler for the /api/nodes route.
 type Handler struct {
 	queries    *db.Queries
-	dispatcher dispatcher.Runner
+	dispatcher dispatcher.Caller
 	planner    planner
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp dispatcher.Runner, pln planner) *Handler {
+func New(queries *db.Queries, disp dispatcher.Caller, pln planner) *Handler {
 	return &Handler{queries: queries, dispatcher: disp, planner: pln}
 }
 
@@ -94,50 +95,16 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	result, runErr := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
-		AgentID:    row.AgentID.String,
-		Action:     wire.ActionInspectNode,
-		TargetID:   nodeID,
-		TargetType: audit.TargetNode,
-		TargetName: row.Hostname,
-		NodeID:     nodeID,
-		// An inspect reads the node's spec and changes nothing, so it must not take the target's
-		// dispatch lease or be refused while the target is quarantined -- inspecting is how an
-		// operator decides whether to acknowledge that quarantine.
-		ReadOnly: true,
+	payload, ok := inspectdispatch.Fetch(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
+		AgentID:  row.AgentID.String,
+		Action:   wire.ActionInspectNode,
+		TargetID: nodeID,
 	})
-	if runErr != nil {
-		apierr.WriteDispatchError(resp, runErr)
-
+	if !ok {
 		return
 	}
 
-	if result.Status == wire.ActionStatusFailure {
-		code := "action_failed"
-		msg := "action failed"
-
-		if result.Error != nil {
-			code = string(result.Error.Code)
-			msg = result.Error.Message
-		}
-
-		apierr.WriteError(resp, http.StatusInternalServerError, code, msg)
-
-		return
-	}
-
-	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
-		apierr.WriteError(
-			resp,
-			http.StatusBadGateway,
-			"no_output",
-			"agent returned empty inspect payload",
-		)
-
-		return
-	}
-
-	hdl.writeDecoratedInspect(req.Context(), resp, row, result.OutputRef.Inline)
+	hdl.writeDecoratedInspect(req.Context(), resp, row, payload)
 }
 
 // inspectRunholdJSON is what Runhold knows about the node beside what its engine reported, carried

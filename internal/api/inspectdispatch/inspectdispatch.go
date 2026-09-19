@@ -26,8 +26,9 @@
 // is not an empty object, and returning "{}" for it would present "the agent told us nothing" as
 // "the daemon says there is nothing here".
 //
-// Inspects are reads. They take no target lease (dispatcher.Options.ReadOnly) and record no audit
-// event, because nothing about the runtime changes.
+// Inspects are reads. They go through dispatcher.Call, which takes no target lease and records no
+// audit event, because nothing about the runtime changes. The package holds only a
+// dispatcher.Caller, so it cannot reach an audited dispatch even by mistake.
 package inspectdispatch
 
 import (
@@ -41,22 +42,36 @@ import (
 const contentTypeJSON = "application/json"
 
 // Write dispatches the inspect described by opts and writes its raw JSON payload to resp.
-//
-// opts.ReadOnly is set here rather than trusted from the caller: this package exists only for
-// reads, and a lease taken by one would block the mutations the target is actually waiting on.
 func Write(
 	resp http.ResponseWriter,
-	disp dispatcher.Runner,
+	disp dispatcher.Caller,
 	req *http.Request,
-	opts *dispatcher.Options,
+	opts *dispatcher.CallOptions,
 ) {
-	opts.ReadOnly = true
+	payload, ok := Fetch(resp, disp, req, opts)
+	if !ok {
+		return
+	}
 
-	result, err := disp.Run(req.Context(), opts)
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	_, _ = resp.Write(payload) //nolint:gosec // daemon JSON served as JSON
+}
+
+// Fetch dispatches the inspect described by opts and returns the agent's raw document. When it
+// returns false it has already written the error response, and the caller must write nothing more.
+//
+// It exists apart from Write for a caller that decorates the document before answering.
+func Fetch(
+	resp http.ResponseWriter,
+	disp dispatcher.Caller,
+	req *http.Request,
+	opts *dispatcher.CallOptions,
+) ([]byte, bool) {
+	result, err := disp.Call(req.Context(), opts)
 	if err != nil {
 		apierr.WriteDispatchError(resp, err)
 
-		return
+		return nil, false
 	}
 
 	if result.Status == wire.ActionStatusFailure {
@@ -70,7 +85,7 @@ func Write(
 
 		apierr.WriteError(resp, http.StatusInternalServerError, code, msg)
 
-		return
+		return nil, false
 	}
 
 	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
@@ -81,9 +96,8 @@ func Write(
 			"agent returned empty inspect payload",
 		)
 
-		return
+		return nil, false
 	}
 
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	_, _ = resp.Write(result.OutputRef.Inline)
+	return result.OutputRef.Inline, true
 }

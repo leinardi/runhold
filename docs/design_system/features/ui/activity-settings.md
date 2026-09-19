@@ -60,9 +60,9 @@ localized and `@intlify/vue-i18n/no-dynamic-keys` is an error, so every phrase i
 explicit switch in the frontend and English stored in the column could not be translated; and with
 no free text in the column there is nothing in it to redact.
 
-When an event carries no outcome — an action whose own name is the whole phrase (`inspect.*`,
-`inventory.refresh`), a row written before outcomes existed, or a stored value that failed
-validation on read — the cell falls back to the error the action reported, and then to the target
+When an event carries no outcome — an action whose own name is the whole phrase
+(`inventory.refresh`, and the historical `inspect.*` rows written while inspects were still
+audited), a row written before outcomes existed, or a stored value that failed validation on read — the cell falls back to the error the action reported, and then to the target
 type and trigger. The free-text search reads the same three rungs, so what an operator can see is
 what they can find.
 
@@ -87,8 +87,8 @@ Known actions may use either dotted API names or legacy snake_case aliases while
 
 | Action(s) | Icon | Notes |
 | --- | --- | --- |
-| `inspect.container`, `container_inspect` | `file-json` | Same glyph as the Inspect action button. |
-| `inspect.node`, `node_inspect` | `file-json` | Same glyph as the Inspect action button. |
+| `inspect.container`, `container_inspect` | `file-json` | Same glyph as the Inspect action button. Historical rows only: inspects are no longer audited. |
+| `inspect.node`, `node_inspect` | `file-json` | Same glyph as the Inspect action button. Historical rows only: inspects are no longer audited. |
 | `image.digest.refresh`, `image_digest_refresh` | `refresh-cw` | Same-reference digest refresh. |
 | `service.restart`, `service_restart` | `rotate-cw` | Service rolling restart. |
 | `container.restart` | `rotate-cw` | Container restart. |

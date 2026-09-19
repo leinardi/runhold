@@ -34,16 +34,26 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// answeringDispatcher returns a document, which apitest.RecordingDispatcher deliberately does not: an
-// inspect that comes back empty is a failure, so a routing test needs a dispatcher that answers.
+// answeringDispatcher answers a read with a document, and counts mutations apart so a test can
+// prove an inspect never took the audited path.
 type answeringDispatcher struct {
 	calls int
-	last  dispatcher.Options
+	last  dispatcher.CallOptions
+	runs  int
 }
 
 func (d *answeringDispatcher) Run(
 	_ context.Context,
-	opts *dispatcher.Options,
+	_ *dispatcher.Options,
+) (wire.ActionResultPayload, error) {
+	d.runs++
+
+	return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+}
+
+func (d *answeringDispatcher) Call(
+	_ context.Context,
+	opts *dispatcher.CallOptions,
 ) (wire.ActionResultPayload, error) {
 	d.calls++
 	d.last = *opts
@@ -102,7 +112,8 @@ func TestVolumesInspect_RequiresAgentID(t *testing.T) {
 	}
 }
 
-func TestVolumesInspect_ReturnsTheDaemonDocumentWithoutALease(t *testing.T) {
+// A read goes through the unaudited Call: it takes no lease and writes no audit row.
+func TestVolumesInspect_ReturnsTheDaemonDocumentUnaudited(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedVolume(t, queries, "vol-1", sql.NullString{})
 
@@ -115,17 +126,20 @@ func TestVolumesInspect_ReturnsTheDaemonDocumentWithoutALease(t *testing.T) {
 		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
 	}
 
-	if !disp.last.ReadOnly {
-		t.Error("inspect took a target lease; a read must not block the mutations behind it")
+	if disp.calls != 1 || disp.runs != 0 {
+		t.Errorf("reads = %d, mutations = %d; want the inspect to go through Call alone",
+			disp.calls, disp.runs)
 	}
 
-	// Node-qualified for the dispatcher, bare for the agent — the same split the removal uses.
-	if disp.last.WireTargetID != "vol-1" || disp.last.TargetID == "vol-1" {
-		t.Errorf(
-			"targets: wire = %q, leased = %q; want the bare name on the wire and a node-qualified id",
-			disp.last.WireTargetID,
-			disp.last.TargetID,
-		)
+	apitest.RequireNoAuditRows(t, queries)
+
+	// The bare name reaches the agent; the node is chosen by routing, which is which agent is asked.
+	if disp.last.TargetID != "vol-1" {
+		t.Errorf("target = %q, want the bare volume name on the wire", disp.last.TargetID)
+	}
+
+	if disp.last.AgentID != coveredAgent {
+		t.Errorf("agent = %q, want the volume's own node %q", disp.last.AgentID, coveredAgent)
 	}
 }
 

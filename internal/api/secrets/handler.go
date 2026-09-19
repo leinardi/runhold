@@ -60,7 +60,7 @@ type secretJSON struct {
 type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
-	dispatcher dispatcher.Runner
+	dispatcher dispatcher.RunCaller
 	router     *dispatcher.Router
 	auditor    audit.Auditor
 }
@@ -73,7 +73,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
-	disp dispatcher.Runner,
+	disp dispatcher.RunCaller,
 	router *dispatcher.Router,
 	auditor audit.Auditor,
 ) *Handler {
@@ -338,11 +338,9 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.Options{
-		AgentID:    agentID,
-		Action:     wire.ActionInspectSecret,
-		TargetID:   row.SecretID,
-		TargetType: audit.TargetSecret,
-		TargetName: row.Name,
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionInspectSecret,
+		TargetID: row.SecretID,
 	})
 }

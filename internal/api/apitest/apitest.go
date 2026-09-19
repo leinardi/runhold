@@ -119,12 +119,18 @@ func (presence Presence) ClusterAuthorityAgentID() (string, bool) {
 	return presence.Authority, presence.Authority != ""
 }
 
-// RecordingDispatcher is a dispatcher.Runner that answers every dispatch with success, counting the
-// calls and keeping the options of the last one, so a test can prove what reached an agent -- or
+// RecordingDispatcher is a dispatcher.RunCaller that answers every dispatch with success, counting
+// the calls and keeping the options of the last one, so a test can prove what reached an agent -- or
 // that nothing did. Not safe for concurrent use.
+//
+// Mutations (Run) and reads (Call) are counted apart: Calls means "mutations that reached an
+// agent", and a read must not change that answer.
 type RecordingDispatcher struct {
 	Calls int
 	Last  dispatcher.Options
+
+	Reads    int
+	LastRead dispatcher.CallOptions
 }
 
 // Run records the dispatch and reports success.
@@ -136,4 +142,34 @@ func (disp *RecordingDispatcher) Run(
 	disp.Last = *opts
 
 	return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+}
+
+// Call records the read and reports success with an empty JSON object, so an inspect handler has
+// a document to return.
+func (disp *RecordingDispatcher) Call(
+	_ context.Context,
+	opts *dispatcher.CallOptions,
+) (wire.ActionResultPayload, error) {
+	disp.Reads++
+	disp.LastRead = *opts
+
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: []byte(`{}`)},
+	}, nil
+}
+
+// RequireNoAuditRows fails the test when audit_events holds any row. A read must leave the log
+// exactly as it found it: the table is append-only with no retention, so every row is permanent.
+func RequireNoAuditRows(tb testing.TB, queries *db.Queries) {
+	tb.Helper()
+
+	rows, err := queries.ListAuditEvents(context.Background(), db.ListAuditEventsParams{Limit: 10})
+	if err != nil {
+		tb.Fatalf("list audit events: %v", err)
+	}
+
+	if len(rows) != 0 {
+		tb.Errorf("audit rows = %d, want 0: a read must not be audited", len(rows))
+	}
 }

@@ -69,7 +69,7 @@ type Kind[H Handler] struct {
 	New func(
 		queries *db.Queries,
 		projector *consumers.Projector,
-		disp dispatcher.Runner,
+		disp dispatcher.RunCaller,
 		router *dispatcher.Router,
 		auditor audit.Auditor,
 	) H

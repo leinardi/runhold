@@ -567,15 +567,21 @@ func TestNodeCountsUnreadableAreNull(t *testing.T) {
 	}
 }
 
-// answeringDispatcher answers every inspect with a fixed payload.
+// answeringDispatcher answers every inspect with a fixed payload. It is a dispatcher.Caller only:
+// the nodes handler cannot reach an audited dispatch at all.
 type answeringDispatcher struct {
 	inline []byte
+	calls  int
+	last   dispatcher.CallOptions
 }
 
-func (d *answeringDispatcher) Run(
+func (d *answeringDispatcher) Call(
 	_ context.Context,
-	_ *dispatcher.Options,
+	opts *dispatcher.CallOptions,
 ) (wire.ActionResultPayload, error) {
+	d.calls++
+	d.last = *opts
+
 	return wire.ActionResultPayload{
 		Status:    wire.ActionStatusSuccess,
 		OutputRef: &wire.OutputRef{Inline: d.inline},
@@ -632,6 +638,13 @@ func TestNodeInspectIsDecoratedWithTheAgentsView(t *testing.T) {
 	if doc.ID != "ENGINE" || doc.NCPU != 8 {
 		t.Errorf("the engine document must pass through: %+v", doc)
 	}
+
+	if disp.calls != 1 || disp.last.Action != wire.ActionInspectNode {
+		t.Errorf("reads = %d, last = %q; want one inspect.node through Call",
+			disp.calls, disp.last.Action)
+	}
+
+	apitest.RequireNoAuditRows(t, queries)
 
 	if doc.Runhold.AgentStatus != "degraded" || doc.Runhold.Note == "" {
 		t.Errorf("runhold block = %+v, want the agent status and a note", doc.Runhold)

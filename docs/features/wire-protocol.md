@@ -176,12 +176,18 @@ mutation may run cannot rest on a string map where a missing key and an empty va
 `anonymouslyResolved` is not observable and is consumed as policy input only. An agent that does
 not understand `version` refuses the operation whole rather than reading the fields it recognizes.
 
-Reads take neither. `inspect.*` still goes through `Run`, marked read-only, so it is audited — an
-operator reading a spec is worth recording — but it never takes the lease, is never refused because
-the target is quarantined, and a timeout on it is recorded as `failure` rather than
-`indeterminate`, since no mutation was attempted. Actions dispatched through `Dispatcher.Call`
-(e.g. `stats.containers`) are not audited at all: `operationId` there is a fresh UUID for
-request/reply correlation only, and corresponds to no `audit_events` row.
+Reads take neither. Observational reads — `inspect.*` and `stats.containers` — go through
+`Dispatcher.Call` and are not audited at all: `operationId` there is a fresh UUID for request/reply
+correlation only, and corresponds to no `audit_events` row. Inspects were once audited on the theory
+that an operator reading a spec is worth recording, but the endpoint cannot tell an operator reading
+a spec from a detail page's own background refetch, so in practice the row recorded the UI, not the
+operator — and `audit_events` is append-only with no retention, so every one of those rows was
+permanent. Rows written before this change stay in the log and still render.
+
+The one read that is still audited is the maintenance prune dry run (`node.prune` with `dry_run`): a
+preview of a destructive operation is worth recording. It goes through `Run`, marked read-only, so
+it never takes the lease, is never refused because the target is quarantined, and a timeout on it is
+recorded as `failure` rather than `indeterminate`, since no mutation was attempted.
 
 `action` values: `container.restart`, `container.stop`, `container.remove`,
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,

@@ -431,6 +431,17 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 	if len(auditor.Pointers()) != 0 {
 		t.Errorf("audit events: got %d want 0", len(auditor.Pointers()))
 	}
+
+	// The publisher only proves nothing was announced; the table proves nothing was written, which
+	// is the claim that matters for an append-only log with no retention.
+	rows, err := queries.ListAuditEvents(ctx, db.ListAuditEventsParams{Limit: 10})
+	if err != nil {
+		t.Fatalf("list audit events: %v", err)
+	}
+
+	if len(rows) != 0 {
+		t.Errorf("audit rows: got %d want 0", len(rows))
+	}
 }
 
 // A read that cannot reach its agent must still stay out of the audit log — the failure belongs

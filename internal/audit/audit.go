@@ -110,8 +110,9 @@ type Event struct {
 	StartedAt    time.Time
 	EndedAt      time.Time
 	// Outcome says what the operation actually did, structured so the console can render it as a
-	// localized phrase. Nil where the action name is the whole phrase (inspect.*,
-	// inventory.refresh, debug_write) or where nothing knows the answer yet.
+	// localized phrase. Nil where the action name is the whole phrase (inventory.refresh,
+	// debug_write, and the historical inspect.* rows written while inspects were still audited) or
+	// where nothing knows the answer yet.
 	Outcome *Outcome
 }
 

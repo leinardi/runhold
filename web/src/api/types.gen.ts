@@ -3579,7 +3579,7 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt?: string | null;
-            /** @description What the operation actually did, structured so the console can render it as a localized phrase. Absent — rather than null — where the event carries none: an action whose own name is the whole phrase (inspect.*, inventory.refresh), an event recorded before the outcome existed, or a stored value that failed validation on read. */
+            /** @description What the operation actually did, structured so the console can render it as a localized phrase. Absent — rather than null — where the event carries none: an action whose own name is the whole phrase (inventory.refresh, and the historical inspect.* rows written while inspects were still audited), an event recorded before the outcome existed, or a stored value that failed validation on read. */
             outcome?: components["schemas"]["AuditOutcome"];
         };
         /** @description One deployable unit as an operator thinks of it: a Swarm service, a Compose service, or a standalone container. It is a projection over the inventory tables, computed inside one read transaction — the whole point of the endpoint is that every field describes the same moment. */

@@ -159,8 +159,7 @@ func TestDispatcher_UnrecognizedStatusIsIndeterminate(t *testing.T) {
 }
 
 // TestDispatcher_UndecidedReadIsFailureNotIndeterminate: `indeterminate` means a mutation may have
-// taken effect, which is never true of a read — an inspect changed nothing and a prune dry run
-// previewed. Both ways an answer can arrive unreadable are covered, because both are reachable on
+// taken effect, which is never true of a read — a prune dry run only previewed. Both ways an answer can arrive unreadable are covered, because both are reachable on
 // a read-only dispatch.
 func TestDispatcher_UndecidedReadIsFailureNotIndeterminate(t *testing.T) {
 	t.Parallel()
@@ -174,13 +173,13 @@ func TestDispatcher_UndecidedReadIsFailureNotIndeterminate(t *testing.T) {
 	}{
 		{
 			name:     "a status this build does not know",
-			targetID: "ctr-read-unrecognized",
+			targetID: "node-read-unrecognized",
 			reply:    func(conn *websocket.Conn) { replyStatus(conn, "half-done") },
 			wantCode: audit.ErrUnrecognizedStatus,
 		},
 		{
 			name:     "a payload the builder cannot read",
-			targetID: "ctr-read-malformed",
+			targetID: "node-read-malformed",
 			outcomeFn: func(*wire.ActionResultPayload) (*audit.Outcome, error) {
 				return nil, errMalformedPayload
 			},
@@ -194,9 +193,10 @@ func TestDispatcher_UndecidedReadIsFailureNotIndeterminate(t *testing.T) {
 			t.Parallel()
 
 			evt := settledEvent(t, &dispatcher.Options{
-				Action:     wire.ActionInspectContainer,
+				Action:     wire.ActionNodePrune,
 				TargetID:   testCase.targetID,
-				TargetType: audit.TargetContainer,
+				TargetType: audit.TargetNode,
+				Params:     map[string]string{"dry_run": "true"},
 				ReadOnly:   true,
 				OutcomeFn:  testCase.outcomeFn,
 			}, testCase.reply)

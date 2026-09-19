@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/hub"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // setupContainerDB returns a Queries with an optionally enrolled agent and a container.
@@ -328,4 +330,49 @@ func TestContainerStop_NoAgent(t *testing.T) {
 	if rec.Code != http.StatusBadGateway {
 		t.Errorf("status: got %d, want 502", rec.Code)
 	}
+}
+
+// An inspect is a read: it goes through the unaudited Call, so the document comes back and the
+// append-only audit log is left exactly as it was.
+func TestContainerInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID     = "agent-ctr-inspect"
+		containerID = "ctr-inspect"
+	)
+
+	queries := setupContainerDB(t, agentID, containerID, "inspected", sql.NullString{})
+	agentHub := hub.New(queries, nil)
+	actions := apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"Id":"ctr-inspect"}`))
+
+	disp := dispatcher.New(agentHub, contNoopAuditor{}, queries)
+	hdl := containers.New(queries, disp, nil, nil)
+
+	router := chi.NewRouter()
+	router.Get("/containers/{id}/inspect", hdl.Inspect)
+
+	ctx, cancel := context.WithTimeout(newContAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		"/containers/"+containerID+"/inspect",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	if rec.Body.String() != `{"Id":"ctr-inspect"}` {
+		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
+	}
+
+	if action := <-actions; action != wire.ActionInspectContainer {
+		t.Errorf("action = %q, want %q", action, wire.ActionInspectContainer)
+	}
+
+	apitest.RequireNoAuditRows(t, queries)
 }

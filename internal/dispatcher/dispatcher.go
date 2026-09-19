@@ -147,14 +147,19 @@ type Options struct {
 	// because `up` creates and recreates, while an action whose repetition is harmless need not.
 	QuarantineOnIndeterminate bool
 
-	// ReadOnly marks an action that changes nothing on the node -- the inspects, which are audited
-	// (an operator reading a spec is worth recording) but must not take the dispatch lease.
+	// ReadOnly marks an action that changes nothing on the node but is still worth recording --
+	// today only the maintenance prune dry run, a preview of a destructive operation. It is still
+	// audited; what it skips is the dispatch lease and the quarantine check.
 	//
-	// A read taking the lease would be wrong in every direction: two operators inspecting one
-	// container would 409 each other, an open inspect would block a restart of its target, a
-	// quarantined target could not be inspected at all -- which is exactly the diagnostic needed
-	// before acknowledging one -- and an inspect that timed out would be recorded as
-	// `indeterminate`, claiming a mutation may have happened when none was even attempted.
+	// A read taking the lease would be wrong in every direction: two operators previewing one
+	// node would 409 each other, an open preview would block a real prune of its target, a
+	// quarantined target could not be previewed at all, and a preview that timed out would be
+	// recorded as `indeterminate`, claiming a mutation may have happened when none was even
+	// attempted.
+	//
+	// Observational reads -- the inspects -- do not come here at all: they go through Call, which
+	// records nothing, because the endpoint cannot tell an operator reading a spec from a detail
+	// page's own background refetch.
 	//
 	// It defaults to false so a new mutating action is guarded unless someone deliberately says
 	// otherwise.
@@ -193,11 +198,25 @@ type AuditPublisher interface {
 	PublishAudit(evt *audit.Event)
 }
 
-// Runner is the one call the handler packages that dispatch a single action make (resourceremove,
-// inspectdispatch). An interface rather than *Dispatcher so a handler test can answer the dispatch
+// Runner is the audited dispatch a handler package makes when it changes something
+// (resourceremove). An interface rather than *Dispatcher so a handler test can answer the dispatch
 // without a hub. Satisfied by *Dispatcher.
 type Runner interface {
 	Run(ctx context.Context, opts *Options) (wire.ActionResultPayload, error)
+}
+
+// Caller is the unaudited read a handler package makes (inspectdispatch). Separate from Runner so
+// a read path is structurally incapable of writing an audit row: a package holding only a Caller
+// cannot reach Run. Satisfied by *Dispatcher.
+type Caller interface {
+	Call(ctx context.Context, opts *CallOptions) (wire.ActionResultPayload, error)
+}
+
+// RunCaller is held by a handler that both removes (Run) and inspects (Call) one resource kind.
+// Satisfied by *Dispatcher.
+type RunCaller interface {
+	Runner
+	Caller
 }
 
 // Dispatcher sends action.request envelopes to agents via the hub and waits for results.

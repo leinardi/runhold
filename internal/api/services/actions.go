@@ -30,6 +30,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
@@ -85,40 +86,11 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	result, runErr := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
-		AgentID:    svc.AgentID.String,
-		Action:     wire.ActionInspectService,
-		TargetID:   serviceID,
-		TargetType: audit.TargetService,
-		TargetName: svc.Name,
-		// Reads never take the lease: see Options.ReadOnly.
-		ReadOnly: true,
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
+		AgentID:  svc.AgentID.String,
+		Action:   wire.ActionInspectService,
+		TargetID: serviceID,
 	})
-	if runErr != nil {
-		writeDispatchError(resp, runErr)
-
-		return
-	}
-
-	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
-
-		return
-	}
-
-	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
-		apierr.WriteError(
-			resp,
-			http.StatusBadGateway,
-			"no_output",
-			"agent returned empty inspect payload",
-		)
-
-		return
-	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
-	_, _ = resp.Write(result.OutputRef.Inline)
 }
 
 // Restart handles POST /api/services/{id}/restart.

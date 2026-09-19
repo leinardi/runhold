@@ -495,9 +495,9 @@ func TestDispatcher_RestartMidFlightKeepsTargetLeased(t *testing.T) {
 	}
 }
 
-// TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine: inspects are audited but change nothing,
-// so they must neither take the lease nor be refused while the target is blocked. Reading a
-// quarantined target's spec is precisely how an operator decides whether to acknowledge it.
+// TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine: a prune dry run is audited but changes
+// nothing, so it must neither take the lease nor be refused while the target is blocked. Seeing
+// what a prune would remove is precisely how an operator decides whether to acknowledge one.
 func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 	t.Parallel()
 
@@ -514,9 +514,9 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 		OperationID: "op-earlier",
 		Trigger:     string(audit.TriggerManual),
 		Actor:       "operator",
-		TargetType:  string(audit.TargetContainer),
-		TargetID:    "ctr-inspected",
-		Action:      string(wire.ActionContainerRestart),
+		TargetType:  string(audit.TargetNode),
+		TargetID:    "node-previewed",
+		Action:      string(wire.ActionNodePrune),
 		StartedAt:   now,
 	})
 	if err != nil {
@@ -528,15 +528,15 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 			OperationID: "op-earlier",
 			Trigger:     string(audit.TriggerManual),
 			Actor:       "operator",
-			TargetType:  string(audit.TargetContainer),
-			TargetID:    "ctr-inspected",
-			Action:      string(wire.ActionContainerRestart),
+			TargetType:  string(audit.TargetNode),
+			TargetID:    "node-previewed",
+			Action:      string(wire.ActionNodePrune),
 			Result:      string(audit.ResultIndeterminate),
 			StartedAt:   now,
 		},
 		Quarantine: &db.ActionQuarantine{
-			TargetType:  string(audit.TargetContainer),
-			TargetID:    "ctr-inspected",
+			TargetType:  string(audit.TargetNode),
+			TargetID:    "node-previewed",
 			OperationID: "op-earlier",
 			Reason:      "indeterminate_outcome",
 			CreatedAt:   now,
@@ -550,9 +550,9 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 		OperationID: "op-holding-lease",
 		Trigger:     string(audit.TriggerManual),
 		Actor:       "operator",
-		TargetType:  string(audit.TargetContainer),
-		TargetID:    "ctr-inspected",
-		Action:      string(wire.ActionContainerRestart),
+		TargetType:  string(audit.TargetNode),
+		TargetID:    "node-previewed",
+		Action:      string(wire.ActionNodePrune),
 		StartedAt:   now,
 	})
 	if err != nil {
@@ -563,13 +563,14 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 
 	_, err = disp.Run(ctx, &dispatcher.Options{
 		AgentID:    agentID,
-		Action:     wire.ActionInspectContainer,
-		TargetID:   "ctr-inspected",
-		TargetType: audit.TargetContainer,
+		Action:     wire.ActionNodePrune,
+		TargetID:   "node-previewed",
+		TargetType: audit.TargetNode,
 		Timeout:    3 * time.Second,
 		ReadOnly:   true,
-		// A read records its outcome like anything else: the prune dry run dispatches read-only,
-		// so the outcome must be written on this path too rather than only on the mutating one.
+		Params:     map[string]string{"dry_run": "true"},
+		// A read records its outcome like anything else, so the outcome must be written on this
+		// path too rather than only on the mutating one.
 		Outcome: &audit.Outcome{
 			Kind:  audit.KindPrune,
 			Prune: &audit.PruneOutcome{DryRun: true, ReclaimedBytes: 1024, Removed: 2},
@@ -581,7 +582,7 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 
 	// It is still audited — the seeded indeterminate event plus the read's own success — and the
 	// mutation's lease is untouched.
-	events := listAuditEvents(t, queries, string(audit.TargetContainer), "ctr-inspected")
+	events := listAuditEvents(t, queries, string(audit.TargetNode), "node-previewed")
 	if len(events) != 2 {
 		t.Fatalf("audit events = %d, want 2 (the seeded outcome and the read)", len(events))
 	}
@@ -589,7 +590,8 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 	var sawRead bool
 
 	for idx := range events {
-		if events[idx].Action == string(wire.ActionInspectContainer) {
+		// The seed is a prune too, so the read is told apart by its operation, not its action.
+		if events[idx].OperationID != "op-earlier" {
 			sawRead = true
 
 			if events[idx].Result != string(audit.ResultSuccess) {
@@ -608,7 +610,7 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 	}
 
 	intent, err := queries.GetActionIntentByTarget(
-		ctx, string(audit.TargetContainer), "ctr-inspected",
+		ctx, string(audit.TargetNode), "node-previewed",
 	)
 	if err != nil {
 		t.Fatalf("the mutation's lease must survive the read: %v", err)

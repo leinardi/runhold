@@ -72,7 +72,7 @@ type volumeJSON struct {
 type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
-	dispatcher dispatcher.Runner
+	dispatcher dispatcher.RunCaller
 	router     *dispatcher.Router
 	auditor    audit.Auditor
 }
@@ -82,7 +82,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
-	disp dispatcher.Runner,
+	disp dispatcher.RunCaller,
 	router *dispatcher.Router,
 	auditor audit.Auditor,
 ) *Handler {
@@ -338,16 +338,12 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.Options{
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
 		AgentID: target,
 		Action:  wire.ActionInspectVolume,
-		// Node-qualified for the dispatcher, bare for the agent — the same split removal uses, so
-		// two nodes' volumes called "data" stay two targets rather than one.
-		TargetID:     volumeTargetID(row.AgentID.String, row.VolumeName),
-		WireTargetID: row.VolumeName,
-		TargetType:   audit.TargetVolume,
-		TargetName:   row.VolumeName,
-		NodeID:       hdl.nodeIDForAgent(req.Context(), row.AgentID.String),
+		// The bare name: the node is already carried by which agent is asked. The node-qualified
+		// identity removal uses exists only for its lease and audit row, and a read has neither.
+		TargetID: row.VolumeName,
 	})
 }
 
