@@ -105,6 +105,9 @@ up_standalone() {
 	std_replace rhlab-start-failed
 	docker create --name rhlab-start-failed --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \
 		"${LOG_ARGS[@]}" --entrypoint /nonexistent "$IMG_DISTROLESS" >/dev/null
+	# The start is meant to fail — a container that cannot start is the fixture. The observed state is
+	# echoed because a runtime other than runc may land on exited 127 rather than created.
+	log "rhlab-start-failed has a missing entrypoint; the runtime error echoed next is the fixture, not a lab failure"
 	docker start rhlab-start-failed >/dev/null 2>&1 || true
 	docker inspect --format 'rhlab-start-failed: observed State.Status={{.State.Status}} ExitCode={{.State.ExitCode}} Error={{printf "%q" .State.Error}}' rhlab-start-failed >&2
 

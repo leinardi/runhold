@@ -511,7 +511,7 @@ cmd_status() {
 		docker inspect --format 'rhlab-oom: OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' rhlab-oom
 	fi
 	if [ "$(ownership container rhlab-start-failed)" = mine ]; then
-		docker inspect --format 'rhlab-start-failed: {{.State.Status}} ExitCode={{.State.ExitCode}} Error={{printf "%q" .State.Error}}' rhlab-start-failed
+		docker inspect --format 'rhlab-start-failed (cannot start, by design): {{.State.Status}} ExitCode={{.State.ExitCode}} Error={{printf "%q" .State.Error}}' rhlab-start-failed
 	fi
 	if swarm_is_manager; then
 		echo
