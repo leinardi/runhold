@@ -4,11 +4,14 @@
 # Runhold lab: deploys a broad, repeatable set of runtime scenarios on the local Docker engine and
 # removes exactly what it deployed.
 #
-#   lab.sh up     [all|standalone|compose|swarm]   deploy (idempotent)
-#   lab.sh down                                     remove everything carrying this lab's ID
-#   lab.sh status                                   list the lab's objects
-#   lab.sh bump                                     publish a new digest for rhlab/app:stable
-#   lab.sh reset  [all|standalone|compose|swarm]   down, then up
+#   lab.sh up     [all|standalone|compose|swarm|churn]   deploy (idempotent)
+#   lab.sh down                                           remove everything carrying this lab's ID
+#   lab.sh status                                         list the lab's objects
+#   lab.sh bump                                           publish a new digest for rhlab/app:stable
+#   lab.sh reset  [all|standalone|compose|swarm|churn]   down, then up
+#
+# 'all' settles: every fixture reaches a resting state and stays there. 'churn' is the exception
+# and is never part of 'all' — ask for it by name.
 #
 # Environment: LAB_REGISTRY_PORT (default 5055), LAB_PURGE_IMAGES=1 (down also removes the images
 # the lab pulled that were absent before).
@@ -22,15 +25,20 @@ LAB_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$LAB_SH_DIR/registry.sh"
 # shellcheck source=standalone.sh
 . "$LAB_SH_DIR/standalone.sh"
+# shellcheck source=churn.sh
+. "$LAB_SH_DIR/churn.sh"
 # shellcheck source=swarm/post-deploy.sh
 . "$LAB_SH_DIR/swarm/post-deploy.sh"
 
-# Every scope, in deployment order. Swarm is last: its preflight may run 'swarm init', which must
-# only happen once every other preflight has passed.
+# Every scope 'all' covers, in deployment order. Swarm is last: its preflight may run 'swarm init',
+# which must only happen once every other preflight has passed.
+#
+# 'churn' is a scope but not one of these: every fixture here settles, and churn's do not, so it is
+# asked for by name. See churn.sh.
 LAB_SCOPES="standalone compose swarm"
 
 usage() {
-	sed -n '4,15p' "$LAB_SH_DIR/lab.sh" | sed 's/^# \{0,1\}//' >&2
+	sed -n '4,17p' "$LAB_SH_DIR/lab.sh" | sed 's/^# \{0,1\}//' >&2
 	exit 2
 }
 
@@ -38,7 +46,7 @@ usage() {
 resolve_scopes() {
 	case "$1" in
 	all) echo "$LAB_SCOPES" ;;
-	standalone | compose | swarm) echo "$1" ;;
+	standalone | compose | swarm | churn) echo "$1" ;;
 	*) usage ;;
 	esac
 }
@@ -52,7 +60,7 @@ STACK_FILE="$LAB_DIR/swarm/stack.yaml"
 SWARM_INGRESS_PORT=5056
 SWARM_HOST_PORT=5057
 # Every service swarm/stack.yaml declares, without the stack prefix.
-STACK_SERVICES="replicated global scaled-zero job-ok job-fail global-job crashloop pending
+STACK_SERVICES="replicated global scaled-zero job-ok job-fail global-job failed pending
 stale-digest outdated bash no-shell unmanaged rollback update-paused"
 
 swarm_info() { docker info --format '{{.Swarm.LocalNodeState}} {{.Swarm.ControlAvailable}} {{if .Swarm.Cluster}}{{.Swarm.Cluster.ID}}{{end}}'; }
@@ -405,7 +413,11 @@ cmd_up() {
 	guard_foreign_labs
 	for scope in $scopes; do
 		"preflight_$scope"
-		[ "$scope" != swarm ] || LAB_SWARM_USED=1
+		# churn puts a service in the swarm too when the engine has one. The flag is what lets
+		# teardown warn about swarm objects it can no longer see, so it has to cover both.
+		if [ "$scope" = swarm ] || { [ "$scope" = churn ] && swarm_is_manager; }; then
+			LAB_SWARM_USED=1
+		fi
 	done
 	state_save
 	log "lab ID $LAB_ID; deploying: $scopes"

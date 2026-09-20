@@ -154,8 +154,9 @@ make audit-deps            # govulncheck + npm audit against known vulnerabiliti
 make sweep-test-leaks      # GC leaked DinD containers/networks
 make docs-screenshots      # re-render design-system screenshots (only when asked — see below)
 make docker-build          # all three container images
-make lab-up                # deploy the Runhold lab scenarios on the local engine (lab-up-standalone|compose|swarm)
+make lab-up                # deploy the Runhold lab scenarios on the local engine (lab-up-standalone|compose|swarm); everything it deploys settles
 make lab-status            # show the lab's objects and observed states
+make lab-churn             # add the fixtures that never settle; deliberately not part of lab-up
 make lab-bump              # publish a new digest so the lab's stale-digest fixtures show an update
 make lab-run               # make run with an agent that may refresh the lab's Compose projects
 make lab-down              # remove only what the lab created (LAB_PURGE_IMAGES=1 also drops its pulls)

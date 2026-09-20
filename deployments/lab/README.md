@@ -8,9 +8,18 @@ make lab-up        # every scope; or lab-up-standalone, lab-up-compose, lab-up-s
 make lab-status    # what is deployed, and the states worth checking
 make lab-run       # make run, with an agent that may refresh the lab's Compose projects
 make lab-bump      # publish a new digest so the stale-digest fixtures show an update
-make lab-down      # remove everything the lab created
+make lab-churn     # add the fixtures that never settle; not part of lab-up
+make lab-down      # remove everything the lab created, churn included
 make lab-reset     # lab-down, then lab-up
 ```
+
+**`lab-up` settles.** Every fixture it deploys reaches a resting state within about a minute of the
+command returning and stays there: a failed service stays failed rather than respawning, and no
+container is replaced once the lab is up. Bootstrap churn is expected — the failing updates that
+manufacture the `rollback` and `update-paused` fixtures create and shut down tasks on the way — but
+it stops. A lab left running overnight costs what an idle one costs, and a screenshot taken a
+minute later still matches. The fixtures that cycle forever are real and worth testing against;
+they live in the `churn` scope, which `make lab-churn` adds by name and no `lab-up` deploys.
 
 `deployments/lab/lab.sh up|down|status|bump|reset [all|standalone|compose|swarm]` is the same thing without Make. `down`, `status` and `bump` take no scope:
 `down` removes every object the lab created, whichever scope created it, and `reset SCOPE` runs that full `down` before `up SCOPE`.
@@ -77,7 +86,7 @@ The expected observed states below were recorded on Linux with Docker Engine 29.
 | `rhlab-exit-error` | `alpine:3.20` | exited 3 |
 | `rhlab-oom` | `alpine:3.20` | exited 137, `OOMKilled=true` (16m memory, no swap, silent allocator); `up` fails if this is not reached within 30 s |
 | `rhlab-start-failed` | `gcr.io/distroless/static-debian12:nonroot` | `created`, `ExitCode=127`, `State.Error` set: `exec: "/nonexistent": stat /nonexistent: no such file or directory` (another runtime may leave it `exited` 127) |
-| `rhlab-restarting` | `alpine:3.20` | restarting (`--restart always`, exits 1) |
+| `rhlab-restart-exhausted` | `alpine:3.20` | exited 1 with `RestartCount=3`, restart budget spent (`--restart on-failure:3`) |
 | `rhlab-created` | `alpine:3.20` | created, never started |
 | `rhlab-paused` | `alpine:3.20` | paused |
 | `rhlab-healthy` | `busybox:1.36` | running, healthy (busybox `httpd` probed with `wget`) |
@@ -133,7 +142,7 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 | `rhlab_job-ok` | replicated job, 1/1 completed |
 | `rhlab_job-fail` | replicated job, failed (`non-zero exit (1)`, no restart) |
 | `rhlab_global-job` | global job, completed |
-| `rhlab_crashloop` | restart `any`, 0/1 and cycling |
+| `rhlab_failed` | 0/1, one task failed with `non-zero exit (1)` and no restart (`condition: none`) |
 | `rhlab_pending` | 0/1, task pending: `no suitable node` (unsatisfiable placement constraint) |
 | `rhlab_stale-digest` | pinned to the registry's `app:stable` digest at deploy; stale after `make lab-bump` |
 | `rhlab_outdated` | `alpine:3.18.0` |
@@ -141,11 +150,31 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 | `rhlab_no-shell` | `traefik/whoami`, host-mode port 5057 |
 | `rhlab_unmanaged` | not opted in |
 | `rhlab_rollback` | a failing update (`--args "sh -c 'exit 1'"`, `failure_action: rollback`, `monitor: 5s`) ends at `UpdateStatus.State=rollback_completed` |
-| `rhlab_update-paused` | the same update with `failure_action: pause` ends at `paused` |
+| `rhlab_update-paused` | the same update with `failure_action: pause` ends at `paused`, 0/1, the failed task left in place (`condition: none`, so the paused slot is not respawned forever) |
 | `rhlab_standalone-svc` | created with `docker service create`, so it has no stack namespace |
 
 The stack also creates the attachable overlay network `rhlab_appnet`, the volume `rhlab_data`, the secret `rhlab_token` and the config
 `rhlab_app_conf`.
+
+### Churn (`make lab-churn`, never part of `lab-up`)
+
+Two fixtures that never settle, for pointing Runhold at state that will not hold still. They are a
+scope of their own because they cost something for as long as they exist: each replaces or restarts
+a container every few seconds, and left running they are the lab's entire event rate.
+
+| Object | Expected observed state |
+| --- | --- |
+| `rhlab-restarting` | `alpine:3.20`, `--restart always`, exits 1: restarting forever, the **same container** each time, `RestartCount` climbing |
+| `rhlab-crashloop-svc` | a service outside the stack, `--restart-condition any --restart-delay 5s`, exits 1: 0/1 with a **new task and a new container** every five seconds |
+
+The pair is deliberate: those are the two distinct shapes of "will not stay up". Docker restarts a
+container in place and its ID never changes; Swarm cannot restart a task at all, so every attempt
+is a fresh container and the old one is reaped once the task history limit is reached.
+
+`lab-churn` needs a swarm manager only for `rhlab-crashloop-svc`; on an engine without one it
+deploys the standalone half and says which part it skipped. `lab-down` removes both with everything
+else — there is no `lab-churn-down`, because `down` has always meant every object carrying this
+lab's ID.
 
 ## Checking Runhold against the lab
 
@@ -155,4 +184,8 @@ The stack also creates the attachable overlay network `rhlab_appnet`, the volume
    a terminal in `bash` and `sh` but not in the distroless containers; no logs for `rhlab-logs-none`; the release check flagging `3.18.0`.
 3. `make lab-bump`, then trigger an image check: the standalone, Compose and Swarm stale fixtures show an update. A Compose refresh on
    `rhlab-jobs/stale` succeeds.
-4. `make lab-down` exits 0 and leaves no object labeled `runhold.lab.id`.
+4. A minute after `lab-up` returns, `docker events` reports no container `create`, `start`, `die` or `destroy` — only health-check `exec_*`.
+   Anything else means a fixture is cycling that should have settled.
+5. `make lab-churn`, and the same command reports a steady stream again: `rhlab-restarting` restarting in place, `rhlab-crashloop-svc` replacing
+   its task every five seconds. That is what the console should be watched against for live-update behaviour.
+6. `make lab-down` exits 0 and leaves no object labeled `runhold.lab.id`.

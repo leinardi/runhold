@@ -4,7 +4,7 @@
 # Standalone container scenarios. Sourced by lab.sh after lib.sh and registry.sh.
 
 STANDALONE_CONTAINERS="rhlab-sh rhlab-bash rhlab-distroless rhlab-noshell-http rhlab-completed
-rhlab-exit-error rhlab-oom rhlab-start-failed rhlab-restarting rhlab-created rhlab-paused
+rhlab-exit-error rhlab-oom rhlab-start-failed rhlab-restart-exhausted rhlab-created rhlab-paused
 rhlab-healthy rhlab-unhealthy rhlab-health-starting rhlab-logs-chatty rhlab-logs-none rhlab-exec
 rhlab-cpu rhlab-nonroot rhlab-readonly rhlab-outdated rhlab-digest-pinned rhlab-latest
 rhlab-stale-digest rhlab-update-digest-refresh rhlab-update-monitor-only rhlab-update-disabled
@@ -96,7 +96,11 @@ up_standalone() {
 	# Terminal states.
 	std_run rhlab-completed "$IMG_ALPINE" sh -c 'echo "job done"; exit 0'
 	std_run rhlab-exit-error "$IMG_ALPINE" sh -c 'echo "something went wrong" >&2; exit 3'
-	std_run rhlab-restarting --restart always "$IMG_ALPINE" sh -c 'echo "crashing" >&2; exit 1'
+	# on-failure:3 rather than 'always': the fixture is a container that kept failing, and with a
+	# bound it reaches that state and stays there. 'always' never stops, and the churn scope owns
+	# that shape.
+	std_run rhlab-restart-exhausted --restart on-failure:3 "$IMG_ALPINE" \
+		sh -c 'echo "crashing" >&2; exit 1'
 
 	std_replace rhlab-created
 	docker create --name rhlab-created --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \

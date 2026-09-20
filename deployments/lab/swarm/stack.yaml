@@ -101,7 +101,7 @@ services:
       mode: global-job
       labels: *managed
 
-  crashloop:
+  failed:
     image: alpine:3.20
     command:
       - sh
@@ -112,9 +112,12 @@ services:
     networks:
       - appnet
     deploy:
+      # A task that exits 1 and is never replaced settles at 0/1 with its failure on the record,
+      # which is the state an operator looks at. 'condition: any' would make this a task mill:
+      # a new container every five seconds for as long as the lab is up. That shape is still
+      # worth testing, so it lives in the churn scope rather than in every lab-up.
       restart_policy:
-        condition: any
-        delay: 5s
+        condition: none
       labels: *managed
 
   pending:
@@ -240,6 +243,12 @@ services:
       update_config:
         failure_action: pause
         monitor: 5s
+      # failure_action pauses the rollout, not the restart policy: the slot the failing update
+      # already reached keeps its spec, so the default 'any' would respawn it forever while
+      # UpdateStatus sat at 'paused'. The paused status is the whole fixture, and it holds
+      # without that — one failed task is enough for the monitor to call the update a failure.
+      restart_policy:
+        condition: none
       labels: *managed
 
 networks:

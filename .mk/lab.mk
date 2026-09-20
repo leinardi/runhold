@@ -5,8 +5,9 @@ MK_LOCAL_LAB_INCLUDED := 1
 # standalone runtime scenarios on the local Docker engine. See deployments/lab/README.md.
 #
 #   make lab-up                      deploy every scope (lab-up-standalone|compose|swarm for one)
+#   make lab-churn                   add the fixtures that never settle; not part of lab-up
 #   make lab-run                     make run, with an agent that may refresh the lab's Compose projects
-#   make lab-down                    remove everything the lab created
+#   make lab-down                    remove everything the lab created, churn included
 #   make lab-down LAB_PURGE_IMAGES=1 ...and the images it pulled that were absent before
 #
 # LAB_REGISTRY_PORT (default 5055) moves the lab's local registry.
@@ -31,6 +32,10 @@ lab-up-compose: ## Deploy only the lab's Compose projects (rhlab-web, rhlab-jobs
 .PHONY: lab-up-swarm
 lab-up-swarm: ## Deploy only the lab's Swarm stack (runs swarm init on a bare engine)
 	@$(LAB_ENV) "$(LAB_SH)" up swarm
+
+.PHONY: lab-churn
+lab-churn: ## Add the fixtures that never settle (constant restarts and task replacement)
+	@$(LAB_ENV) "$(LAB_SH)" up churn
 
 .PHONY: lab-down
 lab-down: ## Remove everything the lab created (LAB_PURGE_IMAGES=1 also removes images it pulled)
