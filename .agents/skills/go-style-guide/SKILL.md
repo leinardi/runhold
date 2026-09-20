@@ -331,6 +331,7 @@ forking it.
 | A mutation that must outlive the request | `opctx.Detach(req.Context(), 0)` — `0` is `opctx.DefaultBudget` (5 minutes), which is what every handler uses | `req.Context()`, which a browser disconnect cancels mid-mutation |
 | An operation that owns a longer-than-default action | `opctx.Detach(ctx, dispatcher.OperationBudgetFor(timeout))` — the action budget plus settle headroom; today only `dispatcher.Begin` needs it | inventing a duration at the call site |
 | Network / volume / config / secret removal | `internal/api/resourceremove` — `GateSafety`, `Dispatch`, `WriteRouteError` | a fourth hand-copied destructive preflight |
+| Container / service removal once the handler's own gates have passed | `internal/api/removedispatch` — `Run` with `BeforeDispatch` and `Forget` | a hand-copied detach, dispatch, forget-the-row, answer-202 tail |
 | Is this resource removable at all | `internal/removal` (support policy, allowlist) with `internal/consumers` (is anything using it) | one boolean that tries to mean both |
 | Reading a stored Docker label blob | `internal/labels` — `DecodeJSON`, `DecodeJSONStrict` | an inline `json.Unmarshal` with its own idea of what a malformed blob means |
 | Waiting in a test for another goroutine | `testsync.WaitFor` | `time.Sleep` with a guessed duration |

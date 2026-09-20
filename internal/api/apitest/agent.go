@@ -44,12 +44,45 @@ const sessionSettle = 50 * time.Millisecond
 // channel. The agent row must already exist.
 //
 // It is how a handler test that holds a concrete *dispatcher.Dispatcher drives a whole dispatch
-// without a real node.
+// without a real node. The channel is also how such a test proves that *nothing* reached an
+// agent: a non-blocking receive that finds it empty.
 func AnswerOnce(
 	tb testing.TB,
 	agentHub *hub.Hub,
 	agentID string,
 	inline []byte,
+) <-chan wire.ActionType {
+	tb.Helper()
+
+	return connectFakeAgent(tb, agentHub, agentID, wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: inline},
+	})
+}
+
+// FailOnce is AnswerOnce with the opposite answer: the first action request is refused with code
+// and message, as an agent reports an action it could not perform.
+func FailOnce(
+	tb testing.TB,
+	agentHub *hub.Hub,
+	agentID string,
+	code wire.ErrorCode,
+	message string,
+) <-chan wire.ActionType {
+	tb.Helper()
+
+	return connectFakeAgent(tb, agentHub, agentID, wire.ActionResultPayload{
+		Status: wire.ActionStatusFailure,
+		Error:  &wire.ErrorPayload{Code: code, Message: message},
+	})
+}
+
+// connectFakeAgent dials agentHub as agentID and answers its first action request with result.
+func connectFakeAgent(
+	tb testing.TB,
+	agentHub *hub.Hub,
+	agentID string,
+	result wire.ActionResultPayload,
 ) <-chan wire.ActionType {
 	tb.Helper()
 
@@ -78,12 +111,12 @@ func AnswerOnce(
 
 	actions := make(chan wire.ActionType, 1)
 
-	go answer(conn, inline, actions)
+	go answer(conn, result, actions)
 
 	return actions
 }
 
-func answer(conn *websocket.Conn, inline []byte, actions chan<- wire.ActionType) {
+func answer(conn *websocket.Conn, result wire.ActionResultPayload, actions chan<- wire.ActionType) {
 	ctx := context.Background()
 
 	var reqEnv wire.Envelope
@@ -98,11 +131,9 @@ func answer(conn *websocket.Conn, inline []byte, actions chan<- wire.ActionType)
 	_ = json.Unmarshal(reqEnv.Payload, &request)
 	actions <- request.Action
 
-	payload, err := json.Marshal(wire.ActionResultPayload{
-		OperationID: reqEnv.ID,
-		Status:      wire.ActionStatusSuccess,
-		OutputRef:   &wire.OutputRef{Inline: inline},
-	})
+	result.OperationID = reqEnv.ID
+
+	payload, err := json.Marshal(result)
 	if err != nil {
 		return
 	}

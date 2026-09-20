@@ -20,23 +20,23 @@
 package services
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/inspectdispatch"
+	"github.com/leinardi/runhold/internal/api/removedispatch"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
-	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/protectoverride"
@@ -154,9 +154,7 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 // Remove handles DELETE /api/services/{id}.
 //
 // The removal and its inventory cleanup run on the operation context, which deliberately outlives
-// the request that started them.
-//
-//nolint:contextcheck // detaching from the request context is the point, not an oversight.
+// the request that started them; removedispatch owns that sequence.
 func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -208,61 +206,39 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		overridden = true
 	}
 
-	prevState := buildServicePrevState(svc)
-
-	// The removal and the inventory-row cleanup that follows it are the operation's work, not the
-	// request's: a disconnect must not leave a removed service still listed.
-	operation := opctx.Detach(req.Context(), 0)
-	defer operation.Cancel()
+	removal := &removedispatch.Request{
+		Dispatcher: hdl.dispatcher,
+		Options: &dispatcher.Options{
+			AgentID:    svc.AgentID.String,
+			Action:     wire.ActionServiceRemove,
+			TargetID:   serviceID,
+			TargetType: audit.TargetService,
+			TargetName: svc.Name,
+			PrevState:  buildServicePrevState(svc),
+			// No prior state: a service is not in one runtime state, its tasks are, and they are
+			// not what this row is about.
+			Outcome: audit.Lifecycle(audit.LifecycleRemove, audit.TargetService, "", ""),
+		},
+		Forget: func(ctx context.Context) error {
+			return hdl.queries.DeleteServiceByID(ctx, serviceID)
+		},
+		AcceptedMessage: actionAcceptedMsgD,
+	}
 
 	if overridden {
-		// Fails closed, like the container path: an unrecordable override refuses the removal.
-		overrideErr := protectoverride.Record(operation.Ctx, hdl.auditor, protectoverride.Target{
-			Type: audit.TargetService,
-			ID:   serviceID,
-			Name: svc.Name,
-		})
-		if overrideErr != nil {
-			apierr.WriteInternal(resp, "record protect override", overrideErr)
-
-			return
+		// Fails closed, like the container path: an unrecordable override refuses the removal,
+		// before dispatch and on the operation context.
+		removal.BeforeDispatch = func(ctx context.Context) error {
+			return protectoverride.Record(ctx, hdl.auditor, protectoverride.Target{
+				Type: audit.TargetService,
+				ID:   serviceID,
+				Name: svc.Name,
+			})
 		}
+		removal.BeforeDispatchAction = "record protect override"
 	}
 
-	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
-		AgentID:    svc.AgentID.String,
-		Action:     wire.ActionServiceRemove,
-		TargetID:   serviceID,
-		TargetType: audit.TargetService,
-		TargetName: svc.Name,
-		PrevState:  prevState,
-		// No prior state: a service is not in one runtime state, its tasks are, and they are not
-		// what this row is about.
-		Outcome: audit.Lifecycle(audit.LifecycleRemove, audit.TargetService, "", ""),
-	})
-	if err != nil {
-		writeDispatchError(resp, err)
-
-		return
-	}
-
-	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
-
-		return
-	}
-
-	delErr := hdl.queries.DeleteServiceByID(operation.Ctx, serviceID)
-	if delErr != nil {
-		// A real warning, not LogDegraded: this runs on the detached operation context, which a
-		// client hanging up cannot cancel.
-		logger.L().Warn("delete service row",
-			slog.String("service_id", serviceID),
-			slog.String("err", delErr.Error()),
-		)
-	}
-
-	writeAccepted(resp, result.OperationID, actionAcceptedMsgD)
+	removedispatch.Run(resp, req, removal)
 }
 
 // RefreshDigest handles POST /api/services/{id}/refresh-digest.

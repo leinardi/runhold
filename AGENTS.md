@@ -37,7 +37,7 @@ the checker says which rows are missing or stale.
 
 | Package | Responsibility |
 | --- | --- |
-| `api/*` | One handler package per resource, plus the shared halves: `apierr` (the only error envelope), `resourceremove` (destructive preflight for networks/volumes/configs/secrets), `consumerview`, `imageview`, `releaseview`, `serviceview`, `inspectdispatch`, `stream` (browser WS and its tickets) |
+| `api/*` | One handler package per resource, plus the shared halves: `apierr` (the only error envelope), `resourceremove` (destructive preflight for networks/volumes/configs/secrets), `removedispatch` (the dispatch-and-respond tail the container and service removals share), `consumerview`, `imageview`, `releaseview`, `serviceview`, `inspectdispatch`, `stream` (browser WS and its tickets) |
 | `server` | chi router, middleware, route registration, CSRF, enrollment rate limit, SPA serving |
 | `auth/*` | `identity`, `localadmin`, `apitoken`, `agenttoken`, `rbac`, `reverseproxy` |
 | `clientip` | Decides which peers are trusted proxies and resolves a request's effective client address — the only reader of `X-Forwarded-For` |

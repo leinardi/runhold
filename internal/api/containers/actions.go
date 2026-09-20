@@ -20,23 +20,22 @@
 package containers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/inspectdispatch"
+	"github.com/leinardi/runhold/internal/api/removedispatch"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
-	"github.com/leinardi/runhold/internal/logger"
-	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -214,9 +213,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 // Remove handles DELETE /api/containers/{id}.
 //
 // The removal and its inventory cleanup run on the operation context, which deliberately outlives
-// the request that started them.
-//
-//nolint:contextcheck // detaching from the request context is the point, not an oversight.
+// the request that started them; removedispatch owns that sequence.
 func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	containerID := chi.URLParam(req, "id")
 
@@ -279,66 +276,45 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		overridden = true
 	}
 
-	prevState := buildContainerPrevState(cont)
-
-	// The removal and the inventory-row cleanup that follows it are the operation's work, not the
-	// request's: a disconnect must not leave a removed container still listed.
-	operation := opctx.Detach(req.Context(), 0)
-	defer operation.Cancel()
+	removal := &removedispatch.Request{
+		Dispatcher: hdl.dispatcher,
+		Options: &dispatcher.Options{
+			AgentID:    cont.AgentID.String,
+			Action:     wire.ActionContainerRemove,
+			TargetID:   containerID,
+			TargetType: audit.TargetContainer,
+			TargetName: cont.Name,
+			NodeID:     cont.NodeID.String,
+			PrevState:  buildContainerPrevState(cont),
+			// The state it was in is read here, before the removal: afterwards there is no row to
+			// ask, and "removed a stopped container" is a materially different record from
+			// "removed a running one".
+			Outcome: audit.Lifecycle(
+				audit.LifecycleRemove, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
+		},
+		Forget: func(ctx context.Context) error {
+			return hdl.queries.DeleteContainerByID(ctx, containerID)
+		},
+		AcceptedMessage: msgRemoveAccepted,
+	}
 
 	if overridden {
 		// Fails closed: dropping a protect label with no record of who dropped it is the one
-		// outcome this must never produce, so an unrecordable override refuses the removal.
-		overrideErr := protectoverride.Record(operation.Ctx, hdl.auditor, protectoverride.Target{
-			Type:   audit.TargetContainer,
-			ID:     containerID,
-			Name:   cont.Name,
-			NodeID: cont.NodeID.String,
-		})
-		if overrideErr != nil {
-			apierr.WriteInternal(resp, "record protect override", overrideErr)
-
-			return
+		// outcome this must never produce, so an unrecordable override refuses the removal. It
+		// runs before dispatch and on the operation context, which is what removedispatch
+		// guarantees a BeforeDispatch.
+		removal.BeforeDispatch = func(ctx context.Context) error {
+			return protectoverride.Record(ctx, hdl.auditor, protectoverride.Target{
+				Type:   audit.TargetContainer,
+				ID:     containerID,
+				Name:   cont.Name,
+				NodeID: cont.NodeID.String,
+			})
 		}
+		removal.BeforeDispatchAction = "record protect override"
 	}
 
-	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
-		AgentID:    cont.AgentID.String,
-		Action:     wire.ActionContainerRemove,
-		TargetID:   containerID,
-		TargetType: audit.TargetContainer,
-		TargetName: cont.Name,
-		NodeID:     cont.NodeID.String,
-		PrevState:  prevState,
-		// The state it was in is read here, before the removal: afterwards there is no row to ask,
-		// and "removed a stopped container" is a materially different record from "removed a
-		// running one".
-		Outcome: audit.Lifecycle(
-			audit.LifecycleRemove, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
-	})
-	if err != nil {
-		writeDispatchError(resp, err)
-
-		return
-	}
-
-	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
-
-		return
-	}
-
-	delErr := hdl.queries.DeleteContainerByID(operation.Ctx, containerID)
-	if delErr != nil {
-		// A real warning, not LogDegraded: this runs on the detached operation context, which a
-		// client hanging up cannot cancel.
-		logger.L().Warn("delete container row",
-			slog.String("container_id", containerID),
-			slog.String("err", delErr.Error()),
-		)
-	}
-
-	writeAccepted(resp, result.OperationID, msgRemoveAccepted)
+	removedispatch.Run(resp, req, removal)
 }
 
 // isProtected returns true if labels JSON contains "runhold.prune.protect": "true".
