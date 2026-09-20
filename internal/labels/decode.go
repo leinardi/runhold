@@ -78,3 +78,23 @@ func DecodeNullJSONStrict(raw sql.NullString) map[string]string {
 
 	return DecodeJSONStrict(raw.String)
 }
+
+// IsProtectedJSON reports whether a stored label blob marks the resource prune-protected.
+//
+// It is the decode-then-ask pair every removal handler needs, in one place: five of them had
+// written it out by hand, two against a string column and three against a nullable one, and a
+// sixth would have written a sixth. The strict decode is the deliberate half -- a blob that does
+// not parse yields no labels at all rather than whatever was read before it gave up, because a
+// protect label salvaged from a broken blob is not a protect label an operator set.
+//
+// An unreadable blob therefore reads as unprotected. That is the same reading every other label
+// consumer applies, and it is not the last gate: a removal still has to pass whatever
+// consumer-safety or Swarm-management check sits below it.
+func IsProtectedJSON(raw string) bool {
+	return IsProtected(DecodeJSONStrict(raw))
+}
+
+// IsProtectedNullJSON is IsProtectedJSON for a nullable column: NULL reads as unprotected.
+func IsProtectedNullJSON(raw sql.NullString) bool {
+	return IsProtected(DecodeNullJSONStrict(raw))
+}

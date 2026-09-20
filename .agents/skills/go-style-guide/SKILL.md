@@ -334,6 +334,8 @@ forking it.
 | Container / service removal once the handler's own gates have passed | `internal/api/removedispatch` — `Run` with `BeforeDispatch` and `Forget` | a hand-copied detach, dispatch, forget-the-row, answer-202 tail |
 | Is this resource removable at all | `internal/removal` (support policy, allowlist) with `internal/consumers` (is anything using it) | one boolean that tries to mean both |
 | Reading a stored Docker label blob | `internal/labels` — `DecodeJSON`, `DecodeJSONStrict` | an inline `json.Unmarshal` with its own idea of what a malformed blob means |
+| Is this resource prune-protected, given its stored blob | `internal/labels` — `IsProtectedJSON`, `IsProtectedNullJSON` | decoding the blob at the call site and asking `IsProtected` yourself |
+| The prior state of a config or a secret for an audit event | `internal/api/resourceremove` — `IdentityPrevState` | a per-package marshaller that could grow a field carrying the value |
 | Waiting in a test for another goroutine | `testsync.WaitFor` | `time.Sleep` with a guessed duration |
 | A migrated database in a unit test | `dbtest.Open(t)` / `dbtest.Queries(t)` | `db.Open` + `db.Migrate` per test (keep those only for tests *of* migrations) |
 | An `internal/api` handler test | `internal/api/apitest` — request/response helpers, hub stand-ins, inventory seed builders | a private harness that drifts from the others |

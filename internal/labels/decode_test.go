@@ -88,3 +88,54 @@ func TestDecodeNullJSON_NullYieldsNil(t *testing.T) {
 	assert.Nil(t, labels.DecodeNullJSON(null))
 	assert.Nil(t, labels.DecodeNullJSONStrict(null))
 }
+
+// TestIsProtectedJSON pins what the five hand-written copies this replaced all agreed on, and the
+// one thing worth stating out loud: a blob that half-decodes carries no protection, so a protect
+// label read out of broken JSON is not a protect label.
+func TestIsProtectedJSON(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{name: "empty", raw: "", want: false},
+		{name: "null", raw: "null", want: false},
+		{name: "no labels", raw: "{}", want: false},
+		{name: "other labels", raw: `{"com.example":"1"}`, want: false},
+		{name: "protected", raw: `{"runhold.prune.protect":"true"}`, want: true},
+		{name: "explicitly not protected", raw: `{"runhold.prune.protect":"false"}`, want: false},
+		{name: "not the canonical true", raw: `{"runhold.prune.protect":"True"}`, want: false},
+		{name: "malformed", raw: `{"runhold.prune.protect":"true"`, want: false},
+		{
+			name: "protected alongside a non-string value",
+			raw:  `{"runhold.prune.protect":"true","replicas":3}`,
+			want: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tc.want, labels.IsProtectedJSON(tc.raw))
+			assert.Equal(
+				t,
+				tc.want,
+				labels.IsProtectedNullJSON(sql.NullString{String: tc.raw, Valid: true}),
+			)
+		})
+	}
+}
+
+// TestIsProtectedNullJSON_NullIsUnprotected: a NULL label column is a resource nobody labeled,
+// not a resource whose protection is unknown.
+func TestIsProtectedNullJSON_NullIsUnprotected(t *testing.T) {
+	t.Parallel()
+
+	assert.False(t, labels.IsProtectedNullJSON(sql.NullString{
+		String: `{"runhold.prune.protect":"true"}`,
+		Valid:  false,
+	}))
+}

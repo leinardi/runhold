@@ -250,7 +250,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	overridden := false
 
-	if isProtected(cont.Labels.String) {
+	if labels.IsProtectedJSON(cont.Labels.String) {
 		if !protectoverride.Requested(req) {
 			apierr.WriteError(
 				resp,
@@ -315,11 +315,6 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	removedispatch.Run(resp, req, removal)
-}
-
-// isProtected returns true if labels JSON contains "runhold.prune.protect": "true".
-func isProtected(labelsJSON string) bool {
-	return labels.IsProtected(labels.DecodeJSONStrict(labelsJSON))
 }
 
 // isSwarmManaged returns true if labels contain a Swarm service ID label.

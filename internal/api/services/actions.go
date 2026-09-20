@@ -184,7 +184,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	overridden := false
 
-	if isProtected(svc.Labels.String) {
+	if labels.IsProtectedJSON(svc.Labels.String) {
 		if !protectoverride.Requested(req) {
 			apierr.WriteError(
 				resp,
@@ -402,11 +402,6 @@ func writeIneligibleResponse(resp http.ResponseWriter, eval *maintenance.Evaluat
 	default:
 		return true
 	}
-}
-
-// isProtected returns true if labels JSON contains "runhold.prune.protect": "true".
-func isProtected(labelsJSON string) bool {
-	return labels.IsProtected(labels.DecodeJSONStrict(labelsJSON))
 }
 
 // buildServicePrevState captures relevant service fields for audit (no spec_json — may reference secrets).

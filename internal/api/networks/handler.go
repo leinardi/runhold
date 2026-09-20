@@ -22,7 +22,6 @@ package networks
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 
@@ -201,7 +200,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// labels.md makes it a block on remove actions that an admin may override for a manual action,
 	// and the override must leave a prune.protect_override event behind — otherwise the label's
 	// only observable effect is that it can be ignored quietly.
-	if protectedByLabel(row.Labels) {
+	if labels.IsProtectedNullJSON(row.Labels) {
 		if !protectoverride.Requested(req) {
 			apierr.WriteError(resp, http.StatusConflict, "protected",
 				"the network carries the "+labels.KeyPruneProtect+
@@ -263,23 +262,6 @@ func buildPrevState(row *db.Network) string {
 	}
 
 	return string(state)
-}
-
-// protectedByLabel reports whether a resource's stored label JSON marks it prune-protected.
-// Unparseable labels are treated as unprotected — the same reading every other label consumer
-// applies — but the removal still has to pass the consumer-safety gate below it.
-func protectedByLabel(raw sql.NullString) bool {
-	if !raw.Valid || raw.String == "" {
-		return false
-	}
-
-	var lbls map[string]string
-
-	if json.Unmarshal([]byte(raw.String), &lbls) != nil {
-		return false
-	}
-
-	return labels.IsProtected(lbls)
 }
 
 func networkToJSON(row *db.Network, fields consumerview.Fields) networkJSON {

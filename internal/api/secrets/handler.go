@@ -23,7 +23,6 @@ package secrets
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 
@@ -199,7 +198,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// labels.md makes it a block on remove actions that an admin may override for a manual action,
 	// and the override must leave a prune.protect_override event behind — otherwise the label's
 	// only observable effect is that it can be ignored quietly.
-	if protectedByLabel(row.Labels) {
+	if labels.IsProtectedNullJSON(row.Labels) {
 		if !protectoverride.Requested(req) {
 			apierr.WriteError(resp, http.StatusConflict, "protected",
 				"the secret carries the "+labels.KeyPruneProtect+
@@ -238,43 +237,11 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		TargetID:       row.SecretID,
 		TargetType:     audit.TargetSecret,
 		TargetName:     row.Name,
-		PrevState:      buildPrevState(row),
+		PrevState:      resourceremove.IdentityPrevState(row.Name, row.CreatedAt.String),
 		Forget: func(ctx context.Context) error {
 			return hdl.queries.ForgetSecret(ctx, row.SecretID, row.CollectedAt)
 		},
 	})
-}
-
-// buildPrevState records the secret's identity — name and creation time only. Its value is not
-// read here and never has been: this package handles metadata, and an audit event is not a place
-// to put a secret.
-func buildPrevState(row *db.Secret) string {
-	state, err := json.Marshal(map[string]any{
-		"name":      row.Name,
-		"createdAt": row.CreatedAt.String,
-	})
-	if err != nil {
-		return ""
-	}
-
-	return string(state)
-}
-
-// protectedByLabel reports whether a resource's stored label JSON marks it prune-protected.
-// Unparseable labels are treated as unprotected — the same reading every other label consumer
-// applies — but the removal still has to pass the consumer-safety gate below it.
-func protectedByLabel(raw sql.NullString) bool {
-	if !raw.Valid || raw.String == "" {
-		return false
-	}
-
-	var lbls map[string]string
-
-	if json.Unmarshal([]byte(raw.String), &lbls) != nil {
-		return false
-	}
-
-	return labels.IsProtected(lbls)
 }
 
 func secretToJSON(row *db.Secret, fields consumerview.Fields) secretJSON {

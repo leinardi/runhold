@@ -228,8 +228,8 @@ func warnUnknownReleaseCheck(raw string) {
 }
 
 // IsProtected reports whether the label set marks the resource as prune-protected.
-// This is the canonical check replacing the duplicated ad-hoc reads previously
-// in internal/api/services/actions.go and internal/api/containers/actions.go.
+// This is the canonical check for callers that already hold a decoded label set; callers holding
+// a stored blob ask IsProtectedJSON or IsProtectedNullJSON instead of decoding it themselves.
 func IsProtected(lbls map[string]string) bool {
 	return lbls[KeyPruneProtect] == labelTrue
 }

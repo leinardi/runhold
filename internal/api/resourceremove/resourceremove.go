@@ -29,6 +29,7 @@ package resourceremove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -238,6 +239,29 @@ func writeAccepted(resp http.ResponseWriter, operationID string) {
 		Status:      "accepted",
 		Message:     "removal accepted",
 	})
+}
+
+// IdentityPrevState is the prior state of a Swarm object whose content Runhold must never record:
+// its name and when it was created, and nothing else.
+//
+// Configs and secrets share this because there is nothing else about them that may be audited --
+// the value is the resource, and an audit event is not a place to put one. That makes the shape a
+// property of the resource rather than a coincidence, which is why it is shared and the network,
+// volume, container and service prior states are not: those record driver, scope, mount point or
+// image, genuinely different facts that happen to be marshaled the same way.
+//
+// An unmarshalable state yields the empty string, which is the audit's "nothing known": a prior
+// state that cannot be built must not take the removal down with it.
+func IdentityPrevState(name, createdAt string) string {
+	state, err := json.Marshal(map[string]any{
+		"name":      name,
+		"createdAt": createdAt,
+	})
+	if err != nil {
+		return ""
+	}
+
+	return string(state)
 }
 
 // writeActionFailure reports an agent-side failure with the agent's own error code, so a resource
