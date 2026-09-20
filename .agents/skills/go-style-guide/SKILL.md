@@ -417,7 +417,8 @@ taken back. Four classes, each with code that already implements it — copy tha
 The audit row and the state change go in **one transaction**, and the event is published **after**
 the commit.
 
-`internal/api/agents/revoke.go` (`commitRevocation`): `BeginTx`, `RevokeAgent`,
+`internal/api/agents/revoke.go` (`commitRevocation`) and
+`internal/api/quarantines/handler.go` (`commitAcknowledgement`): `BeginTx`, the mutation,
 `audit.New(qtx).Record`, `Commit`, then `PublishAudit`. An audit insert that fails rolls the
 revocation back, so the token stays valid, the session is untouched and the request fails — there
 is no state in which a credential is withdrawn without a record of who withdrew it. Publishing
@@ -430,6 +431,13 @@ effect is already out in the world when it fails — there, a failure nobody rec
 nobody can account for. Here the transaction is the accounting: a rollback leaves no mutation to
 record, so a failure row would describe something that did not happen. Add a failure `Record` only
 outside the transaction's reach.
+
+**`PublishAudit` is not optional here either.** A row appended through `audit.New(qtx)` never went
+through the auditor's own `Record`, so its fan-out never ran: without the post-commit publish the
+event reaches no browser stream and no external sink at all. Take the publisher as a one-method
+interface declared in the consuming package (`AuditPublisher` — `dispatcher`, `agents` and
+`quarantines` each declare their own; `*server.busAuditor` satisfies all three), call it once after
+the commit, and never also call `Record` — that would write a second row for one mutation.
 
 ### (b) Agent-dispatched Docker mutation
 

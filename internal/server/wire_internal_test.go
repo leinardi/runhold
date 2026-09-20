@@ -160,3 +160,51 @@ func TestBusAuditor_PublishesProjectionWithoutPrevState(t *testing.T) {
 		t.Fatal("no event published on the bus")
 	}
 }
+
+// TestBusAuditor_PublishAuditReachesBothChannelsExactlyOnce pins what a handler that writes its own
+// audit row inside a transaction depends on.
+//
+// The quarantine acknowledgement and the agent revocation both append their event through the
+// transaction's own query layer, which bypasses Record and therefore the fan-out Record does. One
+// PublishAudit after the commit is the whole announcement, so it has to reach both the browser
+// stream and the external sinks, and reach each of them once: a second bus event would show an
+// operator the same acknowledgement twice, and a second delivery would page whoever alerts on the
+// sink.
+func TestBusAuditor_PublishAuditReachesBothChannelsExactlyOnce(t *testing.T) {
+	t.Parallel()
+
+	sink := newFakeSink()
+	sinkAud := audit.NewSinkAuditor(&audittest.Recorder{}, []audit.Sink{sink})
+
+	defer sinkAud.Close()
+
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	defer sub.Unsubscribe()
+
+	wrapped := &busAuditor{inner: sinkAud, bus: bus}
+
+	wrapped.PublishAudit(&audit.Event{
+		OperationID: "op-acknowledge",
+		Action:      "quarantine.acknowledge",
+		Result:      audit.ResultSuccess,
+	})
+
+	select {
+	case evt := <-sub.C():
+		if evt.Type != eventbus.EventAuditEvent {
+			t.Fatalf("event type = %q, want %q", evt.Type, eventbus.EventAuditEvent)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the browser stream was told nothing")
+	}
+
+	select {
+	case evt := <-sub.C():
+		t.Errorf("the browser stream was told twice: %+v", evt)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	expectOneDelivery(t, sink, "op-acknowledge")
+}

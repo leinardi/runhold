@@ -29,6 +29,7 @@ package quarantines
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -68,15 +69,38 @@ type quarantineListResponse struct {
 	Total int              `json:"total"`
 }
 
+// AuditPublisher is notified of an audit event this package has already persisted.
+//
+// It does not write the event: the row is appended inside the same transaction as the
+// acknowledgement it records, so that a cleared block and the record of who cleared it are one
+// atomic fact. This hook is only how the browser stream and the external sinks learn about it, and
+// it is deliberately called after the commit -- announcing a record the database might still
+// reject would be worse than announcing it a moment late.
+//
+// Declared here rather than imported from the dispatcher or the agents handler, which have the
+// identical shape, because that is what a consumer-side interface is for: this package says what
+// it needs of its caller, and does not acquire a dependency on an unrelated resource's handler to
+// say it. *server.busAuditor satisfies all three.
+type AuditPublisher interface {
+	PublishAudit(evt *audit.Event)
+}
+
+// errAlreadyAcknowledged is the answer when the guarded delete matches nothing: another
+// acknowledgement of the same target committed first.
+var errAlreadyAcknowledged = errors.New("quarantine already acknowledged")
+
 // Handler serves /api/quarantines.
 type Handler struct {
-	queries *db.Queries
-	auditor audit.Auditor
+	queries   *db.Queries
+	publisher AuditPublisher
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, auditor audit.Auditor) *Handler {
-	return &Handler{queries: queries, auditor: auditor}
+//
+// It takes a publisher rather than an audit.Auditor because it no longer asks anyone to write its
+// audit row: that row goes in with the delete, through the transaction's own query layer.
+func New(queries *db.Queries, publisher AuditPublisher) *Handler {
+	return &Handler{queries: queries, publisher: publisher}
 }
 
 // List handles GET /api/quarantines.
@@ -133,32 +157,86 @@ func (hdl *Handler) Acknowledge(resp http.ResponseWriter, req *http.Request) {
 	operation := opctx.Detach(req.Context(), 0)
 	defer operation.Cancel()
 
-	cleared, err := hdl.queries.DeleteActionQuarantine(operation.Ctx, targetType, targetID)
-	if err != nil {
-		apierr.WriteInternal(resp, "clear quarantine", err)
+	evt, err := hdl.commitAcknowledgement(operation, quarantine)
 
-		return
-	}
-
-	if !cleared {
+	switch {
+	case errors.Is(err, errAlreadyAcknowledged):
 		// Someone acknowledged it between the read and the delete. Nothing was done here, so
 		// nothing is audited here either.
 		apierr.WriteNotFound(resp)
 
 		return
+
+	case err != nil:
+		apierr.WriteInternal(resp, "acknowledge quarantine", err)
+
+		return
 	}
 
-	hdl.recordAcknowledgement(operation, quarantine)
+	// After the commit, and only then: a handler built without a publisher clears the block, keeps
+	// the record and simply announces nothing, as dispatcher.New's own publisher does.
+	if hdl.publisher != nil {
+		hdl.publisher.PublishAudit(evt)
+	}
 
 	resp.WriteHeader(http.StatusNoContent)
 }
 
-// recordAcknowledgement appends the audit event for a cleared quarantine.
+// commitAcknowledgement clears the block and records who cleared it, in one transaction, and
+// returns the event so the caller can announce it once that transaction has committed.
 //
-// Failure is logged through the auditor's own error path and does not fail the request: the block
-// really is cleared, and reporting an error the caller might act on by retrying would be worse than
-// an incomplete record of an operator-initiated, idempotent action.
-func (hdl *Handler) recordAcknowledgement(operation *opctx.Op, quarantine *db.ActionQuarantine) {
+// The audit row shares the transaction with the delete it records, which is what makes the two
+// inseparable. An audit insert that fails rolls the delete back, so the target stays blocked and
+// the request fails -- there is no state in which a quarantine is cleared with no record of who
+// cleared it, and none in which a record claims a block was cleared that is still there. That is
+// also why no failure event is written: a failure of this transaction is an acknowledgement that
+// did not happen.
+//
+// It is a change of policy from the previous version, which logged an audit failure and answered
+// 204 anyway. An acknowledgement is an operator asserting they went and looked; the assertion is
+// the whole value of the action, and clearing the block while losing the assertion keeps the part
+// that is cheap to redo and drops the part that is not.
+func (hdl *Handler) commitAcknowledgement(
+	operation *opctx.Op,
+	quarantine *db.ActionQuarantine,
+) (*audit.Event, error) {
+	ackTx, qtx, err := hdl.queries.BeginTx(operation.Ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin acknowledge transaction: %w", err)
+	}
+
+	defer func() { _ = ackTx.Rollback() }() // no-op once Commit has succeeded
+
+	cleared, err := qtx.DeleteActionQuarantine(
+		operation.Ctx,
+		quarantine.TargetType,
+		quarantine.TargetID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("clear quarantine: %w", err)
+	}
+
+	if !cleared {
+		return nil, errAlreadyAcknowledged
+	}
+
+	evt := acknowledgementEvent(operation, quarantine)
+
+	err = audit.New(qtx).Record(operation.Ctx, evt)
+	if err != nil {
+		return nil, fmt.Errorf("record acknowledgement: %w", err)
+	}
+
+	err = ackTx.Commit()
+	if err != nil {
+		return nil, fmt.Errorf("commit acknowledgement: %w", err)
+	}
+
+	return evt, nil
+}
+
+// acknowledgementEvent builds the audit event for one cleared quarantine.
+func acknowledgementEvent(operation *opctx.Op, quarantine *db.ActionQuarantine) *audit.Event {
 	ident, _ := identity.FromContext(operation.Ctx)
 	now := time.Now().UTC()
 
@@ -179,7 +257,7 @@ func (hdl *Handler) recordAcknowledgement(operation *opctx.Op, quarantine *db.Ac
 		prevState = nil
 	}
 
-	_ = hdl.auditor.Record(operation.Ctx, &audit.Event{
+	return &audit.Event{
 		OperationID: uuid.New().String(),
 		Trigger:     operation.Trigger,
 		Actor:       ident.Actor,
@@ -199,5 +277,5 @@ func (hdl *Handler) recordAcknowledgement(operation *opctx.Op, quarantine *db.Ac
 		},
 		StartedAt: now,
 		EndedAt:   now,
-	})
+	}
 }
