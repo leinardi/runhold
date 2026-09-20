@@ -425,6 +425,14 @@ kinds (`internal/agent/collector/collector.go`'s `resyncInterval`); and kind-sco
 the affected kind — whenever a Docker event reports a non-removal change to that kind (a container
 started, a service updated, etc.; removals go through `inventory.delta` instead, see below).
 
+`exec_*` actions are not such a change and never trigger a snapshot. A command run inside a
+container creates nothing and alters no state, image, mount, network or label that inventory
+records, while a container with a healthcheck emits `exec_create`, `exec_start` and `exec_die` on
+every probe — enough that a settled host of health-checked containers spends its idle CPU
+re-collecting an inventory nothing changed. The agent drops them before anything else
+(`isExecAction` in `internal/agent/collector/docker_events.go`). `health_status: *`, the verdict the
+daemon derives from those probes, is a change and takes the full path.
+
 `kinds` lists which resource kinds this particular snapshot is authoritative for: the receiver
 replaces its view of exactly those kinds with what's carried here (pruning anything of that kind
 not present) and leaves every other kind untouched. A full snapshot lists every kind; a kind-scoped
@@ -596,6 +604,12 @@ way the accompanying message reports *current state*; this message preserves the
 `type` is one of `container`, `service`, `network`, `volume` — the same set the agent's event
 subscription filters on. `serviceId` is populated for service events and for Swarm task
 containers; `containerId` only for container events.
+
+`exec_*` actions are never forwarded, so they never reach `docker_events`, the service timeline or
+a browser. They are dropped in the agent rather than by narrowing the daemon subscription because
+Docker's `event` filter is an allow-list with no negation: listing the actions Runhold wants would
+blind the agent to any action a later Docker adds, and such a list would have to name
+`health_status`, which switches every value of that filter key from exact to prefix matching.
 
 `attributes` is **not** the daemon's full actor attribute map: Docker puts every label of the
 object in there, so the agent forwards only an allow-list of identity and outcome keys

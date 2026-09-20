@@ -21,6 +21,7 @@ package collector
 
 import (
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/docker/docker/api/types/events"
@@ -39,6 +40,11 @@ const nanosPerSecond = int64(time.Second)
 
 // nameAttribute is the actor attribute holding the object's human-readable name.
 const nameAttribute = "name"
+
+// execActionPrefix is what every exec action starts with. "exec_create" and "exec_start" carry the
+// command as a ": <cmd>" suffix, while "exec_die" and "exec_detach" do not, so the match has to be
+// by prefix rather than by equality.
+const execActionPrefix = "exec_"
 
 // eventAttributeAllowlist is the exact set of Docker actor attributes forwarded to the
 // controller and persisted. Docker puts *every* label of the object into Actor.Attributes,
@@ -83,9 +89,32 @@ func forwardDockerEvent(msg *events.Message, sendFn SendFn) {
 	}
 }
 
+// isExecAction reports whether an action describes a command run inside a container.
+//
+// Nothing this collector records changes when one does: an exec creates no container, and changes
+// no state, image, mount, network or label. What it does do is arrive constantly — a container
+// with a healthcheck emits exec_create, exec_start and exec_die on every probe, so a settled host
+// of ~70 health-checked containers produces several of these a second and nothing else.
+//
+// The drop is here rather than in the daemon's own event filter because Docker's `event` filter is
+// an allowlist with no negation (daemon/events/filter.go). Naming the actions Runhold wants would
+// silently blind the agent to any action a later Docker adds, and such a list would have to
+// include health_status — which switches every value of the `event` key from exact to prefix
+// matching, making the whole filter fuzzy.
+func isExecAction(action events.Action) bool {
+	return strings.HasPrefix(string(action), execActionPrefix)
+}
+
 // dockerEventPayload maps a daemon event onto the wire payload, returning nil for event
-// types Runhold does not track.
+// types Runhold does not track and for exec actions.
 func dockerEventPayload(msg *events.Message) *wire.DockerEventPayload {
+	// Also checked by handleEvent, which returns before ever reaching here. Repeated rather than
+	// relied upon: this is the seam that decides what a daemon event turns into, and an answer
+	// that is only correct because of what its one caller happens to do is not an answer.
+	if isExecAction(msg.Action) {
+		return nil
+	}
+
 	switch msg.Type {
 	case events.ContainerEventType,
 		events.ServiceEventType,

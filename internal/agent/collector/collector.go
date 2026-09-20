@@ -241,6 +241,16 @@ func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
 }
 
 func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sendFn SendFn) {
+	// First, before anything else this function does: an exec changes nothing the inventory
+	// records, and a health-checked container emits three of them per probe. Returning here means
+	// no wire message, no container list — which inspects every container on the host — and no
+	// task refresh. See isExecAction for why the drop is not a daemon-side event filter, and
+	// note that health_status deliberately takes the full path below: it changes the container's
+	// health and feeds the service timeline.
+	if isExecAction(msg.Action) {
+		return
+	}
+
 	log := logger.L()
 
 	// Forward the raw event first: the inventory refresh below reports current state, which

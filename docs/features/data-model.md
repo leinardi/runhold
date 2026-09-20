@@ -660,7 +660,7 @@ unbounded table is not an option and "keep forever" is rejected at config load.
 | `id` | INTEGER | PK |  |
 | `agent_id` | TEXT | NOT NULL | Agent that observed the event. |
 | `type` | TEXT | NOT NULL | `container`, `service`, `network`, `volume`. |
-| `action` | TEXT | NOT NULL | `start`, `die`, `update`, … |
+| `action` | TEXT | NOT NULL | `start`, `die`, `update`, … Never an `exec_*` action: the agent drops those before forwarding, so a healthcheck's probes are not a timeline of their own. |
 | `actor_id` | TEXT | NOT NULL | ID of the object the event is about. |
 | `actor_name` | TEXT | NOT NULL | Daemon-reported name; `''` when absent. |
 | `service_id` | TEXT |  | Correlation only — no FK; events outlive inventory rows. |

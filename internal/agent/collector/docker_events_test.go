@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/events"
+
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 func TestDockerEventPayload_ContainerEventCorrelatesService(t *testing.T) {
@@ -112,5 +114,109 @@ func TestDockerEventPayload_IgnoresUntrackedTypes(t *testing.T) {
 	payload := dockerEventPayload(msg)
 	if payload != nil {
 		t.Errorf("image event: got %+v, want nil", payload)
+	}
+}
+
+// A healthcheck probe emits exec_create, exec_start and exec_die every time it runs, and none of
+// them changes anything the inventory records. The health status the daemon derives from those
+// probes does, and arrives as its own action — so that one keeps the full path.
+func TestDockerEventPayload_DropsExecActionsAndKeepsHealthStatus(t *testing.T) {
+	cases := []struct {
+		name        string
+		action      events.Action
+		wantForward bool
+	}{
+		{
+			name:        "health status healthy",
+			action:      events.Action("health_status: healthy"),
+			wantForward: true,
+		},
+		{
+			name:        "health status unhealthy",
+			action:      events.Action("health_status: unhealthy"),
+			wantForward: true,
+		},
+		{name: "die", action: events.ActionDie, wantForward: true},
+		{name: "start", action: events.ActionStart, wantForward: true},
+		{
+			name:   "exec create with command",
+			action: events.Action("exec_create: /bin/sh -c healthcheck"),
+		},
+		{
+			name:   "exec start with command",
+			action: events.Action("exec_start: /bin/sh -c healthcheck"),
+		},
+		{name: "exec die", action: events.Action("exec_die")},
+		{name: "exec detach", action: events.Action("exec_detach")},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := &events.Message{
+				Type:   events.ContainerEventType,
+				Action: tc.action,
+				Actor: events.Actor{
+					ID:         "cnt-1",
+					Attributes: map[string]string{"name": "web"},
+				},
+			}
+
+			payload := dockerEventPayload(msg)
+
+			if !tc.wantForward {
+				if payload != nil {
+					t.Fatalf("action %q: got %+v, want nil", tc.action, payload)
+				}
+
+				return
+			}
+
+			if payload == nil {
+				t.Fatalf("action %q: got nil, want a forwarded payload", tc.action)
+			}
+
+			if payload.Action != string(tc.action) {
+				t.Errorf("action: got %q, want %q", payload.Action, tc.action)
+			}
+		})
+	}
+}
+
+// The Collector is deliberately zero-valued here: its Docker client is nil, so any call into the
+// engine would panic. Returning without one is the whole point of the check — no wire message, no
+// container list, no task refresh.
+//
+// The non-exec leg is not tested here. It needs a live client, and there is no interface seam
+// under *dockerclient.Client to stand in for one; test/integration/stream_test.go covers it.
+func TestHandleEvent_ExecActionsSendNothing(t *testing.T) {
+	coll := &Collector{}
+
+	actions := []events.Action{
+		events.Action("exec_create: /bin/sh -c healthcheck"),
+		events.Action("exec_start: /bin/sh -c healthcheck"),
+		events.Action("exec_die"),
+		events.Action("exec_detach"),
+	}
+
+	for _, action := range actions {
+		sent := 0
+
+		sendFn := func(_ wire.MessageType, _ any) error {
+			sent++
+
+			return nil
+		}
+
+		msg := &events.Message{
+			Type:   events.ContainerEventType,
+			Action: action,
+			Actor:  events.Actor{ID: "cnt-1"},
+		}
+
+		coll.handleEvent(t.Context(), msg, sendFn)
+
+		if sent != 0 {
+			t.Errorf("action %q: sent %d messages, want none", action, sent)
+		}
 	}
 }
