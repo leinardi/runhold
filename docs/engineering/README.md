@@ -10,3 +10,4 @@ contract, and nothing here constrains the product.
 | `health-audits/<version>.md` | One committed file per milestone, holding that run's triage table, its three reports and its four readings. The directory appears with the first audit |
 | [`workload-detail-component-map.md`](workload-detail-component-map.md) | Which file renders which part of the Workload Detail page, reconciled against the console prototype, and the divergences that are deliberate |
 | [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |
+| [`node-detail-component-map.md`](node-detail-component-map.md) | The same map for the Node Detail page |

@@ -41,6 +41,5 @@ web/src/pages/ContainersPage.vue	504
 web/src/pages/DashboardPage.vue	681
 web/src/pages/MaintenanceJobDetailPage.vue	755
 web/src/pages/MaintenancePage.vue	445
-web/src/pages/NodeDetailPage.vue	1055
 web/src/pages/ResourcesPage.vue	698
 web/src/pages/WorkloadsPage.vue	468
