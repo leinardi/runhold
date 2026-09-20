@@ -114,10 +114,25 @@ Run before considering an edit done:
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
 | `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
+| `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository
 space for no benefit; they will be refreshed deliberately before the first public release.
+
+## Suppressions are ratcheted
+
+Every in-file suppression is counted per rule against `.suppressions-baseline` by the
+`check-suppressions` pre-commit hook (`scripts/check-suppressions.sh`): `//nolint:<linter>`,
+`eslint-disable*`, `fallow-ignore-*`, `# shellcheck disable=`, `# hadolint ignore=`.
+
+Adding one is allowed, but never silently: the hook refuses a commit that adds a suppression line
+without changing the baseline in the same commit — including a swap, or a moved file, that leaves
+the count unchanged. Prefer fixing the finding. If a suppression really is right, write it with a
+reason comment, run `scripts/check-suppressions.sh --update`, and commit the baseline alongside it.
+`--update` refreshes the `# reviewed` stamp even when no count moved, so a rearrangement always has
+something to stage. A count that has fallen below its baseline fails the same way, with the same
+fix: the file is meant to describe the repository, not a past one.
 
 ## Project skills
 

@@ -102,6 +102,17 @@ repos:
         pass_filenames: false
         require_serial: true
         files: ^(web/(src/.*\.(vue|ts|tsx)|package(-lock)?\.json)|\.fallowrc\.json)$
+      # Always runs: the ratchet reads the whole tree and the staged diff, and a commit that
+      # touches no source at all can still delete the baseline out from under it.
+      - id: check-suppressions
+        name: suppression ratchet
+        entry: scripts/check-suppressions.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        # always_run makes this hook eligible at every installed stage, and commit-msg is one of
+        # them; the others self-filter through files:. Pinned so the whole-tree scan runs once.
+        stages: [pre-commit]
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:
