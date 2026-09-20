@@ -129,7 +129,7 @@ list_ids() {
 	container) docker ps -a -q --no-trunc --filter "$filter" ;;
 	volume) docker volume ls -q --filter "$filter" ;;
 	network) docker network ls -q --no-trunc --filter "$filter" ;;
-	image) docker images -a -q --no-trunc --filter "$filter" | sort -u ;;
+	image) docker images -a -q --no-trunc --filter "$filter" | LC_ALL=C sort -u ;;
 	service | secret | config)
 		swarm_is_manager || return 0
 		docker "$kind" ls -q --filter "$filter"
@@ -191,6 +191,11 @@ guard_names() {
 
 # Refuses when the engine holds objects labeled with a different lab ID: another checkout (or a
 # stale lab whose state file is gone) owns this engine.
+#
+# LC_ALL=C on every sort and on comm, each set separately because the prefix on comm does not reach
+# a process substitution: a locale that collates punctuation loosely (it_IT.UTF-8 orders rhlab_data
+# before rhlab-orphan-vol) makes comm reject its own input as unsorted and report the wrong
+# difference, which would either refuse a lab of our own or miss a genuinely foreign object.
 guard_foreign_labs() {
 	local kind id foreign=""
 	for kind in container volume network image service secret config; do
@@ -199,7 +204,7 @@ guard_foreign_labs() {
 			foreign="$foreign$(describe "$kind" "$id")
 "
 		done 3<<EOF
-$(comm -23 <(list_ids "$kind" "label=$LAB_LABEL" | sort -u) <(list_ids "$kind" "$(lab_filter)" | sort -u))
+$(LC_ALL=C comm -23 <(list_ids "$kind" "label=$LAB_LABEL" | LC_ALL=C sort -u) <(list_ids "$kind" "$(lab_filter)" | LC_ALL=C sort -u))
 EOF
 	done
 	if [ -n "$foreign" ]; then
