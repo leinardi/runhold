@@ -6,7 +6,7 @@ Two documentation trees with distinct ownership, plus one for the work of runnin
 | --- | --- | --- |
 | [`features/`](features/README.md) | Product spec, architecture, technical stack, security model, roadmap | Product + technical contract. Architecture decisions are **locked** in [`features/technical-stack/decisions.md`](features/technical-stack/decisions.md) — that file wins over any summary elsewhere. |
 | [`design_system/`](design_system/README.md) | Brand, tokens, component contracts, UI kits, screenshots | Visual contract. `design_system/ui_kits/console/` is the canonical UI prototype. This tree is an export of the Claude Design web UI project — see the provenance note in `design_system/SKILL.md`. |
-| [`engineering/`](engineering/) | How the project is run rather than what it does — including [`going-public.md`](engineering/going-public.md), the checklist for the day this repository stops being private | Working notes and checklists, not a contract. Nothing here constrains the product. |
+| [`engineering/`](engineering/) | How the project is run rather than what it does: [`going-public.md`](engineering/going-public.md), the checklist for the day this repository stops being private, and [`health-audit.md`](engineering/health-audit.md), the audit rerun every milestone | Working notes and checklists, not a contract. Nothing here constrains the product. |
 
 Implementation progress per feature area: [`STATUS.md`](STATUS.md).
 

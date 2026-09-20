@@ -247,8 +247,10 @@ new long file instead of splitting it.
 
 `make audit-deps` runs a pinned `govulncheck` over every Go package and `npm audit
 --audit-level=high` for `web/` and for the gitignored local `scripts/` npm root when it is
-installed. It needs the network. Run it as a mandatory step of the milestone health audit and
-before going public, not only when something looks wrong.
+installed. It needs the network. Run it as a mandatory step of the milestone health audit
+([`docs/engineering/health-audit.md`](docs/engineering/health-audit.md)) and before going public
+([`docs/engineering/going-public.md`](docs/engineering/going-public.md)), not only when something
+looks wrong.
 
 The `audit-deps-go` and `audit-deps-web` pre-commit hooks run those same two targets — the Go one
 is the full source-aware scan, `./...` and all, so expect a network round trip and minutes, not
