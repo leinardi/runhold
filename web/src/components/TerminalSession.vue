@@ -44,6 +44,7 @@ import { useXterm } from '@/composables/useXterm'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { compactDuration } from '@/lib/duration'
 
 const props = defineProps<{
   containerId: string
@@ -163,7 +164,7 @@ const showSessionBar = computed(
 
 const idleLabel = computed(() =>
   idleTimeoutMs.value > 0
-    ? t('drawer.terminal.idleTimeout', { duration: formatDuration(idleTimeoutMs.value) })
+    ? t('drawer.terminal.idleTimeout', { duration: compactDuration(idleTimeoutMs.value) })
     : t('drawer.terminal.idleDisabled'),
 )
 
@@ -227,16 +228,6 @@ const endWhatWillHappen = computed(() => [
   { kind: 'destructive' as const, text: t('drawer.terminal.endNote') },
   { kind: 'info' as const, text: t('drawer.terminal.endNoteAudit') },
 ])
-
-function formatDuration(ms: number): string {
-  const minutes = Math.round(ms / 60_000)
-  if (minutes < 60) return `${minutes}m`
-
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-
-  return rest === 0 ? `${hours}h` : `${hours}h${rest}m`
-}
 
 /**
  * One connection's identity. The generation fences against a socket that has been replaced; the

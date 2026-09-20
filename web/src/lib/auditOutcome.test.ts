@@ -20,7 +20,7 @@
 import { describe, it, expect } from 'vitest'
 
 import type { AuditEvent, AuditOutcome } from '@/api/audit'
-import { auditDetailText, auditOutcomePhrase, formatDuration, reasonLabel } from '@/lib/auditOutcome'
+import { auditDetailText, auditOutcomePhrase, reasonLabel } from '@/lib/auditOutcome'
 
 // A translator that returns the key and its values rather than English. What matters here is which
 // key each arm chooses and which values it passes — the English itself lives in the locale file and
@@ -217,18 +217,6 @@ describe('reasonLabel', () => {
 
   it('renders the slugs an operator meets most often', () => {
     expect(reasonLabel(keys, 'agent-offline')).toBe('activity.outcome.reason.agentOffline')
-  })
-})
-
-describe('formatDuration', () => {
-  it.each([
-    [900, '1s'],
-    [45_000, '45s'],
-    [244_000, '4m'],
-    [3_600_000, '1h 0m'],
-    [5_430_000, '1h 30m'],
-  ])('renders %dms as %s', (ms, expected) => {
-    expect(formatDuration(ms)).toBe(expected)
   })
 })
 

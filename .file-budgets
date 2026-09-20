@@ -23,7 +23,7 @@ web/src/components/NodeCard.vue	445
 web/src/components/RangePicker.vue	709
 web/src/components/ResourceDrawer.vue	545
 web/src/components/RuntimeDrawer.vue	747
-web/src/components/TerminalSession.vue	1276
+web/src/components/TerminalSession.vue	1267
 web/src/components/TimePicker.vue	502
 web/src/components/WorkloadCard.vue	893
 web/src/components/detail/ContainerWorkloadDetail.vue	566
@@ -35,7 +35,7 @@ web/src/composables/useEventStream.ts	467
 web/src/composables/useShortcutContext.ts	459
 web/src/layouts/Sidebar.vue	480
 web/src/layouts/Topbar.vue	585
-web/src/lib/auditOutcome.ts	457
+web/src/lib/auditOutcome.ts	440
 web/src/pages/ActivityPage.vue	462
 web/src/pages/ContainersPage.vue	418
 web/src/pages/DashboardPage.vue	664

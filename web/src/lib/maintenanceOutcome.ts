@@ -18,6 +18,7 @@
  */
 
 import type { JobTargetNode, MaintenanceRun, TargetResult } from '@/api/maintenance'
+import { elapsedClock } from '@/lib/duration'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
 // icon+label always, never color alone (design_system/ui_kits/console/Maintenance.jsx).
@@ -66,10 +67,8 @@ export function durationLabel(run: Pick<MaintenanceRun, 'startedAt' | 'endedAt'>
   if (!run.endedAt) return '—'
   const ms = new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()
   if (!Number.isFinite(ms) || ms < 0) return '—'
-  const totalSeconds = Math.round(ms / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
+
+  return elapsedClock(ms)
 }
 
 // fallow-ignore-next-line complexity

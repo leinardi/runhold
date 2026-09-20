@@ -19,6 +19,7 @@
 
 import type { AuditEvent, AuditOutcome } from '@/api/audit'
 import { formatDigest } from '@/lib/digest'
+import { spacedDuration } from '@/lib/duration'
 import { formatBytes } from '@/lib/pruneFormat'
 
 /**
@@ -371,7 +372,7 @@ function endReasonLabel(t: Translate, endReason: string | undefined): string {
 
 function endedPhrase(t: Translate, arm: NonNullable<AuditOutcome['terminal']>): string {
   return arm.durationMs
-    ? t('activity.outcome.terminal.endedAfter', { duration: formatDuration(arm.durationMs) })
+    ? t('activity.outcome.terminal.endedAfter', { duration: spacedDuration(arm.durationMs) })
     : t('activity.outcome.terminal.ended')
 }
 
@@ -436,22 +437,4 @@ function errorHead(t: Translate, code: string, result?: string): string {
 // that had nothing to say.
 function join(parts: string[]): string {
   return parts.filter(Boolean).join(' · ')
-}
-
-const MS_PER_SECOND = 1000
-const SECONDS_PER_MINUTE = 60
-const MINUTES_PER_HOUR = 60
-
-// formatDuration renders a session length the way an operator reads one: whole units, coarsest
-// first, never a millisecond count.
-export function formatDuration(durationMs: number): string {
-  const seconds = Math.round(durationMs / MS_PER_SECOND)
-  if (seconds < SECONDS_PER_MINUTE) return `${seconds}s`
-
-  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE)
-  if (minutes < MINUTES_PER_HOUR) return `${minutes}m`
-
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR)
-
-  return `${hours}h ${minutes % MINUTES_PER_HOUR}m`
 }

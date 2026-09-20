@@ -21,6 +21,7 @@ import { computed, toValue } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useNow } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
+import { coarseUptime } from '@/lib/duration'
 
 type TimeInput = string | number | Date
 
@@ -100,13 +101,8 @@ export function formatUptime(
     if (options.future === 'minutes') return `${Math.floor(ms / 60_000)}m`
     if (ms < 0) return MISSING
   }
-  const secs = Math.floor(ms / 1000)
-  if (options.seconds && secs < 60) return `${secs}s`
-  const mins = Math.floor(ms / 60_000)
-  if (mins < 60) return `${mins}m`
-  const hours = Math.floor(ms / 3_600_000)
-  if (hours < 24) return `${hours}h`
-  return `${Math.floor(ms / 86_400_000)}d`
+
+  return coarseUptime(ms, { seconds: options.seconds })
 }
 
 export function useDateTime(dateVal: MaybeRefOrGetter<string | number | Date | null | undefined>): ComputedRef<string | null> {
