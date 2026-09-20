@@ -65,8 +65,8 @@ vi.mock('@tanstack/vue-query', () => ({
   }),
 }))
 
-vi.mock('@/api/workloads', () => ({
-  workloadKeys: { list: (params?: unknown) => ['workloads', 'list', params ?? {}] },
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
   listWorkloads: vi.fn(),
 }))
 

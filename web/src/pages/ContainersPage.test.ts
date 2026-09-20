@@ -70,18 +70,18 @@ vi.mock('@/api/client', async (importOriginal) => ({
   apiFetch: queryData.apiFetch,
 }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { list: (params?: unknown) => ['services', 'list', params ?? {}] },
+vi.mock('@/api/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/services')>()),
   listServices: vi.fn(),
 }))
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn(),
 }))
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { list: () => ['nodes', 'list'] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   listNodes: vi.fn(),
 }))
 

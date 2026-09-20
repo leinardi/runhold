@@ -34,6 +34,8 @@ vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
 }))
 
+// Buckets are the real key factories' root segment -- 'services', 'nodes', 'maintenance' and so
+// on -- because the registry's queries are one per resource and no two share a root.
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: (opts: { queryKey: readonly unknown[]; enabled: unknown }) => {
     const key = opts.queryKey[0] as string
@@ -42,21 +44,12 @@ vi.mock('@tanstack/vue-query', () => ({
   },
 }))
 
-vi.mock('@/api/services', () => ({ serviceKeys: { list: () => ['services', 'list', {}] } }))
-vi.mock('@/api/containers', () => ({ containerKeys: { list: () => ['containers', 'list', {}] } }))
-vi.mock('@/api/nodes', () => ({ nodeKeys: { list: () => ['nodes', 'list', {}] } }))
-vi.mock('@/api/swarmResources', () => ({
-  networkKeys: { list: () => ['networks', 'list', {}] },
+vi.mock('@/api/swarmResources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
   listNetworks: vi.fn(),
-  configKeys: { list: () => ['configs', 'list', {}] },
   listConfigs: vi.fn(),
-  secretKeys: { list: () => ['secrets', 'list', {}] },
   listSecrets: vi.fn(),
 }))
-vi.mock('@/api/volumes', () => ({ volumeKeys: { list: () => ['volumes', 'list', {}] } }))
-vi.mock('@/api/images', () => ({ imageKeys: { list: () => ['images', 'list'] } }))
-vi.mock('@/api/audit', () => ({ auditKeys: { list: (p?: unknown) => ['audit', 'list', p ?? {}] } }))
-vi.mock('@/api/maintenance', () => ({ maintenanceKeys: { jobs: () => ['jobs', 'jobs'] } }))
 
 function mountRegistry(active: Ref<boolean>): { candidates: CommandCandidate[] } {
   let result: { candidates: { value: CommandCandidate[] } }
@@ -108,7 +101,7 @@ describe('useCommandRegistry', () => {
   it('gates every list query on the active ref so idle pages pay no fetches', () => {
     const active = ref(false)
     mountRegistry(active)
-    for (const key of ['services', 'containers', 'nodes', 'networks', 'volumes', 'configs', 'secrets', 'images', 'audit', 'jobs']) {
+    for (const key of ['services', 'containers', 'nodes', 'networks', 'volumes', 'configs', 'secrets', 'images', 'audit', 'maintenance']) {
       expect(enabledByKey[key]).toBe(active)
     }
   })
@@ -138,7 +131,7 @@ describe('useCommandRegistry', () => {
 
   it('lists a configured job as an open candidate for a viewer, with no run/dry-run candidates', () => {
     sessionMocks.isAdmin.value = false
-    dataByKey.jobs = { items: [jobFixture] }
+    dataByKey.maintenance = { items: [jobFixture] }
     const { candidates } = mountRegistry(ref(true))
     const maint = candidates.filter((c) => c.group === 'maintenance')
     expect(maint).toHaveLength(1)
@@ -147,7 +140,7 @@ describe('useCommandRegistry', () => {
 
   it('adds admin-only run/dry-run candidates that navigate to the same confirmation as the page', () => {
     sessionMocks.isAdmin.value = true
-    dataByKey.jobs = { items: [jobFixture] }
+    dataByKey.maintenance = { items: [jobFixture] }
     const { candidates } = mountRegistry(ref(true))
     const run = candidates.find((c) => c.id === 'job-run-digest-refresh')
     const dryRun = candidates.find((c) => c.id === 'job-dryrun-digest-refresh')
@@ -159,7 +152,7 @@ describe('useCommandRegistry', () => {
 
   it('blocks run/dry-run candidates with a reason when every one of the job\'s own targets is unreachable', () => {
     sessionMocks.isAdmin.value = true
-    dataByKey.jobs = {
+    dataByKey.maintenance = {
       items: [{ ...jobFixture, targetNodes: [{ nodeId: 'node-1', hostname: 'node-1.local', agentState: 'offline' }] }],
     }
     const { candidates } = mountRegistry(ref(true))
@@ -172,7 +165,7 @@ describe('useCommandRegistry', () => {
 
   it('does not block run/dry-run candidates when some, but not all, of the job\'s targets are unreachable', () => {
     sessionMocks.isAdmin.value = true
-    dataByKey.jobs = {
+    dataByKey.maintenance = {
       items: [{
         ...jobFixture,
         targetNodes: [
@@ -190,7 +183,7 @@ describe('useCommandRegistry', () => {
 
   it('blocks the scan job dry-run candidate as monitor-only regardless of agent health', () => {
     sessionMocks.isAdmin.value = true
-    dataByKey.jobs = { items: [scanJobFixture] }
+    dataByKey.maintenance = { items: [scanJobFixture] }
     const { candidates } = mountRegistry(ref(true))
     const dryRun = candidates.find((c) => c.id === 'job-dryrun-image-scan')
 

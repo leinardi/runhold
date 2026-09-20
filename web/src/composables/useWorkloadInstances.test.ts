@@ -32,12 +32,8 @@ const api = vi.hoisted(() => ({
   getContainer: vi.fn(),
 }))
 
-vi.mock('@/api/containers', () => ({
-  containerKeys: {
-    all: ['containers'],
-    list: (params?: unknown) => ['containers', 'list', params ?? {}],
-    detail: (id: string) => ['containers', 'detail', id],
-  },
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
   listContainers: api.listContainers,
   getContainer: api.getContainer,
 }))

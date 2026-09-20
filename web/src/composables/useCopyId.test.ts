@@ -20,7 +20,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useCopyId } from './useCopyId'
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toast = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return toastSpies()
+})
 
 vi.mock('@/composables/useToast', () => ({ useToast: () => toast }))
 

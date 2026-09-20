@@ -65,29 +65,6 @@ vi.mock('@/composables/useConnectionState', () => ({
 }))
 const mockRefreshControllerStatus = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useControllerProbe', () => ({ refreshControllerStatus: mockRefreshControllerStatus }))
-vi.mock('@/api/services', () => ({
-  serviceKeys: {
-    all: ['services'],
-    detail: (id: string) => ['services', 'detail', id],
-    timelines: () => ['services', 'timeline'],
-    timeline: (id: string) => ['services', 'timeline', id],
-  },
-}))
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { all: ['nodes'] },
-}))
-vi.mock('@/api/containers', () => ({
-  containerKeys: { all: ['containers'], detail: (id: string) => ['containers', 'detail', id] },
-}))
-vi.mock('@/api/agents', () => ({
-  agentKeys: { all: ['agents'] },
-}))
-vi.mock('@/api/audit', () => ({
-  auditKeys: { all: ['audit'] },
-}))
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: { all: ['maintenance'], run: (id: string) => ['maintenance', 'run', id] },
-}))
 vi.mock('@/lib/releaseToast', () => ({ showReleaseToast: mockShowReleaseToast }))
 
 type WsHandler<E = Event> = ((e: E) => void) | null

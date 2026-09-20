@@ -58,8 +58,8 @@ const listAuditEventsMock = vi.fn((params?: { runId?: string }) =>
   }),
 )
 
-vi.mock('@/api/audit', () => ({
-  auditKeys: { list: (params?: unknown) => ['audit', 'list', params ?? {}] },
+vi.mock('@/api/audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: (params: { runId?: string }) => listAuditEventsMock(params),
 }))
 

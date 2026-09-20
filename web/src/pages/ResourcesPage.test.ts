@@ -53,18 +53,16 @@ vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
-vi.mock('@/api/swarmResources', () => ({
-  configKeys: { list: () => ['configs', 'list'], all: ['configs'] },
+vi.mock('@/api/swarmResources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
   listConfigs: vi.fn(),
   listNetworks: vi.fn(),
   listSecrets: vi.fn(),
-  networkKeys: { list: () => ['networks', 'list'], all: ['networks'] },
-  secretKeys: { list: () => ['secrets', 'list'], all: ['secrets'] },
 }))
 
-vi.mock('@/api/volumes', () => ({
+vi.mock('@/api/volumes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/volumes')>()),
   listVolumes: vi.fn(),
-  volumeKeys: { list: () => ['volumes', 'list'], all: ['volumes'] },
 }))
 
 const sessionState = vi.hoisted(() => ({ admin: true }))

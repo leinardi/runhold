@@ -40,7 +40,6 @@ vi.mock('@tanstack/vue-query', () => ({
 vi.mock('@/api/problems', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/problems')>(),
   listProblems: vi.fn(),
-  problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
 }))
 
 function problem(overrides: Partial<Problem>): Problem {

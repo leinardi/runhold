@@ -52,12 +52,8 @@ const response = vi.hoisted(() => ({
 
 const listWorkloads = vi.hoisted(() => vi.fn())
 
-vi.mock('@/api/workloads', () => ({
-  workloadKeys: {
-    all: ['workloads'],
-    list: (params?: unknown) => ['workloads', 'list', params ?? {}],
-    detail: (id: string) => ['workloads', 'detail', id],
-  },
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
   listWorkloads,
 }))
 

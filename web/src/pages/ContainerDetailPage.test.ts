@@ -48,10 +48,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => routerMocks,
 }))
 
-// fallow-ignore-next-line code-duplication
-vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+vi.mock('@/composables/useToast', async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return { useToast: () => toastSpies() }
+})
 
 vi.mock('@/api/client', () => ({
   errorMessage: (_err: unknown, fallback: string) => fallback,
@@ -78,12 +78,8 @@ const { containerFixture, onlineAgentFixture } = await vi.hoisted(async () => {
   }
 })
 
-vi.mock('@/api/containers', () => ({
-  containerKeys: {
-    all: ['containers'],
-    detail: (id: string) => ['containers', 'detail', id],
-    list: (params?: unknown) => ['containers', 'list', params ?? {}],
-  },
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
   getContainer: vi.fn().mockResolvedValue(containerFixture),
   inspectContainer: vi.fn().mockResolvedValue({}),
   listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
@@ -96,28 +92,28 @@ vi.mock('@/api/containers', () => ({
   }),
 }))
 
-vi.mock('@/api/tasks', () => ({
-  taskKeys: { list: (params?: unknown) => ['tasks', 'list', params ?? {}] },
+vi.mock('@/api/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tasks')>()),
   listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/audit', () => ({
-  auditKeys: { list: (params?: unknown) => ['audit', 'list', params ?? {}] },
+vi.mock('@/api/audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
 }))
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn().mockResolvedValue(onlineAgentFixture),
 }))
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { list: () => ['nodes', 'list'] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   listNodes: vi.fn().mockResolvedValue([]),
 }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { detail: (id: string) => ['services', 'detail', id] },
+vi.mock('@/api/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/services')>()),
   getService: vi.fn().mockResolvedValue(null),
 }))
 

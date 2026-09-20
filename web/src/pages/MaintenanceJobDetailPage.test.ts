@@ -36,7 +36,10 @@ import type { Job, MaintenanceRun } from '@/api/maintenance'
 // must be a real Vue ref for <script setup>'s automatic top-level ref unwrapping — see
 // MaintJobRow.test.ts for the same constraint.
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
-const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
+const jobRunMocks = await vi.hoisted(async () => {
+  const { jobRunHandle } = await import('@/test/mocks')
+  return jobRunHandle()
+})
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
   const { routerHandles } = await import('@/test/mocks')
   const handles = routerHandles()
@@ -86,12 +89,8 @@ const getMaintenanceRunMock = vi.fn((id?: string) =>
   Promise.resolve(id && runByIdFixture[id] ? runByIdFixture[id] : lastRunFullFixture),
 )
 
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: {
-    jobs: () => ['maintenance', 'jobs'],
-    run: (id: string) => ['maintenance', 'run', id],
-    runs: (params?: unknown) => ['maintenance', 'runs', params ?? {}],
-  },
+vi.mock('@/api/maintenance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/maintenance')>()),
   listJobs: () => listJobsMock(),
   listMaintenanceRuns: (params: unknown) => listMaintenanceRunsMock(params),
   getMaintenanceRun: (id: string) => getMaintenanceRunMock(id),

@@ -40,10 +40,10 @@ vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
 }))
 
-// fallow-ignore-next-line code-duplication
-vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+vi.mock('@/composables/useToast', async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return { useToast: () => toastSpies() }
+})
 
 vi.mock('@/api/errors', () => ({
   errorMessage: (_err: unknown, fallback: string) => fallback,
@@ -60,28 +60,28 @@ const nodeFixture = await vi.hoisted(async () => {
   })
 })
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { detail: (id: string) => ['nodes', 'detail', id] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   getNode: vi.fn().mockResolvedValue(nodeFixture),
 }))
 
-vi.mock('@/api/tasks', () => ({
-  taskKeys: { list: (params?: unknown) => ['tasks', 'list', params ?? {}] },
+vi.mock('@/api/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tasks')>()),
   listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/audit', () => ({
-  auditKeys: { list: (params?: unknown) => ['audit', 'list', params ?? {}] },
+vi.mock('@/api/audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
 }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { list: () => ['services', 'list'] },
+vi.mock('@/api/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/services')>()),
   listServices: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/images', () => ({
-  imageKeys: { list: () => ['images', 'list'] },
+vi.mock('@/api/images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/images')>()),
   listImages: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
@@ -95,12 +95,8 @@ vi.mock('@/api/mutations', () => ({
   pruneNode: vi.fn().mockResolvedValue({ runId: 'run-1', status: 'running' }),
 }))
 
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: { nodePrunePlan: (id: string) => ['maintenance', 'node-prune-plan', id] },
-}))
-
-vi.mock('@/api/problems', () => ({
-  problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
+vi.mock('@/api/problems', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/problems')>()),
   listProblems: vi.fn().mockImplementation(() => Promise.resolve({
     items: problemFixtures.items,
     total: problemFixtures.items.length,

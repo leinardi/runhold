@@ -21,11 +21,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { useMutateWithFeedback } from './useMutateWithFeedback'
 
-const mocks = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  invalidateQueries: vi.fn(),
-}))
+const mocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return { ...toastSpies(), invalidateQueries: vi.fn() }
+})
 
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ success: mocks.success, error: mocks.error }),

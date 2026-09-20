@@ -32,22 +32,20 @@ const inspectMocks = vi.hoisted(() => ({
   image: vi.fn(() => Promise.resolve({ imageRef: 'registry.example/app:1.0.0' })),
 }))
 
-vi.mock('@/api/swarmResources', () => ({
-  networkKeys: { all: ['networks'] },
-  configKeys: { all: ['configs'] },
-  secretKeys: { all: ['secrets'] },
+vi.mock('@/api/swarmResources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
   inspectNetwork: inspectMocks.network,
   inspectConfig: inspectMocks.config,
   inspectSecret: inspectMocks.secret,
 }))
 
-vi.mock('@/api/volumes', () => ({
-  volumeKeys: { all: ['volumes'] },
+vi.mock('@/api/volumes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/volumes')>()),
   inspectVolume: inspectMocks.volume,
 }))
 
-vi.mock('@/api/images', () => ({
-  imageKeys: { all: ['images'] },
+vi.mock('@/api/images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/images')>()),
   getImage: inspectMocks.image,
 }))
 

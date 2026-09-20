@@ -23,13 +23,15 @@ import SettingsAgentsSection from './SettingsAgentsSection.vue'
 import { mountWithI18n } from '@/test/mount'
 import type { Agent } from '@/api/agents'
 
-const mocks = vi.hoisted(() => ({
-  toastError: vi.fn(),
-  toastSuccess: vi.fn(),
-  invalidateQueries: vi.fn(),
-  revokeAgent: vi.fn().mockResolvedValue(undefined),
-  isAdmin: { value: true },
-}))
+const mocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return {
+    ...toastSpies(),
+    invalidateQueries: vi.fn(),
+    revokeAgent: vi.fn().mockResolvedValue(undefined),
+    isAdmin: { value: true },
+  }
+})
 
 // A computed over the mock flag, not the flag itself: the component reads isAdmin in its template,
 // where only a real ref unwraps — a plain object would be truthy whatever the test set.
@@ -43,7 +45,7 @@ vi.mock('@tanstack/vue-query', () => ({
 }))
 
 vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
+  useToast: () => ({ error: mocks.error, success: mocks.success }),
 }))
 
 vi.mock('@/api/mutations', () => ({
@@ -235,7 +237,7 @@ describe('SettingsAgentsSection revocation', () => {
     await flushPromises()
 
     expect(mocks.revokeAgent).toHaveBeenCalledWith('a-1')
-    expect(mocks.toastSuccess).toHaveBeenCalled()
+    expect(mocks.success).toHaveBeenCalled()
     expect(mocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
     expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).exists()).toBe(false)
   })
@@ -248,8 +250,8 @@ describe('SettingsAgentsSection revocation', () => {
     wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
     await flushPromises()
 
-    expect(mocks.toastError).toHaveBeenCalled()
-    expect(mocks.toastSuccess).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
   })
 

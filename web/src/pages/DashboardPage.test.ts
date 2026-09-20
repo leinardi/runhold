@@ -66,57 +66,54 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => toastMocks }))
 vi.mock('@/lib/releaseToast', () => ({ showReleaseToast: releaseToastMocks.showReleaseToast }))
 vi.mock('@/api/mutations', () => ({ refreshDigest: mutationMocks.refreshDigest }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { list: () => ['services', 'list'] },
+vi.mock('@/api/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/services')>()),
   listServices: vi.fn().mockImplementation(() => Promise.resolve({ items: fixtures.services, total: fixtures.services.length })),
 }))
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { list: () => ['nodes', 'list'] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   listNodes: vi.fn().mockImplementation(() => Promise.resolve(fixtures.nodes)),
 }))
 
-vi.mock('@/api/problems', () => ({
-  problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
+vi.mock('@/api/problems', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/problems')>()),
   listProblems: vi.fn().mockImplementation(() => fixtures.problemsError
     ? Promise.reject(new Error('problems unavailable'))
     : Promise.resolve({ items: [], total: 0 })),
 }))
 
-vi.mock('@/api/containers', () => ({
-  containerKeys: { list: () => ['containers', 'list'] },
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
   listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/tasks', () => ({
-  taskKeys: { list: (params?: unknown) => ['tasks', 'list', params ?? {}] },
+vi.mock('@/api/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tasks')>()),
   listTasks: vi.fn().mockResolvedValue({
     items: [{ taskId: 'task-1', serviceId: 'svc-traefik', nodeId: 'node-1', desiredState: 'running' }],
     total: 1,
   }),
 }))
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn().mockImplementation(() => Promise.resolve(fixtures.agents)),
 }))
 
-vi.mock('@/api/audit', () => ({
-  auditKeys: { list: () => ['audit', 'list'] },
+vi.mock('@/api/audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
 }))
 
-vi.mock('@/api/images', () => ({
-  imageKeys: {
-    list: () => ['images', 'list'],
-    failedRefreshHistory: () => ['images', 'refresh-history', 'failed'],
-  },
+vi.mock('@/api/images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/images')>()),
   listImages: vi.fn().mockResolvedValue({ items: [], total: 0 }),
   listFailedImageRefreshHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: { jobs: () => ['maintenance', 'jobs'] },
+vi.mock('@/api/maintenance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/maintenance')>()),
   listJobs: vi.fn().mockImplementation(() => fixtures.jobsError
     ? Promise.reject(new Error('jobs unavailable'))
     : Promise.resolve({ items: fixtures.jobs, total: fixtures.jobs.length })),

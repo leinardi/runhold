@@ -77,9 +77,12 @@ factory needs the module under another name. Either way the keys are the ones th
 **Mock the requests. Never the keys.** The same goes for anything else the module derives rather
 than states: if the test writes it out by hand, it is asserting against its own copy.
 
-Roughly two dozen test files still carry a hand-written factory — `ContainerCard.test.ts`,
-`WorkloadCard.test.ts`, `Sidebar.test.ts`, several under `composables/`, and the page tests above.
-They are being repaired; until then, do not take one as a model, and do not add another.
+No test file re-declares a key factory any more: the twenty-five that did now spread the real
+module, and the mocks whose only content was the copied keys are gone. `ContainerCard.test.ts`,
+`WorkloadCard.test.ts`, `Sidebar.test.ts` and the page tests above are models to follow rather than
+counter-examples. The one remaining exception is `RuntimeDrawer.test.ts`, which replaces four API
+modules wholesale — it does not copy a factory, it drops them, and it is rewritten onto `useQuery`
+with the real key families in its own phase. Do not add another.
 
 ## 2. A page has a line budget
 

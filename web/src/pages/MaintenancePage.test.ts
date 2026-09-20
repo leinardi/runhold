@@ -31,7 +31,10 @@ import type { Job, MaintenanceRun } from '@/api/maintenance'
 
 const routerPush = vi.fn()
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
-const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
+const jobRunMocks = await vi.hoisted(async () => {
+  const { jobRunHandle } = await import('@/test/mocks')
+  return jobRunHandle()
+})
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPush }),
@@ -60,11 +63,8 @@ const completedRun = makeRun({
 let jobsFixture: Job[] = []
 let runsFixture: MaintenanceRun[] = []
 
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: {
-    jobs: () => ['maintenance', 'jobs'],
-    runs: (params?: unknown) => ['maintenance', 'runs', params ?? {}],
-  },
+vi.mock('@/api/maintenance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/maintenance')>()),
   listJobs: vi.fn(() => Promise.resolve({ items: jobsFixture })),
   listMaintenanceRuns: vi.fn(() => Promise.resolve({ items: runsFixture, total: runsFixture.length })),
 }))

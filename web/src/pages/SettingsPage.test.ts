@@ -59,24 +59,21 @@ vi.mock('@/composables/useSession', () => ({
 
 vi.mock('@/api/mutations', () => ({ endTerminalSession: mutationMocks.endTerminalSession }))
 
-vi.mock('@/api/server', () => ({
-  serverKeys: { info: () => ['server', 'info'] },
+vi.mock('@/api/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/server')>()),
   getServerInfo: vi.fn(() => Promise.resolve({ authMode: 'local_admin', registryHosts: [] })),
 }))
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn(() => Promise.resolve([])),
 }))
 
 let sessionsFixture: TerminalSession[] = []
 const listTerminalSessionsMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/api/terminal', () => ({
-  terminalSessionKeys: {
-    all: ['terminal-sessions'],
-    list: () => ['terminal-sessions', 'list'],
-  },
+vi.mock('@/api/terminal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/terminal')>()),
   listTerminalSessions: listTerminalSessionsMock,
 }))
 

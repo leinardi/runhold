@@ -62,10 +62,10 @@ vi.mock('@/composables/useTheme', () => ({
   useTheme: () => ({ theme: ref('system'), setTheme: vi.fn() }),
 }))
 
-// fallow-ignore-next-line code-duplication
-vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+vi.mock('@/composables/useToast', async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return { useToast: () => toastSpies() }
+})
 
 
 vi.mock('@/lib/shortcuts', () => ({

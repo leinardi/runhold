@@ -23,14 +23,16 @@ import type { VueWrapper } from '@vue/test-utils'
 import { makeContainer } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 
-const mocks = vi.hoisted(() => ({
-  push: vi.fn(),
-  toastError: vi.fn(),
-  toastSuccess: vi.fn(),
-  invalidateQueries: vi.fn(),
-  restartContainer: vi.fn().mockResolvedValue(undefined),
-  isAdmin: { value: false },
-}))
+const mocks = await vi.hoisted(async () => {
+  const { toastSpies } = await import('@/test/mocks')
+  return {
+    push: vi.fn(),
+    ...toastSpies(),
+    invalidateQueries: vi.fn(),
+    restartContainer: vi.fn().mockResolvedValue(undefined),
+    isAdmin: { value: false },
+  }
+})
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: mocks.isAdmin }),
@@ -46,19 +48,11 @@ vi.mock('@tanstack/vue-query', () => ({
 }))
 
 vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
+  useToast: () => ({ error: mocks.error, success: mocks.success }),
 }))
 
 vi.mock('@/api/mutations', () => ({
   restartContainer: mocks.restartContainer,
-}))
-
-vi.mock('@/api/containers', () => ({
-  containerKeys: { detail: (id: string) => ['containers', 'detail', id] },
-}))
-
-vi.mock('@/api/audit', () => ({
-  auditKeys: { all: ['audit'] },
 }))
 
 vi.mock('@/api/client', () => ({
@@ -117,7 +111,7 @@ describe('ContainerCard', () => {
     const { flushPromises } = await import('@vue/test-utils')
     mocks.isAdmin.value = true
     mocks.restartContainer.mockRejectedValueOnce(new Error('network error'))
-    mocks.toastError.mockClear()
+    mocks.error.mockClear()
 
     // Stub ConfirmDangerDialog to auto-confirm when opened
     const autoConfirmStub = {
@@ -138,7 +132,7 @@ describe('ContainerCard', () => {
     await restartBtn!.trigger('click')
     await flushPromises()
 
-    expect(mocks.toastError).toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalled()
   })
 })
 

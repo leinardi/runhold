@@ -29,8 +29,8 @@ const getMaintenanceRunMock = vi.fn((id: string) =>
   Promise.resolve(makeRun({ runId: id, targets: [] })),
 )
 
-vi.mock('@/api/maintenance', () => ({
-  maintenanceKeys: { run: (id: string) => ['maintenance', 'run', id] },
+vi.mock('@/api/maintenance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/maintenance')>()),
   getMaintenanceRun: (id: string) => getMaintenanceRunMock(id),
 }))
 

@@ -28,6 +28,19 @@
 //
 // Destructure the dynamic import rather than reading a member off it: the dead-code check only sees
 // the destructured form as a use of the export.
+//
+// Only handles whose behaviour every caller wants belong here. A mock with behaviour of its own --
+// ActivityPage's replace writing the new query back into a reactive route, SettingsPage's reactive
+// route, Topbar's and Sidebar's routes that answer with a fixed name -- stays in its own file,
+// where the reason it differs is next to the test that depends on it.
+//
+// A factory that wants a handle per call rather than one shared handle imports these the same way,
+// from inside the vi.mock factory itself:
+//
+//   vi.mock('@/composables/useToast', async () => {
+//     const { toastSpies } = await import('@/test/mocks')
+//     return { useToast: () => toastSpies() }
+//   })
 
 import { vi } from 'vitest'
 
@@ -52,4 +65,14 @@ export function routerHandles(): { route: RouteHandle; router: RouterHandle } {
 /** Spies standing in for useToast's success and error. */
 export function toastSpies(): { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> } {
   return { success: vi.fn(), error: vi.fn() }
+}
+
+/**
+ * A useJobRun handle whose runJobNow resolves. The resolution is the part worth sharing: runJobNow
+ * returns a promise, and a caller that chains .catch() or .finally() on it throws a TypeError
+ * against a bare vi.fn(), which returns undefined. Awaiting a real promise also costs the tick
+ * flushPromises() is written to expect.
+ */
+export function jobRunHandle(): { runJobNow: ReturnType<typeof vi.fn> } {
+  return { runJobNow: vi.fn().mockResolvedValue(undefined) }
 }

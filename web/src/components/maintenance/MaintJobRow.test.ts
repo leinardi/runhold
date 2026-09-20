@@ -32,7 +32,10 @@ import type { Job } from '@/api/maintenance'
 // Vue ref for <script setup>'s automatic top-level ref unwrapping to work in the template —
 // a plain `{ value }` object renders as truthy regardless of its value.
 const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
-const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
+const jobRunMocks = await vi.hoisted(async () => {
+  const { jobRunHandle } = await import('@/test/mocks')
+  return jobRunHandle()
+})
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: ref(sessionMocks.isAdmin) }),

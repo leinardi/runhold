@@ -32,13 +32,13 @@ vi.mock('@tanstack/vue-query', () => ({
   }),
 }))
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { list: () => ['nodes', 'list'] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   listNodes: vi.fn(),
 }))
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn(),
 }))
 

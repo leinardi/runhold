@@ -44,8 +44,8 @@ vi.mock('@/composables/useProblems', () => ({
   useNodeDiskPressure: () => ({ severityFor: (nodeId: string) => pressure.byNode[nodeId] }),
 }))
 
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { list: () => ['nodes', 'list'] },
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
   listNodes: vi.fn(),
 }))
 

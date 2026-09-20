@@ -28,8 +28,8 @@ import { makeAgent } from '@/test/fixtures'
 const { mockUseQuery } = vi.hoisted(() => ({ mockUseQuery: vi.fn() }))
 
 vi.mock('@tanstack/vue-query', () => ({ useQuery: mockUseQuery }))
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn(),
 }))
 

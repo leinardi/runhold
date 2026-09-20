@@ -62,26 +62,6 @@ vi.mock('@/api/mutations', () => ({
   refreshWorkloadDigest: mocks.refreshWorkloadDigest,
 }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { detail: (id: string) => ['services', 'detail', id], all: ['services'] },
-}))
-
-vi.mock('@/api/containers', () => ({
-  containerKeys: { all: ['containers'] },
-}))
-
-vi.mock('@/api/tasks', () => ({
-  taskKeys: { all: ['tasks'] },
-}))
-
-vi.mock('@/api/audit', () => ({
-  auditKeys: { all: ['audit'] },
-}))
-
-vi.mock('@/api/workloads', () => ({
-  workloadKeys: { all: ['workloads'] },
-}))
-
 // Partially mocked: the card's own dropdown is replaced with pass-through elements so the overflow
 // menu's items are assertable without a portal, while everything else — the AlertDialog primitives
 // the Compose refresh confirmation is built from — stays real. Replacing the whole module made the

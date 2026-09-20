@@ -41,19 +41,15 @@ const api = vi.hoisted(() => ({
   listAuditEvents: vi.fn(),
 }))
 
-vi.mock('@/api/containers', () => ({
-  containerKeys: {
-    all: ['containers'],
-    list: (params?: unknown) => ['containers', 'list', params ?? {}],
-    detail: (id: string) => ['containers', 'detail', id],
-  },
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
   listContainers: api.listContainers,
   getContainer: api.getContainer,
   inspectContainer: api.inspectContainer,
 }))
 
-vi.mock('@/api/audit', () => ({
-  auditKeys: { all: ['audit'], list: (params?: unknown) => ['audit', 'list', params ?? {}] },
+vi.mock('@/api/audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: api.listAuditEvents,
 }))
 

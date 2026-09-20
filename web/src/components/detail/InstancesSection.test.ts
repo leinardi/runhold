@@ -53,8 +53,8 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => toasts }))
 
 const agentsFixture = vi.hoisted(() => [{ agentId: 'agent-1', status: 'online' }])
 
-vi.mock('@/api/agents', () => ({
-  agentKeys: { list: () => ['agents', 'list'] },
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn().mockImplementation(() => Promise.resolve(agentsFixture)),
 }))
 
