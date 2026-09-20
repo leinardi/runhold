@@ -19,12 +19,19 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronDown, ChevronUp, CircleAlert, Info, Radio } from '@lucide/vue'
+import { ChevronDown, ChevronUp, CircleAlert, Info, Radio, ShieldOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { useQueryClient } from '@tanstack/vue-query'
 import AgentPill from '@/components/AgentPill.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import type { Agent } from '@/api/agents'
+import RelTime from '@/components/RelTime.vue'
+import { useSession } from '@/composables/useSession'
+import { useToast } from '@/composables/useToast'
+import { agentKeys, type Agent } from '@/api/agents'
+import { revokeAgent } from '@/api/mutations'
+import { errorMessage } from '@/api/errors'
 
 const props = defineProps<{
   agentsData: Agent[] | undefined
@@ -33,6 +40,9 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const queryClient = useQueryClient()
+const toast = useToast()
+const { isAdmin } = useSession()
 
 // Keyed by enrolled agent, so this is the one list that can show an agent bound to no node: the
 // Nodes page is keyed by node and has no row for it.
@@ -48,6 +58,59 @@ function buildDiffers(agent: Agent): boolean {
 }
 
 const differingCount = computed(() => agents.value.filter(buildDiffers).length)
+
+// Revoked is a fact of its own, not a status: the row keeps reporting the connection state it had
+// (offline, since revoking ends the session), and this is what says the credential is gone.
+function isRevoked(agent: Agent): boolean {
+  return !!agent.revokedAt
+}
+
+const revokedCount = computed(() => agents.value.filter(isRevoked).length)
+
+// The agent an admin has asked to revoke, held until the confirmation is answered.
+const revokeTarget = ref<Agent | null>(null)
+
+// The agent whose revocation is in flight, not a section-wide flag: one confirm must not disable
+// every other row's action.
+const revokingAgentId = ref<string | null>(null)
+
+// The blast radius, stated as consequences rather than as a warning: what stops, what does not, and
+// what it takes to undo it. Nothing here touches a deployment — the containers and services on that
+// host keep running exactly as declared.
+const revokeWhatWillHappen = computed(() => [
+  { kind: 'destructive' as const, text: t('settings.agents.revokeNoteSession') },
+  { kind: 'warning' as const, text: t('settings.agents.revokeNoteStale') },
+  { kind: 'info' as const, text: t('settings.agents.revokeNoteIac') },
+  { kind: 'info' as const, text: t('settings.agents.revokeNoteReenroll') },
+  { kind: 'info' as const, text: t('settings.agents.revokeNoteAudit') },
+])
+
+async function confirmRevoke() {
+  const target = revokeTarget.value
+  if (!target) return
+
+  // Closed before the request: the confirmation has been given, and the outcome is a toast rather
+  // than a dialog left hanging over the table.
+  revokeTarget.value = null
+  revokingAgentId.value = target.agentId
+
+  try {
+    await revokeAgent(target.agentId)
+    toast.success(t('toast.agentRevoked', { hostname: target.hostname }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+  }
+  catch (err) {
+    toast.error(errorMessage(err, t('toast.agentRevokeFailed')))
+  }
+  finally {
+    revokingAgentId.value = null
+    // Refetched either way: a 409 means someone else revoked it first, and the list is what says
+    // so rather than this client's guess.
+    void queryClient.invalidateQueries({ queryKey: agentKeys.all })
+  }
+}
 
 // Last error is a verbatim daemon or transport message of arbitrary length, so it opens into its
 // own row rather than a tooltip, where it can be read whole and copied.
@@ -77,7 +140,7 @@ function toggleError(agentId: string) {
     </div>
     <template v-if="agentsData?.length">
       <div
-        v-if="unboundCount > 0 || differingCount > 0"
+        v-if="unboundCount > 0 || differingCount > 0 || revokedCount > 0"
         class="scope agents-callout"
       >
         <Info
@@ -93,6 +156,10 @@ function toggleError(agentId: string) {
             <b>{{ t('settings.agents.differingCount', differingCount) }}</b>
             {{ t('settings.agents.differingWhy') }}
           </template>
+          <template v-if="revokedCount > 0">
+            <b>{{ t('settings.agents.revokedCount', revokedCount) }}</b>
+            {{ t('settings.agents.revokedWhy') }}
+          </template>
         </span>
       </div>
       <div class="tbl-scroll">
@@ -106,6 +173,12 @@ function toggleError(agentId: string) {
               <th>{{ t('settings.agents.tableEnrolled') }}</th>
               <th>{{ t('settings.agents.tableSeen') }}</th>
               <th>{{ t('settings.agents.tableError') }}</th>
+              <th
+                v-if="isAdmin"
+                class="col-actions"
+              >
+                {{ t('settings.agents.tableActions') }}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -132,8 +205,21 @@ function toggleError(agentId: string) {
                     {{ t('settings.agents.notBound') }}
                   </span>
                 </td>
-                <td>
+                <td class="status-cell">
                   <AgentPill :status="agent.status" />
+                  <!-- Beside the connection status, never instead of it: the pill still answers
+                       "is this host talking to the controller", and this answers "may it". -->
+                  <span
+                    v-if="isRevoked(agent)"
+                    class="pill danger agent-revoked"
+                    :title="t('settings.agents.revokedTitle')"
+                  >
+                    <ShieldOff
+                      :size="12"
+                      aria-hidden="true"
+                    />
+                    {{ t('settings.agents.revoked') }}
+                  </span>
                 </td>
                 <td class="build">
                   <span
@@ -179,12 +265,44 @@ function toggleError(agentId: string) {
                     class="faint"
                   >—</span>
                 </td>
+                <!-- No role check on the button itself: the column exists only for an admin, and
+                     the endpoint refuses anyone else regardless. -->
+                <td
+                  v-if="isAdmin"
+                  class="col-actions"
+                >
+                  <div
+                    class="qa"
+                    role="toolbar"
+                    :aria-label="t('settings.agents.tableActions')"
+                  >
+                    <button
+                      v-if="!isRevoked(agent)"
+                      type="button"
+                      class="iconact iconact--danger"
+                      :disabled="revokingAgentId === agent.agentId"
+                      :aria-label="t('settings.agents.revokeAction', { hostname: agent.hostname })"
+                      :title="t('settings.agents.revokeAction', { hostname: agent.hostname })"
+                      @click="revokeTarget = agent"
+                    >
+                      <ShieldOff :size="15" />
+                    </button>
+                    <!-- An already-revoked agent has nothing left to withdraw; when it was is the
+                         useful answer in its place. -->
+                    <span
+                      v-else-if="agent.revokedAt"
+                      class="faint revoked-at"
+                    >
+                      <RelTime :value="agent.revokedAt" />
+                    </span>
+                  </div>
+                </td>
               </tr>
               <tr
                 v-if="openErrorFor === agent.agentId && agent.lastError"
                 class="agent-err-row"
               >
-                <td colspan="7">
+                <td :colspan="isAdmin ? 8 : 7">
                   <div class="agent-err-full">
                     <div class="k">
                       {{ t('settings.agents.errorReportedBy', { hostname: agent.hostname }) }}
@@ -220,6 +338,20 @@ function toggleError(agentId: string) {
       </template>
     </EmptyState>
   </div>
+
+  <ConfirmDangerDialog
+    v-if="revokeTarget"
+    :open="!!revokeTarget"
+    :title="t('settings.agents.revokeTitle')"
+    :description="t('settings.agents.revokeDescription', { hostname: revokeTarget.hostname })"
+    :confirm-label="t('settings.agents.revokeConfirm')"
+    :danger="true"
+    :scope="'node'"
+    :scope-node="revokeTarget.hostname"
+    :what-will-happen="revokeWhatWillHappen"
+    @confirm="confirmRevoke"
+    @cancel="revokeTarget = null"
+  />
 </template>
 
 <style scoped src="./settingsSection.css"></style>
@@ -249,6 +381,24 @@ function toggleError(agentId: string) {
 
 .not-bound {
   white-space: nowrap;
+}
+
+.status-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Paired with an icon and a word, never colour alone: the row is already carrying an offline pill
+   in the same cell, and the two must not be told apart by hue. */
+.agent-revoked {
+  white-space: nowrap;
+}
+
+.revoked-at {
+  white-space: nowrap;
+  font-size: var(--text-caption);
 }
 
 .build {

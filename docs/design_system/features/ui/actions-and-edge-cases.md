@@ -76,6 +76,9 @@ Targets that require preflight:
 - Remove or stop a container that backs declared state.
 - Run prune on a node.
 - Force a digest refresh against policy.
+- Revoke an agent's credential (Settings → Agents). It removes no runtime state at all — that is the point of the panel: the preflight says what
+  stops (the session, and every node-local action that depends on it), what does not (everything the host is actually running), and what undoes it
+  (enrolling the same hostname again, which keeps the agent's identity).
 
 On mobile the preflight is rendered as a full-screen sheet — see
 [Viewports](viewports.md#dangerous-action-preflight).

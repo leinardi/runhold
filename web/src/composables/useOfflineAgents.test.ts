@@ -80,6 +80,24 @@ describe('useOfflineAgents', () => {
     expect(degradedAgentCount.value).toBe(2)
   })
 
+  // A revoked agent keeps the offline status its teardown wrote, but nobody is waiting for it: an
+  // admin withdrew its credential on purpose. Counting it here would raise the shell-wide outage
+  // banner for every retired host, permanently — the alarm the controller suppresses its offline
+  // event to avoid.
+  it('leaves a revoked agent out of both lists, whatever status it kept', () => {
+    const { offlineAgents, offlineAgentCount, degradedAgents, degradedAgentCount } = mountComposable([
+      makeAgent({ agentId: 'a1', status: 'online' }),
+      makeAgent({ agentId: 'a2', status: 'offline', revokedAt: '2026-09-18T09:00:00Z' }),
+      makeAgent({ agentId: 'a3', status: 'degraded', revokedAt: '2026-09-18T09:00:00Z' }),
+      makeAgent({ agentId: 'a4', status: 'offline' }),
+    ])
+
+    expect(offlineAgents.value.map((agent) => agent.agentId)).toEqual(['a4'])
+    expect(offlineAgentCount.value).toBe(1)
+    expect(degradedAgents.value).toHaveLength(0)
+    expect(degradedAgentCount.value).toBe(0)
+  })
+
   it('returns zero counts when all agents are online', () => {
     const { offlineAgentCount, degradedAgentCount } = mountComposable([
       makeAgent({ agentId: 'a1', status: 'online' }),

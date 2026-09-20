@@ -271,11 +271,4 @@ async function confirmEndTerminalSession() {
   max-width: none;
   margin: 0 0 var(--space-3);
 }
-
-/* The one action in Settings that stops something reads as destructive on hover, like the removal
-   buttons on Resources. */
-.iconact--danger:hover:not(:disabled) {
-  color: var(--danger);
-  border-color: var(--danger-border, var(--danger));
-}
 </style>

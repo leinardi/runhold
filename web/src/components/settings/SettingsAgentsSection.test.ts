@@ -17,10 +17,38 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import SettingsAgentsSection from './SettingsAgentsSection.vue'
 import { mountWithI18n } from '@/test/mount'
 import type { Agent } from '@/api/agents'
+
+const mocks = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+  invalidateQueries: vi.fn(),
+  revokeAgent: vi.fn().mockResolvedValue(undefined),
+  isAdmin: { value: true },
+}))
+
+// A computed over the mock flag, not the flag itself: the component reads isAdmin in its template,
+// where only a real ref unwraps — a plain object would be truthy whatever the test set.
+vi.mock('@/composables/useSession', async () => {
+  const { computed } = await import('vue')
+  return { useSession: () => ({ isAdmin: computed(() => mocks.isAdmin.value) }) }
+})
+
+vi.mock('@tanstack/vue-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+}))
+
+vi.mock('@/composables/useToast', () => ({
+  useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
+}))
+
+vi.mock('@/api/mutations', () => ({
+  revokeAgent: mocks.revokeAgent,
+}))
 
 const dockerError = 'docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?'
 
@@ -36,6 +64,7 @@ function agent(overrides: Partial<Agent> = {}): Agent {
     enrolledAt: '2026-09-01T10:00:00Z',
     lastSeenAt: '2026-09-16T10:00:00Z',
     lastError: null,
+    revokedAt: null,
     ...overrides,
   }
 }
@@ -45,12 +74,30 @@ function mountSection(agents: Agent[], targetVersion: string | null = '0.9.0') {
 }
 
 describe('SettingsAgentsSection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.isAdmin.value = true
+    mocks.revokeAgent.mockResolvedValue(undefined)
+  })
+
   it('labels the fleet columns', () => {
+    mocks.isAdmin.value = false
     const wrapper = mountSection([agent()])
 
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
       'Hostname', 'Node', 'Status', 'Build', 'Enrolled', 'Last seen', 'Last error',
     ])
+  })
+
+  it('gives an admin an actions column that a viewer never sees', () => {
+    const admin = mountSection([agent()])
+    expect(admin.findAll('thead th').at(-1)?.text()).toBe('Actions')
+    expect(admin.find('button.iconact--danger').exists()).toBe(true)
+
+    mocks.isAdmin.value = false
+    const viewer = mountSection([agent()])
+    expect(viewer.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
+    expect(viewer.find('button.iconact--danger').exists()).toBe(false)
   })
 
   it('names an agent bound to no node instead of leaving the cell blank', () => {
@@ -122,5 +169,98 @@ describe('SettingsAgentsSection', () => {
     expect(wrapper.find('button.agent-err').exists()).toBe(false)
     expect(wrapper.get('td.agent-err-cell').text()).toBe('—')
     expect(wrapper.get('.agent-pill').text()).toBe('Online')
+  })
+})
+
+describe('SettingsAgentsSection revocation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.isAdmin.value = true
+    mocks.revokeAgent.mockResolvedValue(undefined)
+  })
+
+  // Revoked is a separate fact from the connection status, so the row shows both: the agent is
+  // offline because its session ended, and the credential is gone because an admin said so.
+  it('shows the revoked state beside the status the agent still reports', () => {
+    const wrapper = mountSection([
+      agent({ agentId: 'a-live', hostname: 'castor' }),
+      agent({
+        agentId: 'a-revoked',
+        hostname: 'pollux',
+        status: 'offline',
+        revokedAt: '2026-09-18T09:00:00Z',
+      }),
+    ])
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0].find('.agent-revoked').exists()).toBe(false)
+
+    const revoked = rows[1]
+    expect(revoked.get('.agent-pill').text()).toBe('Offline')
+    expect(revoked.get('.agent-revoked').text()).toBe('revoked')
+    expect(wrapper.get('.agents-callout').text()).toContain('1 agent whose credential was revoked.')
+  })
+
+  // Nothing is left to withdraw, so the action is replaced by when it happened rather than by a
+  // button that would only ever answer 409.
+  it('offers no revoke action for an agent that is already revoked', () => {
+    const wrapper = mountSection([agent({ revokedAt: '2026-09-18T09:00:00Z' })])
+
+    expect(wrapper.find('button.iconact--danger').exists()).toBe(false)
+    expect(wrapper.find('.revoked-at').exists()).toBe(true)
+  })
+
+  it('names the blast radius before revoking, and says IaC is untouched', async () => {
+    const wrapper = mountSection([agent({ hostname: 'castor' })])
+
+    await wrapper.get('button.iconact--danger').trigger('click')
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('danger')).toBe(true)
+    expect(dialog.props('description')).toContain('castor')
+    expect(dialog.props('scopeNode')).toBe('castor')
+
+    const notes = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
+    expect(notes.some((note) => note.kind === 'destructive' && /session ends/i.test(note.text))).toBe(true)
+    expect(notes.some((note) => /keep running exactly as declared/i.test(note.text))).toBe(true)
+    expect(notes.some((note) => /audit log/i.test(note.text))).toBe(true)
+  })
+
+  it('revokes on confirm, reports it and refetches the list', async () => {
+    const wrapper = mountSection([agent({ agentId: 'a-1', hostname: 'castor' })])
+
+    await wrapper.get('button.iconact--danger').trigger('click')
+    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.revokeAgent).toHaveBeenCalledWith('a-1')
+    expect(mocks.toastSuccess).toHaveBeenCalled()
+    expect(mocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).exists()).toBe(false)
+  })
+
+  it('reports a refused revocation and still refetches, because the list is what says why', async () => {
+    mocks.revokeAgent.mockRejectedValue(new Error('conflict'))
+    const wrapper = mountSection([agent({ agentId: 'a-1' })])
+
+    await wrapper.get('button.iconact--danger').trigger('click')
+    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.toastError).toHaveBeenCalled()
+    expect(mocks.toastSuccess).not.toHaveBeenCalled()
+    expect(mocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
+  })
+
+  it('closes the confirmation without revoking when it is cancelled', async () => {
+    const wrapper = mountSection([agent()])
+
+    await wrapper.get('button.iconact--danger').trigger('click')
+    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('cancel')
+    await flushPromises()
+
+    expect(mocks.revokeAgent).not.toHaveBeenCalled()
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).exists()).toBe(false)
   })
 })

@@ -178,17 +178,28 @@ const lastScan = useRelativeTime(() => {
       <h3 class="ctrl-pop__head">
         {{ t('shell.topbar.status.agents') }}
       </h3>
-      <p
-        v-if="agents"
-        class="ctrl-pop__line"
-      >
-        {{ t('shell.topbar.status.agentCounts', {
-          online: agents.online,
-          degraded: agents.degraded,
-          offline: agents.offline,
-          total: agents.total,
-        }) }}
-      </p>
+      <!-- Counts and the revoked line are one branch, so the fallback below stays the other: a
+           third paragraph between a v-if and its v-else would re-chain the else onto it, and a
+           healthy fleet with nothing revoked would print both the counts and "unavailable". -->
+      <template v-if="agents">
+        <p class="ctrl-pop__line">
+          {{ t('shell.topbar.status.agentCounts', {
+            online: agents.online,
+            degraded: agents.degraded,
+            offline: agents.offline,
+            total: agents.total,
+          }) }}
+        </p>
+        <!-- Its own line, and only when there is one: the counts above are the fleet an operator
+             is watching, and a revoked agent has left it. Without this the total would simply
+             shrink, with nothing saying where the host went. -->
+        <p
+          v-if="agents.revoked > 0"
+          class="ctrl-pop__line ctrl-pop__muted"
+        >
+          {{ t('shell.topbar.status.agentsRevoked', { n: agents.revoked }) }}
+        </p>
+      </template>
       <p
         v-else
         class="ctrl-pop__line ctrl-pop__muted"

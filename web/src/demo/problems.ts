@@ -187,6 +187,11 @@ function degradedDetail(lastError: string | null | undefined): string {
 // Offline and degraded are separate kinds, as in the projection. A degraded agent is still
 // heartbeating and nothing dates when it became degraded, so its row carries no since.
 function agentProblem(agent: Agent): Problem | undefined {
+  // A revoked agent is offline by construction — revoking ends its session — but that is an
+  // operator's decision, not a fault, and no action would clear the row. The controller projection
+  // this mirrors excludes them for the same reason.
+  if (agent.revokedAt) return undefined
+
   if (!isUnreporting(agent.status)) return undefined
 
   const offline = agent.status === 'offline'

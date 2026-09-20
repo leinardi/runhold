@@ -321,13 +321,6 @@ function canAttemptRemoval(): boolean {
   outline-offset: -2px;
 }
 
-/* The one action on this page that destroys something reads as destructive on hover, rather than
-   looking like the neutral icon buttons beside it. */
-.iconact--danger:hover {
-  color: var(--danger);
-  border-color: var(--danger-border, var(--danger));
-}
-
 .mono {
   font-family: var(--font-mono);
 }

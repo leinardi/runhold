@@ -169,6 +169,9 @@ export function toAgent(a: (typeof DL.agents)[number]): Agent {
     enrolledAt: `${a.enrolled}T00:00:00Z`,
     lastSeenAt: relativeToISO(a.lastSeen),
     lastError: a.lastError,
+    // Revoked is a separate fact from the status above: the fixture's retired host still reports
+    // the connection state it had when its session ended.
+    revokedAt: a.revoked ? relativeToISO(a.revoked) : null,
     version: a.version,
   }
 }

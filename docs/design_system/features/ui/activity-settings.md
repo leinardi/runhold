@@ -166,8 +166,13 @@ by *enrolled agent*, which is what lets it show things the Nodes page structural
 - **Build skew** against the controller's target agent build. Skew is only visible on a fleet view. It is rendered as a quiet neutral marker, never
   the warn family: an out-of-date agent is an upgrade Runhold has not been told to make, not a fault.
 
-Columns: Hostname, Node (or a `not bound` pill — absent, not blank), Status (the same `AgentPill` vocabulary as Nodes), Build, Enrolled, Last seen,
-Last error. Being an inventory rather than an event stream, this table is a candidate for per-column sorting — see the ordering note under
+- **A revoked agent.** Revocation withdraws a credential without deleting the row, so the history attached to it stays readable. It is a fact of its
+  own, never a status: the row keeps reporting the connection state it had (offline, since revoking ends the session) and carries a separate
+  `revoked` marker beside it. The fleet counts in the topbar diagnostics exclude revoked agents and report them as their own number, so a retired
+  host never reads as a permanent outage.
+
+Columns: Hostname, Node (or a `not bound` pill — absent, not blank), Status (the same `AgentPill` vocabulary as Nodes, plus the `revoked` marker
+where it applies), Build, Enrolled, Last seen, Last error, and — for an admin only — Actions. Being an inventory rather than an event stream, this table is a candidate for per-column sorting — see the ordering note under
 [Activity](#activity) for why that distinction matters.
 
 **Last error** is a verbatim daemon or transport message of arbitrary length (e.g. `docker info: Cannot connect to the Docker daemon at
@@ -178,15 +183,24 @@ hover-only affordance would hide the diagnostic from keyboard users. Messages ar
 diagnostic.
 
 The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this section configures is the one Nodes renders
-— the same single-source rule that applies to the disk-pressure verdict. Revoke and re-enrol are admin actions behind the dangerous-action
-preflight.
+— the same single-source rule that applies to the disk-pressure verdict.
+
+**Revoke** is the one action this section carries, admin-only and behind the [dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight).
+The confirmation names the host, scopes the action to that node, and states the consequences in the order an operator needs them: the session ends
+and the token stops working, so logs, terminals and node-local actions on that host become unavailable; what the agent last reported stays listed
+but stops being updated; **nothing on the host is changed** — its containers and services keep running exactly as declared, and only the
+controller's trust in what it reports is withdrawn; enrolling the same hostname again reuses this agent and issues a new token, so its history stays
+attached; and the revocation is recorded in the audit log. An already-revoked agent shows when it was revoked in place of the action: there is
+nothing left to withdraw. The outcome is a toast with a link to Activity, never a dialog left hanging over the table, and the list is refetched
+either way — a revocation refused because someone else got there first is answered by the list, not by this client's guess.
 
 **Enrolment is not built yet, and no button offers it.** The flow is: mint a one-time join token with a TTL, show the copy-ready
 `docker run … -v /var/run/docker.sock … --token <JOIN_TOKEN>` install command once, and add the row immediately. Two things must land with it — it
 is admin-only, because enrolling an agent grants privileged access to a host's Docker daemon; and it needs a **`pending`** value in the shared
 agent-status vocabulary, since a freshly enrolled agent is *enrolled, not bound, never seen* and is none of online / degraded / offline. Rendering
 it as `offline` would be a lie: nothing is wrong with it, it simply has not called home. A pending agent has no node, so Nodes is unaffected —
-which is again why this surface exists separately. Until that ships the section stays read-only rather than carrying a button that does nothing.
+which is again why this surface exists separately. Until that ships the section offers no enrolment affordance rather than carrying a button that
+does nothing; revoke, which needs no new flow, is live.
 
 Only the **Appearance** section is wired up in the kit. In the product, Appearance and **Terminal policy** (below) are live; the remaining
 sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).

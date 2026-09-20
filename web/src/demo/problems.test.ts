@@ -128,6 +128,23 @@ describe('demo problems projection', () => {
     }
   })
 
+  // Revoking a host is how an operator retires it. A problem row for one would sit on the
+  // dashboard forever with no action that could clear it, which is why the controller projection
+  // excludes revoked agents and this one has to as well.
+  it('reports no row for a revoked agent, whatever status it kept', () => {
+    const revoked = listAgentsData().filter((agent) => agent.revokedAt)
+
+    expect(revoked).not.toHaveLength(0)
+    expect(revoked.some((agent) => agent.status === 'offline')).toBe(true)
+
+    const revokedIds = new Set(revoked.map((agent) => agent.agentId))
+    const rows = problemsData().items.filter(
+      (problem) => problem.targetType === 'agent' && revokedIds.has(problem.targetId),
+    )
+
+    expect(rows).toEqual([])
+  })
+
   it('reports no container row from a degraded agent', () => {
     const degradedAgents = new Set(
       listAgentsData().filter((agent) => agent.status === 'degraded').map((agent) => agent.agentId),

@@ -366,10 +366,25 @@ describe('demo controller status', () => {
   it('reports a healthy controller with agent counts that match the fleet', () => {
     const status = adapter.controllerStatusData()
     const agents = adapter.listAgentsData()
+    const live = agents.filter(agent => !agent.revokedAt)
 
     expect(status.db.ok).toBe(true)
-    expect(status.agents?.total).toBe(agents.length)
-    expect(status.agents?.online).toBe(agents.filter(agent => agent.status === 'online').length)
+    expect(status.agents?.total).toBe(live.length)
+    expect(status.agents?.online).toBe(live.filter(agent => agent.status === 'online').length)
+  })
+
+  // Revoked is counted on its own and in nothing else, as the controller counts it: a retired host
+  // is not part of the fleet, and reporting it as offline would show a permanent outage.
+  it('counts a revoked agent separately from the fleet it has left', () => {
+    const status = adapter.controllerStatusData()
+    const agents = adapter.listAgentsData()
+    const revoked = agents.filter(agent => agent.revokedAt)
+
+    expect(revoked.length).toBeGreaterThan(0)
+    expect(status.agents?.revoked).toBe(revoked.length)
+    expect(status.agents?.offline).toBe(
+      agents.filter(agent => !agent.revokedAt && agent.status === 'offline').length,
+    )
   })
 
   // The section read empty for as long as the lookup matched a display label instead of a job id.

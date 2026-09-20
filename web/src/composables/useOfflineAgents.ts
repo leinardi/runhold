@@ -27,12 +27,18 @@ export function useOfflineAgents() {
     queryFn: ({ signal }) => listAgents(signal),
   })
 
+  // A revoked agent keeps the connection status it had — offline, because revoking ends its
+  // session — but it is not an outage: an operator withdrew its credential on purpose, and the
+  // controller suppresses the offline event for exactly that reason. Without this, retiring a host
+  // would raise a shell-wide "is offline" banner that nothing could ever clear.
+  const liveAgents = computed(() => (data.value ?? []).filter((agent) => !agent.revokedAt))
+
   const offlineAgents = computed(() =>
-    (data.value ?? []).filter((agent) => agent.status === 'offline'),
+    liveAgents.value.filter((agent) => agent.status === 'offline'),
   )
 
   const degradedAgents = computed(() =>
-    (data.value ?? []).filter((agent) => agent.status === 'degraded'),
+    liveAgents.value.filter((agent) => agent.status === 'degraded'),
   )
 
   return {

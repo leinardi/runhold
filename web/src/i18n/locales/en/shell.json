@@ -37,6 +37,7 @@
         "updated": "Updated {freshness}",
         "agents": "Agents",
         "agentCounts": "{online} online · {degraded} degraded · {offline} offline of {total}",
+        "agentsRevoked": "{n} revoked, outside the counts above",
         "agentsUnknown": "Counts unavailable",
         "lastScan": "Last scan",
         "lastScanLine": "{status} · {when}",

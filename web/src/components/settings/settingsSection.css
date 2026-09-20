@@ -123,3 +123,20 @@
 .set-tbl tr:last-child td {
   border-bottom: none;
 }
+
+/* A pinned action column, as .tbl has: a settings table scrolls sideways inside .tbl-scroll, and a
+   section whose only action sits past the right edge of a narrow viewport has no action at all.
+   The background matches the card the table sits in (.card is --surface-2), so the pinned cells
+   read as part of it rather than as a floating strip. */
+.set-tbl > thead > tr > th.col-actions,
+.set-tbl > tbody > tr > td.col-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.set-tbl > thead > tr > th.col-actions {
+  z-index: 3;
+}

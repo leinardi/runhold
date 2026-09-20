@@ -65,6 +65,17 @@ export function deleteContainer(containerId: string, override = false): Promise<
   })
 }
 
+/**
+ * Withdraw an agent's credential. Admin-only, audited server-side, and answered with 204.
+ *
+ * Nothing is dispatched to the agent: the workloads on that host keep running exactly as declared,
+ * and the controller simply stops accepting what it says. A 409 means the credential was already
+ * withdrawn — by another admin, or by this operator in a second tab.
+ */
+export function revokeAgent(agentId: string): Promise<void> {
+  return apiFetch<void>(`/api/agents/${agentId}/revoke`, { method: 'POST' })
+}
+
 // --- Resource removal (v0.6) -------------------------------------------------------------------
 // Admin-only, and re-validated server-side: whatever safeToRemove this client last saw is advisory,
 // so a 409 here is a real answer about the resource, not a disagreement to retry around.

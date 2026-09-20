@@ -153,6 +153,25 @@ describe('ControllerStatusPopover', () => {
     expect(text).toContain('2 online')
     expect(text).toContain('1 offline')
     expect(text).not.toContain('castor')
+    // The counts and the "unavailable" fallback are two branches of one condition: a popover that
+    // printed both would be answering its own question twice, in opposite directions.
+    expect(text).not.toContain('Counts unavailable')
+  })
+
+  // A revoked agent has left the fleet the counts above describe, so the total drops by one. The
+  // line says where it went; without it the number would simply shrink with no explanation.
+  it('reports revoked agents on their own line, and only when there are any', () => {
+    expect(mountPopover().text()).not.toContain('revoked')
+
+    statusData.value = {
+      ...healthyStatus(),
+      agents: { total: 3, online: 2, degraded: 1, offline: 0, revoked: 1 },
+    }
+
+    const lines = mountPopover().findAll('.ctrl-pop__line').map((line) => line.text())
+
+    expect(lines).toContain('1 revoked, outside the counts above')
+    expect(lines).not.toContain('Counts unavailable')
   })
 
   it('says the counts are unavailable rather than showing zeros', () => {

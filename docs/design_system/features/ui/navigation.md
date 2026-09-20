@@ -94,9 +94,11 @@ The topbar holds exactly five elements:
   As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`, Esc closes and returns focus) opening the controller diagnostics
   popover, which states the facts the indicator is derived from: **Controller readiness** (database, version, uptime, audit sinks), **Event stream**
   (state, last heartbeat, retry countdown while backing off), **Cached data** (the same freshness the refresh tooltip shows, from one computation),
-  **Agents** (counts only) and **Last scan**.
+  **Agents** (counts only, plus a separate line for revoked agents when there are any — they have left the fleet the other numbers describe, and
+  without that line the total would simply shrink on a revocation with nothing saying where the host went) and **Last scan**.
   The popover renders the controller probe's last answer (polled every 60 s while healthy, 10 s while suspect). Opening the popover, a manual
-  refresh and an `agent.status_changed` stream event each re-probe immediately, so its counts never trail the Dashboard by a poll interval.
+  refresh and an `agent.status_changed` or `agent.revoked` stream event each re-probe immediately, so its counts never trail the Dashboard by a poll
+  interval.
   It never restates which agent is offline: that is the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
 - **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
   [Command palette and search](command-search.md).

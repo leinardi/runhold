@@ -505,6 +505,15 @@
   pointer-events: none;
 }
 
+/* The variant for an action that stops or withdraws something — ending a terminal session,
+   revoking an agent's credential. Neutral at rest like every other icon action, destructive only
+   once the pointer or keyboard is on it, so a row of actions does not read as a row of hazards. */
+.iconact--danger:hover:not(:disabled),
+.iconact--danger:focus-visible:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger-border, var(--danger));
+}
+
 .iconact.is-done {
   color: var(--ok-fg);
   background: var(--ok-bg);

@@ -43,6 +43,8 @@
       "pruneStarted": "Pruning {name}"
     },
     "terminalSessionEnded": "Terminal session end requested",
-    "terminalSessionEndFailed": "Could not end the terminal session"
+    "terminalSessionEndFailed": "Could not end the terminal session",
+    "agentRevoked": "Revoked the credential of {hostname}",
+    "agentRevokeFailed": "Could not revoke the agent's credential"
   }
 }

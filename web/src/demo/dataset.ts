@@ -54,6 +54,8 @@ export interface DLAgent {
   enrolled: string
   lastSeen: string
   lastError: string | null
+  /** When an admin withdrew this agent's credential, absent while it is enrolled. */
+  revoked?: string
 }
 
 export interface DLNode {

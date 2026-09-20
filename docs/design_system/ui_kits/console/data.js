@@ -161,6 +161,22 @@ window.DL = (function() {
       enrolled: "2026-05-29",
       lastSeen: "2h ago",
       lastError: DAEMON_UNREACHABLE
+    },
+    /* A retired host: an admin withdrew its credential, so it can no longer connect. The row
+       survives because the history attached to it does. `revoked` is a fact of its own, never a
+       status -- the agent still reports the connection state it had when its session ended, which
+       is offline -- and it is what keeps a decommissioned host out of the fleet counts and out of
+       the offline alarms instead of reading as a permanent outage. */
+    {
+      id: "agent-iapetus",
+      hostname: "iapetus",
+      node: null,
+      status: "offline",
+      version: "0.8.1",
+      enrolled: "2025-12-02",
+      lastSeen: "9d ago",
+      lastError: null,
+      revoked: "9d ago"
     }
   ];
 

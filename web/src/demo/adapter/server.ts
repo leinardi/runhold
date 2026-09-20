@@ -53,7 +53,10 @@ export function demoActionData(): ActionAccepted {
 // demo backend is failing. Agent counts come from the same fixtures the Nodes page reads, so the
 // popover and that page cannot disagree.
 export function controllerStatusData(): ControllerStatus {
-  const counts = ALL_AGENTS.reduce(
+  // Revoked agents are counted on their own and in nothing else, exactly as the controller counts
+  // them: their rows survive for the history attached to them, but they have left the fleet.
+  const liveAgents = ALL_AGENTS.filter(agent => !agent.revokedAt)
+  const counts = liveAgents.reduce(
     (acc, agent) => {
       if (agent.status === 'online') acc.online += 1
       else if (agent.status === 'degraded') acc.degraded += 1
@@ -74,9 +77,11 @@ export function controllerStatusData(): ControllerStatus {
     startedAt: relativeToISO('6h'),
     uptimeSeconds: 6 * 60 * 60,
     db: { ok: true, latencyMs: 0.8 },
-    // The fixture holds no revoked agent: every demo host is one an operator is still watching,
-    // and a revoked row would be a retired credential nothing in the tour refers to.
-    agents: { total: ALL_AGENTS.length, ...counts, revoked: 0 },
+    agents: {
+      total: liveAgents.length,
+      ...counts,
+      revoked: ALL_AGENTS.length - liveAgents.length,
+    },
     lastScan: lastScanRun
       ? {
         runId: maintRunId(`${lastScanRun.jobId}:status`),
