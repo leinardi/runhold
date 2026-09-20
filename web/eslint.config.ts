@@ -17,10 +17,42 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import pluginVue from 'eslint-plugin-vue'
 import vueTsConfig from '@vue/eslint-config-typescript'
 import vueI18n from '@intlify/eslint-plugin-vue-i18n'
 import vueA11y from 'eslint-plugin-vuejs-accessibility'
+
+// The line ceiling and the files exempted from it are read from the committed budget file at the
+// repository root, which is also what scripts/check-file-budgets.sh reads: one ceiling, one list,
+// changed in one place. The exemption has to live here because only ESLint can switch the rule
+// off, and it has to be paired with that script because an exemption on its own would let an
+// already-long file grow without limit. Entries are repository-relative; ESLint patterns are
+// relative to this directory.
+const budgetFile = readFileSync(fileURLToPath(new URL('../.file-budgets', import.meta.url)), 'utf8')
+const budgetLines = budgetFile.split('\n')
+
+const ceilingDirective = budgetLines.find((line) => /^#\s*ceiling\s+\d+\s*$/.test(line))
+if (ceilingDirective === undefined) {
+  throw new Error('.file-budgets declares no "# ceiling <lines>" line')
+}
+const maxLines = Number(ceilingDirective.replace(/[^\d]/g, ''))
+
+const budgetedFiles = budgetLines
+  .filter((line) => line.trim() !== '' && !line.startsWith('#'))
+  .map((line) => line.split('\t')[0].replace(/^web\//, ''))
+
+// Generated, vendored, demo-only and test code. Long is not the same failing in any of them, and
+// the first two are not written here at all.
+const unbudgetedFiles = [
+  'src/api/types.gen.ts',
+  'src/components/ui/**',
+  'src/demo/**',
+  'src/test/**',
+  'src/**/*.test.ts',
+  'src/**/*.spec.ts',
+]
 
 export default [
   {
@@ -87,6 +119,15 @@ export default [
       'vuejs-accessibility/label-has-for': ['warn', {
         required: { some: ['nesting', 'id'] },
       }],
+    },
+  },
+  {
+    files: ['src/**/*.vue', 'src/**/*.ts'],
+    ignores: [...unbudgetedFiles, ...budgetedFiles],
+    rules: {
+      // Counted the way scripts/check-file-budgets.sh counts, blank lines and comments included,
+      // so the two mechanisms never disagree about how long a file is.
+      'max-lines': ['error', { max: maxLines, skipBlankLines: false, skipComments: false }],
     },
   },
 ]

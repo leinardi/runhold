@@ -1,0 +1,48 @@
+# Frontend file budgets -- one line per exempted file, "<path><TAB><lines>".
+#
+# ESLint holds every production .vue and .ts file under the ceiling below. The files here already
+# exceeded it when the ceiling was introduced, and the rule is switched off for them; this file is
+# what stops that exemption from being a licence to keep growing. Each number is the file's exact
+# line count, so growth fails, and shrinking requires lowering the number -- room given back is not
+# room to reclaim. When a file reaches the ceiling its entry is deleted and ESLint holds it there
+# like every other file.
+#
+# An entry is only ever added by scripts/check-file-budgets.sh --adopt, which is how this list was
+# first written. Adding one afterwards means a new file over the ceiling, and the bar for that is
+# an argument in review that it cannot be split -- the usual answer is to split it.
+#
+# The ceiling is read from the line below by both scripts/check-file-budgets.sh and
+# web/eslint.config.ts, so it is one number in one place.
+#
+# Regenerate with: scripts/check-file-budgets.sh --update
+# ceiling 400
+web/src/components/ConfirmDangerDialog.vue	449
+web/src/components/ContainerCard.vue	538
+web/src/components/DatePicker.vue	715
+web/src/components/NodeCard.vue	445
+web/src/components/RangePicker.vue	709
+web/src/components/ResourceDrawer.vue	545
+web/src/components/RuntimeDrawer.vue	774
+web/src/components/TerminalSession.vue	1276
+web/src/components/TimePicker.vue	502
+web/src/components/WorkloadCard.vue	893
+web/src/components/detail/ContainerWorkloadDetail.vue	566
+web/src/components/detail/InstancesSection.vue	897
+web/src/components/resources/ImagesTable.vue	605
+web/src/components/settings/SettingsAgentsSection.vue	494
+web/src/composables/useCommandRegistry.ts	488
+web/src/composables/useEventStream.ts	467
+web/src/composables/useShortcutContext.ts	459
+web/src/layouts/Sidebar.vue	480
+web/src/layouts/Topbar.vue	585
+web/src/lib/auditOutcome.ts	457
+web/src/pages/ActivityPage.vue	487
+web/src/pages/ContainerDetailPage.vue	1087
+web/src/pages/ContainersPage.vue	504
+web/src/pages/DashboardPage.vue	681
+web/src/pages/MaintenanceJobDetailPage.vue	755
+web/src/pages/MaintenancePage.vue	445
+web/src/pages/NodeDetailPage.vue	1055
+web/src/pages/ResourcesPage.vue	698
+web/src/pages/WorkloadDetailPage.vue	1350
+web/src/pages/WorkloadsPage.vue	468

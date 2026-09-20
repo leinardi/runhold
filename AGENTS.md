@@ -110,13 +110,14 @@ Run before considering an edit done:
 | You edited | Run |
 | --- | --- |
 | `**/*.go` | `make verify-go`, then `make check-stage` |
-| `web/src/**` | `make verify-web` |
+| `web/src/**` | `make verify-web`, then `scripts/check-file-budgets.sh` (ESLint cannot see a budgeted file grow — it is exempt from the ceiling) |
 | `api/openapi.yaml` | `make api-types`, then `make verify-web` |
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
 | `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
+| `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
@@ -136,6 +137,30 @@ reason comment, run `scripts/check-suppressions.sh --update`, and commit the bas
 `--update` refreshes the `# reviewed` stamp even when no count moved, so a rearrangement always has
 something to stage. A count that has fallen below its baseline fails the same way, with the same
 fix: the file is meant to describe the repository, not a past one.
+
+## Frontend files have a line ceiling
+
+ESLint's `max-lines` holds every production `web/src` `.vue` and `.ts` file under the ceiling
+declared on the `# ceiling` line of `.file-budgets` (400 today). Generated, vendored, demo-only and
+test code is out of scope: `src/api/types.gen.ts`, `src/components/ui/`, `src/demo/`, `src/test/`
+and `*.test.ts`/`*.spec.ts`.
+
+The files that already exceeded the ceiling are exempted from the rule, and `.file-budgets` holds
+each of them at its exact line count so the exemption can only shrink. The
+`check-file-budgets` pre-commit hook (`scripts/check-file-budgets.sh`, also run by
+`go test ./test/filebudgets/`) fails when a budgeted file grows, when it shrinks and its budget
+still claims the old number, when it reaches the ceiling and the entry is still there, and when a
+production file over the ceiling has no entry at all.
+
+```bash
+scripts/check-file-budgets.sh            # what the hook runs
+scripts/check-file-budgets.sh --update   # after shortening a file: lowers and deletes entries only
+```
+
+`--update` never raises a budget and never adds a path — a file that grew has to be shortened, not
+re-blessed. `--adopt` is the deliberate exception that records a file over the ceiling which has no
+entry yet; it wrote the file in the first place, and reaching for it means arguing in review for a
+new long file instead of splitting it.
 
 ## Dependency vulnerabilities
 
