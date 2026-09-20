@@ -222,7 +222,9 @@ Read the matching skill before editing: `go-style-guide` (any `.go`), `design-sy
 (`web/**`, design docs), `mutating-action` (new/changed mutating endpoint or dockerclient
 action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml`,
 `internal/api/*`, `web/src/api/*`), `trust-boundary` (`internal/auth/**`, `internal/config/**`,
-`internal/server/router.go` and its middleware, enrollment, tokens, Dockerfiles).
+`internal/server/router.go` and its middleware, enrollment, tokens, Dockerfiles),
+`vue-page-patterns` (any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`,
+`web/src/components/detail/**`).
 
 ## Architecture
 

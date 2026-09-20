@@ -58,6 +58,7 @@ green. Load only what the diff touches.
 | `internal/db/migrations/**`, `internal/db/queries/**`, `sqlc.yaml` | `db-and-migrations` | migration/query rules, no inline SQL |
 | `web/**`, `docs/design_system/**`, `docs/features/ui/**` | `design-system-guard` | token-only styling, design-drift |
 | `web/**/*.vue`, composables, router, Vue tests | `vue-best-practices`, `vue-testing-best-practices`, `vue-router-best-practices`, `create-adaptable-composable` | Composition API, testing, routing, reactivity |
+| any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`, `web/src/components/detail/**` | `vue-page-patterns` | mocking a module without forking its query keys, page line budget, composable-first split |
 | `internal/auth/**`, `internal/config/**`, `internal/server/router.go` + middleware, enrollment, tokens, `**/*.Dockerfile` | `trust-boundary` | fail-closed config, CSRF, header trust, credentials in URLs, limiters, revocation, image privilege |
 
 If the diff touches JS/TS at scale (dead code, cycles, duplication, complexity), `fallow`
