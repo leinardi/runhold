@@ -37,7 +37,8 @@ const containerStateRunning = "running"
 // free is a separate reading, taken from the filesystem itself.
 //
 // Every figure is what `docker system df` calls reclaimable, computed the same way: an object still
-// in use is not reclaimable, whatever it weighs.
+// in use is not reclaimable, whatever it weighs, and bytes another category already counted are not
+// counted again.
 type ReclaimableUsage struct {
 	Images     int64
 	Containers int64
@@ -86,15 +87,37 @@ func (cli *Client) DiskUsage(ctx context.Context) (*ReclaimableUsage, error) {
 		}
 	}
 
-	for _, record := range usage.BuildCache {
-		// Same rule planBuildCachePrune applies, so the two agree about what a build-cache prune
-		// would free.
-		if !record.InUse && record.Size > 0 {
-			result.BuildCache += record.Size
-		}
-	}
+	result.BuildCache = reclaimableBuildCacheBytes(&usage)
 
 	return result, nil
+}
+
+// reclaimableBuildCacheBytes is `docker system df`'s own build-cache figure: the unused records
+// that hold bytes of their own.
+//
+// A shared record is skipped because its bytes are image layers the image store still holds, and
+// LayersSize already counted them for the Images figure above. Counting them here too would put
+// the same bytes in the total twice: on a workstation with a long build history that is easily
+// several gigabytes of space the operator will never get back by pruning.
+//
+// Deliberately a different number from planBuildCachePrune's, for the same reason
+// reclaimableImageBytes differs from planImagePrune's. That one answers "how much would this prune
+// free", and a build-cache prune really does evict the shared records — the daemon reports their
+// size in SpaceReclaimed, so the dry run has to as well or it would not match the real thing. This
+// one answers "how much of the disk would come back", which for a shared record is nothing while
+// the image survives.
+func reclaimableBuildCacheBytes(usage *types.DiskUsage) int64 {
+	total := int64(0)
+
+	for _, record := range usage.BuildCache {
+		if record.InUse || record.Shared || record.Size <= 0 {
+			continue
+		}
+
+		total += record.Size
+	}
+
+	return total
 }
 
 // reclaimableImageBytes is `docker system df`'s own image figure: the total size of all layers on

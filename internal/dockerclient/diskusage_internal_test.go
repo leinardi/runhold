@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/docker/docker/api/types"
+	"github.com/docker/docker/api/types/build"
 	"github.com/docker/docker/api/types/image"
 )
 
@@ -113,6 +114,90 @@ func TestReclaimableImageBytes(t *testing.T) {
 			got := reclaimableImageBytes(&tc.usage)
 			if got != tc.want {
 				t.Errorf("reclaimableImageBytes = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestReclaimableBuildCacheBytes(t *testing.T) {
+	t.Parallel()
+
+	const gib = int64(1) << 30
+
+	cases := []struct {
+		name  string
+		usage types.DiskUsage
+		want  int64
+	}{
+		{
+			// The formula that matters. `docker buildx du` splits this engine's cache into shared
+			// and private; only the private half is disk that a prune gives back, because the
+			// shared half is image layers LayersSize already counted for the Images figure.
+			name: "a shared record is left to the image figure that already counted it",
+			usage: types.DiskUsage{
+				BuildCache: []*build.CacheRecord{
+					{Size: 6 * gib, Shared: true},
+					{Size: 3 * gib, Shared: false},
+				},
+			},
+			want: 3 * gib,
+		},
+		{
+			name: "an unused private record is reclaimable",
+			usage: types.DiskUsage{
+				BuildCache: []*build.CacheRecord{
+					{Size: 2 * gib},
+				},
+			},
+			want: 2 * gib,
+		},
+		{
+			// In use is in use: an active build is still holding it.
+			name: "a record in use is not reclaimable",
+			usage: types.DiskUsage{
+				BuildCache: []*build.CacheRecord{
+					{Size: 2 * gib, InUse: true},
+				},
+			},
+			want: 0,
+		},
+		{
+			// A record can be both, and either reason alone is enough to skip it.
+			name: "a record both in use and shared is skipped once",
+			usage: types.DiskUsage{
+				BuildCache: []*build.CacheRecord{
+					{Size: 2 * gib, InUse: true, Shared: true},
+				},
+			},
+			want: 0,
+		},
+		{
+			// Most records on a real engine weigh nothing; a negative would be the daemon
+			// declining to say, and neither should move the total.
+			name: "records with no size of their own contribute nothing",
+			usage: types.DiskUsage{
+				BuildCache: []*build.CacheRecord{
+					{Size: 0},
+					{Size: -1},
+					{Size: gib},
+				},
+			},
+			want: gib,
+		},
+		{
+			name:  "an engine with no build cache has nothing to reclaim",
+			usage: types.DiskUsage{},
+			want:  0,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := reclaimableBuildCacheBytes(&tc.usage)
+			if got != tc.want {
+				t.Errorf("reclaimableBuildCacheBytes = %d, want %d", got, tc.want)
 			}
 		})
 	}

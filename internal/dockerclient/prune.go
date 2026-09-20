@@ -568,6 +568,11 @@ func (cli *Client) planBuildCachePrune(
 	result := &PruneCategoryResult{}
 
 	for _, record := range usage.BuildCache {
+		// Shared records are counted here and skipped by reclaimableBuildCacheBytes, on purpose.
+		// A prune does evict them and the daemon puts their size in SpaceReclaimed, so a dry run
+		// that dropped them would disagree with the run it is predicting. The summary answers the
+		// other question — how much disk comes back — and there the bytes belong to the image
+		// layers that still hold them.
 		if record.InUse {
 			continue
 		}
