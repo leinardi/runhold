@@ -72,9 +72,6 @@ SELECT * FROM tasks WHERE task_id = ? LIMIT 1;
 -- name: ListTasks :many
 SELECT * FROM tasks ORDER BY collected_at DESC;
 
--- name: ListTasksByService :many
-SELECT * FROM tasks WHERE service_id = ? ORDER BY collected_at DESC;
-
 -- name: ListRecentTasksByService :many
 -- Most recently transitioned tasks first. Ordering on collected_at would be useless here:
 -- every task in a snapshot shares one collection timestamp, so it says nothing about which

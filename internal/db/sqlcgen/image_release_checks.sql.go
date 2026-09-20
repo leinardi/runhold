@@ -125,48 +125,6 @@ func (q *Queries) ListImageReleaseChecks(ctx context.Context) ([]ImageReleaseChe
 	return items, nil
 }
 
-const listImageReleaseChecksByRepository = `-- name: ListImageReleaseChecksByRepository :many
-SELECT image_ref, repository, running_tag, status, latest_patch, latest_minor, latest_major, candidates_json, checked_at, last_success_at, failure_class, failure_detail, notified_major, notified_minor_patch FROM image_release_checks WHERE repository = ? ORDER BY image_ref ASC
-`
-
-func (q *Queries) ListImageReleaseChecksByRepository(ctx context.Context, repository string) ([]ImageReleaseCheck, error) {
-	rows, err := q.db.QueryContext(ctx, listImageReleaseChecksByRepository, repository)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ImageReleaseCheck{}
-	for rows.Next() {
-		var i ImageReleaseCheck
-		if err := rows.Scan(
-			&i.ImageRef,
-			&i.Repository,
-			&i.RunningTag,
-			&i.Status,
-			&i.LatestPatch,
-			&i.LatestMinor,
-			&i.LatestMajor,
-			&i.CandidatesJson,
-			&i.CheckedAt,
-			&i.LastSuccessAt,
-			&i.FailureClass,
-			&i.FailureDetail,
-			&i.NotifiedMajor,
-			&i.NotifiedMinorPatch,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markImageReleaseNotified = `-- name: MarkImageReleaseNotified :exec
 UPDATE image_release_checks
 SET notified_major = CASE

@@ -103,16 +103,6 @@ func (qrs *Queries) ListConfigsByAgent(ctx context.Context, agentID string) ([]C
 	return configs, nil
 }
 
-// DeleteStaleConfigs removes config rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleConfigs(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleConfigs(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale configs: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteConfigByID removes the config row with the given id.
 func (qrs *Queries) DeleteConfigByID(ctx context.Context, configID string) error {
 	err := qrs.generated.DeleteConfigByID(ctx, configID)

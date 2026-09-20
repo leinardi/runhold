@@ -292,52 +292,6 @@ func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([
 	return items, nil
 }
 
-const listTasksByService = `-- name: ListTasksByService :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE service_id = ? ORDER BY collected_at DESC
-`
-
-func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullString) ([]Task, error) {
-	rows, err := q.db.QueryContext(ctx, listTasksByService, serviceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Task{}
-	for rows.Next() {
-		var i Task
-		if err := rows.Scan(
-			&i.ID,
-			&i.TaskID,
-			&i.ServiceID,
-			&i.NodeID,
-			&i.AgentID,
-			&i.Slot,
-			&i.ImageRef,
-			&i.ImageDigest,
-			&i.CurrentState,
-			&i.DesiredState,
-			&i.Error,
-			&i.ExitCode,
-			&i.ContainerID,
-			&i.CollectedAt,
-			&i.CreatedAt,
-			&i.StartedAt,
-			&i.FinishedAt,
-			&i.Version,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTasksByState = `-- name: ListTasksByState :many
 SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE current_state = ? ORDER BY collected_at DESC
 `

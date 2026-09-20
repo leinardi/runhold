@@ -45,9 +45,6 @@ SELECT * FROM volumes ORDER BY volume_name ASC;
 -- name: ListVolumesByAgent :many
 SELECT * FROM volumes WHERE agent_id = ? ORDER BY volume_name ASC;
 
--- name: DeleteStaleVolumes :exec
-DELETE FROM volumes WHERE collected_at < ?;
-
 -- name: DeleteVolumeByNameAndAgent :exec
 DELETE FROM volumes WHERE volume_name = ? AND agent_id = ?;
 

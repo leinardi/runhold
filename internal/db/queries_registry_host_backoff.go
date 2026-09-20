@@ -79,22 +79,6 @@ func (qrs *Queries) GetRegistryHostBackoff(
 	return &result, nil
 }
 
-// ListRegistryHostBackoffs returns every recorded backoff.
-func (qrs *Queries) ListRegistryHostBackoffs(ctx context.Context) ([]RegistryHostBackoff, error) {
-	rows, err := qrs.generated.ListRegistryHostBackoffs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list registry host backoffs: %w", err)
-	}
-
-	backoffs := make([]RegistryHostBackoff, 0, len(rows))
-
-	for idx := range rows {
-		backoffs = append(backoffs, registryHostBackoffFromRow(&rows[idx]))
-	}
-
-	return backoffs, nil
-}
-
 // DeleteRegistryHostBackoffOlderThan clears the backoff for one (host, class)
 // pair only when it was recorded before startedAt (Unix nanoseconds).
 //

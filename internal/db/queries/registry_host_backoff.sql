@@ -31,9 +31,6 @@ ON CONFLICT(host, class) DO UPDATE SET
 -- name: GetRegistryHostBackoff :one
 SELECT * FROM registry_host_backoff WHERE host = ? AND class = ? LIMIT 1;
 
--- name: ListRegistryHostBackoffs :many
-SELECT * FROM registry_host_backoff ORDER BY host ASC, class ASC;
-
 -- name: DeleteRegistryHostBackoffOlderThan :exec
 -- The only delete this table has, and deliberately so. A success clears the backoff it outlived
 -- and no other: a request that started before a concurrent 429 describes an earlier moment, and

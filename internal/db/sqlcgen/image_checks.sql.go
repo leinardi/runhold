@@ -44,15 +44,6 @@ func (q *Queries) DeleteImageCheckIfNotRefreshed(ctx context.Context, arg Delete
 	return err
 }
 
-const deleteStaleImageChecks = `-- name: DeleteStaleImageChecks :exec
-DELETE FROM image_checks WHERE last_check_at < ?
-`
-
-func (q *Queries) DeleteStaleImageChecks(ctx context.Context, lastCheckAt int64) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleImageChecks, lastCheckAt)
-	return err
-}
-
 const getImageCheck = `-- name: GetImageCheck :one
 SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at, anonymous, size_bytes FROM image_checks WHERE image_ref = ? AND platform = ? LIMIT 1
 `

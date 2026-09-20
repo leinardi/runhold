@@ -10,15 +10,6 @@ import (
 	"database/sql"
 )
 
-const deleteStaleVolumes = `-- name: DeleteStaleVolumes :exec
-DELETE FROM volumes WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleVolumes(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleVolumes, collectedAt)
-	return err
-}
-
 const deleteVolumeByNameAndAgent = `-- name: DeleteVolumeByNameAndAgent :exec
 DELETE FROM volumes WHERE volume_name = ? AND agent_id = ?
 `

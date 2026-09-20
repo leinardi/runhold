@@ -39,9 +39,6 @@ WHERE image_ref = ?
 ORDER BY started_at DESC
 LIMIT 100;
 
--- name: GetImageUpdateRun :one
-SELECT * FROM image_update_history WHERE id = ? LIMIT 1;
-
 -- name: ListRecentFailedImageUpdateRuns :many
 -- `partial` and `timeout` belong here with `failed`: this is what the dashboard and the problems
 -- feed read as "refreshes that need looking at", and a run that half-landed or that Runhold could

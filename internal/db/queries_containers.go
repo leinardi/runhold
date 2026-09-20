@@ -211,16 +211,6 @@ func (qrs *Queries) ListContainersBySwarmService(
 	return containers, nil
 }
 
-// DeleteStaleContainers removes container rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleContainers(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleContainers(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale containers: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteContainerByID removes the container row with the given id.
 func (qrs *Queries) DeleteContainerByID(ctx context.Context, containerID string) error {
 	err := qrs.generated.DeleteContainerByID(ctx, containerID)

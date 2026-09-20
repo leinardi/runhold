@@ -37,6 +37,3 @@ ON CONFLICT(repository) DO UPDATE SET
 
 -- name: GetImageTagList :one
 SELECT * FROM image_tag_lists WHERE repository = ? LIMIT 1;
-
--- name: ListImageTagLists :many
-SELECT * FROM image_tag_lists ORDER BY repository ASC;

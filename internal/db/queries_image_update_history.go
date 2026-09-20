@@ -153,21 +153,6 @@ func (qrs *Queries) LatestAppliedImageUpdateRunPerTarget(
 	return result, nil
 }
 
-// GetImageUpdateRun returns a single refresh-run record by ID.
-func (qrs *Queries) GetImageUpdateRun(
-	ctx context.Context,
-	runID string,
-) (*ImageUpdateHistory, error) {
-	row, err := qrs.generated.GetImageUpdateRun(ctx, runID)
-	if err != nil {
-		return nil, fmt.Errorf("get image update run %q: %w", runID, err)
-	}
-
-	result := imageUpdateHistoryFromRow(&row)
-
-	return &result, nil
-}
-
 func imageUpdateHistoryFromRows(rows []sqlcgen.ImageUpdateHistory) []ImageUpdateHistory {
 	result := make([]ImageUpdateHistory, 0, len(rows))
 

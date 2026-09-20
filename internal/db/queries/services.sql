@@ -131,8 +131,5 @@ SELECT
     services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services WHERE services.stack = ? ORDER BY services.name ASC;
 
--- name: DeleteStaleServices :exec
-DELETE FROM services WHERE collected_at < ?;
-
 -- name: DeleteServiceByID :exec
 DELETE FROM services WHERE service_id = ?;

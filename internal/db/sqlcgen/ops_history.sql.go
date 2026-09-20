@@ -42,15 +42,6 @@ func (q *Queries) CountOpsRuns(ctx context.Context, arg CountOpsRunsParams) (int
 	return count, err
 }
 
-const deleteStaleOpsRuns = `-- name: DeleteStaleOpsRuns :exec
-DELETE FROM ops_history WHERE started_at < ? AND status != 'running'
-`
-
-func (q *Queries) DeleteStaleOpsRuns(ctx context.Context, startedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleOpsRuns, startedAt)
-	return err
-}
-
 const finishOpsRun = `-- name: FinishOpsRun :exec
 UPDATE ops_history
 SET status = ?, ended_at = ?, summary_json = ?, detail_json = ?

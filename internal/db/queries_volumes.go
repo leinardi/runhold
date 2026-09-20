@@ -117,16 +117,6 @@ func (qrs *Queries) ListVolumesByAgent(ctx context.Context, agentID string) ([]V
 	return volumes, nil
 }
 
-// DeleteStaleVolumes removes volume rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleVolumes(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleVolumes(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale volumes: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteVolumeByNameAndAgentParams holds the parameters for DeleteVolumeByNameAndAgent.
 type DeleteVolumeByNameAndAgentParams struct {
 	VolumeName string

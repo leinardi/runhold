@@ -111,16 +111,6 @@ func (qrs *Queries) ListNetworksByAgent(ctx context.Context, agentID string) ([]
 	return networks, nil
 }
 
-// DeleteStaleNetworks removes network rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleNetworks(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleNetworks(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale networks: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteNetworkByID removes the network row with the given id.
 func (qrs *Queries) DeleteNetworkByID(ctx context.Context, networkID string) error {
 	err := qrs.generated.DeleteNetworkByID(ctx, networkID)

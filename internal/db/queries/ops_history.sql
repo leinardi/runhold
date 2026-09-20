@@ -50,9 +50,6 @@ SELECT id, run_id, job_name, job_type, trigger, actor, status, dry_run,
 FROM ops_history o
 WHERE o.id = (SELECT MAX(id) FROM ops_history WHERE job_name = o.job_name);
 
--- name: DeleteStaleOpsRuns :exec
-DELETE FROM ops_history WHERE started_at < ? AND status != 'running';
-
 -- name: MarkOrphanedOpsRuns :exec
 UPDATE ops_history SET status = 'failed', ended_at = ? WHERE status = 'running';
 

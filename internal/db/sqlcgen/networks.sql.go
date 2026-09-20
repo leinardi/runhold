@@ -19,15 +19,6 @@ func (q *Queries) DeleteNetworkByID(ctx context.Context, networkID string) error
 	return err
 }
 
-const deleteStaleNetworks = `-- name: DeleteStaleNetworks :exec
-DELETE FROM networks WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleNetworks(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleNetworks, collectedAt)
-	return err
-}
-
 const getNetworkByID = `-- name: GetNetworkByID :one
 SELECT id, network_id, agent_id, name, driver, scope, ipam_json, labels, internal, attachable, ingress, collected_at FROM networks WHERE network_id = ? LIMIT 1
 `

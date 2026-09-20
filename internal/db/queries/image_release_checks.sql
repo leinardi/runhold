@@ -53,9 +53,6 @@ SELECT * FROM image_release_checks WHERE image_ref = ? LIMIT 1;
 -- name: ListImageReleaseChecks :many
 SELECT * FROM image_release_checks ORDER BY image_ref ASC;
 
--- name: ListImageReleaseChecksByRepository :many
-SELECT * FROM image_release_checks WHERE repository = ? ORDER BY image_ref ASC;
-
 -- name: MarkImageReleaseNotified :exec
 -- The notifier's half of the table, and the only statement that writes it. One kind is marked per
 -- call: a major notification says nothing about whether the minor/patch one was delivered.

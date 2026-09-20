@@ -19,15 +19,6 @@ func (q *Queries) DeleteServiceByID(ctx context.Context, serviceID string) error
 	return err
 }
 
-const deleteStaleServices = `-- name: DeleteStaleServices :exec
-DELETE FROM services WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleServices(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleServices, collectedAt)
-	return err
-}
-
 const getServiceByID = `-- name: GetServiceByID :one
 SELECT
     services.id, services.service_id, services.agent_id, services.name, services.mode,

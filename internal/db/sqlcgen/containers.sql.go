@@ -56,15 +56,6 @@ func (q *Queries) DeleteContainerByID(ctx context.Context, containerID string) e
 	return err
 }
 
-const deleteStaleContainers = `-- name: DeleteStaleContainers :exec
-DELETE FROM containers WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleContainers(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleContainers, collectedAt)
-	return err
-}
-
 const getContainerByID = `-- name: GetContainerByID :one
 SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE container_id = ? LIMIT 1
 `

@@ -19,15 +19,6 @@ func (q *Queries) DeleteSecretByID(ctx context.Context, secretID string) error {
 	return err
 }
 
-const deleteStaleSecrets = `-- name: DeleteStaleSecrets :exec
-DELETE FROM secrets WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleSecrets(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleSecrets, collectedAt)
-	return err
-}
-
 const getSecretByID = `-- name: GetSecretByID :one
 SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM secrets WHERE secret_id = ? LIMIT 1
 `

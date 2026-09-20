@@ -106,19 +106,6 @@ func (qrs *Queries) ListImageReleaseChecks(ctx context.Context) ([]ImageReleaseC
 	return imageReleaseChecksFromRows(rows), nil
 }
 
-// ListImageReleaseChecksByRepository returns every release row that shares one repository.
-func (qrs *Queries) ListImageReleaseChecksByRepository(
-	ctx context.Context,
-	repository string,
-) ([]ImageReleaseCheck, error) {
-	rows, err := qrs.generated.ListImageReleaseChecksByRepository(ctx, repository)
-	if err != nil {
-		return nil, fmt.Errorf("list image release checks for %q: %w", repository, err)
-	}
-
-	return imageReleaseChecksFromRows(rows), nil
-}
-
 // MarkImageReleaseNotified advances one delivery watermark to version.
 //
 // It is the notifier's statement, called only after a route matched and every

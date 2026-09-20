@@ -55,41 +55,6 @@ func (q *Queries) GetRegistryHostBackoff(ctx context.Context, arg GetRegistryHos
 	return i, err
 }
 
-const listRegistryHostBackoffs = `-- name: ListRegistryHostBackoffs :many
-SELECT host, class, attempt, next_attempt_at, set_at, last_error, updated_at FROM registry_host_backoff ORDER BY host ASC, class ASC
-`
-
-func (q *Queries) ListRegistryHostBackoffs(ctx context.Context) ([]RegistryHostBackoff, error) {
-	rows, err := q.db.QueryContext(ctx, listRegistryHostBackoffs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []RegistryHostBackoff{}
-	for rows.Next() {
-		var i RegistryHostBackoff
-		if err := rows.Scan(
-			&i.Host,
-			&i.Class,
-			&i.Attempt,
-			&i.NextAttemptAt,
-			&i.SetAt,
-			&i.LastError,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const upsertRegistryHostBackoff = `-- name: UpsertRegistryHostBackoff :exec
 
 INSERT INTO registry_host_backoff (

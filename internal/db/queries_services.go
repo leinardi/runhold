@@ -159,16 +159,6 @@ func (qrs *Queries) ListServicesByStack(ctx context.Context, stack string) ([]Se
 	return services, nil
 }
 
-// DeleteStaleServices removes service rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleServices(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleServices(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale services: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteServiceByID removes the service row with the given id.
 func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) error {
 	err := qrs.generated.DeleteServiceByID(ctx, serviceID)

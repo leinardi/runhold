@@ -88,9 +88,6 @@ SELECT * FROM containers WHERE status = ? ORDER BY name ASC;
 -- name: ListContainersBySwarmService :many
 SELECT * FROM containers WHERE swarm_service_id = ? ORDER BY name ASC;
 
--- name: DeleteStaleContainers :exec
-DELETE FROM containers WHERE collected_at < ?;
-
 -- name: DeleteContainerByID :exec
 DELETE FROM containers WHERE container_id = ?;
 

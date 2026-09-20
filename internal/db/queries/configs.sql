@@ -58,8 +58,5 @@ SELECT * FROM configs ORDER BY name ASC;
 -- name: ListConfigsByAgent :many
 SELECT * FROM configs WHERE agent_id = ? ORDER BY name ASC;
 
--- name: DeleteStaleConfigs :exec
-DELETE FROM configs WHERE collected_at < ?;
-
 -- name: DeleteConfigByID :exec
 DELETE FROM configs WHERE config_id = ?;

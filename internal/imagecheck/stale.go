@@ -93,10 +93,10 @@ const perSubscriberPublishTimeout = 2 * time.Second
 // advances past the threshold on a later successful check. Repeat firings for a persistently
 // failing row are left to the notifier's standard dedup window rather than suppressed here.
 //
-// image_checks rows are never deleted when the service or container that produced them is removed
-// (DeleteStaleImageChecks exists but nothing currently calls it — reconciliation only replaces a
-// resolved reference's platform set as long as at least one service still resolves to it, per
-// Engine.reconcilePlatforms). An orphaned row would otherwise generate a recurring image_check.stale
+// image_checks rows are never deleted when the service or container that produced them is removed:
+// there is no statement that does it at all, and reconciliation only replaces a resolved
+// reference's platform set as long as at least one service still resolves to it, per
+// Engine.reconcilePlatforms. An orphaned row would otherwise generate a recurring image_check.stale
 // notification for an image the Resources page no longer shows at all. Every check row is therefore
 // filtered against trackedImageRefs — the exact set of keys a check would currently persist under
 // — before it is evaluated for staleness. Unlike WarnUnmatchedRegistryHosts (which tracks both a

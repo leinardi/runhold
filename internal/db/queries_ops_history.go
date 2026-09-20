@@ -212,16 +212,6 @@ func (qrs *Queries) LatestOpsRunPerJob(ctx context.Context) ([]OpsHistory, error
 	return runs, nil
 }
 
-// DeleteStaleOpsRuns deletes terminal (non-running) run reports started before cutoff.
-func (qrs *Queries) DeleteStaleOpsRuns(ctx context.Context, cutoff time.Time) error {
-	err := qrs.generated.DeleteStaleOpsRuns(ctx, cutoff.UTC().Format(time.RFC3339))
-	if err != nil {
-		return fmt.Errorf("delete stale ops runs: %w", err)
-	}
-
-	return nil
-}
-
 // MarkOrphanedOpsRuns marks any run left in "running" status (e.g. after a controller crash) as
 // failed. Call once at startup before the scheduler resumes dispatching.
 func (qrs *Queries) MarkOrphanedOpsRuns(ctx context.Context, endedAt time.Time) error {

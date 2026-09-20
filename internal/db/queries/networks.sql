@@ -44,8 +44,5 @@ SELECT * FROM networks ORDER BY name ASC;
 -- name: ListNetworksByAgent :many
 SELECT * FROM networks WHERE agent_id = ? ORDER BY name ASC;
 
--- name: DeleteStaleNetworks :exec
-DELETE FROM networks WHERE collected_at < ?;
-
 -- name: DeleteNetworkByID :exec
 DELETE FROM networks WHERE network_id = ?;

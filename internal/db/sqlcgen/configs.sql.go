@@ -19,15 +19,6 @@ func (q *Queries) DeleteConfigByID(ctx context.Context, configID string) error {
 	return err
 }
 
-const deleteStaleConfigs = `-- name: DeleteStaleConfigs :exec
-DELETE FROM configs WHERE collected_at < ?
-`
-
-func (q *Queries) DeleteStaleConfigs(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleConfigs, collectedAt)
-	return err
-}
-
 const getConfigByID = `-- name: GetConfigByID :one
 SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM configs WHERE config_id = ? LIMIT 1
 `

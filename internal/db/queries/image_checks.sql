@@ -78,6 +78,3 @@ DELETE FROM image_checks WHERE image_ref = ? AND platform = ?;
 -- state; the last_check_at predicate makes that decision atomic with the delete itself.
 DELETE FROM image_checks
 WHERE image_ref = ? AND platform = ? AND last_check_at < ?;
-
--- name: DeleteStaleImageChecks :exec
-DELETE FROM image_checks WHERE last_check_at < ?;

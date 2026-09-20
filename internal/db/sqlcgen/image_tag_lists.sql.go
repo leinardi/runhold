@@ -29,41 +29,6 @@ func (q *Queries) GetImageTagList(ctx context.Context, repository string) (Image
 	return i, err
 }
 
-const listImageTagLists = `-- name: ListImageTagLists :many
-SELECT repository, tags_json, fetched_at, last_success_at, failure_class, failure_detail, next_attempt_at FROM image_tag_lists ORDER BY repository ASC
-`
-
-func (q *Queries) ListImageTagLists(ctx context.Context) ([]ImageTagList, error) {
-	rows, err := q.db.QueryContext(ctx, listImageTagLists)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ImageTagList{}
-	for rows.Next() {
-		var i ImageTagList
-		if err := rows.Scan(
-			&i.Repository,
-			&i.TagsJson,
-			&i.FetchedAt,
-			&i.LastSuccessAt,
-			&i.FailureClass,
-			&i.FailureDetail,
-			&i.NextAttemptAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const upsertImageTagList = `-- name: UpsertImageTagList :exec
 
 INSERT INTO image_tag_lists (

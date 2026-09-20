@@ -165,17 +165,6 @@ func (qrs *Queries) DeleteImageCheckIfNotRefreshed(
 	return nil
 }
 
-// DeleteStaleImageChecks removes image_checks rows whose last_check_at is before the
-// given Unix timestamp.
-func (qrs *Queries) DeleteStaleImageChecks(ctx context.Context, olderThan int64) error {
-	err := qrs.generated.DeleteStaleImageChecks(ctx, olderThan)
-	if err != nil {
-		return fmt.Errorf("delete stale image checks: %w", err)
-	}
-
-	return nil
-}
-
 func imageCheckFromRow(row *sqlcgen.ImageCheck) ImageCheck {
 	return ImageCheck{
 		ImageRef:      row.ImageRef,

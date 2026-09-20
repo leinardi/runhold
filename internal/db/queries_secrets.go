@@ -103,16 +103,6 @@ func (qrs *Queries) ListSecretsByAgent(ctx context.Context, agentID string) ([]S
 	return secrets, nil
 }
 
-// DeleteStaleSecrets removes secret rows collected before the given RFC 3339 timestamp.
-func (qrs *Queries) DeleteStaleSecrets(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleSecrets(ctx, before)
-	if err != nil {
-		return fmt.Errorf("delete stale secrets: %w", err)
-	}
-
-	return nil
-}
-
 // DeleteSecretByID removes the secret row with the given id.
 func (qrs *Queries) DeleteSecretByID(ctx context.Context, secretID string) error {
 	err := qrs.generated.DeleteSecretByID(ctx, secretID)

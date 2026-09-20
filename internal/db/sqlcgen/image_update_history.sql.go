@@ -10,31 +10,6 @@ import (
 	"database/sql"
 )
 
-const getImageUpdateRun = `-- name: GetImageUpdateRun :one
-SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history WHERE id = ? LIMIT 1
-`
-
-func (q *Queries) GetImageUpdateRun(ctx context.Context, id string) (ImageUpdateHistory, error) {
-	row := q.db.QueryRowContext(ctx, getImageUpdateRun, id)
-	var i ImageUpdateHistory
-	err := row.Scan(
-		&i.ID,
-		&i.TargetType,
-		&i.TargetID,
-		&i.TargetName,
-		&i.ImageRef,
-		&i.OldDigest,
-		&i.NewDigest,
-		&i.Outcome,
-		&i.FailureClass,
-		&i.FailureDetail,
-		&i.Actor,
-		&i.StartedAt,
-		&i.FinishedAt,
-	)
-	return i, err
-}
-
 const insertImageUpdateRun = `-- name: InsertImageUpdateRun :exec
 
 INSERT INTO image_update_history (

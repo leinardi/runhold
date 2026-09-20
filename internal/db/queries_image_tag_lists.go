@@ -76,22 +76,6 @@ func (qrs *Queries) GetImageTagList(ctx context.Context, repository string) (*Im
 	return &result, nil
 }
 
-// ListImageTagLists returns every cached tag list, ordered by repository.
-func (qrs *Queries) ListImageTagLists(ctx context.Context) ([]ImageTagList, error) {
-	rows, err := qrs.generated.ListImageTagLists(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list image tag lists: %w", err)
-	}
-
-	lists := make([]ImageTagList, 0, len(rows))
-
-	for idx := range rows {
-		lists = append(lists, imageTagListFromRow(&rows[idx]))
-	}
-
-	return lists, nil
-}
-
 func imageTagListFromRow(row *sqlcgen.ImageTagList) ImageTagList {
 	return ImageTagList{
 		Repository:    row.Repository,
