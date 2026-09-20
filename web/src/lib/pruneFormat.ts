@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { MaintenanceRun, PrunePolicy, PruneResult, TargetResult } from '@/api/maintenance'
+import type { PruneResult, TargetResult } from '@/api/maintenance'
 
 const BYTES_UNIT = 1000
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB']
@@ -36,7 +36,7 @@ export function formatBytes(bytesCount: number): string {
   return `${(value / BYTES_UNIT).toFixed(1)} ${UNITS[unit + 1]}`
 }
 
-const PRUNE_CATEGORIES = ['containers', 'networks', 'images', 'buildCache', 'volumes'] as const
+export const PRUNE_CATEGORIES = ['containers', 'networks', 'images', 'buildCache', 'volumes'] as const
 
 // Sums per-category counts/bytes/protected-skips across every target that reports a prune
 // outcome — the cluster-wide numbers behind the dry-run blast-radius headline.
@@ -59,18 +59,12 @@ export function aggregatePruneResult(targets: TargetResult[]): PruneResult {
   return agg
 }
 
-function totalReclaimed(result: PruneResult): number {
+export function totalReclaimed(result: PruneResult): number {
   return PRUNE_CATEGORIES.reduce((sum, cat) => sum + (result[cat]?.spaceReclaimed ?? 0), 0)
 }
 
-const CATEGORY_LABEL: Record<(typeof PRUNE_CATEGORIES)[number], string> = {
-  containers: 'stopped containers',
-  networks: 'unused networks',
-  images: 'unused images',
-  buildCache: 'build cache',
-  volumes: 'unused volumes',
-}
-
+// The backend's own short labels, not UI copy: formatPruneResultDetail below reproduces a string
+// the controller writes, so it is in the controller's words and is deliberately not translated.
 const SHORT_CATEGORY_LABEL: Record<(typeof PRUNE_CATEGORIES)[number], string> = {
   containers: 'containers',
   networks: 'networks',
@@ -90,41 +84,4 @@ export function formatPruneResultDetail(result: PruneResult | undefined): string
     return part
   })
   return parts.length ? parts.join('; ') : 'nothing to prune'
-}
-
-// The dry-run preflight's headline — names the blast radius precisely before anything runs
-// (maintenance.md §Dry run: "Would delete 11 stopped containers, 34 dangling images, and
-// 1.8 GB of build cache across castor, pollux, and rhea · ~11.1 GB reclaimable · helios
-// skipped: agent offline.").
-export function pruneBlastHeadline(run: MaintenanceRun): string {
-  const targets = run.targets ?? []
-  const agg = aggregatePruneResult(targets)
-  const parts = PRUNE_CATEGORIES.filter(cat => agg[cat] && agg[cat]!.count > 0).map((cat) => {
-    const cnt = agg[cat]!
-    return cat === 'buildCache' ? `${formatBytes(cnt.spaceReclaimed)} of build cache` : `${cnt.count} ${CATEGORY_LABEL[cat]}`
-  })
-
-  const wouldNodes = targets.filter(t => t.result === 'would_prune').map(t => t.service)
-  const unreachable = targets.filter(t => t.result === 'failed' || t.result === 'skipped').map(t => t.service)
-
-  if (parts.length === 0) {
-    return unreachable.length > 0
-      ? `Nothing to prune · ${unreachable.join(', ')} skipped: agent offline`
-      : 'Nothing to prune on any targeted node.'
-  }
-
-  let headline = `Would delete ${parts.join(', ') || 'nothing'}`
-  if (wouldNodes.length > 0) headline += ` across ${wouldNodes.join(', ')}`
-  headline += ` · ~${formatBytes(totalReclaimed(agg))} reclaimable`
-  if (unreachable.length > 0) headline += ` · ${unreachable.join(', ')} skipped: agent offline`
-  return headline
-}
-
-// The policy line under the headline — operators audit the filter, not just the outcome
-// (maintenance.md §10.6: label/age filters must be visible in the preview).
-export function prunePolicyNote(policy: PrunePolicy): string {
-  const age = policy.until ? `unused ≥ ${policy.until}` : 'no age filter'
-  const volumes = policy.volumes ? 'named volumes included' : 'named volumes excluded'
-  const images = policy.allImages ? 'all unused images' : 'dangling images only'
-  return `Policy: only objects ${age} · ${volumes} · ${images}`
 }

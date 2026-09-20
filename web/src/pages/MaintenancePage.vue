@@ -25,18 +25,17 @@ import { useI18n } from 'vue-i18n'
 import { Trash2, ScanSearch, GitCompare, History, Plus, ArrowUpRight } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, type Job } from '@/api/maintenance'
 import { useJobRun } from '@/composables/useJobRun'
-import { useSession } from '@/composables/useSession'
 import BlockedBtn from '@/components/BlockedBtn.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import RelTime from '@/components/RelTime.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
+import PageHead from '@/components/PageHead.vue'
 import { runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
 
 const { t } = useI18n()
 const router = useRouter()
-const { isAdmin } = useSession()
 const { runJobNow } = useJobRun()
 
 const { data: jobsData, isPending: jobsPending } = useQuery({
@@ -103,14 +102,11 @@ function openJob(jobName: string) {
 
 <template>
   <div class="maintenance">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('maintenance.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('maintenance.page.sub') }}
-        </p>
-      </div>
-      <div class="actions">
+    <PageHead
+      :heading="t('maintenance.page.heading')"
+      :sub="t('maintenance.page.sub')"
+    >
+      <template #actions>
         <BlockedBtn :reason="t('maintenance.page.newJobBlocked')">
           <button
             class="act-btn secondary"
@@ -120,8 +116,8 @@ function openJob(jobName: string) {
             {{ t('maintenance.action.newJob') }}
           </button>
         </BlockedBtn>
-      </div>
-    </div>
+      </template>
+    </PageHead>
 
     <div
       v-for="group in GROUPS"
@@ -268,20 +264,10 @@ function openJob(jobName: string) {
       @run-now="runNowFromSheet"
     />
 
-    <ConfirmDangerDialog
+    <RunJobDialog
       v-if="pendingRunJob"
       :open="showRunConfirm"
-      :danger="pendingRunJob.type === 'prune'"
-      :title="t('maintenance.dialog.runTitle', { name: pendingRunJob.name })"
-      :description="pendingRunJob.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: pendingRunJob.name })"
-      :confirm-label="t('maintenance.action.runNow')"
-      :what-will-happen="pendingRunJob.type === 'prune' ? [
-        { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
-        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
-        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
-      ] : null"
-      :opt-in-label="pendingRunJob.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
-      :opt-in-description="pendingRunJob.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+      :job="pendingRunJob"
       @confirm="confirmRun"
       @cancel="cancelRunConfirm"
     />
@@ -295,33 +281,9 @@ function openJob(jobName: string) {
   gap: 0;
 }
 
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
-.actions {
-  display: flex;
-  gap: var(--space-1-5);
-}
 
 .card--overflow {
   overflow: hidden;

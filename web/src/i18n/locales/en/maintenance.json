@@ -207,6 +207,32 @@
         "buildCache": "Build cache",
         "excluded": "Excluded by policy",
         "protectedSkipped": "{n} protected skipped"
+      },
+      "blast": {
+        "label": {
+          "containers": "stopped containers",
+          "networks": "unused networks",
+          "images": "unused images",
+          "buildCache": "build cache",
+          "volumes": "unused volumes"
+        },
+        "buildCache": "{size} of build cache",
+        "category": "{count} {label}",
+        "wouldDelete": "Would delete {parts}",
+        "acrossNodes": "{headline} across {nodes}",
+        "reclaimable": "{headline} · ~{size} reclaimable",
+        "skipped": "{headline} · {nodes} skipped: agent offline",
+        "nothingAnywhere": "Nothing to prune on any targeted node.",
+        "nothingButSkipped": "Nothing to prune · {nodes} skipped: agent offline"
+      },
+      "policy": {
+        "note": "Policy: only objects {age} · {volumes} · {images}",
+        "ageAtLeast": "unused ≥ {until}",
+        "noAgeFilter": "no age filter",
+        "volumesIncluded": "named volumes included",
+        "volumesExcluded": "named volumes excluded",
+        "allImages": "all unused images",
+        "danglingOnly": "dangling images only"
       }
     }
   }

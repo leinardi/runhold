@@ -42,6 +42,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import PageHead from '@/components/PageHead.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -268,14 +269,11 @@ const activeSheetFilters = computed(
 
 <template>
   <div class="activity">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('activity.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('activity.page.sub') }}
-        </p>
-      </div>
-      <div class="actions">
+    <PageHead
+      :heading="t('activity.page.heading')"
+      :sub="t('activity.page.sub')"
+    >
+      <template #actions>
         <BlockedBtn :reason="t('activity.page.exportBlocked')">
           <button
             class="act-btn secondary"
@@ -285,8 +283,8 @@ const activeSheetFilters = computed(
             {{ t('activity.page.export') }}
           </button>
         </BlockedBtn>
-      </div>
-    </div>
+      </template>
+    </PageHead>
 
     <FilterBar
       :label="t('activity.page.filterAriaLabel')"
@@ -424,32 +422,9 @@ const activeSheetFilters = computed(
   flex-direction: column;
 }
 
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
-.actions {
-  flex: none;
-}
 
 .act-btn {
   display: inline-flex;

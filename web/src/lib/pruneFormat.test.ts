@@ -18,8 +18,8 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { formatBytes, aggregatePruneResult, pruneBlastHeadline, prunePolicyNote, formatPruneResultDetail } from './pruneFormat'
-import type { MaintenanceRun, TargetResult } from '@/api/maintenance'
+import { formatBytes, aggregatePruneResult, formatPruneResultDetail } from './pruneFormat'
+import type { TargetResult } from '@/api/maintenance'
 
 describe('formatBytes', () => {
   it('renders sub-1000 counts as bytes', () => {
@@ -45,37 +45,6 @@ describe('aggregatePruneResult', () => {
       containers: { count: 5, spaceReclaimed: 150, protectedSkipped: 1 },
       images: { count: 5, spaceReclaimed: 200, protectedSkipped: 0 },
     })
-  })
-})
-
-describe('pruneBlastHeadline', () => {
-  function run(targets: unknown[]): MaintenanceRun {
-    return { targets } as unknown as MaintenanceRun
-  }
-
-  it('names categories, nodes, total reclaimable, and offline skips', () => {
-    const headline = pruneBlastHeadline(run([
-      { service: 'castor', result: 'would_prune', prune: { containers: { count: 3, spaceReclaimed: 400_000_000 } } },
-      { service: 'helios', result: 'failed', detail: 'agent offline' },
-    ]))
-    expect(headline).toBe('Would delete 3 stopped containers across castor · ~400.0 MB reclaimable · helios skipped: agent offline')
-  })
-
-  it('reports nothing to prune when no target has anything to remove', () => {
-    const headline = pruneBlastHeadline(run([{ service: 'castor', result: 'would_prune' }]))
-    expect(headline).toBe('Nothing to prune on any targeted node.')
-  })
-})
-
-describe('prunePolicyNote', () => {
-  it('formats age filter, volumes, and image scope', () => {
-    expect(prunePolicyNote({ until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false }))
-      .toBe('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
-  })
-
-  it('falls back to no-age-filter and inclusive wording', () => {
-    expect(prunePolicyNote({ containers: true, networks: true, images: true, buildCache: true, allImages: true, volumes: true }))
-      .toBe('Policy: only objects no age filter · named volumes included · all unused images')
   })
 })
 

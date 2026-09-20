@@ -40,6 +40,7 @@ import { useListRowFocus } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import PageHead from '@/components/PageHead.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
@@ -455,14 +456,10 @@ const removalConsequences = computed(() => {
 
 <template>
   <div class="resources">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('resources.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('resources.page.sub') }}
-        </p>
-      </div>
-    </div>
+    <PageHead
+      :heading="t('resources.page.heading')"
+      :sub="t('resources.page.sub')"
+    />
 
     <!-- Tab bar -->
     <div class="resources__tabs">
@@ -641,24 +638,8 @@ const removalConsequences = computed(() => {
   flex-direction: column;
 }
 
-.page-head {
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
 .resources__tabs {
   margin-bottom: var(--space-3-5);

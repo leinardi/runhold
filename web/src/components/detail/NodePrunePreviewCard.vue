@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { RotateCw, Search, WifiOff } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { NodePrunePlan } from '@/api/maintenance'
-import { prunePolicyNote } from '@/lib/pruneFormat'
+import { usePruneCopy } from '@/composables/usePruneCopy'
 import { targetResultToOutcome } from '@/lib/maintenanceOutcome'
 import { formatDateTime } from '@/composables/useTimeFormat'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
@@ -50,6 +50,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { prunePolicyNote } = usePruneCopy()
 </script>
 
 <template>

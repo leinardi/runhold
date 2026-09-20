@@ -47,6 +47,7 @@ import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
+import PageHead from '@/components/PageHead.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
@@ -256,14 +257,10 @@ function loadMore() {
 
 <template>
   <div class="workloads">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('workloads.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('workloads.page.sub') }}
-        </p>
-      </div>
-    </div>
+    <PageHead
+      :heading="t('workloads.page.heading')"
+      :sub="t('workloads.page.sub')"
+    />
 
     <FilterBar
       :label="t('workloads.page.filterAriaLabel')"
@@ -407,24 +404,8 @@ function loadMore() {
   flex-direction: column;
 }
 
-.page-head {
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
 .loadmore {
   display: flex;

@@ -369,7 +369,7 @@ function inRange(value: Date): boolean {
           <button
             class="dl-cal-nav"
             type="button"
-            aria-label="Previous month"
+            :aria-label="t('pickers.date.prevMonthAriaLabel')"
             @click="viewMonth = addMonths(viewMonth, -1)"
           >
             <ChevronLeft :size="16" />
@@ -378,7 +378,7 @@ function inRange(value: Date): boolean {
           <button
             class="dl-cal-nav"
             type="button"
-            aria-label="Next month"
+            :aria-label="t('pickers.date.nextMonthAriaLabel')"
             @click="viewMonth = addMonths(viewMonth, 1)"
           >
             <ChevronRight :size="16" />

@@ -45,6 +45,7 @@ import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
+import PageHead from '@/components/PageHead.vue'
 import type { Service } from '@/api/services'
 
 const { t } = useI18n()
@@ -191,17 +192,14 @@ const lastChecked = useRelativeTime(() =>
 
 <template>
   <div class="dashboard">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('dashboard.page.heading') }}</h1>
-        <div class="sub">
-          {{ t('dashboard.page.sub') }}
-          <template v-if="lastChecked">
-            {{ t('dashboard.page.lastChecked', { relative: lastChecked }) }}
-          </template>
-        </div>
-      </div>
-    </div>
+    <PageHead :heading="t('dashboard.page.heading')">
+      <template #sub>
+        {{ t('dashboard.page.sub') }}
+        <template v-if="lastChecked">
+          {{ t('dashboard.page.lastChecked', { relative: lastChecked }) }}
+        </template>
+      </template>
+    </PageHead>
 
     <InventoryStrip
       v-if="!isLoading"
@@ -491,23 +489,8 @@ const lastChecked = useRelativeTime(() =>
   gap: 0;
 }
 
-.page-head {
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-}
 
 .inv-skeleton {
   height: 52px;

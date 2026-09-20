@@ -392,9 +392,9 @@ const {
 
   <ConfirmDangerDialog
     :open="showRestartConfirm"
-    title="Restart container"
-    :description="`Restart '${container.name}'?`"
-    confirm-label="Restart"
+    :title="t('containers.dialog.restartTitle')"
+    :description="t('containers.dialog.restartDescription', { name: container.name })"
+    :confirm-label="t('containers.dialog.restartConfirm')"
     :protected="false"
     :what-will-happen="[
       { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerStop.processStopped') },

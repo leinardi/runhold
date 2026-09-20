@@ -43,6 +43,7 @@ import SettingsNotificationsSection from '@/components/settings/SettingsNotifica
 import SettingsRbacSection from '@/components/settings/SettingsRbacSection.vue'
 import SettingsRegistriesSection from '@/components/settings/SettingsRegistriesSection.vue'
 import SettingsTerminalSection from '@/components/settings/SettingsTerminalSection.vue'
+import PageHead from '@/components/PageHead.vue'
 import { serverKeys, getServerInfo } from '@/api/server'
 import { agentKeys, listAgents } from '@/api/agents'
 // The shell's own poll result, read rather than polled again: AppShell owns the probe, and a second
@@ -138,14 +139,10 @@ function toggleReducedMotion() {
 
 <template>
   <div class="settings">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('settings.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('settings.page.sub') }}
-        </p>
-      </div>
-    </div>
+    <PageHead
+      :heading="t('settings.page.heading')"
+      :sub="t('settings.page.sub')"
+    />
 
     <div class="settings-grid">
       <!-- Left nav -->
@@ -250,24 +247,8 @@ function toggleReducedMotion() {
   flex-direction: column;
 }
 
-.page-head {
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
 .settings-grid {
   display: grid;

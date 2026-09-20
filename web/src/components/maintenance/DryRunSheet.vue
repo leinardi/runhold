@@ -31,7 +31,8 @@ import type { Job } from '@/api/maintenance'
 import { runJob } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import type { MaintenanceRun } from '@/api/maintenance'
-import { pruneBlastHeadline, prunePolicyNote, aggregatePruneResult } from '@/lib/pruneFormat'
+import { aggregatePruneResult } from '@/lib/pruneFormat'
+import { usePruneCopy } from '@/composables/usePruneCopy'
 import TargetResultsTable from './TargetResultsTable.vue'
 import PrunePlanCategories from './PrunePlanCategories.vue'
 
@@ -46,6 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pruneBlastHeadline, prunePolicyNote } = usePruneCopy()
 
 type Phase = 'loading' | 'done' | 'error'
 const phase = ref<Phase>('loading')

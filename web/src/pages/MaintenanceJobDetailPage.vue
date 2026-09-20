@@ -65,7 +65,7 @@ import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useCopyId } from '@/composables/useCopyId'
 
@@ -622,20 +622,10 @@ function goBack() {
     @run-now="runNowFromSheet"
   />
 
-  <ConfirmDangerDialog
+  <RunJobDialog
     v-if="job"
     :open="showRunConfirm"
-    :danger="job.type === 'prune'"
-    :title="t('maintenance.dialog.runTitle', { name: job.name })"
-    :description="job.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: job.name })"
-    :confirm-label="t('maintenance.action.runNow')"
-    :what-will-happen="job.type === 'prune' ? [
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
-    ] : null"
-    :opt-in-label="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
-    :opt-in-description="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+    :job="job"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

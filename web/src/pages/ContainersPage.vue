@@ -24,7 +24,7 @@ import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Container as ContainerIcon, FilterX } from '@lucide/vue'
 import { containerKeys, listAllContainers } from '@/api/containers'
-import { serviceKeys, listServices } from '@/api/services'
+import { serviceKeys, listServices, type Service } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import ContainerCard from '@/components/ContainerCard.vue'
@@ -37,6 +37,7 @@ import QuickFilters from '@/components/QuickFilters.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
+import PageHead from '@/components/PageHead.vue'
 import { facetOptions } from '@/lib/facets'
 import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { containerStatus } from '@/lib/containerStatus'
@@ -99,39 +100,16 @@ const offlineNodeIds = computed<Set<string>>(() => {
   return ids
 })
 
-const serviceMap = computed<Map<string, string>>(() => {
-  const m = new Map<string, string>()
+// One map, keyed by service id. It was four — name, update state, decision, reason — each walking
+// the same list to answer about the same services, and every card asked all four the same question
+// four times. The service itself is the answer to all of them.
+const serviceById = computed(() => {
+  const byId = new Map<string, Service>()
   for (const svc of servicesData.value?.items ?? []) {
-    m.set(svc.serviceId, svc.name)
+    byId.set(svc.serviceId, svc)
   }
-  return m
-})
 
-// fallow-ignore-next-line complexity
-const serviceUpdateMap = computed<Map<string, string | undefined>>(() => {
-  const m = new Map<string, string | undefined>()
-  for (const svc of servicesData.value?.items ?? []) {
-    m.set(svc.serviceId, svc.updateState ?? undefined)
-  }
-  return m
-})
-
-// fallow-ignore-next-line complexity
-const serviceDecisionMap = computed<Map<string, string | undefined>>(() => {
-  const m = new Map<string, string | undefined>()
-  for (const svc of servicesData.value?.items ?? []) {
-    m.set(svc.serviceId, svc.decision ?? undefined)
-  }
-  return m
-})
-
-// fallow-ignore-next-line complexity
-const serviceReasonMap = computed<Map<string, string | undefined>>(() => {
-  const m = new Map<string, string | undefined>()
-  for (const svc of servicesData.value?.items ?? []) {
-    m.set(svc.serviceId, svc.reason ?? undefined)
-  }
-  return m
+  return byId
 })
 
 const containers = computed(() => data.value?.items ?? [])
@@ -149,7 +127,7 @@ function matchesSearch(c: Container): boolean {
     c.name.toLowerCase().includes(q) ||
     c.imageRef.toLowerCase().includes(q) ||
     (c.nodeId?.toLowerCase().includes(q) ?? false) ||
-    (c.serviceId ? (serviceMap.value.get(c.serviceId) ?? '').toLowerCase().includes(q) : false)
+    (c.serviceId ? (serviceById.value.get(c.serviceId)?.name ?? '').toLowerCase().includes(q) : false)
   )
 }
 
@@ -275,11 +253,16 @@ function baseWorkloadName(name: string): string {
 // fallow-ignore-next-line complexity
 function workloadFor(container: typeof containers.value[number]): CardWorkload | undefined {
   if (container.serviceId) {
-    const name = serviceMap.value.get(container.serviceId) ?? container.serviceId
-    const updateStatus = serviceUpdateMap.value.get(container.serviceId)
-    const decision = serviceDecisionMap.value.get(container.serviceId)
-    const reason = serviceReasonMap.value.get(container.serviceId)
-    return { id: name, routeId: container.serviceId, type: 'swarm', updateStatus, decision, reason }
+    const svc = serviceById.value.get(container.serviceId)
+
+    return {
+      id: svc?.name ?? container.serviceId,
+      routeId: container.serviceId,
+      type: 'swarm',
+      updateStatus: svc?.updateState ?? undefined,
+      decision: svc?.decision ?? undefined,
+      reason: svc?.reason ?? undefined,
+    }
   }
   // Both labels or neither: com.docker.compose.project alone says a container was once associated
   // with a project, not that Compose owns it now — anything can set that label. Grouping a
@@ -303,16 +286,10 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
 
 <template>
   <div class="containers">
-    <header class="containers__header">
-      <div>
-        <h1 class="containers__title">
-          {{ t('containers.page.heading') }}
-        </h1>
-        <p class="containers__sub">
-          {{ t('containers.page.sub') }}
-        </p>
-      </div>
-    </header>
+    <PageHead
+      :heading="t('containers.page.heading')"
+      :sub="t('containers.page.sub')"
+    />
 
     <FilterBar
       :label="t('containers.page.filterAriaLabel')"
@@ -425,27 +402,8 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   flex-direction: column;
 }
 
-.containers__header {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.containers__title {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.containers__sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
 .containers__grid {
   display: grid;

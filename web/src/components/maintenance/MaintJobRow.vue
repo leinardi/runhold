@@ -28,7 +28,7 @@ import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
 import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import BlockedBtn from '@/components/BlockedBtn.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import RelTime from '@/components/RelTime.vue'
 import RunOutcome from './RunOutcome.vue'
 
@@ -247,19 +247,9 @@ async function confirmRun(optIn: boolean) {
     </div>
   </div>
 
-  <ConfirmDangerDialog
+  <RunJobDialog
     :open="showRunConfirm"
-    :danger="job.type === 'prune'"
-    :title="t('maintenance.dialog.runTitle', { name: job.name })"
-    :description="job.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: job.name })"
-    :confirm-label="t('maintenance.action.runNow')"
-    :what-will-happen="job.type === 'prune' ? [
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
-    ] : null"
-    :opt-in-label="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
-    :opt-in-description="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+    :job="job"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

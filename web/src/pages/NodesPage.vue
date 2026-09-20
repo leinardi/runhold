@@ -31,6 +31,7 @@ import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
+import PageHead from '@/components/PageHead.vue'
 import { facetOptions } from '@/lib/facets'
 import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
@@ -169,14 +170,10 @@ const roleOptions = computed(() =>
 
 <template>
   <div class="nodes">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('nodes.page.heading') }}</h1>
-        <p class="sub">
-          {{ t('nodes.page.sub') }}
-        </p>
-      </div>
-    </div>
+    <PageHead
+      :heading="t('nodes.page.heading')"
+      :sub="t('nodes.page.sub')"
+    />
 
     <FilterBar
       :label="t('nodes.page.filterAriaLabel')"
@@ -283,24 +280,8 @@ const roleOptions = computed(() =>
   flex-direction: column;
 }
 
-.page-head {
-  margin-bottom: var(--space-5);
-  line-height: normal;
-}
 
-.page-head h1 {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
 
-.sub {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  margin: 0;
-}
 
 .cardgrid {
   display: grid;

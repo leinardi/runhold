@@ -23,7 +23,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { errorMessage } from '@/api/errors'
 import { maintenanceKeys } from '@/api/maintenance'
 import { prunePlanForNode } from '@/api/mutations'
-import { prunePolicyNote } from '@/lib/pruneFormat'
+import { usePruneCopy } from '@/composables/usePruneCopy'
 
 // How long a node's dry-run plan is trusted as the blast radius of a real prune. Past this, "Run
 // prune" asks the agent again before the confirmation opens: the plan describes the node at the
@@ -54,6 +54,7 @@ interface PruneWhatWillHappenLine {
  */
 export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
   const { t } = useI18n()
+  const { prunePolicyNote } = usePruneCopy()
 
   const {
     data: prunePlan,
