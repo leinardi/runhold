@@ -115,6 +115,7 @@ Run before considering an edit done:
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
 | `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
+| `.pre-commit-config.yaml` fallow hook, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository
@@ -133,6 +134,39 @@ reason comment, run `scripts/check-suppressions.sh --update`, and commit the bas
 `--update` refreshes the `# reviewed` stamp even when no count moved, so a rearrangement always has
 something to stage. A count that has fallen below its baseline fails the same way, with the same
 fix: the file is meant to describe the repository, not a past one.
+
+## Frontend dead-code gate
+
+`fallow` is pinned to an exact version in `web/package.json` and run by the `frontend-fallow`
+pre-commit hook through `npm --prefix web exec --no --`: the findings depend on the version, so a
+binary of some other version would gate against baselines it never saw. Install the workspace
+(`npm --prefix web ci`) before relying on the hook — `--no` keeps npm from fetching a missing
+package, but with no local install npm can still reach a globally installed `fallow` of any
+version.
+
+Two committed baselines, both of which only ever forgive:
+
+- `.fallow-baseline.json` holds the findings themselves. A finding it carries is accepted; any
+  other one fails the commit, whatever its severity.
+- `.fallow-regression-baseline.json` holds the issue counts left over once the findings baseline
+  has been applied — zero today — and `--fail-on-regression` refuses a total above it.
+
+When a new finding appears, fix it. When it is genuinely right to keep, regenerate both — in this
+order, because the counts are taken with the findings already forgiven:
+
+```bash
+npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
+  --save-baseline .fallow-baseline.json
+npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
+  --baseline .fallow-baseline.json --save-regression-baseline .fallow-regression-baseline.json
+```
+
+Bumping the pinned version means regenerating both in the same commit — `go test ./test/toolchain/`
+fails when the baseline and the pin disagree, and also drives the gate itself against scratch
+projects. That test runs the gate over this repository too, so a `web/src/**` edit that adds an
+unbaselined finding fails `make verify-go` as well as `make verify-web`, and needs
+`web/node_modules` installed to say anything at all. Duplication and complexity are skipped here and budgeted separately. This is separate
+from the suppression ratchet above.
 
 ## Project skills
 

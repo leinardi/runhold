@@ -95,13 +95,37 @@ repos:
         language: system
         pass_filenames: false
         files: ^web/src/.*\.(vue|ts|tsx)$
+      # The binary is the exact version pinned in web/package.json, resolved by npm from
+      # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
+      # machine-local binary would gate against baselines it never wrote. --no keeps npm from
+      # fetching one when the workspace has not been installed, though on a checkout that never
+      # ran npm ci npm can still reach a global install; the workspace has to be installed for
+      # this hook to mean what it says.
+      #
+      # Dead code only: duplication and complexity are budgeted separately rather than gated here.
+      # Expressed as --skip rather than as the dead-code subcommand because --fail-on-regression is
+      # accepted but never fires under that subcommand in the pinned version; it works on the
+      # default command, which is what this is.
+      #
+      # Two baselines, because they answer different questions. --baseline holds the findings
+      # themselves, so an accepted one stays accepted and any other one fails whatever its
+      # severity; --fail-on-regression compares the issue total left after that against the counts
+      # baseline, which is why the counts file is saved with the findings baseline applied. Both
+      # only ever forgive: a finding neither file covers fails the commit.
       - id: frontend-fallow
         name: frontend fallow
-        entry: fallow
+        entry: npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health
+          --baseline .fallow-baseline.json
+          --fail-on-regression --regression-baseline .fallow-regression-baseline.json
         language: system
         pass_filenames: false
         require_serial: true
-        files: ^(web/(src/.*\.(vue|ts|tsx)|package(-lock)?\.json)|\.fallowrc\.json)$
+        # Always runs, like the ratchet below: pre-commit drops deleted paths from the file list,
+        # so a commit that only removes a baseline would otherwise never reach this hook.
+        always_run: true
+        # And pinned to one stage for the same reason the ratchet is: always_run makes a hook
+        # eligible at every installed stage, and commit-msg is one of them.
+        stages: [pre-commit]
       # Always runs: the ratchet reads the whole tree and the staged diff, and a commit that
       # touches no source at all can still delete the baseline out from under it.
       - id: check-suppressions
