@@ -101,7 +101,7 @@ func Run(resp http.ResponseWriter, req *http.Request, removal *Request) {
 
 	result, err := removal.Dispatcher.Run(operation.Ctx, removal.Options)
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(removal.Options.Action), err)
 
 		return
 	}

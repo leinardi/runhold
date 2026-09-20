@@ -430,7 +430,7 @@ func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) 
 	runs, err := hdl.queries.ListImageUpdateRunsByTarget(
 		req.Context(), string(audit.TargetService), serviceID)
 	if err != nil {
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "list refresh runs for service", err)
 
 		return
 	}

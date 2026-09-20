@@ -43,6 +43,14 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
+// DigestRefreshAction is the action a Swarm digest refresh dispatches.
+//
+// Exported because the HTTP handler that triggers a refresh reports on a dispatch this package
+// issues, and has to name it in its log line. Naming the constant rather than repeating the value
+// is what keeps the two from drifting: if the refresher ever dispatched something else, the
+// handler would follow rather than confidently log an action nobody sent.
+const DigestRefreshAction = wire.ActionServiceDigestRefresh
+
 const (
 	paramDigest = "digest"
 
@@ -200,7 +208,7 @@ func (ref *Refresher) Apply(
 
 	result, err := ref.disp.Run(ctx, &dispatcher.Options{
 		AgentID:    svc.AgentID.String,
-		Action:     wire.ActionServiceDigestRefresh,
+		Action:     DigestRefreshAction,
 		TargetID:   svc.ServiceID,
 		TargetType: audit.TargetService,
 		TargetName: svc.Name,

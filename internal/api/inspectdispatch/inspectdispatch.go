@@ -69,7 +69,7 @@ func Fetch(
 ) ([]byte, bool) {
 	result, err := disp.Call(req.Context(), opts)
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(opts.Action), err)
 
 		return nil, false
 	}

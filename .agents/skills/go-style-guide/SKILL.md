@@ -348,17 +348,39 @@ shorten an operation the caller owns.
 **One error envelope.** `apierr` is the only thing that may write an error body. A new failure mode
 gets a new stable code there, not a bespoke shape at one call site: the frontend switches on those
 codes, and a handler that invents its own leaves a client that cannot tell what happened. This is
-the rule, not yet a description of every line. `http.Error` still survives in four places, all of
-them on documented `/api` paths, and all of them debt:
+the rule, not yet a description of every line. No `http.Error` survives under `internal/api` any
+more; two places outside it still write one, and both are debt:
 
-- `internal/api/nodes/handler.go` and `internal/api/agents/handler.go` — scheduled for removal.
-- `internal/server/meta_handlers.go` (`handleMe`, `handleServerInfo`, serving `/api/me` and
-  `/api/server/info`) — equally debt, but nothing is scheduled to clean it up yet.
+- `internal/server/meta_handlers.go` (`handleMe`, `handleServerInfo` and `handleDebugAudit`,
+  serving `/api/me`, `/api/server/info` and the debug audit route) — debt, and nothing is
+  scheduled to clean it up yet.
 - `internal/transport/hub/session.go` (`ConnectHandler`, serving `/api/agents/connect`) — the one
   with an argument for it: the response goes to an agent failing a WebSocket upgrade, not to the
   frontend. It is still not a pattern to copy.
 
-Do not copy any of them, and do not add one.
+Do not copy either of them, and do not add one.
+
+**Every 500 names what failed.** `WriteInternal(resp, action, err)` takes the action for a reason:
+it is the only thing the log line will say, and "internal error" in a log is a failure nobody can
+place. The action is a verb phrase for what the handler was doing — `"look up container to
+restart"`, `"build agent logs start request"` — not the error's own text, which is logged
+alongside it. A handler that writes its own body instead of going through `WriteInternal` still
+logs: `apierr.LogFailure(action, err)` before it answers, because a 500 with no log line at all is
+worse than one logged badly.
+
+The two mappers that fall through to a 500, `apierr.WriteDispatchError` and
+`resourceremove.WriteRouteError`, take an action for the same reason and pass it down. They do not
+take the same shape, because they fail at different moments:
+
+- `WriteDispatchError` reports an action that was sent, so its action is always
+  `"dispatch " + string(...)` with the `wire.ActionType` being sent — `"dispatch container.restart"`.
+  Do not hand-write English there: the point is that the log line, the audit row and the agent all
+  spell the action the same way. Take the constant from whoever owns the dispatch — a handler that
+  reports on a dispatch another package issues references that package's constant rather than
+  repeating its value.
+- `WriteRouteError` fails while deciding *which agent* should receive the action, before any
+  dispatch exists, so there is no `wire.ActionType` to name. Its action is an ordinary verb phrase
+  for the routing — `"route volume removal"`, `"route config inspect to a manager"`.
 
 ---
 

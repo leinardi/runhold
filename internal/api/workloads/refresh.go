@@ -100,7 +100,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	// would be worse than being told nothing. Only the agent round trip is detached.
 	pending, err := hdl.dispatcher.Begin(req.Context(), dispatchOptions(plan))
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(wire.ActionComposeDigestRefresh), err)
 
 		return
 	}
@@ -214,6 +214,11 @@ func (hdl *Handler) runRefresh(
 }
 
 // apiError is a response the plan could not be built for.
+//
+// It is control-flow data, not a second error envelope: planRefresh returns one instead of writing
+// a response, because it is several reads deep and the caller is the one that owns the response.
+// Writing it goes through apierr.WriteError like everything else, so the envelope on the wire is
+// still the single one.
 type apiError struct {
 	status  int
 	code    string
@@ -235,7 +240,16 @@ func (hdl *Handler) planRefresh(
 ) (*refreshPlan, *apiError) {
 	snap, err := readSnapshot(ctx, hdl.queries)
 	if err != nil {
-		return nil, &apiError{http.StatusInternalServerError, "internal", "read workloads"}
+		// Logged here rather than where the apiError is written: the error itself does not travel
+		// with the apiError, and a 500 nobody can place in a log is the thing every other 500 in
+		// this package now avoids. The list endpoint logs the same failure under its own name.
+		apierr.LogFailure("read workloads for compose refresh", err)
+
+		return nil, &apiError{
+			http.StatusInternalServerError,
+			"internal_error",
+			"read workloads",
+		}
 	}
 
 	lkp := hdl.lookups(snap)

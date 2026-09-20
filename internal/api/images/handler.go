@@ -464,7 +464,7 @@ func (hdl *Handler) RefreshHistoryFailed(resp http.ResponseWriter, req *http.Req
 
 	runs, err := hdl.queries.ListRecentFailedImageUpdateRuns(req.Context(), defaultLimit)
 	if err != nil {
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "list failed refresh runs", err)
 
 		return
 	}
@@ -488,7 +488,7 @@ func (hdl *Handler) serveRefreshHistory(
 ) {
 	runs, err := hdl.queries.ListImageUpdateRunsByImage(req.Context(), imageRef)
 	if err != nil {
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "list refresh runs for image", err)
 
 		return
 	}

@@ -62,7 +62,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up service to inspect", err)
 
 		return
 	}
@@ -97,7 +97,7 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up service to restart", err)
 
 		return
 	}
@@ -129,7 +129,7 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 			audit.LifecycleRestart, audit.TargetService, "", audit.ModeRolling),
 	})
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(wire.ActionServiceRestart), err)
 
 		return
 	}
@@ -158,7 +158,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up service to remove", err)
 
 		return
 	}
@@ -261,7 +261,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up service to refresh its digest", err)
 
 		return
 	}
@@ -281,7 +281,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 
 	eval, err := hdl.refresher.Evaluate(req.Context(), svc, override)
 	if err != nil {
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "evaluate digest refresh eligibility", err)
 
 		return
 	}
@@ -322,7 +322,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 
 	applyResult, err := hdl.refresher.Apply(operation.Ctx, svc, &eval, actor)
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(maintenance.DigestRefreshAction), err)
 
 		return
 	}

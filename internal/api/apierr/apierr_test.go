@@ -32,7 +32,9 @@ import (
 	"testing"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/logtest"
 )
 
 func TestWriteNotFound(t *testing.T) {
@@ -225,5 +227,51 @@ func TestPaginate(t *testing.T) {
 	empty := apierr.Paginate(items, 10, 5)
 	if empty != nil {
 		t.Errorf("paginate beyond end: got %v want nil", empty)
+	}
+}
+
+// TestWriteDispatchError_DefaultBranchNamesTheAction: the four recognized dispatch outcomes carry
+// their own explanation, so the default branch -- an error nobody has classified -- is the only
+// one that has to say what was being dispatched. It is also the only branch that reads the action,
+// which is why it is the one pinned here.
+//
+// Captured with logtest rather than the captureLogs helper above: what matters here is which line
+// was written, not at which level, and logtest is the harness the rest of the repository asserts
+// messages with. captureLogs stays for the tests that assert a level, which logtest does not keep.
+//
+// Not parallel: it swaps the process-global logger.
+func TestWriteDispatchError_DefaultBranchNamesTheAction(t *testing.T) {
+	capture := logtest.Install(t)
+	rec := httptest.NewRecorder()
+
+	apierr.WriteDispatchError(rec, "dispatch container.restart", errBoom)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status: got %d want 500", rec.Code)
+	}
+
+	messages := capture.Messages()
+	if len(messages) != 1 || messages[0] != "dispatch container.restart" {
+		t.Errorf("logged %v, want one line naming the dispatch", messages)
+	}
+}
+
+// TestWriteDispatchError_RecognizedOutcomeIsNotAFailure: a busy target is an answer, not a fault,
+// so it neither reaches the default branch nor writes a log line an operator has to triage.
+//
+// Not parallel: it swaps the process-global logger.
+func TestWriteDispatchError_RecognizedOutcomeIsNotAFailure(t *testing.T) {
+	capture := logtest.Install(t)
+	rec := httptest.NewRecorder()
+
+	apierr.WriteDispatchError(rec, "dispatch container.restart",
+		fmt.Errorf("restart: %w", dispatcher.ErrTargetBusy))
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status: got %d want 409", rec.Code)
+	}
+
+	if messages := capture.Messages(); len(messages) != 0 {
+		t.Errorf("logged %v, want nothing: a busy target is not a controller failure", messages)
 	}
 }

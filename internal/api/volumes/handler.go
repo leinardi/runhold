@@ -254,7 +254,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// which the caller has just named explicitly.
 	target, err := hdl.router.Volume(row.AgentID.String)
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route volume removal", err)
 
 		return
 	}
@@ -333,7 +333,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 
 	target, err := hdl.router.Volume(row.AgentID.String)
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route volume inspect", err)
 
 		return
 	}

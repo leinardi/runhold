@@ -26,7 +26,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -38,7 +37,6 @@ import (
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -84,7 +82,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up node to inspect", err)
 
 		return
 	}
@@ -134,7 +132,7 @@ func (hdl *Handler) PrunePlan(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up node to plan a prune for", err)
 
 		return
 	}
@@ -298,8 +296,7 @@ type nodeJSON struct {
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	nodeRows, err := hdl.queries.ListNodes(req.Context())
 	if err != nil {
-		apierr.LogFailure("list nodes", err)
-		http.Error(resp, "internal error", http.StatusInternalServerError)
+		apierr.WriteInternal(resp, "list nodes", err)
 
 		return
 	}
@@ -335,17 +332,12 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	row, err := hdl.queries.GetNodeByID(req.Context(), nodeID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			http.Error(
-				resp,
-				`{"code":"not_found","message":"resource not found"}`,
-				http.StatusNotFound,
-			)
+			apierr.WriteNotFound(resp)
 
 			return
 		}
 
-		logger.L().Error("get node", slog.String("err", err.Error()))
-		http.Error(resp, "internal error", http.StatusInternalServerError)
+		apierr.WriteInternal(resp, "get node", err)
 
 		return
 	}

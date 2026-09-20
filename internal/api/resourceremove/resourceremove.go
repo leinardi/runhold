@@ -146,7 +146,11 @@ func GateSafety(resp http.ResponseWriter, fields consumerview.Fields) bool {
 // working correctly and the missing piece is upstream — an agent that owns the object, or a manager
 // that can act cluster-wide — except an unroutable scope, which is a property of the object itself
 // and belongs with the other removal refusals.
-func WriteRouteError(resp http.ResponseWriter, err error) {
+//
+// action names the routing the caller was doing, for the log line the default branch writes: an
+// unrecognized routing failure is the one outcome here that nobody has classified yet, so the log
+// has to say which resource's route produced it.
+func WriteRouteError(resp http.ResponseWriter, action string, err error) {
 	switch {
 	case errors.Is(err, dispatcher.ErrOwnerUnknown):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeNoAgent, err.Error())
@@ -161,7 +165,7 @@ func WriteRouteError(resp http.ResponseWriter, err error) {
 		apierr.WriteError(resp, http.StatusConflict, CodeRemovalUnsupported, err.Error())
 
 	default:
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, action, err)
 	}
 }
 
@@ -199,7 +203,7 @@ func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 		Outcome: audit.Lifecycle(audit.LifecycleRemove, removal.TargetType, "", ""),
 	})
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(removal.Action), err)
 
 		return
 	}

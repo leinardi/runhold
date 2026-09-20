@@ -59,7 +59,12 @@ type IncompleteRecordResponse struct {
 // One mapper for every handler that dispatches, so the four outcomes cannot drift apart per
 // resource — a caller that learns to handle `target_busy` on containers should not meet a bare 500
 // for the same condition on networks.
-func WriteDispatchError(resp http.ResponseWriter, err error) {
+//
+// action names what the caller was dispatching, for the log line the default branch writes. Every
+// other branch is a recognized outcome that speaks for itself; the default is the one that ends up
+// in the log as a failure somebody has to place, so it must not say "internal error" and stop
+// there.
+func WriteDispatchError(resp http.ResponseWriter, action string, err error) {
 	switch {
 	case errors.Is(err, dispatcher.ErrAgentTimeout):
 		WriteError(resp, http.StatusGatewayTimeout, CodeTimeout,
@@ -77,7 +82,7 @@ func WriteDispatchError(resp http.ResponseWriter, err error) {
 		WriteIncompleteRecord(resp, operationIDFromErr(err))
 
 	default:
-		WriteInternalError(resp, err)
+		WriteInternal(resp, action, err)
 	}
 }
 

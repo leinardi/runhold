@@ -115,11 +115,6 @@ func LogDegraded(action string, err error, attrs ...slog.Attr) {
 	logger.L().Warn(action, args...)
 }
 
-// WriteInternalError logs err and writes a 500 JSON error response.
-func WriteInternalError(resp http.ResponseWriter, err error) {
-	WriteInternal(resp, "internal error", err)
-}
-
 // WriteError writes a JSON error response with the given HTTP status, code, and message.
 func WriteError(resp http.ResponseWriter, status int, code, message string) {
 	writeErr(resp, status, code, message)

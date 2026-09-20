@@ -223,7 +223,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// agent that last reported the row, which may be any node in the cluster.
 	agentID, err := hdl.router.SwarmObject()
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route config removal to a manager", err)
 
 		return
 	}
@@ -296,7 +296,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 
 	agentID, err := hdl.router.SwarmObject()
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route config inspect to a manager", err)
 
 		return
 	}

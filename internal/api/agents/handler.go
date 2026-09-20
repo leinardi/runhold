@@ -207,8 +207,7 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	agentRows, err := hdl.queries.ListAgents(req.Context())
 	if err != nil {
-		logger.L().Error("list agents", slog.String("err", err.Error()))
-		http.Error(resp, "internal error", http.StatusInternalServerError)
+		apierr.WriteInternal(resp, "list agents", err)
 
 		return
 	}

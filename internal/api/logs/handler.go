@@ -113,7 +113,7 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up container to stream logs from", err)
 
 		return
 	}
@@ -134,7 +134,7 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 
 	env, buildErr := buildLogsStartEnvelope(streamID, containerID, opts)
 	if buildErr != nil {
-		apierr.WriteInternalError(resp, buildErr)
+		apierr.WriteInternal(resp, "build container logs start request", buildErr)
 
 		return
 	}
@@ -167,7 +167,7 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up service to stream logs from", err)
 
 		return
 	}
@@ -183,7 +183,7 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 
 	env, buildErr := buildLogsStartEnvelope(streamID, serviceID, opts)
 	if buildErr != nil {
-		apierr.WriteInternalError(resp, buildErr)
+		apierr.WriteInternal(resp, "build service logs start request", buildErr)
 
 		return
 	}
@@ -219,7 +219,7 @@ func (hdl *Handler) StartAgentLogs(resp http.ResponseWriter, req *http.Request) 
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up agent to stream logs from", err)
 
 		return
 	}
@@ -240,7 +240,7 @@ func (hdl *Handler) StartAgentLogs(resp http.ResponseWriter, req *http.Request) 
 
 	env, buildErr := buildAgentLogsStartEnvelope(agentID, &start)
 	if buildErr != nil {
-		apierr.WriteInternalError(resp, buildErr)
+		apierr.WriteInternal(resp, "build agent logs start request", buildErr)
 
 		return
 	}

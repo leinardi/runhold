@@ -59,7 +59,7 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up container to restart", err)
 
 		return
 	}
@@ -89,7 +89,7 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 			audit.LifecycleRestart, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(wire.ActionContainerRestart), err)
 
 		return
 	}
@@ -115,7 +115,7 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up container to stop", err)
 
 		return
 	}
@@ -152,7 +152,7 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 			audit.LifecycleStop, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
-		apierr.WriteDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, "dispatch "+string(wire.ActionContainerStop), err)
 
 		return
 	}
@@ -179,7 +179,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up container to inspect", err)
 
 		return
 	}
@@ -217,7 +217,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		apierr.WriteInternalError(resp, err)
+		apierr.WriteInternal(resp, "look up container to remove", err)
 
 		return
 	}

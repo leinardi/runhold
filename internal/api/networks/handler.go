@@ -227,7 +227,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// remove a swarm-scoped network.
 	agentID, err := hdl.router.Network(row.Scope, row.AgentID.String)
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route network removal", err)
 
 		return
 	}
@@ -320,7 +320,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 
 	agentID, err := hdl.router.Network(row.Scope, row.AgentID.String)
 	if err != nil {
-		resourceremove.WriteRouteError(resp, err)
+		resourceremove.WriteRouteError(resp, "route network inspect", err)
 
 		return
 	}
