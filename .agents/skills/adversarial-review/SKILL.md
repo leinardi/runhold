@@ -58,6 +58,7 @@ green. Load only what the diff touches.
 | `internal/db/migrations/**`, `internal/db/queries/**`, `sqlc.yaml` | `db-and-migrations` | migration/query rules, no inline SQL |
 | `web/**`, `docs/design_system/**`, `docs/features/ui/**` | `design-system-guard` | token-only styling, design-drift |
 | `web/**/*.vue`, composables, router, Vue tests | `vue-best-practices`, `vue-testing-best-practices`, `vue-router-best-practices`, `create-adaptable-composable` | Composition API, testing, routing, reactivity |
+| `internal/auth/**`, `internal/config/**`, `internal/server/router.go` + middleware, enrollment, tokens, `**/*.Dockerfile` | `trust-boundary` | fail-closed config, CSRF, header trust, credentials in URLs, limiters, revocation, image privilege |
 
 If the diff touches JS/TS at scale (dead code, cycles, duplication, complexity), `fallow`
 can surface structural risk on the changed set — use it as evidence, not as the review.
@@ -117,7 +118,86 @@ Do not skim for style. Run these passes, each with a "how would I make this fail
 Prefer one confirmed, reproducible defect over ten vague "consider"s. If you cannot name the
 input and the resulting wrong behavior, it is not yet a finding — keep digging or drop it.
 
-## 5. Verify before you trust (don't hand-wave the gates)
+## 5. Always-on passes
+
+The passes above are shaped by the diff. These five run on **every** review, whatever changed,
+because each names a way this repository has actually lost something without anyone noticing.
+
+### (a) Trust boundary
+
+If the diff touches `internal/auth/**`, `internal/config/**`, `internal/server/router.go` or its
+middleware, enrollment, tokens, the WebSocket ticket path, or a Dockerfile, load the
+`trust-boundary` skill and walk its ten items against the diff. Anywhere else, ask the one
+question it is built on: does this change create a new place where something from outside becomes
+something the controller believes — a config value that becomes a policy, a header that becomes an
+identity, a token that becomes a session, a body that becomes work? If it does, the checklist
+applies there too.
+
+### (b) Deletion smell
+
+A diff that removes a user-visible surface — a banner, a state, a route, an endpoint, a column, an
+i18n key, a documented behavior — and in the same breath rewrites that surface's test to assert it
+is *absent* must cite the specification line that retired it. Which tree that line lives in depends
+on the surface, and all three count:
+
+- `docs/features/**` for backend, protocol and product behavior;
+- `docs/design_system/features/ui/**` and `docs/design_system/components/**` for UI surfaces —
+  banners, states, empty and error copy. (`docs/features/ui/` is a symlink into the first of those,
+  so either spelling reaches the same file; `docs/design_system/components/` has no such alias.)
+- `api/openapi.yaml` for a route, a response field or an error code.
+
+A commit message is none of them.
+
+This is not hypothetical. Commit `9b5f0c5`, "fix(web): align offline dashboard state", dropped the
+degraded-agent banner and its two i18n keys, narrowed the offline problem filter to `offline` only
+— then called `agentOfflineProblems` in `useProblems.ts`, since reorganized into
+`useOfflineAgents.ts` — and rewrote `AppShell.test.ts` so the suite now asserted the degraded
+banner does not render. The surface was specified the whole time, at
+`docs/design_system/features/ui/notifications-and-toasts.md` and
+`docs/design_system/components/states.md`, neither of which the commit touched. Every
+gate was green: the tests passed, the linters passed, the i18n unused-key rule was happier than
+before. A test flipped from "X appears" to "X does not appear" is not evidence that X should go —
+it is the deletion wearing the test's clothes.
+
+Ask, in order: which spec line says this surface is retired? If none, this is a blocker-level
+finding whatever the diff's stated intent was. If one exists, is the diff removing exactly what
+that line retires and no more?
+
+### (c) A new suppression has to show its work
+
+Any new `//nolint:`, `eslint-disable`, `fallow-ignore-*`, `# shellcheck disable=` or
+`# hadolint ignore=` is a standing decision to let a linter stay silent. The ratchet
+(`scripts/check-suppressions.sh`) proves only that the baseline moved deliberately; it cannot tell
+whether the finding was unfixable or merely inconvenient.
+
+So demand the attempt: for a complexity or length rule, was the obvious extraction tried and what
+broke? For `wrapcheck`, why is wrapping wrong here? For `varnamelen`, why does the name have to be
+short? A suppression whose reason comment restates the rule instead of explaining why the fix does
+not apply is a finding, and so is a suppression with no reason comment at all.
+
+### (d) Cross-file duplication
+
+Before accepting a new helper, search for the one that already exists. Search by *behavior*, not by
+the name the author chose — `internal/**` for Go, `web/src/lib/` and `web/src/composables/` for the
+frontend. Two implementations of the same rule drift apart, and the one the reviewer did not read
+is the one that keeps the bug.
+
+`npm --prefix web exec --no -- fallow dupes --changed-since <base>` surfaces the frontend half on
+the changed set. Use it as evidence for a finding, not as the finding.
+
+### (e) Docs and spec drift, for config and for the API
+
+Two contracts in this repository are written down twice and can disagree silently:
+
+- **Config.** A new or changed key under `internal/config` needs its entry in
+  `docs/features/configuration.md`, a `validate*` clause that rejects bad values by name, and — if
+  it is accepted but not yet enforced — a line in `Config.Warnings()` saying so. A key the code
+  reads and the docs do not mention is a finding; so is a documented key nothing reads.
+- **API.** A route or schema change needs `api/openapi.yaml` in the same commit and
+  `make api-types` run. The parity tests catch a missing route; they do not catch a description
+  that no longer matches the behavior, so read the spec prose against the handler.
+
+## 6. Verify before you trust (don't hand-wave the gates)
 
 Static reading misses things. Run the gates the change already owes, per the validation
 matrix in `AGENTS.md`, and treat a failure as a confirmed finding with the output attached:
@@ -132,7 +212,7 @@ matrix in `AGENTS.md`, and treat a failure as a confirmed finding with the outpu
 If a gate is impractical here (no Docker, slow integration suite), say so explicitly and
 mark that risk unverified rather than implying it passed.
 
-## 6. Report
+## 7. Report
 
 Rank by severity, worst first. Nothing is more important than a genuine correctness or
 IaC-safety break; skip pure formatting the linters already catch unless it changes meaning.
