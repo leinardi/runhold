@@ -172,7 +172,7 @@ const endFailure = computed<string | null>(() => {
       <SearchInput
         v-model="logsSearch"
         :placeholder="t('drawer.logs.search')"
-        :max-width="180"
+        size="compact"
       />
 
       <button

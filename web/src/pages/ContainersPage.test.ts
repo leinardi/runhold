@@ -149,6 +149,20 @@ describe('ContainersPage keyboard list navigation', () => {
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('ctr-b')
   })
 
+  // `/` reaches this page's own filter through a getter that digs the field out of SearchInput's
+  // root element. A getter that stops resolving fails silently — focusSearch returns false and the
+  // key falls through to the command palette — so the page asserts that it resolves.
+  it('lands the search key in its own filter box', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const { activeContext, focusSearch } = useShortcutContext()
+
+    expect(activeContext().hasSearch).toBe(true)
+    expect(focusSearch()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
+  })
+
   it('leaves Enter to the focused card', async () => {
     mountPage()
     await flushPromises()

@@ -18,11 +18,11 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { Container as ContainerIcon, FilterX, Search } from '@lucide/vue'
+import { Container as ContainerIcon, FilterX } from '@lucide/vue'
 import { containerKeys, listAllContainers } from '@/api/containers'
 import { serviceKeys, listServices } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -34,6 +34,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import QuickFilters from '@/components/QuickFilters.vue'
+import SearchInput from '@/components/SearchInput.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
 import { facetOptions } from '@/lib/facets'
@@ -225,8 +226,10 @@ const { rowTabIndex } = useListRowFocus({
 })
 
 // `/` lands in this page's own filter rather than the command palette.
-const searchRef = useTemplateRef<HTMLInputElement>('searchRef')
-useShortcutContext().registerSearchInput(() => searchRef.value)
+const searchRef = useTemplateRef<ComponentPublicInstance>('searchRef')
+useShortcutContext().registerSearchInput(
+  () => searchRef.value?.$el?.querySelector('input') ?? null,
+)
 
 const forAxis = computed(() =>
   containers.value.filter((c) => matchesSearch(c) && matchesNode(c)),
@@ -326,22 +329,12 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
         />
       </template>
 
-      <div class="search-wrap">
-        <Search
-          class="search-wrap__icon"
-          :size="15"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        <input
-          ref="searchRef"
-          v-model="searchQuery"
-          class="search-wrap__input"
-          :placeholder="t('containers.page.searchPlaceholder')"
-          :aria-label="t('containers.page.searchAriaLabel')"
-          type="search"
-        >
-      </div>
+      <SearchInput
+        ref="searchRef"
+        v-model="searchQuery"
+        :placeholder="t('containers.page.searchPlaceholder')"
+        variant="filter"
+      />
 
       <!-- Inline on a wide viewport, behind one "Filters (n)" button on a phone. The search box
            beside it stays visible either way. -->
@@ -452,43 +445,6 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   font-size: var(--text-sm);
   color: var(--fg-subtle);
   margin: 0;
-}
-
-.search-wrap {
-  position: relative;
-  flex: 1;
-  max-width: 320px;
-}
-
-.search-wrap__icon {
-  position: absolute;
-  left: var(--space-2-5);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--fg-faint);
-  pointer-events: none;
-}
-
-.search-wrap__input {
-  width: 100%;
-  height: 30px;
-  padding: 0 var(--space-3) 0 32px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  outline: none;
-}
-
-.search-wrap__input::placeholder {
-  font-family: var(--font-sans);
-  color: var(--fg-faint);
-}
-
-.search-wrap__input:focus {
-  border-color: var(--ring);
 }
 
 .containers__grid {

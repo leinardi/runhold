@@ -18,29 +18,40 @@
   -->
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Search, X } from '@lucide/vue'
 
 withDefaults(defineProps<{
   modelValue: string
-  placeholder?: string
-  maxWidth?: number
+  /**
+   * What this box filters, in the caller's words. It is the aria-label too, as it is in the
+   * prototype: a search box announced as "Search" says less than the placeholder already shows.
+   * Required, so no surface can fall back to an untranslated default.
+   */
+  placeholder: string
+  /**
+   * How much room the box asks for. A name rather than a pixel count: the widths are the
+   * prototype's, they belong to the component that draws the box, and a caller that wants a new
+   * one is describing a new size rather than nudging its own.
+   */
+  size?: 'compact' | 'default' | 'wide'
   variant?: 'default' | 'filter'
 }>(), {
-  placeholder: 'Search…',
-  maxWidth: 240,
+  size: 'default',
   variant: 'default',
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
   <div
     class="search-input"
-    :class="{ 'search-input--filter': variant === 'filter' }"
-    :style="{ flex: `1 1 ${maxWidth}px`, maxWidth: `${maxWidth}px` }"
+    :class="[`search-input--${size}`, { 'search-input--filter': variant === 'filter' }]"
   >
     <Search
       class="search-input__icon"
@@ -59,7 +70,7 @@ const emit = defineEmits<{
     <button
       v-if="modelValue"
       class="search-input__clear"
-      aria-label="Clear search"
+      :aria-label="t('common.action.clearSearch')"
       @click="emit('update:modelValue', '')"
     >
       <X
@@ -71,7 +82,14 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+/* The three widths, declared once here so no call site carries a pixel count. `default` and `wide`
+   are the prototype's own (common.jsx SearchInput, 240; MiscViews.jsx Activity, 260). `compact`
+   is not: the prototype's drawer toolbar box (console.css .logs-search) is unconstrained —
+   `flex: 1; min-width: 150px`, no maximum — and 180px is what LogsTab.vue has asked for since it
+   was written. Kept as it is rather than widened here, because changing how the logs toolbar lays
+   out is a change to that toolbar, not to this box's prop shape. */
 .search-input {
+  --search-input-width: 240px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -81,6 +99,16 @@ const emit = defineEmits<{
   border-radius: var(--radius-md);
   background: var(--surface-2);
   min-width: 150px;
+  flex: 1 1 var(--search-input-width);
+  max-width: var(--search-input-width);
+}
+
+.search-input--compact {
+  --search-input-width: 180px;
+}
+
+.search-input--wide {
+  --search-input-width: 260px;
 }
 
 .search-input:focus-within {

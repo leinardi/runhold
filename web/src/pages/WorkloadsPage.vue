@@ -285,7 +285,6 @@ function loadMore() {
         v-model="searchQuery"
         :placeholder="t('workloads.page.searchPlaceholder')"
         variant="filter"
-        :max-width="240"
       />
 
       <!-- Every filter this page has, inline on a wide viewport and behind one "Filters (n)" button

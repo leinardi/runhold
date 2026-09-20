@@ -9,7 +9,8 @@
     "loading": "Loading…",
     "close": "Close",
     "action": {
-      "viewInActivity": "View in activity"
+      "viewInActivity": "View in activity",
+      "clearSearch": "Clear search"
     },
     "field": {
       "image": "Image",

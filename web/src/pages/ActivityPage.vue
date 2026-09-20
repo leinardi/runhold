@@ -307,7 +307,7 @@ const activeSheetFilters = computed(
       <SearchInput
         v-model="searchQuery"
         :placeholder="t('activity.page.searchPlaceholder')"
-        :max-width="260"
+        size="wide"
       />
       <span
         class="fb-sep"

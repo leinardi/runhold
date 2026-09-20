@@ -500,7 +500,6 @@ const removalConsequences = computed(() => {
         v-model="searchQuery"
         :placeholder="t('resources.page.searchPlaceholder', { tab: activeTab })"
         variant="filter"
-        :max-width="240"
       />
       <!-- Both chips are role 4: an independent boolean narrowing, not one value out of many. Each
            belongs to the tabs that can answer it — Images has no consumer-safety verdict, and only

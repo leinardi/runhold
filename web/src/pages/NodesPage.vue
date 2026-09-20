@@ -198,7 +198,6 @@ const roleOptions = computed(() =>
         v-model="searchQuery"
         :placeholder="t('nodes.page.searchPlaceholder')"
         variant="filter"
-        :max-width="240"
       />
 
       <QuickFilters

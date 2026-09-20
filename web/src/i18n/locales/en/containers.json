@@ -6,7 +6,6 @@
       "filterAriaLabel": "Filter containers",
       "filtersSheetTitle": "Filter containers by state",
       "searchPlaceholder": "Filter by container, workload, node, image…",
-      "searchAriaLabel": "Search containers",
       "listAriaLabel": "Containers",
       "filter": {
         "all": "All",
