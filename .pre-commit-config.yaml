@@ -150,6 +150,21 @@ repos:
         pass_filenames: false
         require_serial: true
         files: ^web/package(-lock)?\.json$
+      # Compares the package map in AGENTS.md against `go list` over internal/, and fails on a
+      # package with no row as well as on a row naming a package that is gone. Reads the tree
+      # rather than a file list, so it takes no filenames.
+      #
+      # Always runs, like the two below: a package disappears by having its Go files deleted, and
+      # pre-commit drops deleted paths from the file list, so a narrow trigger would never fire on
+      # exactly the commit that leaves a stale row behind.
+      - id: check-package-map
+        name: package map
+        entry: scripts/check-package-map.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        # always_run makes a hook eligible at every installed stage, and commit-msg is one.
+        stages: [pre-commit]
       # The other half of the ESLint max-lines ceiling: the rule is switched off for the files
       # that already exceeded it, and this holds each of them at the exact line count committed
       # in .file-budgets, so an exemption can only shrink. Reads the whole tree rather than a file

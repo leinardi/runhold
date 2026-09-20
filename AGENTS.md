@@ -17,28 +17,108 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 
 ### Backend package map (`internal/`)
 
+Every package under `internal/` appears below, except the generated `db/sqlcgen` and the test-only
+helpers. `scripts/check-package-map.sh` (pre-commit hook `check-package-map`) compares the table
+against `go list` and fails both ways: a package with no row, and a row naming a package that is
+gone. A `path/*` row covers that whole subtree. Regenerating means editing this table by hand —
+the checker says which rows are missing or stale.
+
+<!-- package-map start -->
+
+**Agent side** — runs next to a Docker engine, dials the controller.
+
 | Package | Responsibility |
 | --- | --- |
-| `agent/collector` | Agent-side inventory collection from local Docker engine |
-| `agent/executor` | Runs controller-dispatched actions against local Docker engine |
-| `agent/logstream` | Agent-side log streaming |
-| `agentstate` | Persists agent enrolled identity (agent_id + token) |
-| `api/*` | HTTP handler per resource (`containers`, `services`, `nodes`, `tasks`, `volumes`, `networks`, `secrets`, `configs`, `agents`, `audit`, `logs`); `apierr` error envelopes; `stream` browser WS `/api/stream/events` |
-| `audit` | Audit events — every mutating action records one |
-| `auth/*` | `identity`, `localadmin`, `agenttoken`, `apitoken`, `rbac`, `reverseproxy` |
-| `config` | koanf config (YAML + `RUNHOLD_*` env) |
-| `db` | goose migrations, sqlc queries, `sqlcgen/` (generated — never hand-edit) |
-| `db/dbtest` | Unit-test helper: fresh in-memory DB copied from a once-per-binary migrated image |
-| `dispatcher` | Routes controller→agent actions over hub; **writes audit events** |
-| `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
-| `eventbus` | In-process pub-sub (inventory, audit, log events) |
-| `logger` | slog wrapper — only place logging is configured |
-| `redact` | Strips credentials (URL userinfo) from free text before it is stored or exported |
-| `server` | chi router, middleware, routes, SPA serving |
+| `agent/*` | `collector` (inventory snapshots and delta events), `executor` (runs dispatched actions), `logstream` and `termsession` (live log and exec sessions), `dockerhealth` (daemon reachability), `composerefresh` and `composereport` (Compose refresh and capability reporting) |
+| `agentstate` | Persists the agent's enrolled identity (agent_id + token) |
+| `transport/agent` | Agent-side WebSocket transport to the controller |
+
+**HTTP surface** — the controller's API and the router in front of it.
+
+| Package | Responsibility |
+| --- | --- |
+| `api/*` | One handler package per resource, plus the shared halves: `apierr` (the only error envelope), `resourceremove` (destructive preflight for networks/volumes/configs/secrets), `consumerview`, `imageview`, `releaseview`, `serviceview`, `inspectdispatch`, `stream` (browser WS and its tickets) |
+| `server` | chi router, middleware, route registration, CSRF, enrollment rate limit, SPA serving |
+| `auth/*` | `identity`, `localadmin`, `apitoken`, `agenttoken`, `rbac`, `reverseproxy` |
+| `clientip` | Decides which peers are trusted proxies and resolves a request's effective client address — the only reader of `X-Forwarded-For` |
+| `ratelimit` | Keyed token bucket whose own key table is bounded, so a limiter cannot become the exhaustion it prevents |
+| `wsticket` | Short-lived single-use tickets authenticating a browser WebSocket upgrade |
+
+**Dispatch and transport** — how a controller decision reaches an agent.
+
+| Package | Responsibility |
+| --- | --- |
+| `dispatcher` | Routes controller→agent actions over the hub; claims the action intent and lease, settles the outcome, **writes audit events** |
+| `opctx` | Builds the operation-owned context a mutation runs under, so a disconnect cannot cancel the audit write |
+| `transport/hub` | Controller-side agent WebSocket sessions, per-agent fencing, revocation |
 | `transport/wire` | Controller↔agent JSON message types |
-| `transport/hub` | Controller-side agent WS sessions |
-| `transport/agent` | Agent-side WS transport |
-| `testenv` | Integration-test cluster provisioning (DinD / Multipass) |
+| `sessionsource` | The one question consumers ask of the hub — which connection an agent has up right now — as a leaf dependency |
+| `eventbus` | In-process pub-sub for inventory, audit and log events |
+
+**Docker and Compose** — everything that reads or acts on an engine.
+
+| Package | Responsibility |
+| --- | --- |
+| `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
+| `composeprobe` | Can this agent run Compose against this project at all — CLI present, files readable, and the file the agent reads is the file the daemon reads |
+| `composescan` | Reads a project's own files for the local paths it depends on, and whether the shape is refreshable |
+| `composedecl` | The contract for what an agent's Compose projects declare, with the controller-side sanitizing |
+| `composecap` | The contract between an agent's capability report and the controller's refresh decision |
+| `composeplan` | What a refresh is about, decided from controller state: backing containers, authorization, exact command |
+| `composeauth` | What the agent may hand the Compose CLI when `--pull always` needs a registry credential |
+| `composecli` | Agent-side preflight: everything that must be true before `compose up` may run |
+| `composelabels` | Names the `com.docker.compose.*` labels Compose stamps — read, never written |
+| `labels` | Central reader for `runhold.*` container and service labels |
+| `runtimestats` | On-demand container CPU and memory samples through the agents, retained nowhere |
+| `terminal` | Controller-side browser terminal sessions: resolution, hub routing, lifetime, audit |
+
+**Images and registries.**
+
+| Package | Responsibility |
+| --- | --- |
+| `image` | Image-reference parsing and update-eligibility predicates |
+| `imagecheck` | Resolves remote digests and computes each tracked workload's update state |
+| `imagecheck/checkmodel` | The check's data model, for code that must agree with the engine without depending on it |
+| `imagestate` | Derives a workload's image-policy state from its row and its latest cached check |
+| `registry` | Controller-side registry HTTP client; credential material is file-backed and never logged, stored or returned |
+| `registry/hostnorm` | One spelling per registry host, shared by config, references and credential lookups |
+| `semvertag` | Parses semver-like tags and reports which are newer releases of the one in use |
+| `rollout` | Reads Docker's own Swarm rollout state off a service row |
+
+**Persistence and inventory.**
+
+| Package | Responsibility |
+| --- | --- |
+| `db` | goose migrations, sqlc queries, transactions (`sqlcgen/` is generated — never hand-edit) |
+| `db/migrations` | The SQL migration files, embedded at build time |
+| `inventorystore` | Persists what agents report, with the per-record guards (tombstones, ordering, partial readings) |
+| `workloadid` | Encodes and decodes a workload's identity |
+
+**Product logic.**
+
+| Package | Responsibility |
+| --- | --- |
+| `maintenance` | The scheduled-maintenance engine: same-reference refresh, prune, retention |
+| `scheduler` | Drives configured jobs on their cron schedules through the same engine manual triggers use |
+| `consumers` | What is using this network, volume, config or secret, and is removing it safe |
+| `removal` | Whether Runhold supports removing a kind of resource at all — an allowlist, never an exclusion list |
+| `protectoverride` | Records the audit event a manual removal owes when it overrides `runhold.prune.protect` |
+| `problems` | Projects current state into the list an operator should be looking at now |
+| `notify` | Notification engine: event registry, dedup and flap suppression, route matching, delivery |
+| `audit` | Audit events — every mutating action records one |
+
+**Cross-cutting.**
+
+| Package | Responsibility |
+| --- | --- |
+| `config` | koanf config (YAML + `RUNHOLD_*` env), validation, startup warnings |
+| `logger` | slog wrapper — the only place logging is configured |
+| `redact` | Strips credentials (URL userinfo, WebSocket tickets) from free text before it is stored or exported |
+| `metrics` | The canonical Prometheus metric set |
+| `buildinfo` | What this binary says it is; controller and agent report it the same way |
+| `testenv` | Integration-test cluster provisioning (DinD / Multipass), behind the `integration` build tag |
+
+<!-- package-map end -->
 
 ### Frontend layout (`web/src/`)
 
@@ -117,6 +197,7 @@ Run before considering an edit done:
 | `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
+| `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
@@ -226,6 +307,26 @@ action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml
 `vue-page-patterns` (any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`,
 `web/src/components/detail/**`).
 
+## Quality rules not enforced by tooling
+
+The hooks catch what a parser can see. These are the rules that decide whether a change is right,
+and every one of them is a skill above rather than a linter:
+
+- **Before writing a helper, find the one that exists.** `go-style-guide` §16 lists the shared Go
+  helpers and what each replaces; `vue-page-patterns` §3 does the same for composables.
+- **Audit policy depends on the mutation class**, not on one universal sentence — same transaction,
+  intent before dispatch, 207 on an unrecordable success, or a written retry policy
+  (`go-style-guide` §18, `mutating-action`).
+- **Security-shaped code fails closed**: `trust-boundary`, before touching auth, config, the router
+  and its middleware, enrollment, tokens or a Dockerfile.
+- **A removed user-visible surface needs the spec line that retired it.** A test rewritten to
+  assert absence is not that line (`adversarial-review` §5b).
+- **A new suppression shows the extraction was attempted.** The ratchet proves only that the
+  baseline moved deliberately (`adversarial-review` §5c).
+- **Frontend tests never re-declare a query-key factory in a mock** (`vue-page-patterns` §1), and
+  UI keeps to the design tokens (`design-system-guard`).
+- **Comments say why; history goes in the commit body** (`go-style-guide` §17).
+
 ## Architecture
 
 Decisions **locked** in
@@ -237,7 +338,7 @@ wins over any summary. Key points:
   persistent, hash-at-rest). mTLS deferred to v0.8.
 - DB: SQLite (`modernc.org/sqlite`), goose, sqlc. Postgres optional later.
 - Frontend: Vue 3 + TS (Vite, Vue Router, TanStack Query/Table, shadcn-vue/Reka UI,
-  Tailwind v4, vue-i18n). xterm.js planned, not yet a dependency.
+  Tailwind v4, vue-i18n, xterm.js for the browser terminal).
 
 Full section: `docs/features/architecture.md`.
 
