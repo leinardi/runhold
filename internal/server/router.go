@@ -152,7 +152,11 @@ func (srv *Server) buildRouter() *chi.Mux {
 			// Image aggregate endpoints (v0.2).
 			protectedRouter.Get("/images", srv.handlers.images.List)
 			protectedRouter.Get("/images/*", srv.handlers.images.GetOrHistory)
-			// Explicit single-segment route for OpenAPI parity; multi-segment refs use /images/*.
+			// Explicit named route for OpenAPI parity with /api/images/{imageRef}/refresh-history.
+			// chi prefers it over the wildcard, so it takes every reference that occupies one path
+			// segment -- a short one like nginx:1.27, and any percent-encoded one. A reference
+			// spelled with raw slashes has more segments than this pattern and falls to /images/*,
+			// where GetOrHistory splits the suffix off the captured tail itself.
 			protectedRouter.Get(
 				"/images/{imageRef}/refresh-history",
 				srv.handlers.images.RefreshHistoryByParam,

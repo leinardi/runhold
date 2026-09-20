@@ -3527,21 +3527,24 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  /api/images/{ref}:
+  /api/images/{imageRef}:
     get:
       tags: [images]
       summary: Get tracked image aggregate detail
       description: >
-        Returns the aggregate row for a single image reference. The ref parameter may
-        contain slashes (e.g. ghcr.io/org/repo:tag) — pass it as consecutive path
-        segments after /api/images/.
+        Returns the aggregate row for a single image reference. An image reference contains
+        characters a path segment gives meaning to — the slashes of a multi-segment repository
+        and the colon before the tag — and either spelling is accepted: raw, as consecutive
+        path segments after /api/images/, or percent-encoded as one segment.
       parameters:
-        - name: ref
+        - name: imageRef
           in: path
           required: true
           schema:
             type: string
-          description: Image reference. Slashes are supported as raw path segments.
+          description: >
+            Image reference, raw (slashes as path segments) or percent-encoded as a single
+            segment.
       responses:
         "200":
           description: Image detail
@@ -3576,19 +3579,21 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /api/images/{ref}/refresh-history:
+  /api/images/{imageRef}/refresh-history:
     get:
       tags: [images]
       summary: Digest-refresh operation history for an image reference
       security:
         - bearerAuth: []
       parameters:
-        - name: ref
+        - name: imageRef
           in: path
           required: true
           schema:
             type: string
-          description: Image reference. Slashes are supported as raw path segments.
+          description: >
+            Image reference, raw (slashes as path segments) or percent-encoded as a single
+            segment.
       responses:
         "200":
           description: Refresh history list

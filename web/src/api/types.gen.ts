@@ -1088,7 +1088,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/images/{ref}": {
+    "/api/images/{imageRef}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1097,15 +1097,15 @@ export interface paths {
         };
         /**
          * Get tracked image aggregate detail
-         * @description Returns the aggregate row for a single image reference. The ref parameter may contain slashes (e.g. ghcr.io/org/repo:tag) — pass it as consecutive path segments after /api/images/.
+         * @description Returns the aggregate row for a single image reference. An image reference contains characters a path segment gives meaning to — the slashes of a multi-segment repository and the colon before the tag — and either spelling is accepted: raw, as consecutive path segments after /api/images/, or percent-encoded as one segment.
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description Image reference. Slashes are supported as raw path segments. */
-                    ref: string;
+                    /** @description Image reference, raw (slashes as path segments) or percent-encoded as a single segment. */
+                    imageRef: string;
                 };
                 cookie?: never;
             };
@@ -1173,7 +1173,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/images/{ref}/refresh-history": {
+    "/api/images/{imageRef}/refresh-history": {
         parameters: {
             query?: never;
             header?: never;
@@ -1186,8 +1186,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description Image reference. Slashes are supported as raw path segments. */
-                    ref: string;
+                    /** @description Image reference, raw (slashes as path segments) or percent-encoded as a single segment. */
+                    imageRef: string;
                 };
                 cookie?: never;
             };

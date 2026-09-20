@@ -352,7 +352,10 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 
 func normalizeRoutePath(path string) string {
 	path = pathParamPattern.ReplaceAllString(path, "{}")
-	// chi wildcard segments (e.g. /images/*) map to {ref} in the OpenAPI spec.
+	// chi wildcard segments (e.g. /images/*) map to {imageRef} in the OpenAPI spec. Collapsing
+	// every parameter to {} is what lets a wildcard and a named segment compare equal, and it is
+	// also why this test says nothing about what the parameter is called: TestImageRefRoutes is
+	// where the two spellings of an image reference are held to the routes that serve them.
 	path = strings.ReplaceAll(path, "/*", "/{}")
 
 	return path

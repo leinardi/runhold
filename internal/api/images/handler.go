@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -445,7 +446,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 // GetOrHistory handles GET /api/images/* and dispatches to the image aggregate
 // detail or refresh-history list depending on whether the path ends with /refresh-history.
 func (hdl *Handler) GetOrHistory(resp http.ResponseWriter, req *http.Request) {
-	raw := chi.URLParam(req, "*")
+	raw := decodeImageRef(chi.URLParam(req, "*"))
 	ref, isHistory := strings.CutSuffix(raw, refreshHistorySuffix)
 
 	if isHistory {
@@ -457,12 +458,28 @@ func (hdl *Handler) GetOrHistory(resp http.ResponseWriter, req *http.Request) {
 	hdl.serveGet(resp, req, raw)
 }
 
-// Get returns the aggregate row for the image reference captured from the wildcard path segment.
-func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
-	hdl.serveGet(resp, req, chi.URLParam(req, "*"))
+// decodeImageRef undoes the percent-encoding a client may have applied to an image reference.
+//
+// A reference carries two characters a URL path gives its own meaning to: the slashes of a
+// multi-segment repository and the colon before the tag. A client that escapes them -- the console
+// builds these URLs with encodeURIComponent, which escapes both -- sends
+// ghcr.io%2Forg%2Fapp%3Av1, and chi routes on the raw path whenever one is set, so the captured
+// parameter is still escaped. Matching that against a stored reference never succeeds, and the
+// answer is a 404 for an image that is right there.
+//
+// Decoding is unambiguous because a reference cannot contain a percent: the grammar allows letters,
+// digits and the punctuation . _ - / : @ and nothing else. A malformed escape is left as it came,
+// which then answers 404 -- the same thing it means.
+func decodeImageRef(raw string) string {
+	decoded, err := url.PathUnescape(raw)
+	if err != nil {
+		return raw
+	}
+
+	return decoded
 }
 
-//nolint:funcorder // helper immediately follows the exported Get method it serves
+//nolint:funcorder // helper immediately follows the exported GetOrHistory method it serves
 func (hdl *Handler) serveGet(resp http.ResponseWriter, req *http.Request, ref string) {
 	items, err := imageview.List(req.Context(), hdl.queries, hdl.engine.Defaults())
 	if err != nil {
@@ -482,16 +499,13 @@ func (hdl *Handler) serveGet(resp http.ResponseWriter, req *http.Request, ref st
 	apierr.WriteNotFound(resp)
 }
 
-// RefreshHistory returns the digest-refresh operation history for an image reference
-// captured from the wildcard path segment.
-func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) {
-	hdl.serveRefreshHistory(resp, req, chi.URLParam(req, "*"))
-}
-
 // RefreshHistoryByParam returns the refresh history for a single-segment image ref
 // captured via the named {imageRef} path parameter.
+//
+// chi prefers a named segment over a wildcard, so this is the route a one-segment reference
+// reaches; GetOrHistory serves the multi-segment ones. Both spellings end in the same lookup.
 func (hdl *Handler) RefreshHistoryByParam(resp http.ResponseWriter, req *http.Request) {
-	hdl.serveRefreshHistory(resp, req, chi.URLParam(req, "imageRef"))
+	hdl.serveRefreshHistory(resp, req, decodeImageRef(chi.URLParam(req, "imageRef")))
 }
 
 // RefreshHistoryFailed returns the most recent failed digest-refresh runs across all services.
