@@ -339,8 +339,10 @@ wins over any summary. Key points:
 - Controller↔Agent: reverse connectivity (agent dials out), agent tokens (bootstrap →
   persistent, hash-at-rest). mTLS deferred to v0.8.
 - DB: SQLite (`modernc.org/sqlite`), goose, sqlc. Postgres optional later.
-- Frontend: Vue 3 + TS (Vite, Vue Router, TanStack Query/Table, shadcn-vue/Reka UI,
-  Tailwind v4, vue-i18n, xterm.js for the browser terminal).
+- Frontend: Vue 3 + TS (Vite, Vue Router, TanStack Query, shadcn-vue/Reka UI,
+  Tailwind v4, vue-i18n, xterm.js for the browser terminal). Tables are plain markup: every
+  list this console shows is filtered and sorted in its own composable, so TanStack Table was
+  never wired up and its dependency is gone.
 
 Full section: `docs/features/architecture.md`.
 

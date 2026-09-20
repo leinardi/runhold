@@ -31,7 +31,7 @@
 - **Icons:** lucide-vue-next
 - **Server-state management:** TanStack Query for Vue
 - **Routing:** Vue Router
-- **Tables:** TanStack Table for Vue or a Vue-native table abstraction if it proves simpler
+- **Tables:** plain Vue markup. The Vue-native option proved simpler: every list is filtered and sorted by its own composable, so no table library is used
 - **Terminal:** xterm.js
 - **Charts:** Minimal charting only where useful, for example lightweight charts or ECharts if needed later
 - **Schema validation:** Zod or Valibot if frontend-side validation becomes useful
