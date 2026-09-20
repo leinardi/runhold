@@ -33,6 +33,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db/dbtest"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // errTestDBDown is a sentinel used to drive the inner-auditor failure path.
@@ -136,28 +137,18 @@ func TestSinkAuditor_WebhookFailureMarksUnhealthy(t *testing.T) {
 		t.Fatalf("Record: %v", err)
 	}
 
-	// Delivery is async; poll until the worker has recorded the (failing) attempt.
-	deadline := time.Now().Add(2 * time.Second)
+	// Delivery is async; wait until the worker has recorded the (failing) attempt.
+	testsync.WaitFor(t, 2*time.Second, "the sink to record a delivery attempt", func() bool {
+		return !sinkAud.SinkStatus()[0].LastAttempt.IsZero()
+	})
 
-	for {
-		status := sinkAud.SinkStatus()[0]
-		if !status.LastAttempt.IsZero() {
-			if status.Healthy {
-				t.Error("sink should be unhealthy after a 500 response")
-			}
+	status := sinkAud.SinkStatus()[0]
+	if status.Healthy {
+		t.Error("sink should be unhealthy after a 500 response")
+	}
 
-			if status.LastError == "" {
-				t.Error("unhealthy sink should record a LastError")
-			}
-
-			break
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatal("sink never recorded a delivery attempt")
-		}
-
-		time.Sleep(10 * time.Millisecond)
+	if status.LastError == "" {
+		t.Error("unhealthy sink should record a LastError")
 	}
 }
 

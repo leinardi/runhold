@@ -71,7 +71,7 @@ func settledEvent(
 	t.Helper()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 

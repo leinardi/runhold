@@ -28,22 +28,21 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // announcePingPong dials an agent session and says Hello at a protocol version that answers pongs,
 // which is what makes the hub probe it at all — see wire.ProtocolVersionPingPong.
-func announcePingPong(
-	ctx context.Context,
-	t *testing.T,
-	serverURL, agentID string,
-) *websocket.Conn {
+// It takes no context of its own: the dial and the hello both belong to the test, so both derive
+// from t.Context, and the caller keeps its own context for the reads that follow.
+func announcePingPong(t *testing.T, fixture *hubServer, agentID string) *websocket.Conn {
 	t.Helper()
 
-	conn := dialAgent(ctx, t, serverURL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
-	sendEnvelope(ctx, t, conn, wire.TypeHello, wire.HelloPayload{
+	sendEnvelope(t.Context(), t, conn, wire.TypeHello, wire.HelloPayload{
 		Hostname:        "hub-test-host",
 		DockerAvailable: true,
 		ProtocolVersion: wire.ProtocolVersionPingPong,
@@ -65,12 +64,12 @@ func TestPingLoop_ClosesSessionOfSilentAgent(t *testing.T) {
 			hubOptions: []hub.Option{hub.WithPingConfig(100*time.Millisecond, 40*time.Millisecond)},
 		},
 	)
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := announcePingPong(ctx, t, srv.URL, agentID)
+	conn := announcePingPong(t, fixture, agentID)
 
 	// Read but never answer: the frames arrive, so this is a live TCP connection with a peer that
 	// has stopped participating — exactly the half-open case a heartbeat cannot detect.
@@ -92,20 +91,9 @@ func TestPingLoop_ClosesSessionOfSilentAgent(t *testing.T) {
 	}
 
 	// The close must feed the existing offline path, not just drop the socket.
-	deadline := time.Now().Add(5 * time.Second)
-
-	for {
-		sendErr := agentHub.Send(agentID, &wire.Envelope{Type: wire.TypePing})
-		if sendErr != nil {
-			break
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatal("the session stayed registered after the hub closed its socket")
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
+	testsync.WaitFor(t, sessionWait, "the closed session to be unregistered", func() bool {
+		return agentHub.Send(agentID, &wire.Envelope{Type: wire.TypePing}) != nil
+	})
 }
 
 // TestPingLoop_KeepsSessionOfAnsweringAgent is the other half of the contract, and the one that
@@ -123,12 +111,12 @@ func TestPingLoop_KeepsSessionOfAnsweringAgent(t *testing.T) {
 			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 50*time.Millisecond)},
 		},
 	)
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := announcePingPong(ctx, t, srv.URL, agentID)
+	conn := announcePingPong(t, fixture, agentID)
 
 	pinged := make(chan struct{}, 1)
 
@@ -195,12 +183,12 @@ func TestPingLoop_ToleratesASingleMissedPong(t *testing.T) {
 			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 100*time.Millisecond)},
 		},
 	)
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := announcePingPong(ctx, t, srv.URL, agentID)
+	conn := announcePingPong(t, fixture, agentID)
 
 	go func() {
 		answer := true
@@ -256,12 +244,12 @@ func TestPingLoop_LeavesPreV07AgentsAlone(t *testing.T) {
 			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 40*time.Millisecond)},
 		},
 	)
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	sendEnvelope(ctx, t, conn, wire.TypeHello, wire.HelloPayload{
 		Hostname:        "hub-test-host",

@@ -21,10 +21,12 @@ package hub_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -35,12 +37,12 @@ func TestHello_PersistsTheAgentVersionAndAVersionlessReconnectClearsIt(t *testin
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	first := dialAgent(ctx, t, srv.URL, agentID)
+	first := fixture.dialAgent(t, agentID)
 
 	sendEnvelope(ctx, t, first, wire.TypeHello, wire.HelloPayload{
 		DockerAvailable: true,
@@ -54,7 +56,7 @@ func TestHello_PersistsTheAgentVersionAndAVersionlessReconnectClearsIt(t *testin
 
 	first.CloseNow()
 
-	second := dialAgent(ctx, t, srv.URL, agentID)
+	second := fixture.dialAgent(t, agentID)
 	defer second.CloseNow()
 
 	sendEnvelope(ctx, t, second, wire.TypeHello, wire.HelloPayload{
@@ -75,16 +77,12 @@ func waitForAgentVersion(
 ) {
 	t.Helper()
 
-	var got string
-
-	for ctx.Err() == nil {
-		got = readAgent(ctx, t, queries, agentID).AgentVersion
-		if got == want {
-			return
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	t.Fatalf("agent version = %q, want %q", got, want)
+	testsync.WaitFor(
+		t,
+		sessionWait,
+		fmt.Sprintf("the stored agent version to become %q", want),
+		func() bool {
+			return readAgent(ctx, t, queries, agentID).AgentVersion == want
+		},
+	)
 }

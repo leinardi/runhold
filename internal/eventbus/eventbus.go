@@ -172,6 +172,19 @@ func (bus *Bus) Subscribe() *Subscription {
 	return sub
 }
 
+// SubscriberCount reports how many subscriptions are currently registered.
+//
+// It exists because "a subscriber is attached" is otherwise unobservable from outside the bus, and
+// a publisher that runs before the intended subscriber has subscribed sends into the void. Tests
+// that hand the bus to a handler which subscribes on its own goroutine wait on this instead of
+// guessing a duration.
+func (bus *Bus) SubscriberCount() int {
+	bus.mu.RLock()
+	defer bus.mu.RUnlock()
+
+	return len(bus.subs)
+}
+
 // Publish sends an event to all subscribers. Slow subscribers whose channel
 // is full are silently dropped (non-blocking send) and their subscription is
 // left open — they miss events but are not forcibly closed here.

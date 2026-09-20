@@ -64,8 +64,7 @@ func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	largeLabel := strings.Repeat("x", 400)
 	snapshot := wire.InventorySnapshotPayload{
@@ -114,6 +113,10 @@ func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
 		t.Fatalf("write large snapshot: %v", writeErr)
 	}
 
+	// An ordering barrier, not an eventual wait. What is under test is that the hub read a frame
+	// above the library's default limit at all, and a cluster-wide kind is not persisted until a
+	// second consecutive snapshot confirms this agent's authority — so the database says nothing
+	// about this one frame, and there is no condition for testsync.WaitFor to poll.
 	time.Sleep(50 * time.Millisecond)
 
 	err = h.Send(agentID, &wire.Envelope{Type: wire.TypePing, ID: "post-large-snapshot"})
@@ -166,9 +169,10 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session, and drain the "online" agent.status_changed
-	// event so it doesn't get mistaken for a node.status_changed event below.
-	time.Sleep(50 * time.Millisecond)
+	// The "online" agent.status_changed event is published as the session registers, so waiting for
+	// the session is what makes draining it here reliable: it must not be mistaken for a
+	// node.status_changed event below.
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	sendNodeSnapshot(t, ctx, conn, "node-status-1", "ready")
@@ -229,7 +233,7 @@ func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	sendServiceSnapshot(t, ctx, conn, "svc-status-1", "updating")
@@ -308,8 +312,10 @@ func TestUpsertService_PersistsUpdateTransitionHistory(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
+	// A real elapsed gap between snapshots, not a wait: the transitions below are asserted in
+	// order, and rows stamped within the same clock tick would not be separable by their time.
 	for _, state := range []string{"updating", "paused", "rollback_started", "rollback_completed"} {
 		sendServiceSnapshot(t, ctx, conn, "svc-history-1", state)
 		time.Sleep(50 * time.Millisecond)
@@ -388,7 +394,7 @@ func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	const serviceID = "svc-stale-1"
 
@@ -462,12 +468,12 @@ func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T)
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentA, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentA, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+	connA, connB, agentB := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 	const serviceID = "svc-prune-owner-1"
 
@@ -502,7 +508,7 @@ func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T)
 	connA.CloseNow()
 	waitSessionGone(t, agentHub, agentA)
 
-	connA2 := dialHubAgent(t, srv, agentA)
+	connA2 := fixture.dialAgent(t, agentA)
 	defer connA2.CloseNow()
 
 	sendServiceSnapshotAt(t, ctx, connA2, serviceID, "", "2022-01-01T00:00:00Z")
@@ -660,7 +666,7 @@ func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{withBus: true})
-	srv, agentHub, agentID, bus, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.bus, fixture.queries
+	agentHub, agentID, bus, queries := fixture.hub, fixture.agentID, fixture.bus, fixture.queries
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -668,7 +674,7 @@ func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	drainEvents(sub)
 
@@ -794,8 +800,7 @@ func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	snapshot := wire.InventorySnapshotPayload{
 		Kinds:       []wire.InventoryKind{wire.KindContainer},
@@ -880,12 +885,12 @@ func TestInventoryDelta_ServiceRemovalIsNotHandled(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentA, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentA, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentA)
+	conn := fixture.dialAgent(t, agentA)
 
 	snapshot := wire.InventorySnapshotPayload{
 		Kinds:       []wire.InventoryKind{wire.KindService},

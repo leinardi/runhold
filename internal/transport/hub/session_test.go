@@ -63,7 +63,7 @@ func agentConnectedValue(t *testing.T, agentID string) float64 {
 	return -1
 }
 
-// enrollGaugeTestAgent enrolls agentID with the credential dialHubAgent presents. The
+// enrollGaugeTestAgent enrolls agentID with the credential dialAgent presents. The
 // runhold_agent_connected gauge is process-global and keyed by agent ID, and a session another test
 // opened under the shared setupHubServer agent can tear down late and zero that series
 // mid-assertion, so a test that reads the gauge needs an agent ID nothing else reports under.
@@ -96,15 +96,15 @@ func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, queries := fixture.srv, fixture.hub, fixture.queries
+	agentHub, queries := fixture.hub, fixture.queries
 
 	const agentID = "test-agent-gauge-superseded"
 
 	enrollGaugeTestAgent(t, queries, agentID)
 
-	stale := dialHubAgent(t, srv, agentID)
+	stale := fixture.dialAgent(t, agentID)
 	staleTornDown := teardownDone(t, agentHub, agentID)
-	current := dialHubAgent(t, srv, agentID)
+	current := fixture.dialAgent(t, agentID)
 
 	defer current.CloseNow()
 
@@ -146,12 +146,12 @@ func TestConnect_ReconnectClosesStaleSession(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID := fixture.srv, fixture.agentID
+	agentID := fixture.agentID
 
-	stale := dialHubAgent(t, srv, agentID)
+	stale := fixture.dialAgent(t, agentID)
 	defer stale.CloseNow()
 
-	current := dialHubAgent(t, srv, agentID)
+	current := fixture.dialAgent(t, agentID)
 	defer current.CloseNow()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -180,13 +180,13 @@ func TestConnect_CurrentSessionReportsAgentOffline(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, queries := fixture.srv, fixture.hub, fixture.queries
+	agentHub, queries := fixture.hub, fixture.queries
 
 	const agentID = "test-agent-gauge-current"
 
 	enrollGaugeTestAgent(t, queries, agentID)
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	tornDown := teardownDone(t, agentHub, agentID)
 
 	conn.CloseNow()
@@ -219,9 +219,9 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
-	stale := dialHubAgent(t, srv, agentID)
+	stale := fixture.dialAgent(t, agentID)
 
 	// Streams opened while the stale session is current are owned by it.
 	const staleStreamID, staleTermID = "stream-stale", "term-stale"
@@ -232,7 +232,7 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 	staleDisconnect := agentHub.RegisterTerminalSink(staleTermID, agentID, staleSink)
 
 	// The reconnect becomes the current session for the agent.
-	current := dialHubAgent(t, srv, agentID)
+	current := fixture.dialAgent(t, agentID)
 	defer current.CloseNow()
 
 	const freshStreamID, freshTermID = "stream-fresh", "term-fresh"
@@ -277,9 +277,9 @@ func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	const streamID = "stream-atomic"
 
@@ -362,11 +362,11 @@ func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	conns := make([]*websocket.Conn, 0, 6)
 
-	conns = append(conns, dialHubAgent(t, srv, agentID))
+	conns = append(conns, fixture.dialAgent(t, agentID))
 
 	done := make(chan struct{})
 
@@ -386,7 +386,7 @@ func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
 	}()
 
 	for range 5 {
-		conns = append(conns, dialHubAgent(t, srv, agentID))
+		conns = append(conns, fixture.dialAgent(t, agentID))
 
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -407,12 +407,12 @@ func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
 	const iterations = 30
 
 	for i := range iterations {
-		conn := dialHubAgent(t, srv, agentID)
+		conn := fixture.dialAgent(t, agentID)
 		streamID := "leak-" + strconv.Itoa(i)
 
 		var wg sync.WaitGroup

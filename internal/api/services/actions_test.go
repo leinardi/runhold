@@ -43,6 +43,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -90,6 +91,10 @@ func dialFakeAgent(
 ) *websocket.Conn {
 	t.Helper()
 
+	// Read before the dial: a redial supersedes the registered session, so waiting for merely
+	// "some session" would let the test proceed against the one it is about to replace.
+	previous, _ := agentHub.CurrentSessionID(agentID)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/connect", agentHub.ConnectHandler)
 
@@ -113,7 +118,11 @@ func dialFakeAgent(
 
 	t.Cleanup(func() { conn.CloseNow() })
 
-	time.Sleep(50 * time.Millisecond)
+	testsync.WaitFor(t, time.Second, "the hub to register the new agent session", func() bool {
+		current, ok := agentHub.CurrentSessionID(agentID)
+
+		return ok && current != previous
+	})
 
 	return conn
 }

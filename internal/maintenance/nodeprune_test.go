@@ -22,6 +22,7 @@ package maintenance_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // TestRunner_PlanNodePrune_ReturnsDryRunTarget covers the node-scoped preview endpoint's engine
@@ -238,20 +240,25 @@ func newNodePruneRunner(
 func waitForOpsRun(t *testing.T, queries *db.Queries, runID string) db.OpsHistory {
 	t.Helper()
 
-	deadline := time.Now().Add(3 * time.Second)
+	var row db.OpsHistory
 
-	for {
-		row, err := queries.GetOpsRunByRunID(context.Background(), runID)
-		if err == nil && row.Status != "running" {
-			return row
-		}
+	testsync.WaitFor(
+		t,
+		3*time.Second,
+		fmt.Sprintf("run %s to reach a terminal status", runID),
+		func() bool {
+			found, err := queries.GetOpsRunByRunID(context.Background(), runID)
+			if err != nil {
+				return false
+			}
 
-		if time.Now().After(deadline) {
-			t.Fatalf("run %s never reached a terminal status", runID)
-		}
+			row = found
 
-		time.Sleep(10 * time.Millisecond)
-	}
+			return row.Status != "running"
+		},
+	)
+
+	return row
 }
 
 // A node prune is the prune job's own policy applied to one node, recorded in the same history as a

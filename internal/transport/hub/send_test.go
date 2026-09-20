@@ -72,8 +72,7 @@ func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	env := &wire.Envelope{
 		Type: wire.TypeActionRequest,
@@ -125,7 +124,7 @@ func TestPending_RoundTrip(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	const envelopeID = "action-req-001"
 
@@ -251,8 +250,7 @@ func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	// wired-in-WP4 case: agent sends output/started/end before the hub has a sink to route to.
 	outputPayload, err := json.Marshal(
@@ -289,7 +287,9 @@ func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
 		t.Fatalf("write terminal.input envelope: %v", err)
 	}
 
-	// Give the hub a moment to process both ignored envelopes before asserting liveness.
+	// An ordering barrier, not an eventual wait: an ignored envelope leaves no trace to poll for,
+	// which is exactly what is under test, so there is no condition testsync.WaitFor could take.
+	// This only gives the hub a chance to mishandle them before liveness is asserted below.
 	time.Sleep(50 * time.Millisecond)
 
 	// The session must still be alive: a controller->agent Send should still reach it.
@@ -355,8 +355,7 @@ func TestSendWait_ContextCanceled(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	// The write loop drains the send channel concurrently, so a fixed send count is not a
 	// reliable way to reach a full buffer — it races the drain. Instead, send until the
@@ -423,8 +422,7 @@ func TestSendWait_ContextCanceledWithRoomInBuffer(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	sendCtx, sendCancel := context.WithCancel(context.Background())
 	sendCancel()
@@ -461,7 +459,7 @@ func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	sendErr := h.SendWait(ctx, agentID, &wire.Envelope{Type: wire.TypePing, ID: "send-wait-001"})
 	if sendErr != nil {

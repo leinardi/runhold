@@ -22,7 +22,6 @@ package hub_test
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"testing"
 	"time"
 
@@ -31,6 +30,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -52,12 +52,12 @@ func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendEnvelope(ctx, t, conn, wire.TypeHello, wire.HelloPayload{
@@ -121,12 +121,12 @@ func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendEnvelope(ctx, t, conn, wire.TypeHeartbeat, wire.HeartbeatPayload{
@@ -146,12 +146,12 @@ func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	future := capabilityReport()
@@ -174,12 +174,12 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	first := dialAgent(ctx, t, srv.URL, agentID)
+	first := fixture.dialAgent(t, agentID)
 
 	sendEnvelope(ctx, t, first, wire.TypeHeartbeat, wire.HeartbeatPayload{
 		DockerAvailable: true,
@@ -199,7 +199,7 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 	// connect-time clear the console would keep offering a refresh based on the previous
 	// connection's facts — on an agent that may have restarted precisely because its Compose
 	// tooling changed.
-	second := dialAgent(ctx, t, srv.URL, agentID)
+	second := fixture.dialAgent(t, agentID)
 	defer second.CloseNow()
 
 	agent := readAgent(ctx, t, queries, agentID)
@@ -217,12 +217,12 @@ func TestDisconnect_InvalidatesTheCapabilityItsSessionReported(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	sendEnvelope(ctx, t, conn, wire.TypeHeartbeat, wire.HeartbeatPayload{
 		DockerAvailable: true,
@@ -241,40 +241,9 @@ func TestDisconnect_InvalidatesTheCapabilityItsSessionReported(t *testing.T) {
 	// Clearing only on connect would leave a disconnected agent carrying a report stamped with a
 	// dead session for as long as it stayed away — forever, if it never came back — and a reader
 	// that only checked for a non-NULL report would offer a refresh on an agent that is not there.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if !readAgent(ctx, t, queries, agentID).ComposeCapability.Valid {
-			return
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	t.Errorf("a disconnect left the session's capability in place: %q",
-		readAgent(ctx, t, queries, agentID).ComposeCapability.String)
-}
-
-func dialAgent(ctx context.Context, t *testing.T, serverURL, agentID string) *websocket.Conn {
-	t.Helper()
-
-	conn, resp, err := websocket.Dial(ctx, "ws"+serverURL[4:]+"/connect", &websocket.DialOptions{
-		HTTPHeader: http.Header{
-			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
-		},
+	testsync.WaitFor(t, 2*time.Second, "the disconnect to clear the capability", func() bool {
+		return !readAgent(ctx, t, queries, agentID).ComposeCapability.Valid
 	})
-	if resp != nil && resp.Body != nil {
-		resp.Body.Close()
-	}
-
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-
-	// The hub registers the session on its own goroutine; nothing it persists is observable until
-	// it has.
-	time.Sleep(50 * time.Millisecond)
-
-	return conn
 }
 
 func sendEnvelope(ctx context.Context, t *testing.T, conn *websocket.Conn,
@@ -297,6 +266,10 @@ func sendEnvelope(ctx context.Context, t *testing.T, conn *websocket.Conn,
 		t.Fatalf("write %s: %v", kind, err)
 	}
 
+	// An ordering barrier, not an eventual wait: a generic sender cannot name the condition the
+	// envelope it just wrote will eventually satisfy, so there is nothing for testsync.WaitFor to
+	// poll here. Callers that need one assert it themselves; this only keeps a following write from
+	// racing ahead of the hub's read of this one.
 	time.Sleep(50 * time.Millisecond)
 }
 

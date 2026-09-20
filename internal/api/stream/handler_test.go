@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 func TestWriteLogStreamResponse(t *testing.T) {
@@ -73,8 +74,11 @@ func TestEventsHandler_DeliversBusEvent(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	// Give handler goroutine time to subscribe.
-	time.Sleep(20 * time.Millisecond)
+	// The handler subscribes on its own goroutine, so publishing before it has done so would send
+	// the event into a bus with nobody on it.
+	testsync.WaitFor(t, time.Second, "the handler to subscribe to the bus", func() bool {
+		return bus.SubscriberCount() > 0
+	})
 
 	evt := eventbus.Event{Type: eventbus.EventInventoryUpdated, Payload: "hello"}
 	bus.Publish(evt)

@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -95,9 +96,18 @@ func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string, *db.Queries) {
 	return srv, agentHub, agentID, queries
 }
 
-// dialAgent dials the hub and returns the connection.
-func dialAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Conn {
+// dialAgent dials the hub and returns the connection, once the hub has registered the session it
+// opened. Waiting for a session id different from the one already registered is what makes this
+// usable for a reconnect too: "some session exists" is already true before the new one lands.
+func dialAgent(
+	t *testing.T,
+	srv *httptest.Server,
+	agentHub *hub.Hub,
+	agentID string,
+) *websocket.Conn {
 	t.Helper()
+
+	previous, _ := agentHub.CurrentSessionID(agentID)
 
 	ctx := context.Background()
 	wsURL := "ws" + srv.URL[4:] + "/connect"
@@ -117,17 +127,23 @@ func dialAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Co
 
 	t.Cleanup(func() { conn.CloseNow() })
 
-	// Allow hub to register the session.
-	time.Sleep(50 * time.Millisecond)
+	testsync.WaitFor(t, sessionWait, "the hub to register the new session", func() bool {
+		current, ok := agentHub.CurrentSessionID(agentID)
+
+		return ok && current != previous
+	})
 
 	return conn
 }
+
+// sessionWait is how long a dispatcher test waits for the hub to reach a state its own API reports.
+const sessionWait = 5 * time.Second
 
 func TestDispatcher_Success(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -183,7 +199,7 @@ func TestDispatcher_Timeout(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -231,7 +247,7 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
@@ -301,7 +317,7 @@ func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
@@ -375,7 +391,7 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	auditor := &audittest.Recorder{}
 	disp := dispatcher.New(agentHub, auditor, queries)
@@ -477,7 +493,7 @@ func TestDispatcher_Call_CallerCanceled_IsNotAgentTimeout(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -519,7 +535,7 @@ func TestDispatcher_Call_CallerDeadline_IsNotAgentTimeout(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -555,7 +571,7 @@ func TestDispatcher_Call_AgentTimeoutBeforeCancel_StaysAgentTimeout(t *testing.T
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -593,7 +609,7 @@ func TestDispatcher_Run_CallerCanceled_StillCompletes(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -675,7 +691,7 @@ func counterValue(t *testing.T, name string) float64 {
 // Not parallel: it asserts on a process-global counter.
 func TestDispatcher_ServiceRestart_CountsMetric(t *testing.T) {
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 

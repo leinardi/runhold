@@ -50,12 +50,12 @@ func TestComposeDeclarations_StoredAgainstTheConnectionsOwnIdentity(t *testing.T
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendEnvelope(ctx, t, conn, wire.TypeComposeProjectsSnapshot, declarationsSnapshot(1, true))
@@ -82,12 +82,12 @@ func TestComposeDeclarations_RefusesASchemaThisBuildCannotRead(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	future := declarationsSnapshot(1, true)
@@ -113,12 +113,12 @@ func TestComposeDeclarations_ASupersededSnapshotDoesNotResurrectAProject(t *test
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendEnvelope(ctx, t, conn, wire.TypeComposeProjectsSnapshot, declarationsSnapshot(5, true))
@@ -141,12 +141,12 @@ func TestComposeDeclarations_AnIncompleteSnapshotKeepsWhatItCouldNotEnumerate(t 
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendEnvelope(ctx, t, conn, wire.TypeComposeProjectsSnapshot, declarationsSnapshot(1, true))

@@ -42,8 +42,13 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
+
+// terminalWait is how long these tests give the manager and its stub hub to reach an observable
+// state. Generous rather than tuned: what they wait for crosses a websocket and a goroutine.
+const terminalWait = 5 * time.Second
 
 const (
 	testAgentID     = "stream-test-agent"
@@ -92,34 +97,35 @@ func (*stubHub) SendWait(context.Context, string, *wire.Envelope) error { return
 func (h *stubHub) deliverStarted(t *testing.T) string {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
+	var (
+		sessionID string
+		sink      chan wire.Envelope
+	)
 
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, terminalWait, "a terminal sink to be registered", func() bool {
 		h.mu.Lock()
+		defer h.mu.Unlock()
 
-		for sessionID, sink := range h.sinks {
-			h.mu.Unlock()
+		for id, registered := range h.sinks {
+			sessionID, sink = id, registered
 
-			payload, err := json.Marshal(wire.TerminalStartedPayload{
-				SessionID: sessionID,
-				Shell:     testShell,
-			})
-			if err != nil {
-				t.Fatalf("marshal started payload: %v", err)
-			}
-
-			sink <- wire.Envelope{Type: wire.TypeTerminalStarted, Payload: payload}
-
-			return sessionID
+			return true
 		}
 
-		h.mu.Unlock()
-		time.Sleep(5 * time.Millisecond)
+		return false
+	})
+
+	payload, err := json.Marshal(wire.TerminalStartedPayload{
+		SessionID: sessionID,
+		Shell:     testShell,
+	})
+	if err != nil {
+		t.Fatalf("marshal started payload: %v", err)
 	}
 
-	t.Fatal("no terminal sink was registered")
+	sink <- wire.Envelope{Type: wire.TypeTerminalStarted, Payload: payload}
 
-	return ""
+	return sessionID
 }
 
 type serverFrame struct {
@@ -363,17 +369,11 @@ func TestStream_ReadDeadlineDetachesWithoutEnding(t *testing.T) {
 	}
 
 	// The client says nothing at all from here on.
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, terminalWait, "the session to go detached", func() bool {
 		sessions := mgr.Sessions(context.Background())
-		if len(sessions) == 1 && sessions[0].State == "detached" {
-			return
-		}
 
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Fatalf("session state = %+v, want one detached session", mgr.Sessions(context.Background()))
+		return len(sessions) == 1 && sessions[0].State == "detached"
+	})
 }
 
 // TestEndSession_AuditFailureChangesNothing is the fail-closed half of the end path: the request
@@ -585,23 +585,19 @@ func TestListSessions_ReportsDetachedSessions(t *testing.T) {
 
 	conn.CloseNow()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, terminalWait, "the session to go detached", func() bool {
 		sessions := mgr.Sessions(context.Background())
-		if len(sessions) == 1 && sessions[0].State == "detached" {
-			if sessions[0].AttachedAt == nil {
-				t.Error("a detached session forgot when it was last attached")
-			}
 
-			if sessions[0].DetachedAt == nil {
-				t.Error("a detached session does not report when it was detached")
-			}
+		return len(sessions) == 1 && sessions[0].State == "detached"
+	})
 
-			return
-		}
+	detached := mgr.Sessions(context.Background())[0]
 
-		time.Sleep(10 * time.Millisecond)
+	if detached.AttachedAt == nil {
+		t.Error("a detached session forgot when it was last attached")
 	}
 
-	t.Fatalf("sessions = %+v, want one detached session", mgr.Sessions(context.Background()))
+	if detached.DetachedAt == nil {
+		t.Error("a detached session does not report when it was detached")
+	}
 }

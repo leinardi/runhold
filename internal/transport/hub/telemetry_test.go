@@ -28,23 +28,25 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// telemetryRow waits for this agent's stored reading, or reports that none arrived. Polled rather
-// than read once: persistence happens on the hub's own goroutine, and a single read would be a race
-// dressed up as an assertion.
+// telemetryRow waits for this agent's stored reading. Polled rather than read once: persistence
+// happens on the hub's own goroutine, and a single read would be a race dressed up as an assertion.
+// The what parameter carries this caller's reason for expecting a row, so a timeout names the
+// contract that was broken rather than repeating one generic sentence for every caller.
 func telemetryRow(
 	ctx context.Context,
 	t *testing.T,
 	queries *db.Queries,
-	agentID string,
-) (db.AgentTelemetry, bool) {
+	agentID, what string,
+) db.AgentTelemetry {
 	t.Helper()
 
-	deadline := time.Now().Add(2 * time.Second)
+	var row db.AgentTelemetry
 
-	for {
+	testsync.WaitFor(t, telemetryWait, what, func() bool {
 		rows, err := queries.ListAgentTelemetry(ctx)
 		if err != nil {
 			t.Fatalf("list agent telemetry: %v", err)
@@ -53,17 +55,20 @@ func telemetryRow(
 		// Indexed: db.AgentTelemetry is large enough that gocritic flags the per-iteration copy.
 		for idx := range rows {
 			if rows[idx].AgentID == agentID {
-				return rows[idx], true
+				row = rows[idx]
+
+				return true
 			}
 		}
 
-		if time.Now().After(deadline) {
-			return db.AgentTelemetry{}, false
-		}
+		return false
+	})
 
-		time.Sleep(20 * time.Millisecond)
-	}
+	return row
 }
+
+// telemetryWait is how long a heartbeat's reading has to reach the database.
+const telemetryWait = 2 * time.Second
 
 func telemetryHeartbeat(disk *wire.DiskTelemetry) wire.HeartbeatPayload {
 	return wire.HeartbeatPayload{
@@ -78,17 +83,15 @@ func telemetryHeartbeat(disk *wire.DiskTelemetry) wire.HeartbeatPayload {
 // connectTelemetryAgent dials one agent session and says hello on it, returning the connection the
 // heartbeat must then be sent on: telemetry is fenced to the current session, so a second dial
 // would be a different session and its reading would be refused.
-func connectTelemetryAgent(
-	ctx context.Context,
-	t *testing.T,
-	srvURL, agentID string,
-) *websocket.Conn {
+// It takes no context of its own: the dial and the hello both belong to the test, so both derive
+// from t.Context, and the caller keeps its own context for the heartbeat that follows.
+func connectTelemetryAgent(t *testing.T, fixture *hubServer, agentID string) *websocket.Conn {
 	t.Helper()
 
-	conn := dialAgent(ctx, t, srvURL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	t.Cleanup(func() { conn.CloseNow() })
 
-	sendEnvelope(ctx, t, conn, wire.TypeHello, wire.HelloPayload{
+	sendEnvelope(t.Context(), t, conn, wire.TypeHello, wire.HelloPayload{
 		DockerAvailable: true,
 		EngineVersion:   "27.0.0",
 		Hostname:        "hub-test-host",
@@ -105,12 +108,12 @@ func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	agentConn := connectTelemetryAgent(ctx, t, srv.URL, agentID)
+	agentConn := connectTelemetryAgent(t, fixture, agentID)
 
 	sampledAt := time.Now().UTC().Truncate(time.Second)
 
@@ -127,10 +130,7 @@ func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
 		},
 	))
 
-	row, ok := telemetryRow(ctx, t, queries, agentID)
-	if !ok {
-		t.Fatal("the reading was never persisted")
-	}
+	row := telemetryRow(ctx, t, queries, agentID, "the reading to be persisted")
 
 	if !row.DiskAvailable {
 		t.Error("disk_available = false, want the agent's own answer")
@@ -166,12 +166,12 @@ func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	agentConn := connectTelemetryAgent(ctx, t, srv.URL, agentID)
+	agentConn := connectTelemetryAgent(t, fixture, agentID)
 
 	sendEnvelope(ctx, t, agentConn, wire.TypeHeartbeat, telemetryHeartbeat(
 		&wire.DiskTelemetry{
@@ -182,10 +182,8 @@ func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
 		},
 	))
 
-	row, ok := telemetryRow(ctx, t, queries, agentID)
-	if !ok {
-		t.Fatal("an unavailable reading is still a reading and must be persisted")
-	}
+	row := telemetryRow(ctx, t, queries, agentID,
+		"the reading to be persisted, since an unavailable reading is still a reading")
 
 	if row.DiskAvailable {
 		t.Error("disk_available = true, want false")
@@ -215,12 +213,12 @@ func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	agentConn := connectTelemetryAgent(ctx, t, srv.URL, agentID)
+	agentConn := connectTelemetryAgent(t, fixture, agentID)
 
 	sendEnvelope(ctx, t, agentConn, wire.TypeHeartbeat, telemetryHeartbeat(
 		&wire.DiskTelemetry{
@@ -232,10 +230,8 @@ func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
 		},
 	))
 
-	row, ok := telemetryRow(ctx, t, queries, agentID)
-	if !ok {
-		t.Fatal("the filesystem half succeeded, so the reading must still be persisted")
-	}
+	row := telemetryRow(ctx, t, queries, agentID,
+		"the reading to be persisted, since the filesystem half of it succeeded")
 
 	if row.ReclaimableBytes.Valid || row.ImagesReclaimableBytes.Valid ||
 		row.ContainersReclaimableBytes.Valid || row.VolumesReclaimableBytes.Valid ||
@@ -256,12 +252,12 @@ func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	agentConn := connectTelemetryAgent(ctx, t, srv.URL, agentID)
+	agentConn := connectTelemetryAgent(t, fixture, agentID)
 
 	sentAt := time.Now().UTC()
 
@@ -273,10 +269,7 @@ func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
 		},
 	))
 
-	row, ok := telemetryRow(ctx, t, queries, agentID)
-	if !ok {
-		t.Fatal("the reading was never persisted")
-	}
+	row := telemetryRow(ctx, t, queries, agentID, "the reading to be persisted")
 
 	if strings.ContainsAny(row.DockerRootDir, "\n\r\x00") {
 		t.Errorf("docker_root_dir = %q, want control characters stripped", row.DockerRootDir)
@@ -304,12 +297,12 @@ func TestHeartbeat_NoReadingWritesNoRow(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	agentConn := connectTelemetryAgent(ctx, t, srv.URL, agentID)
+	agentConn := connectTelemetryAgent(t, fixture, agentID)
 
 	sendEnvelope(ctx, t, agentConn, wire.TypeHeartbeat, telemetryHeartbeat(nil))
 

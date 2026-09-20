@@ -25,6 +25,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -35,12 +37,12 @@ func TestHello_DockerUnavailableStoresRedactedError(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialAgent(ctx, t, srv.URL, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	t.Cleanup(func() { conn.CloseNow() })
 
 	sendEnvelope(ctx, t, conn, wire.TypeHello, wire.HelloPayload{
@@ -50,34 +52,28 @@ func TestHello_DockerUnavailableStoresRedactedError(t *testing.T) {
 		ProtocolVersion: wire.ProtocolVersion,
 	})
 
-	deadline := time.Now().Add(2 * time.Second)
+	var agent *db.Agent
 
-	for {
-		agent, err := queries.GetAgentByID(ctx, agentID)
+	testsync.WaitFor(t, sessionWait, "the agent to be marked degraded", func() bool {
+		var err error
+
+		agent, err = queries.GetAgentByID(ctx, agentID)
 		if err != nil {
 			t.Fatalf("get agent: %v", err)
 		}
 
-		if agent.Status == "degraded" {
-			if strings.Contains(agent.LastError.String, "hunter2") ||
-				strings.Contains(agent.LastError.String, "admin:") {
-				t.Fatalf("last_error stores credentials: %q", agent.LastError.String)
-			}
+		return agent.Status == "degraded"
+	})
 
-			if !strings.Contains(agent.LastError.String, "tcp://***@docker.internal:2376") {
-				t.Fatalf(
-					"last_error = %q, want the host kept with userinfo redacted",
-					agent.LastError.String,
-				)
-			}
+	if strings.Contains(agent.LastError.String, "hunter2") ||
+		strings.Contains(agent.LastError.String, "admin:") {
+		t.Fatalf("last_error stores credentials: %q", agent.LastError.String)
+	}
 
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("agent never became degraded (status %q)", agent.Status)
-		}
-
-		time.Sleep(20 * time.Millisecond)
+	if !strings.Contains(agent.LastError.String, "tcp://***@docker.internal:2376") {
+		t.Fatalf(
+			"last_error = %q, want the host kept with userinfo redacted",
+			agent.LastError.String,
+		)
 	}
 }

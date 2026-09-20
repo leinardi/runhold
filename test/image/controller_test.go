@@ -32,6 +32,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // controller is one running container plus the host directory its /data is bound to.
@@ -145,6 +147,10 @@ func (ctl *controller) restart(t *testing.T) {
 }
 
 // waitHealthy blocks until the controller answers /healthz, or fails the test.
+//
+// Polled here rather than through testsync.WaitFor because the failure is the interesting part: a
+// controller that never came up is diagnosed from its own logs, and the shared helper can only say
+// that a condition did not hold.
 func (ctl *controller) waitHealthy(t *testing.T) {
 	t.Helper()
 
@@ -389,19 +395,15 @@ func assertFileExists(t *testing.T, path, what string) {
 func waitForAudit(t *testing.T, ctl *controller) []string {
 	t.Helper()
 
-	deadline := time.Now().Add(startTimeout)
+	var runIDs []string
 
-	for time.Now().Before(deadline) {
-		if runIDs := ctl.auditRunIDs(t, "job.run"); len(runIDs) > 0 {
-			return runIDs
-		}
+	testsync.WaitFor(t, startTimeout, "the maintenance run to be recorded", func() bool {
+		runIDs = ctl.auditRunIDs(t, "job.run")
 
-		time.Sleep(pollInterval)
-	}
+		return len(runIDs) > 0
+	})
 
-	t.Fatal("the maintenance run was never recorded, so there is nothing to persist")
-
-	return nil
+	return runIDs
 }
 
 // TestControllerImage_WritesIntoAFreshVolume is the deployment the examples actually describe: a

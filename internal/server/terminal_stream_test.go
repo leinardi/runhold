@@ -314,6 +314,9 @@ func TestTerminalStream_StalledBrowserDoesNotStallTheAgent(t *testing.T) {
 
 	before := agentLastSeen(t, ctx, queries, agentID)
 
+	// A real elapsed gap, not a wait for anything: the assertion below is that last_seen moves
+	// strictly past the reading taken above, so the heartbeat has to be sent at a later instant
+	// than that reading was stamped.
 	time.Sleep(50 * time.Millisecond)
 	sendTestMessage(t, ctx, agentConn, wire.TypeHeartbeat, wire.HeartbeatPayload{})
 

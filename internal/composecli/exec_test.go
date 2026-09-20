@@ -21,6 +21,7 @@ package composecli_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -31,6 +32,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // TestGateRefusesADuplicateRatherThanQueueingIt covers the reason this gate exists at all.
@@ -337,16 +339,12 @@ func TestExecuteKillsTheWholeProcessGroup(t *testing.T) {
 	pid := readPID(t, pidFile)
 
 	// Signal 0 tests for existence. The descendant must be gone, not merely orphaned.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if syscall.Kill(pid, 0) != nil {
-			return
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	t.Errorf("the plugin's descendant (pid %d) survived the kill", pid)
+	testsync.WaitFor(
+		t,
+		2*time.Second,
+		fmt.Sprintf("the plugin's descendant (pid %d) to be gone", pid),
+		func() bool { return syscall.Kill(pid, 0) != nil },
+	)
 }
 
 // TestExecuteEscalatesToSIGKILL covers the half of "kill the process group" that SIGTERM alone does

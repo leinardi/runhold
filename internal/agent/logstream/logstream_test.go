@@ -28,8 +28,12 @@ import (
 
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
+
+// streamWait is how long these tests give the streaming goroutine to reach an observable state.
+const streamWait = time.Second
 
 // errSimulatedStreamFailure stands in for a real stream I/O error (connection reset, daemon
 // dropped, etc.) in TestManager_StreamError_SendsErrorEnd.
@@ -127,37 +131,21 @@ func TestManager_Stop_SendsStoppedEnd(t *testing.T) {
 		sendFn,
 	)
 
-	// Wait for goroutine to start.
-	deadline := time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "the stream goroutine to start", func() bool {
 		mock.mu.Lock()
-		started := mock.called
-		mock.mu.Unlock()
+		defer mock.mu.Unlock()
 
-		if started {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return mock.called
+	})
 
 	mgr.Stop("stream-1")
 
-	// Wait for the end frame.
-	deadline = time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "the end frame", func() bool {
 		mu.Lock()
-		reason := endReason
-		mu.Unlock()
+		defer mu.Unlock()
 
-		if reason != "" {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return endReason != ""
+	})
 
 	mu.Lock()
 	gotReason := endReason
@@ -200,23 +188,21 @@ func TestManager_NaturalEnd_SendsEOFEnd(t *testing.T) {
 		sendFn,
 	)
 
-	// Let the stream start, then signal natural completion.
-	time.Sleep(10 * time.Millisecond)
+	testsync.WaitFor(t, streamWait, "the stream goroutine to start", func() bool {
+		mock.mu.Lock()
+		defer mock.mu.Unlock()
+
+		return mock.called
+	})
+
 	mock.complete()
 
-	deadline := time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "the end frame", func() bool {
 		mu.Lock()
-		reason := endReason
-		mu.Unlock()
+		defer mu.Unlock()
 
-		if reason != "" {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return endReason != ""
+	})
 
 	mu.Lock()
 	gotReason := endReason
@@ -263,22 +249,21 @@ func TestManager_StreamError_SendsErrorEnd(t *testing.T) {
 		sendFn,
 	)
 
-	time.Sleep(10 * time.Millisecond)
+	testsync.WaitFor(t, streamWait, "the stream goroutine to start", func() bool {
+		mock.mu.Lock()
+		defer mock.mu.Unlock()
+
+		return mock.called
+	})
+
 	mock.fail(errSimulatedStreamFailure)
 
-	deadline := time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "the end frame", func() bool {
 		mu.Lock()
-		reason := end.Reason
-		mu.Unlock()
+		defer mu.Unlock()
 
-		if reason != "" {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return end.Reason != ""
+	})
 
 	mu.Lock()
 	got := end
@@ -341,24 +326,25 @@ func TestManager_StopAll_CancelsAllStreams(t *testing.T) {
 		makeSendFn(&ended2),
 	)
 
-	time.Sleep(10 * time.Millisecond)
+	testsync.WaitFor(t, streamWait, "both stream goroutines to start", func() bool {
+		mock1.mu.Lock()
+		defer mock1.mu.Unlock()
+
+		mock2.mu.Lock()
+		defer mock2.mu.Unlock()
+
+		return mock1.called && mock2.called
+	})
 
 	mgr1.StopAll()
 	mgr2.StopAll()
 
-	deadline := time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "both managers to end their streams", func() bool {
 		mu.Lock()
-		done := ended1 && ended2
-		mu.Unlock()
+		defer mu.Unlock()
 
-		if done {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return ended1 && ended2
+	})
 
 	mu.Lock()
 	gotEnded1, gotEnded2 := ended1, ended2
@@ -409,19 +395,12 @@ func TestManager_UnsupportedDriver_EndsWithoutStreaming(t *testing.T) {
 		sendFn,
 	)
 
-	deadline := time.Now().Add(time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, streamWait, "the frame to arrive", func() bool {
 		mu.Lock()
-		received := got
-		mu.Unlock()
+		defer mu.Unlock()
 
-		if received {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+		return got
+	})
 
 	mu.Lock()
 	gotEnd := end

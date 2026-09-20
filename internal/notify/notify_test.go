@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/notify"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 const testWaitTimeout = 2 * time.Second
@@ -77,20 +78,11 @@ func (fc *fakeChannel) received() []notify.Notification {
 func waitForOneCall(t *testing.T, channel *fakeChannel) notify.Notification {
 	t.Helper()
 
-	deadline := time.Now().Add(testWaitTimeout)
+	testsync.WaitFor(t, testWaitTimeout, "a call to the webhook channel", func() bool {
+		return len(channel.received()) >= 1
+	})
 
-	for time.Now().Before(deadline) {
-		calls := channel.received()
-		if len(calls) >= 1 {
-			return calls[0]
-		}
-
-		time.Sleep(time.Millisecond)
-	}
-
-	t.Fatalf("timed out waiting for a call to the webhook channel, got %d", len(channel.received()))
-
-	return notify.Notification{}
+	return channel.received()[0]
 }
 
 func routeAllTo(names ...string) []config.NotificationRouteConfig {
@@ -128,20 +120,11 @@ func (fr *fakeRecorder) received() []notify.DispatchRecord {
 func waitForOneRecord(t *testing.T, recorder *fakeRecorder) notify.DispatchRecord {
 	t.Helper()
 
-	deadline := time.Now().Add(testWaitTimeout)
+	testsync.WaitFor(t, testWaitTimeout, "a dispatch record", func() bool {
+		return len(recorder.received()) >= 1
+	})
 
-	for time.Now().Before(deadline) {
-		calls := recorder.received()
-		if len(calls) >= 1 {
-			return calls[0]
-		}
-
-		time.Sleep(time.Millisecond)
-	}
-
-	t.Fatalf("timed out waiting for a dispatch record, got %d", len(recorder.received()))
-
-	return notify.DispatchRecord{}
+	return recorder.received()[0]
 }
 
 // startNotifier builds and starts a Notifier wired to bus/cfg/channels, stopping it automatically
@@ -1022,11 +1005,9 @@ func TestNotifier_ImageCheckStale_DedupsByImageRefAndPlatform(t *testing.T) {
 	publish("linux/amd64") // repeat for the same (imageRef, platform): deduped
 	publish("linux/arm64") // different platform: independent identity, still fires
 
-	deadline := time.Now().Add(testWaitTimeout)
-
-	for time.Now().Before(deadline) && len(webhook.received()) < 2 {
-		time.Sleep(time.Millisecond)
-	}
+	testsync.WaitFor(t, testWaitTimeout, "one notification per platform", func() bool {
+		return len(webhook.received()) >= 2
+	})
 
 	calls := webhook.received()
 	if len(calls) != 2 {
@@ -1059,11 +1040,9 @@ func TestNotifier_ImageCheckStale_OneBatchedEventProducesOneNotificationPerRow(t
 		},
 	})
 
-	deadline := time.Now().Add(testWaitTimeout)
-
-	for time.Now().Before(deadline) && len(webhook.received()) < 3 {
-		time.Sleep(time.Millisecond)
-	}
+	testsync.WaitFor(t, testWaitTimeout, "one notification per row in the batch", func() bool {
+		return len(webhook.received()) >= 3
+	})
 
 	calls := webhook.received()
 	if len(calls) != 3 {

@@ -61,7 +61,7 @@ func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	occurred := time.Now().UTC().Truncate(time.Second)
@@ -154,7 +154,7 @@ func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
@@ -221,7 +221,7 @@ func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
@@ -300,7 +300,7 @@ func TestHandleDockerEvent_FiltersNonAllowlistedAttributes(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 	drainEvents(sub)
 
 	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{

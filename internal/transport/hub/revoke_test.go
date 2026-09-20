@@ -31,6 +31,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -126,7 +127,7 @@ func TestRevokeAgent_MessageBlockedOnTheFenceIsDropped(t *testing.T) {
 	events := fixture.bus.Subscribe()
 	defer events.Unsubscribe()
 
-	conn := dialHubAgent(t, fixture.srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	entered, release, done := revokeFence(agentHub, agentID, revokeRow(queries, agentID))
@@ -214,7 +215,7 @@ func TestRevokeAgent_ActionResultIsNotAccepted(t *testing.T) {
 	fixture := setupHubServer(t, hubServerOptions{})
 	agentHub, queries, agentID := fixture.hub, fixture.queries, fixture.agentID
 
-	conn := dialHubAgent(t, fixture.srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	const envelopeID = "action-in-flight"
@@ -269,9 +270,11 @@ func TestRevokeAgent_SessionRegisteringBehindTheFenceIsRefused(t *testing.T) {
 
 	waitFor(t, entered, "the revocation to take the agent's fence")
 
-	// Dialed while the row is still live, so authentication passes; registration then queues
-	// behind the fence and sees the revocation on the far side of it.
-	conn := dialHubAgent(t, fixture.srv, agentID)
+	// Dialed while the row is still live, so authentication passes. Registration may reach the
+	// fence before the release below or after it; both orderings end in the same refusal, because
+	// a registration that arrives late re-reads a row that is by then revoked. Not dialAgent: this
+	// session must never register, which is the whole assertion.
+	conn := fixture.dialAgentUnregistered(t, agentID)
 	defer conn.CloseNow()
 
 	close(release)
@@ -311,7 +314,7 @@ func TestRevokeAgent_FailedCommitLeavesTheSessionAlone(t *testing.T) {
 	fixture := setupHubServer(t, hubServerOptions{})
 	agentHub, queries, agentID := fixture.hub, fixture.queries, fixture.agentID
 
-	conn := dialHubAgent(t, fixture.srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	err := agentHub.RevokeAgent(
@@ -432,20 +435,12 @@ func assertConnClosed(t *testing.T, conn *websocket.Conn) {
 func waitForLastSeen(t *testing.T, fixture *hubServer, agentID string) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, 5*time.Second, "the heartbeat to be recorded", func() bool {
 		agentRec, err := fixture.queries.GetAgentByID(context.Background(), agentID)
 		if err != nil {
 			t.Fatalf("get agent: %v", err)
 		}
 
-		if agentRec.LastSeenAt.Valid {
-			return
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	t.Fatal("timed out waiting for the heartbeat to be recorded")
+		return agentRec.LastSeenAt.Valid
+	})
 }

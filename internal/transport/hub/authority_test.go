@@ -45,12 +45,12 @@ func TestServiceSnapshot_NonLeaderSnapshotIgnoredForClusterWideKinds(t *testing.
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentA, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentA, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentA)
+	conn := fixture.dialAgent(t, agentA)
 
 	nonLeader := wire.InventorySnapshotPayload{
 		Kinds:       []wire.InventoryKind{wire.KindService},
@@ -93,7 +93,7 @@ func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T)
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentA, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -111,7 +111,7 @@ func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T)
 		t.Fatalf("seed svc-b: %v", err)
 	}
 
-	conn := dialHubAgent(t, srv, agentA)
+	conn := fixture.dialAgent(t, agentA)
 
 	// agentA's first-ever cluster-wide snapshot: claims leadership, lists only svc-a. Candidate,
 	// streak=1 — not yet confirmed.
@@ -189,12 +189,12 @@ func TestServiceSnapshot_CompetingLeaderClaimRevokesOldAuthority(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentA, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	connA, connB, _ := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+	connA, connB, _ := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 	// A confirms as authority, reporting only the pre-existing svc-old.
 	sendServiceSnapshotAt(t, ctx, connA, "svc-old", "", "2020-01-01T00:00:00Z")
@@ -265,12 +265,12 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentA, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	connA, connB, _ := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+	connA, connB, _ := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 	// Seed svc-b as if from an earlier, already-departed authority.
 	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
@@ -317,7 +317,7 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 		}
 	}
 
-	connA2 := dialHubAgent(t, srv, agentA)
+	connA2 := fixture.dialAgent(t, agentA)
 	defer connA2.CloseNow()
 
 	sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:06:00Z")
@@ -396,12 +396,12 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 			t.Parallel()
 
 			fixture := setupHubServer(t, hubServerOptions{})
-			srv, agentHub, agentA, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+			agentHub, agentA, queries := fixture.hub, fixture.agentID, fixture.queries
 
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 
-			connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+			connA, connB, agentB := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 			// A confirms as authority.
 			sendServiceSnapshotAt(t, ctx, connA, "svc-a", "", "2026-01-01T00:00:00Z")
@@ -457,7 +457,7 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 
 			// A's only way back is reconnecting — a fresh session, needing two fresh consecutive
 			// claims like any other new candidate.
-			connA2 := dialHubAgent(t, srv, agentA)
+			connA2 := fixture.dialAgent(t, agentA)
 			defer connA2.CloseNow()
 
 			sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:02:00Z")
@@ -522,12 +522,12 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	firstConn := dialHubAgent(t, srv, agentID)
+	firstConn := fixture.dialAgent(t, agentID)
 
 	// firstConn's own two confirming snapshots include svc-old throughout, so its own
 	// confirmation (which is itself authoritative to prune — see
@@ -585,7 +585,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	firstConn.CloseNow()
 	waitSessionGone(t, agentHub, agentID) // the authority revoke happens with the unregister
 
-	secondConn := dialHubAgent(t, srv, agentID)
+	secondConn := fixture.dialAgent(t, agentID)
 	defer secondConn.CloseNow()
 
 	// The reconnected session's first report, omitting svc-old, must not be trusted to prune it —
@@ -662,7 +662,7 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -688,7 +688,7 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 		t.Fatalf("seed sec-old: %v", err)
 	}
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	fullSnapshot := func(collectedAt string) *wire.InventorySnapshotPayload {
 		return &wire.InventorySnapshotPayload{
@@ -750,12 +750,12 @@ func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	// This agent has never claimed leadership (IsLeader=false): its service record for
 	// "svc-stale" is rejected outright, so the row is never created. The same envelope also
@@ -850,12 +850,12 @@ func TestSnapshot_UndeclaredKindsCannotBypassClusterWideAuthority(t *testing.T) 
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	payload := wire.InventorySnapshotPayload{
 		Kinds:       []wire.InventoryKind{wire.KindTask},
@@ -993,12 +993,12 @@ func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
@@ -1019,12 +1019,12 @@ func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
@@ -1047,12 +1047,12 @@ func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
@@ -1089,12 +1089,12 @@ func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		// No "services" key at all, even though kinds declares "service" authoritative.

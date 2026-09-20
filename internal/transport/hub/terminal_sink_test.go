@@ -63,7 +63,7 @@ func TestTerminalSink_RoutesFramesToRegisteredSession(t *testing.T) {
 
 	defer conn.CloseNow()
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	const sessionID = "term-sess-routed"
 
@@ -137,7 +137,7 @@ func TestTerminalSink_CleanupOnAgentDisconnect(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	const sessionID = "term-sess-disconnect"
 
@@ -187,7 +187,7 @@ func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentID)
 
 	const sessionID = "term-sess-disconnect-full"
 
@@ -215,9 +215,9 @@ func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 
 	const sessionID = "term-atomic"
 
@@ -364,9 +364,9 @@ func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	const sessionID = "term-sess-stalled"
@@ -431,9 +431,9 @@ func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
+	agentHub, agentID := fixture.hub, fixture.agentID
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	const sessionID = "term-sess-overflow-once"

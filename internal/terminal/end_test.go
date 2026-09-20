@@ -23,9 +23,9 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // TestEnd_AgentStoppedIsRecordedHonestly pins the audit contract for a requested end: the reason
@@ -98,37 +98,36 @@ func TestEnd_StopIsEnqueuedAheadOfTypedInput(t *testing.T) {
 
 	// One chunk was already in the sender's hands when the stop was enqueued, and nothing can
 	// recall it. Everything still in the queue, though, must come after the stop.
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		envelopes := fake.sendWaitEnvelopes()
+	stopAt := -1
 
-		stopAt := -1
+	testsync.WaitFor(t, terminalWaitTimeout, "the stop to reach the agent", func() bool {
+		stopAt = stopEnvelopeIndex(t, fake)
 
-		for i := range envelopes {
-			if isStopEnvelope(t, &envelopes[i]) {
-				stopAt = i
+		return stopAt >= 0
+	})
 
-				break
-			}
+	if stopAt > 1 {
+		t.Errorf(
+			"stop reached the agent at index %d, want at most one in-flight input ahead of it",
+			stopAt,
+		)
+	}
+}
+
+// stopEnvelopeIndex reports where the terminal.stop sits among the envelopes the agent has been
+// sent, or -1 when it has not arrived.
+func stopEnvelopeIndex(t *testing.T, fake *fakeHub) int {
+	t.Helper()
+
+	envelopes := fake.sendWaitEnvelopes()
+
+	for i := range envelopes {
+		if isStopEnvelope(t, &envelopes[i]) {
+			return i
 		}
-
-		if stopAt < 0 {
-			time.Sleep(10 * time.Millisecond)
-
-			continue
-		}
-
-		if stopAt > 1 {
-			t.Errorf(
-				"stop reached the agent at index %d, want at most one in-flight input ahead of it",
-				stopAt,
-			)
-		}
-
-		return
 	}
 
-	t.Fatal("the stop never reached the agent after the send was released")
+	return -1
 }
 
 // TestEnd_SecondEndIsRefused: a session already ending cannot be ended again.

@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -35,8 +36,14 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
+
+// terminalWaitTimeout is how long a terminal test waits for work another goroutine has to finish.
+// Generous rather than tuned: the sessions here start real actors, and a budget sized to a fast
+// machine is how a suite acquires a flake nobody can reproduce.
+const terminalWaitTimeout = 5 * time.Second
 
 const (
 	testAgentID     = "test-agent"
@@ -580,16 +587,9 @@ func detailsOf(t *testing.T, evt *audit.Event) map[string]any {
 func waitForNoSessions(t *testing.T, mgr *terminal.Manager) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(mgr.Sessions(context.Background())) == 0 {
-			return
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Fatalf("live sessions = %d, want 0", len(mgr.Sessions(context.Background())))
+	testsync.WaitFor(t, terminalWaitTimeout, "every session to finish ending", func() bool {
+		return len(mgr.Sessions(context.Background())) == 0
+	})
 }
 
 // waitForAudit waits for action to have been recorded at least once. Queued records are written off
@@ -597,48 +597,47 @@ func waitForNoSessions(t *testing.T, mgr *terminal.Manager) {
 func waitForAudit(t *testing.T, auditor *fakeAuditor, action string) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if auditor.countOf(action) >= 1 {
-			return
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Fatalf("%s records = 0, want at least one", action)
+	testsync.WaitFor(t, terminalWaitTimeout, "a "+action+" audit record", func() bool {
+		return auditor.countOf(action) >= 1
+	})
 }
 
 func waitForResizeRows(t *testing.T, fake *fakeHub, want int) []uint16 {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
+	var rows []uint16
 
-	for time.Now().Before(deadline) {
-		var rows []uint16
+	testsync.WaitFor(
+		t,
+		terminalWaitTimeout,
+		fmt.Sprintf("%d resize envelopes to reach the agent", want),
+		func() bool {
+			rows = resizeRows(fake)
 
-		for _, env := range fake.sendWaitEnvelopes() {
-			if env.Type != wire.TypeTerminalResize {
-				continue
-			}
+			return len(rows) >= want
+		},
+	)
 
-			var payload wire.TerminalResizePayload
+	return rows
+}
 
-			if json.Unmarshal(env.Payload, &payload) == nil {
-				rows = append(rows, payload.Rows)
-			}
+// resizeRows reads the row counts off every resize envelope the agent has been sent.
+func resizeRows(fake *fakeHub) []uint16 {
+	var rows []uint16
+
+	for _, env := range fake.sendWaitEnvelopes() {
+		if env.Type != wire.TypeTerminalResize {
+			continue
 		}
 
-		if len(rows) >= want {
-			return rows
-		}
+		var payload wire.TerminalResizePayload
 
-		time.Sleep(10 * time.Millisecond)
+		if json.Unmarshal(env.Payload, &payload) == nil {
+			rows = append(rows, payload.Rows)
+		}
 	}
 
-	t.Fatalf("fewer than %d resize envelopes reached the agent", want)
-
-	return nil
+	return rows
 }
 
 // stopEnvelopeSent reports whether a terminal.stop action reached the agent.
@@ -659,16 +658,9 @@ func stopEnvelopeSent(t *testing.T, fake *fakeHub) bool {
 func waitForStopEnvelope(t *testing.T, fake *fakeHub) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if stopEnvelopeSent(t, fake) {
-			return
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Fatal("no terminal.stop reached the agent")
+	testsync.WaitFor(t, terminalWaitTimeout, "a terminal.stop to reach the agent", func() bool {
+		return stopEnvelopeSent(t, fake)
+	})
 }
 
 func isStopEnvelope(t *testing.T, env *wire.Envelope) bool {
@@ -692,40 +684,37 @@ func isStopEnvelope(t *testing.T, env *wire.Envelope) bool {
 func waitForClosing(t *testing.T, mgr *terminal.Manager) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	testsync.WaitFor(t, terminalWaitTimeout, "the manager to begin refusing starts", func() bool {
 		_, err := mgr.Start(context.Background(), aliceIdent, terminal.StartParams{
 			ContainerID: testContainerID,
 		})
-		if errors.Is(err, terminal.ErrClosing) {
-			return
-		}
 
-		time.Sleep(2 * time.Millisecond)
-	}
-
-	t.Fatal("the manager never began refusing starts")
+		return errors.Is(err, terminal.ErrClosing)
+	})
 }
 
-func inputReached(t *testing.T, fake *fakeHub, want string) bool {
+// waitForInput waits for want to reach the agent as terminal input, failing the test if it never
+// does.
+func waitForInput(t *testing.T, fake *fakeHub, want string) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
+	testsync.WaitFor(t, terminalWaitTimeout, "input "+want+" to reach the agent", func() bool {
+		return inputReached(fake, want)
+	})
+}
 
-	for time.Now().Before(deadline) {
-		for _, env := range fake.sendWaitEnvelopes() {
-			if env.Type != wire.TypeTerminalInput {
-				continue
-			}
-
-			var payload wire.TerminalInputPayload
-
-			if json.Unmarshal(env.Payload, &payload) == nil && string(payload.Data) == want {
-				return true
-			}
+// inputReached reports whether want has reached the agent as terminal input.
+func inputReached(fake *fakeHub, want string) bool {
+	for _, env := range fake.sendWaitEnvelopes() {
+		if env.Type != wire.TypeTerminalInput {
+			continue
 		}
 
-		time.Sleep(10 * time.Millisecond)
+		var payload wire.TerminalInputPayload
+
+		if json.Unmarshal(env.Payload, &payload) == nil && string(payload.Data) == want {
+			return true
+		}
 	}
 
 	return false

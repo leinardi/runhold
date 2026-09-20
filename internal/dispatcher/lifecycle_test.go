@@ -152,7 +152,7 @@ func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
 			t.Parallel()
 
 			srv, agentHub, agentID, queries := setupHub(t)
-			conn := dialAgent(t, srv, agentID)
+			conn := dialAgent(t, srv, agentHub, agentID)
 
 			disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -214,7 +214,7 @@ func TestDispatcher_LeaseBlocksConcurrentDispatch(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -272,7 +272,7 @@ func TestDispatcher_TimeoutIsIndeterminateNotFailure(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -300,7 +300,7 @@ func TestDispatcher_QuarantineOnIndeterminate(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -341,7 +341,7 @@ func TestDispatcher_QuarantineOnIndeterminate(t *testing.T) {
 		t.Fatalf("clear quarantine: cleared=%v err=%v", cleared, err)
 	}
 
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 	replyOnce(conn)
 
 	_, err = disp.Run(context.Background(), &dispatcher.Options{
@@ -364,7 +364,7 @@ func TestDispatcher_QuarantineSurvivesAgentReconnect(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -385,7 +385,7 @@ func TestDispatcher_QuarantineSurvivesAgentReconnect(t *testing.T) {
 	// The agent drops and re-enrolls its session — a new hub session for the same agent.
 	conn.CloseNow()
 
-	reconnected := dialAgent(t, srv, agentID)
+	reconnected := dialAgent(t, srv, agentHub, agentID)
 	replyOnce(reconnected)
 
 	_, err = disp.Run(context.Background(), opts)
@@ -401,7 +401,7 @@ func TestDispatcher_LeaseBlocksScheduledAgainstManual(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
@@ -460,7 +460,7 @@ func TestDispatcher_RestartMidFlightKeepsTargetLeased(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	_ = dialAgent(t, srv, agentID)
+	_ = dialAgent(t, srv, agentHub, agentID)
 
 	// An intent left behind by the controller that died mid-flight.
 	err := queries.AcquireActionIntent(context.Background(), &db.ActionIntent{
@@ -502,7 +502,7 @@ func TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 	ctx := context.Background()
@@ -627,7 +627,7 @@ func TestDispatcher_SuccessDoesNotQuarantine(t *testing.T) {
 	t.Parallel()
 
 	srv, agentHub, agentID, queries := setupHub(t)
-	conn := dialAgent(t, srv, agentID)
+	conn := dialAgent(t, srv, agentHub, agentID)
 
 	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 

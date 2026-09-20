@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 var errQueueAuditFailure = errors.New("audit write failed")
@@ -299,16 +300,9 @@ func TestAuditQueue_SubmitAfterDrainStillWrites(t *testing.T) {
 
 	queue.Submit(testEvent("cont-late"))
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(aud.recorded()) == 1 {
-			return
-		}
-
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	t.Error("a record submitted after Drain was never written")
+	testsync.WaitFor(t, 5*time.Second, "a record submitted after Drain to be written", func() bool {
+		return len(aud.recorded()) == 1
+	})
 }
 
 // TestAuditQueue_DrainIsIdempotent pins that a second Drain neither panics on the already-closed

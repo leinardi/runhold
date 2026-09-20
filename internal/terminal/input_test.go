@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -109,14 +110,9 @@ func TestInput_AdmittedBeforeReplacementIsStillDelivered(t *testing.T) {
 		t.Fatalf("Input: %v", inputErr)
 	}
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(fake.sendWaitEnvelopes()) > 0 {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+	testsync.WaitFor(t, terminalWaitTimeout, "the first input to reach the agent", func() bool {
+		return len(fake.sendWaitEnvelopes()) > 0
+	})
 
 	_, err := mgr.Attach(context.Background(), aliceIdent, terminal.AttachParams{
 		SessionID: first.SessionID,
@@ -128,9 +124,9 @@ func TestInput_AdmittedBeforeReplacementIsStillDelivered(t *testing.T) {
 		t.Fatalf("Attach: %v", err)
 	}
 
-	if !inputReached(t, fake, "early") {
-		t.Error("input admitted before the replacement was discarded")
-	}
+	// Admitted before the replacement was discarded: the input the first attachment sent while it
+	// still held the session must reach the agent.
+	waitForInput(t, fake, "early")
 }
 
 // TestInput_QueuedForAnOldGenerationIsPurged is the other half of the rule: what the displaced

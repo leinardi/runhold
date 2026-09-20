@@ -103,12 +103,12 @@ func TestBindAgentNode_ClaimsUnboundNodeOnHello(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -150,12 +150,12 @@ func TestBindAgentNode_DockerUnavailableReportsUnknown(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	// SwarmRole claims "manager" and SelfNodeID is set, but DockerAvailable is false: "unknown"
@@ -177,12 +177,12 @@ func TestBindAgentNode_NonSwarmHostReportsNonSwarm(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -201,12 +201,12 @@ func TestBindAgentNode_PreV06AgentSwarmRoleReportsUnknownNotNonSwarm(t *testing.
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	// A pre-v0.6 agent never populates SelfNodeID, but a real manager still reports its Swarm
@@ -228,12 +228,12 @@ func TestBindAgentNode_RefusesCompetingClaimWhileIncumbentOnline(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentA, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+	connA, connB, agentB := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 	sendHello(t, ctx, connA, &wire.HelloPayload{
 		SwarmRole:       "manager",
@@ -275,12 +275,12 @@ func TestBindAgentNode_SameAgentReclaimingItsOwnNodeIsNotRefused(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -311,12 +311,12 @@ func TestBindAgentNode_HandoffAfterIncumbentOffline30Minutes(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentA, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+	connA, connB, agentB := dialSecondTestAgent(t, ctx, fixture, agentA)
 
 	sendHello(t, ctx, connA, &wire.HelloPayload{
 		SwarmRole:       "manager",
@@ -372,12 +372,12 @@ func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -422,12 +422,12 @@ func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *te
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -468,12 +468,12 @@ func TestBindAgentNode_DefinitiveNonSwarmReleasesExistingBinding(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendHello(t, ctx, conn, &wire.HelloPayload{
@@ -519,12 +519,12 @@ func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen", "2020-01-01T00:00:02Z", 2)
@@ -566,12 +566,12 @@ func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen-zero", "2020-01-02T00:00:02Z", 2)
@@ -605,12 +605,12 @@ func TestHandleInventorySnapshot_RejectsNegativeGeneration(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen-neg", "2020-01-03T00:00:00Z", -1)
@@ -671,12 +671,12 @@ func TestNodeMembership_LeaderConfirmedRemovalAndRejoin(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendNodesAndServiceSnapshot(t, ctx, conn, "2020-01-01T00:00:00Z", "node-stays", "node-leaves")
@@ -730,12 +730,12 @@ func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	// Seed node-worker-visible via a leader-confirmed snapshot first (two reports).
@@ -791,12 +791,12 @@ func TestTaskIngestion_KeepsNodeIDForDepartedButPersistedNode(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	// Persist node-task-owner via its own snapshot first.

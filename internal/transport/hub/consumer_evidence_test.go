@@ -38,12 +38,12 @@ func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendContainerEvidenceSnapshot(t, ctx, conn, "2026-03-03T00:00:00Z", &wire.ContainerRecord{
@@ -126,12 +126,12 @@ func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendContainerEvidenceSnapshot(t, ctx, conn, "2026-03-04T00:00:00Z", &wire.ContainerRecord{
@@ -185,12 +185,12 @@ func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) 
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendContainerEvidenceSnapshot(t, ctx, conn, "2026-03-07T00:00:00Z", &wire.ContainerRecord{
@@ -236,12 +236,12 @@ func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
+	agentID, queries := fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	sendServiceRefsSnapshot(t, ctx, conn, "2026-03-05T00:00:00Z", &wire.ServiceRecord{
@@ -316,12 +316,12 @@ func TestConsumerEvidence_VolumeFirstSeenAtStampedOnce(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentID, queries, sqlDB := fixture.srv, fixture.agentID, fixture.queries, fixture.sqlDB
+	agentID, queries, sqlDB := fixture.agentID, fixture.queries, fixture.sqlDB
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	before := time.Now().UTC().Add(-time.Second)

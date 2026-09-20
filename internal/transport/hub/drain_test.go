@@ -42,9 +42,9 @@ func TestDrainSessions_WaitsForSessionTeardown(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
+	agentHub, agentID, queries := fixture.hub, fixture.agentID, fixture.queries
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	ctx := context.Background()
@@ -150,9 +150,9 @@ func TestDrainSessions_ReturnsErrorWhenContextExpires(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	srv, agentHub, agentID, sqlDB := fixture.srv, fixture.hub, fixture.agentID, fixture.sqlDB
+	agentHub, agentID, sqlDB := fixture.hub, fixture.agentID, fixture.sqlDB
 
-	conn := dialHubAgent(t, srv, agentID)
+	conn := fixture.dialAgent(t, agentID)
 	defer conn.CloseNow()
 
 	tx, err := sqlDB.BeginTx(context.Background(), nil)

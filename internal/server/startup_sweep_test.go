@@ -42,6 +42,7 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // errFakeRegistryUnreachable is returned unconditionally by alwaysFailRegistryClient, standing in
@@ -182,30 +183,21 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 	// under test (notifications started first) is preserved regardless.
 	srv.RunStartupSweepNow(ctx)
 
-	deadline := time.Now().Add(10 * time.Second)
-
-	found := false
-	for time.Now().Before(deadline) && !found {
-		for _, call := range webhook.received() {
-			if call.Event == "image_check.stale" &&
-				strings.Contains(call.ResourceID, trackedImageRef) {
-				found = true
-
-				break
+	testsync.WaitFor(
+		t,
+		10*time.Second,
+		"an image_check.stale webhook notification for "+trackedImageRef,
+		func() bool {
+			for _, call := range webhook.received() {
+				if call.Event == "image_check.stale" &&
+					strings.Contains(call.ResourceID, trackedImageRef) {
+					return true
+				}
 			}
-		}
 
-		if !found {
-			time.Sleep(20 * time.Millisecond)
-		}
-	}
-
-	if !found {
-		t.Fatalf(
-			"expected an image_check.stale webhook notification for %q, got calls: %+v",
-			trackedImageRef, webhook.received(),
-		)
-	}
+			return false
+		},
+	)
 }
 
 // orderRecorder captures the relative order in which independent parts of the startup sweep fire,

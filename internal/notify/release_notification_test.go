@@ -22,6 +22,7 @@ package notify_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -31,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/notify"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 const releaseRef = "docker.io/library/nginx:1.2.3"
@@ -224,20 +226,16 @@ func settle() {
 func waitForRecordSlowly(t *testing.T, recorder *fakeRecorder) notify.DispatchRecord {
 	t.Helper()
 
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		records := recorder.received()
-		if len(records) > 0 {
-			return records[0]
-		}
+	testsync.WaitFor(t, slowRecordTimeout, "a dispatch record", func() bool {
+		return len(recorder.received()) > 0
+	})
 
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	t.Fatal("no dispatch record arrived")
-
-	return notify.DispatchRecord{}
+	return recorder.received()[0]
 }
+
+// slowRecordTimeout is well past the ordinary test budget because the outcome it waits for is only
+// decided when a blocking publish gives up.
+const slowRecordTimeout = 10 * time.Second
 
 // testDedupWindow is the near-zero dedup window every release fixture runs with. A case that
 // publishes twice about the same image must leave a gap wider than this, or dedup — a different
@@ -247,19 +245,11 @@ const testDedupWindow = time.Millisecond
 func waitForMarks(t *testing.T, watermarks *fakeWatermarks, want int) []markCall {
 	t.Helper()
 
-	deadline := time.Now().Add(testWaitTimeout)
-	for time.Now().Before(deadline) {
-		calls := watermarks.received()
-		if len(calls) >= want {
-			return calls
-		}
+	testsync.WaitFor(t, testWaitTimeout, fmt.Sprintf("%d watermark advances", want), func() bool {
+		return len(watermarks.received()) >= want
+	})
 
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	t.Fatalf("watermark advances = %d, want %d", len(watermarks.received()), want)
-
-	return nil
+	return watermarks.received()
 }
 
 // TestReleaseNotification_ExplicitRouteDeliversAndMarks is the happy path of D6: routed, delivered,

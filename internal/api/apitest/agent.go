@@ -31,13 +31,14 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// sessionSettle is how long AnswerOnce waits after the handshake for the hub to register the
-// session; a dispatch sent before then would find no agent.
-const sessionSettle = 50 * time.Millisecond
+// sessionSettle bounds how long AnswerOnce waits for the hub to register the session; a dispatch
+// sent before then would find no agent.
+const sessionSettle = time.Second
 
 // AnswerOnce connects a fake agent to agentHub as agentID, answers the first action request with
 // success carrying inline as its output, and reports the action it was asked for on the returned
@@ -102,6 +103,11 @@ func connectFakeAgent(
 ) <-chan wire.ActionType {
 	tb.Helper()
 
+	// Read before the dial: a redial of the same agent supersedes the session already registered,
+	// so "some session exists" is true before the new one lands and would let a dispatch go to the
+	// session this connection is about to replace.
+	previous, _ := agentHub.CurrentSessionID(agentID)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/connect", agentHub.ConnectHandler)
 
@@ -123,7 +129,16 @@ func connectFakeAgent(
 
 	tb.Cleanup(func() { _ = conn.CloseNow() })
 
-	time.Sleep(sessionSettle)
+	testsync.WaitFor(
+		tb,
+		sessionSettle,
+		"the hub to register the fake agent's new session",
+		func() bool {
+			current, ok := agentHub.CurrentSessionID(agentID)
+
+			return ok && current != previous
+		},
+	)
 
 	actions := make(chan wire.ActionType, 1)
 

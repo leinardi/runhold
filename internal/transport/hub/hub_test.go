@@ -34,6 +34,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -158,9 +159,8 @@ func sendNodeSnapshot(
 func dialSecondTestAgent(
 	t *testing.T,
 	ctx context.Context,
-	srv *httptest.Server,
+	fixture *hubServer,
 	agentA string,
-	queries *db.Queries,
 ) (connA, connB *websocket.Conn, agentB string) {
 	t.Helper()
 
@@ -168,7 +168,7 @@ func dialSecondTestAgent(
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := fixture.queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentB,
 		TokenHash:     tokenHash,
 		Hostname:      "hub-test-host-2",
@@ -182,7 +182,7 @@ func dialSecondTestAgent(
 		t.Fatalf("insert second agent: %v", err)
 	}
 
-	wsURL := "ws" + srv.URL[4:] + "/connect"
+	wsURL := "ws" + fixture.srv.URL[4:] + "/connect"
 
 	connA, respA, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
 		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentA + ":rawtoken"}},
@@ -210,7 +210,8 @@ func dialSecondTestAgent(
 
 	t.Cleanup(func() { connB.CloseNow() })
 
-	time.Sleep(50 * time.Millisecond)
+	fixture.waitForSession(t, agentA)
+	fixture.waitForSession(t, agentB)
 
 	return connA, connB, agentB
 }
@@ -300,17 +301,65 @@ func drainEvents(sub *eventbus.Subscription) {
 	}
 }
 
-func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Conn {
+// dialAgent connects as agentID and returns once the hub has registered the new session.
+//
+// Waiting on the registration rather than sleeping past it is the difference between a test that
+// is slow and one that is wrong: everything these tests do next -- sending to the agent, asserting
+// on what the snapshot produced -- is addressed to a session that must already exist, and a fixed
+// pause is a guess about a machine.
+//
+// The condition is a session ID *different* from the one registered before the dial, not merely
+// a session ID. A reconnect supersedes an existing session, so "some session is registered" is
+// already true the moment it starts, and a test that proceeded on it would register its streams
+// against the session it is about to replace.
+func (fix *hubServer) dialAgent(t *testing.T, agentID string) *websocket.Conn {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	previous, _ := fix.hub.CurrentSessionID(agentID)
+
+	conn := fix.dialAgentUnregistered(t, agentID)
+
+	testsync.WaitFor(t, sessionWait, "the hub to register the new session", func() bool {
+		current, ok := fix.hub.CurrentSessionID(agentID)
+
+		return ok && current != previous
+	})
+
+	return conn
+}
+
+// waitForSession waits until the hub has registered a session for agentID, for a test that dialed
+// the socket itself rather than through dialAgent.
+func (fix *hubServer) waitForSession(t *testing.T, agentID string) {
+	t.Helper()
+
+	testsync.WaitFor(t, sessionWait, "the hub to register the session", func() bool {
+		_, ok := fix.hub.CurrentSessionID(agentID)
+
+		return ok
+	})
+}
+
+// dialAgentUnregistered connects as agentID without waiting for the hub to register the session.
+// For the one case where registration is the thing under test and may never happen at all.
+func (fix *hubServer) dialAgentUnregistered(t *testing.T, agentID string) *websocket.Conn {
+	t.Helper()
+
+	// t.Context rather than a fresh background context: the handshake belongs to this test, and
+	// deriving from it keeps a caller that already holds a context from having to thread one in
+	// just to dial.
+	ctx, cancel := context.WithTimeout(t.Context(), dialTimeout)
 	defer cancel()
 
-	conn, wsResp, err := websocket.Dial(ctx, "ws"+srv.URL[4:]+"/connect", &websocket.DialOptions{
-		HTTPHeader: http.Header{
-			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+	conn, wsResp, err := websocket.Dial(
+		ctx,
+		"ws"+fix.srv.URL[4:]+"/connect",
+		&websocket.DialOptions{
+			HTTPHeader: http.Header{
+				"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+			},
 		},
-	})
+	)
 	if wsResp != nil && wsResp.Body != nil {
 		wsResp.Body.Close()
 	}
@@ -319,11 +368,14 @@ func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket
 		t.Fatalf("dial: %v", err)
 	}
 
-	// Give the hub time to register the session.
-	time.Sleep(50 * time.Millisecond)
-
 	return conn
 }
+
+// sessionWait is how long a hub test waits for the hub to reach a state its own API reports.
+const sessionWait = 5 * time.Second
+
+// dialTimeout bounds the websocket handshake itself.
+const dialTimeout = 10 * time.Second
 
 // writeSnapshot marshals and sends an inventory.snapshot envelope over conn.
 func writeSnapshot(
