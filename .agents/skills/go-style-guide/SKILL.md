@@ -318,6 +318,154 @@ named constant. Test files are exempt.
 
 ---
 
+## 16. Reuse before writing
+
+Every helper below exists because the hand-written version of it was written more than once and
+the copies disagreed. Before adding a preflight, a context, a decoder, a wait or a fixture, check
+whether one of these already answers the question — and if it nearly does, extend it rather than
+forking it.
+
+| Need | Use | Not |
+| --- | --- | --- |
+| Any error response from an HTTP handler | `internal/api/apierr` — `WriteNotFound`, `WriteUnauthenticated`, `WriteForbidden`, `WriteInternal`, `WriteError` with a stable snake_case code | a hand-built JSON error body |
+| A mutation that must outlive the request | `opctx.Detach(req.Context(), 0)` — `0` is `opctx.DefaultBudget` (5 minutes), which is what every handler uses | `req.Context()`, which a browser disconnect cancels mid-mutation |
+| An operation that owns a longer-than-default action | `opctx.Detach(ctx, dispatcher.OperationBudgetFor(timeout))` — the action budget plus settle headroom; today only `dispatcher.Begin` needs it | inventing a duration at the call site |
+| Network / volume / config / secret removal | `internal/api/resourceremove` — `GateSafety`, `Dispatch`, `WriteRouteError` | a fourth hand-copied destructive preflight |
+| Is this resource removable at all | `internal/removal` (support policy, allowlist) with `internal/consumers` (is anything using it) | one boolean that tries to mean both |
+| Reading a stored Docker label blob | `internal/labels` — `DecodeJSON`, `DecodeJSONStrict` | an inline `json.Unmarshal` with its own idea of what a malformed blob means |
+| Waiting in a test for another goroutine | `testsync.WaitFor` | `time.Sleep` with a guessed duration |
+| A migrated database in a unit test | `dbtest.Open(t)` / `dbtest.Queries(t)` | `db.Open` + `db.Migrate` per test (keep those only for tests *of* migrations) |
+| An `internal/api` handler test | `internal/api/apitest` — request/response helpers, hub stand-ins, inventory seed builders | a private harness that drifts from the others |
+
+`Detach` on a context that is already detached reuses the outer operation and hands back a no-op
+`Cancel`, so a handler that set its own budget keeps it: the dispatcher's budget does not silently
+shorten an operation the caller owns.
+
+**One error envelope.** `apierr` is the only thing that may write an error body. A new failure mode
+gets a new stable code there, not a bespoke shape at one call site: the frontend switches on those
+codes, and a handler that invents its own leaves a client that cannot tell what happened. This is
+the rule, not yet a description of every line. `http.Error` still survives in four places, all of
+them on documented `/api` paths, and all of them debt:
+
+- `internal/api/nodes/handler.go` and `internal/api/agents/handler.go` — scheduled for removal.
+- `internal/server/meta_handlers.go` (`handleMe`, `handleServerInfo`, serving `/api/me` and
+  `/api/server/info`) — equally debt, but nothing is scheduled to clean it up yet.
+- `internal/transport/hub/session.go` (`ConnectHandler`, serving `/api/agents/connect`) — the one
+  with an argument for it: the response goes to an agent failing a WebSocket upgrade, not to the
+  frontend. It is still not a pattern to copy.
+
+Do not copy any of them, and do not add one.
+
+---
+
+## 17. Comments carry rationale; history goes in the commit
+
+A comment says **why the code is the way it is** — the constraint, the failure it avoids, the
+alternative that was rejected and what broke. It does not narrate what changed, when, or at whose
+request. That belongs in the commit body, where `git log` and `git blame` can find it and where it
+does not rot as the code moves.
+
+```go
+// Bad — history in the code.
+// Changed in v0.5 after the review; used to use the request context.
+
+// Good — rationale in the code.
+// Detached from the request context on purpose: a browser disconnect must not cancel the wait,
+// unregister the result waiter and drop the audit write while the agent carries on mutating.
+```
+
+The same rule is what makes `//nolint` explanations useful: say why the fix does not apply here,
+not that the linter complained.
+
+---
+
+## 18. Audit policy by mutation class
+
+"Every mutating action must produce an audit event" is the invariant. *How* it is satisfied depends
+on whether the mutation is the controller's own, or something an agent did to Docker that cannot be
+taken back. Four classes, each with code that already implements it — copy that shape.
+
+### (a) Controller-local database mutation
+
+The audit row and the state change go in **one transaction**, and the event is published **after**
+the commit.
+
+`internal/api/agents/revoke.go` (`commitRevocation`): `BeginTx`, `RevokeAgent`,
+`audit.New(qtx).Record`, `Commit`, then `PublishAudit`. An audit insert that fails rolls the
+revocation back, so the token stays valid, the session is untouched and the request fails — there
+is no state in which a credential is withdrawn without a record of who withdrew it. Publishing
+after the commit is equally deliberate: a subscriber must never see an event for a transaction that
+then rolled back.
+
+**This class writes no failure event, and that supersedes the "both outcomes, success and failure"
+rule in the `mutating-action` skill (§1) for class (a).** That rule is right for a mutation whose
+effect is already out in the world when it fails — there, a failure nobody recorded is a mutation
+nobody can account for. Here the transaction is the accounting: a rollback leaves no mutation to
+record, so a failure row would describe something that did not happen. Add a failure `Record` only
+outside the transaction's reach.
+
+### (b) Agent-dispatched Docker mutation
+
+The intent is recorded **before** dispatch, and a failure to record it fails the request closed —
+nothing is sent.
+
+`internal/dispatcher/dispatcher.go`: `AcquireActionIntent` claims the intent and the target's
+dispatch lease before the action reaches the agent, and `errNoLifecycleStore` refuses to dispatch
+at all when the lifecycle tables are missing, because dispatching would perform a mutation with no
+intent, no lease and no audit trail. Note what the intent is *not*: it describes an intention, not
+an event, so an exchange that never produced an answer discards the pre-dispatch outcome.
+
+What it records instead is the safety property of the whole class. An unanswered mutation is
+`audit.ResultIndeterminate`, never `ResultFailure` (`classifyOutcome` → `undecidedOutcome`): the
+agent may have applied it, and a failure row would tell an operator the opposite. A send that never
+left the controller *is* a failure, because nothing was mutated. An action whose repetition is not
+harmless sets `QuarantineOnIndeterminate`, which blocks further dispatch against that target until
+an operator acknowledges the unresolved outcome — per action, not globally, because a Compose
+refresh recreates containers while a restart does not.
+
+### (c) Settlement of a mutation that already happened
+
+Once the agent reports success, the mutation cannot be rolled back. If the record cannot be
+completed, the honest answer is **207 Multi-Status**, not 500.
+
+`internal/api/apierr/dispatch.go`: `WriteIncompleteRecord` answers 207 with an
+`IncompleteRecordResponse` carrying `mutationPerformed: true`, which is what tells the client not
+to retry — a 500 would invite exactly the retry that must not happen, because the action already
+took effect and repeating it would apply it twice. It is reached from `Wait`, when `settle` returns
+an error and the dispatcher hands back an `IncompleteRecordError`.
+
+Only that one outcome is class (c). `apierr.WriteDispatchError` is the single mapper from a
+dispatcher sentinel to a response, and the other three codes it writes belong to earlier moments,
+where nothing was mutated:
+
+| Code | Status | Where it comes from |
+| --- | --- | --- |
+| `target_busy` | 409 | `Begin`, when `AcquireActionIntent` finds another operation holding the lease — pre-dispatch refusal |
+| `target_quarantined` | 409 | `Begin`'s quarantine check — pre-dispatch refusal |
+| `timeout` | 504 | the exchange, when the agent does not answer inside the action budget |
+| `audit_record_incomplete` | 207 | a failed `settle`, whatever the exchange returned — `Wait` checks the settle error first, because a mutation that may have taken effect must not be reported as a plain failure |
+
+Answering 207 with `mutationPerformed` for a busy or quarantined target would tell a client a
+mutation happened that never left the controller. Reach for it only on the last row.
+
+### (d) Automatic lifecycle and sweep retries
+
+Anything that runs without a caller needs its retry policy written down where the constants live,
+because nobody is watching it fail.
+
+`internal/dispatcher/sweep.go`: `IntentExpiry` (15 minutes, comfortably beyond the longest action
+budget, so a merely slow operation settles itself) and `SweepInterval` (one minute). The sweep does
+not retry the action — it converts an abandoned intent into an `indeterminate` audit event plus a
+quarantine, through the same claim-append-delete transaction the normal path uses, so the target is
+never momentarily free between the two. `internal/registry`'s host backoff is the other shape: a
+policy persisted in the database, so a controller that restarts mid-backoff does not resume asking
+a registry that just objected.
+
+New background work states its interval, its expiry or attempt bound, and what it does with an
+outcome it cannot classify — in the code, next to the constants.
+
+---
+
 ## Quick checklist before submitting Go code
 
 - [ ] Imports in 3 groups: stdlib / third-party / local, alphabetical within each
@@ -329,3 +477,7 @@ named constant. Test files are exempt.
 - [ ] No `FIXME` comments
 - [ ] Function statement count ≤ 50
 - [ ] No shadowed variables
+- [ ] Checked §16 for an existing helper before writing a new one; errors go through `apierr`
+- [ ] Comments say why, not what changed — history is in the commit body
+- [ ] Mutation follows its class in §18: same transaction, intent before dispatch, 207 on an
+      unrecordable success, or a written retry policy

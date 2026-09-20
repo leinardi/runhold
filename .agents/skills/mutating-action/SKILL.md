@@ -28,6 +28,9 @@ HTTP handler (internal/api/<resource>/actions.go)
   `TargetName`. Copy the pattern from `internal/api/services/actions.go` `Restart`.
 - **Audit is automatic only through `dispatcher.Run`.** A mutation that bypasses the
   dispatcher must call `audit.Auditor.Record` explicitly — both outcomes, success and failure.
+  The one exception is a controller-local mutation whose audit row shares a transaction with the
+  state change: there a rollback leaves nothing to account for, so no failure row is written. See
+  `go-style-guide` §18 for the four mutation classes and which shape each one owes.
 
 ## 2. RBAC
 
@@ -71,7 +74,8 @@ radius and state that IaC is untouched. Copy and edge cases:
 ## Checklist
 
 - [ ] Route in admin RBAC group
-- [ ] Audit event on success and failure (via `dispatcher.Run` or explicit `Record`)
+- [ ] Audit event on success and failure (via `dispatcher.Run` or explicit `Record`), or one
+      in-transaction row for a controller-local mutation (`go-style-guide` §18(a))
 - [ ] No declared-intent field written (see §3 list)
 - [ ] `api/openapi.yaml` updated + `make api-types`
 - [ ] Blast-radius confirm dialog + copy per spec
