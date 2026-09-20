@@ -221,7 +221,8 @@ from the suppression ratchet above.
 Read the matching skill before editing: `go-style-guide` (any `.go`), `design-system-guard`
 (`web/**`, design docs), `mutating-action` (new/changed mutating endpoint or dockerclient
 action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml`,
-`internal/api/*`, `web/src/api/*`).
+`internal/api/*`, `web/src/api/*`), `trust-boundary` (`internal/auth/**`, `internal/config/**`,
+`internal/server/router.go` and its middleware, enrollment, tokens, Dockerfiles).
 
 ## Architecture
 
