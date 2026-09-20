@@ -22,8 +22,9 @@ import { flushPromises } from '@vue/test-utils'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
-import { mountWithI18n } from '@/test/mount'
+import { mountWithQuery, makeQueryClient } from '@/test/mountQuery'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
+import { QueryClient } from '@tanstack/vue-query'
 
 type RuntimeDrawerProps = InstanceType<typeof RuntimeDrawer>['$props']
 
@@ -38,7 +39,8 @@ const logMocks = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
 }))
 
-vi.mock('@/api/logs', () => ({
+vi.mock('@/api/logs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/logs')>()),
   startContainerLogs: logMocks.startContainerLogs,
   startServiceLogs: logMocks.startServiceLogs,
   startAgentLogs: logMocks.startAgentLogs,
@@ -46,11 +48,22 @@ vi.mock('@/api/logs', () => ({
   stopLogStream: logMocks.stopLogStream,
 }))
 
-vi.mock('@/api/nodes', () => ({
-  inspectNode: vi.fn().mockResolvedValue({ ID: 'node-1', Runhold: { agentStatus: 'online' } }),
+const inspectMocks = vi.hoisted(() => ({
+  inspectNode: vi.fn(),
+  inspectContainer: vi.fn(),
+  inspectService: vi.fn(),
+  getTask: vi.fn(),
 }))
 
-vi.mock('@/api/logEvents', () => ({
+// importOriginal keeps each module's real query-key factory: the drawer picks a key family per
+// target type, and a stubbed factory would let it pick the wrong one without a test noticing.
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
+  inspectNode: inspectMocks.inspectNode,
+}))
+
+vi.mock('@/api/logEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/logEvents')>()),
   subscribeLogStream: vi.fn((_streamId: string, lines: (value: LogLine[]) => void, end: (info: LogEndInfo) => void) => {
     logMocks.onLines = lines
     logMocks.onEnd = end
@@ -58,21 +71,34 @@ vi.mock('@/api/logEvents', () => ({
   }),
 }))
 
-vi.mock('@/api/containers', () => ({
-  inspectContainer: vi.fn().mockResolvedValue({ Id: 'ctr-1' }),
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
+  inspectContainer: inspectMocks.inspectContainer,
 }))
 
-vi.mock('@/api/services', () => ({
-  inspectService: vi.fn().mockResolvedValue({ ID: 'svc-1' }),
+vi.mock('@/api/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/services')>()),
+  inspectService: inspectMocks.inspectService,
 }))
 
 const taskMocks = vi.hoisted(() => ({
   listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
-vi.mock('@/api/tasks', () => ({
+vi.mock('@/api/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/tasks')>()),
   listTasks: taskMocks.listTasks,
+  getTask: inspectMocks.getTask,
 }))
+
+function resetInspectMocks() {
+  inspectMocks.inspectNode.mockReset().mockResolvedValue({ ID: 'node-1', Runhold: { agentStatus: 'online' } })
+  inspectMocks.inspectContainer.mockReset().mockResolvedValue({ Id: 'ctr-1' })
+  inspectMocks.inspectService.mockReset().mockResolvedValue({ ID: 'svc-1' })
+  inspectMocks.getTask.mockReset().mockResolvedValue({ taskId: 'task-1' })
+}
+
+resetInspectMocks()
 
 vi.mock('reka-ui', async () => {
   const { passThrough } = await import('@/test/stubs')
@@ -103,9 +129,10 @@ function resetMocks() {
 
 // attach: the drawer's shortcut registrations are located by where its content sits in the
 // document, so a drawer never inserted into one answers no keys.
-function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = false) {
-  return mountWithI18n(RuntimeDrawer, {
+function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = false, queryClient?: QueryClient) {
+  return mountWithQuery(RuntimeDrawer, {
     attach,
+    queryClient,
     props: {
       initialTab: 'logs',
       open: true,
@@ -125,6 +152,15 @@ async function mountLogsDrawer(props: Partial<RuntimeDrawerProps> = {}) {
   await flushPromises()
 
   return wrapper
+}
+
+// The defaults main.ts installs. The drawer's inspect query has to override them: under a
+// 30-second stale time, returning to the tab would re-show the previous reading without asking the
+// agent, and with no second reading there is no diff to offer.
+function makeAppDefaultsQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 2 } },
+  })
 }
 
 const FIXED_NOW = new Date('2026-07-03T10:00:00Z')
@@ -299,28 +335,6 @@ describe('RuntimeDrawer logs', () => {
     expect(wrapper.text()).toContain('hello world')
     expect(wrapper.text()).toContain('read tcp: connection reset by peer')
     expect(wrapper.text()).not.toContain('# stream ended')
-  })
-})
-
-describe('RuntimeDrawer inspect', () => {
-  it('loads and displays inspect JSON on inspect tab', async () => {
-    const { inspectContainer } = await import('@/api/containers')
-    vi.mocked(inspectContainer).mockResolvedValueOnce({ Id: 'ctr-1', Status: 'running' })
-
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
-
-    await flushPromises()
-    expect(wrapper.text()).toContain('ctr-1')
-  })
-
-  it('shows error text when inspect fails', async () => {
-    const { inspectContainer } = await import('@/api/containers')
-    vi.mocked(inspectContainer).mockRejectedValueOnce(new Error('inspect failed'))
-
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
-
-    await flushPromises()
-    expect(wrapper.text()).toContain('inspect failed')
   })
 })
 
@@ -633,5 +647,169 @@ describe('RuntimeDrawer agent stream lease', () => {
     const wrapper = await mountLogsDrawer({ ...nodeProps, agentStatus: null })
 
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Inspect'])
+  })
+})
+
+// The inspect tab's cache and diff contract, as behaviour rather than as an implementation:
+// nothing is asked of an agent unless the tab that shows the answer is on screen, each target kind
+// is cached under its own key family, and the diff compares two readings of one target — never two
+// targets, and never a reading that arrived after the drawer moved on.
+describe('RuntimeDrawer inspect', () => {
+  beforeEach(() => {
+    resetInspectMocks()
+  })
+
+  it('loads and displays inspect JSON on inspect tab', async () => {
+    inspectMocks.inspectContainer.mockResolvedValueOnce({ Id: 'ctr-1', Status: 'running' })
+
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('ctr-1')
+  })
+
+  it('shows error text when inspect fails', async () => {
+    inspectMocks.inspectContainer.mockRejectedValueOnce(new Error('inspect failed'))
+
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('inspect failed')
+  })
+
+  // A read that rejects with something other than an Error still has to read as a failure: an
+  // empty message would render as "no inspect data", which is a different statement.
+  it('names a rejection that carries no message', async () => {
+    inspectMocks.inspectContainer.mockRejectedValueOnce('nope')
+
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('Failed to load inspect data')
+  })
+
+  function inspectText(wrapper: ReturnType<typeof mountRuntimeDrawer>): string {
+    return wrapper.find('.json-view').text()
+  }
+
+  function hasDiffToggle(wrapper: ReturnType<typeof mountRuntimeDrawer>): boolean {
+    return wrapper.findAll('.seg-btn').some((button) => button.text() === 'Diff')
+  }
+
+  // A drawer is mounted on every card of a list page, so a closed one that fetched would put a
+  // node round trip behind every row.
+  it('asks for nothing while the drawer is closed', async () => {
+    mountRuntimeDrawer({ initialTab: 'inspect', open: false })
+    await flushPromises()
+
+    expect(inspectMocks.inspectContainer).not.toHaveBeenCalled()
+  })
+
+  it('asks for nothing while a tab other than inspect is showing', async () => {
+    mountRuntimeDrawer({ initialTab: 'logs' })
+    await flushPromises()
+
+    expect(inspectMocks.inspectContainer).not.toHaveBeenCalled()
+  })
+
+  it('caches a node inspect under the agent-read key family', async () => {
+    const queryClient = makeQueryClient()
+    mountRuntimeDrawer(
+      { agentId: 'agent-1', agentStatus: 'online', initialTab: 'inspect', targetId: 'node-1', targetType: 'node', title: 'castor' },
+      false,
+      queryClient,
+    )
+    await flushPromises()
+
+    expect(queryClient.getQueryData(['agent-read', 'inspect', 'node', 'node-1'])).toEqual({
+      ID: 'node-1',
+      Runhold: { agentStatus: 'online' },
+    })
+  })
+
+  // A task is persisted inventory the controller already holds, not an agent round trip, so it
+  // keeps the canonical task key rather than gaining a second family of its own.
+  it('caches a task under the canonical task detail key', async () => {
+    const queryClient = makeQueryClient()
+    mountRuntimeDrawer(
+      { initialTab: 'inspect', targetId: 'task-1', targetType: 'task', title: 'api.1' },
+      false,
+      queryClient,
+    )
+    await flushPromises()
+
+    expect(queryClient.getQueryData(['tasks', 'detail', 'task-1'])).toEqual({ taskId: 'task-1' })
+  })
+
+  it('passes the abort signal on to the fetcher', async () => {
+    mountRuntimeDrawer({ initialTab: 'inspect' })
+    await flushPromises()
+
+    expect(inspectMocks.inspectContainer).toHaveBeenCalledWith('ctr-1', expect.any(AbortSignal))
+  })
+
+  it('offers a diff when the same target answers differently than it did', async () => {
+    inspectMocks.inspectContainer
+      .mockResolvedValueOnce({ Id: 'ctr-1', State: { Status: 'running' } })
+      .mockResolvedValue({ Id: 'ctr-1', State: { Status: 'exited' } })
+
+    // Mounted against the client the product builds: this is the interaction a stale time would
+    // silently disable.
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' }, false, makeAppDefaultsQueryClient())
+    await flushPromises()
+    expect(hasDiffToggle(wrapper)).toBe(false)
+
+    // Leaving the tab and coming back is a fresh reading of the same target.
+    await wrapper.setProps({ initialTab: 'logs' })
+    await flushPromises()
+    await wrapper.setProps({ initialTab: 'inspect' })
+    await flushPromises()
+
+    expect(hasDiffToggle(wrapper)).toBe(true)
+    expect(inspectText(wrapper)).toContain('exited')
+  })
+
+  it('clears the diff when the drawer moves to another target', async () => {
+    inspectMocks.inspectContainer
+      .mockResolvedValueOnce({ Id: 'ctr-1', State: { Status: 'running' } })
+      .mockResolvedValueOnce({ Id: 'ctr-1', State: { Status: 'exited' } })
+      .mockResolvedValue({ Id: 'ctr-2', State: { Status: 'running' } })
+
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' })
+    await flushPromises()
+    await wrapper.setProps({ initialTab: 'logs' })
+    await flushPromises()
+    await wrapper.setProps({ initialTab: 'inspect' })
+    await flushPromises()
+    expect(hasDiffToggle(wrapper)).toBe(true)
+
+    await wrapper.setProps({ targetId: 'ctr-2' })
+    await flushPromises()
+
+    expect(hasDiffToggle(wrapper)).toBe(false)
+    expect(inspectText(wrapper)).toContain('ctr-2')
+  })
+
+  // The slow answer for the target the operator left must not land on the one they moved to.
+  it('does not let a late answer for the previous target replace the current one', async () => {
+    let releaseFirst: (value: Record<string, unknown>) => void = () => {}
+    inspectMocks.inspectContainer
+      .mockImplementationOnce(() => new Promise<Record<string, unknown>>((resolve) => {
+        releaseFirst = resolve
+      }))
+      .mockResolvedValue({ Id: 'ctr-2' })
+
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' })
+    await flushPromises()
+
+    await wrapper.setProps({ targetId: 'ctr-2' })
+    await flushPromises()
+    expect(inspectText(wrapper)).toContain('ctr-2')
+
+    releaseFirst({ Id: 'ctr-1' })
+    await flushPromises()
+
+    expect(inspectText(wrapper)).toContain('ctr-2')
+    expect(inspectText(wrapper)).not.toContain('ctr-1')
   })
 })

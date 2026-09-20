@@ -52,7 +52,7 @@ describe('NodeCard attribute pass-through', () => {
     const wrapper = mount(NodeCard, {
       props: { node },
       attrs: { 'data-shortcut-row': 'node-1', tabindex: '-1' },
-      global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
+      global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
     })
 
     const card = wrapper.get('article.ncard')
@@ -64,7 +64,7 @@ describe('NodeCard attribute pass-through', () => {
 function mountCard(overrides: Partial<Node>, diskPressure?: 'danger' | 'warn') {
   return mount(NodeCard, {
     props: { node: makeNode({ ...node, ...overrides }), diskPressure },
-    global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
+    global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
   })
 }
 

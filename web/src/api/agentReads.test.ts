@@ -32,6 +32,7 @@ import { imageKeys } from './images'
 const agentKeys: Record<string, readonly unknown[]> = {
   inspectService: agentReadKeys.inspectService('svc-1'),
   inspectContainer: agentReadKeys.inspectContainer('ctr-1'),
+  inspectNode: agentReadKeys.inspectNode('node-1'),
   inspectNetwork: agentReadKeys.inspectNetwork('net-1'),
   inspectConfig: agentReadKeys.inspectConfig('cfg-1'),
   inspectSecret: agentReadKeys.inspectSecret('sec-1'),

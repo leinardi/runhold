@@ -126,6 +126,7 @@
       "loading": "Loading inspect data…",
       "noData": "No inspect data available.",
       "copyError": "Failed to copy JSON",
+      "loadError": "Failed to load inspect data",
       "inspect": "inspect",
       "diff": "Diff"
     },

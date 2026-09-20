@@ -45,10 +45,6 @@ import {
 } from 'reka-ui'
 import { useShortcutContext, type ShortcutEntityType } from '@/composables/useShortcutContext'
 import { containerActions, workloadActions } from '@/actions/actionDefs'
-import { inspectContainer } from '@/api/containers'
-import { inspectService } from '@/api/services'
-import { inspectNode } from '@/api/nodes'
-import { getTask } from '@/api/tasks'
 import {
   renewLogStream,
   startAgentLogs,
@@ -66,10 +62,8 @@ import InspectTab from '@/components/runtime/InspectTab.vue'
 import LogsTab from '@/components/runtime/LogsTab.vue'
 import TerminalTab from '@/components/runtime/TerminalTab.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
-import { useJsonInspect } from '@/composables/useJsonInspect'
+import { useRuntimeInspect, type RuntimeTargetType } from '@/composables/useRuntimeInspect'
 import type { RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
-
-type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -96,11 +90,9 @@ const emit = defineEmits<{
 // Settled below, once the tabs this target has are known.
 const activeTab = ref<RuntimeTab>('inspect')
 const fullScreen = ref(false)
-const inspectData = ref<Record<string, unknown> | null>(null)
-const prevInspectData = ref<Record<string, unknown> | null>(null)
-const inspectError = ref<string | null>(null)
-const inspectLoading = ref(false)
 const inspectView = ref<'pretty' | 'raw' | 'diff'>('pretty')
+// Set when the clipboard refuses a copy; the read's own failure is reported by the query below.
+const copyError = ref<string | null>(null)
 const copied = ref(false)
 const logsLive = ref(true)
 const { t } = useI18n()
@@ -133,7 +125,6 @@ const terminalContainerId = ref<string | null>(null)
 const terminalTasksLoading = ref(false)
 const terminalTasksError = ref<string | null>(null)
 
-let inspectRequest = 0
 let logsRequest = 0
 let terminalTasksRequest = 0
 let activeStreamId: string | null = null
@@ -150,13 +141,6 @@ const tabIcon = computed(() => {
   if (activeTab.value === 'terminal') return SquareTerminal
   return FileJson
 })
-
-const inspectText = computed(() => {
-  if (!inspectData.value) return ''
-  return inspectView.value !== 'raw' ? JSON.stringify(inspectData.value, null, 2) : JSON.stringify(inspectData.value)
-})
-
-const { hasDiff, diffLines } = useJsonInspect(prevInspectData, inspectData)
 
 const visibleLogLines = computed(() => {
   if (logsLineCap.value === 'all') return logsLines.value
@@ -219,6 +203,25 @@ function availableTab(tab: RuntimeTab | undefined): RuntimeTab {
 
 activeTab.value = availableTab(props.initialTab)
 
+// Created after the opening tab is settled: the query's enabled flag is read the moment it is
+// created, and a drawer opened straight onto Logs must not have already asked an agent to inspect.
+const { inspectDocument, isLoading: inspectLoading, errorMessage: inspectReadError, hasDiff, diffLines } = useRuntimeInspect({
+  open: () => props.open,
+  active: () => activeTab.value === 'inspect',
+  targetType: () => props.targetType,
+  targetId: () => props.targetId,
+})
+
+const inspectError = computed(() => copyError.value ?? inspectReadError.value)
+
+const inspectText = computed(() => {
+  if (!inspectDocument.value) return ''
+
+  return inspectView.value !== 'raw'
+    ? JSON.stringify(inspectDocument.value, null, 2)
+    : JSON.stringify(inspectDocument.value)
+})
+
 // Container targets attach directly; service targets resolve to one of their running task
 // containers (picked below), since the terminal wire protocol always addresses one container.
 const terminalContainerIdResolved = computed(() => (
@@ -262,35 +265,6 @@ function shortDateTime(value: Date): string {
     minute: '2-digit',
     month: 'short',
   })
-}
-
-// fallow-ignore-next-line complexity
-async function loadInspect() {
-  if (!props.open || activeTab.value !== 'inspect') return
-  const request = ++inspectRequest
-  inspectLoading.value = true
-  inspectError.value = null
-  const previous = inspectData.value
-  inspectData.value = null
-  try {
-    const data = props.targetType === 'service'
-      ? await inspectService(props.targetId)
-      : props.targetType === 'node'
-        ? await inspectNode(props.targetId)
-        : props.targetType === 'task'
-          ? await getTask(props.targetId)
-          : await inspectContainer(props.targetId)
-    if (request !== inspectRequest) return
-    if (previous && JSON.stringify(previous) !== JSON.stringify(data)) {
-      prevInspectData.value = previous
-    }
-    inspectData.value = data
-  } catch (err) {
-    if (request !== inspectRequest) return
-    inspectError.value = err instanceof Error ? err.message : 'Failed to load inspect data'
-  } finally {
-    if (request === inspectRequest) inspectLoading.value = false
-  }
 }
 
 function formatLogLine(line: LogLine): string {
@@ -462,6 +436,7 @@ async function loadTerminalTasks() {
 
 async function copyJson() {
   if (!inspectText.value) return
+  copyError.value = null
   try {
     await navigator.clipboard.writeText(inspectText.value)
     copied.value = true
@@ -470,7 +445,7 @@ async function copyJson() {
       copied.value = false
     }, 1400)
   } catch {
-    inspectError.value = t('drawer.inspect.copyError')
+    copyError.value = t('drawer.inspect.copyError')
   }
 }
 
@@ -554,10 +529,10 @@ watch(
       fullScreen.value = false
       replicaSheetOpen.value = false
       copied.value = false
+      copyError.value = null
       return
     }
     if (props.targetType !== prevType || props.targetId !== prevId) {
-      prevInspectData.value = null
       logsRangeUserSet.value = false
       logsRange.value = null
       logsRangeLabel.value = t('drawer.range.preset15m')
@@ -569,20 +544,18 @@ watch(
   },
 )
 
+// A refused clipboard write is reported where the document goes, so it has to go as soon as there
+// is a document to show again. Closing the drawer clears it too — otherwise one denied copy hides
+// the JSON for as long as the drawer stays on this target.
+watch(activeTab, () => {
+  copyError.value = null
+})
+
 // An agent that goes offline while its logs are open takes the tab with it; the stream it was
 // feeding ends on its own.
 watch(hasLogs, (available) => {
   if (!available && activeTab.value === 'logs') activeTab.value = 'inspect'
 })
-
-watch(
-  () => [props.open, activeTab.value, props.targetType, props.targetId] as const,
-  ([open]) => {
-    if (!open) return
-    void loadInspect()
-  },
-  { immediate: true },
-)
 
 watch(
   () => [props.open, activeTab.value, props.targetType, props.targetId] as const,

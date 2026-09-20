@@ -112,7 +112,7 @@ const auditTargets = computed(() =>
 )
 
 const { data: auditData } = useQuery({
-  queryKey: computed(() => [...auditKeys.all, 'workload-instances', auditTargets.value]),
+  queryKey: computed(() => auditKeys.workloadInstances(auditTargets.value)),
   queryFn: async ({ signal }) => {
     const pages = await Promise.all(
       auditTargets.value.map((id) => listAuditEvents({ targetId: id, limit: 5 }, signal)),

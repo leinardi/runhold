@@ -56,6 +56,11 @@ export interface ListAuditResponse {
 export const auditKeys = {
   all: ['audit'] as const,
   list: (params?: ListAuditParams) => [...auditKeys.all, 'list', params ?? {}] as const,
+  // A container-backed workload's activity is the union of its instances' audit pages: one read
+  // per instance, cached as the one answer it is rendered as. Keyed on the instance ids, so
+  // scaling the workload asks again rather than showing the replicas it used to have.
+  workloadInstances: (containerIds: readonly string[]) =>
+    [...auditKeys.all, 'workload-instances', containerIds] as const,
 }
 
 export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSignal): Promise<ListAuditResponse> {

@@ -36,6 +36,8 @@ export const agentReadKeys = {
   all: ['agent-read'] as const,
   inspectService: (id: string) => [...agentReadKeys.all, 'inspect', 'service', id] as const,
   inspectContainer: (id: string) => [...agentReadKeys.all, 'inspect', 'container', id] as const,
+  // A node inspect is the engine's own `docker info`, taken by the agent bound to that node.
+  inspectNode: (id: string) => [...agentReadKeys.all, 'inspect', 'node', id] as const,
   inspectNetwork: (id: string) => [...agentReadKeys.all, 'inspect', 'network', id] as const,
   inspectConfig: (id: string) => [...agentReadKeys.all, 'inspect', 'config', id] as const,
   inspectSecret: (id: string) => [...agentReadKeys.all, 'inspect', 'secret', id] as const,
