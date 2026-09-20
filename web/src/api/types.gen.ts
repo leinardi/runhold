@@ -619,8 +619,10 @@ export interface paths {
                 query?: {
                     /** @description Filter by stack name. */
                     stack?: string;
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -1052,8 +1054,10 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -1322,8 +1326,10 @@ export interface paths {
                     serviceId?: string;
                     nodeId?: string;
                     currentState?: string;
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -1416,8 +1422,10 @@ export interface paths {
                     compose_project?: string;
                     /** @description Compose service label. Combines with the other filters. */
                     compose_service?: string;
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -1839,7 +1847,12 @@ export interface paths {
         /** List networks */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1975,8 +1988,10 @@ export interface paths {
                     sort?: "attention" | "name" | "project" | "lastAction";
                     /** @description Overrides the key's natural direction (ascending, except `lastAction`, which is newest first). Empty values sort last in either direction. */
                     dir?: "asc" | "desc";
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -2275,6 +2290,10 @@ export interface paths {
             parameters: {
                 query?: {
                     agentId?: string;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -2443,7 +2462,12 @@ export interface paths {
         /** List Swarm configs (metadata only) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2611,7 +2635,12 @@ export interface paths {
         /** List Swarm secrets (metadata only — no values) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2840,8 +2869,10 @@ export interface paths {
                     facets?: boolean;
                     /** @description `desc` lists newest first, `asc` oldest first. Events that started in the same second are ordered by id in the same direction, so offset paging never repeats or skips one. */
                     order?: "desc" | "asc";
-                    limit?: number;
-                    offset?: number;
+                    /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                    limit?: components["parameters"]["Limit"];
+                    /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path?: never;
@@ -4715,7 +4746,12 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+        Limit: number;
+        /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+        Offset: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -4822,8 +4858,10 @@ export interface operations {
                 jobName?: string;
                 jobType?: "digest_refresh" | "scan" | "prune";
                 status?: "running" | "completed" | "failed" | "partial" | "skipped";
-                limit?: number;
-                offset?: number;
+                /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */
+                offset?: components["parameters"]["Offset"];
             };
             header?: never;
             path?: never;

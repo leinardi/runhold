@@ -2703,6 +2703,41 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
 
+  # ---------------------------------------------------------------------------
+  # Shared query parameters
+  #
+  # Only where the endpoints really agree. Eleven list endpoints page the same way — every one of
+  # them answers through apierr.RespondPage, a hundred rows at a time from the top — so referencing
+  # one definition is what keeps them agreeing, and what stops four of them going on declaring no
+  # pagination at all while silently truncating at a hundred. The constraints are the ones
+  # ParsePagination enforces, not aspirations. The audit timeline keeps its own `limit`: it merges
+  # entries rather than listing rows, defaults to 50 and is capped at 200, and folding it in here
+  # would change the contract to make the file shorter.
+  # ---------------------------------------------------------------------------
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: >-
+        Maximum number of rows to return. The server clamps a larger value to 500, and falls back
+        to the default for one it cannot read as a positive integer.
+      schema:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 500
+    Offset:
+      name: offset
+      in: query
+      description: >-
+        Number of rows to skip before the first returned row. A value the server cannot read as a
+        non-negative integer is treated as zero.
+      schema:
+        type: integer
+        default: 0
+        minimum: 0
+
 security:
   - bearerAuth: []
 
@@ -3158,16 +3193,8 @@ paths:
           schema:
             type: string
           description: Filter by stack name.
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Service list
@@ -3480,16 +3507,8 @@ paths:
         containers. Reflects the last cached check results; issue POST /api/images/check
         to refresh.
       parameters:
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Image list
@@ -3673,16 +3692,8 @@ paths:
           in: query
           schema:
             type: string
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Task list
@@ -3766,16 +3777,8 @@ paths:
           description: Compose service label. Combines with the other filters.
           schema:
             type: string
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Container list
@@ -4082,6 +4085,9 @@ paths:
     get:
       tags: [networks]
       summary: List networks
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Network list
@@ -4242,16 +4248,8 @@ paths:
           schema:
             type: string
             enum: [asc, desc]
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Workload list
@@ -4486,6 +4484,8 @@ paths:
           schema:
             type: string
             format: uuid
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Volume list
@@ -4627,6 +4627,9 @@ paths:
     get:
       tags: [configs]
       summary: List Swarm configs (metadata only)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Config list
@@ -4762,6 +4765,9 @@ paths:
     get:
       tags: [secrets]
       summary: List Swarm secrets (metadata only — no values)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Secret list
@@ -4991,16 +4997,8 @@ paths:
             type: string
             enum: [desc, asc]
             default: desc
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Audit event list
@@ -5136,16 +5134,8 @@ paths:
           schema:
             type: string
             enum: [running, completed, failed, partial, skipped]
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Run report list
