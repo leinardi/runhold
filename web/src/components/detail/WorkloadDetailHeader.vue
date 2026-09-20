@@ -1,0 +1,296 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import {
+  ChevronLeft,
+  Copy,
+  FileJson,
+  RefreshCw,
+  RotateCcw,
+  ScrollText,
+  SquareTerminal,
+  Trash2,
+} from '@lucide/vue'
+import type { Service } from '@/api/services'
+import type { Workload } from '@/api/workloads'
+import type { WorkloadActionStates } from '@/composables/useWorkloadActionReasons'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import ConditionBadge from '@/components/ConditionBadge.vue'
+import UpdateBadge from '@/components/UpdateBadge.vue'
+import TypeChip from '@/components/TypeChip.vue'
+import StaleMarker from '@/components/StaleMarker.vue'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
+import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
+
+const props = defineProps<{
+  /** The projection, which answers for all three workload kinds. Null until it arrives. */
+  workload: Workload | null
+  /** The Swarm service, for the last-seen stamp only. Null for the two container-backed kinds. */
+  service: Service | null
+  /** The projection has not arrived yet, so the title is a skeleton rather than absent. */
+  pending: boolean
+  /** Runtime actions are unavailable; drives the stale marker next to the status badges. */
+  blocked: boolean
+  actions: WorkloadActionStates
+}>()
+
+const emit = defineEmits<{
+  back: []
+  logs: []
+  terminal: []
+  restart: []
+  refresh: []
+  inspect: []
+  copyId: []
+  forceRefresh: []
+  remove: []
+}>()
+
+const { t } = useI18n()
+
+const replicaText = computed(
+  () => `${props.workload?.replicasRunning ?? 0}/${props.workload?.replicasDesired ?? 0}`,
+)
+
+// Mixed images have no single reference to name, so the header says how many are in play instead of
+// picking one of them.
+const imageLabel = computed(() =>
+  props.workload?.imageState === 'mixed'
+    ? t('workloads.card.mixedImages', { count: props.workload.imageRefs?.length ?? 0 })
+    : props.workload?.imageRef ?? '',
+)
+</script>
+
+<template>
+  <div class="detail-band">
+    <button
+      class="back-btn"
+      @click="emit('back')"
+    >
+      <ChevronLeft :size="15" /> {{ t('workloads.detail.back') }}
+    </button>
+    <div class="detail-head">
+      <!-- The header reads the projection, which answers for all three kinds. The Swarm sections
+           below still read the service, which only a Swarm workload has. -->
+      <div
+        v-if="workload"
+        class="dh-main"
+      >
+        <h1>
+          {{ workload.name }}
+          <TypeChip
+            :workload-type="workload.type"
+            size="lg"
+          />
+        </h1>
+        <div class="wl-substatus">
+          <StatusBadge :status="workload.status" />
+          <span class="sep">·</span>
+          <span class="mono">{{ replicaText }}</span>
+          <span class="sep">·</span>
+          <span class="mono img">{{ imageLabel }}</span>
+          <UpdateBadge
+            :update-status="workload.updateState ?? undefined"
+            :decision="workload.updateDecision ?? undefined"
+            :reason="workload.updateReason ?? undefined"
+          />
+          <ConditionBadge
+            v-for="flag in workload.flags"
+            :key="flag"
+            :type="flag"
+          />
+          <StaleMarker
+            :last-seen-at="service?.collectedAt"
+            :stale="blocked"
+          />
+        </div>
+        <!-- The runhold.description label, verbatim. It sits in the header rather than in a KV row
+             because it is the one field that says what this workload is for, and reads as prose
+             next to the name it describes. Read-only: the declaration owns it. -->
+        <p
+          v-if="workload.description"
+          class="wl-description"
+        >
+          {{ workload.description }}
+        </p>
+      </div>
+      <div
+        v-else-if="pending"
+        class="title-skel"
+      />
+
+      <DetailActionBar
+        v-if="workload"
+        :label="t('workloads.detail.actionsAriaLabel', { name: workload.name })"
+      >
+        <!-- Repeated as the action the mobile bar keeps visible: reading logs changes nothing,
+             which is the property a button pinned above the thumb needs. -->
+        <template #primary>
+          <ActionBtn
+            :icon="ScrollText"
+            :label="t('workloads.detail.action.logs')"
+            :disabled="actions.logs.disabled"
+            :reason="actions.logs.reason"
+            @click="emit('logs')"
+          />
+        </template>
+
+        <span class="detail-actionbar__wide-copy">
+          <ActionBtn
+            :icon="ScrollText"
+            :label="t('workloads.detail.action.logs')"
+            :disabled="actions.logs.disabled"
+            :reason="actions.logs.reason"
+            @click="emit('logs')"
+          />
+        </span>
+        <ActionBtn
+          :icon="SquareTerminal"
+          :label="t('workloads.detail.action.terminal')"
+          :disabled="actions.terminal.disabled"
+          :reason="actions.terminal.reason"
+          @click="emit('terminal')"
+        />
+        <ActionBtn
+          :icon="RotateCcw"
+          :label="t('workloads.detail.action.restart')"
+          :disabled="actions.restart.disabled"
+          :reason="actions.restart.reason"
+          @click="emit('restart')"
+        />
+        <ActionBtn
+          :icon="RefreshCw"
+          :label="t('workloads.detail.action.refreshDigest')"
+          primary
+          :disabled="actions.refresh.disabled"
+          :reason="actions.refresh.reason"
+          @click="emit('refresh')"
+        />
+        <ActionBtn
+          :icon="FileJson"
+          :label="t('workloads.detail.action.inspect')"
+          :disabled="actions.inspect.disabled"
+          :reason="actions.inspect.reason"
+          @click="emit('inspect')"
+        />
+        <DropdownMenu>
+          <DetailMoreBtn :label="t('workloads.detail.action.moreActions')" />
+          <DropdownMenuContent>
+            <DropdownMenuItem @click="emit('copyId')">
+              <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="actions.forceRefreshOffered"
+              :disabled="actions.forceRefresh.disabled"
+              :title="actions.forceRefresh.reason"
+              @click="emit('forceRefresh')"
+            >
+              <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              class="item-danger"
+              :disabled="actions.remove.disabled"
+              :title="actions.remove.reason"
+              @click="emit('remove')"
+            >
+              <Trash2 :size="15" /> {{ t('workloads.detail.action.remove') }}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </DetailActionBar>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  background: none;
+  border: none;
+  padding: 0 0 var(--space-2);
+  cursor: pointer;
+}
+
+.back-btn:hover {
+  color: var(--fg);
+}
+
+.title-skel {
+  height: 32px;
+  width: 240px;
+  background: var(--surface-3);
+  border-radius: var(--radius-md);
+}
+
+.wl-substatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
+}
+
+.wl-description {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  /* The label is free prose an operator wrote, so it wraps rather than being clipped: a
+     description cut off mid-sentence is worse than one that costs a line. */
+  max-width: 72ch;
+}
+
+.sep {
+  color: var(--fg-faint);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.img {
+  font-size: var(--text-caption);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-danger {
+  color: var(--danger-fg);
+}
+
+.item-danger:hover {
+  background: var(--danger-bg);
+}
+</style>

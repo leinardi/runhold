@@ -1,0 +1,315 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { computed, type Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { refreshGate } from '@/lib/refreshGate'
+import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
+import { useActionGate } from '@/composables/useActionGate'
+import { useSession } from '@/composables/useSession'
+import { workloadActions } from '@/actions/actionDefs'
+import type { useWorkloadDetailQueries } from '@/composables/useWorkloadDetailQueries'
+
+/** Whether one action may be taken, and the sentence that says why not. */
+export interface ActionState {
+  disabled: boolean
+  reason?: string
+}
+
+/** The states the action bar, the overflow menu, the shortcuts and the deep links all read. */
+export interface WorkloadActionStates {
+  logs: ActionState
+  terminal: ActionState
+  restart: ActionState
+  refresh: ActionState
+  inspect: ActionState
+  forceRefresh: ActionState
+  remove: ActionState
+  /** Force refresh is a Refresh-menu sub-action, offered only for the states it applies to. */
+  forceRefreshOffered: boolean
+}
+
+/**
+ * Why each of the workload detail page's actions is available or not.
+ *
+ * This is one composable rather than a reason per button because the reasons are shared: six
+ * actions are gated on the same reachability answer and four more on the same admin check, and an
+ * operator told two different things about one blocked workload has been told nothing. Separated
+ * from the handlers next door so that what an action *does* and whether it *may* are not read as
+ * one thing — and so each file stays inside the per-file line ceiling.
+ */
+export function useWorkloadActionReasons(
+  queries: ReturnType<typeof useWorkloadDetailQueries>,
+  actionPending: Ref<boolean>,
+) {
+  const {
+    isSwarm, containerIdentity, serviceId, workload, service,
+    containerInstancesPending, soleInstance, confirmedOffline, reachabilityUnknown,
+    isBlocked, reachability, inFlight,
+  } = queries
+
+  const { t } = useI18n()
+  const { isAdmin } = useSession()
+
+  // Single source of truth for "why is this action blocked by reachability" text, shared by every
+  // action gated on isBlocked (Logs, Terminal, Restart, Refresh, Force Refresh, Remove) so they can
+  // never drift on whether a query failure (unknown) vs a confirmed offline agent gets reported to
+  // the operator. Empty string when isBlocked is false. confirmedOffline is checked first: a query
+  // failure elsewhere on the page is not grounds to walk back a confirmation the backend gave us.
+  const blockedReason = computed(() => {
+    if (!isBlocked.value) return ''
+    if (confirmedOffline.value) return t('workloads.detail.actionReason.agentOffline')
+
+    return reachabilityUnknown.value
+      ? t('workloads.detail.actionReason.reachabilityUnknown')
+      : t('workloads.detail.actionReason.agentOffline')
+  })
+
+  // Restart, Remove and Force refresh dispatch to /api/services/{id}, which only a Swarm workload
+  // has an id for. Sending an empty one is not a narrower request but an unfiltered one, so those
+  // are disabled instead.
+  const swarmOnly = computed(() => !isSwarm.value)
+  const swarmOnlyReason = computed(() =>
+    swarmOnly.value ? t('workloads.detail.actionReason.workloadLevelOnly') : undefined,
+  )
+
+  // Logs, Terminal and Inspect are container-scoped endpoints, so they need a target rather than a
+  // service id: the Swarm service, or the sole backing container. Why they have none, in one place,
+  // so the three can never disagree about it — a list that has not arrived yet is not evidence that
+  // the workload has no single instance, and must not be reported as one.
+  //
+  // `instanceScoped` is the multi-instance copy, which differs per action: the instance rows carry
+  // Logs and Terminal, but no Inspect, so Inspect has to send the operator to Container Detail.
+  function runtimeTargetReason(instanceScoped: string): string | undefined {
+    if (isSwarm.value) return undefined
+    // An id that names neither kind resolves to no endpoint at all.
+    if (!containerIdentity.value) return t('workloads.detail.actionReason.workloadLevelOnly')
+    if (containerInstancesPending.value || !workload.value) {
+      return t('workloads.detail.actionReason.notLoaded')
+    }
+    if (!soleInstance.value) return instanceScoped
+
+    return undefined
+  }
+
+  const instanceActionTargetReason = computed(() =>
+    runtimeTargetReason(t('workloads.detail.actionReason.useInstanceActions')),
+  )
+  const inspectTargetReason = computed(() =>
+    runtimeTargetReason(t('workloads.detail.actionReason.inspectFromInstance')),
+  )
+
+  const logsDisabled = computed(() => !!instanceActionTargetReason.value || isBlocked.value)
+  const logsReason = computed(
+    () => instanceActionTargetReason.value ?? (isBlocked.value ? blockedReason.value : undefined),
+  )
+  const inspectDisabled = computed(() => !!inspectTargetReason.value)
+
+  // A shell needs a running process to attach to, so the sole instance's own state gates the button
+  // the same way the instance row's does.
+  const soleInstanceStopped = computed(
+    () => !!soleInstance.value && soleInstance.value.status !== 'running',
+  )
+
+  // Reachability before role, and the same order the instance rows use (InstancesSection's
+  // terminalReason): the bar button and the row button are the same container on a sole-instance
+  // workload, and the two must not explain one block two ways.
+  const terminalDisabled = computed(
+    () =>
+      !!instanceActionTargetReason.value
+      || isBlocked.value
+      || !isAdmin.value
+      || soleInstanceStopped.value,
+  )
+  const terminalReason = computed(() => {
+    if (instanceActionTargetReason.value) return instanceActionTargetReason.value
+    if (isBlocked.value) return blockedReason.value
+    if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+    if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
+
+    return ''
+  })
+
+  // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
+  // sourced from the shared action def (actions/actionDefs.ts) so the bar and the command palette
+  // never drift on when a viewer is blocked.
+  const actionGate = useActionGate(
+    workloadActions,
+    () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
+    () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value }),
+  )
+  const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', (code) => {
+    if (code === 'controllerUnreachable') {
+      return t('workloads.detail.actionReason.controllerUnreachable')
+    }
+    if (swarmOnly.value) return swarmOnlyReason.value
+    if (code === 'agentOffline') return blockedReason.value
+    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+    if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
+
+    return undefined
+  })
+  const restartBlocked = computed(
+    () => swarmOnly.value || restartGateBlocked.value || inFlight.value || actionPending.value,
+  )
+
+  const { blocked: removeGateBlocked, reason: removeReason } = actionGate('remove', (code) => {
+    if (code === 'controllerUnreachable') {
+      return t('workloads.detail.actionReason.controllerUnreachable')
+    }
+    if (swarmOnly.value) return swarmOnlyReason.value
+    if (code === 'agentOffline') return blockedReason.value
+    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+
+    return undefined
+  })
+  const removeBlocked = computed(() => swarmOnly.value || removeGateBlocked.value)
+
+  // Force Refresh has no shared action-def entry (it is a Refresh-menu sub-action, not a top-level
+  // workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the menu item's
+  // :disabled already checks, surfaced here as one reason string for its title tooltip — mirrors
+  // restartReason/removeReason so all four reachability-gated actions never disagree on why they
+  // are disabled.
+  const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
+    reachability: reachability.value,
+    isAdmin: isAdmin.value,
+    inFlight: inFlight.value,
+  }))
+  const forceRefreshReason = computed(() =>
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts
+    forceRefreshReasonKey.value ? t(forceRefreshReasonKey.value) : undefined,
+  )
+
+  // Whether the server's refusal is the major and nothing else. The state is read from the workload
+  // projection rather than the service, so a Compose workload on major-available is told the same
+  // thing a Swarm one is — service.value is null for every non-Swarm kind.
+  const majorIsTheOnlyRefusal = computed(() =>
+    workload.value?.updateState === 'major-available'
+    && !workload.value?.stale
+    && workload.value?.imageState !== 'mixed',
+  )
+
+  // Which refresh operation this workload gets and whether it may be offered — the same gate the
+  // workload card runs, so the two surfaces cannot disagree about a refusal or dispatch to different
+  // endpoints. Everything after the gate is the Swarm update-state matrix, which has no Compose
+  // analogue: a Compose refresh is refused by facts about the node, all of which the server already
+  // stated.
+  const gate = computed(() => (workload.value
+    ? refreshGate({ workload: workload.value, isAdmin: isAdmin.value, inFlight: inFlight.value })
+    : null))
+
+  /** A Compose refresh runs the pinned plugin on a node; a Swarm one rewrites the service spec. */
+  const isComposeRefresh = computed(() => gate.value?.kind === 'compose')
+
+  // fallow-ignore-next-line complexity
+  const refreshBlocked = computed(() => {
+    // Nothing has been projected yet, so there is nothing to authorize. The action bar this gates is
+    // not rendered either, but a deep link can reach the confirmation before the query resolves.
+    if (!gate.value) return t('workloads.detail.actionReason.notLoaded')
+
+    switch (gate.value.code) {
+      case 'server':
+        // The server refuses a major-available workload with a sentence of its own, and the matrix
+        // copy says the same thing in the words every disabled-action tooltip uses
+        // (ui/actions-and-edge-cases.md), so that one is shown instead. It is the matrix key the
+        // plan calls refresh.blocked.majorAvailable, kept under actionReason where every sibling
+        // reason lives.
+        //
+        // Only when the major really is the reason, though: derive.go refuses a mixed or stale
+        // workload first, and those refusals clear on their own. Replacing one of them with "already
+        // current" would tell an operator nothing is wrong while a node is unreachable.
+        return majorIsTheOnlyRefusal.value
+          ? t('workloads.detail.actionReason.majorAvailable')
+          : gate.value.serverReason
+      // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) —
+      // without this check the button renders enabled for a viewer, who then gets a 403 on click.
+      case 'adminOnly':
+        return t('workloads.detail.actionReason.adminOnlyAction')
+      case 'inFlight':
+        return t('workloads.detail.actionReason.inFlight')
+      case 'noCommand':
+        return t('workloads.detail.actionReason.refreshNoCommand')
+      case 'unsupportedType':
+        return t('workloads.detail.actionReason.workloadLevelOnly')
+      default:
+        break
+    }
+
+    if (isComposeRefresh.value) return null
+
+    return swarmRefreshReason()
+  })
+
+  // The Swarm update-state matrix, reached only once the shared gate has had its say.
+  // fallow-ignore-next-line complexity
+  function swarmRefreshReason(): string | null {
+    const state = service.value?.updateState
+    if (!state) return t('workloads.detail.actionReason.noCheckYet')
+    if (state === 'update-available') return null
+    if (state === 'current') return t('workloads.detail.actionReason.alreadyCurrent')
+    // Reachable when the two queries behind this page disagree — the workload projection fetched
+    // before the release row was written, the service after, which is the straddle the scan run
+    // that first detects a major produces. Without this case the state falls through to the
+    // registry-error sentence and blames a registry that is working.
+    if (state === 'major-available') return t('workloads.detail.actionReason.majorAvailable')
+    if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
+    if (state === 'semver-pinned' || state === 'monitor') {
+      return t('workloads.detail.actionReason.policyPin')
+    }
+    if (state === 'pinned') return t('workloads.detail.actionReason.digestPinned')
+
+    return t('workloads.detail.actionReason.notOverrideEligible')
+  }
+
+  const refreshDisabled = computed(
+    () => !!refreshBlocked.value || isBlocked.value || actionPending.value,
+  )
+  const refreshReason = computed(
+    () => refreshBlocked.value ?? (isBlocked.value ? blockedReason.value : undefined),
+  )
+
+  const actionStates = computed((): WorkloadActionStates => ({
+    logs: { disabled: logsDisabled.value, reason: logsReason.value },
+    terminal: { disabled: terminalDisabled.value, reason: terminalReason.value },
+    restart: { disabled: restartBlocked.value, reason: restartReason.value },
+    refresh: { disabled: refreshDisabled.value, reason: refreshReason.value },
+    inspect: { disabled: inspectDisabled.value, reason: inspectTargetReason.value },
+    forceRefresh: {
+      disabled: forceRefreshReasonKey.value !== null || actionPending.value,
+      reason: forceRefreshReason.value,
+    },
+    remove: { disabled: removeBlocked.value, reason: removeReason.value },
+    // The same predicate as the card overflow (lib/forceRefresh.ts), read off the projection both
+    // surfaces render from, so the two never offer the override for different states.
+    forceRefreshOffered: forceRefreshEligible(workload.value),
+  }))
+
+  return {
+    actionStates,
+    blockedReason,
+    isComposeRefresh,
+    logsDisabled,
+    terminalDisabled,
+    inspectDisabled,
+    restartBlocked,
+    removeBlocked,
+    refreshBlocked,
+    refreshDisabled,
+  }
+}

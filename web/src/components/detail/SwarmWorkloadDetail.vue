@@ -1,0 +1,386 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useQuery } from '@tanstack/vue-query'
+import { Activity, IdCard, RefreshCw, ScrollText } from '@lucide/vue'
+import {
+  getServiceStats,
+  inspectService,
+  listServiceRefreshHistory,
+  listServiceTimeline,
+  serviceKeys,
+  type Service,
+} from '@/api/services'
+import { agentReadKeys } from '@/api/agentReads'
+import { auditKeys, listAuditEvents } from '@/api/audit'
+import { listTasks, taskKeys, type Task } from '@/api/tasks'
+import { listNodes, nodeKeys } from '@/api/nodes'
+import type { Workload } from '@/api/workloads'
+import {
+  serviceConfigNames,
+  serviceConstraints,
+  serviceEnvNames,
+  serviceLogDriver,
+  serviceMounts,
+  serviceNetworks,
+  servicePorts,
+  serviceSecretNames,
+} from '@/lib/containerInspect'
+import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
+import { formatDateTime } from '@/composables/useTimeFormat'
+import { hostnamesOf } from '@/composables/useNodeNames'
+import Section from '@/components/detail/Section.vue'
+import KV from '@/components/detail/KV.vue'
+import Signal from '@/components/detail/Signal.vue'
+import LogsSupport from '@/components/detail/LogsSupport.vue'
+import ImageUpdateSection from '@/components/detail/ImageUpdateSection.vue'
+import PlacementSection from '@/components/detail/PlacementSection.vue'
+import RuntimeResourcesSection from '@/components/detail/RuntimeResourcesSection.vue'
+import ConfigurationSection from '@/components/detail/ConfigurationSection.vue'
+import TaskInstancesSection from '@/components/detail/TaskInstancesSection.vue'
+import ActivitySection from '@/components/detail/ActivitySection.vue'
+import TimelineSection from '@/components/detail/TimelineSection.vue'
+import ForensicsPanel from '@/components/ForensicsPanel.vue'
+import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
+
+const props = defineProps<{
+  service: Service
+  workload: Workload
+  /** Every runtime action is unavailable, for one of the two reasons the next two props tell apart. */
+  blocked: boolean
+  /** The backend said the agent is offline, rather than a query failing to say either way. */
+  confirmedOffline: boolean
+  /** A tasks or nodes query failed, so reachability is unknown rather than known-bad. */
+  reachabilityUnknown: boolean
+  /** An update or rollback is rolling out. */
+  inFlight: boolean
+}>()
+
+const emit = defineEmits<{
+  openLogs: []
+  openTask: [task: Task]
+}>()
+
+const { t } = useI18n()
+
+const serviceId = computed(() => props.service.serviceId)
+
+// The Swarm-only reads. They go through the same query keys the page's own reachability queries
+// use, so tasks and nodes are one cache entry shared with it rather than a second fetch.
+const { data: serviceInspect } = useQuery({
+  queryKey: computed(() => agentReadKeys.inspectService(serviceId.value)),
+  queryFn: ({ signal }) => inspectService(serviceId.value, signal),
+})
+
+const { data: tasksData } = useQuery({
+  queryKey: computed(() => taskKeys.list({ serviceId: serviceId.value })),
+  queryFn: ({ signal }) => listTasks({ serviceId: serviceId.value, limit: 50 }, signal),
+})
+
+const { data: nodesData } = useQuery({
+  queryKey: nodeKeys.list(),
+  queryFn: ({ signal }) => listNodes({}, signal),
+})
+
+// Audit events — "Recent activity" only; the event timeline has its own merged endpoint.
+const { data: auditData } = useQuery({
+  queryKey: computed(() => auditKeys.list({ targetId: serviceId.value, limit: 20 })),
+  queryFn: ({ signal }) => listAuditEvents({ targetId: serviceId.value, limit: 20 }, signal),
+})
+
+// Combined event timeline: audit + task transitions + Docker events + Swarm rollout milestones.
+const { data: timelineData, isPending: timelinePending, isError: timelineErrored } = useQuery({
+  queryKey: computed(() => serviceKeys.timeline(serviceId.value)),
+  queryFn: ({ signal }) => listServiceTimeline(serviceId.value, signal),
+})
+
+const { data: refreshHistoryData } = useQuery({
+  queryKey: computed(() => serviceKeys.refreshHistory(serviceId.value)),
+  queryFn: ({ signal }) => listServiceRefreshHistory(serviceId.value, signal),
+})
+
+// On-demand CPU/Mem (v0.5): the agents sample the running replicas per request, so this exists only
+// while the page is open. refetchIntervalInBackground stays off by default, which is what keeps a
+// backgrounded tab from sampling the cluster forever.
+const STATS_POLL_MS = 5000
+const { data: statsData, isPending: statsPending, isError: statsErrored } = useQuery({
+  queryKey: computed(() => agentReadKeys.statsService(serviceId.value)),
+  queryFn: ({ signal }) => getServiceStats(serviceId.value, signal),
+  refetchInterval: STATS_POLL_MS,
+})
+
+const tasks = computed(() => tasksData.value?.items ?? [])
+const nodes = computed(() => nodesData.value ?? [])
+const auditEvents = computed(() => auditData.value?.events ?? [])
+const timelineEntries = computed(() => timelineData.value?.items ?? [])
+const refreshRuns = computed(() => refreshHistoryData.value?.items ?? [])
+
+// Activity rows (top 5)
+const activityEvents = computed(() => auditEvents.value.slice(0, 5))
+
+const cpuText = computed(() =>
+  statsPending.value ? NO_VALUE : formatCpuPercent(statsData.value?.cpuPercent),
+)
+const memText = computed(() =>
+  statsPending.value
+    ? NO_VALUE
+    : formatMemory(statsData.value?.memoryBytes, statsData.value?.memoryLimitBytes),
+)
+
+// Explains an em dash instead of hiding it: a failed sample attempt, no running replica to sample,
+// or replicas we could not reach. A fully sampled service needs no note. Error takes priority over
+// the pending/stale cache TanStack Query keeps around after a failed refetch — otherwise a timeout
+// or HTTP 500 would render identically to "no data yet".
+const statsNote = computed(() => {
+  if (statsErrored.value) return t('workloads.detail.stats.unavailable')
+  const stats = statsData.value
+  if (!stats) return null
+  if (stats.containers === 0) return t('workloads.detail.stats.noRunning')
+  if (stats.sampled >= stats.containers) return null
+
+  return t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers })
+})
+
+// TanStack keeps the last successful sample in cache when a background poll fails, so cpuText and
+// memText keep rendering it — statsNote alone (text-only) doesn't mark those figures as
+// no-longer-live; this drives a visible marker next to them.
+const statsStale = computed(() => statsErrored.value && !!statsData.value)
+
+// Unique node IDs from tasks, including retained shutdown/completed history — used for placement
+// display, where showing past locations is the point.
+const taskNodeIds = computed(() =>
+  [...new Set(tasks.value.map(task => task.nodeId).filter(Boolean) as string[])],
+)
+const taskNodeNames = computed(() => hostnamesOf(nodes.value, taskNodeIds.value))
+
+// Runtime facts from the service's inspect document (lib/containerInspect.ts, service branch).
+const envNames = computed(() => serviceEnvNames(serviceInspect.value))
+const constraints = computed(() => serviceConstraints(serviceInspect.value))
+const logDriver = computed(() => serviceLogDriver(serviceInspect.value))
+const mounts = computed(() => serviceMounts(serviceInspect.value))
+const ports = computed(() => servicePorts(serviceInspect.value))
+const networks = computed(() => serviceNetworks(serviceInspect.value))
+const configNames = computed(() => serviceConfigNames(serviceInspect.value))
+const secretNames = computed(() => serviceSecretNames(serviceInspect.value))
+
+// Derive service status from replicas + updateState
+// fallow-ignore-next-line complexity
+const serviceStatus = computed(() => {
+  const svc = props.service
+  const running = svc.replicasRunning ?? 0
+  const desired = svc.replicasDesired ?? 0
+  if (desired === 0) return 'paused' as const
+  if (running === desired) return 'running' as const
+  if (running === 0) return 'failed' as const
+
+  return 'pending' as const
+})
+
+const serviceForensics = computed(() => props.service.forensics ?? null)
+
+const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
+
+// Compute signals array (most-urgent first)
+// fallow-ignore-next-line complexity
+const signals = computed(() => {
+  const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string }> = []
+  if (props.blocked) {
+    const node = taskNodeNames.value[0] ?? '?'
+    result.push(!props.confirmedOffline && props.reachabilityUnknown
+      ? { variant: 'warn', title: t('workloads.detail.signals.reachabilityUnknown.title'), body: t('workloads.detail.signals.reachabilityUnknown.body', { node }) }
+      : { variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body', { node }) })
+  }
+  if (serviceStatus.value === 'failed') {
+    result.push({ variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: props.service.replicasRunning ?? 0, desired: props.service.replicasDesired ?? 0 }) })
+  }
+  if (props.inFlight) {
+    result.push({ variant: 'info', title: t('workloads.detail.signals.updating.title'), body: t('workloads.detail.signals.updating.body') })
+  }
+  if (logDriver.value && !SUPPORTED_LOG_DRIVERS.includes(logDriver.value)) {
+    result.push({ variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: logDriver.value }) })
+  }
+
+  return result
+})
+
+// Identity KV rows
+// fallow-ignore-next-line complexity
+const identityRows = computed(() => {
+  const svc = props.service
+
+  return [
+    { k: t('workloads.detail.fields.serviceId'), v: svc.serviceId, mono: true },
+    svc.labels?.['com.docker.compose.service'] ? { k: t('workloads.detail.fields.composeService'), v: svc.labels['com.docker.compose.service'], mono: true } : null,
+    svc.labels?.['com.docker.compose.project'] ? { k: t('workloads.detail.fields.composeProject'), v: svc.labels['com.docker.compose.project'], mono: true } : null,
+    svc.stackName ? { k: t('workloads.detail.fields.stack'), v: svc.stackName, mono: true } : null,
+    // runhold.group, from the projection rather than the label blob: both say the same thing, and
+    // reading the one the API lifted keeps the vocabulary in one place.
+    props.workload.group ? { k: t('workloads.detail.fields.group'), v: props.workload.group } : null,
+    { k: t('workloads.detail.fields.created'), v: formatDateTime(svc.collectedAt), mono: true },
+  ].filter(Boolean) as { k: string; v: string | null; mono?: boolean }[]
+})
+
+// Placement KV rows
+const placementRows = computed(() => {
+  const svc = props.service
+  const modeLabel = svc.mode === 'global'
+    ? 'Global'
+    : svc.mode?.endsWith('-job') ? 'Job (run-to-completion)' : 'Replicated'
+
+  return [
+    { k: t('workloads.detail.fields.mode'), v: modeLabel },
+    { k: t('workloads.detail.fields.replicas'), v: `${svc.replicasRunning ?? 0}/${svc.replicasDesired ?? 0}`, mono: true },
+    { k: t('workloads.detail.fields.platform'), v: null, mono: true },
+    { k: t('workloads.detail.fields.updateState'), v: svc.updateState ?? '—' },
+  ]
+})
+</script>
+
+<template>
+  <!-- Signal stack -->
+  <div
+    v-if="signals.length"
+    class="signal-stack"
+  >
+    <Signal
+      v-for="(sig, i) in signals"
+      :key="i"
+      :variant="sig.variant"
+      :title="sig.title"
+    >
+      {{ sig.body }}
+    </Signal>
+  </div>
+
+  <!-- Section grid -->
+  <div class="wd-grid">
+    <!-- Image & update (col-8) -->
+    <div class="col-8">
+      <ImageUpdateSection :service="service" />
+    </div>
+
+    <!-- Identity & ownership (col-4) -->
+    <div class="col-4">
+      <Section :title="t('workloads.detail.sections.identity')">
+        <template #icon>
+          <IdCard :size="16" />
+        </template>
+        <KV :rows="identityRows" />
+      </Section>
+    </div>
+
+    <!-- Update & rollback forensics (col-12) -->
+    <div class="col-12">
+      <Section :title="t('workloads.detail.sections.forensics')">
+        <template #icon>
+          <Activity :size="16" />
+        </template>
+        <ForensicsPanel :forensics="serviceForensics" />
+      </Section>
+    </div>
+
+    <!-- Digest refresh history (col-12) -->
+    <div class="col-12">
+      <Section :title="t('workloads.refreshHistory.sectionTitle')">
+        <template #icon>
+          <RefreshCw :size="16" />
+        </template>
+        <RefreshHistoryTable :runs="refreshRuns" />
+      </Section>
+    </div>
+
+    <!-- Placement (col-4) -->
+    <div class="col-4">
+      <PlacementSection
+        :rows="placementRows"
+        :task-node-ids="taskNodeIds"
+        :constraints="constraints"
+      />
+    </div>
+
+    <!-- Runtime resources (col-8) -->
+    <div class="col-8">
+      <RuntimeResourcesSection
+        :cpu-text="cpuText"
+        :mem-text="memText"
+        :stats-stale="statsStale"
+        :stats-sampled-at="statsData?.sampledAt"
+        :stats-note="statsNote"
+        :ports="ports"
+        :networks="networks"
+        :mounts="mounts"
+      />
+    </div>
+
+    <!-- Configuration metadata (col-6) -->
+    <div class="col-6">
+      <ConfigurationSection
+        :labels="service.labels ?? {}"
+        :env-names="envNames"
+        :config-names="configNames"
+        :secret-names="secretNames"
+      />
+    </div>
+
+    <!-- Logs support (col-6) -->
+    <div class="col-6">
+      <Section :title="t('workloads.detail.sections.logs')">
+        <template #icon>
+          <ScrollText :size="16" />
+        </template>
+        <LogsSupport
+          :driver="logDriver"
+          :blocked="blocked"
+          @open-logs="emit('openLogs')"
+        />
+      </Section>
+    </div>
+
+    <!-- Instances (col-12) -->
+    <div class="col-12">
+      <TaskInstancesSection
+        :service-name="service.name"
+        :instances="tasks"
+        @open="emit('openTask', $event)"
+      />
+    </div>
+
+    <!-- Recent activity (col-6) -->
+    <div class="col-6">
+      <ActivitySection
+        :title="t('workloads.detail.sections.activity')"
+        :events="activityEvents"
+        :empty-text="t('workloads.detail.noChanges')"
+        show-actor
+      />
+    </div>
+
+    <!-- Event timeline (col-6) -->
+    <div class="col-6">
+      <TimelineSection
+        :timeline-entries="timelineEntries"
+        :timeline-pending="timelinePending"
+        :timeline-errored="timelineErrored"
+      />
+    </div>
+  </div>
+</template>
