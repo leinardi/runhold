@@ -20,7 +20,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { Box, FileJson, HardDrive, Search, ScrollText, Trash2, WifiOff } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import type { Problem } from '@/api/problems'
 import { formatRelative } from '@/composables/useTimeFormat'
@@ -120,16 +119,12 @@ function heartbeat() {
   <!-- Action bar -->
   <div class="actions">
     <!-- Inspect -->
-    <Button
-      variant="secondary"
-      size="sm"
-      class="act-btn"
+    <ActionBtn
+      :icon="FileJson"
+      :label="t('nodes.detail.action.inspect')"
       :title="t('nodes.detail.action.inspectTitle')"
       @click="emit('inspect')"
-    >
-      <FileJson :size="15" />
-      {{ t('nodes.detail.action.inspect') }}
-    </Button>
+    />
 
     <!-- Prune preview -->
     <ActionBtn
@@ -150,16 +145,12 @@ function heartbeat() {
     />
 
     <!-- View containers -->
-    <Button
-      variant="secondary"
-      size="sm"
-      class="act-btn"
+    <ActionBtn
+      :icon="Box"
+      :label="t('nodes.detail.action.viewContainers')"
       :title="t('nodes.detail.action.viewContainers')"
       @click="emit('viewContainers')"
-    >
-      <Box :size="15" />
-      {{ t('nodes.detail.action.viewContainers') }}
-    </Button>
+    />
 
     <!-- View agent logs: the agent's own output, which needs only its session, so a degraded
          agent (Docker unreachable) still serves it. -->
@@ -254,15 +245,6 @@ function heartbeat() {
   align-items: center;
   gap: var(--space-1-5);
   flex-wrap: wrap;
-}
-
-.act-btn {
-  height: 30px !important;
-  padding: 0 var(--space-3) !important;
-  font-size: var(--text-sm) !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: var(--space-1-5) !important;
 }
 
 .disktag {

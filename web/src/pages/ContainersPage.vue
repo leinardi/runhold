@@ -402,9 +402,6 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   flex-direction: column;
 }
 
-
-
-
 .containers__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));

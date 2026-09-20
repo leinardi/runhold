@@ -56,3 +56,25 @@ describe('ActionBtn blocked state', () => {
     expect(wrapper.emitted('click')).toHaveLength(1)
   })
 })
+
+// The class is a hook as much as a style: DetailActionBar's compact sheet dismisses itself on a
+// click inside an .act-btn, and decides an aria-disabled one does not count. A rename here would
+// leave the phone sheet open behind every action taken from it.
+describe('ActionBtn shape', () => {
+  it('carries the class the compact action sheet dismisses on', () => {
+    expect(mountBtn({}).find('button').classes()).toContain('act-btn')
+  })
+
+  it('renders the dense size as its own class rather than a page-local override', () => {
+    expect(mountBtn({ size: 'sm' }).find('button').classes()).toContain('act-btn--sm')
+    expect(mountBtn({}).find('button').classes()).not.toContain('act-btn--sm')
+  })
+
+  // A title describes an action that is available; a reason says why one is refused. The title is
+  // only ever the caller's own, so an action with nothing to say carries no attribute at all.
+  it('keeps the native title for an available action', () => {
+    expect(mountBtn({ title: 'Open the inspect drawer' }).find('button').attributes('title'))
+      .toBe('Open the inspect drawer')
+    expect(mountBtn({}).find('button').attributes('title')).toBeUndefined()
+  })
+})

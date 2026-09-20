@@ -25,7 +25,7 @@ import { useI18n } from 'vue-i18n'
 import { Trash2, ScanSearch, GitCompare, History, Plus, ArrowUpRight } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, type Job } from '@/api/maintenance'
 import { useJobRun } from '@/composables/useJobRun'
-import BlockedBtn from '@/components/BlockedBtn.vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import RelTime from '@/components/RelTime.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
@@ -107,15 +107,13 @@ function openJob(jobName: string) {
       :sub="t('maintenance.page.sub')"
     >
       <template #actions>
-        <BlockedBtn :reason="t('maintenance.page.newJobBlocked')">
-          <button
-            class="act-btn secondary"
-            aria-disabled="true"
-          >
-            <Plus :size="15" />
-            {{ t('maintenance.action.newJob') }}
-          </button>
-        </BlockedBtn>
+        <ActionBtn
+          :icon="Plus"
+          :label="t('maintenance.action.newJob')"
+          :reason="t('maintenance.page.newJobBlocked')"
+          size="sm"
+          disabled
+        />
       </template>
     </PageHead>
 
@@ -281,10 +279,6 @@ function openJob(jobName: string) {
   gap: 0;
 }
 
-
-
-
-
 .card--overflow {
   overflow: hidden;
 }
@@ -326,30 +320,6 @@ function openJob(jobName: string) {
 
 .right {
   margin-left: auto;
-}
-
-.act-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 28px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  border: 1px solid var(--border-default);
-  white-space: nowrap;
-}
-
-.act-btn.secondary {
-  background: transparent;
-  color: var(--fg-muted);
-}
-
-.act-btn[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .maint-empty {

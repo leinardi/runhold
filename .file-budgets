@@ -36,10 +36,9 @@ web/src/composables/useShortcutContext.ts	459
 web/src/layouts/Sidebar.vue	480
 web/src/layouts/Topbar.vue	585
 web/src/lib/auditOutcome.ts	440
-web/src/pages/ActivityPage.vue	462
-web/src/pages/ContainersPage.vue	418
-web/src/pages/DashboardPage.vue	664
+web/src/pages/ActivityPage.vue	427
+web/src/pages/ContainersPage.vue	415
+web/src/pages/DashboardPage.vue	661
 web/src/pages/MaintenanceJobDetailPage.vue	745
-web/src/pages/MaintenancePage.vue	407
-web/src/pages/ResourcesPage.vue	678
-web/src/pages/WorkloadsPage.vue	448
+web/src/pages/ResourcesPage.vue	675
+web/src/pages/WorkloadsPage.vue	445

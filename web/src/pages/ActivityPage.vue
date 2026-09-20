@@ -41,7 +41,7 @@ import { countedOptions } from '@/lib/facets'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
-import BlockedBtn from '@/components/BlockedBtn.vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
 import PageHead from '@/components/PageHead.vue'
 
 const { t } = useI18n()
@@ -274,15 +274,12 @@ const activeSheetFilters = computed(
       :sub="t('activity.page.sub')"
     >
       <template #actions>
-        <BlockedBtn :reason="t('activity.page.exportBlocked')">
-          <button
-            class="act-btn secondary"
-            aria-disabled="true"
-          >
-            <Download :size="15" />
-            {{ t('activity.page.export') }}
-          </button>
-        </BlockedBtn>
+        <ActionBtn
+          :icon="Download"
+          :label="t('activity.page.export')"
+          :reason="t('activity.page.exportBlocked')"
+          disabled
+        />
       </template>
     </PageHead>
 
@@ -420,38 +417,6 @@ const activeSheetFilters = computed(
 .activity {
   display: flex;
   flex-direction: column;
-}
-
-
-
-
-
-.act-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 30px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  border: 1px solid var(--border-default);
-}
-
-.act-btn.secondary {
-  background: transparent;
-  color: var(--fg-muted);
-}
-
-.act-btn.secondary:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.act-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .card {

@@ -489,9 +489,6 @@ const lastChecked = useRelativeTime(() =>
   gap: 0;
 }
 
-
-
-
 .inv-skeleton {
   height: 52px;
   background: var(--surface-1);

@@ -247,9 +247,6 @@ function toggleReducedMotion() {
   flex-direction: column;
 }
 
-
-
-
 .settings-grid {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);

@@ -404,9 +404,6 @@ function loadMore() {
   flex-direction: column;
 }
 
-
-
-
 .loadmore {
   display: flex;
   justify-content: center;

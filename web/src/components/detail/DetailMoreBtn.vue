@@ -60,9 +60,13 @@ defineProps<{
 </template>
 
 <style scoped>
-/* Matches ActionBtn's row height so the bar reads as one line of controls. */
-.detail-more-btn {
-  height: 30px !important;
-  width: 30px !important;
+/*
+ * Matches ActionBtn's row height so the bar reads as one line of controls — and wins the same way
+ * it does, by repeating the class rather than by `!important`. `size="icon-sm"` emits
+ * `.dl-btn-icon.dl-btn-sm`, which is (0,3,0) in Button.vue's own scope, so this needs three.
+ */
+.detail-more-btn.detail-more-btn.detail-more-btn {
+  height: 30px;
+  width: 30px;
 }
 </style>

@@ -280,9 +280,6 @@ const roleOptions = computed(() =>
   flex-direction: column;
 }
 
-
-
-
 .cardgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));

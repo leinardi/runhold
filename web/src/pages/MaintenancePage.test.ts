@@ -21,7 +21,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import MaintenancePage from './MaintenancePage.vue'
-import BlockedBtn from '@/components/BlockedBtn.vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
@@ -118,9 +118,12 @@ describe('MaintenancePage', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const newJobBlock = wrapper.findAllComponents(BlockedBtn).find((b) => b.props('reason') === 'Configured by file — UI editing disabled')
-    expect(newJobBlock).toBeDefined()
-    expect(newJobBlock!.find('button[aria-disabled="true"]').exists()).toBe(true)
+    // The action is offered and refused, not hidden: the page says what it would do and why it
+    // cannot, which is how an operator learns the jobs are file-configured.
+    const newJob = wrapper.findAllComponents(ActionBtn).find((btn) => btn.props('label') === 'New job')
+    expect(newJob).toBeDefined()
+    expect(newJob!.props('reason')).toBe('Configured by file — UI editing disabled')
+    expect(newJob!.find('button[aria-disabled="true"]').exists()).toBe(true)
   })
 
   it('shows the empty state when there are no recent runs', async () => {

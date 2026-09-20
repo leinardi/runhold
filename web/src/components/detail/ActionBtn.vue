@@ -27,14 +27,30 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-defineProps<{
+withDefaults(defineProps<{
   label: string
   icon?: Component
   primary?: boolean
   danger?: boolean
   disabled?: boolean
+  /** Why the action is refused. Shown as a tooltip, and only while it is refused. */
   reason?: string
-}>()
+  /**
+   * How much room the button takes. `default` is the detail bars' own 30px row; `sm` is the 28px
+   * caption-sized row a page head uses, where the button sits beside a heading rather than in a row
+   * of its peers. Named as the design system and the Button primitive name it (buttons.css `.sm`),
+   * and deliberately not "compact", which everywhere else in this family — `useIsCompact`,
+   * `DetailActionBar`'s compact sheet — means the narrow viewport, where these buttons get taller.
+   */
+  size?: 'default' | 'sm'
+  /** A native tooltip for an action that is available — a reason is for one that is not. */
+  title?: string
+}>(), {
+  icon: undefined,
+  reason: undefined,
+  title: undefined,
+  size: 'default',
+})
 
 const emit = defineEmits<{ click: [] }>()
 </script>
@@ -47,6 +63,8 @@ const emit = defineEmits<{ click: [] }>()
           :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
           size="sm"
           class="act-btn"
+          :class="{ 'act-btn--sm': size === 'sm' }"
+          :title="title"
           :aria-disabled="disabled || undefined"
           @click="!disabled && emit('click')"
         >
@@ -66,5 +84,27 @@ const emit = defineEmits<{ click: [] }>()
 </template>
 
 <style scoped>
-.act-btn { height: 30px !important; padding: 0 var(--space-3) !important; font-size: var(--text-sm) !important; display: inline-flex !important; align-items: center !important; gap: var(--space-1-5) !important; }
+/*
+ * The button's own shape, over the primitive's. The class is written twice on purpose: Button.vue's
+ * `.dl-btn` and `.dl-btn-sm` are scoped rules too, so a single `.act-btn` would tie with them at
+ * (0,2,0) and the winner would be decided by which stylesheet the bundler emitted last. Doubling
+ * the class makes it (0,3,0), which beats `.dl-btn-sm` and `.dl-btn-icon.dl-btn-sm` alike, and it
+ * does so through the cascade rather than through `!important` — which is what the flags this
+ * replaces were reaching for, and what no test can catch going wrong, since jsdom resolves no
+ * cascade at all.
+ */
+.act-btn.act-btn {
+  height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  white-space: nowrap;
+}
+
+.act-btn--sm.act-btn--sm {
+  height: 28px;
+  font-size: var(--text-caption);
+}
 </style>

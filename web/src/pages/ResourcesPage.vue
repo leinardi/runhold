@@ -638,9 +638,6 @@ const removalConsequences = computed(() => {
   flex-direction: column;
 }
 
-
-
-
 .resources__tabs {
   margin-bottom: var(--space-3-5);
   overflow-x: auto;
