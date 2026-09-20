@@ -85,13 +85,6 @@ func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 	}
 }
 
-// WithResyncInterval overrides the periodic full-resync interval (default 5 min).
-func (coll *Collector) WithResyncInterval(d time.Duration) *Collector {
-	coll.resyncInterval = d
-
-	return coll
-}
-
 // TriggerRefresh schedules an immediate full snapshot. Non-blocking; silently drops
 // the request if one is already pending.
 func (coll *Collector) TriggerRefresh() {
