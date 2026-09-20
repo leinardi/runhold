@@ -120,6 +120,13 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	// Before the rest of startup, so a profile can be taken of it, and returning the error so a
+	// refused address stops the process instead of leaving an operator profiling nothing.
+	err = startPprof(ctx)
+	if err != nil {
+		return err
+	}
+
 	err = db.Migrate(ctx, database)
 	if err != nil {
 		return fmt.Errorf("migrate database: %w", err)

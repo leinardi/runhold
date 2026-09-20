@@ -165,6 +165,89 @@ What each one is for:
 
 ---
 
+## Profiling a controller or an agent
+
+Not a fourth required step: this is the tool the audit reaches for when a number in step 3 needs
+explaining, or when idle cost is the thing under investigation. Read it before measuring anything,
+because most of it is about how to take a reading that means something.
+
+### Build a binary that has the listener
+
+The profiling listener exists only in a binary built with the `pprof` build tag. Release builds and
+the shipped images never carry it, and nothing in `Makefile` or `.mk/` needs editing — the tag goes
+in `GOFLAGS`:
+
+```bash
+GOFLAGS=-tags=pprof make go-build      # ./dist/controller and ./dist/agent
+```
+
+### Turn it on
+
+`RUNHOLD_PPROF_ADDR` is read once at startup. It is not a config key, and a binary built without
+the tag ignores it entirely.
+
+```bash
+RUNHOLD_PPROF_ADDR=127.0.0.1:6060 ./dist/controller
+RUNHOLD_PPROF_ADDR=127.0.0.1:6061 ./dist/agent -config deployments/lab/.state/agent.yaml
+```
+
+Write the host out. The address is validated and **fails closed**: only a literal loopback IP is
+accepted, so `:6060` (every interface), `0.0.0.0:6060`, `[::]:6060`, a routable address and even
+`localhost:6060` are all refused, and the refusal is a startup error rather than a warning — a
+process that was asked to expose its own memory and could not do it safely does not come up at all.
+The listener serves unauthenticated heap contents, goroutine stacks and the command line; there is
+no way to widen it short of editing `internal/pprofserve`.
+
+### Capture
+
+```bash
+curl -o controller.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=60'
+curl -o agent.pprof      'http://127.0.0.1:6061/debug/pprof/profile?seconds=60'
+
+go tool pprof -top -cum controller.pprof | head -40
+```
+
+`-cum` first: it ranks by time spent *below* a frame, which is what says which subsystem is
+expensive. Flat time says which function is, and is the second question, not the first.
+
+### The measurement protocol
+
+Every condition compared — before a change, after it, at one log level against another — is
+measured the same way or the comparison says nothing:
+
+1. **Settle the host.** `make lab-up`, no `lab-churn`. Start both processes by hand with the
+   environment `make run` uses. No browser open: a console session subscribes to streams and adds
+   work that is not idle cost.
+2. **Warm up, at least 90 seconds**, until the agent is enrolled, its first full snapshot has
+   landed and the controller's startup sweep is past. Note where the 5-minute resync falls, so a
+   short window either clearly contains it or clearly does not — and write down which.
+3. **Take CPU windows with no profile in flight.** Resolve the real PIDs (`ps -eo pid,comm,args`)
+   and read `utime`+`stime` deltas from `/proc/<pid>/stat` over 60 seconds for controller, agent
+   and `dockerd`.
+4. **Census the events over the same window**, every window:
+   `timeout -s INT 60 docker events --format '{{.Type}} {{.Action}}' > window.log`, post-processed
+   afterwards. Report CPU next to events/s.
+5. **Repeat at least five times per condition** and report median and range.
+6. **Take profiles afterwards**, as separate evidence.
+
+### The four pitfalls
+
+1. **Profiling while measuring.** A CPU profile perturbs the process it samples. A profile window
+   is never a CPU reading, and a CPU window never has a profile in flight.
+2. **Comparing raw CPU across different event rates.** Two conditions that saw different numbers of
+   Docker events are not comparable by CPU alone — that is why every window carries its own census.
+3. **Measuring a process that has not settled.** Startup, enrollment, the first full snapshot and
+   the startup sweep are all one-time work; a window that contains them measures starting up, not
+   running.
+4. **Believing one reading.** Idle cost on a shared developer machine moves by a factor of two
+   between windows. Median and range, or nothing.
+
+One more that is not a pitfall of method but of accounting: a process that forks a child pays for
+it in `cutime`/`cstime`, not `utime`/`stime`, and only once the child is reaped. The agent's
+heartbeat runs `docker compose version`, so those two fields belong in any reading of the agent.
+
+---
+
 ## Carried over: decisions this roadmap deliberately did not implement
 
 Two items from the roadmap are recorded here rather than done, so they are not lost when the plan

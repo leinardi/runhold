@@ -95,6 +95,14 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	// Before enrollment and the collector, so a profile can be taken of them, and returning the
+	// error so a refused address stops the process instead of leaving an operator profiling
+	// nothing.
+	err = startPprof(ctx)
+	if err != nil {
+		return err
+	}
+
 	// Probe the Docker daemon health without blocking startup.
 	// If the daemon is unreachable we still enroll and connect to the controller
 	// so the UI can surface a "degraded" banner. The probe retries automatically

@@ -116,6 +116,7 @@ the checker says which rows are missing or stale.
 | `redact` | Strips credentials (URL userinfo, WebSocket tickets) from free text before it is stored or exported |
 | `metrics` | The canonical Prometheus metric set |
 | `buildinfo` | What this binary says it is; controller and agent report it the same way |
+| `pprofserve` | The loopback-only profiling listener, linked only into a binary built with the `pprof` tag |
 | `testenv` | Integration-test cluster provisioning (DinD / Multipass), behind the `integration` build tag |
 
 <!-- package-map end -->
