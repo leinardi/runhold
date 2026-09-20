@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/transport/wire"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
@@ -62,6 +63,8 @@ type refreshAcceptedJSON struct {
 //
 // None of those checks is trusted by the agent. Every one is made again on the node, against what
 // is actually there, immediately before the command runs — this is the fast path, not the gate.
+//
+//nolint:contextcheck // the refresh runs on an operation context that outlives this request.
 func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	parsed, err := workloadid.Parse(chi.URLParam(req, "id"))
 	if err != nil || parsed.Kind != workloadid.KindCompose {
@@ -94,20 +97,29 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		actor = "unknown"
 	}
 
+	// One operation owns the whole refresh: the claim, the wait, and the history row that records
+	// what happened. Created here rather than inside Begin so that it also covers the history
+	// write, which happens after the dispatcher has returned. Begin detaches again from this one,
+	// which reuses it and hands back a no-op Cancel, so the dispatcher cannot end an operation it
+	// does not own.
+	operation := opctx.Detach(req.Context(), composeRefreshOperationBudget)
+
 	// Claimed synchronously: the quarantine that blocks a target whose last outcome was never
 	// resolved, and the lease that blocks one whose refresh is still running, are both fast local
 	// writes — and an operator told "accepted" for an operation that was refused before it started
 	// would be worse than being told nothing. Only the agent round trip is detached.
-	pending, err := hdl.dispatcher.Begin(req.Context(), dispatchOptions(plan))
+	pending, err := hdl.dispatcher.Begin(operation.Ctx, dispatchOptions(plan))
 	if err != nil {
+		// Nothing was claimed, so there is no operation left to run: end it here rather than
+		// leaving a context alive for fourteen minutes with nobody to cancel it.
+		operation.Cancel()
+
 		apierr.WriteDispatchError(resp, "dispatch "+string(wire.ActionComposeDigestRefresh), err)
 
 		return
 	}
 
-	// The request's values, not its cancellation: the operation outlives the response by design,
-	// and a browser that navigates away must not cancel a `compose up` mid-pull.
-	go hdl.runRefresh(context.WithoutCancel(req.Context()), pending, plan, actor, time.Now().UTC())
+	go hdl.runRefresh(operation, pending, plan, actor, time.Now().UTC())
 
 	// The same header every other accepted action sets: where the outcome will be, once there is
 	// one.
@@ -148,8 +160,23 @@ func dispatchOptions(plan *refreshPlan) *dispatcher.Options {
 	}
 }
 
-// historyWriteTimeout bounds the one write that happens after the operation is over.
+// historyWriteTimeout bounds the history write, the last thing the operation does.
 const historyWriteTimeout = 10 * time.Second
+
+// composeRefreshOperationBudget is how long the whole refresh may take: the dispatcher's own
+// budget for this action, plus the history write that happens after it.
+//
+// The dispatcher's budget is the action timeout plus its settle headroom, and that headroom is
+// spoken for -- classifying the outcome, appending the audit event, writing any quarantine.
+// Adding the history write's time on top rather than expecting it to fit in what settle leaves is
+// the point: a `compose up` that ran the full fourteen minutes and then timed out is exactly the
+// case that quarantines a target, and it is also the case whose history row nothing retries.
+//
+// It stays under dispatcher.IntentExpiry, so the sweep still never settles an action that is
+// still live: 14m + 30s + 10s against 15m.
+var composeRefreshOperationBudget = dispatcher.OperationBudgetFor(
+	dispatcher.ComposeRefreshTimeout,
+) + historyWriteTimeout
 
 // refreshPlan is everything a dispatch needs, resolved from one consistent read of the controller's
 // own state.
@@ -175,12 +202,16 @@ type refreshPlan struct {
 // away mid-operation — is recorded too: the operator authorized something, and "nothing happened,
 // here is why" is an outcome rather than silence.
 func (hdl *Handler) runRefresh(
-	ctx context.Context,
+	operation *opctx.Op,
 	pending *dispatcher.PendingAction,
 	plan *refreshPlan,
 	actor string,
 	startedAt time.Time,
 ) {
+	// The operation ends here and nowhere earlier: the history write below is the last thing it
+	// covers, and it is the one write worth keeping that nothing retries.
+	defer operation.Cancel()
+
 	result, err := pending.Wait()
 	if err != nil {
 		// The request is long gone, so this log line is the only place a refusal that never reached
@@ -191,10 +222,12 @@ func (hdl *Handler) runRefresh(
 			slog.String("err", err.Error()))
 	}
 
-	// A context of its own, and deliberately not the operation's: Wait cancels that one on the way
-	// out, and the history row is the durable record of what just happened — losing it because the
-	// operation it describes has ended would be the one write worth keeping that nothing retries.
-	recordCtx, cancel := context.WithTimeout(ctx, historyWriteTimeout)
+	// Still the operation's context: Wait's own Cancel is the no-op one Begin handed back, so the
+	// operation this handler created is still live here, and its budget was sized to leave room
+	// for this write. The write gets a short deadline of its own on top of it, because a history
+	// row is a local insert and a slow one is a sign of something else being wrong rather than
+	// something worth waiting out.
+	recordCtx, cancel := context.WithTimeout(operation.Ctx, historyWriteTimeout)
 	defer cancel()
 
 	recordErr := hdl.refresher.RecordDispatch(recordCtx, &maintenance.DispatchRecord{

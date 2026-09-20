@@ -74,11 +74,33 @@ type Handler struct {
 	bus           *eventbus.Bus
 	staleAfter    time.Duration
 	registryHosts []string
+	// diagnosticBudget bounds one end-of-scan-run diagnostic, counted from the moment that
+	// diagnostic starts. Set from defaultDiagnosticBudget by New.
+	diagnosticBudget time.Duration
 }
 
-// New creates a Handler.
+// defaultDiagnosticBudget is how long one end-of-scan-run diagnostic may take.
+//
+// It bounds two local reads and a publish, nothing that talks to a registry or a node, so it is
+// generous for the work rather than sized against a sweep. It exists at all because a diagnostic
+// that outlives the request must still be something that ends: an unbounded context handed to a
+// goroutine nobody waits for is how a controller acquires a leak it will never notice.
+const defaultDiagnosticBudget = 30 * time.Second
+
+// New creates a Handler whose diagnostics run under defaultDiagnosticBudget.
 func New(queries *db.Queries, engine Checker) *Handler {
-	return &Handler{queries: queries, engine: engine}
+	return NewWithDiagnosticBudget(queries, engine, defaultDiagnosticBudget)
+}
+
+// NewWithDiagnosticBudget creates a Handler whose end-of-scan-run diagnostics get budget. It
+// exists so a test can put a sweep on one side of that budget and the diagnostic on the other
+// without waiting out the production one.
+func NewWithDiagnosticBudget(
+	queries *db.Queries,
+	engine Checker,
+	budget time.Duration,
+) *Handler {
+	return &Handler{queries: queries, engine: engine, diagnosticBudget: budget}
 }
 
 // SetScanRunDiagnostics supplies what CheckAll's full-sweep branch needs to run the two
@@ -103,6 +125,8 @@ type checkBody struct {
 // CheckAll handles POST /api/images/check.
 // With body {"ref":"<imageRef>"}: checks only services using that ref, returns []ImageCheckResult.
 // Without body (or empty ref): sweeps all services, returns ImageCheckSummary.
+//
+//nolint:contextcheck // the diagnostics deliberately outlive the request; see diagnosticContext.
 func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 	var body checkBody
 
@@ -132,16 +156,25 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 
 	// A full sweep is "a scan run" (images.md §9.10.1/§9.10.4), same as the scheduled scan job and
 	// the startup sweep — an operator-triggered CheckAll must not be a silent exception for either
-	// end-of-scan-run diagnostic. context.WithoutCancel throughout: both checks run regardless of
-	// how long CheckAll took, and a client that has already gotten what it needs and disconnects
-	// must not truncate delivery of a notification that must not go missing.
-	diagCtx := context.WithoutCancel(req.Context())
+	// end-of-scan-run diagnostic. Both run on a context detached from the request, so a client that
+	// has already gotten what it needs and disconnects cannot truncate delivery of a notification
+	// that must not go missing.
+	//
+	// Each builds its own, at the moment it runs. A sweep is minutes of registry round trips; a
+	// budget started before it would already be spent by the time the diagnostic it was meant for
+	// began, and the diagnostic would report a context failure instead of what it was asked to
+	// look at.
 
 	// Deferred so it runs after this CheckAll returns — "a scan run" per images.md §9.10.1 means
 	// this attempt's outcome, not a snapshot taken before it — and regardless of that outcome
 	// (deferred calls always run), so a registry failure does not also suppress this unrelated,
 	// local diagnostic.
-	defer imagecheck.WarnUnmatchedRegistryHosts(diagCtx, hdl.queries, hdl.registryHosts)
+	defer func() {
+		diagCtx, cancel := hdl.diagnosticContext(req)
+		defer cancel()
+
+		imagecheck.WarnUnmatchedRegistryHosts(diagCtx, hdl.queries, hdl.registryHosts)
+	}()
 
 	summary, releases, err := hdl.engine.Sweep(req.Context())
 	if err != nil {
@@ -152,7 +185,10 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 
 	// Unlike the unmatched-host check above, staleness reflects state CheckAll just wrote, so it
 	// runs only after CheckAll succeeds.
-	imagecheck.PublishStaleImageChecks(diagCtx, hdl.queries, hdl.bus, hdl.staleAfter)
+	staleCtx, cancelStale := hdl.diagnosticContext(req)
+	defer cancelStale()
+
+	imagecheck.PublishStaleImageChecks(staleCtx, hdl.queries, hdl.bus, hdl.staleAfter)
 
 	apierr.WriteJSON(resp, "encode summary", summaryToJSON(summary, &releases))
 }
@@ -505,4 +541,18 @@ func (hdl *Handler) serveRefreshHistory(
 		// disconnect would still warn. A shared LogEncodeFailure is the follow-up for that.
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
+}
+
+// diagnosticContext returns the context one end-of-scan-run diagnostic runs on, and must be called
+// at the moment that diagnostic starts rather than anywhere earlier.
+//
+// It keeps the request's values -- the identity and anything else layered on -- and drops its
+// cancellation, because a client that has what it needs and closes the tab has not withdrawn a
+// notification the operator is owed. The budget then starts here, so what the sweep spent is not
+// deducted from what the diagnostic gets.
+//
+// No operation semantics: these are reads. Nothing is dispatched, nothing is audited, nothing is
+// leased, so opctx.Detach would be claiming a mutation that does not exist.
+func (hdl *Handler) diagnosticContext(req *http.Request) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(req.Context()), hdl.diagnosticBudget)
 }
