@@ -1,0 +1,118 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { containerKeys, getContainer } from '@/api/containers'
+import { agentKeys, listAgents } from '@/api/agents'
+import { getService, serviceKeys } from '@/api/services'
+import { composeWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
+import { isAgentUnreachable } from '@/composables/useAgentReachability'
+
+/**
+ * What the container detail page reads before it decides anything: the container itself, the agent
+ * that answers for it, and the workload that owns it.
+ *
+ * The agent's reachability lives here rather than beside the buttons because every gated action,
+ * every letter shortcut and the signal stack must get the same answer, and the only way to
+ * guarantee that is for there to be one. The sections fetch what they render themselves, through
+ * the same query keys, so nothing is handed down a level purely to be displayed.
+ */
+export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>) {
+  const id = computed(() => toValue(containerId))
+
+  const { data: container, isPending } = useQuery({
+    queryKey: computed(() => containerKeys.detail(id.value)),
+    queryFn: ({ signal }) => getContainer(id.value, signal),
+  })
+
+  const { data: agentsData, isPending: agentsPending } = useQuery({
+    queryKey: agentKeys.list(),
+    queryFn: ({ signal }) => listAgents(signal),
+  })
+
+  const parentServiceId = computed(() => container.value?.serviceId ?? null)
+
+  const { data: parentService } = useQuery({
+    queryKey: computed(() => (parentServiceId.value ? serviceKeys.detail(parentServiceId.value) : ['noop'])),
+    queryFn: ({ signal }) => (parentServiceId.value
+      ? getService(parentServiceId.value, signal)
+      : Promise.resolve(null)),
+    enabled: computed(() => !!parentServiceId.value),
+  })
+
+  const agents = computed(() => agentsData.value ?? [])
+
+  const containerAgent = computed(() =>
+    container.value ? agents.value.find(a => a.agentId === container.value!.agentId) : undefined,
+  )
+
+  const agentStatus = computed(() => {
+    if (agentsPending.value) return 'unknown' as const
+    const status = containerAgent.value?.status
+    if (status === 'online' || status === 'degraded' || status === 'offline') return status
+
+    return 'unknown' as const
+  })
+
+  const isOffline = computed(() => isAgentUnreachable(agentStatus.value))
+
+  // Gates the terminal action and the CPU/Mem sampling. For stats it gates the query and the
+  // rendered readings alike: disabling a query does not evict its cache, so a container that stopped
+  // mid-visit would otherwise keep showing the last live sample as if it were still burning CPU.
+  const isRunning = computed(() => container.value?.status === 'running')
+
+  // runhold.prune.protect is the label the backend enforces (internal/labels). Reading
+  // `runhold.protect` instead matches nothing, so a protected container looked unprotected here and
+  // the operator only learned otherwise from a 409.
+  const isProtected = computed(() => container.value?.labels?.['runhold.prune.protect'] === 'true')
+
+  // The parent of a Compose container is a Compose service workload, whose identity is
+  // (agent, project, service) — the same tuple the workloads projection groups on. Without this the
+  // ownership signal named the parent and offered no way to reach it, and only Swarm containers had
+  // a link back at all.
+  const parentWorkloadId = computed(() => {
+    const cont = container.value
+    if (!cont) return null
+
+    if (cont.serviceId) return swarmWorkloadId(cont.serviceId)
+
+    if (cont.agentId && cont.composeProject && cont.composeService) {
+      return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
+    }
+
+    return null
+  })
+
+  const parentWorkloadName = computed(() =>
+    parentService.value?.name ?? container.value?.composeService ?? null,
+  )
+
+  return {
+    container,
+    isPending,
+    parentService,
+    parentWorkloadId,
+    parentWorkloadName,
+    agentStatus,
+    isOffline,
+    isRunning,
+    isProtected,
+  }
+}

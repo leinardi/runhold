@@ -1,0 +1,276 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import {
+  Boxes,
+  ChevronLeft,
+  Copy,
+  FileJson,
+  RotateCcw,
+  ScrollText,
+  Server,
+  Square,
+  SquareTerminal,
+  Trash2,
+} from '@lucide/vue'
+import type { Container } from '@/api/containers'
+import type { Service } from '@/api/services'
+import type { ContainerActionStates } from '@/composables/useContainerDetailActions'
+import { toStatus } from '@/lib/statusMap'
+import { ownerType } from '@/components/detail/ownerType'
+import { useToast } from '@/composables/useToast'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
+import CopyableId from '@/components/detail/CopyableId.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import NodeChip from '@/components/NodeChip.vue'
+import AgentPill from '@/components/AgentPill.vue'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
+import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
+
+const props = defineProps<{
+  container: Container | null
+  /** The Swarm service that owns this container, for the breadcrumb and the overflow entry. */
+  parentService: Service | null
+  /** The container has not arrived yet, so the title is a skeleton rather than absent. */
+  pending: boolean
+  agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
+  actions: ContainerActionStates
+}>()
+
+const emit = defineEmits<{
+  back: []
+  openParent: []
+  openNode: []
+  logs: []
+  terminal: []
+  restart: []
+  stop: []
+  inspect: []
+  copyId: []
+  remove: []
+}>()
+
+const { t } = useI18n()
+const toast = useToast()
+
+const owner = computed(() => (props.container ? ownerType(props.container) : 'Standalone'))
+
+// The CopyableId in the status line copies itself; this page only says so.
+function handleIdCopied() {
+  toast.success(t('detail.copied'))
+}
+</script>
+
+<template>
+  <div class="detail-band">
+    <div class="crumbs">
+      <button
+        class="btn ghost sm"
+        @click="emit('back')"
+      >
+        <ChevronLeft :size="15" />
+        {{ t('containers.detail.back') }}
+      </button>
+      <template v-if="parentService">
+        <span class="crumb-sep">/</span>
+        <button
+          class="btn ghost sm crumb-parent"
+          @click="emit('openParent')"
+        >
+          <Boxes :size="14" />
+          {{ parentService.name }}
+        </button>
+      </template>
+    </div>
+
+    <div
+      v-if="container"
+      class="detail-head"
+    >
+      <div class="dh-main">
+        <h1 class="mono ctr-title">
+          {{ container.name }}
+          <span class="typechip lg">{{ owner }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
+        </h1>
+        <div class="wl-substatus">
+          <StatusBadge :status="toStatus(container.status)" />
+          <span
+            v-if="container.healthStatus"
+            class="health-pill"
+            :class="container.healthStatus === 'healthy' ? 'ok' : container.healthStatus === 'starting' ? 'info' : 'warn'"
+          >
+            {{ container.healthStatus }}
+          </span>
+          <span class="sep">·</span>
+          <CopyableId
+            :value="container.containerId"
+            :short="true"
+            @copied="handleIdCopied"
+          />
+          <span class="sep">·</span>
+          <NodeChip
+            v-if="container.nodeId"
+            :node-id="container.nodeId"
+          />
+          <AgentPill :status="agentStatus" />
+        </div>
+      </div>
+
+      <DetailActionBar :label="t('containers.detail.actionsAriaLabel', { name: container.name })">
+        <!-- Repeated as the action the mobile bar keeps visible: reading logs changes nothing,
+             which is the property a button pinned above the thumb needs. -->
+        <template #primary>
+          <ActionBtn
+            :icon="ScrollText"
+            :label="t('containers.detail.action.logs')"
+            :disabled="actions.logs.disabled"
+            :reason="actions.logs.reason"
+            @click="emit('logs')"
+          />
+        </template>
+
+        <span class="detail-actionbar__wide-copy">
+          <ActionBtn
+            :icon="ScrollText"
+            :label="t('containers.detail.action.logs')"
+            :disabled="actions.logs.disabled"
+            :reason="actions.logs.reason"
+            @click="emit('logs')"
+          />
+        </span>
+        <ActionBtn
+          :icon="SquareTerminal"
+          :label="t('containers.detail.action.terminal')"
+          :disabled="actions.terminal.disabled"
+          :reason="actions.terminal.reason"
+          @click="emit('terminal')"
+        />
+        <ActionBtn
+          :icon="RotateCcw"
+          :label="t('containers.detail.action.restart')"
+          :disabled="actions.restart.disabled"
+          :reason="actions.restart.reason"
+          @click="emit('restart')"
+        />
+        <ActionBtn
+          :icon="Square"
+          :label="t('containers.detail.action.stop')"
+          :disabled="actions.stop.disabled"
+          :reason="actions.stop.reason"
+          @click="emit('stop')"
+        />
+        <ActionBtn
+          :icon="FileJson"
+          :label="t('containers.detail.action.inspect')"
+          @click="emit('inspect')"
+        />
+        <DropdownMenu>
+          <DetailMoreBtn :label="t('containers.detail.action.moreActions')" />
+          <DropdownMenuContent>
+            <DropdownMenuItem @click="emit('copyId')">
+              <Copy :size="15" />
+              {{ t('containers.detail.action.copyId') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="parentService"
+              @click="emit('openParent')"
+            >
+              <Boxes :size="15" />
+              {{ t('containers.detail.action.openWorkload') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="container.nodeId"
+              @click="emit('openNode')"
+            >
+              <Server :size="15" />
+              {{ t('containers.detail.action.openNode') }}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              class="item-danger"
+              :disabled="actions.remove.disabled"
+              @click="emit('remove')"
+            >
+              <Trash2 :size="15" />
+              {{ t('containers.detail.action.remove') }}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </DetailActionBar>
+    </div>
+
+    <div
+      v-else-if="pending"
+      class="title-skel"
+    />
+  </div>
+</template>
+
+<style scoped>
+.title-skel {
+  height: 32px;
+  width: 240px;
+  background: var(--surface-3);
+  border-radius: var(--radius-md);
+}
+
+.sep {
+  color: var(--fg-faint);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.item-danger {
+  color: var(--danger-fg);
+}
+
+.item-danger:hover {
+  background: var(--danger-bg);
+}
+
+.typechip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  background: var(--surface-3);
+  border: 1px solid var(--border-default);
+  color: var(--fg-muted);
+}
+
+.typechip.lg {
+  font-size: var(--text-micro);
+  height: 22px;
+}
+</style>

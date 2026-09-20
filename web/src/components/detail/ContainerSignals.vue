@@ -1,0 +1,137 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Boxes, Server } from '@lucide/vue'
+import type { Container } from '@/api/containers'
+import type { Task } from '@/api/tasks'
+import { ownerType } from '@/components/detail/ownerType'
+import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import Signal from '@/components/detail/Signal.vue'
+
+const props = defineProps<{
+  container: Container
+  agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
+  /** This container's Swarm task, if it has one — the source of exit code and desired state. */
+  swarmTask: Task | undefined
+  /** From the inspect document; an unsupported driver exposes no logs to the Docker API. */
+  logDriver: string | null
+  /** What to call the node in the reachability signals. */
+  nodeLabel: string
+  /** The workload page this container's parent resolves to, for the ownership signal's link. */
+  parentWorkloadId: string | null
+  parentWorkloadName: string | null
+}>()
+
+const emit = defineEmits<{
+  openNode: []
+  openParentWorkload: []
+}>()
+
+const { t } = useI18n()
+
+const owner = computed(() => ownerType(props.container))
+const isOffline = computed(() => isAgentUnreachable(props.agentStatus))
+const isDegraded = computed(() => props.agentStatus === 'degraded')
+
+// Always shown: what owns this container decides whether acting on it directly is the right move at
+// all (ui/actions-and-edge-cases.md, "Ownership-aware").
+const ownerSignal = computed(() => {
+  if (owner.value === 'Swarm') {
+    return { variant: 'warn' as const, title: t('containers.detail.ownership.swarm.title'), body: t('containers.detail.ownership.swarm.body') }
+  }
+  if (owner.value === 'Compose') {
+    return { variant: 'info' as const, title: t('containers.detail.ownership.compose.title'), body: t('containers.detail.ownership.compose.body') }
+  }
+
+  return { variant: 'info' as const, title: t('containers.detail.ownership.standalone.title'), body: t('containers.detail.ownership.standalone.body') }
+})
+
+const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
+
+// State signals, most-urgent first.
+// fallow-ignore-next-line complexity
+const signals = computed(() => {
+  const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string; actionType?: 'node' }> = []
+  if (isOffline.value) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.agentOffline.title'), body: t('containers.detail.signals.agentOffline.body', { node: props.nodeLabel }), actionType: 'node' })
+  } else if (isDegraded.value) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.agentDegraded.title'), body: t('containers.detail.signals.agentDegraded.body', { node: props.nodeLabel }) })
+  }
+  const status = props.container.status
+  if (status === 'failed') {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code: props.swarmTask?.exitCode ?? '?' }) })
+  } else if (status === 'exited') {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.exited.title'), body: t('containers.detail.signals.exited.body', { code: props.swarmTask?.exitCode ?? '?' }) })
+  } else if (status === 'starting' || status === 'created') {
+    result.push({ variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') })
+  }
+  const desired = props.swarmTask?.desiredState
+  if (desired && desired !== status && !(status === 'running' && desired === 'running')) {
+    result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: status, desired }) })
+  }
+  if (props.logDriver && !SUPPORTED_LOG_DRIVERS.includes(props.logDriver)) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.unsupportedLogDriver.title'), body: t('containers.detail.signals.unsupportedLogDriver.body', { driver: props.logDriver }) })
+  }
+
+  return result
+})
+</script>
+
+<template>
+  <div class="signal-stack">
+    <Signal
+      :variant="ownerSignal.variant"
+      :title="ownerSignal.title"
+    >
+      {{ ownerSignal.body }}
+      <template
+        v-if="parentWorkloadId && parentWorkloadName"
+        #action
+      >
+        <ActionBtn
+          :icon="Boxes"
+          :label="parentWorkloadName"
+          @click="emit('openParentWorkload')"
+        />
+      </template>
+    </Signal>
+    <Signal
+      v-for="(sig, i) in signals"
+      :key="i"
+      :variant="sig.variant"
+      :title="sig.title"
+    >
+      {{ sig.body }}
+      <template
+        v-if="sig.actionType === 'node' && container.nodeId"
+        #action
+      >
+        <ActionBtn
+          :icon="Server"
+          :label="t('containers.detail.action.openNode')"
+          @click="emit('openNode')"
+        />
+      </template>
+    </Signal>
+  </div>
+</template>

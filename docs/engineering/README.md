@@ -9,3 +9,4 @@ contract, and nothing here constrains the product.
 | [`health-audit.md`](health-audit.md) | Rerun every milestone: the dependency scan and its triage, the three audit prompts, and the four metrics that only mean something compared with the previous run |
 | `health-audits/<version>.md` | One committed file per milestone, holding that run's triage table, its three reports and its four readings. The directory appears with the first audit |
 | [`workload-detail-component-map.md`](workload-detail-component-map.md) | Which file renders which part of the Workload Detail page, reconciled against the console prototype, and the divergences that are deliberate |
+| [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |

@@ -37,7 +37,6 @@ web/src/layouts/Sidebar.vue	480
 web/src/layouts/Topbar.vue	585
 web/src/lib/auditOutcome.ts	457
 web/src/pages/ActivityPage.vue	487
-web/src/pages/ContainerDetailPage.vue	1087
 web/src/pages/ContainersPage.vue	504
 web/src/pages/DashboardPage.vue	681
 web/src/pages/MaintenanceJobDetailPage.vue	755
