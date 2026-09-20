@@ -105,6 +105,20 @@ type Defaults struct {
 	ReleaseCheck ReleaseCheckPolicy
 }
 
+// DefaultsSource supplies the controller-wide label-policy defaults.
+//
+// One interface rather than one per consumer. Five packages needed the same single method, and
+// four of them had written it out: the type is not the interesting part, but the fact that every
+// reader resolves a target's policy against the *same* defaults is -- a check row written under
+// one set of defaults and read back under another describes a decision nobody made. Declaring it
+// beside the Defaults it returns is what makes that one fact rather than four agreeing copies.
+//
+// Satisfied by *imagecheck.Engine, which is the only production implementation. Nil is valid
+// wherever a consumer documents it as such, and yields the zero defaults.
+type DefaultsSource interface {
+	Defaults() Defaults
+}
+
 // Policy is the resolved label policy for a single resource.
 type Policy struct {
 	// Managed is true when runhold.managed="true" was set explicitly.

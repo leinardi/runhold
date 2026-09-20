@@ -43,13 +43,6 @@ import (
 // truncate would silently drop whichever targets happened to fail longest ago.
 const refreshHistoryLimit = 200
 
-// ImageDefaults supplies the controller-wide image policy defaults. It is the same narrow interface
-// the services and workloads handlers take, so all three derive a target's update state from the
-// identical defaults rather than from three copies of the configuration.
-type ImageDefaults interface {
-	Defaults() labels.Defaults
-}
-
 // Thresholds are the configured judgements applied to agent-reported host readings
 // (config.TelemetryConfig).
 type Thresholds struct {
@@ -61,7 +54,7 @@ type Thresholds struct {
 // Handler serves /api/problems.
 type Handler struct {
 	queries    *db.Queries
-	defaults   ImageDefaults
+	defaults   labels.DefaultsSource
 	thresholds Thresholds
 	// now is the clock the projection is evaluated against. It is a field rather than a direct
 	// time.Now call so that one request evaluates every window against a single instant; the seam
@@ -71,7 +64,11 @@ type Handler struct {
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, defaults ImageDefaults, thresholds Thresholds) *Handler {
+func New(
+	queries *db.Queries,
+	defaults labels.DefaultsSource,
+	thresholds Thresholds,
+) *Handler {
 	return &Handler{
 		queries:    queries,
 		defaults:   defaults,

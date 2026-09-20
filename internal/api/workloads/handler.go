@@ -114,17 +114,10 @@ type facetsJSON struct {
 	Groups   []facetCountJSON `json:"groups"`
 }
 
-// ImageDefaults supplies the configured label defaults, so a service's update policy is read here
-// exactly as the image-check engine read it when it wrote the check row. Satisfied by
-// *imagecheck.Engine; nil is valid and yields the zero defaults.
-type ImageDefaults interface {
-	Defaults() labels.Defaults
-}
-
 // Handler serves /api/workloads.
 type Handler struct {
 	queries  *db.Queries
-	defaults ImageDefaults
+	defaults labels.DefaultsSource
 	// projector supplies the declared Compose project model that orphan classification rests on.
 	// Nil is valid and means there is no declaration authority at all, which suppresses the
 	// orphaned-compose-container flag entirely — the same answer every unprovable case gives.
@@ -142,7 +135,11 @@ type Handler struct {
 }
 
 // New returns a read-only Handler.
-func New(queries *db.Queries, defaults ImageDefaults, projector *consumers.Projector) *Handler {
+func New(
+	queries *db.Queries,
+	defaults labels.DefaultsSource,
+	projector *consumers.Projector,
+) *Handler {
 	return &Handler{queries: queries, defaults: defaults, projector: projector}
 }
 

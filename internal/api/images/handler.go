@@ -59,8 +59,8 @@ type Checker interface {
 		refs []string,
 		force bool,
 	) ([]imagecheck.ReleaseResult, error)
-	// Defaults returns the controller-wide policy defaults for label resolution.
-	Defaults() labels.Defaults
+	// DefaultsSource is where label resolution gets the controller-wide policy defaults.
+	labels.DefaultsSource
 }
 
 // Handler handles image-check HTTP requests.

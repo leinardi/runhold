@@ -195,15 +195,8 @@ type Runner struct {
 	// runner's own tables: the label policy defaults an image state is read with, and which agents
 	// are connected right now. Both nil by default, which makes every Compose target read as
 	// capability-not-yet-reported — the honest answer for a controller that cannot tell.
-	defaults DefaultsSource
+	defaults labels.DefaultsSource
 	sessions sessionsource.CurrentSessionSource
-}
-
-// DefaultsSource supplies the configured label-policy defaults, so a workload's image state is read
-// here exactly as the check engine read it when it wrote the check row. Satisfied by
-// *imagecheck.Engine.
-type DefaultsSource interface {
-	Defaults() labels.Defaults
 }
 
 // NewRunner returns a Runner for the given normalized job set.
@@ -238,7 +231,7 @@ func NewRunner(
 // needs neither, and a constructor that demanded both would make those callers supply values they
 // have no use for.
 func (rn *Runner) SetComposeInputs(
-	defaults DefaultsSource,
+	defaults labels.DefaultsSource,
 	sessions sessionsource.CurrentSessionSource,
 ) {
 	rn.defaults = defaults

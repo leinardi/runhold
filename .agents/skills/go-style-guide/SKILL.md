@@ -336,6 +336,7 @@ forking it.
 | Container / service removal once the handler's own gates have passed | `internal/api/removedispatch` — `Run` with `BeforeDispatch` and `Forget` | a hand-copied detach, dispatch, forget-the-row, answer-202 tail |
 | Is this resource removable at all | `internal/removal` (support policy, allowlist) with `internal/consumers` (is anything using it) | one boolean that tries to mean both |
 | Reading a stored Docker label blob | `internal/labels` — `DecodeJSON`, `DecodeJSONStrict` | an inline `json.Unmarshal` with its own idea of what a malformed blob means |
+| Taking the controller-wide label-policy defaults as a dependency | `internal/labels` — `DefaultsSource`, embedded when the consumer needs more than that one method | a per-package `ImageDefaults`/`DefaultsSource` with the identical single method |
 | Is this resource prune-protected, given its stored blob | `internal/labels` — `IsProtectedJSON`, `IsProtectedNullJSON` | decoding the blob at the call site and asking `IsProtected` yourself |
 | The prior state of a config or a secret for an audit event | `internal/api/resourceremove` — `IdentityPrevState` | a per-package marshaller that could grow a field carrying the value |
 | Waiting in a test for another goroutine | `testsync.WaitFor` | `time.Sleep` with a guessed duration |
