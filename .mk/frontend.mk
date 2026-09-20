@@ -7,9 +7,10 @@ FRONTEND_DIR := $(REPO_ROOT)/web
 frontend-install: ## Install frontend npm dependencies
 	cd "$(FRONTEND_DIR)" && npm install
 
+# Alias rather than a second npm audit line: one question deserves one answer, at one threshold.
+# The real target lives in audit-deps.mk alongside the Go half.
 .PHONY: frontend-audit
-frontend-audit: ## Audit frontend npm dependencies for vulnerabilities
-	cd "$(FRONTEND_DIR)" && npm audit
+frontend-audit: audit-deps-web ## Audit frontend npm dependencies for vulnerabilities (alias of audit-deps-web)
 
 .PHONY: frontend-update
 frontend-update: ## Update frontend npm dependencies within declared version ranges

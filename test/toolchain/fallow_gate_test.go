@@ -563,11 +563,18 @@ func requireInstalledFallow(t *testing.T) {
 func fallowHookBlock(t *testing.T, config string) string {
 	t.Helper()
 
-	const marker = "- id: frontend-fallow"
+	return hookBlock(t, config, "frontend-fallow")
+}
+
+// hookBlock returns one hook's YAML block, from its id to the next hook's.
+func hookBlock(t *testing.T, config, id string) string {
+	t.Helper()
+
+	marker := "- id: " + id
 
 	_, rest, found := strings.Cut(config, marker)
 	if !found {
-		t.Fatal(".pre-commit-config.yaml has no frontend-fallow hook")
+		t.Fatalf(".pre-commit-config.yaml has no %s hook", id)
 	}
 
 	block, _, _ := strings.Cut(rest, "- id: ")

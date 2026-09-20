@@ -1,0 +1,50 @@
+ifndef MK_LOCAL_AUDIT_DEPS_INCLUDED
+MK_LOCAL_AUDIT_DEPS_INCLUDED := 1
+
+# Local snippet (NOT part of make-common): check the dependencies this repository ships against
+# known vulnerabilities, with the tools their own ecosystems publish.
+#
+# What this is and is not. govulncheck is source-aware: it reports a vulnerable module only when
+# the build actually reaches the affected symbol, so it answers "is this repository exposed", not
+# "does a vulnerable version appear in the graph". npm audit is the opposite - it reads the
+# lockfile, so it answers the graph question for the frontend.
+#
+# Both need the network, and govulncheck over every package is far too slow to run on every Go
+# change. The pre-commit hooks run these same targets, but only when the dependency files
+# themselves change; this target is the one that is run deliberately, and it is a mandatory step of
+# the milestone health audit and of the go-public checklist rather than something to remember.
+#
+# The version is pinned so two runs mean the same thing. Bump it deliberately.
+
+GOVULNCHECK_VERSION ?= v1.8.0
+GOVULNCHECK        ?= golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+
+# The level at which npm audit fails. high and above is what gets acted on; a moderate advisory in
+# a build-time devDependency is not worth failing a commit over.
+NPM_AUDIT_LEVEL ?= high
+
+.PHONY: audit-deps
+audit-deps: audit-deps-go audit-deps-web audit-deps-scripts ## Scan Go and frontend dependencies for known vulnerabilities (network required)
+
+.PHONY: audit-deps-go
+audit-deps-go: ## Run the pinned govulncheck over every Go package
+	$(GO) run $(GOVULNCHECK) ./...
+
+.PHONY: audit-deps-web
+audit-deps-web: ## Run npm audit for the web workspace
+	npm --prefix "$(REPO_ROOT)/web" audit --audit-level=$(NPM_AUDIT_LEVEL)
+
+# Kept out of the commit hooks on purpose. scripts/ is a gitignored npm root that exists only once
+# the Playwright screenshot tooling has been installed locally, so its advisories are machine-local
+# state: gating a commit on them would refuse a change no committed file can fix, and would refuse
+# it on one developer's machine and not another's. Skipping it is normal, failing on it is not.
+.PHONY: audit-deps-scripts
+audit-deps-scripts: ## Run npm audit for the gitignored local scripts root, when it is installed
+	@if [ -f "$(REPO_ROOT)/scripts/package-lock.json" ]; then \
+	  echo "[audit-deps] scripts/"; \
+	  npm --prefix "$(REPO_ROOT)/scripts" audit --audit-level=$(NPM_AUDIT_LEVEL); \
+	else \
+	  echo "[audit-deps] scripts/ has no lockfile installed, skipping"; \
+	fi
+
+endif  # MK_LOCAL_AUDIT_DEPS_INCLUDED

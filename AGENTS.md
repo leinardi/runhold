@@ -70,6 +70,7 @@ make frontend-demo         # Vite dev server with demo fixtures
 make api-types             # regen TS types from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
 make go-test-image         # build the shipped images and smoke-test them (Docker required)
+make audit-deps            # govulncheck + npm audit against known vulnerabilities (network)
 make sweep-test-leaks      # GC leaked DinD containers/networks
 make docs-screenshots      # re-render design-system screenshots (only when asked — see below)
 make docker-build          # all three container images
@@ -114,8 +115,9 @@ Run before considering an edit done:
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
 | `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
+| `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
-| `.pre-commit-config.yaml` fallow hook, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json` | `go test ./test/toolchain/` |
+| `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository
@@ -134,6 +136,27 @@ reason comment, run `scripts/check-suppressions.sh --update`, and commit the bas
 `--update` refreshes the `# reviewed` stamp even when no count moved, so a rearrangement always has
 something to stage. A count that has fallen below its baseline fails the same way, with the same
 fix: the file is meant to describe the repository, not a past one.
+
+## Dependency vulnerabilities
+
+`make audit-deps` runs a pinned `govulncheck` over every Go package and `npm audit
+--audit-level=high` for `web/` and for the gitignored local `scripts/` npm root when it is
+installed. It needs the network. Run it as a mandatory step of the milestone health audit and
+before going public, not only when something looks wrong.
+
+The `audit-deps-go` and `audit-deps-web` pre-commit hooks run those same two targets — the Go one
+is the full source-aware scan, `./...` and all, so expect a network round trip and minutes, not
+seconds — but only when `go.mod`/`go.sum` or `web/package*.json` change. The trigger, not a reduced
+scan, is what makes them **dependency-change checks**: they catch a bad upgrade as it is made, and
+nothing else. They do not see a CVE disclosed later against a dependency nobody has touched since,
+and because they never fire on a `.go` change they do not see new code reaching an
+already-vulnerable API. Widening the trigger is not the fix — it would put that scan on every Go
+commit. Neither hook runs the `scripts/` audit: that root is gitignored and machine-local, so an
+advisory in it would refuse a commit no committed file can fix.
+
+`govulncheck` reports standard-library findings against the toolchain that is installed locally,
+not against the `go` directive. A wall of `Found in: net/http@go1.x.y` means the local Go is
+behind; upgrade it rather than looking for something to change in the repository.
 
 ## Frontend dead-code gate
 

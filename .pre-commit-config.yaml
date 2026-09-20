@@ -126,6 +126,30 @@ repos:
         # And pinned to one stage for the same reason the ratchet is: always_run makes a hook
         # eligible at every installed stage, and commit-msg is one of them.
         stages: [pre-commit]
+      # Dependency-change checks, and nothing more. Each runs the same make target `make
+      # audit-deps` runs -- the Go one is the full source-aware scan over every package -- but
+      # only when the dependency files themselves change, which is what limits them: they catch a
+      # bad upgrade at the moment it is made, and nothing else. They do not catch a CVE disclosed
+      # against a dependency nobody touched since, and the Go one never fires on a .go change, so
+      # new code reaching an already-vulnerable API goes unseen here. Widening the trigger is not
+      # the fix: it would put a multi-minute network scan on every Go commit. `make audit-deps` is
+      # the deliberate run, and the milestone health audit and the go-public checklist require it.
+      # It also covers the gitignored local scripts npm root, which these hooks deliberately do
+      # not: those advisories are machine-local state no commit can fix.
+      - id: audit-deps-go
+        name: go dependency audit
+        entry: make audit-deps-go
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: ^go\.(mod|sum)$
+      - id: audit-deps-web
+        name: frontend dependency audit
+        entry: make audit-deps-web
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: ^web/package(-lock)?\.json$
       # Always runs: the ratchet reads the whole tree and the staged diff, and a commit that
       # touches no source at all can still delete the baseline out from under it.
       - id: check-suppressions
