@@ -298,11 +298,12 @@ type TelemetryContainerConfig struct {
 // TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3; §16.8 for the resumable
 // sessions the limits below bound).
 //
-// Enforcement lags validation on purpose. Enabled, DefaultShells, and MaxSessionLifetime are
-// enforced today. MaxIdle and the three session limits are validated here but only become
-// effective once the session manager gains the idle clock and the session reservation
-// (v0.8 resumable terminal sessions). RequireReauth and RecordMetadata remain unenforced and are
-// deferred to the separate v0.8 terminal security policy work.
+// Enforcement lags validation on purpose. Enabled, DefaultShells, MaxSessionLifetime, MaxIdle and
+// the three session limits are all enforced by the session manager. RequireReauth and
+// RecordMetadata are not: they are accepted so an existing config keeps loading, and deferred to
+// the separate terminal security policy work. Because both default to true, a config that never
+// mentions them still claims a policy the controller does not implement, so Config.Warnings
+// reports them at startup rather than letting the claim stand unchallenged.
 type TerminalConfig struct {
 	Enabled            bool          `koanf:"enabled"`
 	DefaultShells      []string      `koanf:"default_shells"`

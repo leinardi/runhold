@@ -37,6 +37,13 @@ const validAuthYAML = "auth:\n" +
 	"  local_admin:\n" +
 	"    password_file: /run/secrets/runhold_admin_password\n"
 
+// quietTerminalPolicyYAML turns off the two terminal policy keys that are accepted but not
+// enforced. They default to true and therefore warn, so a test that counts warnings about
+// something else appends this to keep its count about its own subject.
+const quietTerminalPolicyYAML = "terminal:\n" +
+	"  require_reauth: false\n" +
+	"  record_metadata: false\n"
+
 // writeControllerConfig writes a controller config file whose auth section is valid, followed by
 // content.
 func writeControllerConfig(path, content string) error {
@@ -111,7 +118,9 @@ func TestLoad_AuthModeUnknownIsRejected(t *testing.T) {
 func TestLoad_AuthModeNoneIsAcceptedWithWarning(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := loadYAML(t, "auth:\n  mode: none\n")
+	// The terminal policy keys are turned off so the count below is about auth.mode alone: they
+	// default to true and carry a warning of their own.
+	cfg, err := loadYAML(t, "auth:\n  mode: none\n"+quietTerminalPolicyYAML)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

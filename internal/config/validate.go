@@ -166,7 +166,44 @@ func (c *Config) Warnings() []string {
 		)
 	}
 
+	unenforced := unenforcedTerminalPolicy(&c.Terminal)
+	if c.Terminal.Enabled && len(unenforced) > 0 {
+		verb := "is"
+		if len(unenforced) > 1 {
+			verb = "are"
+		}
+
+		warnings = append(warnings,
+			strings.Join(unenforced, " and ")+" "+verb+" accepted but not enforced: the "+
+				"controller does not re-authenticate an operator before a terminal session, and "+
+				"records nothing about a session beyond the terminal audit events it always "+
+				"writes; do not count either as a control until the terminal security policy "+
+				"work lands (roadmap §16.8)",
+		)
+	}
+
 	return warnings
+}
+
+// unenforcedTerminalPolicy names the terminal policy keys that are true in the effective
+// configuration and implemented nowhere.
+//
+// It reads the effective value rather than tracking whether an operator wrote the key down,
+// because both default to true: the deployment most likely to be relying on a promise the
+// controller does not keep is the one that never touched the section and read the default from
+// the documentation.
+func unenforcedTerminalPolicy(cfg *TerminalConfig) []string {
+	var keys []string
+
+	if cfg.RequireReauth {
+		keys = append(keys, "terminal.require_reauth")
+	}
+
+	if cfg.RecordMetadata {
+		keys = append(keys, "terminal.record_metadata")
+	}
+
+	return keys
 }
 
 // validateAll runs every section validator in turn.

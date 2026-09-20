@@ -21,6 +21,7 @@ package config_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,8 +80,16 @@ func TestLoad_TerminalDefaults(t *testing.T) {
 		t.Errorf("default MaxSessionsPerAgent = %d, want 8", cfg.Terminal.MaxSessionsPerAgent)
 	}
 
-	if len(cfg.Warnings()) != 0 {
-		t.Errorf("default config warnings = %v, want none", cfg.Warnings())
+	// The default config is otherwise quiet, but it does turn on two terminal policy keys the
+	// controller does not implement, and that claim is exactly what the warning exists to correct.
+	warnings := cfg.Warnings()
+	if len(warnings) != 1 {
+		t.Fatalf("default config warnings = %v, want exactly the unenforced terminal policy one",
+			warnings)
+	}
+
+	if !strings.Contains(warnings[0], "terminal.require_reauth and terminal.record_metadata") {
+		t.Errorf("warning = %q, want it to name both unenforced keys", warnings[0])
 	}
 }
 
@@ -170,10 +179,13 @@ func TestLoad_TerminalValidation(t *testing.T) {
 func TestLoad_TerminalZeroDurationsAccepted(t *testing.T) {
 	t.Parallel()
 
+	// The two policy keys are off so the warning count below is about the bounds alone.
 	yamlCfg := `
 terminal:
   max_idle: 0
   max_session_lifetime: 0
+  require_reauth: false
+  record_metadata: false
 `
 
 	tmp := t.TempDir() + "/runhold.yaml"
@@ -204,7 +216,8 @@ terminal:
 }
 
 // TestLoad_TerminalDisabledSkipsShellAndWarning pins that an operator who has turned terminals off
-// is not held to the shell list, and is not warned about bounds that cannot apply.
+// is not held to the shell list, and is warned about neither bounds nor an unenforced policy that
+// cannot apply — the policy keys are left at their warning-carrying defaults on purpose.
 func TestLoad_TerminalDisabledSkipsShellAndWarning(t *testing.T) {
 	t.Parallel()
 
@@ -230,6 +243,95 @@ terminal:
 
 	if len(cfg.Warnings()) != 0 {
 		t.Errorf("Warnings() = %v, want none when terminal is disabled", cfg.Warnings())
+	}
+}
+
+// TestLoad_UnenforcedTerminalPolicyWarning pins that the controller says out loud which of the two
+// accepted-but-unimplemented terminal policy keys a deployment is relying on. The keys load and
+// validate like any other, so the warning is the only thing standing between an operator and the
+// assumption that re-authentication or session metadata recording is happening.
+func TestLoad_UnenforcedTerminalPolicyWarning(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		yaml  string
+		named []string
+	}{
+		{
+			name:  "both at their true defaults",
+			yaml:  "terminal:\n  enabled: true\n",
+			named: []string{"terminal.require_reauth", "terminal.record_metadata"},
+		},
+		{
+			name:  "only require_reauth",
+			yaml:  "terminal:\n  require_reauth: true\n  record_metadata: false\n",
+			named: []string{"terminal.require_reauth"},
+		},
+		{
+			name:  "only record_metadata",
+			yaml:  "terminal:\n  require_reauth: false\n  record_metadata: true\n",
+			named: []string{"terminal.record_metadata"},
+		},
+		{
+			name: "neither",
+			yaml: "terminal:\n  require_reauth: false\n  record_metadata: false\n",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/runhold.yaml"
+
+			err := writeControllerConfig(tmp, testCase.yaml)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			cfg, err := config.Load(tmp)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			warnings := cfg.Warnings()
+			if len(testCase.named) == 0 {
+				if len(warnings) != 0 {
+					t.Fatalf("Warnings() = %v, want none once both keys are off", warnings)
+				}
+
+				return
+			}
+
+			if len(warnings) != 1 {
+				t.Fatalf("Warnings() = %v, want exactly the unenforced terminal policy one",
+					warnings)
+			}
+
+			for _, key := range testCase.named {
+				if !strings.Contains(warnings[0], key) {
+					t.Errorf("warning = %q, want it to name %s", warnings[0], key)
+				}
+			}
+
+			// And not the key that is off: an operator who turned one of them off must not be
+			// told they are still relying on it.
+			for _, key := range []string{"terminal.require_reauth", "terminal.record_metadata"} {
+				if slices.Contains(testCase.named, key) {
+					continue
+				}
+
+				if strings.Contains(warnings[0], key) {
+					t.Errorf("warning = %q, want it to leave out the disabled %s",
+						warnings[0], key)
+				}
+			}
+
+			if !strings.Contains(warnings[0], "not enforced") {
+				t.Errorf("warning = %q, want it to say the key is not enforced", warnings[0])
+			}
+		})
 	}
 }
 

@@ -122,7 +122,10 @@ so it goes through a bounded, retrying worker that drops nothing and is drained 
 - Enforced: `enabled`, `default_shells`, `max_idle`, `max_session_lifetime`, `max_sessions`,
   `max_sessions_per_owner`, `max_sessions_per_agent`.
 - Still accepted but **not** enforced: `require_reauth` and `record_metadata`, which belong to the
-  separate configurable-terminal-security-policy work (roadmap §16.8, third bullet). See
+  separate configurable-terminal-security-policy work (roadmap §16.8, third bullet). Both default
+  to `true`, so a controller with terminals enabled warns at startup and names whichever is on:
+  the settings load and validate like any other, and the warning is what keeps a deployment from
+  assuming a re-authentication step or a metadata record that nothing performs. See
   [Configuration §13.1](../configuration.md#131-config-file-first).
 
 ### 7.7.1 Resumable Terminal Sessions

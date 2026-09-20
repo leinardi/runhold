@@ -113,6 +113,12 @@ and the three session limits are enforced. `require_reauth` and `record_metadata
 unenforced and are deferred to the separate v0.8 terminal security policy work (see
 [Terminal — current behaviour](observability/terminal.md#current-behaviour)).
 
+Because both default to `true`, a controller with terminals enabled logs a startup warning naming
+whichever of the two is on, so a deployment cannot quietly count on a control that does not exist
+yet. Setting them to `false` silences the warning and describes the controller's actual behaviour;
+leaving them on records the intent for when the policy work lands. Neither value changes anything
+the controller does today.
+
 Validation rules:
 
 | Setting | Rule |
