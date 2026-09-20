@@ -195,6 +195,21 @@ RUNHOLD_LOG__LEVEL=info
 RUNHOLD_DB__PATH=/data/runhold.db
 ```
 
+`db.path` defaults to the relative `runhold.db`, which resolves against the controller's working
+directory — right for a local build, wrong for a container, where that directory is read-only. The
+shipped controller image therefore sets `RUNHOLD_DB__PATH=/data/runhold.db` itself and owns `/data`
+as the unprivileged user it runs as, so a deployment only has to mount storage there. Setting the
+variable is for moving the database elsewhere, and the directory it names must already exist and be
+writable by UID/GID 65532: the controller creates its database, never the directories above it. See
+[Deployment example — volume ownership](deployment-example.md#volume-ownership).
+
+> **Upgrade notice (breaking).** Docker copies ownership into a volume only when the volume is
+> fresh and the image itself carries the directory. Earlier images declared no `/data`, so Docker
+> created that mount point as `0:0`, and a volume left over from one is root-owned. The upgraded
+> controller runs as 65532 and cannot chown, so it exits with `unable to open database file`.
+> Chown such a volume once before the upgrade — the command is in
+> [Deployment example — volume ownership](deployment-example.md#volume-ownership).
+
 ### 13.4 Registry Credentials (v0.2+)
 
 Runhold resolves remote image digests via the controller. Private registries require

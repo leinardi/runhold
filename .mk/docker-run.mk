@@ -15,6 +15,9 @@ DOCKER_RUN_ARGS ?=
 # uses none (unauthenticated, development only); override for anything reachable by others.
 DOCKER_RUN_AUTH_MODE ?= none
 
+# No volume is mounted: the image declares /data as a VOLUME and sets RUNHOLD_DB__PATH inside it,
+# so a local smoke run gets an anonymous volume that --rm takes away with the container. Mount a
+# named volume at /data to keep the database between runs.
 # TODO: adjust port, volume paths, and env vars as configuration stabilises.
 .PHONY: docker-run-controller
 docker-run-controller: ## Run the controller image locally

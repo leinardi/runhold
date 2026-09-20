@@ -20,9 +20,13 @@ services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
     command: ["-config", "/config/runhold.yaml"]
+    # The image runs unprivileged as UID/GID 65532 and owns /data, so a fresh volume mounted there
+    # inherits that ownership. A volume left over from an earlier image, which declared no /data
+    # for Docker to take ownership from, is root-owned instead — see "Volume ownership" below.
     environment:
-      RUNHOLD_DB__PATH: /data/runhold.db
       RUNHOLD_LOG__LEVEL: info
+      # The image already sets RUNHOLD_DB__PATH to /data/runhold.db; set it here only to move the
+      # database somewhere else, and mount storage at that path.
       # auth.mode is required and has no default: set it in runhold.yaml, or here as
       # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
     volumes:
@@ -88,9 +92,13 @@ services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
     command: ["-config", "/config/runhold.yaml"]
+    # The image runs unprivileged as UID/GID 65532 and owns /data, so a fresh volume mounted there
+    # inherits that ownership. A volume left over from an earlier image, which declared no /data
+    # for Docker to take ownership from, is root-owned instead — see "Volume ownership" below.
     environment:
-      RUNHOLD_DB__PATH: /data/runhold.db
       RUNHOLD_LOG__LEVEL: info
+      # The image already sets RUNHOLD_DB__PATH to /data/runhold.db; set it here only to move the
+      # database somewhere else, and mount storage at that path.
       # auth.mode is required and has no default: set it in runhold.yaml, or here as
       # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
     volumes:
@@ -309,12 +317,41 @@ In reverse mode the agent dials out to the controller and does not listen on por
 - The agent has Docker socket access and is highly privileged.
 - The controller port must not be exposed to the WAN. Use an internal reverse proxy.
 - Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#agent-authentication).
-- `RUNHOLD_DB_PATH` must match the volume mount path; default is `/data/runhold.db`.
+- The controller image runs unprivileged: UID/GID `65532`, with `/data` owned by that user, declared as a `VOLUME`, and `RUNHOLD_DB__PATH` set to
+  `/data/runhold.db` inside the image. Mounting a volume at `/data` is all a deployment has to do; setting `RUNHOLD_DB__PATH` is only for moving the
+  database elsewhere, and whatever path it names must be a directory that user can write to — the controller creates its database, never the
+  directories above it.
 - Secrets blocks are shown as `external: true` — create them with `docker secret create` from IaC.
 - The controller must run on a Swarm manager node for cluster-level operations (service updates, `node ls`). The `deploy.placement.constraints` shown
   above enforces this. See [Swarm operation dispatch](architecture.md#48-swarm-operation-dispatch).
 - Compose refresh needs the `runhold-agent-compose` image, project mounts at identical host and container paths, and an agent restart after any
   `compose_projects` change. See [Compose digest refresh](#compose-digest-refresh).
+
+## Volume Ownership
+
+The controller runs as UID/GID `65532` and cannot chown anything: its image has no shell, and an
+unprivileged process could not do it anyway. Docker initializes a **fresh** named volume from the
+image's own `/data`, so a new deployment gets the right ownership for free.
+
+An **existing** volume does not: earlier images declared no `/data` of their own, so Docker created
+that mount point as `0:0` and the volume it initialized from it is root-owned. The upgraded
+container fails to start with `unable to open database file`. Fix it once, from the host, before
+starting the new version:
+
+```bash
+docker run --rm -v runhold-data:/data alpine chown -R 65532:65532 /data
+```
+
+A bind mount is the operator's own directory and is never touched by Docker, so it has to be owned
+or made writable the same way:
+
+```bash
+sudo chown -R 65532:65532 /srv/runhold/data
+```
+
+Kubernetes deployments express the same thing as `securityContext.fsGroup: 65532`, which makes the
+kubelet apply the group to the mounted volume; `runAsNonRoot: true` then holds, because the image's
+`USER` is numeric.
 
 ## Related
 

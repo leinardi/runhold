@@ -1,10 +1,12 @@
 version: "2"
 
 run:
-  # test/integration, test/integration/fixtures and internal/testenv are all behind this
-  # tag; without it the linter loads them and analyzes nothing.
+  # test/integration, test/integration/fixtures and internal/testenv are behind the first tag,
+  # test/image behind the second; without them the linter loads those packages and analyzes
+  # nothing.
   build-tags:
     - integration
+    - image
 
 linters:
   default: all

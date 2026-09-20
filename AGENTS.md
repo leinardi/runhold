@@ -69,6 +69,7 @@ make frontend-dev          # Vite dev server :5173
 make frontend-demo         # Vite dev server with demo fixtures
 make api-types             # regen TS types from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
+make go-test-image         # build the shipped images and smoke-test them (Docker required)
 make sweep-test-leaks      # GC leaked DinD containers/networks
 make docs-screenshots      # re-render design-system screenshots (only when asked — see below)
 make docker-build          # all three container images
@@ -112,6 +113,7 @@ Run before considering an edit done:
 | `api/openapi.yaml` | `make api-types`, then `make verify-web` |
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
+| `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository

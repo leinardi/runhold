@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -33,6 +34,7 @@ import (
 )
 
 const (
+	controllerDockerfile   = "../../deployments/docker/controller.Dockerfile"
 	agentDockerfile        = "../../deployments/docker/agent.Dockerfile"
 	agentComposeDockerfile = "../../deployments/docker/agent-compose.Dockerfile"
 	releaseWorkflow        = "../../.github/workflows/release.yaml"
@@ -512,7 +514,7 @@ func TestEveryBuildStampsBuildinfo(t *testing.T) {
 	t.Parallel()
 
 	paths := []string{
-		"../../deployments/docker/controller.Dockerfile",
+		controllerDockerfile,
 		agentDockerfile,
 		agentComposeDockerfile,
 		releaseWorkflow,
@@ -532,5 +534,63 @@ func TestEveryBuildStampsBuildinfo(t *testing.T) {
 				filepath.Base(path),
 			)
 		}
+	}
+}
+
+// TestControllerImageRunsUnprivilegedOnItsOwnData pins the shape of the controller runtime stage.
+//
+// The smoke tests in test/image are what prove the image works; this is the cheap guard that runs
+// in every `go test ./...` and names why each line is there, so a line deleted during an unrelated
+// edit is caught before anyone builds. The three facts are one mechanism: an unprivileged user, a
+// directory that user owns, and a database path inside it — remove any one and the controller
+// cannot start.
+func TestControllerImageRunsUnprivilegedOnItsOwnData(t *testing.T) {
+	t.Parallel()
+
+	runtime := runtimeStage(t, controllerDockerfile)
+	joined := strings.Join(runtime, "\n")
+
+	user := ""
+
+	for _, line := range runtime {
+		if rest, ok := strings.CutPrefix(line, "USER "); ok {
+			user = strings.TrimSpace(rest)
+		}
+	}
+
+	if user == "" {
+		t.Fatalf("the controller runtime stage declares no USER, so it runs as whatever the base "+
+			"image defaults to:\n%s", joined)
+	}
+
+	uid, _, _ := strings.Cut(user, ":")
+
+	numeric, err := strconv.Atoi(uid)
+	if err != nil {
+		t.Fatalf("USER %q is not a numeric UID: a name resolves through a passwd entry the base "+
+			"image is free to change, and Kubernetes cannot enforce runAsNonRoot on it", user)
+	}
+
+	if numeric == 0 {
+		t.Fatalf("USER %q is root", user)
+	}
+
+	// The data directory is copied in with that ownership, because the base has no shell to chown
+	// with and a fresh volume inherits whatever the image's own directory carries.
+	if !strings.Contains(joined, "--chown="+user+" /out/data /data") {
+		t.Errorf("no COPY gives /data to %s; a fresh volume would be root-owned and the "+
+			"controller could not create its database:\n%s", user, joined)
+	}
+
+	// The configured default is the relative "runhold.db", which would resolve against a working
+	// directory this user cannot write to.
+	if !strings.Contains(joined, "ENV RUNHOLD_DB__PATH=/data/runhold.db") {
+		t.Errorf("the image does not set RUNHOLD_DB__PATH to an absolute path under /data:\n%s",
+			joined)
+	}
+
+	if !strings.Contains(joined, `VOLUME ["/data"]`) {
+		t.Errorf("/data is not declared as a volume, so an operator who mounts nothing writes the "+
+			"database into the container layer:\n%s", joined)
 	}
 }

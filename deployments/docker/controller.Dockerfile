@@ -33,12 +33,15 @@ WORKDIR /src
 # Bring in source
 COPY . .
 
-# Reuse the same module & build caches (BuildKit)
+# Reuse the same module & build caches (BuildKit).
+# The empty data directory is created in the same layer because the runtime base has no shell to
+# mkdir with, and its ownership is what a COPY --chown in the runtime stage can then carry over.
 RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 	--mount=type=cache,target=/root/.cache/go-build \
 	go build -trimpath -buildvcs=false \
 		-ldflags="-s -w -X 'github.com/leinardi/runhold/internal/buildinfo.version=${VERSION}' -X 'github.com/leinardi/runhold/internal/buildinfo.commit=${COMMIT}' -X 'github.com/leinardi/runhold/internal/buildinfo.date=${DATE}'" \
-		-o /out/controller ./cmd/controller
+		-o /out/controller ./cmd/controller \
+	&& mkdir -p /out/data
 
 ########################
 # runtime: dhi.io hardened static base (distroless-style, no shell).
@@ -53,5 +56,25 @@ LABEL org.opencontainers.image.title="runhold-controller" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
 
 COPY --from=build /out/controller /usr/local/bin/controller
+
+# The state directory, owned by the unprivileged user the image runs as. An empty directory copied
+# with --chown is the only way to own a path on a base with no shell; a fresh volume mounted over it
+# inherits this ownership, which is what lets the controller create its database at all.
+COPY --from=build --chown=65532:65532 /out/data /data
+
+# The database lives at an absolute path inside the image because the configuration default is the
+# relative `runhold.db`, which would resolve against the working directory — read-only for this
+# user, so the controller would fail to start rather than write somewhere surprising. An operator
+# who wants it elsewhere sets RUNHOLD_DB__PATH and mounts that path.
+ENV RUNHOLD_DB__PATH=/data/runhold.db
+
+# Declared so an operator who forgets to mount storage still gets a volume rather than writing the
+# database into the container's writable layer, where a recreate would take it with it.
+VOLUME ["/data"]
+
+# Spelled out rather than inherited: the base's default user is this same unprivileged identity, but
+# the controller's security posture must not depend on a base image's default, and the group matters
+# too — it is what an operator chowns an existing root-owned volume to.
+USER 65532:65532
 
 ENTRYPOINT ["/usr/local/bin/controller"]
