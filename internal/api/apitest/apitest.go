@@ -86,6 +86,77 @@ func Decode[T any](tb testing.TB, rec *httptest.ResponseRecorder) T {
 	return out
 }
 
+// ActionAcceptedBody is the 202 body every dispatched action answers with.
+type ActionAcceptedBody struct {
+	OperationID string `json:"operationId"`
+	Status      string `json:"status"`
+	Message     string `json:"message"`
+}
+
+// ActionErrorBody is the error envelope a refused or failed action answers with.
+type ActionErrorBody struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// RequireActionAccepted asserts the whole 202 an accepted action produces: the status, the
+// Location header pointing at the audit event the operation settles into, and every field of the
+// body. It returns the operation ID so a caller can go on to look the operation up.
+//
+// It is one assertion rather than one per package on purpose. Restart, stop, remove and digest
+// refresh answer the same way across containers and services, and the only way to keep proving
+// that is for all of them to be checked by the same code: a package that drifts fails here.
+func RequireActionAccepted(
+	tb testing.TB,
+	rec *httptest.ResponseRecorder,
+	wantMessage string,
+) string {
+	tb.Helper()
+
+	RequireStatus(tb, rec, http.StatusAccepted)
+
+	body := Decode[ActionAcceptedBody](tb, rec)
+
+	if body.OperationID == "" {
+		tb.Error("the 202 names no operation, so nothing can follow the action to its audit event")
+	}
+
+	if body.Status != "accepted" {
+		tb.Errorf("status field: got %q want %q", body.Status, "accepted")
+	}
+
+	if body.Message != wantMessage {
+		tb.Errorf("message field: got %q want %q", body.Message, wantMessage)
+	}
+
+	if got, want := rec.Header().Get("Location"), "/api/audit/"+body.OperationID; got != want {
+		tb.Errorf("Location: got %q want %q", got, want)
+	}
+
+	return body.OperationID
+}
+
+// RequireActionFailure asserts the 500 an action the agent ran and refused produces, carrying the
+// agent's own code and message so a client can tell one refusal from another.
+//
+// Shared for the same reason RequireActionAccepted is: a failure that means 500 with the agent's
+// code on containers must not mean anything else on services.
+func RequireActionFailure(
+	tb testing.TB,
+	rec *httptest.ResponseRecorder,
+	wantCode, wantMessage string,
+) {
+	tb.Helper()
+
+	RequireStatus(tb, rec, http.StatusInternalServerError)
+
+	body := Decode[ActionErrorBody](tb, rec)
+
+	if body.Code != wantCode || body.Message != wantMessage {
+		tb.Errorf("body: got %+v, want code %q and message %q", body, wantCode, wantMessage)
+	}
+}
+
 // NoSessions is a session source that reports nothing: no agent is connected and nobody holds
 // cluster-wide authority. That is the fail-closed direction for every consumer-safety answer.
 type NoSessions struct{}

@@ -328,6 +328,7 @@ forking it.
 | Need | Use | Not |
 | --- | --- | --- |
 | Any error response from an HTTP handler | `internal/api/apierr` — `WriteNotFound`, `WriteUnauthenticated`, `WriteForbidden`, `WriteInternal`, `WriteError` with a stable snake_case code | a hand-built JSON error body |
+| Answering a dispatched action | `internal/api/apierr` — `WriteActionAccepted` for the 202, `WriteActionFailure` for an action the agent refused, `WriteDispatchError` for the lifecycle outcomes | a per-package accepted body, `"accepted"` constant or failure mapper |
 | A mutation that must outlive the request | `opctx.Detach(req.Context(), 0)` — `0` is `opctx.DefaultBudget` (5 minutes), which is what every handler uses | `req.Context()`, which a browser disconnect cancels mid-mutation |
 | An operation that owns a longer-than-default action | `opctx.Detach(ctx, dispatcher.OperationBudgetFor(timeout))` — the action budget plus settle headroom; today only `dispatcher.Begin` needs it | inventing a duration at the call site |
 | Network / volume / config / secret removal | `internal/api/resourceremove` — `GateSafety`, `Dispatch`, `WriteRouteError` | a fourth hand-copied destructive preflight |

@@ -24,6 +24,7 @@ import (
 	"net/http"
 
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // Error codes for the action-lifecycle outcomes. Stable snake_case, like every other code in this
@@ -78,6 +79,55 @@ func WriteDispatchError(resp http.ResponseWriter, err error) {
 	default:
 		WriteInternalError(resp, err)
 	}
+}
+
+// CodeActionFailed is the fallback code for an action the agent refused without saying why.
+const CodeActionFailed = "action_failed"
+
+// ActionAcceptedResponse is the 202 body every dispatched action answers with.
+//
+// The operation ID is repeated in the body rather than left to the Location header because that is
+// what clients read; Status is a constant so a client can branch on the shape without parsing
+// prose, and Message is the only field that differs between actions.
+type ActionAcceptedResponse struct {
+	OperationID string `json:"operationId"`
+	Status      string `json:"status"`
+	Message     string `json:"message"`
+}
+
+// statusAccepted is the Status field of every ActionAcceptedResponse.
+const statusAccepted = "accepted"
+
+// WriteActionAccepted answers 202 for an action handed to an agent.
+//
+// One writer, because restart, stop, remove and digest refresh are accepted the same way whatever
+// resource they act on. Two packages had their own copy of this body and its "accepted" constant,
+// which is two chances for a client to meet a field it does not recognize on one resource and not
+// another.
+func WriteActionAccepted(resp http.ResponseWriter, operationID, message string) {
+	WriteAccepted(resp, operationID, ActionAcceptedResponse{
+		OperationID: operationID,
+		Status:      statusAccepted,
+		Message:     message,
+	})
+}
+
+// WriteActionFailure reports an action the agent ran and refused, carrying the agent's own code and
+// message so a client can tell "no such container" from "device or resource busy".
+//
+// 500 in every case: the controller worked, the agent worked, and the operation did not. A failure
+// reported without any detail still gets a code and a sentence rather than an empty envelope,
+// because a client that switches on the code must always find one.
+func WriteActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {
+	code := CodeActionFailed
+	message := "action failed"
+
+	if result.Error != nil {
+		code = string(result.Error.Code)
+		message = result.Error.Message
+	}
+
+	WriteError(resp, http.StatusInternalServerError, code, message)
 }
 
 // WriteIncompleteRecord writes the 207 Multi-Status body for a performed-but-unrecorded mutation.

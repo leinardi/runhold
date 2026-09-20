@@ -42,18 +42,10 @@ import (
 
 const (
 	swarmServiceLabel  = "com.docker.swarm.service.id"
-	actionAccepted     = "accepted"
 	msgRestartAccepted = "container restart accepted"
 	msgStopAccepted    = "container stop accepted"
 	msgRemoveAccepted  = "container remove accepted"
 )
-
-// actionAcceptedResponse is the 202 body for async actions.
-type actionAcceptedResponse struct {
-	OperationID string `json:"operationId"`
-	Status      string `json:"status"`
-	Message     string `json:"message"`
-}
 
 // Restart handles POST /api/containers/{id}/restart.
 func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
@@ -97,18 +89,18 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 			audit.LifecycleRestart, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
-		writeDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, err)
 
 		return
 	}
 
 	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
+		apierr.WriteActionFailure(resp, result)
 
 		return
 	}
 
-	writeAccepted(resp, result.OperationID, msgRestartAccepted)
+	apierr.WriteActionAccepted(resp, result.OperationID, msgRestartAccepted)
 }
 
 // Stop handles POST /api/containers/{id}/stop.
@@ -160,18 +152,18 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 			audit.LifecycleStop, audit.TargetContainer, audit.PriorStateOf(cont.Status), ""),
 	})
 	if err != nil {
-		writeDispatchError(resp, err)
+		apierr.WriteDispatchError(resp, err)
 
 		return
 	}
 
 	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
+		apierr.WriteActionFailure(resp, result)
 
 		return
 	}
 
-	writeAccepted(resp, result.OperationID, msgStopAccepted)
+	apierr.WriteActionAccepted(resp, result.OperationID, msgStopAccepted)
 }
 
 // Inspect handles GET /api/containers/{id}/inspect by dispatching an
@@ -340,31 +332,4 @@ func buildContainerPrevState(cont *db.Container) string {
 	}
 
 	return string(data)
-}
-
-// writeDispatchError delegates to the shared mapper so every dispatching handler reports the
-// action-lifecycle outcomes identically -- timeout, target busy, target quarantined, and the
-// performed-but-unrecorded case.
-func writeDispatchError(resp http.ResponseWriter, err error) {
-	apierr.WriteDispatchError(resp, err)
-}
-
-func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {
-	code := "action_failed"
-	msg := "action failed"
-
-	if result.Error != nil {
-		code = string(result.Error.Code)
-		msg = result.Error.Message
-	}
-
-	apierr.WriteError(resp, http.StatusInternalServerError, code, msg)
-}
-
-func writeAccepted(resp http.ResponseWriter, operationID, message string) {
-	apierr.WriteAccepted(resp, operationID, actionAcceptedResponse{
-		OperationID: operationID,
-		Status:      actionAccepted,
-		Message:     message,
-	})
 }

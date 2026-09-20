@@ -74,16 +74,6 @@ type Request struct {
 	AcceptedMessage string
 }
 
-// acceptedResponse is the ActionAccepted body every dispatched action returns.
-type acceptedResponse struct {
-	OperationID string `json:"operationId"`
-	Status      string `json:"status"`
-	Message     string `json:"message"`
-}
-
-// accepted is the status string in that body.
-const accepted = "accepted"
-
 // defaultBeforeDispatchAction names an unnamed pre-dispatch step. A caller that forgot to name its
 // own still gets a log line that says which half of the removal failed.
 const defaultBeforeDispatchAction = "prepare removal"
@@ -117,7 +107,7 @@ func Run(resp http.ResponseWriter, req *http.Request, removal *Request) {
 	}
 
 	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
+		apierr.WriteActionFailure(resp, result)
 
 		return
 	}
@@ -134,23 +124,5 @@ func Run(resp http.ResponseWriter, req *http.Request, removal *Request) {
 		}
 	}
 
-	apierr.WriteAccepted(resp, result.OperationID, acceptedResponse{
-		OperationID: result.OperationID,
-		Status:      accepted,
-		Message:     removal.AcceptedMessage,
-	})
-}
-
-// writeActionFailure reports an action the agent ran and refused, carrying the agent's own code and
-// message so a client can tell "no such container" from "device or resource busy".
-func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {
-	code := "action_failed"
-	msg := "action failed"
-
-	if result.Error != nil {
-		code = string(result.Error.Code)
-		msg = result.Error.Message
-	}
-
-	apierr.WriteError(resp, http.StatusInternalServerError, code, msg)
+	apierr.WriteActionAccepted(resp, result.OperationID, removal.AcceptedMessage)
 }

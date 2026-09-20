@@ -222,24 +222,12 @@ func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 		}
 	}
 
-	writeAccepted(resp, result.OperationID)
+	apierr.WriteActionAccepted(resp, result.OperationID, acceptedMessage)
 }
 
-// acceptedResponse is the ActionAccepted body, identical to the one the container and service
-// actions return — a removal is accepted the same way every other dispatched action is.
-type acceptedResponse struct {
-	OperationID string `json:"operationId"`
-	Status      string `json:"status"`
-	Message     string `json:"message"`
-}
-
-func writeAccepted(resp http.ResponseWriter, operationID string) {
-	apierr.WriteAccepted(resp, operationID, acceptedResponse{
-		OperationID: operationID,
-		Status:      "accepted",
-		Message:     "removal accepted",
-	})
-}
+// acceptedMessage is what a resource removal's 202 says. The body around it is the one every
+// dispatched action answers with, so it comes from apierr rather than from a copy here.
+const acceptedMessage = "removal accepted"
 
 // IdentityPrevState is the prior state of a Swarm object whose content Runhold must never record:
 // its name and when it was created, and nothing else.
@@ -266,6 +254,12 @@ func IdentityPrevState(name, createdAt string) string {
 
 // writeActionFailure reports an agent-side failure with the agent's own error code, so a resource
 // the daemon refused to remove is distinguishable from one Runhold refused to try.
+//
+// It stays here rather than becoming apierr.WriteActionFailure, which the container and service
+// actions share: this one answers 409 for a refusal the daemon explained and 502 only for an
+// unexplained one, because "this network still has endpoints" is the resource's state and not a
+// controller fault. Same job, deliberately different answers -- merging them would have to pick
+// one of the two mappings and silently change the other family's status codes.
 func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {
 	code := string(wire.ErrorCodeInternal)
 	message := "the agent could not remove the resource"

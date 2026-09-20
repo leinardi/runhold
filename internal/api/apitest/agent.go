@@ -77,6 +77,22 @@ func FailOnce(
 	})
 }
 
+// FailOnceWithoutDetail is FailOnce for the answer an agent is not supposed to give: a failure
+// carrying no error payload at all. It exists because that is the branch every handler's failure
+// mapping falls back to, and a fallback nothing exercises is a fallback that can quietly become
+// an empty code and an empty message.
+func FailOnceWithoutDetail(
+	tb testing.TB,
+	agentHub *hub.Hub,
+	agentID string,
+) <-chan wire.ActionType {
+	tb.Helper()
+
+	return connectFakeAgent(tb, agentHub, agentID, wire.ActionResultPayload{
+		Status: wire.ActionStatusFailure,
+	})
+}
+
 // connectFakeAgent dials agentHub as agentID and answers its first action request with result.
 func connectFakeAgent(
 	tb testing.TB,
