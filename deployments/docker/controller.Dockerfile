@@ -13,6 +13,20 @@ RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 	go mod download
 
 ########################
+# web: build the SPA the controller embeds
+# Built here rather than copied from the builder's web/dist, so an image always carries a UI built
+# from the same source tree as its binary — never a stale or missing one. build:vite rather than
+# build: type-checking is a CI gate, not a packaging step. Node 22 matches the frontend workflow.
+########################
+FROM --platform=$BUILDPLATFORM dhi.io/node:22-alpine3.23-dev AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm,id=npmcache \
+	npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build:vite
+
+########################
 # build: compile static binary
 ########################
 FROM --platform=$BUILDPLATFORM dhi.io/golang:1-alpine3.23-dev AS build
@@ -30,8 +44,9 @@ ENV CGO_ENABLED=0 \
 
 WORKDIR /src
 
-# Bring in source
+# Bring in source, then the SPA the web stage built; the build context carries no web/dist of its own.
 COPY . .
+COPY --from=web /src/web/dist ./web/dist
 
 # Reuse the same module & build caches (BuildKit).
 # The empty data directory is created in the same layer because the runtime base has no shell to

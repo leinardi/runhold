@@ -196,7 +196,7 @@ Run before considering an edit done:
 | `api/openapi.yaml` | `make api-types`, then `make verify-web` |
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
-| `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested) |
+| `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested, embedded UI included) |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |

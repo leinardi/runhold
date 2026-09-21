@@ -22,6 +22,13 @@ coverage.html
 *.swp
 *.swo
 
-# Node/pip cache etc.
-node_modules
+# Node/pip cache etc. Any depth: web/node_modules is installed inside the image, never shipped in.
+**/node_modules
 __pycache__
+
+# A developer's local frontend build must never be what an image embeds; the controller image
+# builds its own. The tracked .gitkeep stays, so the embed directory exists for the Go build.
+web/dist/*
+!web/dist/.gitkeep
+web/dist-demo
+web/.cache

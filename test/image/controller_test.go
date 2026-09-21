@@ -25,6 +25,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -245,6 +246,7 @@ func TestControllerImage_RunsUnprivilegedAndPersistsItsDatabase(t *testing.T) {
 	ctl := startController(t, map[string]string{"RUNHOLD_AUTH__MODE": "none"})
 
 	assertUnprivileged(t, ctl)
+	assertServesUI(t, ctl)
 
 	// The database is where the image says it is, and SQLite is running in WAL mode — which is
 	// what makes the write-ahead log a fact about the deployment rather than a detail: a read-only
@@ -374,6 +376,36 @@ func processUIDs(t *testing.T, top string) []int {
 	}
 
 	return uids
+}
+
+// spaMountElement is the element web/index.html mounts the Vue app on. A built index.html keeps it
+// verbatim, so finding it in the response is finding the SPA rather than a 404 page or an empty embed.
+const spaMountElement = `<div id="app"></div>`
+
+// assertServesUI checks that the root path serves the embedded SPA. /healthz answers from a binary
+// with nothing embedded at all, so without this an image that shipped no UI passed every other test.
+func assertServesUI(t *testing.T, ctl *controller) {
+	t.Helper()
+
+	resp, err := ctl.get(t, "/")
+	if err != nil {
+		t.Fatalf("request the UI: %v", err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read the UI response: %v", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200:\n%s", resp.StatusCode, body)
+	}
+
+	if !strings.Contains(string(body), spaMountElement) {
+		t.Fatalf("GET / does not serve the SPA: no %s in the response:\n%s", spaMountElement, body)
+	}
 }
 
 // assertFileExists fails when path is missing, naming what was expected there.
