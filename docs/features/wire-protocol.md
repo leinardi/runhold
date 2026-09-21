@@ -438,6 +438,13 @@ buffer can still drop events while the agent is busy, as it can at any time, and
 resync is the backstop. A connect snapshot that cannot be built or sent is retried with a backoff of
 1 s doubling to 60 s.
 
+Every snapshot reads the agent's own Swarm node ID and manager role once, from the Docker health
+probe's current `Info`, and uses that one reading for the kinds it claims, the nodes it lists and
+the node ID it stamps on non-Swarm containers. The probe refreshes `Info` every 30 seconds, so a
+Swarm join, leave, promotion or demotion is reflected by the next collection — at once when a
+Docker event triggers one, otherwise at the next resync: at most one resync interval plus one probe
+interval later.
+
 `exec_*` actions are not such a change and never trigger a snapshot. A command run inside a
 container creates nothing and alters no state, image, mount, network or label that inventory
 records, while a container with a healthcheck emits `exec_create`, `exec_start` and `exec_die` on

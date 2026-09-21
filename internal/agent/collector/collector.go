@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -85,11 +84,11 @@ type SendFn func(msgType wire.MessageType, payload any) error
 type Collector struct {
 	docker         dockerAPI
 	probe          *dockerhealth.Probe
-	mu             sync.RWMutex
-	isManager      bool
 	resyncInterval time.Duration
 	refreshCh      chan struct{}
-	selfNodeID     string // own Swarm node ID; populated at Run time; empty on non-Swarm hosts
+	// probeSnapshot reads the probe's current snapshot, for the agent's Swarm identity. nil means
+	// probe.Snapshot; a test sets it to a probe whose answer changes between reads.
+	probeSnapshot func() dockerhealth.Snapshot
 	// statfs reads the filesystem holding Docker's data root, for disk telemetry. Held as a field
 	// rather than called directly so the case that matters -- an agent in a container that cannot
 	// see the host's data root -- is testable without arranging an unreadable path.
@@ -111,8 +110,8 @@ type Collector struct {
 	generation atomic.Int64
 }
 
-// New creates a Collector. probe is used to gate snapshot emission and to
-// re-discover isManager / selfNodeID after Docker daemon recovery.
+// New creates a Collector. probe is used to gate snapshot emission and is where every collection
+// reads the agent's own Swarm identity.
 func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 	return &Collector{
 		docker:          docker,
@@ -164,15 +163,10 @@ func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 
 	for {
 		// Block until Docker daemon is reachable (probe retries with backoff).
-		snap, ok := coll.probe.WaitAvailable(ctx)
+		_, ok := coll.probe.WaitAvailable(ctx)
 		if !ok {
 			return // ctx canceled
 		}
-
-		coll.mu.Lock()
-		coll.selfNodeID = snap.Info.SwarmNodeID
-		coll.isManager = snap.Info.SwarmRole == "manager"
-		coll.mu.Unlock()
 
 		baselined := coll.runIteration(ctx, sendFn)
 
@@ -263,6 +257,29 @@ func sleepCtx(ctx context.Context, delay time.Duration) bool {
 	case <-timer.C:
 		return true
 	}
+}
+
+// identity reads the agent's own Swarm node ID and manager role from the probe's current snapshot.
+// ok is false when Docker is unavailable or the probe has no engine info, and a caller then takes the
+// unreachable-daemon path rather than collecting under an empty node ID.
+//
+// Read once per collection, by the entry point only, and passed down: the probe refreshes Info on
+// every poll, so a Swarm join, leave, promotion or demotion is reflected by the next collection --
+// at once when a Docker event triggers one, otherwise at the next resync, so at most one resync
+// interval plus one probe interval later. One read per build is what keeps a build from mixing two
+// identities: the kinds it claims, the nodes it lists and the node ID it stamps on containers.
+func (coll *Collector) identity() (nodeID string, manager, ok bool) {
+	read := coll.probeSnapshot
+	if read == nil {
+		read = coll.probe.Snapshot
+	}
+
+	snap := read()
+	if !snap.Available || snap.Info == nil {
+		return "", false, false
+	}
+
+	return snap.Info.SwarmNodeID, snap.Info.SwarmRole == "manager", true
 }
 
 // nextGeneration returns the next value for InventorySnapshotPayload.Generation — see the
@@ -361,13 +378,11 @@ func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
 // Run's baseline uses this strict form, because a session that enters event processing must have a
 // baseline to apply events to.
 func (coll *Collector) collectAndSend(ctx context.Context, sendFn SendFn) error {
-	// Guard against sending an empty snapshot when the daemon is unreachable —
-	// an empty snapshot would prune all inventory rows on the controller side.
-	if !coll.probe.Available() {
+	snapshot, err := coll.buildFullSnapshot(ctx)
+	if errors.Is(err, errDockerUnavailable) {
 		return errDockerUnavailable
 	}
 
-	snapshot, err := coll.buildFullSnapshot(ctx)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errSnapshotBuild, err)
 	}
@@ -486,6 +501,11 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 	// wrongly out-prune a genuinely fresher write that landed while this call was in flight.
 	collectedAt := snapshotNow()
 
+	nodeID, _, ok := coll.identity()
+	if !ok {
+		return errDockerUnavailable
+	}
+
 	containers, err := coll.docker.ListContainers(ctx)
 	if err != nil {
 		return fmt.Errorf("list containers: %w", err)
@@ -494,7 +514,7 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 	records := make([]wire.ContainerRecord, 0, len(containers))
 
 	for idx := range containers {
-		records = append(records, containerInfoToRecord(&containers[idx], coll.selfNodeID))
+		records = append(records, containerInfoToRecord(&containers[idx], nodeID))
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
@@ -530,7 +550,7 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 // close, the race — the daemon's own view of who is leader can itself lag a real election by a
 // moment — which is why the hub does not treat a single claim as final either (see
 // internal/transport/hub.decideClusterWideAuthorityLocked).
-func (coll *Collector) isSwarmLeader(ctx context.Context) bool {
+func (coll *Collector) isSwarmLeader(ctx context.Context, nodeID string) bool {
 	nodes, err := coll.docker.NodeList(ctx)
 	if err != nil {
 		logger.L().Warn("swarm leader check failed", slog.String("err", err.Error()))
@@ -539,7 +559,7 @@ func (coll *Collector) isSwarmLeader(ctx context.Context) bool {
 	}
 
 	for idx := range nodes {
-		if nodes[idx].NodeID == coll.selfNodeID {
+		if nodes[idx].NodeID == nodeID {
 			return nodes[idx].ManagerStatus == "leader"
 		}
 	}
@@ -548,17 +568,18 @@ func (coll *Collector) isSwarmLeader(ctx context.Context) bool {
 }
 
 func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) error {
-	coll.mu.RLock()
-	isManager := coll.isManager
-	coll.mu.RUnlock()
+	nodeID, manager, ok := coll.identity()
+	if !ok {
+		return errDockerUnavailable
+	}
 
-	if !isManager {
+	if !manager {
 		return nil
 	}
 
 	// See sendContainerUpdate for why this is stamped before the list call.
 	collectedAt := snapshotNow()
-	isLeaderBefore := coll.isSwarmLeader(ctx)
+	isLeaderBefore := coll.isSwarmLeader(ctx, nodeID)
 
 	services, err := coll.docker.ListServices(ctx)
 	if err != nil {
@@ -568,7 +589,7 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 	// Re-checked after the list call: leadership can change mid-collection, and a stale "yes"
 	// sampled only before the list ran would let the hub trust an absence this manager no longer
 	// has the standing to report. Both checks must agree — see isSwarmLeader.
-	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx)
+	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx, nodeID)
 
 	records := make([]wire.ServiceRecord, 0, len(services))
 
@@ -607,18 +628,19 @@ func (coll *Collector) sendTaskUpdateBestEffort(ctx context.Context, sendFn Send
 // payload (hub.go snapshotSteps) — sending tasks alone would make every real reference look
 // dangling and wipe it.
 func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error {
-	coll.mu.RLock()
-	isManager := coll.isManager
-	coll.mu.RUnlock()
+	nodeID, manager, ok := coll.identity()
+	if !ok {
+		return errDockerUnavailable
+	}
 
-	if !isManager {
+	if !manager {
 		return nil
 	}
 
 	// One epoch shared by all three lists below, captured before any of them: see
 	// sendContainerUpdate for why the stamp must precede observation, not follow it.
 	collectedAt := snapshotNow()
-	isLeaderBefore := coll.isSwarmLeader(ctx)
+	isLeaderBefore := coll.isSwarmLeader(ctx, nodeID)
 
 	tasks, err := coll.docker.ListTasks(ctx)
 	if err != nil {
@@ -642,13 +664,13 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 		serviceRecords = append(serviceRecords, serviceInfoToRecord(&services[idx]))
 	}
 
-	nodes, err := coll.collectNodesAt(ctx, collectedAt)
+	nodes, err := coll.collectNodesAt(ctx, collectedAt, manager)
 	if err != nil {
 		return fmt.Errorf("nodes: %w", err)
 	}
 
 	// Re-checked after every list call above: see isSwarmLeader's doc.
-	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx)
+	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx, nodeID)
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
 		CollectedAt: collectedAt,
@@ -732,9 +754,13 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 func (coll *Collector) buildFullSnapshot(
 	ctx context.Context,
 ) (*wire.InventorySnapshotPayload, error) {
-	coll.mu.RLock()
-	isManager := coll.isManager
-	coll.mu.RUnlock()
+	// Guard against sending an empty snapshot when the daemon is unreachable — an empty snapshot
+	// would prune all inventory rows on the controller side. The same read is the build's one
+	// identity: every kind claimed, node listed and container stamped below follows from it.
+	nodeID, isManager, ok := coll.identity()
+	if !ok {
+		return nil, errDockerUnavailable
+	}
 
 	snap := &wire.InventorySnapshotPayload{
 		CollectedAt: snapshotNow(),
@@ -749,7 +775,7 @@ func (coll *Collector) buildFullSnapshot(
 	var isLeaderBefore bool
 
 	if isManager {
-		isLeaderBefore = coll.isSwarmLeader(ctx)
+		isLeaderBefore = coll.isSwarmLeader(ctx, nodeID)
 
 		// KindNode is manager-only, not a base kind every agent advertises: collectNodesAt
 		// returns nil for a worker (it has no Swarm node-list visibility at all), so a worker
@@ -772,7 +798,7 @@ func (coll *Collector) buildFullSnapshot(
 
 	var errs []error
 
-	nodes, err := coll.collectNodesAt(ctx, snap.CollectedAt)
+	nodes, err := coll.collectNodesAt(ctx, snap.CollectedAt, isManager)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("nodes: %w", err))
 	} else {
@@ -788,7 +814,7 @@ func (coll *Collector) buildFullSnapshot(
 		for idx := range containers {
 			snap.Containers = append(
 				snap.Containers,
-				containerInfoToRecord(&containers[idx], coll.selfNodeID),
+				containerInfoToRecord(&containers[idx], nodeID),
 			)
 		}
 	}
@@ -822,7 +848,7 @@ func (coll *Collector) buildFullSnapshot(
 		}
 
 		// Re-checked after collectManagerResources's List* calls: see isSwarmLeader's doc.
-		snap.IsLeader = isLeaderBefore && coll.isSwarmLeader(ctx)
+		snap.IsLeader = isLeaderBefore && coll.isSwarmLeader(ctx, nodeID)
 	}
 
 	return snap, errors.Join(errs...)
@@ -831,11 +857,8 @@ func (coll *Collector) buildFullSnapshot(
 func (coll *Collector) collectNodesAt(
 	ctx context.Context,
 	collectedAt string,
+	isManager bool,
 ) ([]wire.NodeRecord, error) {
-	coll.mu.RLock()
-	isManager := coll.isManager
-	coll.mu.RUnlock()
-
 	if !isManager {
 		return nil, nil
 	}

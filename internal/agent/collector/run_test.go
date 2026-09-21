@@ -55,6 +55,8 @@ type fakeDocker struct {
 	listCalls     int
 	onList        func(call int)
 	subscribeErr  map[int]error
+	containers    []dockerclient.ContainerInfo
+	nodes         []dockerclient.NodeInfo
 }
 
 func newFakeDocker() *fakeDocker {
@@ -105,7 +107,10 @@ func (fd *fakeDocker) ListContainers(context.Context) ([]dockerclient.ContainerI
 		return nil, errListFailed
 	}
 
-	return nil, nil
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+
+	return slices.Clone(fd.containers), nil
 }
 
 func (*fakeDocker) ListNetworks(context.Context) ([]dockerclient.NetworkInfo, error) {
@@ -132,8 +137,11 @@ func (*fakeDocker) ListSecrets(context.Context) ([]dockerclient.SecretInfo, erro
 	return nil, nil
 }
 
-func (*fakeDocker) NodeList(context.Context) ([]dockerclient.NodeInfo, error) {
-	return nil, nil
+func (fd *fakeDocker) NodeList(context.Context) ([]dockerclient.NodeInfo, error) {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+
+	return slices.Clone(fd.nodes), nil
 }
 
 func (fd *fakeDocker) record(call string) {
