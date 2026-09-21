@@ -165,6 +165,8 @@ make lab-run               # make run with an agent that may refresh the lab's C
 make lab-docker-run        # make docker-run with the same agent config
 make lab-down              # remove only what the lab created (LAB_PURGE_IMAGES=1 also drops its pulls)
 make lab-reset             # lab-down, then lab-up
+make idle-measure          # idle CPU windows with event census (IDLE_PIDS="controller=PID agent=PID dockerd=PID"; ~1 hour)
+make idle-bench            # dockerd CPU per API call Runhold makes (IDLE_PIDS="dockerd=PID"; nothing else running)
 ```
 
 Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh: `make mk-common-update`.

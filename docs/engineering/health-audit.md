@@ -213,20 +213,27 @@ expensive. Flat time says which function is, and is the second question, not the
 ### The measurement protocol
 
 Every condition compared — before a change, after it, at one log level against another — is
-measured the same way or the comparison says nothing:
+measured the same way or the comparison says nothing. `scripts/idle-measure.sh` runs the
+mechanical part of steps 2–5: `make idle-measure IDLE_PIDS="controller=PID agent=PID dockerd=PID"`
+waits out the warm-up, takes five 11-minute windows, each with its own census, and prints median
+(range); `make idle-bench IDLE_PIDS="dockerd=PID"`, with no Runhold process running, measures what
+one call of each endpoint Runhold uses costs the daemon. Steps 1 and 6, resolving the PIDs, and
+the judgement in step 2 stay by hand.
 
 1. **Settle the host.** `make lab-up`, no `lab-churn`. Start both processes by hand with the
    environment `make run` uses. No browser open: a console session subscribes to streams and adds
    work that is not idle cost.
 2. **Warm up, at least 90 seconds**, until the agent is enrolled, its first full snapshot has
-   landed and the controller's startup sweep is past. Note where the 5-minute resync falls, so a
-   short window either clearly contains it or clearly does not — and write down which.
+   landed and the controller's startup sweep is past. A window shorter than the 5-minute resync
+   must say whether it contains one, so note where the resync falls and write down which; the
+   script's 11-minute windows always contain two.
 3. **Take CPU windows with no profile in flight.** Resolve the real PIDs (`ps -eo pid,comm,args`)
-   and read `utime`+`stime` deltas from `/proc/<pid>/stat` over 60 seconds for controller, agent
-   and `dockerd`.
+   and read `utime`+`stime` (and, for the agent, `cutime`+`cstime`) deltas from `/proc/<pid>/stat`
+   over each window for controller, agent and `dockerd` — 660 seconds in the script, so every window
+   holds two resyncs and one disk tick.
 4. **Census the events over the same window**, every window:
-   `timeout -s INT 60 docker events --format '{{.Type}} {{.Action}}' > window.log`, post-processed
-   afterwards. Report CPU next to events/s.
+   `timeout -s INT <window seconds> docker events --format '{{.Type}} {{.Action}}' > window.log`,
+   counted by type and action afterwards. Report CPU next to events/s.
 5. **Repeat at least five times per condition** and report median and range.
 6. **Take profiles afterwards**, as separate evidence.
 
@@ -244,7 +251,11 @@ measured the same way or the comparison says nothing:
 
 One more that is not a pitfall of method but of accounting: a process that forks a child pays for
 it in `cutime`/`cstime`, not `utime`/`stime`, and only once the child is reaped. The agent's
-heartbeat runs `docker compose version`, so those two fields belong in any reading of the agent.
+heartbeat forks the Compose plugin binary itself (`<plugin> version --short`, not
+`docker compose version`) whenever that binary changed or an hour has passed, and the declarations
+loop forks it for a project whose files or plugin changed, at least hourly for every project, and on
+every cycle for a project the Compose file scan refuses, so those two fields belong in any reading of
+the agent.
 
 ---
 
