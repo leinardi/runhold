@@ -576,6 +576,17 @@ every resource *change* (as opposed to removal) goes through a full `inventory.s
 affected kind — and the controller does not consume it. Treat it as forward-compatible surface,
 not a currently working upsert path.
 
+#### `compose.projects_snapshot`
+
+Agent → controller. The whole set of what this agent's configured Compose projects declare —
+services, network keys, volume keys — as one envelope, so a project removed from the configuration
+disappears by absence (see [Data model — Compose declarations](data-model.md)). Published every
+5 minutes, and again after 60 seconds while the last one was incomplete. Each project's sets are
+re-enumerated only when one of its inputs changes — a config file, an env file, `<working_dir>/.env`
+when no env file is configured, the resolved plugin — and at least hourly; a project whose files
+change after it was enumerated is dropped and the envelope marked incomplete, so the retry picks it
+up.
+
 #### `docker.event`
 
 A single raw Docker daemon event, forwarded alongside — not instead of — whichever inventory

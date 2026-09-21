@@ -107,6 +107,11 @@ type Builder struct {
 	// cliFlight makes concurrent reports that miss the cache share one fork of the same plugin.
 	cliFlight singleflight.Group
 
+	// declMu guards decl, each project's last successful enumeration keyed by its config key.
+	// Never held across the enumeration, which forks the plugin.
+	declMu sync.Mutex
+	decl   map[string]*declEntry
+
 	// envFlight makes concurrent cold reports -- an old and a new session's heartbeats overlapping
 	// -- share one detection, so "once per process" holds without holding envMu across it.
 	envFlight singleflight.Group

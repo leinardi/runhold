@@ -1043,7 +1043,9 @@ evidence, like a Swarm service's references rather than a live attachment.
   because only a whole set can express *disappearance*: a project removed from an agent's
   configuration simply stops being enumerated, and no per-project message could ever retract what it
   last said. The envelope carries no agent and no session — the hub injects both from the
-  authenticated connection, as it does everywhere else.
+  authenticated connection, as it does everywhere else. The agent publishes it every 5 minutes (60 seconds after an
+  incomplete one) and re-enumerates a project's sets only when its config files, env files,
+  implicit `.env` or resolved plugin change, and at least hourly.
 - **Storage is migration 033**: `compose_project_declarations` (one row per agent and project) and
   `compose_declaration_coverage` (one row per agent, recording whether the set was whole). A
   *complete* envelope atomically replaces that agent's whole set, so a vanished project disappears by
