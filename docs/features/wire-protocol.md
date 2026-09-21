@@ -66,6 +66,18 @@ Response `201 Created`:
 exactly once. The agent stores it in its config directory. The controller stores only a bcrypt
 hash. Lost tokens require re-enrollment.
 
+An agent with no stored token enrolls at start, so the order in which the controller and its
+agents come up does not matter: while the controller cannot be reached the agent retries, backing
+off from one second to sixty, until it can or it is stopped. It retries only failures that prove
+the controller never processed the request — a connection that could not be established, and
+`429 rate_limited`, which is answered before the token is checked or anything is written. Every
+other outcome ends the agent, because enrollment is not idempotent and a retry after a committed
+attempt would be answered `409 hostname_enrolled`: a rejected token (`401`) or an enrolled hostname
+(`409`) exits at once, as does a TLS failure. Each attempt is bounded at 30 seconds. A failure after
+the request was sent — a dropped connection, a timeout waiting for the answer, a `5xx` — may have
+followed a committed enrollment, and the error says so: revoke the agent in the controller, then
+restart it.
+
 The endpoint is hardened because it is public:
 
 - The body is capped at 4 KiB (`413 body_too_large`), decoded strictly — unknown fields and

@@ -332,6 +332,17 @@ func TestEnroll_FailsWithoutConfiguredCA(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected enroll to fail against an untrusted self-signed cert, got nil error")
 	}
+
+	// A handshake failure happens before the request is handed to the connection: the controller
+	// saw nothing, so there is nothing to revoke, and a misconfigured CA is not fixed by waiting.
+	var attemptErr *enrollError
+	if !errors.As(err, &attemptErr) || attemptErr.retryable ||
+		errors.Is(err, errEnrollOutcomeUnknown) {
+		t.Errorf(
+			"err = %v, want a fatal failure that does not claim a possibly recorded enrollment",
+			err,
+		)
+	}
 }
 
 var errNoEngine = errors.New("no engine")

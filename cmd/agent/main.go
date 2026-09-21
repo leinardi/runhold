@@ -20,20 +20,16 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
@@ -53,8 +49,6 @@ import (
 	"github.com/leinardi/runhold/internal/transport/agent"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
-
-const unexpectedHTTPStatus = "enroll: unexpected HTTP status %d"
 
 var errNoPEMCerts = errors.New("no valid PEM certificates found")
 
@@ -341,94 +335,6 @@ func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPaylo
 	}
 
 	return hello
-}
-
-// enrollRequestBody is the enrollment body. The bootstrap token is not in it: it is sent as the
-// bearer token.
-type enrollRequestBody struct {
-	Hostname      string `json:"hostname"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
-	EngineVersion string `json:"engineVersion"`
-	SwarmRole     string `json:"swarmRole"`
-}
-
-type enrollResponseBody struct {
-	AgentID    string `json:"agentId"`
-	AgentToken string `json:"agentToken"`
-}
-
-func enroll(
-	ctx context.Context,
-	cfg *config.AgentConfig,
-	info *dockerclient.EngineInfo,
-	tlsCfg *tls.Config,
-) (*agentstate.State, error) {
-	reqBody := enrollRequestBody{SwarmRole: "none"}
-
-	if info != nil {
-		reqBody.Hostname = info.Hostname
-		reqBody.OS = info.OS
-		reqBody.Arch = info.Arch
-		reqBody.EngineVersion = info.EngineVersion
-		reqBody.SwarmRole = info.SwarmRole
-	} else {
-		hostname, _ := os.Hostname()
-		reqBody.Hostname = hostname
-	}
-
-	bodyJSON, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("marshal enroll request: %w", err)
-	}
-
-	httpBase := strings.NewReplacer("ws://", "http://", "wss://", "https://").
-		Replace(cfg.Controller.URL)
-	enrollURL := httpBase + "/api/agents/enroll"
-
-	req, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		enrollURL,
-		bytes.NewReader(bodyJSON),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create enroll request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+cfg.Controller.BootstrapToken)
-
-	// Reuse the same controller.tls settings the WebSocket dial uses (buildTLSConfig), not
-	// http.DefaultClient -- otherwise a controller.tls.ca_file/skip_verify config that lets the
-	// agent trust the controller's private/self-signed cert only ever applies after enrollment,
-	// and a fresh agent's enroll request fails cert verification against the same controller.
-	httpClient := &http.Client{Transport: &http.Transport{TLSClientConfig: tlsCfg}}
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("enroll request: %w", err)
-	}
-
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf( //nolint:err113 // status code is dynamic
-			unexpectedHTTPStatus,
-			resp.StatusCode,
-		)
-	}
-
-	var result enrollResponseBody
-
-	err = json.NewDecoder(resp.Body).Decode(&result)
-	if err != nil {
-		return nil, fmt.Errorf("decode enroll response: %w", err)
-	}
-
-	logger.L().Info("enrolled with controller")
-
-	return &agentstate.State{AgentID: result.AgentID, Token: result.AgentToken}, nil
 }
 
 func buildTLSConfig(cfg *config.AgentConfig) (*tls.Config, error) {
