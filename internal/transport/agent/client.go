@@ -96,8 +96,9 @@ type Client struct {
 	tlsCfg  *tls.Config
 
 	// capability reports Compose refresh capability, nil when this process was not given one to
-	// report. It is re-evaluated per heartbeat rather than cached, because capability decays: a CLI
-	// can go missing and a mount can be removed while the session stays up.
+	// report. It is called every heartbeat because capability decays -- a CLI can go missing, a
+	// file's permissions can change -- while the session stays up. The builder behind it resolves and
+	// stamps the plugin every time and forks it only when the binary changes, and at least hourly.
 	capability CapabilityFunc
 
 	// declarations produces the agent's whole declared Compose project set, nil when this process

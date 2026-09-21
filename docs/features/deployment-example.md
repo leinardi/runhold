@@ -294,7 +294,7 @@ changing them already forces a recreate, which starts a new agent process.
 #### Native (non-containerized) agents
 
 An agent running as a host binary has nothing to prove about paths: it and the daemon share one filesystem view, so the path-identity check passes
-trivially and no mounts are involved. Two things still apply:
+trivially and no mounts are involved. A Compose plugin installed or replaced on the host is noticed on the next heartbeat. Two things still apply:
 
 - Compose must be installed somewhere the agent resolves **itself**: the pinned plugin path the container image uses
   (`/usr/local/lib/docker/cli-plugins/docker-compose`), one of the standard system plugin directories, or `docker-compose` on `PATH`. It is never

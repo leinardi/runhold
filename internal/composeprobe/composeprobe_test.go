@@ -548,3 +548,33 @@ func TestRequirePluginInvokesThePinnedBinaryRatherThanLettingTheCLIChoose(t *tes
 		t.Errorf("resolved %q, want the pinned %q", got, pinned)
 	}
 }
+
+// TestProbeCLIAtNeverResolves: the caller resolved and stamped a binary, so the probe must execute
+// exactly that path — even one resolution would not accept — rather than resolving again and
+// possibly probing a plugin that appeared in between.
+func TestProbeCLIAtNeverResolves(t *testing.T) {
+	t.Parallel()
+
+	// Not executable and not absolute: RequirePlugin would refuse it outright.
+	const given = "relative/not-a-plugin"
+
+	var ran string
+
+	version, err := composeprobe.ProbeCLIAt(t.Context(),
+		func(_ context.Context, name string, _ ...string) ([]byte, error) {
+			ran = name
+
+			return []byte("v2.40.0\n"), nil
+		}, given)
+	if err != nil {
+		t.Fatalf("ProbeCLIAt: %v", err)
+	}
+
+	if ran != given {
+		t.Errorf("executed %q, want exactly the given %q", ran, given)
+	}
+
+	if version != "v2.40.0" {
+		t.Errorf("version = %q, want v2.40.0", version)
+	}
+}

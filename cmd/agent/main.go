@@ -187,8 +187,9 @@ func run() error {
 // The configuration is captured here, at startup, and never re-read: LoadAgent runs once, so an
 // edited compose_projects takes effect on restart. What is re-evaluated every heartbeat is runtime
 // capability against that captured config — whether the CLI is there, whether the files are still
-// readable, whether the mounts prove path identity. The agent's own mounts are read once per
-// process: they are fixed when its container is created. Reporting on a config the process has not
+// readable, whether the mounts prove path identity. The plugin is resolved and stamped every
+// heartbeat and executed for its version only when the binary changes, and at least hourly. The
+// agent's own mounts are read once per process: they are fixed when its container is created. Reporting on a config the process has not
 // read would be reporting on something that is not running.
 func composeReporter(
 	cfg *config.AgentConfig,

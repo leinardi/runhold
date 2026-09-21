@@ -27,12 +27,13 @@
 // without being wrong about half the project's services.
 //
 // It is re-evaluated on every heartbeat because capability decays: a CLI can go missing, a file's
-// permissions can change. Two things are fixed for the life of the process and are not re-read. The
-// agent's own configuration is loaded once at startup, so a project added to the config takes
-// effect on restart. The agent's own container environment -- whether it is containerized, which
-// container, and that container's mounts -- is established once, the first time it is established
-// completely: a container's mounts are set when it is created, so changing them is a recreate,
-// which is a new process.
+// permissions can change. The Compose plugin is resolved and stamped on every heartbeat but executed
+// for its version only when the resolved binary changes, and at least hourly. Two things are fixed
+// for the life of the process and are not re-read. The agent's own configuration is loaded once at
+// startup, so a project added to the config takes effect on restart. The agent's own container
+// environment -- whether it is containerized, which container, and that container's mounts -- is
+// established once, the first time it is established completely: a container's mounts are set when
+// it is created, so changing them is a recreate, which is a new process.
 package composereport
 
 import (
@@ -43,6 +44,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sync/singleflight"
 
@@ -86,6 +88,8 @@ type Options struct {
 	DockerHost string
 	// Limits bounds the Compose file scan.
 	Limits composescan.Limits
+	// Now is the clock cached answers are aged and stamps judged against; nil means time.Now.
+	Now func() time.Time
 }
 
 // Builder produces one capability report per call.
@@ -96,6 +100,13 @@ type Builder struct {
 	// across detection, which inspects the agent's own container through the daemon.
 	envMu sync.Mutex
 	env   *composeprobe.Environment
+	// cliMu guards cli, the last Compose CLI version and the plugin file it was probed from. Never
+	// held across the probe, which forks the plugin.
+	cliMu sync.Mutex
+	cli   *cliEntry
+	// cliFlight makes concurrent reports that miss the cache share one fork of the same plugin.
+	cliFlight singleflight.Group
+
 	// envFlight makes concurrent cold reports -- an old and a new session's heartbeats overlapping
 	// -- share one detection, so "once per process" holds without holding envMu across it.
 	envFlight singleflight.Group
@@ -110,6 +121,10 @@ func New(options *Options) *Builder {
 
 	if options.Limits == (composescan.Limits{}) {
 		options.Limits = composescan.DefaultLimits()
+	}
+
+	if options.Now == nil {
+		options.Now = time.Now
 	}
 
 	return &Builder{options: *options}
@@ -127,7 +142,12 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 		CredentialsComplete: true,
 	}
 
-	cliVersion, cliErr := composeprobe.ProbeCLI(ctx, b.options.Run, b.pluginPath())
+	// Resolved once per report and used for everything that names the plugin: the version cache's
+	// key, the probe, and every project's invocation. Resolving again for any of them could pick a
+	// plugin that appeared in between and report one binary's version under another's path.
+	plugin, pluginErr := composeprobe.RequirePlugin(b.pluginPath())
+
+	cliVersion, cliErr := b.cliVersion(ctx, plugin, pluginErr)
 	report.CLIVersion = cliVersion
 
 	// Validated once per report, and the refusal it can produce is project-scoped even though the
@@ -226,7 +246,7 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 			ProjectName:     project.ProjectName,
 			RefreshEligible: reason == "",
 			Reason:          reason,
-			Invocation:      b.invocation(&project),
+			Invocation:      invocation(&project, plugin, pluginErr),
 		})
 	}
 
@@ -326,12 +346,15 @@ func (b *Builder) projectError(
 // builder, the same code the child process is started with, so a preflight cannot describe a
 // command other than the one that runs.
 //
-// The plugin is reported at the path the agent would actually execute. A project whose plugin
-// cannot be resolved reports none, which is the honest answer for a project no invocation could be
-// built for.
-func (b *Builder) invocation(project *config.ComposeProjectConfig) *wire.ComposeProjectInvocation {
-	plugin, err := composeprobe.RequirePlugin(b.pluginPath())
-	if err != nil {
+// The plugin is reported at the path the agent would actually execute: the one this report
+// resolved. A project whose plugin cannot be resolved reports none, which is the honest answer for a
+// project no invocation could be built for.
+func invocation(
+	project *config.ComposeProjectConfig,
+	plugin string,
+	pluginErr error,
+) *wire.ComposeProjectInvocation {
+	if pluginErr != nil {
 		return nil
 	}
 
@@ -342,6 +365,96 @@ func (b *Builder) invocation(project *config.ComposeProjectConfig) *wire.Compose
 		EnvFiles:    project.EnvFiles,
 		Profiles:    project.Profiles,
 	}
+}
+
+// cliVersionCeiling is how long a probed version is reused even while the plugin's stamp holds. A
+// stamp is metadata, and metadata can in principle be forged by whoever can write the file; an
+// hourly fork bounds how long such a forgery could keep a stale version reported.
+const cliVersionCeiling = time.Hour
+
+// cliEntry is a Compose CLI version and the exact plugin file it was probed from.
+type cliEntry struct {
+	plugin   string
+	stamp    fileStamp
+	version  string
+	probedAt time.Time
+}
+
+// cliResult carries one probe's answer through the shared flight.
+type cliResult struct {
+	version string
+	err     error
+}
+
+// cliVersion is the version of the plugin this report resolved.
+//
+// Forking the plugin every heartbeat is almost all the cost of a capability report, and the answer
+// only changes when the binary does. So the version is reused while the resolved path and its stamp
+// match the ones it was probed at, and for at most cliVersionCeiling. Resolution itself still runs
+// on every report, so a higher-precedence plugin appearing is noticed at once: it resolves to a
+// different path, which misses the cache.
+func (b *Builder) cliVersion(ctx context.Context, plugin string, pluginErr error) (string, error) {
+	if pluginErr != nil {
+		return "", pluginErr
+	}
+
+	stamp, stamped := stampOf(plugin)
+	if stamped {
+		version, hit := b.cachedCLI(plugin, &stamp)
+		if hit {
+			return version, nil
+		}
+	}
+
+	shared, _, _ := b.cliFlight.Do(plugin, func() (any, error) {
+		return b.probeCLI(ctx, plugin), nil
+	})
+
+	result, _ := shared.(cliResult)
+
+	return result.version, result.err
+}
+
+// cachedCLI returns the cached version when it was probed from this same file, unchanged, within the
+// ceiling.
+func (b *Builder) cachedCLI(plugin string, stamp *fileStamp) (string, bool) {
+	b.cliMu.Lock()
+	defer b.cliMu.Unlock()
+
+	entry := b.cli
+	if entry == nil || entry.plugin != plugin || !entry.stamp.same(stamp) {
+		return "", false
+	}
+
+	if b.options.Now().Sub(entry.probedAt) >= cliVersionCeiling {
+		return "", false
+	}
+
+	return entry.version, true
+}
+
+// probeCLI forks the plugin at exactly this path, and keeps the answer only when it can be trusted
+// to describe the file as it still is: the probe succeeded, the file's stamp before and after the
+// fork agree, and neither stamp is racy. A failure is never kept -- the next report probes again.
+func (b *Builder) probeCLI(ctx context.Context, plugin string) cliResult {
+	before, beforeOK := stampOf(plugin)
+	beforeAt := b.options.Now()
+
+	version, err := composeprobe.ProbeCLIAt(ctx, b.options.Run, plugin)
+
+	after, afterOK := stampOf(plugin)
+	afterAt := b.options.Now()
+
+	if err != nil || !beforeOK || !afterOK || !before.same(&after) ||
+		racy(&before, beforeAt) || racy(&after, afterAt) {
+		return cliResult{version: version, err: err}
+	}
+
+	b.cliMu.Lock()
+	b.cli = &cliEntry{plugin: plugin, stamp: after, version: version, probedAt: afterAt}
+	b.cliMu.Unlock()
+
+	return cliResult{version: version}
 }
 
 // environment is where this agent runs. See DetectEnvironment: the refresh that acts on a

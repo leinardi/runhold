@@ -309,7 +309,9 @@ Sent by the agent every `controller.heartbeat_interval` (default 30 s, minimum 5
 [Configuration §13.6](configuration.md#136-agent-liveness-v07)). It reports what the agent
 currently sees — Docker health, node identity, Compose capability, host disk — and is deliberately separate
 from the controller's `ping`: one says "here is what I see", the other asks "is this socket still
-carrying messages", and a half-open connection answers the first and not the second.
+carrying messages", and a half-open connection answers the first and not the second. The Compose
+CLI version in the capability is re-probed only when the resolved plugin binary changes, and at
+least hourly; the plugin is resolved and stamped on every heartbeat.
 
 ```json
 {

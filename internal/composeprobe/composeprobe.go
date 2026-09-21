@@ -204,6 +204,17 @@ func probeCLI(ctx context.Context, run Runner, pluginPath string, dirs []string)
 		return "", err
 	}
 
+	return ProbeCLIAt(ctx, run, resolved)
+}
+
+// ProbeCLIAt reports the version of exactly the binary at resolved, which the caller has already
+// resolved with RequirePlugin. It never resolves on its own: a caller that stamps the file it
+// resolved and then probes must be probing that same file, and a second resolution in between could
+// pick a plugin that appeared meanwhile and report its version under the first one's name.
+//
+// Same answers as ProbeCLI: a refusal when the binary fails or does not answer with a version, and
+// an ordinary error when the context expired, which says nothing about Compose.
+func ProbeCLIAt(ctx context.Context, run Runner, resolved string) (string, error) {
 	args := []string{"version", "--short"}
 
 	out, err := run(ctx, resolved, args...)
