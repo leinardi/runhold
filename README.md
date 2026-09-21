@@ -32,6 +32,10 @@ make run                # build frontend + binaries, start controller + agent
 Then open <http://localhost:8080>. A frontend-only demo with fixture data:
 `make frontend-demo` (<http://localhost:5173>).
 
+`make docker-run` starts the same stack from the container images instead, on
+<http://127.0.0.1:8080> only; Ctrl+C removes what it created, and `make docker-run-clean` removes
+what a killed run left behind.
+
 ## Documentation
 
 - [Documentation index](docs/README.md) — how the doc trees fit together.

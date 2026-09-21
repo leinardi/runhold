@@ -7,6 +7,7 @@ One command removes exactly what it deployed and nothing else. Use it to check R
 make lab-up        # every scope; or lab-up-standalone, lab-up-compose, lab-up-swarm
 make lab-status    # what is deployed, and the states worth checking
 make lab-run       # make run, with an agent that may refresh the lab's Compose projects
+make lab-docker-run # the same, from the container images (make docker-run)
 make lab-bump      # publish a new digest so the stale-digest fixtures show an update
 make lab-churn     # add the fixtures that never settle; not part of lab-up
 make lab-down      # remove everything the lab created, churn included
@@ -66,6 +67,11 @@ its absolute `working_dir`, `compose.yaml` and the project's `.lab.env`. That is
 
 The agent runs natively there, so Compose must be installed where the agent looks for it itself (a system plugin directory such as
 `/usr/libexec/docker/cli-plugins` or `/usr/local/lib/docker/cli-plugins`, or `docker-compose` on `PATH`), not only under `~/.docker/cli-plugins`.
+
+`make lab-docker-run` runs the same stack from the images, with the `agent-compose` image, which carries its own plugin. The lab directory and
+`agent.yaml` are bound read-only into the agent at the paths they have on the host, which is what its path-identity proof needs; both lab projects
+report refresh-eligible. The controller runs in a container there, so the lab registry on the host's `127.0.0.1:5055` is not reachable from it:
+`rhlab-jobs/stale` shows a registry error instead of an update. Use `make lab-run` to exercise that refresh end to end.
 
 ## Scenario catalog
 

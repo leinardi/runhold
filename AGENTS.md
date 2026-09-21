@@ -144,6 +144,8 @@ make verify                # both of the above
 make check                 # pre-commit on all files
 make check-stage           # pre-commit on staging area only
 make run                   # dev stack (controller+agent) on :8080
+make docker-run            # same stack from the container images, on 127.0.0.1:8080 (DOCKER_RUN_AGENT_IMAGE=agent|agent-compose)
+make docker-run-clean      # remove the containers and network a killed docker-run left behind
 make build                 # production: frontend + controller (SPA embedded)
 make frontend-install      # npm install in web/
 make frontend-dev          # Vite dev server :5173
@@ -160,6 +162,7 @@ make lab-status            # show the lab's objects and observed states
 make lab-churn             # add the fixtures that never settle; deliberately not part of lab-up
 make lab-bump              # publish a new digest so the lab's stale-digest fixtures show an update
 make lab-run               # make run with an agent that may refresh the lab's Compose projects
+make lab-docker-run        # make docker-run with the same agent config
 make lab-down              # remove only what the lab created (LAB_PURGE_IMAGES=1 also drops its pulls)
 make lab-reset             # lab-down, then lab-up
 ```

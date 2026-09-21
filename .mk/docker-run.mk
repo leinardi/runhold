@@ -7,6 +7,11 @@
 # Override DOCKER_RUN_ARGS to pass extra flags to the binary:
 #   make docker-run-controller DOCKER_RUN_ARGS="--log-level debug"
 #   make docker-run-agent      DOCKER_RUN_ARGS="--log-level debug"
+#
+# make docker-run is the containerized counterpart of make run: it builds and loads the controller
+# and agent images, then scripts/docker-run.sh starts both on a private network, the controller on
+# loopback, and removes what it created when either stops. make docker-run-clean removes a stack a
+# killed run left behind.
 
 DOCKER_SOCKET   ?= /var/run/docker.sock
 CONTROLLER_PORT ?= 8080
@@ -14,6 +19,24 @@ DOCKER_RUN_ARGS ?=
 # auth.mode has no default and the controller refuses to start without one. The local smoke run
 # uses none (unauthenticated, development only); override for anything reachable by others.
 DOCKER_RUN_AUTH_MODE ?= none
+
+# The host address the controller is published on. Loopback by default: auth.mode=none next to an
+# agent holding the host's Docker socket is root on this machine for anyone who can reach the port.
+# Set it to another address only on a network you trust.
+DOCKER_RUN_BIND ?= 127.0.0.1
+
+# Which agent image make docker-run starts: agent, or agent-compose (the default, so Compose
+# refresh works). Checked against that exact list when the Makefile is read, because the value
+# names a make target and must never reach a recipe as anything else.
+DOCKER_RUN_AGENT_IMAGE ?= agent-compose
+ifeq ($(and $(filter 1,$(words $(DOCKER_RUN_AGENT_IMAGE))),$(filter agent agent-compose,$(DOCKER_RUN_AGENT_IMAGE))),)
+$(error DOCKER_RUN_AGENT_IMAGE must be exactly one of agent or agent-compose)
+endif
+
+# Optional, one absolute path each, handed to the script through the environment: an agent config
+# file, and a directory the agent must see at the same absolute path (make lab-docker-run sets both).
+DOCKER_RUN_AGENT_CONFIG ?=
+DOCKER_RUN_IDENTITY_DIR ?=
 
 # No volume is mounted: the image declares /data as a VOLUME and sets RUNHOLD_DB__PATH inside it,
 # so a local smoke run gets an anonymous volume that --rm takes away with the container. Mount a
@@ -23,7 +46,7 @@ DOCKER_RUN_AUTH_MODE ?= none
 docker-run-controller: ## Run the controller image locally
 	docker run --rm \
 		--name "runhold-controller" \
-		-p "$(CONTROLLER_PORT):$(CONTROLLER_PORT)" \
+		-p "$(DOCKER_RUN_BIND):$(CONTROLLER_PORT):8080" \
 		-e "RUNHOLD_AUTH__MODE=$(DOCKER_RUN_AUTH_MODE)" \
 		"$(IMAGE_REPO)-controller:$(IMAGE_TAG)" \
 		$(DOCKER_RUN_ARGS)
@@ -37,3 +60,31 @@ docker-run-agent: ## Run the agent image locally (mounts Docker socket)
 		-v "$(DOCKER_SOCKET):/var/run/docker.sock" \
 		"$(IMAGE_REPO)-agent:$(IMAGE_TAG)" \
 		$(DOCKER_RUN_ARGS)
+
+# Every input reaches the script through export, never as recipe text, and the script validates
+# each one before creating anything. Exported only when docker-run is being made, so no other
+# recipe sees them. The tag is fixed once here and exported too, so the build sub-make tags exactly
+# the reference the script then runs. --load because a bare buildx build under a non-default driver
+# leaves the image in BuildKit's cache, where docker run cannot find it.
+ifneq ($(filter docker-run,$(MAKECMDGOALS)),)
+export IMAGE_TAG := $(IMAGE_TAG)
+export DOCKER_RUN_CONTROLLER_IMAGE := $(IMAGE_NAME_controller):$(IMAGE_TAG)
+export DOCKER_RUN_AGENT_REF := $(IMAGE_NAME_$(DOCKER_RUN_AGENT_IMAGE)):$(IMAGE_TAG)
+export DOCKER_RUN_BIND
+export CONTROLLER_PORT
+export DOCKER_SOCKET
+export DOCKER_RUN_TOKEN = $(DEV_BOOTSTRAP_TOKEN)
+export DOCKER_RUN_AGENT_CONFIG
+export DOCKER_RUN_IDENTITY_DIR
+endif
+
+.PHONY: docker-run
+docker-run: ## Build the controller and agent images and run them as a dev stack on loopback (Ctrl+C stops both)
+	@$(MAKE) --no-print-directory docker-build-controller docker-build-$(DOCKER_RUN_AGENT_IMAGE) DOCKER_BUILD_CMD="docker buildx build --load"
+	@"$(REPO_ROOT)/scripts/docker-run.sh"
+
+# Removes the fixed names make docker-run uses, whoever created them; absence is not an error.
+.PHONY: docker-run-clean
+docker-run-clean: ## Remove the containers and network a killed make docker-run left behind
+	-@docker rm -f -v runhold-dev-agent runhold-dev-controller >/dev/null 2>&1
+	-@docker network rm runhold-dev >/dev/null 2>&1
