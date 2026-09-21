@@ -323,7 +323,10 @@ currently sees â€” Docker health, node identity, Compose capability, host disk â
 from the controller's `ping`: one says "here is what I see", the other asks "is this socket still
 carrying messages", and a half-open connection answers the first and not the second. The Compose
 CLI version in the capability is re-probed only when the resolved plugin binary changes, and at
-least hourly; the plugin is resolved and stamped on every heartbeat.
+least hourly; the plugin is resolved and stamped on every heartbeat. The controller updates
+`last_seen_at` on every heartbeat, but writes the node binding, the sanitized Compose capability and
+the disk row only when they differ from what the same session last wrote, so each is written once
+per connection and then on change.
 
 ```json
 {
@@ -394,7 +397,9 @@ node record to hang the answer on.
   able to tell how old it has become. The controller substitutes the arrival time when this is
   missing or more than five minutes ahead of its own clock, since a time that cannot be true would
   make a stale reading look permanently fresh. `dockerRootDir` is bounded and stripped of control
-  characters on arrival, like every other agent-reported string that reaches an API response.
+  characters on arrival, like every other agent-reported string that reaches an API response. A
+reading repeated on later heartbeats is not written again: the controller rewrites the row only
+when the complete stored reading, `collectedAt` included, differs from the last one written.
 
 Sampling is deliberately not done on the heartbeat: a heartbeat is a few bytes about liveness every
 30 seconds, while a sample asks the engine what a prune would free. The heartbeat

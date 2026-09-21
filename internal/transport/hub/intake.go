@@ -20,6 +20,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -123,13 +124,25 @@ func (hub *Hub) acceptDiskTelemetry(ctx context.Context, sess *session, disk *wi
 		params.BuildCacheReclaimableBytes = nullInt64(disk.Reclaimable.BuildCache)
 	}
 
+	// The agent repeats its last sample on every heartbeat until it takes the next one, and this row
+	// has no other writer, so a row identical to the last one written would change nothing.
+	if sess.lastTelemetry != nil && *sess.lastTelemetry == *params {
+		return
+	}
+
 	err := hub.queries.UpsertAgentTelemetry(ctx, params)
 	if err != nil {
+		sess.lastTelemetry = nil
+
 		logger.L().Warn("persist agent telemetry",
 			slog.String("agent_id", sess.agentID),
 			slog.String("err", err.Error()),
 		)
+
+		return
 	}
+
+	sess.lastTelemetry = params
 }
 
 // nullInt64 wraps a measured figure. Every caller here has a number it actually measured, so the
@@ -231,6 +244,13 @@ func (hub *Hub) acceptComposeCapability(
 		return
 	}
 
+	// Nothing else writes this row while the session lives: the connect-time clear ran before the
+	// guard was first set, and the disconnect and revoke clears end the session. So an identical
+	// report would rewrite the row with only a newer compose_capability_at, which nothing reads.
+	if bytes.Equal(sess.lastCapability, encoded) {
+		return
+	}
+
 	err = hub.queries.UpdateAgentComposeCapability(ctx, &db.UpdateAgentComposeCapabilityParams{
 		AgentID:        sess.agentID,
 		SessionID:      sess.sessionID,
@@ -239,11 +259,17 @@ func (hub *Hub) acceptComposeCapability(
 		ReportedAt:     time.Now().UTC(),
 	})
 	if err != nil {
+		sess.lastCapability = nil
+
 		logger.L().Warn("persist compose capability",
 			slog.String("agent_id", sess.agentID),
 			slog.String("err", err.Error()),
 		)
+
+		return
 	}
+
+	sess.lastCapability = encoded
 }
 
 // handleComposeDeclarations records one whole declared project set against the session that sent it.

@@ -68,6 +68,16 @@ type session struct {
 	// matching lastDockerStatus above. Starts at 0, so any real agent's first snapshot (Generation
 	// >= 1 — see collector.go's Collector.generation) is always accepted.
 	lastGeneration int64
+	// lastCapability, lastTelemetry and lastBinding are what this session last wrote for the three
+	// facts every heartbeat repeats, so an unchanged repeat costs no write. Read/written only from
+	// the read loop, like lastGeneration. Each is set only after its write succeeded, so it always
+	// equals what is persisted, and a fresh session starts with none of them, so a reconnect writes
+	// all three once. lastCapability is the sanitized report as marshaled; lastTelemetry the
+	// complete upsert row, collected_at included -- the agent's timestamp is when the sample was
+	// read, not an identity for it, so it alone cannot say the row is unchanged.
+	lastCapability []byte
+	lastTelemetry  *db.UpsertAgentTelemetryParams
+	lastBinding    appliedBinding
 	// lastPongAt is the Unix-nanosecond arrival time of the most recent pong on this session, as
 	// measured by the controller. Unlike the two fields above it is genuinely cross-goroutine —
 	// written by the read loop, read by this session's ping loop — so it is atomic.

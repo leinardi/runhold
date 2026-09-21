@@ -764,7 +764,7 @@ node) is a normal outcome — the leader lists every cluster node, including one
 runs on.
 
 Populated from an authenticated `selfNodeId` the agent reports on Hello (`HelloPayload.SelfNodeID`)
-and refreshed on every heartbeat (`HeartbeatPayload.Report.SelfNodeID`, read directly from that
+and asserted on every heartbeat (`HeartbeatPayload.Report.SelfNodeID`, read directly from that
 heartbeat's own probe snapshot — not a cached value from the last availability transition — so a
 mid-session Swarm join/leave while Docker stays continuously reachable is still picked up promptly)
 — the collector already tracks its own Swarm node ID for container records, so the value exists
@@ -773,6 +773,10 @@ conflated with `non_swarm` (a confirmed non-Swarm host): a pre-v0.6 agent's Hell
 `selfNodeId` too, so Hello's derivation cross-checks against the pre-existing `swarmRole` field (a
 manager/worker role reported alongside an empty `selfNodeId` means "doesn't report this yet", not
 "confirmed non-Swarm") and Heartbeat's derivation is gated on `Report.Version` for the same reason.
+The row is written once per session and then only when the claim changes: a heartbeat repeating
+the claim this session last saw applied as made writes nothing. A refused or preserved claim does
+not count as applied, so a refused claim is written again on every heartbeat, which the offline
+handoff depends on.
 
 **A transient "unknown" self-report never releases an existing claim.** A briefly Docker-unreachable
 agent still holding a `swarm_node` binding must not have that binding downgraded by its own next

@@ -78,7 +78,20 @@ func deriveHeartbeatNodeBindingState(hb *wire.HeartbeatPayload) (state, nodeID s
 // synchronization all happen atomically inside internal/db.Queries.ApplyAgentNodeBinding — see its
 // doc. Errors are logged and swallowed: this runs on every Hello and heartbeat, so it must never
 // fail message handling or disconnect the session over a binding hiccup.
+//
+// The claim is asserted on every heartbeat but written only when it differs from the last one this
+// session applied verbatim (see appliedBinding), so a steady agent costs one transaction per
+// session rather than one per heartbeat.
 func (hub *Hub) bindAgentNode(ctx context.Context, sess *session, state, nodeID string) {
+	claim := appliedBinding{state: state, nodeID: nodeID, set: true}
+	if sess.lastBinding == claim {
+		return
+	}
+
+	// Cleared before the attempt, so every path below that does not reach the end -- an error, a
+	// preserved binding, a refused claim -- leaves it unset.
+	sess.lastBinding = appliedBinding{}
+
 	result, err := hub.queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
 		AgentID:              sess.agentID,
 		State:                state,
@@ -103,5 +116,25 @@ func (hub *Hub) bindAgentNode(ctx context.Context, sess *session, state, nodeID 
 			slog.String("node_id", nodeID),
 			slog.String("incumbent_agent_id", result.RefusedByAgentID),
 		)
+
+		return
 	}
+
+	if result.Preserved {
+		return
+	}
+
+	sess.lastBinding = claim
+}
+
+// appliedBinding is the node-binding claim a session last saw applied exactly as made. It is set
+// only then: a refused claim leaves this agent's row at unknown and must be retried every heartbeat
+// (the offline handoff depends on it), and a preserved one left the row at something other than
+// the claim, so neither may suppress the next write. Once set, nothing else can change the row
+// while the session lives: another agent may take the node only after this one has been offline
+// for nodeBindingOfflineHandoffThreshold, which ends the session first.
+type appliedBinding struct {
+	state  string
+	nodeID string
+	set    bool
 }
