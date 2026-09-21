@@ -34,10 +34,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -370,6 +372,11 @@ type Environment struct {
 	ContainerID string
 	// Mounts are the agent container's mounts. Meaningless when Containerized is false.
 	Mounts []Mount
+	// Undetermined says why the agent could not establish whether it runs in a container, empty
+	// when it could. "Native" needs positive evidence -- no /.dockerenv, and both proc files read
+	// and naming no container -- so evidence that could not be read is recorded here rather than
+	// read as native, which is the dangerous direction: it would skip the proof.
+	Undetermined string
 }
 
 // ProvePathIdentity proves that each path names the same file to the agent and to the daemon.
@@ -381,9 +388,17 @@ type Environment struct {
 // daemon's `/app/x/compose.yaml` two different files, and per-path because `working_dir` being
 // covered says nothing about an env file that resolved elsewhere beneath it.
 func ProvePathIdentity(env Environment, paths []string) error {
+	// First, because the native early return below is only as safe as detection is honest: an
+	// agent that could not read the evidence is not known to be native.
+	if env.Undetermined != "" {
+		return refuse(
+			"the agent could not establish whether it runs in a container: %s", env.Undetermined)
+	}
+
 	// A native agent has nothing to prove, so this early return is only as safe as
 	// DetectContainerized is honest — which is why that function takes three independent signals
-	// rather than one, and why every one of them is positive evidence.
+	// rather than one, why every one of them is positive evidence, and why "native" itself needs
+	// positive evidence too.
 	if !env.Containerized {
 		return nil
 	}
@@ -478,25 +493,80 @@ var cgroupContainerSlice = regexp.MustCompile(`/(?:kubepods|libpod|lxc)`)
 // container to inspect -- simply passes nil.
 type MountLookup func(ctx context.Context, containerID string) ([]Mount, error)
 
+// requireProcEvidence makes a missing /proc/self file undetermined rather than "no evidence of a
+// container". A Linux container can run with /proc unmounted and no /.dockerenv, and that must not
+// read as native. Elsewhere there is no procfs to read, and an agent there cannot be a Linux
+// container, so a developer's native macOS agent keeps working.
+var requireProcEvidence = runtime.GOOS == "linux"
+
+// Why DetectEnvironment could not give a value every caller can trust. The value is still
+// returned, and ProvePathIdentity refuses it; the error is what tells a caller not to keep it.
+var (
+	errEnvironmentUndetermined = errors.New(
+		"could not establish whether the agent runs in a container",
+	)
+	errNoContainerID = errors.New("the agent runs in a container but cannot identify it")
+	errNoMountLookup = errors.New("the agent runs in a container but cannot inspect it")
+	errMountLookup   = errors.New("the agent's own container mounts could not be read")
+)
+
 // DetectEnvironment establishes where this agent runs.
 //
 // One implementation, called by everything that needs the answer: capability reporting and the
 // refresh that acts on it must judge path identity against the same environment, and two copies of
 // this would eventually disagree about whether a proof is even possible.
 //
+// The error is non-nil whenever the value is not one a caller could keep: the evidence could not be
+// read (Undetermined is set), the agent is containerized and cannot recover its own container ID,
+// it is containerized and has no way to inspect itself, or that inspection failed. Each of those
+// values is refused by ProvePathIdentity; the error is what tells a caller to try again next time
+// rather than remember it.
+//
 // A failed self-inspection leaves ContainerID empty on purpose. ProvePathIdentity refuses a
 // containerized agent that cannot identify itself, which is the honest answer; substituting "assume
 // native" here would silently skip the proof for exactly the case it exists for.
-func DetectEnvironment(ctx context.Context, root string, mounts MountLookup) Environment {
-	environment := Environment{Containerized: DetectContainerized(root)}
+func DetectEnvironment(ctx context.Context, root string, mounts MountLookup) (Environment, error) {
+	return detectEnvironment(ctx, root, mounts, requireProcEvidence)
+}
 
-	if !environment.Containerized {
-		return environment
+func detectEnvironment(
+	ctx context.Context,
+	root string,
+	mounts MountLookup,
+	requireProc bool,
+) (Environment, error) {
+	evidence := readEvidence(root, requireProc)
+
+	environment := Environment{
+		Containerized: evidence.containerized(),
+		Undetermined:  evidence.undetermined(),
 	}
 
-	environment.ContainerID = DetectContainerID(root)
-	if environment.ContainerID == "" || mounts == nil {
-		return environment
+	// A positive container signal wins over unreadable evidence: whatever could not be read, the
+	// agent is in a container and must prove every path. Only "native" needs complete evidence.
+	if environment.Containerized {
+		environment.Undetermined = ""
+	}
+
+	if environment.Undetermined != "" {
+		return environment, fmt.Errorf(
+			"%w: %s",
+			errEnvironmentUndetermined,
+			environment.Undetermined,
+		)
+	}
+
+	if !environment.Containerized {
+		return environment, nil
+	}
+
+	environment.ContainerID = evidence.containerID()
+	if environment.ContainerID == "" {
+		return environment, errNoContainerID
+	}
+
+	if mounts == nil {
+		return environment, errNoMountLookup
 	}
 
 	found, err := mounts(ctx, environment.ContainerID)
@@ -506,12 +576,12 @@ func DetectEnvironment(ctx context.Context, root string, mounts MountLookup) Env
 		// the agent cannot show that what it reads is what the daemon reads.
 		environment.ContainerID = ""
 
-		return environment
+		return environment, fmt.Errorf("%w: %w", errMountLookup, err)
 	}
 
 	environment.Mounts = found
 
-	return environment
+	return environment, nil
 }
 
 // DetectContainerized reports whether the agent runs inside a container, judged from root (`/` in
@@ -521,19 +591,13 @@ func DetectEnvironment(ctx context.Context, root string, mounts MountLookup) Env
 // as native is the dangerous direction: it would skip the path-identity proof entirely for the
 // case the proof exists for. `/.dockerenv` covers Docker; a container-injected `/etc/resolv.conf`
 // covers Docker and podman; a container cgroup path covers containerd, CRI-O and Kubernetes.
+//
+// False here is "no positive signal", not "native": DetectEnvironment is what also asks whether the
+// evidence could be read at all.
 func DetectContainerized(root string) bool {
-	_, err := os.Stat(filepath.Join(root, ".dockerenv"))
-	if err == nil {
-		return true
-	}
+	found := readEvidence(root, requireProcEvidence)
 
-	if containerFromMountinfo(readProc(root, "mountinfo")) != "" {
-		return true
-	}
-
-	cgroup := readProc(root, "cgroup")
-
-	return cgroupContainerID.Match(cgroup) || cgroupContainerSlice.Match(cgroup)
+	return found.containerized()
 }
 
 // DetectContainerID recovers the agent's own container ID from the kernel's own bookkeeping.
@@ -542,12 +606,75 @@ func DetectContainerized(root string) bool {
 // files the runtime injects, and the cgroup path names it under most runtimes. An empty answer is
 // honest — the caller refuses on it rather than guessing.
 func DetectContainerID(root string) string {
-	id := containerFromMountinfo(readProc(root, "mountinfo"))
+	found := readEvidence(root, requireProcEvidence)
+
+	return found.containerID()
+}
+
+// evidence is everything containerization is judged from, read once so every answer about one
+// environment comes from the same reads.
+type evidence struct {
+	dockerenv   bool
+	mountinfo   []byte
+	cgroup      []byte
+	unreadables []string
+}
+
+// readEvidence reads the three signals under root. A signal that could not be read is recorded as
+// unreadable -- a /.dockerenv stat that failed for any reason other than not existing, a proc file
+// that exists and cannot be read, or (when requireProc) a proc file that is missing.
+func readEvidence(root string, requireProc bool) evidence {
+	var found evidence
+
+	_, err := os.Stat(filepath.Join(root, ".dockerenv"))
+
+	switch {
+	case err == nil:
+		found.dockerenv = true
+	case !errors.Is(err, fs.ErrNotExist):
+		found.unreadables = append(found.unreadables, "cannot stat /.dockerenv: "+err.Error())
+	}
+
+	found.mountinfo = found.readProc(root, "mountinfo", requireProc)
+	found.cgroup = found.readProc(root, "cgroup", requireProc)
+
+	return found
+}
+
+func (ev *evidence) readProc(root, name string, requireProc bool) []byte {
+	data, err := readProc(root, name)
+	if err == nil {
+		return data
+	}
+
+	if errors.Is(err, fs.ErrNotExist) && !requireProc {
+		return nil
+	}
+
+	ev.unreadables = append(ev.unreadables, err.Error())
+
+	return nil
+}
+
+func (ev *evidence) containerized() bool {
+	if ev.dockerenv || containerFromMountinfo(ev.mountinfo) != "" {
+		return true
+	}
+
+	return cgroupContainerID.Match(ev.cgroup) || cgroupContainerSlice.Match(ev.cgroup)
+}
+
+func (ev *evidence) containerID() string {
+	id := containerFromMountinfo(ev.mountinfo)
 	if id != "" {
 		return id
 	}
 
-	return containerFromCgroup(readProc(root, "cgroup"))
+	return containerFromCgroup(ev.cgroup)
+}
+
+func (ev *evidence) undetermined() string {
+	return strings.Join(ev.unreadables, "; ")
 }
 
 // containerFromMountinfo reads the ID out of a mount whose source is a container directory and
@@ -581,13 +708,13 @@ func containerFromCgroup(data []byte) string {
 	return ""
 }
 
-func readProc(root, name string) []byte {
+func readProc(root, name string) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Join(root, "proc", "self", name))
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read /proc/self/%s: %w", name, err)
 	}
 
-	return data
+	return data, nil
 }
 
 // truncate keeps an unexpected command answer from being quoted at length into a log line.

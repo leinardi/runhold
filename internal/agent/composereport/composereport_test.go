@@ -78,7 +78,7 @@ func TestBuildReportsAProjectItCanRefresh(t *testing.T) {
 	report := build(t, &composereport.Options{
 		Projects: projects,
 		Run:      workingCLI,
-		Root:     t.TempDir(), // no container markers: a native agent
+		Root:     nativeRoot(t), // no container markers: a native agent
 	})
 
 	if report.Version != wire.ComposeCapabilityVersion {
@@ -177,7 +177,7 @@ func TestBuildReportsWhyAProjectCannotBeRefreshed(t *testing.T) {
 			options := &composereport.Options{
 				Projects: projects,
 				Run:      workingCLI,
-				Root:     t.TempDir(),
+				Root:     nativeRoot(t),
 				Mounts:   testCase.mounts,
 			}
 
@@ -222,7 +222,7 @@ func TestBuildReportsAnUnpinnableDaemonEndpoint(t *testing.T) {
 		report := composereport.New(&composereport.Options{
 			Projects:   projects,
 			Run:        workingCLI,
-			Root:       t.TempDir(),
+			Root:       nativeRoot(t),
 			PluginPath: pluginFixture(t),
 			DockerHost: host,
 		}).Build(t.Context())
@@ -287,7 +287,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 				return nil, callCtx.Err()
 			},
-			Root:       t.TempDir(),
+			Root:       nativeRoot(t),
 			PluginPath: pluginFixture(t),
 			DockerHost: testDockerHost,
 		}).Build(ctx)
@@ -317,7 +317,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 				return nil, callCtx.Err()
 			},
-			Root:       t.TempDir(),
+			Root:       nativeRoot(t),
 			PluginPath: pluginFixture(t),
 			// An endpoint no child can be pinned to: permanent, and it does not become transient
 			// because something else timed out alongside it.
@@ -351,7 +351,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 				return nil, callCtx.Err()
 			},
-			Root:       t.TempDir(),
+			Root:       nativeRoot(t),
 			PluginPath: pluginFixture(t),
 			DockerHost: testDockerHost,
 		}).Build(ctx)
@@ -379,7 +379,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 
 				return []byte("2.40.0\n"), nil
 			},
-			Root:       t.TempDir(),
+			Root:       nativeRoot(t),
 			PluginPath: pluginFixture(t),
 			DockerHost: testDockerHost,
 		}).Build(ctx)
@@ -412,7 +412,7 @@ func TestBuildReportsAMissingCLIWhereAnAgentWithNoProjectsCanCarryIt(t *testing.
 		Run: func(context.Context, string, ...string) ([]byte, error) {
 			return nil, errNoPlugin
 		},
-		Root: t.TempDir(),
+		Root: nativeRoot(t),
 	})
 
 	if report.CLIVersion != "" {
@@ -436,7 +436,7 @@ func TestBuildAlwaysAnswers(t *testing.T) {
 	// An agent with no Compose projects configured has a real answer — "nothing here to refresh" —
 	// and reporting nothing at all would be indistinguishable from an agent that cannot report,
 	// which is the one conflation this mechanism exists to remove.
-	report := build(t, &composereport.Options{Run: workingCLI, Root: t.TempDir()})
+	report := build(t, &composereport.Options{Run: workingCLI, Root: nativeRoot(t)})
 
 	if report == nil {
 		t.Fatal("Build returned no report")
@@ -476,7 +476,7 @@ func TestBuildAdvertisesOnlyRegistryHostsItCanActuallyAuthenticateTo(t *testing.
 	report := build(t, &composereport.Options{
 		Projects:        projects,
 		Run:             workingCLI,
-		Root:            t.TempDir(),
+		Root:            nativeRoot(t),
 		DockerConfigDir: dir,
 	})
 
@@ -543,7 +543,7 @@ func TestBuildRefusesEveryProjectWhenTheDockerConfigCarriesMoreThanAuths(t *test
 			report := build(t, &composereport.Options{
 				Projects:        projects,
 				Run:             workingCLI,
-				Root:            t.TempDir(),
+				Root:            nativeRoot(t),
 				DockerConfigDir: dir,
 			})
 
@@ -587,7 +587,7 @@ func TestBuildOnTheDefaultImageIsUnavailableAndNothingElse(t *testing.T) {
 		Run: func(context.Context, string, ...string) ([]byte, error) {
 			return nil, errNoPlugin
 		},
-		Root:            t.TempDir(),
+		Root:            nativeRoot(t),
 		DockerConfigDir: dir,
 	})
 
@@ -632,7 +632,7 @@ func TestBuildNeverMakesAMissingCredentialAProjectsProblem(t *testing.T) {
 	report := build(t, &composereport.Options{
 		Projects:        projects,
 		Run:             workingCLI,
-		Root:            t.TempDir(),
+		Root:            nativeRoot(t),
 		DockerConfigDir: dir,
 	})
 
@@ -670,7 +670,7 @@ func TestBuildCarriesBothAgentRefusalsWhenBothHold(t *testing.T) {
 		Run: func(context.Context, string, ...string) ([]byte, error) {
 			return nil, errNoPlugin
 		},
-		Root:            t.TempDir(),
+		Root:            nativeRoot(t),
 		DockerConfigDir: dir,
 	})
 
@@ -712,7 +712,7 @@ func TestBuildStillAnswersAPermanentConfigRefusalWhenTheCLIProbeTimesOut(t *test
 		Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 			return nil, callCtx.Err()
 		},
-		Root:            t.TempDir(),
+		Root:            nativeRoot(t),
 		DockerConfigDir: dir,
 		PluginPath:      pluginFixture(t),
 	}
@@ -749,7 +749,7 @@ func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
 		// A complete answer: the agent holds no credentials.
 		report := build(t, &composereport.Options{
 			Run:             workingCLI,
-			Root:            t.TempDir(),
+			Root:            nativeRoot(t),
 			DockerConfigDir: t.TempDir(),
 		})
 
@@ -771,7 +771,7 @@ func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
 		report := build(t, &composereport.Options{
 			Projects:        projects,
 			Run:             workingCLI,
-			Root:            t.TempDir(),
+			Root:            nativeRoot(t),
 			DockerConfigDir: dir,
 		})
 
@@ -811,7 +811,7 @@ func TestBuildBoundsWhatItReports(t *testing.T) {
 	report := build(t, &composereport.Options{
 		Projects: projects,
 		Run:      workingCLI,
-		Root:     t.TempDir(),
+		Root:     nativeRoot(t),
 	})
 
 	if len(report.Projects) >= len(projects) {
@@ -863,6 +863,25 @@ func pluginFixture(t *testing.T) string {
 	}
 
 	return path
+}
+
+// nativeRoot is a filesystem root that reads as native: no /.dockerenv, and both proc files read
+// and naming no container. Native needs that positive evidence; an empty directory is undetermined.
+func nativeRoot(t *testing.T) string {
+	t.Helper()
+
+	root := t.TempDir()
+
+	err := os.MkdirAll(filepath.Join(root, "proc", "self"), 0o750)
+	if err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	write(t, filepath.Join(root, "proc", "self", "mountinfo"),
+		"653 652 0:59 / / rw,relatime - ext4 /dev/sda1 rw\n")
+	write(t, filepath.Join(root, "proc", "self", "cgroup"), "0::/user.slice/user-1000.slice\n")
+
+	return root
 }
 
 // containerRoot is a filesystem root that reads as a container: the marker file Docker leaves, and

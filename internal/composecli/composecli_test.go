@@ -243,6 +243,17 @@ func TestPreflightRefusals(t *testing.T) {
 			want: composecli.ReasonPathIdentityUnproven,
 		},
 		{
+			// An agent that could not read its own /proc/self is not known to be native, so the
+			// proof refuses rather than skipping itself.
+			name: "the environment could not be established",
+			apply: func(w *world) {
+				w.opts.Environment = composeprobe.Environment{
+					Undetermined: "cannot read /proc/self/mountinfo",
+				}
+			},
+			want: composecli.ReasonPathIdentityUnproven,
+		},
+		{
 			// Compose resolves every relative path against the working directory, so it is checked
 			// alongside the files rather than assumed from them. In practice the scan refuses first
 			// — it cannot read a file under a directory that is not there — and the explicit

@@ -26,24 +26,31 @@
 // mixes public and private images, so a single per-project flag could not carry the second answer
 // without being wrong about half the project's services.
 //
-// It is re-evaluated on every heartbeat because capability decays: a CLI can go missing, a mount
-// can be removed, a file's permissions can change. What it cannot re-read is the agent's own
-// configuration, which is loaded once at startup — so a project added to the config takes effect on
-// restart, and this reports on the configuration the process is actually running with rather than
-// on a file it has not read.
+// It is re-evaluated on every heartbeat because capability decays: a CLI can go missing, a file's
+// permissions can change. Two things are fixed for the life of the process and are not re-read. The
+// agent's own configuration is loaded once at startup, so a project added to the config takes
+// effect on restart. The agent's own container environment -- whether it is containerized, which
+// container, and that container's mounts -- is established once, the first time it is established
+// completely: a container's mounts are set when it is created, so changing them is a recreate,
+// which is a new process.
 package composereport
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
+	"sync"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/leinardi/runhold/internal/composeauth"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/composescan"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -84,6 +91,14 @@ type Options struct {
 // Builder produces one capability report per call.
 type Builder struct {
 	options Options
+
+	// envMu guards env, the agent's environment once it has been established completely. Never held
+	// across detection, which inspects the agent's own container through the daemon.
+	envMu sync.Mutex
+	env   *composeprobe.Environment
+	// envFlight makes concurrent cold reports -- an old and a new session's heartbeats overlapping
+	// -- share one detection, so "once per process" holds without holding envMu across it.
+	envFlight singleflight.Group
 }
 
 // New returns a Builder. Projects may be empty, in which case the agent reports a capability with
@@ -329,11 +344,44 @@ func (b *Builder) invocation(project *config.ComposeProjectConfig) *wire.Compose
 	}
 }
 
-// environment establishes once per report where this agent runs. See DetectEnvironment: the
-// refresh that acts on a capability judges path identity against the same answer.
+// environment is where this agent runs. See DetectEnvironment: the refresh that acts on a
+// capability judges path identity against the same detection.
+//
+// Kept for the life of the process only when detection succeeded completely. A value that came with
+// an error -- evidence that could not be read, a container that could not identify or inspect itself
+// -- is used for this report, where ProvePathIdentity refuses it by construction, and detection is
+// retried on the next heartbeat. Caching it would make a transient failure permanent.
 func (b *Builder) environment(ctx context.Context) composeprobe.Environment {
-	return composeprobe.DetectEnvironment(
-		ctx, b.options.Root, composeprobe.MountLookup(b.options.Mounts))
+	b.envMu.Lock()
+	cached := b.env
+	b.envMu.Unlock()
+
+	if cached != nil {
+		return *cached
+	}
+
+	shared, _, _ := b.envFlight.Do("environment", func() (any, error) {
+		environment, err := composeprobe.DetectEnvironment(
+			ctx, b.options.Root, composeprobe.MountLookup(b.options.Mounts))
+		if err != nil {
+			logger.L().
+				Debug("compose capability: agent environment not established; retrying next report",
+					slog.String("err", err.Error()),
+				)
+
+			return environment, nil
+		}
+
+		b.envMu.Lock()
+		b.env = &environment
+		b.envMu.Unlock()
+
+		return environment, nil
+	})
+
+	environment, _ := shared.(composeprobe.Environment)
+
+	return environment
 }
 
 // reportCredentials advertises the registry hosts this agent holds an inline credential for.

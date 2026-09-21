@@ -220,7 +220,8 @@ both sides saying the same path and meaning different files.
 
 The agent refuses rather than assuming: for every path a project depends on, it requires a bind mount whose source and destination are identical and
 which contains that path, and it reports the project ineligible with that reason otherwise. `working_dir` being covered is not enough — an env file
-that resolves outside it needs its own identical-path mount.
+that resolves outside it needs its own identical-path mount. An agent that cannot read its own `/proc/self` (or, on Linux, finds it missing)
+cannot tell whether it runs in a container, and is refused Compose refresh rather than assumed native.
 
 This applies to the project's files only. `DOCKER_CONFIG` is read by the agent and by the process it starts, both inside the same namespace, so it
 needs no matching host path.
@@ -286,7 +287,9 @@ the exit code are what an operator sees.
 
 `compose_projects` is read once, at startup. Editing it has no effect until the agent process restarts, and the agent honestly reports on the
 configuration it is actually running with rather than on a file it has not read. What *is* re-evaluated on every heartbeat is runtime capability
-against that configuration: whether the CLI is still there, whether the files are still readable, whether the mounts still prove path identity.
+against that configuration: whether the CLI is still there, whether the files are still readable, whether the mounts prove path identity. The agent's
+own mounts are read once per process, the first time it establishes its environment completely: a container's mounts are fixed when it is created, so
+changing them already forces a recreate, which starts a new agent process.
 
 #### Native (non-containerized) agents
 

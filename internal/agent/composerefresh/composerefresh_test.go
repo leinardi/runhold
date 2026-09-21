@@ -20,11 +20,16 @@
 package composerefresh_test
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/agent/composerefresh"
 	"github.com/leinardi/runhold/internal/composecli"
+	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -90,5 +95,91 @@ func TestHandleRefusesABindingItCannotUnderstand(t *testing.T) {
 
 	if result.Refusal != string(composecli.ReasonBindingMismatch) {
 		t.Errorf("refusal = %q, want the binding mismatch", result.Refusal)
+	}
+}
+
+// TestHandleRefusesAnUndeterminedEnvironment: an agent that cannot read its own /proc/self is not
+// assumed native. The refresh detects its environment afresh, and the refusal comes from the
+// path-identity proof inside the preflight — not from anything the capability report cached.
+func TestHandleRefusesAnUndeterminedEnvironment(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "compose.yaml"), "services:\n  web:\n    image: nginx:1\n")
+
+	plugin := filepath.Join(dir, "docker-compose")
+	writeFile(t, plugin, "#!/bin/false\n")
+
+	err := os.Chmod(plugin, 0o700)
+	if err != nil {
+		t.Fatalf("chmod plugin: %v", err)
+	}
+
+	// A directory where /proc/self/mountinfo should be: it exists and cannot be read.
+	root := t.TempDir()
+
+	err = os.MkdirAll(filepath.Join(root, "proc", "self", "mountinfo"), 0o750)
+	if err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	writeFile(t, filepath.Join(root, "proc", "self", "cgroup"), "0::/user.slice/user-1000.slice\n")
+
+	facts := &composecli.Facts{Containers: []dockerclient.ContainerInfo{{
+		ContainerID:  "container-1",
+		Name:         "media-web-1",
+		ImageRef:     "nginx:1",
+		Status:       "running",
+		PlatformOS:   "linux",
+		PlatformArch: "amd64",
+		Labels: map[string]string{
+			composelabels.Project:         "media",
+			composelabels.Service:         "web",
+			composelabels.ContainerNumber: "1",
+			composelabels.ConfigHash:      "hash",
+		},
+	}}}
+
+	refresher := composerefresh.New(&composerefresh.Options{
+		Projects: map[string]config.ComposeProjectConfig{
+			"media": {ProjectName: "media", WorkingDir: dir, ConfigFiles: []string{"compose.yaml"}},
+		},
+		Run: func(context.Context, string, ...string) ([]byte, error) {
+			return []byte("v2.40.0"), nil
+		},
+		PluginPath: plugin,
+		Root:       root,
+		Node: &composecli.Node{
+			Observe: func(context.Context) (*composecli.Facts, error) { return facts, nil },
+		},
+	})
+
+	result, err := refresher.Handle(t.Context(), &wire.ComposeRefreshRequest{
+		Version: wire.ComposeRefreshRequestVersion,
+		Project: "media",
+		Service: "web",
+		Binding: wire.ComposeRefreshBinding{
+			ImageRef:            "nginx:1",
+			PlatformOS:          "linux",
+			PlatformArch:        "amd64",
+			RegistryHost:        "docker.io",
+			AnonymouslyResolved: true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+
+	if result.Refusal != string(composecli.ReasonPathIdentityUnproven) {
+		t.Errorf("refusal = %q (%s), want the path-identity refusal", result.Refusal, result.Detail)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+
+	err := os.WriteFile(path, []byte(content), 0o600)
+	if err != nil {
+		t.Fatalf("write %q: %v", path, err)
 	}
 }

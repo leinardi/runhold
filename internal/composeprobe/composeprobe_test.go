@@ -378,9 +378,12 @@ func TestDetectContainerizedTakesPositiveEvidenceFromAnyRuntime(t *testing.T) {
 		want  bool
 	}{
 		{
-			name:  "a host with nothing to suggest otherwise",
-			files: map[string]string{"proc/self/cgroup": "0::/user.slice/user-1000.slice\n"},
-			want:  false,
+			name: "a host with nothing to suggest otherwise",
+			files: map[string]string{
+				"proc/self/mountinfo": overlayLine,
+				"proc/self/cgroup":    "0::/user.slice/user-1000.slice\n",
+			},
+			want: false,
 		},
 		{
 			// The trap this check must not fall into: a Docker host's own mount table carries the

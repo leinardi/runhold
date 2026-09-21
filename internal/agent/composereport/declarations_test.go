@@ -286,7 +286,7 @@ func declare(
 	}
 
 	if options.Root == "" {
-		options.Root = t.TempDir()
+		options.Root = nativeRoot(t)
 	}
 
 	return composereport.New(options).Declarations(t.Context(), generation)

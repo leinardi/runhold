@@ -31,12 +31,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/leinardi/runhold/internal/composeauth"
 	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/composescan"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -122,12 +124,22 @@ func (ref *Refresher) Handle(
 	// what decides that.
 	dockerConfig, _ := composeauth.Load(ref.options.DockerConfigDir)
 
+	// Detected per refresh and never taken from the capability report's cache: the refusal a bad
+	// environment deserves comes from ProvePathIdentity inside the preflight, so the error only says
+	// why, for the log.
+	environment, envErr := composeprobe.DetectEnvironment(ctx, ref.options.Root, ref.options.Mounts)
+	if envErr != nil {
+		logger.L().Debug("compose refresh: agent environment not established",
+			slog.String("err", envErr.Error()),
+		)
+	}
+
 	outcome, err := composecli.Refresh(ctx, &composecli.Request{
 		Options: &composecli.Options{
 			Project:      project,
 			Run:          ref.options.Run,
 			PluginPath:   ref.options.PluginPath,
-			Environment:  composeprobe.DetectEnvironment(ctx, ref.options.Root, ref.options.Mounts),
+			Environment:  environment,
 			DockerConfig: dockerConfig,
 			Limits:       ref.options.Limits,
 		},
