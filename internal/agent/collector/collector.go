@@ -39,6 +39,38 @@ import (
 
 const defaultResyncInterval = 5 * time.Minute
 
+// Backoff between failed attempts to establish a session baseline -- a subscription plus the
+// initial snapshot. The same constants the transport reconnects with: an engine that answers Info
+// but fails a list would otherwise be asked for a full snapshot in a tight loop.
+const (
+	baselineBackoffMin = 1 * time.Second
+	baselineBackoffMax = 60 * time.Second
+)
+
+// errDockerUnavailable is collectAndSend's answer when the probe says the daemon is unreachable.
+var errDockerUnavailable = errors.New("docker is unavailable")
+
+// errSnapshotBuild marks a snapshot that could not be built, as opposed to one that could not be
+// sent.
+var errSnapshotBuild = errors.New("build snapshot")
+
+// errSubscription is a Docker events subscription that failed as it was being established.
+var errSubscription = errors.New("docker events subscription failed")
+
+// dockerAPI is the dockerclient.Client subset the collector reads through. An interface so the
+// ordering of a session's first reads -- subscribe, then snapshot -- can be tested without a daemon.
+type dockerAPI interface {
+	Subscribe(ctx context.Context) (<-chan events.Message, <-chan error)
+	ListContainers(ctx context.Context) ([]dockerclient.ContainerInfo, error)
+	ListNetworks(ctx context.Context) ([]dockerclient.NetworkInfo, error)
+	ListVolumes(ctx context.Context) ([]dockerclient.VolumeInfo, error)
+	ListServices(ctx context.Context) ([]dockerclient.ServiceInfo, error)
+	ListTasks(ctx context.Context) ([]dockerclient.TaskInfo, error)
+	ListConfigs(ctx context.Context) ([]dockerclient.ConfigInfo, error)
+	ListSecrets(ctx context.Context) ([]dockerclient.SecretInfo, error)
+	NodeList(ctx context.Context) ([]dockerclient.NodeInfo, error)
+}
+
 // snapshotNow returns the current collection-cycle timestamp, stamped once per
 // InventorySnapshotPayload sent by this collector (see InventorySnapshotPayload.CollectedAt).
 func snapshotNow() string {
@@ -51,7 +83,7 @@ type SendFn func(msgType wire.MessageType, payload any) error
 
 // Collector builds inventory snapshots and delta events from the local Docker engine.
 type Collector struct {
-	docker         *dockerclient.Client
+	docker         dockerAPI
 	probe          *dockerhealth.Probe
 	mu             sync.RWMutex
 	isManager      bool
@@ -69,6 +101,9 @@ type Collector struct {
 	volumes heldVolumes
 	// now is the clock disk samples are stamped and aged with, injected like statfs.
 	now func() time.Time
+	// baselineBackoff is the first wait after a failed baseline, doubling to baselineBackoffMax.
+	// A field so a test can shorten it.
+	baselineBackoff time.Duration
 	// generation is InventorySnapshotPayload.Generation's source: reset to 0 once per Run call
 	// (internal/transport/agent.Client launches a fresh Run per WebSocket session — see
 	// docs/features/data-model.md "Inventory completeness") and incremented once per snapshot
@@ -80,14 +115,15 @@ type Collector struct {
 // re-discover isManager / selfNodeID after Docker daemon recovery.
 func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 	return &Collector{
-		docker:         docker,
-		probe:          probe,
-		resyncInterval: defaultResyncInterval,
-		refreshCh:      make(chan struct{}, 1),
-		statfs:         statfsPath,
-		diskUsage:      docker,
-		volumes:        heldVolumes{interval: defaultVolumeInterval},
-		now:            time.Now,
+		docker:          docker,
+		probe:           probe,
+		resyncInterval:  defaultResyncInterval,
+		refreshCh:       make(chan struct{}, 1),
+		statfs:          statfsPath,
+		diskUsage:       docker,
+		volumes:         heldVolumes{interval: defaultVolumeInterval},
+		now:             time.Now,
+		baselineBackoff: baselineBackoffMin,
 	}
 }
 
@@ -100,18 +136,31 @@ func (coll *Collector) TriggerRefresh() {
 	}
 }
 
-// Run collects inventory until ctx is canceled. It waits for the Docker daemon
-// to become available, sends an initial full snapshot, subscribes to Docker
-// events for incremental deltas, and periodically re-sends a full snapshot to
+// Run collects inventory until ctx is canceled. Each iteration waits for the Docker daemon to
+// become available, subscribes to Docker events, and only then builds and sends a full snapshot,
+// before handling events as incremental deltas and periodically re-sending a full snapshot to
 // correct any drift.
+//
+// Subscribing first is what closes the gap between the snapshot's reads and the subscription: an
+// event raised while the snapshot is built waits in the stream -- the SDK returns from Events only
+// once the daemon has answered -- and is handled afterwards, re-listing its kind at state at least as
+// new as the snapshot's. It is not a retention guarantee: the stream is unbuffered, so while a
+// snapshot or any event handler runs, events wait in the daemon's bounded buffer and can be dropped
+// under sustained churn, exactly as they can in the event loop at any other time. The periodic
+// resync is the backstop for both.
+//
+// Everything an iteration starts runs under its own context, canceled whenever the iteration ends,
+// so no stream outlives the iteration that opened it. A failed baseline -- a subscription that
+// failed at once, or a snapshot that could not be built or sent -- backs off from
+// baselineBackoffMin doubling to baselineBackoffMax before trying again.
 //
 // When the daemon becomes unreachable mid-session, Run pauses and waits for
 // recovery rather than sending empty snapshots (which would prune all inventory
 // rows on the controller side).
 func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
-	log := logger.L()
-
 	coll.generation.Store(0)
+
+	backoff := coll.baselineBackoff
 
 	for {
 		// Block until Docker daemon is reachable (probe retries with backoff).
@@ -125,29 +174,94 @@ func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 		coll.isManager = snap.Info.SwarmRole == "manager"
 		coll.mu.Unlock()
 
-		err := coll.sendSnapshot(ctx, sendFn)
-		if err != nil {
-			log.Warn("initial snapshot failed", slog.String("err", err.Error()))
-
-			if ctx.Err() != nil {
-				return
-			}
-
-			continue
-		}
-
-		ticker := time.NewTicker(coll.resyncInterval)
-		eventCh, errCh := coll.docker.Subscribe(ctx)
-
-		coll.runEvents(ctx, ticker, eventCh, errCh, sendFn)
-		ticker.Stop()
+		baselined := coll.runIteration(ctx, sendFn)
 
 		if ctx.Err() != nil {
 			return
 		}
-		// Docker events stream disconnected; loop back to WaitAvailable.
-		// If the daemon is still up, WaitAvailable returns immediately and we
-		// resubscribe. If it went down, we wait for recovery.
+
+		if baselined {
+			// Docker events stream disconnected; loop back to WaitAvailable. If the daemon is
+			// still up, WaitAvailable returns immediately and we resubscribe. If it went down, we
+			// wait for recovery.
+			backoff = coll.baselineBackoff
+
+			continue
+		}
+
+		if !sleepCtx(ctx, backoff) {
+			return
+		}
+
+		backoff = min(backoff*2, baselineBackoffMax)
+	}
+}
+
+// runIteration is one session iteration: subscribe, send the baseline snapshot, then handle events
+// until the stream ends. It reports whether a baseline was established; false means the caller
+// backs off before the next attempt.
+func (coll *Collector) runIteration(ctx context.Context, sendFn SendFn) bool {
+	iterCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	eventCh, errCh := coll.docker.Subscribe(iterCtx)
+
+	err := establishedSubscription(errCh)
+	if err == nil {
+		err = coll.collectAndSend(iterCtx, sendFn)
+	}
+
+	if err != nil {
+		cancel()
+
+		if ctx.Err() != nil {
+			return false
+		}
+
+		logger.L().Warn("session baseline failed", slog.String("err", err.Error()))
+
+		// The daemon may be what failed; a fresh probe keeps WaitAvailable from answering with a
+		// stale "available".
+		coll.probe.Recheck(ctx)
+
+		return false
+	}
+
+	ticker := time.NewTicker(coll.resyncInterval)
+	defer ticker.Stop()
+
+	coll.runEvents(iterCtx, ticker, eventCh, errCh, sendFn)
+
+	return true
+}
+
+// establishedSubscription reports an error the SDK already delivered for a subscription that
+// failed to establish. The SDK reports that asynchronously, so one arriving a moment later is read
+// by runEvents first thing instead -- one wasted snapshot, never a session that believes it has a
+// stream it lacks.
+func establishedSubscription(errCh <-chan error) error {
+	select {
+	case err, ok := <-errCh:
+		if !ok {
+			return errSubscription
+		}
+
+		return fmt.Errorf("%w: %w", errSubscription, err)
+	default:
+		return nil
+	}
+}
+
+// sleepCtx waits for delay, returning false when ctx ended first.
+func sleepCtx(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 
@@ -221,29 +335,44 @@ func (coll *Collector) runEvents(
 	}
 }
 
+// sendSnapshot is the periodic and on-demand snapshot. An unreachable daemon and a snapshot that
+// could not be built are logged and skipped -- the event loop carries on and the next resync tries
+// again -- and only a failed send is returned.
 func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
-	// Guard against sending an empty snapshot when the daemon is unreachable —
-	// an empty snapshot would prune all inventory rows on the controller side.
-	if !coll.probe.Available() {
-		return nil
-	}
+	err := coll.collectAndSend(ctx, sendFn)
 
-	snapshot, err := coll.buildFullSnapshot(ctx)
-	if err != nil {
+	switch {
+	case err == nil, errors.Is(err, errDockerUnavailable):
+		return nil
+	case errors.Is(err, errSnapshotBuild):
 		// At least one kind-list failed. Skip this send to avoid a partial
 		// snapshot pruning inventory rows the daemon can no longer serve.
 		logger.L().
 			Warn("snapshot skipped: one or more kind-lists failed", slog.String("err", err.Error()))
 
 		return nil
-	}
-
-	err = sendFn(wire.TypeInventorySnapshot, snapshot)
-	if err != nil {
+	default:
 		return err
 	}
+}
 
-	return nil
+// collectAndSend builds a full snapshot and sends it, and says so when it could not: an unreachable
+// daemon (errDockerUnavailable), a failed build (errSnapshotBuild) and a failed send are all errors.
+// Run's baseline uses this strict form, because a session that enters event processing must have a
+// baseline to apply events to.
+func (coll *Collector) collectAndSend(ctx context.Context, sendFn SendFn) error {
+	// Guard against sending an empty snapshot when the daemon is unreachable —
+	// an empty snapshot would prune all inventory rows on the controller side.
+	if !coll.probe.Available() {
+		return errDockerUnavailable
+	}
+
+	snapshot, err := coll.buildFullSnapshot(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errSnapshotBuild, err)
+	}
+
+	return sendFn(wire.TypeInventorySnapshot, snapshot)
 }
 
 func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sendFn SendFn) {

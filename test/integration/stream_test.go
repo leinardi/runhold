@@ -325,3 +325,40 @@ func startHealthCheckedContainer(t *testing.T, cli *rawdocker.Client) string {
 
 	return resp.ID
 }
+
+// TestStream_ContainerStartedAtAgentStartIsCollected covers the ordering the collector's Run loop
+// relies on: it subscribes to Docker events before it takes the baseline snapshot, so a container
+// started while the agent is coming up is either in that snapshot or seen as an event after it. It
+// must appear well inside one resync interval (5 minutes) — before the fix, a container started
+// between the snapshot's reads and the subscription stayed invisible until the next resync.
+func TestStream_ContainerStartedAtAgentStartIsCollected(t *testing.T) {
+	requireCluster(t)
+
+	fix, _ := newController(t, &controllerOpts{})
+
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
+
+	cli := clusterClient(t)
+	pullTestImage(t, cli, alpineImage)
+
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	// Immediately: no wait for the agent's first snapshot, so the start races the baseline.
+	resp, err := cli.ContainerCreate(
+		t.Context(),
+		&container.Config{Image: alpineImage, Cmd: []string{"sleep", "3600"}},
+		nil, nil, nil,
+		testenv.ResourceName(cluster.Spec.EnvID, "collector-order"),
+	)
+	require.NoError(t, err, "create the container")
+	t.Cleanup(func() {
+		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	})
+
+	require.NoError(t, cli.ContainerStart(t.Context(), resp.ID, container.StartOptions{}),
+		"start the container")
+
+	// containerRegisterWait is a minute: far inside the five-minute resync that used to be the
+	// only way a container started in the gap was ever collected.
+	waitControllerHasContainer(t, fix, resp.ID)
+}

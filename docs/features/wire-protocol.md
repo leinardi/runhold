@@ -430,6 +430,14 @@ kinds (`internal/agent/collector/collector.go`'s `resyncInterval`); and kind-sco
 the affected kind — whenever a Docker event reports a non-removal change to that kind (a container
 started, a service updated, etc.; removals go through `inventory.delta` instead, see below).
 
+The agent subscribes to Docker events **before** it takes the connect snapshot, so an event raised
+while the snapshot is built waits in the stream and is handled after it, rather than falling
+between the snapshot's reads and the subscription. That closes a gap that lost events by
+construction; it is not a retention guarantee — under sustained churn the daemon's bounded event
+buffer can still drop events while the agent is busy, as it can at any time, and the periodic
+resync is the backstop. A connect snapshot that cannot be built or sent is retried with a backoff of
+1 s doubling to 60 s.
+
 `exec_*` actions are not such a change and never trigger a snapshot. A command run inside a
 container creates nothing and alters no state, image, mount, network or label that inventory
 records, while a container with a healthcheck emits `exec_create`, `exec_start` and `exec_die` on
