@@ -148,6 +148,8 @@ type Options struct {
 	// DiskWarnPercent and DiskCriticalPercent are telemetry.disk's two thresholds.
 	DiskWarnPercent     int
 	DiskCriticalPercent int
+	// DiskStaleAfter is telemetry.disk.stale_after: a reading older than this raises nothing.
+	DiskStaleAfter time.Duration
 	// RestartWindow is telemetry.container.restart_recent_window.
 	RestartWindow time.Duration
 }

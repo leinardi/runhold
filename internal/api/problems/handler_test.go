@@ -71,6 +71,7 @@ func thresholds() problems.Thresholds {
 	return problems.Thresholds{
 		DiskWarnPercent:     85,
 		DiskCriticalPercent: 95,
+		DiskStaleAfter:      30 * time.Minute,
 		RestartWindow:       15 * time.Minute,
 	}
 }

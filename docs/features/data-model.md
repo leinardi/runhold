@@ -100,7 +100,9 @@ nothing on a host nobody asked.
 other agent-reported string that reaches an API response. `collected_at` is replaced with the
 arrival time when the agent reports none or reports one more than five minutes in the future: the
 column exists so a consumer can tell how old a reading is, and a time that cannot be true would make
-a stale reading look permanently fresh.
+a stale reading look permanently fresh. Both readers — the problems feed and the nodes API — judge it by the
+controller's `telemetry.disk.stale_after`: an older row raises no disk-pressure problem and is
+omitted from the node, so a row left by an agent that stopped sampling does not stay current.
 
 An agent with **no row** has never reported a reading — it has not sampled yet, or was configured
 not to (`telemetry.disk_interval: 0`). That is a different fact from a row with

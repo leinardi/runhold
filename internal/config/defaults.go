@@ -43,6 +43,7 @@ telemetry:
   disk:
     warn_used_percent: 85
     critical_used_percent: 95
+    stale_after: 30m
   container:
     restart_recent_window: 15m
 terminal:

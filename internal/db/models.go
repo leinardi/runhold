@@ -282,6 +282,27 @@ type AgentTelemetry struct {
 	CollectedAt                string // RFC 3339 UTC
 }
 
+// FreshAt reports whether the reading still counts as current at now: taken no more than
+// staleAfter ago (telemetry.disk.stale_after). It is the one freshness rule every reader of stored
+// disk telemetry applies, so a reading hidden from one surface cannot still drive another.
+//
+// A collected_at in the future counts as fresh: the controller already replaces one more than five
+// minutes ahead with the arrival time when it stores it, so what remains is ordinary clock skew. A
+// timestamp that cannot be parsed, or a window that is not positive, counts as stale -- a reading
+// nobody can date is not known to be current.
+func (row *AgentTelemetry) FreshAt(now time.Time, staleAfter time.Duration) bool {
+	if staleAfter <= 0 {
+		return false
+	}
+
+	collectedAt, err := time.Parse(time.RFC3339, row.CollectedAt)
+	if err != nil {
+		return false
+	}
+
+	return now.Sub(collectedAt) <= staleAfter
+}
+
 // Network mirrors a row in the networks table.
 type Network struct {
 	ID          int64

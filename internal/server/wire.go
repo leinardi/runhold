@@ -301,6 +301,7 @@ func New(
 	problemsHdl := apiProblems.New(queries, engine, apiProblems.Thresholds{
 		DiskWarnPercent:     cfg.Telemetry.Disk.WarnUsedPercent,
 		DiskCriticalPercent: cfg.Telemetry.Disk.CriticalUsedPercent,
+		DiskStaleAfter:      cfg.Telemetry.Disk.StaleAfter,
 		RestartWindow:       cfg.Telemetry.Container.RestartRecentWindow,
 	})
 	logsHdl := apiLogs.New(queries, agentHub)
@@ -325,7 +326,7 @@ func New(
 	wireRunnerInputs(runner, engine, agentHub, registryHosts)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
-	nodesHdl := nodes.New(queries, agentDispatcher, runner)
+	nodesHdl := nodes.New(queries, agentDispatcher, runner, cfg.Telemetry.Disk.StaleAfter)
 
 	schedErr := sched.Register(jobs)
 	if schedErr != nil {

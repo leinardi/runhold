@@ -431,6 +431,7 @@ telemetry:
   disk:
     warn_used_percent: 85       # 1-100, strictly below critical
     critical_used_percent: 95   # 1-100
+    stale_after: 30m            # must be > 0
   container:
     restart_recent_window: 15m  # must be > 0
 ```
@@ -439,6 +440,7 @@ telemetry:
 | --- | --- | --- |
 | `telemetry.disk.warn_used_percent` | `85` | 1–100, and strictly below `critical_used_percent`. At or above it a node is reported as under disk pressure with warn severity. |
 | `telemetry.disk.critical_used_percent` | `95` | 1–100. At or above it the same node is reported with danger severity instead. Equal thresholds are refused at load: a ladder whose steps are the same height has one step. |
+| `telemetry.disk.stale_after` | `30m` | Greater than zero. How old a stored reading may be and still count as current. An older one raises no disk-pressure problem and is omitted from the nodes API, so an agent whose sampling was disabled or keeps failing cannot leave its last reading current forever. The controller cannot see an agent's `disk_interval`: an agent sampling less often than a third of this window needs it raised, or one missed sample makes its reading disappear. |
 | `telemetry.container.restart_recent_window` | `15m` | Greater than zero. How recently a container's restart counter must have increased for it to be reported as restarting. The counter alone proves nothing — it is a running total that never decreases — so it is only ever read together with when it last moved. |
 
 These are what `GET /api/problems` judges each agent's reading against; the console never compares a

@@ -3533,7 +3533,7 @@ export interface components {
             containerCount?: number | null;
             telemetry?: components["schemas"]["NodeTelemetry"];
         };
-        /** @description The host reading this node's own agent took. Absent when the agent has never reported one, which is a different fact from a figure that could not be measured. The figures are independent: an agent running in a container without Docker's data root mounted into it still reports reclaimableBytes, which it reads from the daemon, while diskUsedPercent and diskTotalBytes — which it reads from the filesystem — are both null. Null is never zero — zero used would render as an empty disk and zero reclaimable as a prune that would free nothing, neither of which was measured. */
+        /** @description The host reading this node's own agent took. Absent when the agent has never reported one, which is a different fact from a figure that could not be measured, and omitted when the reading is older than telemetry.disk.stale_after. The figures are independent: an agent running in a container without Docker's data root mounted into it still reports reclaimableBytes, which it reads from the daemon, while diskUsedPercent and diskTotalBytes — which it reads from the filesystem — are both null. Null is never zero — zero used would render as an empty disk and zero reclaimable as a prune that would free nothing, neither of which was measured. */
         NodeTelemetry: {
             /** @description Percentage of the Docker data root's filesystem in use. */
             diskUsedPercent?: number | null;

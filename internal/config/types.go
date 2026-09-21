@@ -284,6 +284,12 @@ type TelemetryDiskConfig struct {
 	// make the warn band empty, so an operator would only ever be told once the disk is already
 	// critical.
 	CriticalUsedPercent int `koanf:"critical_used_percent"`
+	// StaleAfter is how old a stored reading may be and still count as current. An online agent
+	// whose sampling was disabled or keeps failing leaves its last row in place, so without a window
+	// that row -- and any problem it raised -- would stay current forever. The controller cannot
+	// know an agent's disk_interval, so the window is its own setting: the default of 30 minutes is
+	// three default samples, so one missed sample does not make a reading flap.
+	StaleAfter time.Duration `koanf:"stale_after"`
 }
 
 // TelemetryContainerConfig bounds how long an observed restart stays a current problem.

@@ -681,6 +681,9 @@ const (
 	maxDiskUsedPercent = 100
 )
 
+// errDiskStaleAfter is returned for a telemetry.disk.stale_after that is not a window.
+var errDiskStaleAfter = errors.New("telemetry.disk.stale_after")
+
 // validateTelemetryThresholds bounds the judgements applied to agent-reported host readings. It is
 // separate from validateTelemetry in agent.go, which bounds how often an agent takes them: this
 // file's telemetry block says what counts as a problem, the agent's says how often to look.
@@ -700,6 +703,14 @@ func validateTelemetryThresholds(cfg *TelemetryConfig) error {
 			"telemetry.disk.warn_used_percent %d: must be less than critical_used_percent %d",
 			cfg.Disk.WarnUsedPercent,
 			cfg.Disk.CriticalUsedPercent,
+		)
+	}
+
+	if cfg.Disk.StaleAfter <= 0 {
+		return fmt.Errorf(
+			"%w %q: must be a positive duration",
+			errDiskStaleAfter,
+			cfg.Disk.StaleAfter,
 		)
 	}
 

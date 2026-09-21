@@ -47,6 +47,7 @@ func testOptions() *problems.Options {
 		Defaults:            labels.Defaults{},
 		DiskWarnPercent:     85,
 		DiskCriticalPercent: 95,
+		DiskStaleAfter:      30 * time.Minute,
 		RestartWindow:       15 * time.Minute,
 	}
 }

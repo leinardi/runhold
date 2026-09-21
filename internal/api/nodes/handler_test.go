@@ -58,6 +58,9 @@ type nodeJSON struct {
 	Telemetry *telemetryJSON `json:"telemetry"`
 }
 
+// testStaleAfter is telemetry.disk.stale_after's default.
+const testStaleAfter = 30 * time.Minute
+
 // seedBoundNode creates an agent bound to a node, which is what makes a host reading reachable
 // from the node surface at all.
 func seedBoundNode(t *testing.T, queries *db.Queries) string {
@@ -158,7 +161,7 @@ func TestNodeTelemetryReported(t *testing.T) {
 		t.Fatalf("upsert telemetry: %v", err)
 	}
 
-	hdl := nodes.New(queries, nil, nil)
+	hdl := nodes.New(queries, nil, nil, testStaleAfter)
 
 	// List and Get read the same reading through different queries; they must agree.
 	for name, rec := range map[string]nodeJSON{"list": listNodes(t, hdl)[0], "get": getNode(t, hdl)} {
@@ -212,7 +215,7 @@ func TestNodeTelemetryUnavailableIsNull(t *testing.T) {
 		t.Fatalf("upsert telemetry: %v", err)
 	}
 
-	rec := getNode(t, nodes.New(queries, nil, nil))
+	rec := getNode(t, nodes.New(queries, nil, nil, testStaleAfter))
 	if rec.Telemetry == nil {
 		t.Fatal("an unavailable reading is still a reading and must be reported")
 	}
@@ -245,7 +248,7 @@ func TestNodeTelemetryZeroTotalIsNull(t *testing.T) {
 		t.Fatalf("upsert telemetry: %v", err)
 	}
 
-	rec := getNode(t, nodes.New(queries, nil, nil))
+	rec := getNode(t, nodes.New(queries, nil, nil, testStaleAfter))
 	if rec.Telemetry.DiskUsedPercent != nil {
 		t.Errorf("diskUsedPercent = %v, want null", *rec.Telemetry.DiskUsedPercent)
 	}
@@ -258,7 +261,7 @@ func TestNodeTelemetryAbsentWhenNeverReported(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedBoundNode(t, queries)
 
-	rec := getNode(t, nodes.New(queries, nil, nil))
+	rec := getNode(t, nodes.New(queries, nil, nil, testStaleAfter))
 	if rec.Telemetry != nil {
 		t.Errorf("telemetry = %+v, want absent", rec.Telemetry)
 	}
@@ -329,7 +332,7 @@ func TestNodePruneAcceptedReturnsTheRun(t *testing.T) {
 	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
-	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":true}`)
+	rec := postPrune(t, nodes.New(queries, nil, planner, testStaleAfter), `{"override":true}`)
 
 	apitest.RequireStatus(t, rec, http.StatusAccepted)
 
@@ -362,7 +365,7 @@ func TestNodePruneEmptyBodyIsNoOverride(t *testing.T) {
 	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
-	rec := postPrune(t, nodes.New(queries, nil, planner), "")
+	rec := postPrune(t, nodes.New(queries, nil, planner, testStaleAfter), "")
 
 	apitest.RequireStatus(t, rec, http.StatusAccepted)
 
@@ -389,7 +392,7 @@ func TestNodePruneConflictsAreDistinguished(t *testing.T) {
 		queries := dbtest.Queries(t)
 		planner := &stubPlanner{runErr: tc.err}
 
-		rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
+		rec := postPrune(t, nodes.New(queries, nil, planner, testStaleAfter), `{}`)
 
 		if rec.Code != http.StatusConflict {
 			t.Errorf("%s: status = %d, want 409: %s", tc.name, rec.Code, rec.Body.String())
@@ -410,7 +413,7 @@ func TestNodePruneUnknownNodeIsNotFound(t *testing.T) {
 	queries := dbtest.Queries(t)
 	planner := &stubPlanner{runErr: sql.ErrNoRows}
 
-	rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
+	rec := postPrune(t, nodes.New(queries, nil, planner, testStaleAfter), `{}`)
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404: %s", rec.Code, rec.Body.String())
@@ -424,7 +427,7 @@ func TestNodePruneMalformedBodyIsRejected(t *testing.T) {
 	queries := dbtest.Queries(t)
 	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
 
-	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":`)
+	rec := postPrune(t, nodes.New(queries, nil, planner, testStaleAfter), `{"override":`)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body.String())
@@ -519,7 +522,7 @@ func TestNodeCounts(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedCountedNode(t, queries)
 
-	byID := listCounts(t, nodes.New(queries, nil, nil))
+	byID := listCounts(t, nodes.New(queries, nil, nil, testStaleAfter))
 
 	busy := byID[testNodeID]
 	if busy.ServiceCount == nil || *busy.ServiceCount != 1 {
@@ -553,7 +556,7 @@ func TestNodeCountsUnreadableAreNull(t *testing.T) {
 		t.Fatalf("drop tasks: %v", err)
 	}
 
-	busy := listCounts(t, nodes.New(queries, nil, nil))[testNodeID]
+	busy := listCounts(t, nodes.New(queries, nil, nil, testStaleAfter))[testNodeID]
 
 	if busy.ServiceCount != nil {
 		t.Errorf("serviceCount = %d, want null when the count failed", *busy.ServiceCount)
@@ -619,7 +622,7 @@ func TestNodeInspectIsDecoratedWithTheAgentsView(t *testing.T) {
 	}
 
 	disp := &answeringDispatcher{inline: []byte(`{"ID":"ENGINE","NCPU":8}`)}
-	rec := inspectNode(t, nodes.New(queries, disp, nil))
+	rec := inspectNode(t, nodes.New(queries, disp, nil, testStaleAfter))
 
 	apitest.RequireStatus(t, rec, http.StatusOK)
 
@@ -666,12 +669,51 @@ func TestNodeInspectRejectsANonObjectPayload(t *testing.T) {
 		queries := dbtest.Queries(t)
 		seedBoundNode(t, queries)
 
-		rec := inspectNode(t, nodes.New(queries, &answeringDispatcher{inline: []byte(inline)}, nil))
+		rec := inspectNode(
+			t,
+			nodes.New(queries, &answeringDispatcher{inline: []byte(inline)}, nil, testStaleAfter),
+		)
 
 		apitest.RequireStatus(t, rec, http.StatusBadGateway)
 
 		if code := errorCode(t, rec); code != "bad_agent_output" {
 			t.Errorf("%s: code = %q, want bad_agent_output", inline, code)
+		}
+	}
+}
+
+// A reading older than telemetry.disk.stale_after is omitted from both the list and the detail: an
+// agent that stopped sampling leaves its last row behind, and it is no longer the current disk.
+func TestNodeTelemetryStaleIsOmitted(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedBoundNode(t, queries)
+
+	old := time.Now().UTC().Add(-testStaleAfter - time.Minute).Format(time.RFC3339)
+
+	err := queries.UpsertAgentTelemetry(context.Background(), &db.UpsertAgentTelemetryParams{
+		AgentID:          testAgentID,
+		DiskAvailable:    true,
+		DockerRootDir:    "/var/lib/docker",
+		DiskTotalBytes:   sql.NullInt64{Int64: 100, Valid: true},
+		DiskUsedBytes:    sql.NullInt64{Int64: 99, Valid: true},
+		ReclaimableBytes: sql.NullInt64{Int64: 1, Valid: true},
+		CollectedAt:      old,
+	})
+	if err != nil {
+		t.Fatalf("upsert telemetry: %v", err)
+	}
+
+	hdl := nodes.New(queries, nil, nil, testStaleAfter)
+
+	for name, rec := range map[string]nodeJSON{"list": listNodes(t, hdl)[0], "get": getNode(t, hdl)} {
+		if rec.Telemetry != nil {
+			t.Errorf(
+				"%s: telemetry = %+v, want it omitted once older than the window",
+				name,
+				rec.Telemetry,
+			)
 		}
 	}
 }

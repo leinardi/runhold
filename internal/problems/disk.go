@@ -40,7 +40,8 @@ const percentScale = 100
 // are: the row stops moving the moment the session drops or the agent loses its Docker daemon, and
 // what it last said is a frozen fact, not a current one. The agent is itself reported, which is the
 // honest answer — Runhold does not know what that host's disk is doing now, and node-local actions
-// are disabled until it comes back.
+// are disabled until it comes back. A reading older than telemetry.disk.stale_after is skipped too,
+// whatever the agent's status: an agent that stopped sampling still leaves its last row in place.
 func diskProblems(snap *Snapshot, opts *Options) []Problem {
 	nodesByAgent, hostnamesByAgent := agentHostIndex(snap)
 	unreporting := unreportingAgents(snap.Agents)
@@ -49,6 +50,12 @@ func diskProblems(snap *Snapshot, opts *Options) []Problem {
 	for idx := range snap.Telemetry {
 		reading := &snap.Telemetry[idx]
 		if unreporting[reading.AgentID] {
+			continue
+		}
+
+		// An online agent whose sampling was disabled or keeps failing leaves its last row behind;
+		// past the window it is no longer a current fact about the disk.
+		if !reading.FreshAt(opts.Now, opts.DiskStaleAfter) {
 			continue
 		}
 

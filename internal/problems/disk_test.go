@@ -193,3 +193,47 @@ func TestDiskPressureWithoutNodeRecord(t *testing.T) {
 		t.Errorf("since = %q, want empty", prob.Since)
 	}
 }
+
+// TestDiskPressureStaleReading: an online agent whose sampling stopped leaves its last row behind.
+// Past telemetry.disk.stale_after it raises nothing; at the boundary and with a timestamp slightly
+// ahead of the controller's clock it is still current.
+func TestDiskPressureStaleReading(t *testing.T) {
+	t.Parallel()
+
+	window := testOptions().DiskStaleAfter
+
+	cases := []struct {
+		name     string
+		age      time.Duration
+		reported bool
+	}{
+		{"fresh", time.Minute, true},
+		{"exactly at the window", window, true},
+		{"one second past the window", window + time.Second, false},
+		{"long stale", 24 * time.Hour, false},
+		{"collected in the future", -2 * time.Minute, true},
+	}
+
+	for _, tc := range cases {
+		sample := reading(true, 100, 99)
+		sample.CollectedAt = testNow.Add(-tc.age).Format(time.RFC3339)
+
+		found := problems.Project(diskSnapshot(sample), testOptions())
+
+		if got := has(found, problems.KindNodeDiskPressure); got != tc.reported {
+			t.Errorf("%s: reported = %v, want %v", tc.name, got, tc.reported)
+		}
+	}
+}
+
+// TestDiskPressureUndatableReading: a reading nobody can date is not known to be current.
+func TestDiskPressureUndatableReading(t *testing.T) {
+	t.Parallel()
+
+	sample := reading(true, 100, 99)
+	sample.CollectedAt = "not a time"
+
+	if has(problems.Project(diskSnapshot(sample), testOptions()), problems.KindNodeDiskPressure) {
+		t.Error("a reading with an unparsable collected_at must not raise a problem")
+	}
+}

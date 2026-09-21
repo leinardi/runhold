@@ -48,6 +48,7 @@ const refreshHistoryLimit = 200
 type Thresholds struct {
 	DiskWarnPercent     int
 	DiskCriticalPercent int
+	DiskStaleAfter      time.Duration
 	RestartWindow       time.Duration
 }
 
@@ -103,6 +104,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		Defaults:            hdl.imageDefaults(),
 		DiskWarnPercent:     hdl.thresholds.DiskWarnPercent,
 		DiskCriticalPercent: hdl.thresholds.DiskCriticalPercent,
+		DiskStaleAfter:      hdl.thresholds.DiskStaleAfter,
 		RestartWindow:       hdl.thresholds.RestartWindow,
 	})
 

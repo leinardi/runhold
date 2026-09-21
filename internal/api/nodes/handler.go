@@ -62,11 +62,26 @@ type Handler struct {
 	queries    *db.Queries
 	dispatcher dispatcher.Caller
 	planner    planner
+	// diskStaleAfter is telemetry.disk.stale_after: a reading older than this is omitted, by the
+	// same rule the problems feed applies, so the two never disagree about whether it is current.
+	diskStaleAfter time.Duration
+	now            func() time.Time
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp dispatcher.Caller, pln planner) *Handler {
-	return &Handler{queries: queries, dispatcher: disp, planner: pln}
+func New(
+	queries *db.Queries,
+	disp dispatcher.Caller,
+	pln planner,
+	diskStaleAfter time.Duration,
+) *Handler {
+	return &Handler{
+		queries:        queries,
+		dispatcher:     disp,
+		planner:        pln,
+		diskStaleAfter: diskStaleAfter,
+		now:            time.Now,
+	}
 }
 
 // Inspect handles GET /api/nodes/{id}/inspect by dispatching an inspect
@@ -530,9 +545,13 @@ func (hdl *Handler) loadTelemetryMap(ctx context.Context) map[string]*nodeTeleme
 		return nil
 	}
 
+	now := hdl.now()
+
 	byAgent := make(map[string]*nodeTelemetryJSON, len(rows))
 	for idx := range rows {
-		byAgent[rows[idx].AgentID] = telemetryToJSON(&rows[idx])
+		if rec := hdl.telemetryToJSON(&rows[idx], now); rec != nil {
+			byAgent[rows[idx].AgentID] = rec
+		}
 	}
 
 	return byAgent
@@ -550,16 +569,22 @@ func (hdl *Handler) loadTelemetry(ctx context.Context, agentID string) *nodeTele
 		return nil
 	}
 
-	return telemetryToJSON(&row)
+	return hdl.telemetryToJSON(&row, hdl.now())
 }
 
-// telemetryToJSON maps one stored reading onto the wire shape.
+// telemetryToJSON maps one stored reading onto the wire shape, or returns nil for a reading older
+// than telemetry.disk.stale_after: an agent that stopped sampling leaves its last row in place, and
+// presenting it would show an old disk as the current one.
 //
 // Only a reading the agent could actually take carries bytes, and the percentage is only meaningful
 // against a positive total — a zero total is a division, not a full disk. Everything else stays
 // null: null says nobody measured, zero says somebody measured nothing, and the two must not be
 // collapsed.
-func telemetryToJSON(row *db.AgentTelemetry) *nodeTelemetryJSON {
+func (hdl *Handler) telemetryToJSON(row *db.AgentTelemetry, now time.Time) *nodeTelemetryJSON {
+	if !row.FreshAt(now, hdl.diskStaleAfter) {
+		return nil
+	}
+
 	rec := &nodeTelemetryJSON{CollectedAt: row.CollectedAt}
 
 	if row.DiskAvailable && row.DiskTotalBytes.Valid && row.DiskTotalBytes.Int64 > 0 {

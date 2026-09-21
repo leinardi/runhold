@@ -1898,6 +1898,10 @@ func TestLoad_TelemetryDefaults(t *testing.T) {
 		)
 	}
 
+	if cfg.Telemetry.Disk.StaleAfter != 30*time.Minute {
+		t.Errorf("default telemetry.disk.stale_after = %v, want 30m", cfg.Telemetry.Disk.StaleAfter)
+	}
+
 	if cfg.Telemetry.Container.RestartRecentWindow != 15*time.Minute {
 		t.Errorf(
 			"default telemetry.container.restart_recent_window = %v, want 15m",
@@ -1933,6 +1937,16 @@ telemetry:
   disk:
     warn_used_percent: 96
     critical_used_percent: 95
+`,
+		"zero disk stale window": `
+telemetry:
+  disk:
+    stale_after: 0s
+`,
+		"negative disk stale window": `
+telemetry:
+  disk:
+    stale_after: -5m
 `,
 		"non-positive restart window": `
 telemetry:
