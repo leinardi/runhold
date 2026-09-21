@@ -153,6 +153,9 @@ func run() error {
 	// configurations of the same agent.
 	composeBuilder := composeReporter(cfg, dockerCli)
 
+	// Volume sizing is the expensive part of a disk sample, so it has its own slower cadence.
+	coll.SetVolumeInterval(cfg.Telemetry.VolumeInterval)
+
 	agentClient := agent.New(
 		cfg.Controller.URL,
 		state.AgentID,

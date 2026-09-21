@@ -303,6 +303,12 @@ type DiskTelemetry struct {
 // it. Zero within a present object is a real answer -- that category would free nothing -- which is
 // why the categories are plain integers and it is the whole object that goes absent when the engine
 // could not be asked.
+//
+// Volumes is a lower bound and may be older than the rest. It counts the unused volumes whose size
+// the engine reported -- a volume it could not size, typically one of a non-local driver, is left
+// out rather than counted as nothing -- and it is measured on its own slower cadence
+// (telemetry.volume_interval), so it is at most that old when the sample is taken. A present object
+// always carries a measured volume figure: when the agent has none, the whole object is absent.
 type ReclaimableBytes struct {
 	Images     int64 `json:"images"`
 	Containers int64 `json:"containers"`

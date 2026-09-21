@@ -371,7 +371,10 @@ node record to hang the answer on.
   is counted once). It is reported independently of `available` — either half can answer when the
   other cannot — and it is **absent**, not zero, when the engine did not answer: zero means a prune
   would free nothing, absence means nobody knows. The controller stores an absent object as NULL
-  across all five columns.
+  across all five columns. Its `volumes` figure is a lower bound (unused volumes the engine could size) measured
+  on its own cadence: at most `telemetry.volume_interval` old when the sample is taken, so at most
+  `volume_interval + disk_interval` old to a reader. A present object always carries a measured
+  volume figure; with `volume_interval: 0`, or after a failed volume measurement, the object is absent.
 - `collectedAt` is when the sample was taken, which is *not* when the heartbeat carrying it was
   sent. Sampling has its own cadence, so one reading rides several heartbeats and a reader must be
   able to tell how old it has become. The controller substitutes the arrival time when this is
@@ -380,7 +383,7 @@ node record to hang the answer on.
   characters on arrival, like every other agent-reported string that reaches an API response.
 
 Sampling is deliberately not done on the heartbeat: a heartbeat is a few bytes about liveness every
-30 seconds, while a sample walks every image, container and volume on the host. The heartbeat
+30 seconds, while a sample asks the engine what a prune would free. The heartbeat
 carries whatever the sampler last produced, and a sample that fails leaves the previous reading in
 place rather than clearing it — "this sample failed" is not evidence that the disk stopped being
 measurable.

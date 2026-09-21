@@ -65,6 +65,10 @@ type Collector struct {
 	// diskUsage answers what a prune would free. It is coll.docker behind an interface so a sample
 	// can be exercised without a Docker daemon; nothing else assigns it.
 	diskUsage diskUsageReader
+	// volumes is the volume figure carried between disk samples; see heldVolumes.
+	volumes heldVolumes
+	// now is the clock disk samples are stamped and aged with, injected like statfs.
+	now func() time.Time
 	// generation is InventorySnapshotPayload.Generation's source: reset to 0 once per Run call
 	// (internal/transport/agent.Client launches a fresh Run per WebSocket session — see
 	// docs/features/data-model.md "Inventory completeness") and incremented once per snapshot
@@ -82,6 +86,8 @@ func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 		refreshCh:      make(chan struct{}, 1),
 		statfs:         statfsPath,
 		diskUsage:      docker,
+		volumes:        heldVolumes{interval: defaultVolumeInterval},
+		now:            time.Now,
 	}
 }
 

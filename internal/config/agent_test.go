@@ -410,3 +410,95 @@ func TestLoadAgent_DiskIntervalBelowFloorRejected(t *testing.T) {
 		t.Fatal("LoadAgent: want error for a disk interval below the floor, got nil")
 	}
 }
+
+func TestLoadAgent_VolumeIntervalDefault(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.LoadAgent("")
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if cfg.Telemetry.VolumeInterval != 6*time.Hour {
+		t.Errorf("default telemetry.volume_interval = %s, want 6h", cfg.Telemetry.VolumeInterval)
+	}
+}
+
+// TestLoadAgent_VolumeInterval covers what volume_interval accepts: zero turns the engine's estimate
+// off, a negative value is refused whatever disk_interval is, and a positive value shorter than a
+// non-zero disk_interval is refused rather than clamped.
+func TestLoadAgent_VolumeInterval(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		yaml    string
+		wantErr bool
+		want    time.Duration
+	}{
+		{name: "zero disables the estimate", yaml: "  volume_interval: 0\n", want: 0},
+		{
+			name: "equal to disk_interval",
+			yaml: "  disk_interval: 10m\n  volume_interval: 10m\n",
+			want: 10 * time.Minute,
+		},
+		{
+			name:    "below disk_interval is refused",
+			yaml:    "  disk_interval: 10m\n  volume_interval: 5m\n",
+			wantErr: true,
+		},
+		{
+			name:    "negative with disk sampling on is refused",
+			yaml:    "  disk_interval: 10m\n  volume_interval: -1h\n",
+			wantErr: true,
+		},
+		{
+			name:    "negative with disk sampling off is refused",
+			yaml:    "  disk_interval: 0\n  volume_interval: -1h\n",
+			wantErr: true,
+		},
+		{
+			name: "any positive value with disk sampling off",
+			yaml: "  disk_interval: 0\n  volume_interval: 1m\n",
+			want: time.Minute,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/agent.yaml"
+
+			err := writeFile(tmp, "telemetry:\n"+tc.yaml)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			cfg, err := config.LoadAgent(tmp)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("LoadAgent: want an error for %q, got nil", tc.yaml)
+				}
+
+				if !strings.Contains(err.Error(), "telemetry.volume_interval") {
+					t.Errorf("error %q does not name telemetry.volume_interval", err)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("LoadAgent: %v", err)
+			}
+
+			if cfg.Telemetry.VolumeInterval != tc.want {
+				t.Errorf(
+					"telemetry.volume_interval = %s, want %s",
+					cfg.Telemetry.VolumeInterval,
+					tc.want,
+				)
+			}
+		})
+	}
+}

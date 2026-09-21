@@ -29,6 +29,10 @@ import (
 
 // EngineInfo holds key facts about a Docker engine collected via docker info.
 type EngineInfo struct {
+	// EngineID is the daemon's own identity (docker info's ID). It survives a daemon restart and
+	// changes with a different engine, which is what lets a figure measured on one engine be told
+	// apart from another's.
+	EngineID      string
 	Hostname      string
 	OS            string
 	Arch          string
@@ -103,6 +107,7 @@ func (cli *Client) Info(ctx context.Context) (*EngineInfo, error) {
 	}
 
 	return &EngineInfo{
+		EngineID:      info.ID,
 		Hostname:      info.Name,
 		OS:            info.OperatingSystem,
 		Arch:          info.Architecture,

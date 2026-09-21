@@ -87,7 +87,7 @@ no Swarm has no node record to hang the reading on at all.
 | `reclaimable_bytes` | INTEGER |  | Sum of the four categories below. Stored rather than recomputed because it is what a summary reads. All five are NULL together: the agent reports the engine half as one object, present or absent. |
 | `images_reclaimable_bytes` | INTEGER |  | What images are occupying on disk without being used, as `docker system df` computes it: total layer size minus what the in-use images exclusively occupy, so a layer shared between images is counted once. Deliberately a different figure from the image prune's dry run, which answers what *that policy* would free. |
 | `containers_reclaimable_bytes` | INTEGER |  | What a container prune would free (writable layers of non-running containers). |
-| `volumes_reclaimable_bytes` | INTEGER |  | What a volume prune would free (unreferenced volumes of known size). |
+| `volumes_reclaimable_bytes` | INTEGER |  | What a volume prune would free (unreferenced volumes of known size) — a lower bound. Measured on its own cadence (`telemetry.volume_interval`), so it is at most `volume_interval` older than `collected_at`, and at most `volume_interval + disk_interval` old to a reader. |
 | `build_cache_reclaimable_bytes` | INTEGER |  | What a build-cache prune would free, matching the planner in `internal/dockerclient/prune.go`. |
 | `collected_at` | TEXT | NOT NULL | When the *sample* was taken, not when the heartbeat carrying it arrived. Sampling has its own cadence (`telemetry.disk_interval`), so one reading rides several heartbeats and a reader has to be able to tell how old it is. |
 

@@ -32,6 +32,9 @@ import (
 // honor.
 var ErrInvalidComposeProject = errors.New("invalid compose project")
 
+// errInvalidVolumeInterval is returned for a telemetry.volume_interval the agent cannot honor.
+var errInvalidVolumeInterval = errors.New("invalid telemetry.volume_interval")
+
 const defaultAgentConfigYAML = `
 controller:
   url: "ws://localhost:8080"
@@ -42,6 +45,7 @@ controller:
     skip_verify: false
 telemetry:
   disk_interval: 10m
+  volume_interval: 6h
 log:
   format: plain
   level: info
@@ -78,6 +82,12 @@ type AgentTelemetryConfig struct {
 	// sampling entirely, and an agent that samples nothing simply reports no reading -- which the
 	// controller stores as absent, never as "no disk pressure".
 	DiskInterval time.Duration `koanf:"disk_interval"`
+	// VolumeInterval is how long a measured volume figure is reused before the engine is asked to
+	// size volumes again. Sizing volumes makes the daemon walk every volume directory -- nearly the
+	// whole cost of the reclaimable estimate -- so it is measured on this slower cadence and the rest
+	// of the estimate every DiskInterval. Zero means the engine's reclaimable estimate is not sampled
+	// at all; the filesystem reading is unaffected.
+	VolumeInterval time.Duration `koanf:"volume_interval"`
 }
 
 // ComposeProjectConfig describes one Compose project this agent may refresh.
@@ -179,6 +189,11 @@ const minDiskInterval = time.Minute
 // different statement from "sample as fast as possible". Anything else below the floor is refused
 // rather than clamped: an operator who wrote a value is owed the answer that it was not accepted.
 func validateTelemetry(cfg *AgentTelemetryConfig) error {
+	err := validateVolumeInterval(cfg)
+	if err != nil {
+		return err
+	}
+
 	if cfg.DiskInterval == 0 {
 		return nil
 	}
@@ -189,6 +204,23 @@ func validateTelemetry(cfg *AgentTelemetryConfig) error {
 			cfg.DiskInterval,
 			minDiskInterval,
 		)
+	}
+
+	return nil
+}
+
+// validateVolumeInterval refuses a negative volume_interval whatever disk_interval is, and a
+// positive one shorter than a non-zero disk_interval: volumes are sized at most once per sample, so
+// a shorter interval would claim a cadence the agent cannot keep.
+func validateVolumeInterval(cfg *AgentTelemetryConfig) error {
+	if cfg.VolumeInterval < 0 {
+		return fmt.Errorf("%w %q: must be 0 (disabled) or positive",
+			errInvalidVolumeInterval, cfg.VolumeInterval)
+	}
+
+	if cfg.VolumeInterval > 0 && cfg.DiskInterval > 0 && cfg.VolumeInterval < cfg.DiskInterval {
+		return fmt.Errorf("%w %q: must be 0 (disabled) or at least telemetry.disk_interval (%s)",
+			errInvalidVolumeInterval, cfg.VolumeInterval, cfg.DiskInterval)
 	}
 
 	return nil

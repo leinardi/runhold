@@ -381,18 +381,32 @@ agent's heartbeat and not a node record.
 ```yaml
 telemetry:
   disk_interval: 10m   # 0 disables sampling; otherwise at least 1m
+  volume_interval: 6h  # 0 skips the engine's reclaimable estimate; otherwise at least disk_interval
 ```
 
 | Key | Default | Values |
 | --- | --- | --- |
 | `telemetry.disk_interval` | `10m` | `0` disables sampling entirely; any other value must be at least `1m`. How often this agent samples its host's disk. |
+| `telemetry.volume_interval` | `6h` | `0` means the engine's reclaimable estimate is not sampled at all; the filesystem reading is unaffected. Negative is refused; a positive value is refused when shorter than a non-zero `disk_interval`. How long a measured volume figure is reused before volumes are sized again. |
 
 Its own cadence rather than the heartbeat's, because the two cost different amounts: a heartbeat is
-a few bytes about liveness every 30 seconds, while a sample runs a `statfs` and a full
-`docker system df`, which walks every image, container and volume on the host. `0` is accepted and
+a few bytes about liveness every 30 seconds, while a sample runs a `statfs` and asks the engine
+what a prune would free. `0` is accepted and
 means the operator asked for no sampling — a different statement from "as fast as possible", which
 is why it is not treated as below the floor. An agent that samples nothing reports no reading, and
 the controller stores that as absent, never as "no disk pressure".
+
+Volumes are sized on their own, slower cadence. Sizing them makes the daemon walk every volume
+directory, which is almost the whole cost of the estimate: about 5 s of daemon CPU on a host with
+761 volumes, against 56 ms for images, containers and the build cache together. So every sample asks
+the engine about those three, and volumes join the same call only when the held volume figure is at
+least `volume_interval` old, was never measured, or belongs to another engine or data root. The
+volume component is therefore at most `volume_interval` old when a sample is taken, and a sample
+rides heartbeats for up to `disk_interval`, so a reader sees it at most
+`volume_interval + disk_interval` old. After a failed volume measurement the estimate is absent
+rather than old, and the next sample measures again. The volume figure is a lower bound: it counts
+the unused volumes whose size the engine reported, and a volume it could not size — typically one of
+a non-local driver — is left out rather than counted.
 
 Sampling starts immediately on each connect rather than after the first interval: a reconnect is
 exactly when the controller has no reading at all.
@@ -402,7 +416,8 @@ usually runs in a container, and Docker's data root is frequently not mounted in
 controller records the unavailability and the path, so the console can say which path could not be
 read — mounting the data root read-only into the agent is what makes the figures appear.
 
-Environment variable override: `RUNHOLD_TELEMETRY__DISK_INTERVAL`.
+Environment variable overrides: `RUNHOLD_TELEMETRY__DISK_INTERVAL`,
+`RUNHOLD_TELEMETRY__VOLUME_INTERVAL`.
 
 #### Thresholds (controller)
 

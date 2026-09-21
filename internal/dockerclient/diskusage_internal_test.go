@@ -20,6 +20,7 @@
 package dockerclient
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/docker/docker/api/types"
@@ -198,6 +199,46 @@ func TestReclaimableBuildCacheBytes(t *testing.T) {
 			got := reclaimableBuildCacheBytes(&tc.usage)
 			if got != tc.want {
 				t.Errorf("reclaimableBuildCacheBytes = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestDiskUsageTypes: the volume category is the expensive one, so it is asked for only when the
+// caller says so — and the three cheap categories are asked for either way.
+func TestDiskUsageTypes(t *testing.T) {
+	t.Parallel()
+
+	cheap := []types.DiskUsageObject{
+		types.ImageObject,
+		types.ContainerObject,
+		types.BuildCacheObject,
+	}
+
+	cases := []struct {
+		name string
+		opts DiskUsageOptions
+		want []types.DiskUsageObject
+	}{
+		{
+			name: "without volumes the daemon is not asked to size them",
+			opts: DiskUsageOptions{Volumes: false},
+			want: cheap,
+		},
+		{
+			name: "with volumes all four categories are one call",
+			opts: DiskUsageOptions{Volumes: true},
+			want: append(slices.Clone(cheap), types.VolumeObject),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := diskUsageTypes(tc.opts)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("diskUsageTypes(%+v) = %v, want %v", tc.opts, got, tc.want)
 			}
 		})
 	}
