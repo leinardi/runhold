@@ -36,6 +36,15 @@ Heads-up:
   `shell_not_found` and the tried list — this
   is the shell-less/distroless case. Passing `cmd` runs a literal command (split on whitespace, no
   shell wrapping) as a single attempt, recovering a session in a container with no shell at all.
+- The probe trace reaches the browser as `tried`, a list of `{path, found}` in probe order, on the
+  `started` and `attached` frames and on the `shell_not_found` error frame. Every candidate that
+  failed to start is `found: false`; on success the last entry is the winner with `found: true`,
+  and candidates after it were never probed, so they are not listed. A custom `cmd` is not probed
+  and carries no `tried`. `custom` (true when the session was started with `cmd`) rides on
+  `started` and `attached`, so a resumed session can still say whether its shell was auto-detected.
+  The agent sends the same trace as `tried` on `terminal.started` and `terminal.end`; an older
+  agent omits it. The trace is display metadata only: the `terminal.start` audit record is
+  unchanged.
 - A session is accepted before it is dispatched: the controller reserves it against the session
   limits and writes `terminal.start` **before** asking the agent to start anything, so a start that
   the node then refuses still has a record of who asked.

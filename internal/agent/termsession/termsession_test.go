@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -425,6 +426,95 @@ func TestManager_AllCandidatesFail_SendsShellNotFound(t *testing.T) {
 	}
 }
 
+// TestManager_ShellProbeTrace pins the exact probe trace the agent reports: every failed
+// candidate in probe order, the winner last and found, nothing after it, and no trace at all
+// for a custom command.
+func TestManager_ShellProbeTrace(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		params     wire.TerminalStartParams
+		failing    []string
+		wantTried  []wire.TerminalShellProbe
+		wantsStart bool
+	}{
+		{
+			name:       "first candidate hit",
+			params:     wire.TerminalStartParams{Candidates: []string{"/bin/bash", "/bin/sh"}},
+			wantTried:  []wire.TerminalShellProbe{{Path: "/bin/bash", Found: true}},
+			wantsStart: true,
+		},
+		{
+			name:    "fallback",
+			params:  wire.TerminalStartParams{Candidates: []string{"/bin/bash", "/bin/sh"}},
+			failing: []string{"/bin/bash"},
+			wantTried: []wire.TerminalShellProbe{
+				{Path: "/bin/bash", Found: false},
+				{Path: "/bin/sh", Found: true},
+			},
+			wantsStart: true,
+		},
+		{
+			name:    "exhaustion",
+			params:  wire.TerminalStartParams{Candidates: []string{"/bin/bash", "/bin/sh"}},
+			failing: []string{"/bin/bash", "/bin/sh"},
+			wantTried: []wire.TerminalShellProbe{
+				{Path: "/bin/bash", Found: false},
+				{Path: "/bin/sh", Found: false},
+			},
+		},
+		{
+			name:       "custom command",
+			params:     wire.TerminalStartParams{Cmd: "/bin/sh", Candidates: []string{"/bin/bash"}},
+			wantTried:  nil,
+			wantsStart: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			runner := newFakeRunner()
+			for _, path := range tc.failing {
+				runner.startErr[path] = errFakeNoSuchFile
+			}
+
+			mgr := termsession.New(runner)
+			rec := newFrameRecorder()
+			mgr.Start(context.Background(), "sess-trace", "container-trace", tc.params, rec.sendFn)
+
+			var got []wire.TerminalShellProbe
+
+			if tc.wantsStart {
+				testsync.WaitFor(t, testWaitTimeout, "the session to start", func() bool {
+					return rec.startedCount() > 0
+				})
+
+				rec.mu.Lock()
+				got = rec.started[0].Tried
+				rec.mu.Unlock()
+
+				mgr.Stop("sess-trace")
+			} else {
+				testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
+					end, ok := rec.lastEnd()
+
+					return ok && end.Reason != ""
+				})
+
+				end, _ := rec.lastEnd()
+				got = end.Tried
+			}
+
+			if !reflect.DeepEqual(got, tc.wantTried) {
+				t.Errorf("tried: got %#v, want %#v", got, tc.wantTried)
+			}
+		})
+	}
+}
+
 // TestManager_CustomCommand_NoFallback covers a custom command whose binary doesn't exist.
 // Custom commands run as a direct argv with no shell (see
 // TestManager_CustomCommand_WithArgs_Succeeds), so the failure surfaces as a fast exit (127),
@@ -468,6 +558,10 @@ func TestManager_CustomCommand_NoFallback(t *testing.T) {
 	end, _ := rec.lastEnd()
 	if end.Reason != "shell_not_found" {
 		t.Errorf("reason: got %q, want %q", end.Reason, "shell_not_found")
+	}
+
+	if end.Tried != nil {
+		t.Errorf("tried: got %#v, want nil for a custom command", end.Tried)
 	}
 }
 

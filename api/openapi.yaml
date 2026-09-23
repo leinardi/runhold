@@ -5451,11 +5451,19 @@ paths:
         logged, audited, exported, or served over any other endpoint.
 
         Client→server JSON frames: `stdin` (`data`, base64), `resize` (`cols`, `rows`), `ping`.
-        Server→client JSON frames: `started` (`sessionId`, `attachmentId`, `shell`,
-        `idleTimeoutMs` — 0 when no idle timeout is configured), `attached` (the same plus
-        `replayTruncated`), `stdout` (`data`, base64), `exit` (`code`, `reason`), `error`
-        (`code`, `message`), `pong`. See wire-protocol.md for the underlying controller↔agent
-        terminal.* message catalog.
+        Server→client JSON frames: `started` (`sessionId`, `attachmentId`, `shell`, `tried`,
+        `custom`, `idleTimeoutMs` — 0 when no idle timeout is configured), `attached` (the same
+        plus `replayTruncated`), `stdout` (`data`, base64), `exit` (`code`, `reason`), `error`
+        (`code`, `message`, and `tried` for `shell_not_found`), `pong`. See wire-protocol.md for
+        the underlying controller↔agent terminal.* message catalog.
+
+        `tried` is the agent's shell probe trace, a list of `{path, found}` in probe order: every
+        candidate that failed to start is `found: false`, and on a successful start the last entry
+        is the winning candidate with `found: true`. Candidates after the winner were never probed
+        and are not listed; on `shell_not_found` every entry is `found: false`. It is omitted for a
+        custom `cmd`, which is not probed, and by an agent too old to report it. `custom` is true
+        when the session was started with `cmd`; `attached` repeats both, so a resumed session
+        still knows how its shell was chosen.
 
         `exit.reason` values include `eof`, `shell_not_found`, `superseded`, `slow_client`,
         `idle_timeout`, `lifetime_exceeded`, `ended_by_operator`, `start_timeout`,
@@ -5463,7 +5471,7 @@ paths:
         appears only in the `terminal.end` audit record: a session that never reached the agent
         is answered with an `error` frame, since no attachment exists to send an `exit` to.)
         `error.code` values include `not_found`, `no_agent`, `terminal_disabled`,
-        `session_not_found`, `not_owner`, `session_starting`, `session_ending`,
+        `shell_not_found`, `session_not_found`, `not_owner`, `session_starting`, `session_ending`,
         `already_attached`, `superseded`, `slow_client`, `session_limit`, `closing` and
         `input_dropped`.
 

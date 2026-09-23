@@ -36,6 +36,9 @@ import (
 )
 
 const (
+	// reasonStopped is the terminal.end reason for a session the controller asked to stop.
+	reasonStopped = "stopped"
+
 	// outputChunkSize is the maximum size of a single terminal.output frame, well under
 	// wire.MaxMessageBytes.
 	outputChunkSize = 32 * 1024
@@ -248,19 +251,21 @@ func (mgr *Manager) run(
 	stream, execID, shell, tried, startErr := mgr.negotiateShell(ctx, containerID, params)
 	if startErr != nil {
 		if ctx.Err() != nil {
-			sendTerminalEnd(sessionID, "stopped", "", "", nil, sendFn)
+			sendTerminalEnd(
+				&wire.TerminalEndPayload{SessionID: sessionID, Reason: reasonStopped},
+				sendFn,
+			)
 
 			return
 		}
 
-		sendTerminalEnd(
-			sessionID,
-			"shell_not_found",
-			wire.ErrorCodeShellNotFound,
-			fmt.Sprintf("tried %s: %s", strings.Join(tried, ", "), startErr.Error()),
-			nil,
-			sendFn,
-		)
+		sendTerminalEnd(&wire.TerminalEndPayload{
+			SessionID: sessionID,
+			Reason:    "shell_not_found",
+			Code:      wire.ErrorCodeShellNotFound,
+			Message:   fmt.Sprintf("tried %s: %s", strings.Join(tried, ", "), startErr.Error()),
+			Tried:     shellProbes(params, tried, false),
+		}, sendFn)
 
 		return
 	}
@@ -274,7 +279,10 @@ func (mgr *Manager) run(
 			)
 		}
 
-		sendTerminalEnd(sessionID, "stopped", "", "", nil, sendFn)
+		sendTerminalEnd(
+			&wire.TerminalEndPayload{SessionID: sessionID, Reason: reasonStopped},
+			sendFn,
+		)
 
 		return
 	}
@@ -289,6 +297,7 @@ func (mgr *Manager) run(
 	startedErr := sendFn(wire.TypeTerminalStarted, wire.TerminalStartedPayload{
 		SessionID: sessionID,
 		Shell:     shell,
+		Tried:     shellProbes(params, tried, true),
 	})
 	if startedErr != nil {
 		logger.L().Warn("termsession: send started",
@@ -349,6 +358,31 @@ func (mgr *Manager) negotiateShell(
 	}
 
 	return nil, "", "", tried, errors.Join(errs...)
+}
+
+// shellProbes turns the candidates negotiateShell attempted into the probe trace the browser
+// shows. Every candidate is a failure except, when the negotiation succeeded, the last one — the
+// winner. Candidates after the winner were never probed, and tried does not list them. A custom
+// command is not a probe, so it has no trace.
+func shellProbes(
+	params wire.TerminalStartParams,
+	tried []string,
+	succeeded bool,
+) []wire.TerminalShellProbe {
+	if params.Cmd != "" || len(tried) == 0 {
+		return nil
+	}
+
+	probes := make([]wire.TerminalShellProbe, len(tried))
+	for idx, path := range tried {
+		probes[idx] = wire.TerminalShellProbe{Path: path}
+	}
+
+	if succeeded {
+		probes[len(probes)-1].Found = true
+	}
+
+	return probes
 }
 
 // tryExec starts a single exec attempt for argv and classifies fast failures (missing binary,
@@ -480,7 +514,7 @@ func (mgr *Manager) pump(
 
 	reason := "eof"
 	if ctx.Err() != nil {
-		reason = "stopped"
+		reason = reasonStopped
 	}
 
 	if !errors.Is(readErr, io.EOF) && ctx.Err() == nil {
@@ -500,28 +534,17 @@ func (mgr *Manager) pump(
 		exitCodePtr = &exitCode
 	}
 
-	sendTerminalEnd(sessionID, reason, "", "", exitCodePtr, sendFn)
+	sendTerminalEnd(
+		&wire.TerminalEndPayload{SessionID: sessionID, Reason: reason, ExitCode: exitCodePtr},
+		sendFn,
+	)
 }
 
-func sendTerminalEnd(
-	sessionID, reason string,
-	code wire.ErrorCode,
-	message string,
-	exitCode *int,
-	sendFn SendFn,
-) {
-	endPayload := wire.TerminalEndPayload{
-		SessionID: sessionID,
-		Reason:    reason,
-		Code:      code,
-		Message:   message,
-		ExitCode:  exitCode,
-	}
-
-	sendErr := sendFn(wire.TypeTerminalEnd, endPayload)
+func sendTerminalEnd(endPayload *wire.TerminalEndPayload, sendFn SendFn) {
+	sendErr := sendFn(wire.TypeTerminalEnd, *endPayload)
 	if sendErr != nil {
 		logger.L().Warn("termsession: send end frame",
-			slog.String("session_id", sessionID),
+			slog.String("session_id", endPayload.SessionID),
 			slog.String("err", sendErr.Error()),
 		)
 	}

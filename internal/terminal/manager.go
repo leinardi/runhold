@@ -334,7 +334,7 @@ func (mgr *Manager) Start(
 		return nil, auditErr
 	}
 
-	sess, att := mgr.newSession(sessionID, agentID, owner, ident, cont)
+	sess, att := mgr.newSession(sessionID, agentID, owner, ident, cont, params.Cmd != "")
 
 	dispatchErr := mgr.dispatchStart(sess, params)
 	if dispatchErr != nil {
@@ -514,6 +514,7 @@ func (mgr *Manager) newSession(
 	owner Owner,
 	ident identity.Identity,
 	cont *db.Container,
+	custom bool,
 ) (*session, *Attachment) {
 	sess := &session{
 		mgr:           mgr,
@@ -525,6 +526,7 @@ func (mgr *Manager) newSession(
 		owner:         owner,
 		trigger:       triggerFromSource(ident.Source),
 		startedAt:     time.Now().UTC(),
+		custom:        custom,
 		rawCh:         make(chan wire.Envelope, hub.TerminalSinkBufSize),
 		cmds:          make(chan command, commandBufSize),
 		dispatched:    make(chan dispatchOutcome, 1),

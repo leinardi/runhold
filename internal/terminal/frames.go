@@ -49,6 +49,8 @@ type Frame struct {
 	SessionID       string
 	AttachmentID    string
 	Shell           string
+	Tried           []wire.TerminalShellProbe
+	Custom          bool
 	IdleTimeoutMs   int64
 	ReplayTruncated bool
 	Reason          string
@@ -74,6 +76,7 @@ func (sess *session) finalFrame() *Frame {
 			Kind:      FrameError,
 			Code:      sess.endCode,
 			Message:   sess.endMessage,
+			Tried:     sess.tried,
 			SessionID: sess.id,
 		}
 	}

@@ -157,6 +157,11 @@ type session struct {
 	trigger       audit.Trigger
 	startedAt     time.Time
 
+	// custom is true when the browser asked for its own command instead of the default shells.
+	// It travels on the started and attached frames so a resumed session still knows how its
+	// shell was chosen.
+	custom bool
+
 	// ended is closed by the actor as it exits, so a caller waiting on a reply learns the
 	// session is gone instead of blocking on an actor that will never answer.
 	ended chan struct{}
@@ -175,8 +180,10 @@ type session struct {
 
 	// ---- actor-owned below this line ----
 
-	state  string
-	shell  string
+	state string
+	shell string
+	// tried is the agent's shell probe trace, from terminal.started or a shell_not_found end.
+	tried  []wire.TerminalShellProbe
 	att    *attachment
 	attGen uint64
 	// attCtx is the current attachment's generation context, held so queued envelopes can be
@@ -366,6 +373,7 @@ func (sess *session) onStarted(env *wire.Envelope, timers *sessionTimers) {
 	err := json.Unmarshal(env.Payload, &payload)
 	if err == nil {
 		sess.shell = payload.Shell
+		sess.tried = payload.Tried
 	}
 
 	timers.stopStartup()
@@ -391,6 +399,8 @@ func (sess *session) onStarted(env *wire.Envelope, timers *sessionTimers) {
 			SessionID:     sess.id,
 			AttachmentID:  sess.att.id,
 			Shell:         sess.shell,
+			Tried:         sess.tried,
+			Custom:        sess.custom,
 			IdleTimeoutMs: sess.idleTimeoutMs(),
 			Offset:        end,
 		})
@@ -434,6 +444,10 @@ func (sess *session) onAgentEnd(env *wire.Envelope) {
 	// be able to tell the difference between a session that ran and one that never started.
 	sess.endCode = string(end.Code)
 	sess.endMessage = end.Message
+
+	if len(end.Tried) > 0 {
+		sess.tried = end.Tried
+	}
 
 	if sess.state == stateEnding {
 		if reason == reasonAgentStopped {

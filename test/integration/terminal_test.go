@@ -80,11 +80,19 @@ type termFrame struct {
 	SessionID       string          `json:"sessionId,omitempty"`
 	AttachmentID    string          `json:"attachmentId,omitempty"`
 	Shell           string          `json:"shell,omitempty"`
+	Tried           []termProbe     `json:"tried,omitempty"`
+	Custom          bool            `json:"custom,omitempty"`
 	Data            []byte          `json:"data,omitempty"`
 	Reason          string          `json:"reason,omitempty"`
 	Code            json.RawMessage `json:"code,omitempty"`
 	Message         string          `json:"message,omitempty"`
 	ReplayTruncated bool            `json:"replayTruncated,omitempty"`
+}
+
+// termProbe is one entry of a frame's shell probe trace.
+type termProbe struct {
+	Path  string `json:"path"`
+	Found bool   `json:"found"`
 }
 
 func (f *termFrame) exitCode() *int {
@@ -273,6 +281,11 @@ func TestTerminal_Session(t *testing.T) {
 		require.NoError(subT, wsjson.Read(probeCtx, probeConn, &errFrame))
 		assert.Equal(subT, "error", errFrame.Type)
 		assert.Equal(subT, string(wire.ErrorCodeShellNotFound), errFrame.errorCode())
+		// Every configured candidate was probed and none was found, in probe order.
+		assert.Equal(subT, []termProbe{
+			{Path: "/bin/bash", Found: false},
+			{Path: "/bin/sh", Found: false},
+		}, errFrame.Tried)
 
 		// The only binary present in this image is its own entrypoint. Recovering a session
 		// here can't produce interesting stdout, but proves the custom-command path starts a
@@ -296,6 +309,8 @@ func TestTerminal_Session(t *testing.T) {
 		require.NoError(subT, wsjson.Read(cmdCtx, cmdConn, &started))
 		assert.Equal(subT, "started", started.Type)
 		assert.Equal(subT, "/pause", started.Shell)
+		assert.True(subT, started.Custom, "a custom command start is marked custom")
+		assert.Empty(subT, started.Tried, "a custom command is not probed")
 	})
 
 	t.Run("viewer_forbidden", func(subT *testing.T) {

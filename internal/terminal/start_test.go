@@ -21,6 +21,7 @@ package terminal_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -289,5 +290,67 @@ func TestStart_OutcomeCarriesNeitherCommandNorShell(t *testing.T) {
 	// The intent itself is still on the record, where the API cannot reach it.
 	if !strings.Contains(evt.PrevState, secretCmd) {
 		t.Errorf("prev_state = %q, want the command the operator asked to run", evt.PrevState)
+	}
+}
+
+// TestStart_DetailsNameCmdOrShells pins the terminal.start prev_state shape, which the shell
+// probe trace must not disturb: a custom start records the command it asked for and no shell list,
+// a default start records the joined candidate list and no command.
+func TestStart_DetailsNameCmdOrShells(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		cmd       string
+		wantCmd   string
+		wantShell string
+	}{
+		{name: "custom command", cmd: "/bin/ash -l", wantCmd: "/bin/ash -l"},
+		{name: "default shells", wantShell: "/bin/bash,/bin/sh"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mgr, _, auditor := setupManager(t, enabledCfg())
+
+			_, err := mgr.Start(context.Background(), aliceIdent, terminal.StartParams{
+				ContainerID: testContainerID,
+				Cmd:         tc.cmd,
+			})
+			if err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			evt, ok := auditor.lastOf("terminal.start")
+			if !ok {
+				t.Fatal("no terminal.start recorded")
+			}
+
+			var details struct {
+				Shell *string `json:"shell"`
+				Cmd   *string `json:"cmd"`
+			}
+
+			err = json.Unmarshal([]byte(evt.PrevState), &details)
+			if err != nil {
+				t.Fatalf("decode prev_state %q: %v", evt.PrevState, err)
+			}
+
+			assertOptional(t, "cmd", details.Cmd, tc.wantCmd)
+			assertOptional(t, "shell", details.Shell, tc.wantShell)
+		})
+	}
+}
+
+func assertOptional(t *testing.T, field string, got *string, want string) {
+	t.Helper()
+
+	switch {
+	case want == "" && got != nil:
+		t.Errorf("%s = %q, want absent", field, *got)
+	case want != "" && (got == nil || *got != want):
+		t.Errorf("%s = %v, want %q", field, got, want)
 	}
 }

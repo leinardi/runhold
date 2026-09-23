@@ -27,6 +27,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -97,6 +98,20 @@ func (*stubHub) SendWait(context.Context, string, *wire.Envelope) error { return
 func (h *stubHub) deliverStarted(t *testing.T) string {
 	t.Helper()
 
+	return h.deliver(t, wire.TypeTerminalStarted, func(sessionID string) any {
+		return wire.TerminalStartedPayload{SessionID: sessionID, Shell: testShell}
+	})
+}
+
+// deliver plays one agent frame for whichever session is registered, waiting for the sink to
+// appear first. build receives the session ID the controller assigned, which deliver returns.
+func (h *stubHub) deliver(
+	t *testing.T,
+	msgType wire.MessageType,
+	build func(sessionID string) any,
+) string {
+	t.Helper()
+
 	var (
 		sessionID string
 		sink      chan wire.Envelope
@@ -115,27 +130,26 @@ func (h *stubHub) deliverStarted(t *testing.T) string {
 		return false
 	})
 
-	payload, err := json.Marshal(wire.TerminalStartedPayload{
-		SessionID: sessionID,
-		Shell:     testShell,
-	})
+	payload, err := json.Marshal(build(sessionID))
 	if err != nil {
-		t.Fatalf("marshal started payload: %v", err)
+		t.Fatalf("marshal %s payload: %v", msgType, err)
 	}
 
-	sink <- wire.Envelope{Type: wire.TypeTerminalStarted, Payload: payload}
+	sink <- wire.Envelope{Type: msgType, Payload: payload}
 
 	return sessionID
 }
 
 type serverFrame struct {
-	Type            string `json:"type"`
-	SessionID       string `json:"sessionId"`
-	AttachmentID    string `json:"attachmentId"`
-	Shell           string `json:"shell"`
-	Code            string `json:"code"`
-	Reason          string `json:"reason"`
-	ReplayTruncated bool   `json:"replayTruncated"`
+	Type            string                    `json:"type"`
+	SessionID       string                    `json:"sessionId"`
+	AttachmentID    string                    `json:"attachmentId"`
+	Shell           string                    `json:"shell"`
+	Tried           []wire.TerminalShellProbe `json:"tried"`
+	Custom          bool                      `json:"custom"`
+	Code            string                    `json:"code"`
+	Reason          string                    `json:"reason"`
+	ReplayTruncated bool                      `json:"replayTruncated"`
 }
 
 func newStreamServer(t *testing.T) (*httptest.Server, *stubHub, *terminal.Manager) {
@@ -345,6 +359,95 @@ func TestStream_SameClientReconnectIsAdmittedWithoutTakeover(t *testing.T) {
 
 	if attached.AttachmentID == started.AttachmentID {
 		t.Error("the reconnect reused the previous attachment ID")
+	}
+}
+
+// TestStream_ShellProbeTraceSurvivesAResume: the started frame carries the agent's probe trace,
+// and a resumed attachment is told the same thing, so the browser can say how the shell was
+// chosen without having been there when it was.
+func TestStream_ShellProbeTraceSurvivesAResume(t *testing.T) {
+	t.Parallel()
+
+	srv, hub, _ := newStreamServer(t)
+
+	wantTried := []wire.TerminalShellProbe{
+		{Path: "/bin/bash", Found: false},
+		{Path: "/bin/sh", Found: true},
+	}
+
+	first := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
+	sessionID := hub.deliver(t, wire.TypeTerminalStarted, func(sessionID string) any {
+		return wire.TerminalStartedPayload{SessionID: sessionID, Shell: "/bin/sh", Tried: wantTried}
+	})
+
+	started := readFrame(t, first)
+	if started.Type != "started" || started.Custom || !reflect.DeepEqual(started.Tried, wantTried) {
+		t.Fatalf("started frame = %+v, want tried %v and custom false", started, wantTried)
+	}
+
+	second := dialStream(t, srv,
+		"sessionId="+sessionID+"&previousAttachmentId="+started.AttachmentID+"&cols=80&rows=24")
+
+	attached := readFrame(t, second)
+	if attached.Type != "attached" || attached.Custom ||
+		!reflect.DeepEqual(attached.Tried, wantTried) {
+		t.Errorf("attached frame = %+v, want tried %v and custom false", attached, wantTried)
+	}
+}
+
+// TestStream_CustomCommandIsMarkedCustom: a session started with its own command says so on the
+// started frame and again on a resume, and carries no probe trace because nothing was probed.
+func TestStream_CustomCommandIsMarkedCustom(t *testing.T) {
+	t.Parallel()
+
+	srv, hub, _ := newStreamServer(t)
+
+	first := dialStream(t, srv, "containerId="+testContainerID+"&cmd=%2Fbin%2Fash&cols=80&rows=24")
+	sessionID := hub.deliver(t, wire.TypeTerminalStarted, func(sessionID string) any {
+		return wire.TerminalStartedPayload{SessionID: sessionID, Shell: "/bin/ash"}
+	})
+
+	started := readFrame(t, first)
+	if started.Type != "started" || !started.Custom || started.Tried != nil {
+		t.Fatalf("started frame = %+v, want custom with no tried", started)
+	}
+
+	second := dialStream(t, srv,
+		"sessionId="+sessionID+"&previousAttachmentId="+started.AttachmentID+"&cols=80&rows=24")
+
+	attached := readFrame(t, second)
+	if attached.Type != "attached" || !attached.Custom || attached.Tried != nil {
+		t.Errorf("attached frame = %+v, want custom with no tried", attached)
+	}
+}
+
+// TestStream_ShellNotFoundCarriesTheProbeTrace: when no candidate starts, the error frame lists
+// every one the agent tried, so the browser can show them rather than parse the message.
+func TestStream_ShellNotFoundCarriesTheProbeTrace(t *testing.T) {
+	t.Parallel()
+
+	srv, hub, _ := newStreamServer(t)
+
+	wantTried := []wire.TerminalShellProbe{
+		{Path: "/bin/bash", Found: false},
+		{Path: "/bin/sh", Found: false},
+	}
+
+	conn := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
+	hub.deliver(t, wire.TypeTerminalEnd, func(sessionID string) any {
+		return wire.TerminalEndPayload{
+			SessionID: sessionID,
+			Reason:    "shell_not_found",
+			Code:      wire.ErrorCodeShellNotFound,
+			Message:   "tried /bin/bash, /bin/sh: not found",
+			Tried:     wantTried,
+		}
+	})
+
+	frame := readFrame(t, conn)
+	if frame.Type != "error" || frame.Code != string(wire.ErrorCodeShellNotFound) ||
+		!reflect.DeepEqual(frame.Tried, wantTried) {
+		t.Errorf("frame = %+v, want error/shell_not_found with tried %v", frame, wantTried)
 	}
 }
 

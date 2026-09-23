@@ -104,21 +104,34 @@ type clientFrame struct {
 	Rows uint16 `json:"rows,omitempty"`
 }
 
+// shellProbeFrame is one entry of the agent's shell probe trace, in probe order.
+type shellProbeFrame struct {
+	Path  string `json:"path"`
+	Found bool   `json:"found"`
+}
+
+// startedFrame and attachedFrame both say how the shell was chosen: Custom when the browser asked
+// for its own command, otherwise Tried is the probe trace (absent from an agent too old to send
+// it). Carrying both on attached is what lets a resumed session show the same read-out.
 type startedFrame struct {
-	Type          string `json:"type"`
-	SessionID     string `json:"sessionId"`
-	AttachmentID  string `json:"attachmentId"`
-	Shell         string `json:"shell"`
-	IdleTimeoutMs int64  `json:"idleTimeoutMs"`
+	Type          string            `json:"type"`
+	SessionID     string            `json:"sessionId"`
+	AttachmentID  string            `json:"attachmentId"`
+	Shell         string            `json:"shell"`
+	Tried         []shellProbeFrame `json:"tried,omitempty"`
+	Custom        bool              `json:"custom"`
+	IdleTimeoutMs int64             `json:"idleTimeoutMs"`
 }
 
 type attachedFrame struct {
-	Type            string `json:"type"`
-	SessionID       string `json:"sessionId"`
-	AttachmentID    string `json:"attachmentId"`
-	Shell           string `json:"shell"`
-	IdleTimeoutMs   int64  `json:"idleTimeoutMs"`
-	ReplayTruncated bool   `json:"replayTruncated"`
+	Type            string            `json:"type"`
+	SessionID       string            `json:"sessionId"`
+	AttachmentID    string            `json:"attachmentId"`
+	Shell           string            `json:"shell"`
+	Tried           []shellProbeFrame `json:"tried,omitempty"`
+	Custom          bool              `json:"custom"`
+	IdleTimeoutMs   int64             `json:"idleTimeoutMs"`
+	ReplayTruncated bool              `json:"replayTruncated"`
 }
 
 type stdoutFrame struct {
@@ -132,10 +145,12 @@ type exitFrame struct {
 	Reason string `json:"reason"`
 }
 
+// errorFrame carries Tried only for shell_not_found: every candidate the agent probed.
 type errorFrame struct {
-	Type    string `json:"type"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Type    string            `json:"type"`
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
+	Tried   []shellProbeFrame `json:"tried,omitempty"`
 }
 
 type pongFrame struct {
@@ -404,6 +419,8 @@ func translateFrame(frame *terminal.Frame, att *terminal.Attachment) (out any, l
 			SessionID:     frame.SessionID,
 			AttachmentID:  att.ID,
 			Shell:         frame.Shell,
+			Tried:         probeFrames(frame.Tried),
+			Custom:        frame.Custom,
 			IdleTimeoutMs: frame.IdleTimeoutMs,
 		}, false
 
@@ -413,6 +430,8 @@ func translateFrame(frame *terminal.Frame, att *terminal.Attachment) (out any, l
 			SessionID:       frame.SessionID,
 			AttachmentID:    att.ID,
 			Shell:           frame.Shell,
+			Tried:           probeFrames(frame.Tried),
+			Custom:          frame.Custom,
 			IdleTimeoutMs:   frame.IdleTimeoutMs,
 			ReplayTruncated: frame.ReplayTruncated,
 		}, false
@@ -424,11 +443,31 @@ func translateFrame(frame *terminal.Frame, att *terminal.Attachment) (out any, l
 		return exitFrame{Type: "exit", Code: frame.ExitCode, Reason: frame.Reason}, true
 
 	case terminal.FrameError:
-		return errorFrame{Type: frameTypeError, Code: frame.Code, Message: frame.Message}, true
+		return errorFrame{
+			Type:    frameTypeError,
+			Code:    frame.Code,
+			Message: frame.Message,
+			Tried:   probeFrames(frame.Tried),
+		}, true
 
 	default:
 		return nil, false
 	}
+}
+
+// probeFrames copies the wire probe trace into the browser's own shape, so a change to the
+// agent protocol cannot silently change the browser contract.
+func probeFrames(tried []wire.TerminalShellProbe) []shellProbeFrame {
+	if len(tried) == 0 {
+		return nil
+	}
+
+	out := make([]shellProbeFrame, len(tried))
+	for idx, probe := range tried {
+		out[idx] = shellProbeFrame{Path: probe.Path, Found: probe.Found}
+	}
+
+	return out
 }
 
 func writeStartError(ctx context.Context, conn *websocket.Conn, startErr error) {

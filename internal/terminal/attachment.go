@@ -361,6 +361,8 @@ func (sess *session) onCommitAttach(cmd *command, timers *sessionTimers) {
 		SessionID:       sess.id,
 		AttachmentID:    att.id,
 		Shell:           sess.shell,
+		Tried:           sess.tried,
+		Custom:          sess.custom,
 		IdleTimeoutMs:   sess.idleTimeoutMs(),
 		ReplayTruncated: cmd.decision.replayTruncated,
 	})

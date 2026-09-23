@@ -55,11 +55,20 @@ type TerminalResizePayload struct {
 	Rows      uint16 `json:"rows"`
 }
 
+// TerminalShellProbe is one candidate the agent tried while negotiating a shell, in probe order.
+// Found is true only for the candidate that started; every candidate before it failed to start.
+type TerminalShellProbe struct {
+	Path  string `json:"path"`
+	Found bool   `json:"found"`
+}
+
 // TerminalStartedPayload signals that a terminal session's exec process is running.
-// Shell is the candidate (or custom command) that succeeded.
+// Shell is the candidate (or custom command) that succeeded. Tried is the probe trace that chose
+// it; it is empty for a custom command, which is never probed, and omitted by an older agent.
 type TerminalStartedPayload struct {
-	SessionID string `json:"sessionId"`
-	Shell     string `json:"shell"`
+	SessionID string               `json:"sessionId"`
+	Shell     string               `json:"shell"`
+	Tried     []TerminalShellProbe `json:"tried,omitempty"`
 }
 
 // TerminalEndPayload signals that a terminal session has terminated.
@@ -69,4 +78,7 @@ type TerminalEndPayload struct {
 	Code      ErrorCode `json:"code,omitempty"`     // set when Reason indicates a classified error
 	Message   string    `json:"message,omitempty"`  // human-readable detail for Code
 	ExitCode  *int      `json:"exitCode,omitempty"` // nil when the process never started (e.g. shell_not_found)
+	// Tried is the probe trace on a shell_not_found end — every entry Found false. Empty for a
+	// custom command and for every other reason.
+	Tried []TerminalShellProbe `json:"tried,omitempty"`
 }

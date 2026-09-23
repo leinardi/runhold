@@ -836,7 +836,10 @@ carries `internal` and `message` is the underlying error text.
 #### `terminal.started`
 
 Sent once the agent has an exec session running for a `terminal.start` action. `shell` is the
-candidate (or custom command) that succeeded.
+candidate (or custom command) that succeeded. `tried` is the probe trace, in probe order: every
+candidate that failed to start with `found: false`, then the winner with `found: true`. Candidates
+after the winner were never probed and are not listed. It is omitted for a custom `cmd`, which is
+not probed, and by an agent that predates it.
 
 ```json
 {
@@ -845,7 +848,11 @@ candidate (or custom command) that succeeded.
   "ts": "...",
   "payload": {
     "sessionId": "...",
-    "shell": "/bin/bash"
+    "shell": "/bin/sh",
+    "tried": [
+      { "path": "/bin/bash", "found": false },
+      { "path": "/bin/sh", "found": true }
+    ]
   }
 }
 ```
@@ -907,8 +914,9 @@ Controller → agent: requests a TTY size change for an active session.
 Sent by the agent when a terminal session has terminated. `reason` is one of `eof` (the exec
 process exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (every
 candidate in `terminal.start`'s `candidates` failed to start — or the custom `cmd` failed).
-When `reason` is `shell_not_found`, `code` carries `shell_not_found` and `message` lists the
-candidates tried. `exitCode` is present only when the exec process actually started and has
+When `reason` is `shell_not_found`, `code` carries `shell_not_found`, `message` lists the
+candidates tried, and `tried` carries the same candidates as `{path, found: false}` entries in probe
+order (omitted for a custom `cmd`, and by an agent that predates it). `exitCode` is present only when the exec process actually started and has
 exited (absent for `shell_not_found`).
 
 ```json
