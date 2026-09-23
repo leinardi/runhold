@@ -132,6 +132,8 @@ function attachInfo(overrides: Partial<{
   sessionId: string
   attachmentId: string
   shell: string
+  tried: { path: string; found: boolean }[]
+  custom: boolean
   idleTimeoutMs: number
   replayTruncated: boolean
 }> = {}) {
@@ -197,7 +199,7 @@ describe('TerminalSession', () => {
     const wrapper = mountSession()
     lastHandlers!.onStarted(attachInfo())
     await wrapper.vm.$nextTick()
-    expect(wrapper.text()).toContain('running as /bin/bash')
+    expect(wrapper.find('.sess-shell .path').text()).toBe('/bin/bash')
 
     const bytes = new TextEncoder().encode('hello')
     lastHandlers!.onStdout(bytes)
@@ -230,24 +232,39 @@ describe('TerminalSession', () => {
     expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the shell_not_found state with a custom-command retry', async () => {
+  it('lists every probed candidate when no shell could be attached', async () => {
+    const wrapper = mountSession()
+    lastHandlers!.onError('shell_not_found', 'tried /bin/bash, /bin/sh: no shell found', [
+      { path: '/bin/bash', found: false },
+      { path: '/bin/sh', found: false },
+    ])
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('No shell could be attached')
+    const rows = wrapper.findAll('.probe-list li')
+    expect(rows.map((row) => row.find('.p').text())).toEqual(['/bin/bash', '/bin/sh'])
+    expect(rows.every((row) => row.text().includes('shell not found'))).toBe(true)
+    // The list replaces the raw message rather than repeating it.
+    expect(wrapper.text()).not.toContain('tried /bin/bash, /bin/sh: no shell found')
+
+    await wrapper.find('#sess-cmd-recover').setValue('/busybox/sh')
+
+    streamMocks.useTerminalStream.mockClear()
+    await wrapper.find('form.sess-recover').trigger('submit')
+
+    // Nothing is attached, so there is nothing to end first.
+    expect(mutationMocks.endTerminalSession).not.toHaveBeenCalled()
+    expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1)
+    expect(lastParams().cmd).toBe('/busybox/sh')
+  })
+
+  it('falls back to the message when the agent sent no probe trace', async () => {
     const wrapper = mountSession()
     lastHandlers!.onError('shell_not_found', 'tried /bin/bash, /bin/sh: no shell found')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('No shell could be attached')
+    expect(wrapper.find('.probe-list').exists()).toBe(false)
     expect(wrapper.text()).toContain('tried /bin/bash, /bin/sh: no shell found')
-
-    const input = wrapper.find('input[type="text"]')
-    await input.setValue('/busybox/sh')
-    const runBtn = wrapper.findAll('button').find((b) => b.text().includes('Run command'))
-
-    streamMocks.useTerminalStream.mockClear()
-    await runBtn!.trigger('click')
-
-    expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1)
-    const [params] = streamMocks.useTerminalStream.mock.calls[0] as [{ cmd?: string }]
-    expect(params.cmd).toBe('/busybox/sh')
   })
 
   it('shows a generic error state for non-shell_not_found errors', async () => {
@@ -737,6 +754,110 @@ describe('TerminalSession resume', () => {
     dialog.vm.$emit('confirm', false)
     await vi.waitFor(() => expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1'))
     await vi.waitFor(() => expect(toastMocks.success).toHaveBeenCalled())
+  })
+
+  describe('shell read-out and override', () => {
+    function buttonNamed(wrapper: ReturnType<typeof mountSession>, label: string) {
+      return wrapper.findAll('button').find((b) => b.text().includes(label))
+    }
+
+    async function openOverride(wrapper: ReturnType<typeof mountSession>, cmd: string) {
+      await buttonNamed(wrapper, 'Override')!.trigger('click')
+      await wrapper.find('#sess-cmd').setValue(cmd)
+    }
+
+    it('reads out an auto-detected shell with its probe trace', async () => {
+      const wrapper = mountSession()
+      lastHandlers!.onStarted(attachInfo({
+        shell: '/bin/sh',
+        tried: [
+          { path: '/bin/bash', found: false },
+          { path: '/bin/sh', found: true },
+        ],
+      }))
+      await wrapper.vm.$nextTick()
+
+      const readOut = wrapper.find('.sess-shell')
+      expect(readOut.find('.path').text()).toBe('/bin/sh')
+      expect(readOut.find('.how').text()).toBe('auto-detected')
+      expect(readOut.attributes('title')).toBe(
+        'Probed in policy order — /bin/bash (shell not found), /bin/sh (found)',
+      )
+      expect(buttonNamed(wrapper, 'Use auto-detected')).toBeUndefined()
+    })
+
+    it('reads out a custom command as custom', async () => {
+      const wrapper = mountSession()
+      lastHandlers!.onStarted(attachInfo({ shell: '/bin/ash', custom: true }))
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('.sess-shell .how').text()).toBe('custom')
+      expect(wrapper.find('.sess-shell .how').classes()).toContain('custom')
+      expect(buttonNamed(wrapper, 'Change command')).toBeTruthy()
+    })
+
+    it('ends the live session before starting one with the override command', async () => {
+      mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+      const wrapper = mountSession()
+      await running(wrapper)
+      await openOverride(wrapper, '/bin/sh')
+
+      streamMocks.useTerminalStream.mockClear()
+      await wrapper.find('form.sess-override').trigger('submit')
+
+      await vi.waitFor(() => expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1))
+      expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1')
+      expect(mutationMocks.endTerminalSession.mock.invocationCallOrder[0]).toBeLessThan(
+        streamMocks.useTerminalStream.mock.invocationCallOrder[0],
+      )
+      expect(lastParams().cmd).toBe('/bin/sh')
+      expect(lastParams().sessionId).toBeUndefined()
+    })
+
+    it('keeps the live session and the draft when the end fails', async () => {
+      mutationMocks.endTerminalSession.mockRejectedValueOnce(new Error('boom'))
+
+      const wrapper = mountSession()
+      await running(wrapper)
+      await openOverride(wrapper, '/bin/zsh')
+
+      streamMocks.useTerminalStream.mockClear()
+      await wrapper.find('form.sess-override').trigger('submit')
+
+      await vi.waitFor(() => expect(toastMocks.error).toHaveBeenCalled())
+      await wrapper.vm.$nextTick()
+
+      expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain('session live')
+      expect((wrapper.find('#sess-cmd').element as HTMLInputElement).value).toBe('/bin/zsh')
+    })
+
+    it('returns to the probed shell with no command from a custom session', async () => {
+      mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+      const wrapper = mountSession()
+      // A custom start carries no trace: the button must not depend on one.
+      lastHandlers!.onStarted(attachInfo({ shell: '/bin/ash', custom: true }))
+      await wrapper.vm.$nextTick()
+
+      streamMocks.useTerminalStream.mockClear()
+      await buttonNamed(wrapper, 'Use auto-detected')!.trigger('click')
+
+      await vi.waitFor(() => expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1))
+      expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1')
+      expect(lastParams().cmd).toBeUndefined()
+      expect(lastParams().containerId).toBe('ctr-1')
+    })
+
+    it('still offers the probed shell after resuming a custom session', async () => {
+      const wrapper = mountSession()
+      lastHandlers!.onAttached(attachInfo({ shell: '/bin/ash', custom: true, replayTruncated: false }))
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('.sess-shell .how').text()).toBe('custom')
+      expect(buttonNamed(wrapper, 'Use auto-detected')).toBeTruthy()
+    })
   })
 
   it('shows the idle timeout the server reported', async () => {

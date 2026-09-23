@@ -269,8 +269,30 @@ describe('useTerminalStream', () => {
     fireMessage({ type: 'exit', code: 0, reason: 'eof' })
     expect(handlers.onExit).toHaveBeenCalledWith(0, 'eof')
 
-    fireMessage({ type: 'error', code: 'shell_not_found', message: 'tried /bin/bash: no shell found' })
-    expect(handlers.onError).toHaveBeenCalledWith('shell_not_found', 'tried /bin/bash: no shell found')
+    const tried = [{ path: '/bin/bash', found: false }]
+    fireMessage({ type: 'error', code: 'shell_not_found', message: 'tried /bin/bash: no shell found', tried })
+    expect(handlers.onError).toHaveBeenCalledWith('shell_not_found', 'tried /bin/bash: no shell found', tried)
+  })
+
+  // How the shell was chosen rides on both frames, so a resumed session can say it too.
+  it('passes the probe trace and the custom marker through started and attached', () => {
+    const tried = [
+      { path: '/bin/bash', found: false },
+      { path: '/bin/sh', found: true },
+    ]
+    fireMessage({ type: 'started', sessionId: 's', attachmentId: 'a', shell: '/bin/sh', tried, custom: false, idleTimeoutMs: 0 })
+    expect(handlers.onStarted).toHaveBeenCalledWith(expect.objectContaining({ tried, custom: false }))
+
+    fireMessage({
+      type: 'attached',
+      sessionId: 's',
+      attachmentId: 'b',
+      shell: '/bin/ash',
+      custom: true,
+      idleTimeoutMs: 0,
+      replayTruncated: false,
+    })
+    expect(handlers.onAttached).toHaveBeenCalledWith(expect.objectContaining({ shell: '/bin/ash', custom: true, tried: undefined }))
   })
 
   // An attach is a distinct frame from a start: it carries the replay marker, and the caller has

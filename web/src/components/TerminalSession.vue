@@ -32,6 +32,7 @@ import {
 import {
   useTerminalStream,
   type TerminalAttachInfo,
+  type TerminalShellProbe,
   type TerminalStreamHandle,
   type TerminalStreamParams,
 } from '@/composables/useTerminalStream'
@@ -44,6 +45,8 @@ import { useXterm } from '@/composables/useXterm'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import TerminalNoShell from '@/components/runtime/TerminalNoShell.vue'
+import TerminalShellBar from '@/components/runtime/TerminalShellBar.vue'
 import { compactDuration } from '@/lib/duration'
 
 const props = defineProps<{
@@ -97,10 +100,13 @@ const { user, isSessionPending, loadSession } = useSession()
 const termEl = ref<HTMLDivElement | null>(null)
 const phase = ref<SessionPhase>('identity')
 const runningShell = ref('')
+// How the shell was chosen: the agent's probe trace (also what a shell_not_found reports), and
+// whether the session runs a custom command rather than a probed shell.
+const tried = ref<TerminalShellProbe[] | undefined>()
+const customSession = ref(false)
 const exitCode = ref<number | null>(null)
 const exitReason = ref('')
 const errorText = ref('')
-const customCmd = ref('')
 const sessionId = ref('')
 const attachmentId = ref('')
 const idleTimeoutMs = ref(0)
@@ -151,7 +157,6 @@ let disposed = false
 // Set by any frame that says the session is over, and by an explicit end. A close arriving
 // afterwards is the socket finishing normally, not a drop worth reconnecting.
 let sessionOver = false
-
 
 const isLive = computed(() => phase.value === 'running')
 const isDetached = computed(() => phase.value === 'detached' || phase.value === 'prompt')
@@ -286,9 +291,9 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
         if (!isCurrent(conn)) return
         handleExit(code, reason)
       },
-      onError: (code, message) => {
+      onError: (code, message, probes) => {
         if (!isCurrent(conn)) return
-        handleError(code, message)
+        handleError(code, message, probes)
       },
       onClose: () => {
         if (!isCurrent(conn)) return
@@ -302,6 +307,8 @@ function adoptSession(info: TerminalAttachInfo) {
   sessionId.value = info.sessionId
   attachmentId.value = info.attachmentId
   runningShell.value = info.shell
+  tried.value = info.tried
+  customSession.value = info.custom === true
   idleTimeoutMs.value = info.idleTimeoutMs
   phase.value = 'running'
 
@@ -348,7 +355,7 @@ function handleExit(code: number | null, reason: string) {
   exitReason.value = reason
 }
 
-function handleError(code: string, message: string) {
+function handleError(code: string, message: string, probes?: TerminalShellProbe[]) {
   // input_dropped is a notice about one chunk, not about the session: the terminal keeps running,
   // and the notice clears itself rather than sitting there for the life of the connection.
   if (code === 'input_dropped') {
@@ -385,6 +392,7 @@ function handleError(code: string, message: string) {
 
   phase.value = code === 'shell_not_found' ? 'shell_not_found' : 'error'
   errorText.value = message
+  if (code === 'shell_not_found') tried.value = probes
 }
 
 /**
@@ -468,6 +476,8 @@ function startFresh(cmd?: string) {
   cancelRetries()
   forgetSession()
   attachmentId.value = ''
+  runningShell.value = ''
+  tried.value = undefined
   connect({ containerId: props.containerId, cmd }, 'connecting')
 }
 
@@ -504,7 +514,15 @@ function resumeSession(takeover: boolean) {
 async function confirmEnd() {
   endDialogOpen.value = false
 
-  if (!sessionId.value) return
+  await endCurrentSession()
+}
+
+/**
+ * Ends the current session and resolves true only once the server has confirmed it. A failure is
+ * reported and resolves false, and the session is left exactly as it was.
+ */
+async function endCurrentSession(): Promise<boolean> {
+  if (!sessionId.value) return false
 
   endPending.value = true
 
@@ -530,8 +548,12 @@ async function confirmEnd() {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
+
+    return true
   } catch (err) {
     toast.error(errorMessage(err, t('toast.terminalSessionEndFailed')))
+
+    return false
   } finally {
     endPending.value = false
   }
@@ -596,9 +618,17 @@ function toggleCtrl() {
   xterm.focus()
 }
 
-function runCustomCommand() {
-  if (!customCmd.value.trim()) return
-  startFresh(customCmd.value.trim())
+/**
+ * An override replaces the session rather than swapping the command under it: whatever is attached
+ * is ended first, with no confirm — asking for another command is the decision — and a new session
+ * starts only once that end is confirmed. With nothing to end it starts straight away.
+ */
+async function attachCommand(cmd: string | undefined): Promise<boolean> {
+  if (sessionId.value && !isClosed.value && !(await endCurrentSession())) return false
+
+  startFresh(cmd)
+
+  return true
 }
 
 function retry() {
@@ -660,6 +690,36 @@ onBeforeUnmount(() => {
       v-if="showSessionBar"
       class="sess-bar"
     >
+      <TerminalShellBar
+        v-if="runningShell"
+        :shell="runningShell"
+        :tried="tried"
+        :custom="customSession"
+        :attach="attachCommand"
+        :busy="endPending"
+      />
+
+      <span class="sess-note">
+        <Clock
+          :size="13"
+          aria-hidden="true"
+        />
+        {{ idleLabel }}
+      </span>
+
+      <!-- Auditability disclosure at open (principles §7.3). It says what is recorded, and by
+           omission what is not: the audit trail carries session metadata, never its contents. -->
+      <span
+        class="sess-note"
+        :title="t('drawer.terminal.auditNoticeTitle')"
+      >
+        <CircleDot
+          :size="13"
+          aria-hidden="true"
+        />
+        {{ t('drawer.terminal.auditNotice') }}
+      </span>
+
       <span
         v-if="isLive"
         class="sess-live"
@@ -689,27 +749,6 @@ onBeforeUnmount(() => {
         v-else
         class="sess-warn"
       >{{ t('drawer.terminal.sessionClosed') }}</span>
-
-      <span class="sess-note">
-        <Clock
-          :size="13"
-          aria-hidden="true"
-        />
-        {{ idleLabel }}
-      </span>
-
-      <!-- Auditability disclosure at open (principles §7.3). It says what is recorded, and by
-           omission what is not: the audit trail carries session metadata, never its contents. -->
-      <span
-        class="sess-note"
-        :title="t('drawer.terminal.auditNoticeTitle')"
-      >
-        <CircleDot
-          :size="13"
-          aria-hidden="true"
-        />
-        {{ t('drawer.terminal.auditNotice') }}
-      </span>
 
       <!-- Also offered while detached: a session nobody is attached to is exactly the one an
            operator is most likely to want ended. Hidden only when there is no session to end. -->
@@ -942,12 +981,6 @@ onBeforeUnmount(() => {
       {{ t('drawer.terminal.connecting') }}
     </div>
     <div
-      v-else-if="phase === 'running'"
-      class="term-status"
-    >
-      {{ t('drawer.terminal.runningAs', { shell: runningShell }) }}
-    </div>
-    <div
       v-else-if="phase === 'exited'"
       class="term-overlay"
     >
@@ -964,36 +997,12 @@ onBeforeUnmount(() => {
         {{ t('drawer.terminal.newSession') }}
       </button>
     </div>
-    <div
+    <TerminalNoShell
       v-else-if="phase === 'shell_not_found'"
-      class="term-overlay term-overlay--error"
-    >
-      <TriangleAlert
-        :size="18"
-        aria-hidden="true"
-      />
-      <span>{{ t('drawer.terminal.shellNotFound') }}</span>
-      <p class="term-detail">
-        {{ errorText }}
-      </p>
-      <label class="term-cmd">
-        <span>{{ t('drawer.terminal.customCommandLabel') }}</span>
-        <input
-          v-model="customCmd"
-          type="text"
-          :placeholder="t('drawer.terminal.customCommandPlaceholder')"
-          @keydown.enter="runCustomCommand"
-        >
-      </label>
-      <button
-        class="term-btn"
-        type="button"
-        :disabled="!customCmd.trim()"
-        @click="runCustomCommand"
-      >
-        {{ t('drawer.terminal.runCommand') }}
-      </button>
-    </div>
+      :tried="tried"
+      :message="errorText"
+      @attach="startFresh"
+    />
     <div
       v-else-if="phase === 'error'"
       class="term-overlay term-overlay--error"
@@ -1076,18 +1085,6 @@ onBeforeUnmount(() => {
   padding: var(--space-3-5) var(--space-4);
 }
 
-.term-status {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-3);
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-md);
-  background: color-mix(in oklch, var(--surface-1) 80%, transparent);
-  color: var(--fg-faint);
-  font-family: var(--font-mono);
-  font-size: var(--text-nano);
-}
-
 .term-overlay {
   position: absolute;
   inset: 0;
@@ -1113,32 +1110,6 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--fg-faint);
   font-size: var(--text-caption);
-}
-
-.term-cmd {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1-5);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-.term-cmd input {
-  width: 260px;
-  height: 32px;
-  padding: 0 var(--space-2-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.term-cmd input:focus-visible {
-  outline: var(--space-0-5) solid var(--ring);
-  outline-offset: var(--space-0-5);
 }
 
 .term-btn {

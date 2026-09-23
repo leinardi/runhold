@@ -23,7 +23,7 @@ web/src/components/NodeCard.vue	445
 web/src/components/RangePicker.vue	709
 web/src/components/ResourceDrawer.vue	545
 web/src/components/RuntimeDrawer.vue	747
-web/src/components/TerminalSession.vue	1267
+web/src/components/TerminalSession.vue	1238
 web/src/components/TimePicker.vue	502
 web/src/components/WorkloadCard.vue	893
 web/src/components/detail/ContainerWorkloadDetail.vue	566

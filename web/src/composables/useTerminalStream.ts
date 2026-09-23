@@ -46,11 +46,24 @@ export interface TerminalStreamParams {
   rows: number
 }
 
+/** One candidate the agent probed while negotiating a shell, in probe order. */
+export interface TerminalShellProbe {
+  path: string
+  found: boolean
+}
+
 /** What the server tells a client about the session it just started or attached to. */
 export interface TerminalAttachInfo {
   sessionId: string
   attachmentId: string
   shell: string
+  /**
+   * The agent's probe trace: every failed candidate, then the winner. Absent for a custom command,
+   * which is not probed, and from an agent too old to report it.
+   */
+  tried?: TerminalShellProbe[]
+  /** The session was started with a custom command rather than the probed shells. */
+  custom?: boolean
   /** 0 when no idle timeout is configured. */
   idleTimeoutMs: number
   /** Attach only: output older than the replay buffer was discarded. */
@@ -62,7 +75,8 @@ export interface TerminalStreamHandlers {
   onAttached: (info: TerminalAttachInfo) => void
   onStdout: (data: Uint8Array) => void
   onExit: (code: number | null, reason: string) => void
-  onError: (code: string, message: string) => void
+  /** tried is set only for shell_not_found: every candidate the agent probed. */
+  onError: (code: string, message: string, tried?: TerminalShellProbe[]) => void
   onClose: () => void
 }
 
@@ -80,18 +94,28 @@ interface ClientFrame {
 }
 
 type ServerFrame =
-  | { type: 'started'; sessionId: string; attachmentId: string; shell: string; idleTimeoutMs: number }
+  | {
+      type: 'started'
+      sessionId: string
+      attachmentId: string
+      shell: string
+      tried?: TerminalShellProbe[]
+      custom?: boolean
+      idleTimeoutMs: number
+    }
   | {
       type: 'attached'
       sessionId: string
       attachmentId: string
       shell: string
+      tried?: TerminalShellProbe[]
+      custom?: boolean
       idleTimeoutMs: number
       replayTruncated: boolean
     }
   | { type: 'stdout'; data: string }
   | { type: 'exit'; code: number | null; reason: string }
-  | { type: 'error'; code: string; message: string }
+  | { type: 'error'; code: string; message: string; tried?: TerminalShellProbe[] }
   | { type: 'pong' }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -186,6 +210,8 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
             sessionId: frame.sessionId,
             attachmentId: frame.attachmentId,
             shell: frame.shell,
+            tried: frame.tried,
+            custom: frame.custom,
             idleTimeoutMs: frame.idleTimeoutMs,
           })
           break
@@ -194,6 +220,8 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
             sessionId: frame.sessionId,
             attachmentId: frame.attachmentId,
             shell: frame.shell,
+            tried: frame.tried,
+            custom: frame.custom,
             idleTimeoutMs: frame.idleTimeoutMs,
             replayTruncated: frame.replayTruncated,
           })
@@ -205,7 +233,7 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
           handlers.onExit(frame.code, frame.reason)
           break
         case 'error':
-          handlers.onError(frame.code, frame.message)
+          handlers.onError(frame.code, frame.message, frame.tried)
           break
         case 'pong':
           break
