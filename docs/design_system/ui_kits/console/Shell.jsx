@@ -67,7 +67,13 @@ function usePopoverDismiss(open, close, refs) {
    opens the real diagnostics menu). Do NOT ship this in production — no
    operator-facing control may fake connectivity.
    ════════════════════════════════════════════════════════════════════════ */
-function DemoStatePanel({ connLost, onToggleConn }) {
+const SHELL_MODES = [
+  ["auto", "Shell found (/bin/bash)", "First policy candidate exists — the normal path."],
+  ["fallback", "Fallback (/bin/sh)", "bash missing, sh found — attach falls through the probe order."],
+  ["none", "No shell found", "Every candidate missing — recovery state with a custom command."]
+];
+
+function DemoStatePanel({ connLost, onToggleConn, shellMode, onSetShellMode }) {
   const [open, setOpen] = React.useState(false);
   const btnRef = React.useRef(null);
   const popRef = React.useRef(null);
@@ -96,14 +102,27 @@ function DemoStatePanel({ connLost, onToggleConn }) {
                 <span className="demo-dot bad" />Controller unreachable
                 <span className="demo-check">{connLost && <Icon name="check" size={15} />}</span>
               </button>
-              <div className="demo-foot">Simulates the offline path (banner, cached data, disabled mutations). Kit-only control.</div>
+              <div className="demo-hd" style={{ marginTop: "var(--space-2)" }}>Terminal shell detection</div>
+              {SHELL_MODES.map(([id, label, desc]) => (
+                  <button key={id} role="menuitemradio" aria-checked={shellMode === id} title={desc}
+                          className={"demo-item" + (shellMode === id ? " on" : "")} onClick={() => {
+                    onSetShellMode(id);
+                    setOpen(false);
+                  }}>
+                    <span className={"demo-dot" + (id === "none" ? " bad" : id === "fallback" ? " warn" : "")} />{label}
+                    <span className="demo-check">{shellMode === id && <Icon name="check" size={15} />}</span>
+                  </button>
+              ))}
+              <div className="demo-foot">Simulates the offline path (banner, cached data, disabled mutations) and what the terminal's
+                automatic shell probe finds. Kit-only control.
+              </div>
             </div>
         )}
       </div>
   );
 }
 
-function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onToggleConn }) {
+function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onToggleConn, shellMode, onSetShellMode }) {
   const parent = VIEW_PARENT[view] || view;
   return (
       <nav className={"sidebar" + (navOpen ? " open" : "")} role="navigation" aria-label="Main">
@@ -141,7 +160,7 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onTogg
 
         <div className="spacer" />
         {/* DEBUG ONLY — kit scaffolding; see the banner comment above DemoStatePanel. */}
-        <DemoStatePanel connLost={connLost} onToggleConn={onToggleConn} />
+        <DemoStatePanel connLost={connLost} onToggleConn={onToggleConn} shellMode={shellMode} onSetShellMode={onSetShellMode} />
         <div className="side-hint">
           Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate
         </div>
@@ -265,7 +284,7 @@ function Topbar({
 
         <div className="topbar-user">
           {/* Manual backend re-sync — present on every screen except Settings and
-            the logs/terminal/inspect drawer (those stream their own data).
+            while the logs / terminal / inspect panel is open (it streams its own data).
             Read-only pull; disabled while the controller is unreachable. */}
           {showRefresh && (
               <button className="icon-btn refresh-btn" onClick={onRefreshData}

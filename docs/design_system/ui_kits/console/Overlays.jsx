@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Overlays: confirmation modal, logs/terminal drawer, toasts */
+/* Overlays: confirmation modal, bottom runtime panel (logs / terminal / inspect), toasts */
 const { useState: _useStateOv, useEffect: _useEffectOv, useRef: _useRefOv } = React;
 
 function ConfirmModal({ config, onCancel, onConfirm }) {
@@ -33,7 +33,8 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
   return (
       <div className="modal-wrap">
         <div className="scrim" onClick={onCancel} />
-        <div className="modal" role="dialog" aria-modal="true" aria-label={c.title}>
+        <div className={"modal" + (c.wide ? " wide" : "")} role={c.kind === "danger" ? "alertdialog" : "dialog"} aria-modal="true"
+             aria-label={c.title}>
           <div className="mh">
             <div className={"mi " + (c.kind || "primary")}><Icon name={c.icon} size={19} /></div>
             <div>
@@ -66,6 +67,17 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
               </div>
           )}
 
+          {/* Consequence list — an ordered account of what changes (and what does
+            not) for actions whose effect isn't one line, e.g. credential revocation. */}
+          {c.steps && (
+              <div className="md-steps">
+                <div className="md-steps-k">{c.stepsTitle || "What will happen"}</div>
+                <ul>{c.steps.map((s, i) => <li key={i} dangerouslySetInnerHTML={{ __html: s }} />)}</ul>
+              </div>
+          )}
+          {c.note && (
+              <div className="md-note"><Icon name="info" size={14} /><span dangerouslySetInnerHTML={{ __html: c.note }} /></div>
+          )}
           {c.scope && (
               <div className="scope"><span className="ico"><Icon name="shield-check" size={14} /></span>{c.scope}</div>
           )}
@@ -337,12 +349,49 @@ function LogsView({ service, data }) {
   );
 }
 
-function TerminalView({ service, data }) {
+/* Shell attach is AUTOMATIC: the agent probes the image for the policy-defined
+   shell candidates in order (Settings → Terminal policy) and attaches the first
+   one that exists. The operator never picks from a dropdown — they see what was
+   found, and may override it with a custom command when they want another shell
+   or a one-off program. `probeMode` is UI-kit scaffolding (Demo state) that
+   selects which outcome to render: first candidate hit, fallback hit, or none. */
+function probeShell(candidates, mode) {
+  const list = (candidates && candidates.length ? candidates : ["/bin/bash", "/bin/sh"]).slice(0, 3);
+  if (mode === "none") return { found: null, tried: list.map((p) => ({ path: p, ok: false })) };
+  const hit = mode === "fallback" ? Math.min(1, list.length - 1) : 0;
+  return {
+    found: list[hit],
+    tried: list.slice(0, hit + 1).map((p, i) => ({ path: p, ok: i === hit }))
+  };
+}
+
+function TerminalView({ service, data, probeMode }) {
   const replicas = service.replicas[1];
-  const [shell, setShell] = _useStateOv((data.shells && data.shells[0]) || "/bin/sh");
   const [task, setTask] = _useStateOv(service.id + ".1");
   const [ended, setEnded] = _useStateOv(false);
   const taskOpts = Array.from({ length: replicas }, (_, i) => service.id + "." + (i + 1));
+  /* A distroless image can never resolve a shell, whatever the demo knob says. */
+  const mode = service.noShell ? "none" : (probeMode || "auto");
+  const probe = probeShell(data.shells, mode);
+  /* Custom command: set from the override row (shell found) or from the recovery
+     input (nothing found). Null = run whatever the probe attached. */
+  const [custom, setCustom] = _useStateOv(null);
+  const [editing, setEditing] = _useStateOv(false);
+  const [draft, setDraft] = _useStateOv("");
+  const attached = custom || probe.found;
+  const openOverride = () => {
+    setDraft(custom || probe.found || "");
+    setEditing(true);
+  };
+  const commit = (e) => {
+    e && e.preventDefault();
+    const v = draft.trim();
+    if (!v) return;
+    setCustom(v);
+    setEditing(false);
+    setEnded(false);
+  };
+  const triedLabel = probe.tried.map((t) => t.path + (t.ok ? " (found)" : " (shell not found)")).join(", ");
 
   return (
       <React.Fragment>
@@ -355,21 +404,35 @@ function TerminalView({ service, data }) {
                 </select>
               </label>
           )}
-          <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
-            <span className="faint">shell</span>
-            <select value={shell} onChange={(e) => setShell(e.target.value)}>
-              {(data.shells || ["/bin/sh"]).map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-          <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
-          <Icon name="clock" size={13} />idle timeout 30m · resumable
-        </span>
+          {/* Read-out, not a control: what the agent attached and how it got there. */}
+          {attached ? (
+              <React.Fragment>
+                <span className="sess-shell" title={"Probed in policy order — " + triedLabel}>
+                  <span className="faint">shell</span>
+                  <span className="path">{attached}</span>
+                  <span className={"how" + (custom ? " custom" : "")}>{custom ? "custom" : "auto-detected"}</span>
+                </span>
+                <button className="btn ghost sm" onClick={openOverride} disabled={editing}>
+                  <Icon name="terminal" size={13} />{custom ? "Change command" : "Override…"}
+                </button>
+                {custom && probe.found && (
+                    <button className="btn ghost sm" onClick={() => setCustom(null)}>Use auto-detected</button>
+                )}
+              </React.Fragment>
+          ) : (
+              <span className="sess-shell bad"><Icon name="circle-x" size={13} />no shell attached</span>
+          )}
+          {attached && (
+              <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
+                <Icon name="clock" size={13} />idle timeout 30m · resumable
+              </span>
+          )}
           {/* Session recording disclosure at open — auditability principle (§7.3). */}
           <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}
                 title="Start, attach, detach and end are written to the Activity audit log">
           <Icon name="circle-dot" size={13} />session recorded to the audit log
         </span>
-          {!ended ? (
+          {!attached ? null : !ended ? (
               <span className="live"><span className="led" />session live</span>
           ) : (
               <span className="warn-fg" style={{ color: "var(--warn-fg)" }}>session closed</span>
@@ -377,11 +440,52 @@ function TerminalView({ service, data }) {
           {/* "End session", never "kill": Runhold stops managing the session and asks the node
               agent to detach. Docker does not terminate an exec on detach, so no string here may
               claim the container process exited. */}
-          <button className="btn danger sm end-session" onClick={() => setEnded(true)} disabled={ended}>
+          <button className="btn danger sm end-session" onClick={() => setEnded(true)} disabled={ended || !attached}>
             <Icon name="square" size={13} />End session
           </button>
         </div>
-        {ended ? (
+        {/* Override row — a custom command replaces the auto-attached shell for a
+            NEW session; the running one is not silently swapped underneath. */}
+        {editing && attached && (
+            <form className="sess-override" onSubmit={commit}>
+              <label htmlFor="sess-cmd" className="faint">custom command</label>
+              <input id="sess-cmd" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="/bin/zsh"
+                     spellCheck={false} autoComplete="off" />
+              <button className="btn primary sm" type="submit" disabled={!draft.trim()}>Attach</button>
+              <button className="btn ghost sm" type="button" onClick={() => setEditing(false)}>Cancel</button>
+              <span
+                  className="hint">Starts a new session with this command instead of {probe.found}. A non-interactive command exits immediately.</span>
+            </form>
+        )}
+        {!attached ? (
+            <div className="term" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div className="empty" style={{ padding: "var(--space-8) var(--space-6)", maxWidth: 520 }}>
+                <div className="eg" style={{ color: "var(--danger-fg)", background: "var(--danger-bg)", borderColor: "var(--danger-border)" }}>
+                  <Icon name="circle-x" size={20} />
+                </div>
+                <div className="et">No shell could be attached</div>
+                <div className="em">
+                  Runhold probed {task} for the shell candidates in Terminal policy, in order. None of them exist in this image
+                  {service.noShell ? " — it is distroless" : ""}. This is an image property, not a Runhold or agent failure.
+                </div>
+                <ul className="probe-list">
+                  {probe.tried.map((t) => (
+                      <li key={t.path}><span className="p">{t.path}</span><span className="r">shell not found</span></li>
+                  ))}
+                </ul>
+                <form className="sess-recover" onSubmit={commit}>
+                  <label htmlFor="sess-cmd-recover" className="faint">custom command</label>
+                  <div className="row">
+                    <input id="sess-cmd-recover" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="/app/bin/debug"
+                           spellCheck={false} autoComplete="off" />
+                    <button className="btn primary sm" type="submit" disabled={!draft.trim()}>Attach</button>
+                  </div>
+                  <span className="hint">Run any binary this image does ship — a static shell at a non-standard path, a debug
+                    entrypoint, or a one-off command. Exec still runs as the container user, and the attempt is audited.</span>
+                </form>
+              </div>
+            </div>
+        ) : ended ? (
             <div className="term" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
               <div className="empty" style={{ padding: "var(--space-10) var(--space-6)" }}>
                 <div className="eg"><Icon name="power-off" size={20} /></div>
@@ -397,7 +501,9 @@ function TerminalView({ service, data }) {
             </div>
         ) : (
             <div className="term">
-              <div className="ln"><span className="mg subtle"># attached to {task} on {service.nodes[0]} · {shell}</span></div>
+              <div className="ln"><span
+                  className="mg subtle"># attached to {task} on {service.nodes[0]} · {attached}{custom ? " (custom command)" : " (auto-detected)"}</span>
+              </div>
               <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ ps aux</span></div>
               <div className="ln"><span className="mg subtle">PID  USER   %CPU  COMMAND</span></div>
               <div className="ln"><span className="mg subtle">1    root   0.4   /sbin/tini -- node server.js</span></div>
@@ -649,8 +755,8 @@ function InspectView({ service, data }) {
   );
 }
 
-/* ---- Resource drawer (Resources actions) ---------------------------------
-   Inspect and Show consumers are two tabs on ONE surface — the same drawer the
+/* ---- Resource panel mode (Resources actions) -----------------------------
+   Inspect and Show consumers are two tabs on ONE surface — the same panel the
    workload actions already use — so every Resources tab answers the same two
    questions the same way: “what exactly is this object” (docker inspect JSON)
    and “what breaks if I remove it” (who declares it). Neither action mutates. */
@@ -663,7 +769,7 @@ const RES_KIND = {
 };
 
 /* Consumers come from data.consumersOf — the SAME derivation that produces the
-   “Used by” counts and removability in the Resources tables, so the drawer can
+   “Used by” counts and removability in the Resources tables, so the panel can
    never disagree with the row that opened it. */
 function resolveConsumers(kind, obj, data) {
   return data.consumersOf ? data.consumersOf(kind, obj.name || obj.ref) : [];
@@ -787,101 +893,186 @@ function ResourceInspectView({ res, data }) {
   );
 }
 
-function LogsDrawer({ panel, data, onClose, onOpenWorkload }) {
-  if (!panel) return null;
+/* ---- Runtime panel (bottom dock) -----------------------------------------
+   ONE surface for every logs / terminal / inspect / consumers use — workload,
+   container, resource and node. It docks at the BOTTOM of the workspace, below
+   the top bar and any banners, and PUSHES the page: the page above keeps its
+   full width and stays scrollable and interactive, so there is no scrim and no
+   blur (an operator reads a log line and clicks a row on the same screen).
+
+   Geometry rules — the same everywhere the panel is used:
+     · drag the top edge to resize; double-click (or Home on the handle) resets
+       to the default height; the last height is remembered for the session.
+     · the panel never shrinks below PANEL_H_MIN and never starves the page of
+       PANEL_PAGE_MIN — below the sum of the two there IS no usable split, so
+       the panel goes full screen automatically, the toggle is disabled with a
+       reason, and the header says why.
+     · a smartphone (≤768px) is always full screen. */
+const PANEL_H_DEFAULT = 380;   // resting height, px
+const PANEL_H_MIN = 200;       // smallest usable panel, px
+const PANEL_PAGE_MIN = 240;    // the page above must keep at least this, px
+let _panelHeightMemo = PANEL_H_DEFAULT; // survives close → reopen within the session
+
+function RuntimePanel({ panel, data, onClose, onOpenWorkload, probeMode, boundsRef }) {
   const isRes = !!panel.resource;
   /* A node panel has no container to attach to, so it offers Agent logs +
      Inspect only — a Terminal tab here would be a dead affordance. */
   const isNode = !isRes && !!panel.service._node;
   const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
   const [full, setFull] = _useStateOv(false);
+  const [height, setHeight] = _useStateOv(_panelHeightMemo);
+  const [dragging, setDragging] = _useStateOv(false);
+  const [room, setRoom] = _useStateOv(() => ({ h: window.innerHeight, w: window.innerWidth }));
+  const [phone, setPhone] = _useStateOv(() => window.matchMedia("(max-width: 768px)").matches);
+  const selfRef = _useRefOv(null);
+
   _useEffectOv(() => {
     setTab(panel.mode || (panel.resource ? "consumers" : "logs"));
   }, [panel]);
   _useEffectOv(() => {
+    _panelHeightMemo = height;
+  }, [height]);
+  /* Measure the live workspace box the page and the panel share, so the clamp
+     below reacts to window resize, sidebar reflow and banners appearing. */
+  _useEffectOv(() => {
+    const el = boundsRef && boundsRef.current;
+    if (!el) return;
+    const upd = () => {
+      const r = el.getBoundingClientRect();
+      setRoom({ h: r.height, w: r.width });
+    };
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [boundsRef]);
+  _useEffectOv(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const h = () => setPhone(mq.matches);
+    mq.addEventListener("change", h);
+    return () => mq.removeEventListener("change", h);
+  }, []);
+  /* Focus moves to the panel on open (accessibility.md § Focus management). */
+  _useEffectOv(() => {
+    selfRef.current && selfRef.current.focus({ preventScroll: true });
+  }, []);
+
+  const forcedFull = phone || room.h < PANEL_H_MIN + PANEL_PAGE_MIN;
+  const isFull = full || forcedFull;
+  const maxH = Math.max(PANEL_H_MIN, Math.round(room.h - PANEL_PAGE_MIN));
+  const applied = Math.round(Math.min(Math.max(PANEL_H_MIN, height), maxH));
+  const fullWhy = phone
+      ? "Small screen — the panel always fills the viewport here"
+      : "Not enough height to show the page and the panel together — a split needs " + (PANEL_H_MIN + PANEL_PAGE_MIN) + "px";
+  const fullWhyShort = phone ? "small screen" : "window too short to split";
+
+  /* Esc exits full screen first, then closes — but an AUTOMATIC full screen is
+     not a state the operator can exit, so there Esc closes straight away.
+     `F` toggles full screen (keyboard-shortcuts.md § Pane control). */
+  _useEffectOv(() => {
+    const inField = (t) => !t || /^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable;
     const h = (e) => {
       if (e.key === "Escape") {
-        if (full) {
-          setFull(false);
-        } else {
-          onClose();
-        }
+        if (full && !forcedFull) setFull(false);
+        else onClose();
+        return;
+      }
+      if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !e.altKey && !forcedFull && !inField(e.target)) {
+        e.preventDefault();
+        setFull((f) => !f);
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [full]);
+  }, [full, forcedFull, onClose]);
 
-  if (isRes) {
-    const res = panel.resource;
-    const k = RES_KIND[res.kind];
-    const name = res.obj.name || res.obj.ref;
-    return (
-        <React.Fragment>
-          <div className="scrim" onClick={onClose} />
-          <div className={"drawer" + (full ? " full" : "")} role="dialog" aria-modal="true">
-            <div className="drawer-h">
-              <Icon name={k.icon} size={17} className="subtle" />
-              <div>
-                <div className="t">{name}</div>
-                <div className="sub">{k.label}{res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : ""}</div>
-              </div>
-              <div style={{ marginLeft: "auto", display: "flex", gap: "var(--space-0-5)" }}>
-                <button className={"tab" + (tab === "consumers" ? " active" : "")} onClick={() => setTab("consumers")}
-                        style={{ height: 32 }}>Consumers
-                </button>
-                <button className={"tab" + (tab === "inspect" ? " active" : "")} onClick={() => setTab("inspect")} style={{ height: 32 }}>Inspect
-                </button>
-                <button className="icon-btn" onClick={() => setFull((f) => !f)} title={full ? "Exit full screen" : "Full screen"}
-                        aria-label={full ? "Exit full screen" : "Full screen"} aria-pressed={full} style={{ marginLeft: "var(--space-2)" }}><Icon
-                    name={full ? "minimize-2" : "maximize-2"} size={15} /></button>
-                <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
-              </div>
-            </div>
-            {tab === "consumers"
-                ? <ResourceConsumers res={res} data={data} onOpenWorkload={(w) => {
-                  onClose();
-                  onOpenWorkload && onOpenWorkload(w);
-                }} />
-                : <ResourceInspectView res={res} data={data} />}
-          </div>
-        </React.Fragment>
-    );
-  }
+  const clamp = (v) => Math.round(Math.min(maxH, Math.max(PANEL_H_MIN, v)));
+  const startDrag = (e) => {
+    e.preventDefault();
+    const startY = e.clientY, startH = applied, max = maxH;
+    setDragging(true);
+    const move = (ev) => setHeight(Math.round(Math.min(max, Math.max(PANEL_H_MIN, startH + (startY - ev.clientY)))));
+    const up = () => {
+      setDragging(false);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const handleKeys = (e) => {
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHeight(clamp(applied + 24));
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHeight(clamp(applied - 24));
+    } else if (e.key === "Home" || e.key === "Enter") {
+      e.preventDefault();
+      setHeight(clamp(PANEL_H_DEFAULT));
+    }
+  };
+
+  const res = isRes ? panel.resource : null;
+  const k = res ? RES_KIND[res.kind] : null;
+  const title = res ? (res.obj.name || res.obj.ref) : panel.service.id;
+  const sub = res
+      ? k.label + (res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : "")
+      : panel.service.image;
+  const leadIcon = res ? k.icon : tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json";
+  const tabs = res
+      ? [{ id: "consumers", label: "Consumers" }, { id: "inspect", label: "Inspect" }]
+      : isNode
+          ? [{ id: "logs", label: "Agent logs" }, { id: "inspect", label: "Inspect" }]
+          : [{ id: "logs", label: "Logs" }, { id: "terminal", label: "Terminal" }, { id: "inspect", label: "Inspect" }];
+
+  const body = res
+      ? (tab === "consumers"
+          ? <ResourceConsumers res={res} data={data} onOpenWorkload={(w) => {
+            onClose();
+            onOpenWorkload && onOpenWorkload(w);
+          }} />
+          : <ResourceInspectView res={res} data={data} />)
+      : tab === "logs"
+          ? <LogsView service={panel.service} data={data} />
+          : tab === "terminal"
+              ? <TerminalView service={panel.service} data={data} probeMode={probeMode} />
+              : <InspectView service={panel.service} data={data} />;
 
   return (
-      <React.Fragment>
-        <div className="scrim" onClick={onClose} />
-        <div className={"drawer" + (full ? " full" : "")} role="dialog" aria-modal="true">
-          <div className="drawer-h">
-            <Icon name={tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json"} size={17} className="subtle" />
-            <div>
-              <div className="t">{panel.service.id}</div>
-              <div className="sub">{panel.service.image}</div>
-            </div>
-            <div style={{ marginLeft: "auto", display: "flex", gap: "var(--space-0-5)" }}>
-              <button className={"tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}
-                      style={{ height: 32 }}>{isNode ? "Agent logs" : "Logs"}</button>
-              {!isNode && (
-                  <button className={"tab" + (tab === "terminal" ? " active" : "")} onClick={() => setTab("terminal")} style={{ height: 32 }}>Terminal
-                  </button>
-              )}
-              <button className={"tab" + (tab === "inspect" ? " active" : "")} onClick={() => setTab("inspect")} style={{ height: 32 }}>Inspect
-              </button>
-              <button className="icon-btn" onClick={() => setFull((f) => !f)} title={full ? "Exit full screen" : "Full screen"}
-                      aria-label={full ? "Exit full screen" : "Full screen"} aria-pressed={full} style={{ marginLeft: "var(--space-2)" }}><Icon
-                  name={full ? "minimize-2" : "maximize-2"} size={15} /></button>
-              <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
-            </div>
+      <section ref={selfRef} tabIndex={-1} role="complementary" aria-label={title + " runtime panel"}
+               className={"rpanel" + (isFull ? " full" : "") + (dragging ? " dragging" : "")}
+               style={isFull ? undefined : { height: applied }}>
+        {!isFull && (
+            <div className="rp-handle" role="separator" aria-orientation="horizontal" tabIndex={0}
+                 aria-label="Resize panel" aria-valuenow={applied} aria-valuemin={PANEL_H_MIN} aria-valuemax={maxH}
+                 onPointerDown={startDrag} onKeyDown={handleKeys} onDoubleClick={() => setHeight(clamp(PANEL_H_DEFAULT))}
+                 title="Drag to resize · double-click to reset"><span className="rp-grip" /></div>
+        )}
+        <div className="drawer-h">
+          <Icon name={leadIcon} size={17} className="subtle dh-lead" />
+          <div className="dh-id">
+            <div className="t" title={title}>{title}</div>
+            <div className="sub" title={sub}>{sub}</div>
           </div>
-
-          {tab === "logs"
-              ? <LogsView service={panel.service} data={data} />
-              : tab === "terminal"
-                  ? <TerminalView service={panel.service} data={data} />
-                  : <InspectView service={panel.service} data={data} />}
+          <div className="dh-ctl">
+            {tabs.map((t) => (
+                <button key={t.id} className={"tab" + (tab === t.id ? " active" : "")} onClick={() => setTab(t.id)}
+                        style={{ height: 32 }}>{t.label}</button>
+            ))}
+            {forcedFull && (
+                <span className="dh-note" title={fullWhy}><Icon name="maximize-2" size={12} />full screen<span
+                    className="why"> · {fullWhyShort}</span></span>
+            )}
+            <button className="icon-btn" onClick={() => setFull((f) => !f)} disabled={forcedFull}
+                    title={forcedFull ? fullWhy : full ? "Exit full screen" : "Full screen"}
+                    aria-label={isFull ? "Exit full screen" : "Full screen"} aria-pressed={isFull}
+                    style={{ marginLeft: "var(--space-1)" }}><Icon name={isFull ? "minimize-2" : "maximize-2"} size={15} /></button>
+            <button className="icon-btn" onClick={onClose} aria-label="Close panel"><Icon name="x" size={16} /></button>
+          </div>
         </div>
-      </React.Fragment>
+        {body}
+      </section>
   );
 }
 
@@ -916,4 +1107,4 @@ function Toasts({ toasts, onDismiss }) {
   );
 }
 
-Object.assign(window, { ConfirmModal, CommandPalette, LogsDrawer, Toasts });
+Object.assign(window, { ConfirmModal, CommandPalette, RuntimePanel, Toasts, LogsView, TerminalView, InspectView });

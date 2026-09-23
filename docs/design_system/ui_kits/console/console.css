@@ -650,7 +650,9 @@ button {
     font-size: var(--text-sm);
 }
 
-/* ---- Logs / terminal drawer -------------------------------------------- */
+/* ---- Modal scrim (confirm, palette, sheets) ----------------------------- */
+/* The runtime panel below is a PUSH surface and deliberately has no scrim; this
+   one belongs to the modal overlays that do block the page. */
 .scrim {
     position: fixed;
     inset: 0;
@@ -667,31 +669,136 @@ button {
     }
 }
 
-.drawer {
-    position: fixed;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: 760px;
-    max-width: 92vw;
-    z-index: calc(var(--z-overlay) - 1);
-    background: var(--surface-1);
-    border-left: 1px solid var(--border-default);
-    box-shadow: var(--shadow-pop);
+/* ---- Workspace + runtime panel ------------------------------------------
+   The runtime panel (logs / terminal / inspect / consumers) docks at the BOTTOM
+   of the workspace and pushes the page instead of covering it, so there is no
+   scrim here — .scrim stays for the modal surfaces (confirm, palette, sheets).
+   .ws-body wraps the page + the panel. With no panel it is transparent to the
+   layout: .main keeps scrolling and the top bar scrolls away as before. With a
+   panel open .main stops scrolling, so the top bar and banners stay put and the
+   page scrolls inside .content above the panel. */
+.ws-body {
     display: flex;
     flex-direction: column;
-    transform: translateX(12px);
-    opacity: 0;
-    animation: slidein var(--dur-slow) var(--ease-out) forwards;
+    flex: 1 0 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
 }
 
-/* @keyframes slidein lives in surfaces.css */
-.drawer.full {
-    width: 100vw;
-    max-width: 100vw;
+.main.ws {
+    overflow: hidden;
+}
+
+.main.ws > .ws-body {
+    flex: 1 1 0;
+    overflow: hidden;
+}
+
+.main.ws > .ws-body > .content {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.rpanel {
+    flex: none;
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border-default);
+    animation: rp-in var(--dur-slow) var(--ease-out);
+}
+
+.rpanel:focus {
+    outline: none;
+}
+
+@keyframes rp-in {
+    from {
+        transform: translateY(10px);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+/* Full screen covers the viewport — chosen by the operator, or forced when the
+   workspace cannot seat a 200px panel plus 240px of page (or on a phone). */
+.rpanel.full {
+    position: fixed;
+    inset: 0;
+    height: auto !important;
+    z-index: var(--z-overlay);
+    border-top: none;
+    animation: none;
+}
+
+.rpanel.dragging, .rpanel.dragging * {
+    user-select: none;
+}
+
+.rpanel.dragging {
+    animation: none;
+}
+
+/* Swallows pointer events over the page (incl. iframes) mid-drag. */
+.rpanel.dragging::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+}
+
+/* Resize affordance on the top edge: drag, double-click to reset, or focus it
+   and use ↑ / ↓ / Home. */
+.rp-handle {
+    position: absolute;
+    top: -5px;
     left: 0;
     right: 0;
-    border-left: none;
+    height: 11px;
+    z-index: 3;
+    cursor: row-resize;
+    touch-action: none;
+}
+
+.rp-handle::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--primary);
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.rp-handle:hover::after, .rp-handle:focus-visible::after, .rpanel.dragging .rp-handle::after {
+    opacity: 1;
+}
+
+.rp-handle:focus-visible {
+    outline: none;
+}
+
+.rp-grip {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    margin-left: -18px;
+    width: 36px;
+    height: 3px;
+    border-radius: var(--radius-full);
+    background: var(--border-strong, var(--border-default));
+    pointer-events: none;
 }
 
 .drawer-h {
@@ -700,6 +807,27 @@ button {
     gap: var(--space-2-5);
     padding: var(--space-3-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
+    flex: none;
+    container-type: inline-size;
+}
+
+.drawer-h .dh-lead {
+    flex: none;
+}
+
+/* Identity truncates; the controls never get pushed off the edge. */
+.drawer-h .dh-id {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.drawer-h .dh-ctl {
+    margin-left: auto;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-0-5);
 }
 
 .drawer-h .t {
@@ -711,6 +839,52 @@ button {
     font-family: var(--font-mono);
     font-size: var(--text-caption);
     color: var(--fg-subtle);
+}
+
+.drawer-h .t, .drawer-h .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dh-note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+    white-space: nowrap;
+    flex: none;
+}
+
+/* Header never overflows: the least load-bearing parts drop out first. */
+@container (max-width: 680px) {
+    .drawer-h .dh-note {
+        padding: 0 var(--space-1);
+    }
+
+    .drawer-h .dh-note .why {
+        display: none;
+    }
+}
+
+@container (max-width: 560px) {
+    .drawer-h .sub {
+        display: none;
+    }
+}
+
+@container (max-width: 440px) {
+    .drawer-h .dh-lead {
+        display: none;
+    }
+
+    .drawer-h {
+        gap: var(--space-1-5);
+        padding: var(--space-2-5) var(--space-3);
+    }
 }
 
 .term {
@@ -1155,7 +1329,7 @@ button {
 }
 
 /* ---- Logs toolbar ------------------------------------------------------- */
-/* All three drawer toolbars (Logs / Terminal / Inspect) share one fixed height
+/* All three panel toolbars (Logs / Terminal / Inspect) share one fixed height
    so switching tabs never shifts the content below. */
 .logs-bar, .sess-bar {
     min-height: 49px;
@@ -1212,6 +1386,7 @@ button {
 }
 
 .toggle {
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1-5);
@@ -1330,6 +1505,133 @@ button {
     margin-left: auto;
 }
 
+/* Attached-shell read-out. The shell is resolved automatically by probing the
+   policy candidates in order (see TerminalView) — this states the result, it is
+   not a picker. Overriding is an explicit, separately-labelled action. */
+.sess-shell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+}
+
+.sess-shell .path {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg);
+}
+
+.sess-shell .how {
+    font-size: var(--text-nano);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+    background: var(--surface-3);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-1-5);
+}
+
+.sess-shell .how.custom {
+    color: var(--primary);
+    background: var(--primary-bg);
+}
+
+.sess-shell.bad {
+    color: var(--danger-fg);
+}
+
+/* Override row — a custom command starts a NEW session; it never swaps the
+   command under a live one. */
+.sess-override {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3-5);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.sess-override input, .sess-recover input {
+    flex: 1;
+    min-width: 180px;
+    height: 28px;
+    padding: 0 var(--space-2);
+    background: var(--surface-1);
+    color: var(--fg);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.sess-override input:focus-visible, .sess-recover input:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
+}
+
+.sess-override .hint, .sess-recover .hint {
+    flex-basis: 100%;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--fg-faint);
+}
+
+/* Probe trace in the no-shell recovery state — every candidate that was tried,
+   in order, with its result. Operators need the evidence, not just the verdict. */
+.probe-list {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-1);
+    text-align: left;
+}
+
+.probe-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1-5) var(--space-2-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.probe-list li:first-child {
+    border-top: none;
+}
+
+.probe-list .p {
+    color: var(--fg-muted);
+}
+
+.probe-list .r {
+    color: var(--danger-fg);
+}
+
+.sess-recover {
+    display: block;
+    margin-top: var(--space-4);
+    text-align: left;
+}
+
+.sess-recover .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1-5);
+}
+
+.sess-recover .hint {
+    display: block;
+    margin-top: var(--space-2);
+}
+
 /* Log-source / inspect-target picker — shares the dense select contract. */
 .logs-task {
     display: inline-flex;
@@ -1425,12 +1727,6 @@ button {
     color: var(--fg-faint);
 }
 
-/* Roomier drawer on large desktops so the session bar never wraps. */
-@media (min-width: 1680px) {
-    .drawer {
-        width: 920px;
-    }
-}
 
 /* ============================================================================
    SPEC-ALIGNMENT ADDITIONS — dashboard (exception-first), workloads, status &
@@ -1986,7 +2282,7 @@ button {
     color: var(--fg-subtle);
 }
 
-/* ---- Resource drawer · consumers list ----------------------------------- */
+/* ---- Resource panel · consumers list ----------------------------------- */
 /* Answers “what breaks if I remove this” before Remove is reached. Rows are
    navigational (they open the workload), so they get the .rowlink affordance. */
 .rescon {
@@ -3188,10 +3484,6 @@ button {
     .prune {
         grid-template-columns: repeat(3, 1fr);
     }
-
-    .drawer {
-        width: 70vw;
-    }
 }
 
 /* ---- Mobile (≤768px): off-canvas nav, single column, cards & sheets ------- */
@@ -3406,13 +3698,8 @@ button {
         display: none;
     }
 
-    /* Side drawer & command palette become full-height sheets */
-    .drawer {
-        width: 100%;
-        max-width: 100%;
-        border-left: none;
-    }
-
+    /* Command palette becomes a full-height sheet. The runtime panel is already
+       full screen at this width — <RuntimePanel> forces it in JS. */
     .palette {
         width: 100%;
         max-width: 100%;
@@ -4589,12 +4876,16 @@ html {
     background: var(--danger);
 }
 
+.demo-dot.warn {
+    background: var(--warn);
+}
+
 .demo-menu {
     position: absolute;
     bottom: calc(100% + var(--space-1));
     left: 0;
     z-index: var(--z-popover);
-    width: 236px;
+    width: 252px;
     box-sizing: border-box;
     background: var(--surface-2);
     border: 1px solid var(--border-default);
@@ -4644,7 +4935,7 @@ html {
 
 .demo-foot {
     margin-top: var(--space-1-5);
-    padding: var(--space-2) var(--space-2) var(--space-0-5);
+    padding: var(--space-2) var(--space-2) var(--space-1-5);
     border-top: 1px solid var(--border-subtle);
     font-size: var(--text-nano);
     line-height: 1.5;

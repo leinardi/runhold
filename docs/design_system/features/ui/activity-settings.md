@@ -34,8 +34,7 @@ asked. Every menu except the time range shows a per-value count, taken server-si
 on `GET /api/audit`) over the whole matching log with every other filter applied but its own; a
 value with no matching events is left out. The free-text search narrows the loaded page only, so
 the counts do not reflect it. **Clear filters** appears the moment any control leaves its default, followed by the
-"X of Y events" tally. On a phone the facets collapse into the filter bottom sheet
-([Viewports](viewports.md)).
+"X of Y events" tally. On a phone the facets collapse into the filter bottom sheet ([Viewports](viewports.md)).
 
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 
@@ -107,7 +106,7 @@ Different surfaces show timestamps at different granularities. Use the following
 | Activity log rows | local date/time | Matches Maintenance recent runs and keeps audit entries unambiguous across days. |
 | Dashboard — Recent activity feed | local date/time | Same data source as Activity; must agree. |
 | Workload timeline tab | `HH:MM:SS` | Sub-minute ordering matters when a rollback spans multiple events within the same minute. |
-| Logs drawer lines | `HH:MM:SS.mmm` | Log lines need millisecond precision for debugging performance and race conditions. |
+| Runtime panel log lines | `HH:MM:SS.mmm` | Log lines need millisecond precision for debugging performance and race conditions. |
 
 All times are displayed in the user's local timezone unless the user is explicitly viewing a UTC-sourced field (e.g., a scheduled job's cron
 expression). Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
@@ -218,11 +217,11 @@ The Appearance section renders `.set-row` rows. Each row has a label + help text
 ### Terminal policy
 
 Terminal policy itself is file-defined and read at startup, so this section has nothing to edit. What it shows instead is the live sessions
-that policy produced: one `.tbl.flip` row per session with container (linking to Container Detail), node, owner, shell, a state pill
-(`starting` / `attached` / `detached` / `ending`), started, and last input. `detached` is neutral, not a warning — a session nobody is
+that policy produced: one `.tbl.flip` row per session with container (linking to Container Detail), node, owner, shell, a state pill (`starting` /
+`attached` / `detached` / `ending`), started, and last input. `detached` is neutral, not a warning — a session nobody is
 attached to is the resting state of a resumable session.
 
-Each row carries one action, **End session**, behind the same danger confirm as the terminal drawer's: it stops Runhold managing the session
+Each row carries one action, **End session**, behind the same danger confirm as the terminal panel's: it stops Runhold managing the session
 and asks the node agent to detach, which is not the same as terminating the container process. Any admin may see and end a session; only the
 identity that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and shows an empty state when
 nothing is running.

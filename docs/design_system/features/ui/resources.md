@@ -30,8 +30,8 @@ status. The Remove button is disabled with an explanatory tooltip when the resou
 > Remove opens the dangerous-action preflight; when it is disabled the tooltip names the real
 > reason — in use, consumers unknown, or a driver/scope Runhold does not support removing.
 
-A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks
-*inside* the preflight, where an admin can read what they would be overriding and turn on an
+A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks *inside* the preflight, where an admin can read what
+they would be overriding and turn on an
 explicit switch. Hiding the action instead would leave the operator with no way to learn why, and
 the override is audited (`prune.protect_override`) precisely so that it can be offered.
 
@@ -54,8 +54,8 @@ independent boolean toggles — because its tabs already carry the axis a quick-
   secrets, or
   dangling images). Hidden on the **Images** tab. Live count reflects the filtered result.
 - **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
-  references whose last update check failed. The failure is a state of the Update badge and its own
-  **Failure** column, never a third verdict; this chip is how an operator finds those rows across a
+  references whose last update check failed. The failure is a state of the Update badge and its own **Failure** column, never a third verdict; this
+  chip is how an operator finds those rows across a
   long list. These two stay loose toggles rather than a segmented group precisely because they are
   independent narrowings, not one axis.
 - **Clear filters** — appears the moment any control leaves its default.
@@ -71,13 +71,13 @@ independent boolean toggles — because its tabs already carry the axis a quick-
 
 Every tab's Actions column offers the same read-only pair, plus removal where the tab supports it:
 
-- **Inspect** and **Show consumers** open the **same drawer** in resource mode, as two tabs
-  (**Consumers | Inspect**). Both are read-only, so neither is confirmed and neither is audited.
+- **Inspect** and **Show consumers** open the **same bottom runtime panel** in resource mode, as two tabs (**Consumers | Inspect**). Both are
+  read-only, so neither is confirmed and neither is audited.
     - **Consumers** answers "what breaks if I remove this" *before* Remove is reached: one row per
       workload that declares the object, saying how it declares it (attached / mounted at a path /
       config source / secret source / declared reference) and on which node, each row opening that
       workload. It is the same projection behind the **Used by** count and the **Safe to remove?**
-      verdict, so the drawer and the row that opened it cannot disagree. When the answer is
+      verdict, so the panel and the row that opened it cannot disagree. When the answer is
       `unknown` the list is still shown, marked as possibly incomplete — a stale list beside an
       explicit warning is more use than no list.
     - **Inspect** prints the object's raw `docker <kind> inspect` JSON. Secrets stay
@@ -86,7 +86,7 @@ Every tab's Actions column offers the same read-only pair, plus removal where th
   blocked Remove names *which* refusal it is: "in use" is a decided answer, while an `unknown`
   consumer inventory is Runhold saying it cannot tell — never the same message.
 
-> **Implementation availability:** the drawer is live as of v0.6 Phase 3, backed by four read-only
+> **Implementation availability:** the panel is live as of v0.6 Phase 3, backed by four read-only
 > endpoints (`GET /api/{networks,volumes,configs,secrets}/{id}/inspect`) that return the daemon's
 > own document. Two gaps remain. Consumer rows name the workload and its kind but not *how* it
 > declares the object or which node it runs on: `ResourceConsumer` carries neither field, so adding
@@ -160,8 +160,8 @@ carries the danger tone when the last check failed, and the age shown is of the 
 reported (`lastSuccessAt`), which does not advance on a failed check.
 
 **Re-check** is a per-row action in the Actions column. A check is monitor-only — it reads the
-registry and mutates nothing — so it is not confirmed and not audited, and its progress is
-**inline on the button** (idle → checking… → done ✓), never a modal. A failed check returns the
+registry and mutates nothing — so it is not confirmed and not audited, and its progress is **inline on the button** (idle → checking… → done ✓), never
+a modal. A failed check returns the
 button to idle so it can be retried and reports why in a toast that links to registry settings. A
 note above the table states the guarantee: re-checking never changes what is running.
 

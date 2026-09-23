@@ -21,7 +21,7 @@ Desktop is the implicit default (no media query). Two override breakpoints drive
 | Viewport | Trigger | Reflow rule |
 | --- | --- | --- |
 | Desktop | default (no query) | Full shell: 236px sidebar, multi-column grids, dense tables. |
-| Tablet | `≤ 1024 px` | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; side drawer shrinks to 70vw. |
+| Tablet | `≤ 1024 px` | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; the runtime panel stays a bottom dock, clamped so 240px of page remains. |
 | Mobile | `≤ 768 px` | Sidebar becomes off-canvas drawer (hamburger in topbar); `.tbl.flip` activates; activity rows 7-col→2-col; modals become bottom sheets. |
 
 ## Layout Reflow
@@ -47,24 +47,24 @@ mobile (≤ 768 px):
 ### Workbench
 
 ```text
-desktop / wide tablet:
+desktop / tablet (workspace ≥ 440px tall):
 ┌──────────────────────────────────────┐
-│ header + action bar                  │
-├──────────────┬───────────────────────┤
-│ detail body  │ logs / terminal pane  │
-└──────────────┴───────────────────────┘
+│ top bar + banners (pinned)           │
+├──────────────────────────────────────┤
+│ detail body (scrolls, full width)    │
+├──────────────────────────────────────┤
+│ logs / terminal panel (bottom dock)  │
+└──────────────────────────────────────┘
 
-narrow tablet / mobile:
+workspace < 440px tall, or phone (≤ 768 px):
 ┌──────────────────────────────────────┐
-│ header + action bar (sticky)         │
-├──────────────────────────────────────┤
-│ detail body                          │
-├──────────────────────────────────────┤
-│ logs / terminal pane (full sheet)    │
+│ logs / terminal panel (full screen)  │
 └──────────────────────────────────────┘
 ```
 
-Side drawers become full-height sheets below 1024 px. Bottom panels become full-screen sheets below 768 px and dismiss with a swipe-down gesture.
+The runtime panel docks at the **bottom of the workspace at every width** and pushes the page above it — it never becomes a side drawer and never
+covers the page. It goes full screen automatically when the workspace cannot seat a 200px panel plus 240px of page, and always on a smartphone (≤ 768
+px) — see [Panels and overlays](panels-and-overlays.md#runtime-panel-bottom-dock).
 
 ### Tables → Cards
 
@@ -103,7 +103,8 @@ Surfaces that cannot trivially reflow need explicit mobile design:
 - **Activity rows:** drop 7-column grid for a 2-column layout (icon | stacked text) at ≤ 768 px. Jump button hidden.
 - **Maintenance job rows:** wrap at ≤ 768 px; result line and action toolbar each go full-width on their own lines.
 - **Resources tab strip:** `overflow-x: auto` with `flex-wrap: nowrap` at ≤ 768 px so all tabs scroll horizontally.
-- **Side drawers and command palette:** become full-height sheets (100vw, no border-radius on sides) at ≤ 768 px.
+- **Runtime panel:** always full screen at ≤ 768 px (resize and the full-screen toggle are disabled, with the reason in the header). The command
+  palette becomes a full-height sheet (100vw, no border-radius on sides).
 - **Modals:** anchor to the bottom of the screen (bottom sheet pattern, top corners rounded) at ≤ 768 px.
 - **Multi-replica terminal selector:** desktop dropdown becomes a full-screen list on mobile; user picks the replica, then enters terminal.
 - **xterm.js terminal:** full-screen sheet on mobile; on-screen toolbar exposes `Esc`, `Tab`, `Ctrl`, arrow keys; pinch-to-zoom for font sizing.
@@ -113,8 +114,8 @@ Surfaces that cannot trivially reflow need explicit mobile design:
 
 Implemented at ≤ 768 px in `components/detail/DetailActionBar.vue` (fixed bottom bar, primary safe
 action plus an overflow sheet), `components/FilterSheet.vue` (filters behind a "Filters (n)" button),
-`components/TerminalSession.vue` (the on-screen key row) and `components/RuntimeDrawer.vue` (the
-replica picker as a full-screen list). All four read the same breakpoint through
+`components/TerminalSession.vue` (the on-screen key row) and `components/RuntimePanel.vue` (the
+replica picker as a full-screen list, and the always-full-screen rule). All four read the same breakpoint through
 `composables/useMediaQuery.ts` rather than restating it.
 
 ## Touch Targets and Gestures

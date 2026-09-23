@@ -31,8 +31,8 @@ The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px
   disk. A node whose agent has never reported a reading shows no figures at all — absent is not zero — and an offline agent's last reading is marked
   stale rather than shown as current: the projection stops reporting pressure for a host whose session is gone, because the reading froze when the
   heartbeat did, and the offline agent is reported instead.
-- **Stats row:** a 2×2 grid — top row services count + containers count (*what is running here*), bottom row CPU count
-  (`8 vCPU`) + total memory (`32 GiB RAM`) (*what the host has*). Fixed two-column tracks, not a wrapping row: four
+- **Stats row:** a 2×2 grid — top row services count + containers count (*what is running here*), bottom row CPU count (`8 vCPU`) + total memory
+  (`32 GiB RAM`) (*what the host has*). Fixed two-column tracks, not a wrapping row: four
   stats never fit on one line at this grid's 300px track, so a flex row always orphaned the last item. The split
   follows the semantic grouping rather than cosmetic balance, and the arrangement is deterministic at every width.
 
@@ -62,7 +62,8 @@ roles in their fixed order (see the **Filter bar** spec card):
   counts, so "pick exactly one of these" reads differently from a facet menu:
     - **All** — no filter applied.
     - **Online** — nodes with a healthy agent heartbeat.
-    - **Offline / Degraded** — nodes whose agent is disconnected or cannot reach its Docker daemon (maps to Degraded + Offline from the [Agent Status](#agent-status) matrix).
+    - **Offline / Degraded** — nodes whose agent is disconnected or cannot reach its Docker daemon (maps to Degraded + Offline from
+      the [Agent Status](#agent-status) matrix).
 - **Role** (role 3) — single-select facet menu over the Swarm role (manager / worker), AND-ed with
   the quick filter. Counts are computed against the other active filters, and a value with no rows
   is omitted — a menu never offers a filter that returns nothing.
@@ -124,8 +125,8 @@ reported yet" until this node's agent reports one. Collapses to 2 columns at ≤
   behaviour, plus `role="button"`, `tabIndex`, and Enter/Space — the same pattern as the Maintenance recent-runs
   rows. A row naming a resource that has a detail page must be able to reach it; the alternative is a dead end
   on the one screen an operator lands on while diagnosing that node.
-- "Prune preview" — the **result surface** for the action-bar dry run: five category tiles in a 5-column grid
-  (containers, images, networks, volumes, build cache) showing item counts and sizes, with the time the dry run
+- "Prune preview" — the **result surface** for the action-bar dry run: five category tiles in a 5-column grid (containers, images, networks, volumes,
+  build cache) showing item counts and sizes, with the time the dry run
   was taken. Volumes are opt-in (unchecked by default) and excluded from the reclaimable total.
 
   The card is **not collapsible**. A prune preview is a query against the engine, not a disclosure, so its states
@@ -150,15 +151,15 @@ At ≤ 1024 px the grid collapses to single column.
 
 ## Operational Actions
 
-- **Inspect** — read-only engine info, labels, and Docker version data. Opens the shared runtime **drawer** on its Inspect tab, the same drawer
+- **Inspect** — read-only engine info, labels, and Docker version data. Opens the shared runtime **panel** on its Inspect tab, the same panel
   "View agent logs" opens on its logs tab — one surface per node, two tabs, not two unrelated panels. The payload is `docker info` shaped, not a
   service or container inspect: a node is not a runtime object, and reusing the service document would print a plausible-looking record of
   something that does not exist. Runhold's own view of the host (agent state, last seen, leader) sits in a namespaced `Runhold` block so it is
   never mistaken for something the Docker API returned. A node panel offers **Agent logs + Inspect only** — there is no container to attach to, so
-  a Terminal tab would be a dead affordance. The node card's Inspect icon button opens the same drawer; it is the same label, so it does the same
+  a Terminal tab would be a dead affordance. The node card's Inspect icon button opens the same panel; it is the same label, so it does the same
   thing (Prune on the card stays a navigation, because a prune needs the detail page's preflight).
-- **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache).
-  **Admin-only**, and disabled while the agent is unreachable. Runs on demand and renders into the Prune preview card below; it is a
+- **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache). **Admin-only**,
+  and disabled while the agent is unreachable. Runs on demand and renders into the Prune preview card below; it is a
   query, so nothing is shown there until it has been run.
 - **Run prune** (v0.7) — prunes this node now, applying the prune job's configured policy to this one target. Admin-only, and disabled while the
   agent is unreachable. It opens a dangerous-action preflight (see

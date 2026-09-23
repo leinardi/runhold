@@ -106,8 +106,10 @@ The section has a header row — icon + "Problems" label + danger count badge. I
 - A categorical tag pill (e.g., "Swarm service", "Node", "Image refresh").
 - A right chevron (`›`).
 
-Clicking a row navigates directly to the affected workload, container, node, or job. For offline- and degraded-agent rows, the link targets the affected node
-detail, or Settings → Agents when the agent is bound to no node (Docker unreachable since its first start); node-local actions (logs, terminal, prune) remain disabled until the agent reconnects (offline) or reaches its Docker daemon again (degraded). See
+Clicking a row navigates directly to the affected workload, container, node, or job. For offline- and degraded-agent rows, the link targets the
+affected node
+detail, or Settings → Agents when the agent is bound to no node (Docker unreachable since its first start); node-local actions (logs, terminal, prune)
+remain disabled until the agent reconnects (offline) or reaches its Docker daemon again (degraded). See
 [Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix.
 
 When the Problems section has no rows, the empty-state copy is defined in
@@ -143,8 +145,7 @@ The section uses the same card pattern as Problems, but rows are **not clickable
 
 - An icon tile.
 - A name and explanation line.
-- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** /
-  **"Preview & run prune"** depending on opportunity type.
+- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** / **"Preview & run prune"** depending on opportunity type.
 
 ## Recent Activity
 

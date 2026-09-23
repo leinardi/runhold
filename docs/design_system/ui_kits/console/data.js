@@ -1379,7 +1379,7 @@ window.DL = (function() {
       { name: "promtail_legacy", created: "210d ago", labels: [] }
     ],
     /* Every secret a workload declares has a row here, so the derived "Used by
-       services" count and the consumers drawer describe the same cluster the
+       services" count and the consumers panel describe the same cluster the
        workload list does. `smtp_password` is declared by nothing on purpose — it
        is the unused, safe-to-remove case. */
     secrets: [
@@ -1984,10 +1984,13 @@ window.DL = (function() {
     { t: "14:02:08.991", lvl: "info", msg: "claimed batch id=8840 size=64" }
   ];
 
-  const shells = ["/bin/sh", "/bin/bash", "/busybox/sh"];
+  /* Shell candidates in PROBE ORDER — Terminal policy (file-defined, read at
+     startup). The agent attaches the first one that exists; operators never
+     pick from this list, they see what was found. */
+  const shells = ["/bin/bash", "/bin/sh", "/busybox/sh"];
 
   /* ---- Consumers — ONE derivation, used by both the Resources tables and the
-     resource drawer. A resource's “used by” count and its consumers list can no
+     resource panel. A resource's “used by” count and its consumers list can no
      longer disagree, because they are the same function. Consumers are read out
      of the declared workload specs (networks / volume mounts / configs /
      secrets / image reference), never authored a second time. */
@@ -2008,7 +2011,7 @@ window.DL = (function() {
   }
 
   /* Counts and removability are DERIVED from consumersOf, so “Used by”, “Safe to
-     remove?”, the blocked Remove tooltip, and the drawer always agree. Authored
+     remove?”, the blocked Remove tooltip, and the panel always agree. Authored
      flags survive only where they encode something consumers can't express:
      `system` (predefined Docker networks are never removable) and `protected`
      (operator-marked, keeps data even at zero consumers). */

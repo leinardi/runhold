@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* App — orchestrates views, navigation, confirmations, drawer & toasts.
+/* App — orchestrates views, navigation, confirmations, the bottom runtime panel & toasts.
    Nav taxonomy + chord shortcuts are canonical (navigation.md / keyboard-shortcuts.md). */
 const { useState, useEffect, useCallback, useRef } = React;
 
@@ -45,6 +45,9 @@ function App() {
   const [toasts, setToasts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [connLost, setConnLost] = useState(false);
+  /* DEBUG ONLY — which outcome the terminal's automatic shell probe renders
+     ("auto" | "fallback" | "none"). Driven by the sidebar Demo state switch. */
+  const [shellMode, setShellMode] = useState("auto");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // Manual backend re-sync: refreshing state + last-success timestamp, plus a
@@ -54,6 +57,9 @@ function App() {
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   const [clock, setClock] = useState(() => Date.now());
   const mainRef = useRef(null);
+  // The workspace box the page and the bottom runtime panel share. The panel
+  // measures it to clamp its own height (panels-and-overlays.md § Runtime panel).
+  const wsRef = useRef(null);
 
   const data = { ...DL, workloads, maintenance: maintJobs };
   const selectedWorkload = workloads.find((w) => w.id === selectedId);
@@ -137,7 +143,17 @@ function App() {
   // pinned that padding reads as dead space, so `.stuck` tightens it. Driven
   // off the .main scroll port (a sentinel can't be styled from CSS alone).
   useEffect(() => {
-    const port = mainRef.current && mainRef.current.parentElement;
+    // The scroll port moves: .main normally, .content while the bottom runtime
+    // panel is docked. Find whichever ancestor-or-self actually scrolls.
+    const port = (() => {
+      let n = mainRef.current;
+      while (n) {
+        const o = getComputedStyle(n).overflowY;
+        if (o === "auto" || o === "scroll") return n;
+        n = n.parentElement;
+      }
+      return null;
+    })();
     if (!port) return;
     let band = null;
     const upd = () => {
@@ -153,7 +169,7 @@ function App() {
       port.removeEventListener("scroll", upd);
       window.removeEventListener("resize", upd);
     };
-  }, [view, loading]);
+  }, [view, loading, !!panel]);
 
   const pushToast = useCallback((t) => {
     const id = Math.random().toString(36).slice(2);
@@ -218,9 +234,11 @@ function App() {
       }
       if (inField(e.target)) return;
       if (e.key === "Escape") {
+        // The runtime panel owns Esc while it is open (full screen → docked →
+        // closed), so the global handler must not close it out from under that
+        // sequence — keyboard-shortcuts.md § Panel control.
         setPaletteOpen(false);
         setConfirm(null);
-        setPanel(null);
         setNavOpen(false);
         return;
       }
@@ -493,6 +511,31 @@ function App() {
     }
   });
 
+  // Revoke an agent's credential (Settings → Agents). Withdraws trust only —
+  // nothing on the host changes; re-enrolling the hostname reuses the record.
+  const doRevokeAgent = (a, onDone) => setConfirm({
+    kind: "danger", icon: "key-round", wide: true, title: "Revoke this agent's credential?",
+    body: `<b>${a.hostname}</b> will no longer be able to connect to this controller.`,
+    steps: [
+      "The agent's session ends immediately and its token stops working. Logs, terminals and node-local actions on that host become unavailable.",
+      "What the agent last reported stays listed but stops being updated, so it ages like any other agent that has gone away.",
+      "<b>Nothing on the host is changed.</b> Its containers and services keep running exactly as declared; only the controller's trust in what it reports is withdrawn.",
+      "Enrolling the same hostname again reuses this agent and issues a new token, so its history stays attached.",
+      "The revocation is recorded in the audit log."
+    ],
+    note: `<b>Node-scoped:</b> this revokes the credential held by <span class="mono">${a.hostname}</span> only. Other nodes' agents are unaffected.`,
+    scope: "Runhold won't change your Compose files.",
+    confirmLabel: "Revoke credential", confirmIcon: "key-round",
+    onConfirm: () => {
+      setConfirm(null);
+      onDone && onDone();
+      pushToast({
+        kind: "ok", icon: "circle-check", title: `Revoked credential for ${a.hostname}`, msg: "Recorded in audit log.",
+        actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }]
+      });
+    }
+  });
+
   const doPreflight = (r) => setConfirm({
     kind: "danger", icon: "alert-triangle", preflight: true, title: `Remove ${r.kind} “${r.name}”?`,
     usedBy: "no active consumers", protectedLabels: "—", lastSeen: "not in use",
@@ -534,7 +577,7 @@ function App() {
   const openTerminal = (w) => setPanel({ service: w, mode: "terminal" });
   const openInspect = (w) => setPanel({ service: w, mode: "inspect" });
 
-  /* Resources actions — Inspect and Show consumers open the SAME drawer as the
+  /* Resources actions — Inspect and Show consumers open the SAME panel as the
      workload actions, in resource mode (Consumers | Inspect). Both are read-only. */
   const openResource = (kind, obj, mode) => setPanel({ resource: { kind: kind, obj: obj }, mode: mode || "consumers" });
 
@@ -628,9 +671,9 @@ function App() {
     });
   };
 
-  /* Node-scoped drawer panels — one shape for both tabs, so "Inspect" and
-     "View agent logs" open the SAME drawer on different tabs rather than two
-     unrelated surfaces. `_node` is what tells the drawer this is a host. */
+  /* Node-scoped panels — one shape for both tabs, so "Inspect" and
+     "View agent logs" open the SAME panel on different tabs rather than two
+     unrelated surfaces. `_node` is what tells the panel this is a host. */
   const nodePanel = (n, mode) => setPanel({
     service: {
       id: n.id + " · agent",
@@ -663,8 +706,8 @@ function App() {
     return Math.round(m / 60) + "h ago";
   })();
   // Refresh lives in the top bar on every screen EXCEPT Settings (nothing to
-  // re-sync) and while a drawer is open (logs / terminal / inspect own their
-  // own streaming refresh).
+  // re-sync) and while the runtime panel is open (logs / terminal / inspect own
+  // their own streaming refresh).
   const showRefresh = view !== "settings" && !panel;
 
   return (
@@ -672,8 +715,9 @@ function App() {
         <a href="#dl-main" className="skip-link">Skip to content</a>
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)}
-                 connLost={connLost} onToggleConn={() => setConnLost((v) => !v)} />
-        <div className="main">
+                 connLost={connLost} onToggleConn={() => setConnLost((v) => !v)}
+                 shellMode={shellMode} onSetShellMode={setShellMode} />
+        <div className={"main" + (panel ? " ws" : "")}>
           <Topbar connLost={connLost} agentOffline={agentOffline} theme={theme} onCycleTheme={cycleTheme}
                   onToggleConn={() => setConnLost((v) => !v)} onOpenPalette={() => setPaletteOpen(true)} onNav={nav}
                   onOpenNav={() => setNavOpen(true)}
@@ -702,61 +746,68 @@ function App() {
               </div>
           )}
 
-          <main className="content" id="dl-main" role="main" ref={mainRef} tabIndex={-1}>
-            {loading ? (
-                <Skeleton rows={view === "nodes" ? 3 : 6} />
-            ) : (
-                <React.Fragment>
-                  {view === "dashboard" &&
-                      <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav}
-                                 onReleaseInfo={doReleaseInfo} />}
-                  {view === "workloads" &&
-                      <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
-                                 onRestart={doRestart} onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop}
-                                 onCopy={doCopy} />}
-                  {view === "workload" && selectedWorkload && (
-                      <WorkloadDetail workload={selectedWorkload} data={data} onBack={() => nav("workloads")}
-                                      onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal}
-                                      onInspect={openInspect} onMore={doMore}
-                                      onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy}
-                                      onOpenContainer={openContainer} onOpenTask={openTaskInspect} onOpenNode={openNode} />
-                  )}
-                  {view === "container" && selectedContainer && (
-                      <ContainerDetail container={selectedContainer} data={data} onBack={() => nav("containers")}
-                                       onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer}
-                                       onOpenTask={openTaskInspect}
-                                       onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
-                                       onRestart={doContainerRestart} onStop={doContainerStop} onRemove={doContainerRemove} onCopy={doCopy} />
-                  )}
-                  {view === "containers" && <Containers data={data} onOpenContainer={openContainer} onOpenWorkload={openWorkload} onLogs={openLogs}
-                                                        onTerminal={openTerminal} onRestart={doContainerRestart} />}
-                  {view === "resources" &&
-                      <Resources data={data} onPreflight={doPreflight} onToast={pushToast} onNav={nav} onOpenResource={openResource} />}
-                  {view === "nodes" && <Nodes data={data} onOpenNode={openNode} onInspect={openNodeInspect} />}
-                  {view === "node" && selectedNode && (
-                      <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
-                                  onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs}
-                                  onOpenWorkload={openWorkload} onInspect={openNodeInspect} />
-                  )}
-                  {view === "maintenance" && (
-                      <Maintenance data={data} runStates={jobRuns} onOpenJob={openJob} onRunJob={doRunJob}
-                                   onDryRun={doDryRun} onNewJob={doNewJob} onNav={nav} />
-                  )}
-                  {view === "maintjob" && selectedJob && (
-                      <MaintenanceDetail job={selectedJob} data={data} runState={jobRuns[selectedJob.id] || "idle"}
-                                         onBack={() => nav("maintenance")} onRun={doRunJob} onDryRun={doDryRun}
-                                         onToggleEnabled={doToggleJob} onEditSchedule={doEditSchedule} onDelete={doDeleteJob}
-                                         onCopy={doCopy} onNav={nav} onOpenNode={openNode} />
-                  )}
-                  {view === "activity" &&
-                      <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
-                  {view === "settings" &&
-                      <Settings key={settingsSection} data={data} initialSection={settingsSection} theme={theme} onTheme={setTheme}
-                                reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
-                                onDensity={setDensity} />}
-                </React.Fragment>
-            )}
-          </main>
+          {/* Workspace: the page and the docked runtime panel. With a panel open
+              .main stops scrolling, the top bar and banners stay put, and the
+              page scrolls inside .content above the panel (push, not overlay). */}
+          <div className="ws-body" ref={wsRef}>
+            <main className="content" id="dl-main" role="main" ref={mainRef} tabIndex={-1}>
+              {loading ? (
+                  <Skeleton rows={view === "nodes" ? 3 : 6} />
+              ) : (
+                  <React.Fragment>
+                    {view === "dashboard" &&
+                        <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav}
+                                   onReleaseInfo={doReleaseInfo} />}
+                    {view === "workloads" &&
+                        <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
+                                   onRestart={doRestart} onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop}
+                                   onCopy={doCopy} />}
+                    {view === "workload" && selectedWorkload && (
+                        <WorkloadDetail workload={selectedWorkload} data={data} onBack={() => nav("workloads")}
+                                        onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal}
+                                        onInspect={openInspect} onMore={doMore}
+                                        onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy}
+                                        onOpenContainer={openContainer} onOpenTask={openTaskInspect} onOpenNode={openNode} />
+                    )}
+                    {view === "container" && selectedContainer && (
+                        <ContainerDetail container={selectedContainer} data={data} onBack={() => nav("containers")}
+                                         onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer}
+                                         onOpenTask={openTaskInspect}
+                                         onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
+                                         onRestart={doContainerRestart} onStop={doContainerStop} onRemove={doContainerRemove} onCopy={doCopy} />
+                    )}
+                    {view === "containers" && <Containers data={data} onOpenContainer={openContainer} onOpenWorkload={openWorkload} onLogs={openLogs}
+                                                          onTerminal={openTerminal} onRestart={doContainerRestart} />}
+                    {view === "resources" &&
+                        <Resources data={data} onPreflight={doPreflight} onToast={pushToast} onNav={nav} onOpenResource={openResource} />}
+                    {view === "nodes" && <Nodes data={data} onOpenNode={openNode} onInspect={openNodeInspect} />}
+                    {view === "node" && selectedNode && (
+                        <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
+                                    onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs}
+                                    onOpenWorkload={openWorkload} onInspect={openNodeInspect} />
+                    )}
+                    {view === "maintenance" && (
+                        <Maintenance data={data} runStates={jobRuns} onOpenJob={openJob} onRunJob={doRunJob}
+                                     onDryRun={doDryRun} onNewJob={doNewJob} onNav={nav} />
+                    )}
+                    {view === "maintjob" && selectedJob && (
+                        <MaintenanceDetail job={selectedJob} data={data} runState={jobRuns[selectedJob.id] || "idle"}
+                                           onBack={() => nav("maintenance")} onRun={doRunJob} onDryRun={doDryRun}
+                                           onToggleEnabled={doToggleJob} onEditSchedule={doEditSchedule} onDelete={doDeleteJob}
+                                           onCopy={doCopy} onNav={nav} onOpenNode={openNode} />
+                    )}
+                    {view === "activity" &&
+                        <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
+                    {view === "settings" &&
+                        <Settings key={settingsSection} data={data} initialSection={settingsSection} theme={theme} onTheme={setTheme}
+                                  reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
+                                  onDensity={setDensity} onRevokeAgent={doRevokeAgent} />}
+                  </React.Fragment>
+              )}
+            </main>
+            {panel && <RuntimePanel panel={panel} data={data} onClose={() => setPanel(null)} onOpenWorkload={(w) => openWorkload(w.id)}
+                                    probeMode={shellMode} boundsRef={wsRef} />}
+          </div>
         </div>
 
         {paletteOpen && <CommandPalette data={data} onClose={() => setPaletteOpen(false)}
@@ -776,7 +827,6 @@ function App() {
                        onClose={() => setJobEditor(null)} onCreate={createJob}
                        onSave={(patch) => saveJobSchedule(jobEditor.job, patch)} />
         )}
-        {panel && <LogsDrawer panel={panel} data={data} onClose={() => setPanel(null)} onOpenWorkload={(w) => openWorkload(w.id)} />}
         <Toasts toasts={toasts} onDismiss={(id) => setToasts((ts) => ts.filter((x) => x.id !== id))} />
       </div>
   );

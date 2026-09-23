@@ -42,8 +42,8 @@ The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(3
 
 `.ccard` anatomy (top to bottom):
 
-- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle (`workload · Uptime 12h`); workload type chip
-  (`Swarm` / `Compose` / `Standalone`) rendered on the right side of the header row.
+- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle (`workload · Uptime 12h`); workload type chip (`Swarm` /
+  `Compose` / `Standalone`) rendered on the right side of the header row.
 - Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is unreachable (replaces the generic stale marker).
 - Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip).
 - Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar (`role="toolbar"`).
@@ -66,11 +66,11 @@ Quick actions on each card follow the canonical icon action-bar pattern — see
 
 Action behavior:
 
-- **Logs** opens the container log drawer and starts a log stream.
+- **Logs** opens the runtime panel on the Logs tab and starts a log stream.
 - **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is
   unreachable, or `Docker daemon unreachable — action unavailable` when the agent is degraded.
 - **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit log.
-- **Inspect** opens the inspect drawer with Pretty and Raw JSON views.
+- **Inspect** opens the runtime panel on the Inspect tab with Pretty and Raw JSON views.
 - **Agent offline** disables runtime actions for containers on that node; the tooltip reads `Agent offline — action unavailable`, and the card shows
   the stale marker.
 - **Agent degraded** (connected but cannot reach its local Docker daemon) disables the same runtime actions; the tooltip reads
@@ -107,17 +107,17 @@ roles in their fixed order (see the **Filter bar** spec card):
 - **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button; with no filter set,
   show the unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
 
-### Log Drawer
+### Log Panel
 
-The Logs action opens a contextual drawer from the selected container card. It keeps the operator on the Containers page while streaming lines in a
-monospace region.
+The Logs action opens the shared runtime panel at the bottom of the workspace. It keeps the operator on the Containers page — the card grid stays
+above it, full width and still clickable — while streaming lines in a monospace region.
 
 Current behavior:
 
 - Create stream: `POST /api/containers/{id}/logs`.
 - Consume stream: `logs.chunk` / `logs.end` events from `/api/stream/events` for the returned stream ID.
-- Close drawer: `DELETE /api/streams/{streamId}` and unsubscribe from local stream handlers.
-- No search, download, or live-tail toggle in the card drawer; those controls belong to the full logs surface.
+- Close panel: `DELETE /api/streams/{streamId}` and unsubscribe from local stream handlers.
+- No search, download, or live-tail toggle when opened from a card; those controls belong to the full logs surface.
 
 ## Container Detail
 
@@ -143,7 +143,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
 | Restart | Agent-gated | Dangerous-action confirmation. Disabled when offline or degraded. |
 | Stop | Agent-gated + running-gated | Disabled when offline, degraded, or already stopped. |
-| Inspect | Enabled | Opens `RuntimeDrawer` scoped to this container. |
+| Inspect | Enabled | Opens `RuntimePanel` scoped to this container. |
 | ⋯ Copy container ID | Enabled | Copies full container ID. |
 | ⋯ Open parent workload | Visible when a parent workload can be derived | Routes to the owning Workload Detail. |
 | ⋯ Open node | Enabled | Routes to the node detail. |

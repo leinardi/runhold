@@ -45,8 +45,7 @@ Within each card, jobs render as `.maint-row` horizontal rows. **The whole row o
   hidden. If **all** targeted agents are offline, Run now and Dry run disable with that reason; otherwise they stay
   enabled.
 - A last-run outcome line (monospace): outcome glyph + label (`OK / Warning / Skipped / Failed`, icon + text, never
-  colour alone), the run timestamp, and its one-line detail. A job with no runs yet reads
-  *"No runs yet — first run \<next\>."*
+  colour alone), the run timestamp, and its one-line detail. A job with no runs yet reads *"No runs yet — first run \<next\>."*
 - A next-run label (`next in 12h`, or `paused` when disabled).
 - A quick-action toolbar: **Run now** (primary, inline progress) + **Dry run** (secondary). Scan jobs render Dry run
   disabled-with-reason ("Monitor-only — every scan run is already non-mutating"). History and config live on the job
@@ -72,24 +71,23 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
 
 1. **Sticky identity + canonical action band** — back link, job name + type chip (`Digest refresh` / `Image scan` /
    `Prune`), substatus (schedule pill · cadence · next run · last-run outcome, all mono where machine-truthful), and
-   the canonical actions: **Run now** (primary, inline progress) · **Dry run** · **Enable/Disable** ·
-   **Edit schedule** · **⋯ → Delete job** (danger).
+   the canonical actions: **Run now** (primary, inline progress) · **Dry run** · **Enable/Disable** · **Edit schedule** · **⋯ → Delete job** (danger).
 2. **State signals**, most-urgent first — each icon + title + body, never colour alone:
     - *Last run failed* (danger, `circle-x`) — names the failing run and points at the per-target results below.
     - *Registry authentication is failing* (danger, `lock`) — names the registry, the error, the affected target, and
       where to fix it (Settings → Registries).
-    - *A targeted node is unreachable* (warn, `wifi-off`) — names the node(s) + last contact, states that offline
+    - *A targeted node is unreachable* (warn, `wifi-off`) — names the node (s) + last contact, states that offline
       targets are skipped and reported, with a "View node" CTA. If **all** targets are offline, Run now / Dry run
       disable with that reason.
     - *Job is disabled* (info, `pause`) — scheduled runs paused; Run now and Dry run still work.
 3. **Grouped sections** (12-column `.wd-grid`):
     - **Scope & targets** (col-8) — scope, workload/node counts, clickable node chips (offline nodes carry a
       `wifi-off` mark), policy exclusions (pinned / monitor-only are skipped), and a one-line statement of what a run
-      does — runtime-only framing, always. Prune jobs show the policy keys in mono with a plain-language gloss
-      (`until=168h`, `volumes=false`, `all_images=false`) and a "Never touched" line.
+      does — runtime-only framing, always. Prune jobs show the policy keys in mono with a plain-language gloss (`until=168h`, `volumes=false`,
+      `all_images=false`) and a "Never touched" line.
     - **Schedule** (col-4) — cadence, next run (absolute, mono), overlap rule, on-failure behaviour, and **config
-      source**: either *"Created in Runhold by \<actor\>"* (UI-managed) or the config file path with
-      *"UI editing disabled — this file is the source of truth."* File-managed jobs disable Enable/Disable,
+      source**: either *"Created in Runhold by \<actor\>"* (UI-managed) or the config file path with *"UI editing disabled — this file is the source
+      of truth."* File-managed jobs disable Enable/Disable,
       Edit schedule, and Delete with that reason; Run now and Dry run remain available.
     - **Last run outcome** (col-12) — outcome + timestamp + trigger + duration in the header; the run's summary count
       line and a **per-target results table in monospace** (Target · Node · Result · Detail), with a trailing
@@ -109,8 +107,7 @@ precisely before anything runs**:
   1.8 GB of build cache across castor, pollux, and rhea · ~11.1 GB reclaimable · helios skipped: agent offline."*
 - The per-target table (mono) using the shared result vocabulary plus the prediction kind **Would refresh / Would
   delete** (`circle-dashed`, info hue).
-- Policy notes, always ending with the IaC reassurance. Prune dry-run lists exactly what would be deleted and states
-  **"IaC will not be affected."**
+- Policy notes, always ending with the IaC reassurance. Prune dry-run lists exactly what would be deleted and states **"IaC will not be affected."**
 - Footer: the runtime-only scope line + **Close** and **Run now…** — Run now routes through the same confirmation as
   the action-bar button. A dry run itself never mutates anything and requires no confirmation.
 
@@ -122,8 +119,8 @@ Node detail's "Prune preview" is the node-scoped sibling of the prune job's dry 
 
 "New job" (page header, or an empty group's invite) opens a creation overlay:
 
-1. **Job type** — three cards: *Image digest refresh* ("…Same reference only — never a version upgrade."),
-   *Image scan* ("Monitor-only — a scan never changes anything."), *Prune* ("…Running resources are never touched.").
+1. **Job type** — three cards: *Image digest refresh* ("…Same reference only — never a version upgrade."), *Image scan* ("Monitor-only — a scan never
+   changes anything."), *Prune* ("…Running resources are never touched.").
 2. **Configure** — name, scope (all / selected), cadence + time (UTC), and per-type options: prune exposes the age
    filter and a volumes opt-in (off by default, flagged as permanently deleting data); digest refresh states — not
    asks — that update policies always apply and majors stay informational.

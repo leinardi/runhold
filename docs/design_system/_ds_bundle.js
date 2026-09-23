@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"47b48ccfd6de","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"66624c5dd443","ui_kits/console/ContainerDetail.jsx":"d0895f828964","ui_kits/console/Dashboard.jsx":"27f7ce19960f","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"c7b6f156313c","ui_kits/console/NodeDetail.jsx":"33873e63a7dd","ui_kits/console/Overlays.jsx":"f7d2b76fc4f0","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"b58b700f59f2","ui_kits/console/Settings.jsx":"23befccab617","ui_kits/console/Shell.jsx":"3979b52b5aaf","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"bcd6d64ffe8c","ui_kits/console/Workloads.jsx":"be1ad8800cc0","ui_kits/console/common.jsx":"dce4937dbcca","ui_kits/console/data.js":"e3910ca2633b","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"47b48ccfd6de","explorations/design-canvas.jsx":"bd8746af6e58","explorations/drawer/DrawerExplorations.jsx":"42e838535b6f","ui_kits/console/App.jsx":"9880ec2de60b","ui_kits/console/ContainerDetail.jsx":"1f16b6ff2b74","ui_kits/console/Dashboard.jsx":"27f7ce19960f","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bc85cafdaa5c","ui_kits/console/NodeDetail.jsx":"33873e63a7dd","ui_kits/console/Overlays.jsx":"27027bbcd5fe","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"eb890fa5a7c2","ui_kits/console/Settings.jsx":"07f1ab632857","ui_kits/console/Shell.jsx":"e648eb962e00","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"bcd6d64ffe8c","ui_kits/console/Workloads.jsx":"be1ad8800cc0","ui_kits/console/common.jsx":"dce4937dbcca","ui_kits/console/data.js":"0f9b120b9962","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -2082,6 +2082,356 @@
     __ds_ns.__errors.push({ path: "explorations/design-canvas.jsx", error: String((e && e.message) || e) });
   }
 
+// explorations/drawer/DrawerExplorations.jsx
+  try {
+    (() => {
+      /* Drawer UX exploration — four placements for the logs / terminal / inspect
+   panel, hardcoded to one WorkloadDetail screen. Content views are the real
+   kit components (LogsView / TerminalView / InspectView). */
+      const {
+        useState: _uS,
+        useEffect: _uE,
+        useRef: _uR,
+        useCallback: _uC
+      } = React;
+      const VARIANTS = [{
+        id: "side-push",
+        label: "Side · push",
+        axis: "x",
+        mode: "push",
+        desc: "Docks on the right and the page reflows beside it. Drag the edge to rebalance; goes full screen automatically when the page would drop under 480px wide (panel min 440px)."
+      }, {
+        id: "side-over",
+        label: "Side · overlay",
+        axis: "x",
+        mode: "over",
+        desc: "Slides over the page, no scrim, no blur. The page stays live behind it; drag the edge to reveal more."
+      }, {
+        id: "bottom-push",
+        label: "Bottom · push",
+        axis: "y",
+        mode: "push",
+        desc: "Rises from the bottom like an IDE terminal; the page keeps its full width above. Drag the top edge; goes full screen automatically when the page would drop under 240px tall."
+      }, {
+        id: "bottom-over",
+        label: "Bottom · overlay",
+        axis: "y",
+        mode: "over",
+        desc: "Rises over the lower part of the page, no scrim. Full-width terminal lines; drag the top edge."
+      }];
+      const DEFAULT_SIZE = {
+        x: 640,
+        y: 380
+      };
+      const MIN_SIZE = {
+        x: 440,
+        y: 200
+      };
+      const KEEP_VISIBLE = {
+        x: 480,
+        y: 240
+      }; // how much of the page must stay usable; below MIN+KEEP the panel goes full screen
+
+      function XDrawer({
+                         panel,
+                         data,
+                         variant,
+                         size,
+                         onSize,
+                         full,
+                         onFull,
+                         onClose,
+                         probeMode,
+                         boundsRef
+                       }) {
+        const [tab, setTab] = _uS(panel.mode || "logs");
+        const [dragging, setDragging] = _uS(false);
+        const autoFullRef = _uR(false);
+        _uE(() => setTab(panel.mode || "logs"), [panel]);
+        _uE(() => {
+          const h = e => {
+            if (e.key === "Escape") {
+              full && !autoFullRef.current ? onFull(false) : onClose();
+            }
+          };
+          window.addEventListener("keydown", h);
+          return () => window.removeEventListener("keydown", h);
+        }, [full, onClose, onFull]);
+        const isX = variant.axis === "x";
+        // Clamp to the live workspace so the page never drops below KEEP_VISIBLE.
+        const [bounds, setBounds] = _uS({
+          width: 1200,
+          height: 800
+        });
+        _uE(() => {
+          const el = boundsRef.current;
+          if (!el) return;
+          const upd = () => {
+            const r = el.getBoundingClientRect();
+            setBounds({
+              width: r.width,
+              height: r.height
+            });
+          };
+          upd();
+          const ro = new ResizeObserver(upd);
+          ro.observe(el);
+          return () => ro.disconnect();
+        }, [boundsRef]);
+        const room = isX ? bounds.width : bounds.height;
+        const autoFull = room < MIN_SIZE[variant.axis] + KEEP_VISIBLE[variant.axis];
+        const isFull = full || autoFull;
+        autoFullRef.current = autoFull;
+        const maxSize = Math.max(MIN_SIZE[variant.axis], room - KEEP_VISIBLE[variant.axis]);
+        const applied = Math.round(Math.min(size, maxSize));
+        const startDrag = e => {
+          e.preventDefault();
+          const start = {
+            p: isX ? e.clientX : e.clientY,
+            s: applied
+          };
+          const max = maxSize;
+          setDragging(true);
+          const move = ev => {
+            const cur = isX ? ev.clientX : ev.clientY;
+            onSize(Math.round(Math.min(max, Math.max(MIN_SIZE[variant.axis], start.s + (start.p - cur)))));
+          };
+          const up = () => {
+            setDragging(false);
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+          };
+          window.addEventListener("pointermove", move);
+          window.addEventListener("pointerup", up);
+        };
+        const style = isFull ? {} : isX ? {
+          width: applied
+        } : {
+          height: applied
+        };
+        const cls = "xdrawer " + (isX ? "side" : "bottom") + " " + variant.mode + (isFull ? " full" : "") + (dragging ? " dragging" : "");
+        const Tab = ({
+                       id,
+                       label
+                     }) => /*#__PURE__*/React.createElement("button", {
+          className: "tab" + (tab === id ? " active" : ""),
+          onClick: () => setTab(id),
+          style: {
+            height: 32
+          }
+        }, label);
+        return /*#__PURE__*/React.createElement("div", {
+          className: cls,
+          style: style,
+          role: "dialog",
+          "aria-label": panel.service.id + " panel"
+        }, !isFull && /*#__PURE__*/React.createElement("div", {
+          className: "xd-handle " + variant.axis,
+          onPointerDown: startDrag,
+          onDoubleClick: () => onSize(DEFAULT_SIZE[variant.axis]),
+          title: "Drag to resize \xB7 double-click to reset"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "xd-grip"
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "drawer-h"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json",
+          size: 17,
+          className: "subtle"
+        }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "t"
+        }, panel.service.id), /*#__PURE__*/React.createElement("div", {
+          className: "sub"
+        }, panel.service.image)), /*#__PURE__*/React.createElement("div", {
+          style: {
+            marginLeft: "auto",
+            display: "flex",
+            gap: "var(--space-0-5)",
+            alignItems: "center",
+            flex: "none"
+          }
+        }, /*#__PURE__*/React.createElement(Tab, {
+          id: "logs",
+          label: "Logs"
+        }), /*#__PURE__*/React.createElement(Tab, {
+          id: "terminal",
+          label: "Terminal"
+        }), /*#__PURE__*/React.createElement(Tab, {
+          id: "inspect",
+          label: "Inspect"
+        }), !isFull && /*#__PURE__*/React.createElement("span", {
+          className: "xd-size"
+        }, isX ? applied + "px wide" : applied + "px tall"), autoFull && /*#__PURE__*/React.createElement("span", {
+          className: "xd-size",
+          title: "Not enough room to show the page and the panel side by side"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "maximize-2",
+          size: 12
+        }), " auto full screen \u2014 window too small for split"), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: () => onFull(!full),
+          disabled: autoFull,
+          title: autoFull ? "Window too small for a split view" : full ? "Exit full screen" : "Full screen",
+          "aria-label": isFull ? "Exit full screen" : "Full screen",
+          "aria-pressed": isFull
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: isFull ? "minimize-2" : "maximize-2",
+          size: 15
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: onClose,
+          "aria-label": "Close"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "x",
+          size: 16
+        })))), tab === "logs" ? /*#__PURE__*/React.createElement(LogsView, {
+          service: panel.service,
+          data: data
+        }) : tab === "terminal" ? /*#__PURE__*/React.createElement(TerminalView, {
+          service: panel.service,
+          data: data,
+          probeMode: probeMode
+        }) : /*#__PURE__*/React.createElement(InspectView, {
+          service: panel.service,
+          data: data
+        }));
+      }
+
+      function XApp() {
+        const [vid, setVid] = _uS("bottom-push");
+        const variant = VARIANTS.find(v => v.id === vid);
+        const [sizes, setSizes] = _uS({
+          x: DEFAULT_SIZE.x,
+          y: DEFAULT_SIZE.y
+        });
+        const [panel, setPanel] = _uS(null);
+        const [full, setFull] = _uS(false);
+        const [shellMode, setShellMode] = _uS("auto");
+        const [theme, setTheme] = _uS("dark");
+        const bodyRef = _uR(null);
+        _uE(() => {
+          document.documentElement.setAttribute("data-theme", theme);
+        }, [theme]);
+        const data = DL;
+        const w = DL.workloads.find(x => x.id === "traefik");
+        const open = mode => svc => {
+          setPanel({
+            service: svc,
+            mode
+          });
+        };
+        const close = _uC(() => {
+          setPanel(null);
+          setFull(false);
+        }, []);
+        const noop = () => {
+        };
+        const agentSummary = (() => {
+          const a = DL.agents,
+              by = s => a.filter(x => x.status === s).length;
+          return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + a.length;
+        })();
+        const drawer = panel && /*#__PURE__*/React.createElement(XDrawer, {
+          key: vid,
+          panel: panel,
+          data: data,
+          variant: variant,
+          size: sizes[variant.axis],
+          onSize: s => setSizes(p => ({
+            ...p,
+            [variant.axis]: s
+          })),
+          full: full,
+          onFull: setFull,
+          onClose: close,
+          probeMode: shellMode,
+          boundsRef: bodyRef
+        });
+        return /*#__PURE__*/React.createElement("div", {
+          className: "xp"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "xp-bar"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "lbl"
+        }, "Drawer"), /*#__PURE__*/React.createElement("div", {
+          className: "xp-seg",
+          role: "tablist"
+        }, VARIANTS.map(v => /*#__PURE__*/React.createElement("button", {
+          key: v.id,
+          role: "tab",
+          "aria-selected": vid === v.id,
+          className: "tab" + (vid === v.id ? " active" : ""),
+          style: {
+            height: 30
+          },
+          onClick: () => {
+            setVid(v.id);
+            setFull(false);
+          }
+        }, v.label))), /*#__PURE__*/React.createElement("span", {
+          className: "desc"
+        }, variant.desc), /*#__PURE__*/React.createElement("span", {
+          className: "hint"
+        }, "terminal button opens it \xB7 esc closes \xB7 \u2922 full screen")), /*#__PURE__*/React.createElement("div", {
+          className: "app"
+        }, /*#__PURE__*/React.createElement(Sidebar, {
+          view: "workload",
+          onNav: noop,
+          problemCount: 2,
+          navOpen: false,
+          onClose: noop,
+          connLost: false,
+          onToggleConn: noop,
+          shellMode: shellMode,
+          onSetShellMode: setShellMode
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "main ws"
+        }, /*#__PURE__*/React.createElement(Topbar, {
+          connLost: false,
+          agentOffline: false,
+          theme: theme,
+          onCycleTheme: () => setTheme(t => t === "dark" ? "light" : "dark"),
+          onToggleConn: noop,
+          onOpenPalette: noop,
+          onNav: noop,
+          onOpenNav: noop,
+          showRefresh: !panel,
+          refreshing: false,
+          freshness: "just now",
+          agentSummary: agentSummary,
+          onRefreshData: noop
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "ws-body " + (variant.axis === "x" ? "row" : "col"),
+          ref: bodyRef
+        }, /*#__PURE__*/React.createElement("main", {
+          className: "content",
+          id: "dl-main",
+          role: "main"
+        }, /*#__PURE__*/React.createElement(WorkloadDetail, {
+          workload: w,
+          data: data,
+          onBack: noop,
+          onRefresh: noop,
+          onRestart: noop,
+          onOpenLogs: open("logs"),
+          onOpenTerminal: open("terminal"),
+          onInspect: open("inspect"),
+          onMore: noop,
+          onForceRefresh: noop,
+          onStop: noop,
+          onCopy: noop,
+          onOpenContainer: noop,
+          onOpenTask: noop,
+          onOpenNode: noop
+        })), drawer))));
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(XApp, null));
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "explorations/drawer/DrawerExplorations.jsx", error: String((e && e.message) || e) });
+  }
+
 // ui_kits/console/App.jsx
   try {
     (() => {
@@ -2104,7 +2454,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-      /* App — orchestrates views, navigation, confirmations, drawer & toasts.
+      /* App — orchestrates views, navigation, confirmations, the bottom runtime panel & toasts.
    Nav taxonomy + chord shortcuts are canonical (navigation.md / keyboard-shortcuts.md). */
       const {
         useState,
@@ -2141,6 +2491,9 @@
         const [toasts, setToasts] = useState([]);
         const [loading, setLoading] = useState(true);
         const [connLost, setConnLost] = useState(false);
+        /* DEBUG ONLY — which outcome the terminal's automatic shell probe renders
+     ("auto" | "fallback" | "none"). Driven by the sidebar Demo state switch. */
+        const [shellMode, setShellMode] = useState("auto");
         const [paletteOpen, setPaletteOpen] = useState(false);
         const [navOpen, setNavOpen] = useState(false);
         // Manual backend re-sync: refreshing state + last-success timestamp, plus a
@@ -2150,6 +2503,9 @@
         const [lastRefresh, setLastRefresh] = useState(() => Date.now());
         const [clock, setClock] = useState(() => Date.now());
         const mainRef = useRef(null);
+        // The workspace box the page and the bottom runtime panel share. The panel
+        // measures it to clamp its own height (panels-and-overlays.md § Runtime panel).
+        const wsRef = useRef(null);
         const data = {
           ...DL,
           workloads,
@@ -2237,7 +2593,17 @@
         // pinned that padding reads as dead space, so `.stuck` tightens it. Driven
         // off the .main scroll port (a sentinel can't be styled from CSS alone).
         useEffect(() => {
-          const port = mainRef.current && mainRef.current.parentElement;
+          // The scroll port moves: .main normally, .content while the bottom runtime
+          // panel is docked. Find whichever ancestor-or-self actually scrolls.
+          const port = (() => {
+            let n = mainRef.current;
+            while (n) {
+              const o = getComputedStyle(n).overflowY;
+              if (o === "auto" || o === "scroll") return n;
+              n = n.parentElement;
+            }
+            return null;
+          })();
           if (!port) return;
           let band = null;
           const upd = () => {
@@ -2255,7 +2621,7 @@
             port.removeEventListener("scroll", upd);
             window.removeEventListener("resize", upd);
           };
-        }, [view, loading]);
+        }, [view, loading, !!panel]);
         const pushToast = useCallback(t => {
           const id = Math.random().toString(36).slice(2);
           setToasts(ts => [...ts, {
@@ -2327,9 +2693,11 @@
             }
             if (inField(e.target)) return;
             if (e.key === "Escape") {
+              // The runtime panel owns Esc while it is open (full screen → docked →
+              // closed), so the global handler must not close it out from under that
+              // sequence — keyboard-shortcuts.md § Panel control.
               setPaletteOpen(false);
               setConfirm(null);
-              setPanel(null);
               setNavOpen(false);
               return;
             }
@@ -2718,6 +3086,36 @@
             });
           }
         });
+
+        // Revoke an agent's credential (Settings → Agents). Withdraws trust only —
+        // nothing on the host changes; re-enrolling the hostname reuses the record.
+        const doRevokeAgent = (a, onDone) => setConfirm({
+          kind: "danger",
+          icon: "key-round",
+          wide: true,
+          title: "Revoke this agent's credential?",
+          body: `<b>${a.hostname}</b> will no longer be able to connect to this controller.`,
+          steps: ["The agent's session ends immediately and its token stops working. Logs, terminals and node-local actions on that host become unavailable.", "What the agent last reported stays listed but stops being updated, so it ages like any other agent that has gone away.", "<b>Nothing on the host is changed.</b> Its containers and services keep running exactly as declared; only the controller's trust in what it reports is withdrawn.", "Enrolling the same hostname again reuses this agent and issues a new token, so its history stays attached.", "The revocation is recorded in the audit log."],
+          note: `<b>Node-scoped:</b> this revokes the credential held by <span class="mono">${a.hostname}</span> only. Other nodes' agents are unaffected.`,
+          scope: "Runhold won't change your Compose files.",
+          confirmLabel: "Revoke credential",
+          confirmIcon: "key-round",
+          onConfirm: () => {
+            setConfirm(null);
+            onDone && onDone();
+            pushToast({
+              kind: "ok",
+              icon: "circle-check",
+              title: `Revoked credential for ${a.hostname}`,
+              msg: "Recorded in audit log.",
+              actions: [{
+                label: "View in activity",
+                icon: "arrow-up-right",
+                onClick: () => nav("activity")
+              }]
+            });
+          }
+        });
         const doPreflight = r => setConfirm({
           kind: "danger",
           icon: "alert-triangle",
@@ -2795,7 +3193,7 @@
           mode: "inspect"
         });
 
-        /* Resources actions — Inspect and Show consumers open the SAME drawer as the
+        /* Resources actions — Inspect and Show consumers open the SAME panel as the
      workload actions, in resource mode (Consumers | Inspect). Both are read-only. */
         const openResource = (kind, obj, mode) => setPanel({
           resource: {
@@ -2909,9 +3307,9 @@
           });
         };
 
-        /* Node-scoped drawer panels — one shape for both tabs, so "Inspect" and
-     "View agent logs" open the SAME drawer on different tabs rather than two
-     unrelated surfaces. `_node` is what tells the drawer this is a host. */
+        /* Node-scoped panels — one shape for both tabs, so "Inspect" and
+     "View agent logs" open the SAME panel on different tabs rather than two
+     unrelated surfaces. `_node` is what tells the panel this is a host. */
         const nodePanel = (n, mode) => setPanel({
           service: {
             id: n.id + " · agent",
@@ -2944,8 +3342,8 @@
           return Math.round(m / 60) + "h ago";
         })();
         // Refresh lives in the top bar on every screen EXCEPT Settings (nothing to
-        // re-sync) and while a drawer is open (logs / terminal / inspect own their
-        // own streaming refresh).
+        // re-sync) and while the runtime panel is open (logs / terminal / inspect own
+        // their own streaming refresh).
         const showRefresh = view !== "settings" && !panel;
         return /*#__PURE__*/React.createElement("div", {
           className: "app" + (navOpen ? " nav-open" : "")
@@ -2962,9 +3360,11 @@
           navOpen: navOpen,
           onClose: () => setNavOpen(false),
           connLost: connLost,
-          onToggleConn: () => setConnLost(v => !v)
+          onToggleConn: () => setConnLost(v => !v),
+          shellMode: shellMode,
+          onSetShellMode: setShellMode
         }), /*#__PURE__*/React.createElement("div", {
-          className: "main"
+          className: "main" + (panel ? " ws" : "")
         }, /*#__PURE__*/React.createElement(Topbar, {
           connLost: connLost,
           agentOffline: agentOffline,
@@ -3012,7 +3412,10 @@
         }, "View node", /*#__PURE__*/React.createElement(Icon, {
           name: "arrow-right",
           size: 14
-        }))), /*#__PURE__*/React.createElement("main", {
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "ws-body",
+          ref: wsRef
+        }, /*#__PURE__*/React.createElement("main", {
           className: "content",
           id: "dl-main",
           role: "main",
@@ -3131,8 +3534,16 @@
           reducedMotion: reducedMotion,
           onReducedMotion: setReducedMotion,
           density: density,
-          onDensity: setDensity
-        })))), paletteOpen && /*#__PURE__*/React.createElement(CommandPalette, {
+          onDensity: setDensity,
+          onRevokeAgent: doRevokeAgent
+        }))), panel && /*#__PURE__*/React.createElement(RuntimePanel, {
+          panel: panel,
+          data: data,
+          onClose: () => setPanel(null),
+          onOpenWorkload: w => openWorkload(w.id),
+          probeMode: shellMode,
+          boundsRef: wsRef
+        }))), paletteOpen && /*#__PURE__*/React.createElement(CommandPalette, {
           data: data,
           onClose: () => setPaletteOpen(false),
           onNav: nav,
@@ -3162,11 +3573,6 @@
           onClose: () => setJobEditor(null),
           onCreate: createJob,
           onSave: patch => saveJobSchedule(jobEditor.job, patch)
-        }), panel && /*#__PURE__*/React.createElement(LogsDrawer, {
-          panel: panel,
-          data: data,
-          onClose: () => setPanel(null),
-          onOpenWorkload: w => openWorkload(w.id)
         }), /*#__PURE__*/React.createElement(Toasts, {
           toasts: toasts,
           onDismiss: id => setToasts(ts => ts.filter(x => x.id !== id))
@@ -3217,7 +3623,7 @@
         useState: _useStateC
       } = React;
 
-      /* Build the drawer target for a container so Logs / Terminal / Inspect open
+      /* Build the panel target for a container so Logs / Terminal / Inspect open
    scoped to this single instance (replicas [1,1] → no task selector). */
       function containerDrawerTarget(c) {
         return {
@@ -7696,7 +8102,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-      /* Overlays: confirmation modal, logs/terminal drawer, toasts */
+      /* Overlays: confirmation modal, bottom runtime panel (logs / terminal / inspect), toasts */
       const {
         useState: _useStateOv,
         useEffect: _useEffectOv,
@@ -7723,8 +8129,8 @@
           className: "scrim",
           onClick: onCancel
         }), /*#__PURE__*/React.createElement("div", {
-          className: "modal",
-          role: "dialog",
+          className: "modal" + (c.wide ? " wide" : ""),
+          role: c.kind === "danger" ? "alertdialog" : "dialog",
           "aria-modal": "true",
           "aria-label": c.title
         }, /*#__PURE__*/React.createElement("div", {
@@ -7802,7 +8208,25 @@
           className: "pf-k"
         }, "Blocked?"), /*#__PURE__*/React.createElement("span", {
           className: "pf-v ok"
-        }, "No \u2014 allowed with confirmation"))), c.scope && /*#__PURE__*/React.createElement("div", {
+        }, "No \u2014 allowed with confirmation"))), c.steps && /*#__PURE__*/React.createElement("div", {
+          className: "md-steps"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "md-steps-k"
+        }, c.stepsTitle || "What will happen"), /*#__PURE__*/React.createElement("ul", null, c.steps.map((s, i) => /*#__PURE__*/React.createElement("li", {
+          key: i,
+          dangerouslySetInnerHTML: {
+            __html: s
+          }
+        })))), c.note && /*#__PURE__*/React.createElement("div", {
+          className: "md-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 14
+        }), /*#__PURE__*/React.createElement("span", {
+          dangerouslySetInnerHTML: {
+            __html: c.note
+          }
+        })), c.scope && /*#__PURE__*/React.createElement("div", {
           className: "scope"
         }, /*#__PURE__*/React.createElement("span", {
           className: "ico"
@@ -8226,17 +8650,64 @@
         })))));
       }
 
+      /* Shell attach is AUTOMATIC: the agent probes the image for the policy-defined
+   shell candidates in order (Settings → Terminal policy) and attaches the first
+   one that exists. The operator never picks from a dropdown — they see what was
+   found, and may override it with a custom command when they want another shell
+   or a one-off program. `probeMode` is UI-kit scaffolding (Demo state) that
+   selects which outcome to render: first candidate hit, fallback hit, or none. */
+      function probeShell(candidates, mode) {
+        const list = (candidates && candidates.length ? candidates : ["/bin/bash", "/bin/sh"]).slice(0, 3);
+        if (mode === "none") return {
+          found: null,
+          tried: list.map(p => ({
+            path: p,
+            ok: false
+          }))
+        };
+        const hit = mode === "fallback" ? Math.min(1, list.length - 1) : 0;
+        return {
+          found: list[hit],
+          tried: list.slice(0, hit + 1).map((p, i) => ({
+            path: p,
+            ok: i === hit
+          }))
+        };
+      }
+
       function TerminalView({
                               service,
-                              data
+                              data,
+                              probeMode
                             }) {
         const replicas = service.replicas[1];
-        const [shell, setShell] = _useStateOv(data.shells && data.shells[0] || "/bin/sh");
         const [task, setTask] = _useStateOv(service.id + ".1");
         const [ended, setEnded] = _useStateOv(false);
         const taskOpts = Array.from({
           length: replicas
         }, (_, i) => service.id + "." + (i + 1));
+        /* A distroless image can never resolve a shell, whatever the demo knob says. */
+        const mode = service.noShell ? "none" : probeMode || "auto";
+        const probe = probeShell(data.shells, mode);
+        /* Custom command: set from the override row (shell found) or from the recovery
+     input (nothing found). Null = run whatever the probe attached. */
+        const [custom, setCustom] = _useStateOv(null);
+        const [editing, setEditing] = _useStateOv(false);
+        const [draft, setDraft] = _useStateOv("");
+        const attached = custom || probe.found;
+        const openOverride = () => {
+          setDraft(custom || probe.found || "");
+          setEditing(true);
+        };
+        const commit = e => {
+          e && e.preventDefault();
+          const v = draft.trim();
+          if (!v) return;
+          setCustom(v);
+          setEditing(false);
+          setEnded(false);
+        };
+        const triedLabel = probe.tried.map(t => t.path + (t.ok ? " (found)" : " (shell not found)")).join(", ");
         return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
           className: "sess-bar"
         }, replicas > 1 && /*#__PURE__*/React.createElement("label", {
@@ -8253,21 +8724,31 @@
         }, taskOpts.map(t => /*#__PURE__*/React.createElement("option", {
           key: t,
           value: t
-        }, t)))), /*#__PURE__*/React.createElement("label", {
-          style: {
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "var(--space-1-5)"
-          }
+        }, t)))), attached ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+          className: "sess-shell",
+          title: "Probed in policy order — " + triedLabel
         }, /*#__PURE__*/React.createElement("span", {
           className: "faint"
-        }, "shell"), /*#__PURE__*/React.createElement("select", {
-          value: shell,
-          onChange: e => setShell(e.target.value)
-        }, (data.shells || ["/bin/sh"]).map(s => /*#__PURE__*/React.createElement("option", {
-          key: s,
-          value: s
-        }, s)))), /*#__PURE__*/React.createElement("span", {
+        }, "shell"), /*#__PURE__*/React.createElement("span", {
+          className: "path"
+        }, attached), /*#__PURE__*/React.createElement("span", {
+          className: "how" + (custom ? " custom" : "")
+        }, custom ? "custom" : "auto-detected")), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: openOverride,
+          disabled: editing
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "terminal",
+          size: 13
+        }), custom ? "Change command" : "Override…"), custom && probe.found && /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: () => setCustom(null)
+        }, "Use auto-detected")) : /*#__PURE__*/React.createElement("span", {
+          className: "sess-shell bad"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-x",
+          size: 13
+        }), "no shell attached"), attached && /*#__PURE__*/React.createElement("span", {
           className: "faint",
           style: {
             display: "inline-flex",
@@ -8288,7 +8769,7 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "circle-dot",
           size: 13
-        }), "session recorded to the audit log"), !ended ? /*#__PURE__*/React.createElement("span", {
+        }), "session recorded to the audit log"), !attached ? null : !ended ? /*#__PURE__*/React.createElement("span", {
           className: "live"
         }, /*#__PURE__*/React.createElement("span", {
           className: "led"
@@ -8300,11 +8781,91 @@
         }, "session closed"), /*#__PURE__*/React.createElement("button", {
           className: "btn danger sm end-session",
           onClick: () => setEnded(true),
-          disabled: ended
+          disabled: ended || !attached
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "square",
           size: 13
-        }), "End session")), ended ? /*#__PURE__*/React.createElement("div", {
+        }), "End session")), editing && attached && /*#__PURE__*/React.createElement("form", {
+          className: "sess-override",
+          onSubmit: commit
+        }, /*#__PURE__*/React.createElement("label", {
+          htmlFor: "sess-cmd",
+          className: "faint"
+        }, "custom command"), /*#__PURE__*/React.createElement("input", {
+          id: "sess-cmd",
+          autoFocus: true,
+          value: draft,
+          onChange: e => setDraft(e.target.value),
+          placeholder: "/bin/zsh",
+          spellCheck: false,
+          autoComplete: "off"
+        }), /*#__PURE__*/React.createElement("button", {
+          className: "btn primary sm",
+          type: "submit",
+          disabled: !draft.trim()
+        }, "Attach"), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          type: "button",
+          onClick: () => setEditing(false)
+        }, "Cancel"), /*#__PURE__*/React.createElement("span", {
+          className: "hint"
+        }, "Starts a new session with this command instead of ", probe.found, ". A non-interactive command exits immediately.")), !attached ? /*#__PURE__*/React.createElement("div", {
+          className: "term",
+          style: {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "empty",
+          style: {
+            padding: "var(--space-8) var(--space-6)",
+            maxWidth: 520
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "eg",
+          style: {
+            color: "var(--danger-fg)",
+            background: "var(--danger-bg)",
+            borderColor: "var(--danger-border)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-x",
+          size: 20
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "et"
+        }, "No shell could be attached"), /*#__PURE__*/React.createElement("div", {
+          className: "em"
+        }, "Runhold probed ", task, " for the shell candidates in Terminal policy, in order. None of them exist in this image", service.noShell ? " — it is distroless" : "", ". This is an image property, not a Runhold or agent failure."), /*#__PURE__*/React.createElement("ul", {
+          className: "probe-list"
+        }, probe.tried.map(t => /*#__PURE__*/React.createElement("li", {
+          key: t.path
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "p"
+        }, t.path), /*#__PURE__*/React.createElement("span", {
+          className: "r"
+        }, "shell not found")))), /*#__PURE__*/React.createElement("form", {
+          className: "sess-recover",
+          onSubmit: commit
+        }, /*#__PURE__*/React.createElement("label", {
+          htmlFor: "sess-cmd-recover",
+          className: "faint"
+        }, "custom command"), /*#__PURE__*/React.createElement("div", {
+          className: "row"
+        }, /*#__PURE__*/React.createElement("input", {
+          id: "sess-cmd-recover",
+          value: draft,
+          onChange: e => setDraft(e.target.value),
+          placeholder: "/app/bin/debug",
+          spellCheck: false,
+          autoComplete: "off"
+        }), /*#__PURE__*/React.createElement("button", {
+          className: "btn primary sm",
+          type: "submit",
+          disabled: !draft.trim()
+        }, "Attach")), /*#__PURE__*/React.createElement("span", {
+          className: "hint"
+        }, "Run any binary this image does ship \u2014 a static shell at a non-standard path, a debug entrypoint, or a one-off command. Exec still runs as the container user, and the attempt is audited.")))) : ended ? /*#__PURE__*/React.createElement("div", {
           className: "term",
           style: {
             display: "flex",
@@ -8340,7 +8901,7 @@
           className: "ln"
         }, /*#__PURE__*/React.createElement("span", {
           className: "mg subtle"
-        }, "# attached to ", task, " on ", service.nodes[0], " \xB7 ", shell)), /*#__PURE__*/React.createElement("div", {
+        }, "# attached to ", task, " on ", service.nodes[0], " \xB7 ", attached, custom ? " (custom command)" : " (auto-detected)")), /*#__PURE__*/React.createElement("div", {
           className: "ln"
         }, /*#__PURE__*/React.createElement("span", {
           className: "mg"
@@ -8725,8 +9286,8 @@
         })));
       }
 
-      /* ---- Resource drawer (Resources actions) ---------------------------------
-   Inspect and Show consumers are two tabs on ONE surface — the same drawer the
+      /* ---- Resource panel mode (Resources actions) -----------------------------
+   Inspect and Show consumers are two tabs on ONE surface — the same panel the
    workload actions already use — so every Resources tab answers the same two
    questions the same way: “what exactly is this object” (docker inspect JSON)
    and “what breaks if I remove it” (who declares it). Neither action mutates. */
@@ -8759,7 +9320,7 @@
       };
 
       /* Consumers come from data.consumersOf — the SAME derivation that produces the
-   “Used by” counts and removability in the Resources tables, so the drawer can
+   “Used by” counts and removability in the Resources tables, so the panel can
    never disagree with the row that opened it. */
       function resolveConsumers(kind, obj, data) {
         return data.consumersOf ? data.consumersOf(kind, obj.name || obj.ref) : [];
@@ -8982,175 +9543,260 @@
         })));
       }
 
-      function LogsDrawer({
-                            panel,
-                            data,
-                            onClose,
-                            onOpenWorkload
-                          }) {
-        if (!panel) return null;
+      /* ---- Runtime panel (bottom dock) -----------------------------------------
+   ONE surface for every logs / terminal / inspect / consumers use — workload,
+   container, resource and node. It docks at the BOTTOM of the workspace, below
+   the top bar and any banners, and PUSHES the page: the page above keeps its
+   full width and stays scrollable and interactive, so there is no scrim and no
+   blur (an operator reads a log line and clicks a row on the same screen).
+
+   Geometry rules — the same everywhere the panel is used:
+     · drag the top edge to resize; double-click (or Home on the handle) resets
+       to the default height; the last height is remembered for the session.
+     · the panel never shrinks below PANEL_H_MIN and never starves the page of
+       PANEL_PAGE_MIN — below the sum of the two there IS no usable split, so
+       the panel goes full screen automatically, the toggle is disabled with a
+       reason, and the header says why.
+     · a smartphone (≤768px) is always full screen. */
+      const PANEL_H_DEFAULT = 380; // resting height, px
+      const PANEL_H_MIN = 200; // smallest usable panel, px
+      const PANEL_PAGE_MIN = 240; // the page above must keep at least this, px
+      let _panelHeightMemo = PANEL_H_DEFAULT; // survives close → reopen within the session
+
+      function RuntimePanel({
+                              panel,
+                              data,
+                              onClose,
+                              onOpenWorkload,
+                              probeMode,
+                              boundsRef
+                            }) {
         const isRes = !!panel.resource;
         /* A node panel has no container to attach to, so it offers Agent logs +
      Inspect only — a Terminal tab here would be a dead affordance. */
         const isNode = !isRes && !!panel.service._node;
         const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
         const [full, setFull] = _useStateOv(false);
+        const [height, setHeight] = _useStateOv(_panelHeightMemo);
+        const [dragging, setDragging] = _useStateOv(false);
+        const [room, setRoom] = _useStateOv(() => ({
+          h: window.innerHeight,
+          w: window.innerWidth
+        }));
+        const [phone, setPhone] = _useStateOv(() => window.matchMedia("(max-width: 768px)").matches);
+        const selfRef = _useRefOv(null);
         _useEffectOv(() => {
           setTab(panel.mode || (panel.resource ? "consumers" : "logs"));
         }, [panel]);
         _useEffectOv(() => {
+          _panelHeightMemo = height;
+        }, [height]);
+        /* Measure the live workspace box the page and the panel share, so the clamp
+     below reacts to window resize, sidebar reflow and banners appearing. */
+        _useEffectOv(() => {
+          const el = boundsRef && boundsRef.current;
+          if (!el) return;
+          const upd = () => {
+            const r = el.getBoundingClientRect();
+            setRoom({
+              h: r.height,
+              w: r.width
+            });
+          };
+          upd();
+          const ro = new ResizeObserver(upd);
+          ro.observe(el);
+          return () => ro.disconnect();
+        }, [boundsRef]);
+        _useEffectOv(() => {
+          const mq = window.matchMedia("(max-width: 768px)");
+          const h = () => setPhone(mq.matches);
+          mq.addEventListener("change", h);
+          return () => mq.removeEventListener("change", h);
+        }, []);
+        /* Focus moves to the panel on open (accessibility.md § Focus management). */
+        _useEffectOv(() => {
+          selfRef.current && selfRef.current.focus({
+            preventScroll: true
+          });
+        }, []);
+        const forcedFull = phone || room.h < PANEL_H_MIN + PANEL_PAGE_MIN;
+        const isFull = full || forcedFull;
+        const maxH = Math.max(PANEL_H_MIN, Math.round(room.h - PANEL_PAGE_MIN));
+        const applied = Math.round(Math.min(Math.max(PANEL_H_MIN, height), maxH));
+        const fullWhy = phone ? "Small screen — the panel always fills the viewport here" : "Not enough height to show the page and the panel together — a split needs " + (PANEL_H_MIN + PANEL_PAGE_MIN) + "px";
+        const fullWhyShort = phone ? "small screen" : "window too short to split";
+
+        /* Esc exits full screen first, then closes — but an AUTOMATIC full screen is
+     not a state the operator can exit, so there Esc closes straight away.
+     `F` toggles full screen (keyboard-shortcuts.md § Pane control). */
+        _useEffectOv(() => {
+          const inField = t => !t || /^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable;
           const h = e => {
             if (e.key === "Escape") {
-              if (full) {
-                setFull(false);
-              } else {
-                onClose();
-              }
+              if (full && !forcedFull) setFull(false); else onClose();
+              return;
+            }
+            if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !e.altKey && !forcedFull && !inField(e.target)) {
+              e.preventDefault();
+              setFull(f => !f);
             }
           };
           window.addEventListener("keydown", h);
           return () => window.removeEventListener("keydown", h);
-        }, [full]);
-        if (isRes) {
-          const res = panel.resource;
-          const k = RES_KIND[res.kind];
-          const name = res.obj.name || res.obj.ref;
-          return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-            className: "scrim",
-            onClick: onClose
-          }), /*#__PURE__*/React.createElement("div", {
-            className: "drawer" + (full ? " full" : ""),
-            role: "dialog",
-            "aria-modal": "true"
-          }, /*#__PURE__*/React.createElement("div", {
-            className: "drawer-h"
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: k.icon,
-            size: 17,
-            className: "subtle"
-          }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-            className: "t"
-          }, name), /*#__PURE__*/React.createElement("div", {
-            className: "sub"
-          }, k.label, res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : "")), /*#__PURE__*/React.createElement("div", {
-            style: {
-              marginLeft: "auto",
-              display: "flex",
-              gap: "var(--space-0-5)"
-            }
-          }, /*#__PURE__*/React.createElement("button", {
-            className: "tab" + (tab === "consumers" ? " active" : ""),
-            onClick: () => setTab("consumers"),
-            style: {
-              height: 32
-            }
-          }, "Consumers"), /*#__PURE__*/React.createElement("button", {
-            className: "tab" + (tab === "inspect" ? " active" : ""),
-            onClick: () => setTab("inspect"),
-            style: {
-              height: 32
-            }
-          }, "Inspect"), /*#__PURE__*/React.createElement("button", {
-            className: "icon-btn",
-            onClick: () => setFull(f => !f),
-            title: full ? "Exit full screen" : "Full screen",
-            "aria-label": full ? "Exit full screen" : "Full screen",
-            "aria-pressed": full,
-            style: {
-              marginLeft: "var(--space-2)"
-            }
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: full ? "minimize-2" : "maximize-2",
-            size: 15
-          })), /*#__PURE__*/React.createElement("button", {
-            className: "icon-btn",
-            onClick: onClose,
-            "aria-label": "Close"
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: "x",
-            size: 16
-          })))), tab === "consumers" ? /*#__PURE__*/React.createElement(ResourceConsumers, {
-            res: res,
-            data: data,
-            onOpenWorkload: w => {
-              onClose();
-              onOpenWorkload && onOpenWorkload(w);
-            }
-          }) : /*#__PURE__*/React.createElement(ResourceInspectView, {
-            res: res,
-            data: data
-          })));
-        }
-        return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-          className: "scrim",
-          onClick: onClose
-        }), /*#__PURE__*/React.createElement("div", {
-          className: "drawer" + (full ? " full" : ""),
-          role: "dialog",
-          "aria-modal": "true"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "drawer-h"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json",
-          size: 17,
-          className: "subtle"
-        }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "t"
-        }, panel.service.id), /*#__PURE__*/React.createElement("div", {
-          className: "sub"
-        }, panel.service.image)), /*#__PURE__*/React.createElement("div", {
-          style: {
-            marginLeft: "auto",
-            display: "flex",
-            gap: "var(--space-0-5)"
+        }, [full, forcedFull, onClose]);
+        const clamp = v => Math.round(Math.min(maxH, Math.max(PANEL_H_MIN, v)));
+        const startDrag = e => {
+          e.preventDefault();
+          const startY = e.clientY,
+              startH = applied,
+              max = maxH;
+          setDragging(true);
+          const move = ev => setHeight(Math.round(Math.min(max, Math.max(PANEL_H_MIN, startH + (startY - ev.clientY)))));
+          const up = () => {
+            setDragging(false);
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+          };
+          window.addEventListener("pointermove", move);
+          window.addEventListener("pointerup", up);
+        };
+        const handleKeys = e => {
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setHeight(clamp(applied + 24));
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setHeight(clamp(applied - 24));
+          } else if (e.key === "Home" || e.key === "Enter") {
+            e.preventDefault();
+            setHeight(clamp(PANEL_H_DEFAULT));
           }
-        }, /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "logs" ? " active" : ""),
-          onClick: () => setTab("logs"),
-          style: {
-            height: 32
+        };
+        const res = isRes ? panel.resource : null;
+        const k = res ? RES_KIND[res.kind] : null;
+        const title = res ? res.obj.name || res.obj.ref : panel.service.id;
+        const sub = res ? k.label + (res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : "") : panel.service.image;
+        const leadIcon = res ? k.icon : tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json";
+        const tabs = res ? [{
+          id: "consumers",
+          label: "Consumers"
+        }, {
+          id: "inspect",
+          label: "Inspect"
+        }] : isNode ? [{
+          id: "logs",
+          label: "Agent logs"
+        }, {
+          id: "inspect",
+          label: "Inspect"
+        }] : [{
+          id: "logs",
+          label: "Logs"
+        }, {
+          id: "terminal",
+          label: "Terminal"
+        }, {
+          id: "inspect",
+          label: "Inspect"
+        }];
+        const body = res ? tab === "consumers" ? /*#__PURE__*/React.createElement(ResourceConsumers, {
+          res: res,
+          data: data,
+          onOpenWorkload: w => {
+            onClose();
+            onOpenWorkload && onOpenWorkload(w);
           }
-        }, isNode ? "Agent logs" : "Logs"), !isNode && /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "terminal" ? " active" : ""),
-          onClick: () => setTab("terminal"),
-          style: {
-            height: 32
-          }
-        }, "Terminal"), /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "inspect" ? " active" : ""),
-          onClick: () => setTab("inspect"),
-          style: {
-            height: 32
-          }
-        }, "Inspect"), /*#__PURE__*/React.createElement("button", {
-          className: "icon-btn",
-          onClick: () => setFull(f => !f),
-          title: full ? "Exit full screen" : "Full screen",
-          "aria-label": full ? "Exit full screen" : "Full screen",
-          "aria-pressed": full,
-          style: {
-            marginLeft: "var(--space-2)"
-          }
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: full ? "minimize-2" : "maximize-2",
-          size: 15
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "icon-btn",
-          onClick: onClose,
-          "aria-label": "Close"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "x",
-          size: 16
-        })))), tab === "logs" ? /*#__PURE__*/React.createElement(LogsView, {
+        }) : /*#__PURE__*/React.createElement(ResourceInspectView, {
+          res: res,
+          data: data
+        }) : tab === "logs" ? /*#__PURE__*/React.createElement(LogsView, {
           service: panel.service,
           data: data
         }) : tab === "terminal" ? /*#__PURE__*/React.createElement(TerminalView, {
           service: panel.service,
-          data: data
+          data: data,
+          probeMode: probeMode
         }) : /*#__PURE__*/React.createElement(InspectView, {
           service: panel.service,
           data: data
-        })));
+        });
+        return /*#__PURE__*/React.createElement("section", {
+          ref: selfRef,
+          tabIndex: -1,
+          role: "complementary",
+          "aria-label": title + " runtime panel",
+          className: "rpanel" + (isFull ? " full" : "") + (dragging ? " dragging" : ""),
+          style: isFull ? undefined : {
+            height: applied
+          }
+        }, !isFull && /*#__PURE__*/React.createElement("div", {
+          className: "rp-handle",
+          role: "separator",
+          "aria-orientation": "horizontal",
+          tabIndex: 0,
+          "aria-label": "Resize panel",
+          "aria-valuenow": applied,
+          "aria-valuemin": PANEL_H_MIN,
+          "aria-valuemax": maxH,
+          onPointerDown: startDrag,
+          onKeyDown: handleKeys,
+          onDoubleClick: () => setHeight(clamp(PANEL_H_DEFAULT)),
+          title: "Drag to resize \xB7 double-click to reset"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "rp-grip"
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "drawer-h"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: leadIcon,
+          size: 17,
+          className: "subtle dh-lead"
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "dh-id"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "t",
+          title: title
+        }, title), /*#__PURE__*/React.createElement("div", {
+          className: "sub",
+          title: sub
+        }, sub)), /*#__PURE__*/React.createElement("div", {
+          className: "dh-ctl"
+        }, tabs.map(t => /*#__PURE__*/React.createElement("button", {
+          key: t.id,
+          className: "tab" + (tab === t.id ? " active" : ""),
+          onClick: () => setTab(t.id),
+          style: {
+            height: 32
+          }
+        }, t.label)), forcedFull && /*#__PURE__*/React.createElement("span", {
+          className: "dh-note",
+          title: fullWhy
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "maximize-2",
+          size: 12
+        }), "full screen", /*#__PURE__*/React.createElement("span", {
+          className: "why"
+        }, " \xB7 ", fullWhyShort)), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: () => setFull(f => !f),
+          disabled: forcedFull,
+          title: forcedFull ? fullWhy : full ? "Exit full screen" : "Full screen",
+          "aria-label": isFull ? "Exit full screen" : "Full screen",
+          "aria-pressed": isFull,
+          style: {
+            marginLeft: "var(--space-1)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: isFull ? "minimize-2" : "maximize-2",
+          size: 15
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: onClose,
+          "aria-label": "Close panel"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "x",
+          size: 16
+        })))), body);
       }
 
       function Toasts({
@@ -9216,8 +9862,11 @@
       Object.assign(window, {
         ConfirmModal,
         CommandPalette,
-        LogsDrawer,
-        Toasts
+        RuntimePanel,
+        Toasts,
+        LogsView,
+        TerminalView,
+        InspectView
       });
     })();
   } catch (e) {
@@ -9863,7 +10512,7 @@
       }
 
       /* Observation + actions stay together (resources.md). Inspect and Show consumers
-   are the same pair on every tab — both open the resource drawer (Consumers |
+   are the same pair on every tab — both open the runtime panel in resource mode (Consumers |
    Inspect), both read-only; Remove is gated on “safe to remove” and routes
    through the dangerous-action preflight. */
       function ResActions({
@@ -10703,7 +11352,7 @@
           options: [["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]
         })), /*#__PURE__*/React.createElement(SetRow, {
           label: "Reduce motion",
-          help: "Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference."
+          help: "Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference."
         }, /*#__PURE__*/React.createElement(Switch, {
           label: "Reduce motion",
           checked: reducedMotion,
@@ -10915,10 +11564,16 @@
       }
 
       function AgentsSection({
-                               data
+                               data,
+                               onRevokeAgent
                              }) {
         const agents = data && data.agents || [];
         const [open, setOpen] = React.useState(null);
+        const [revoked, setRevoked] = React.useState({});
+        const revoke = a => onRevokeAgent && onRevokeAgent(a, () => setRevoked(r => ({
+          ...r,
+          [a.id]: true
+        })));
         const unbound = agents.filter(a => !a.node).length;
         const skewed = agents.filter(a => a.version !== AGENT_TARGET_VERSION).length;
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
@@ -10929,7 +11584,7 @@
           style: {
             marginTop: "var(--space-2)"
           }
-        }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node. The staleness window that turns an agent Degraded is defined here and only here, so the threshold this page configures is the one Nodes renders."), (unbound > 0 || skewed > 0) && /*#__PURE__*/React.createElement("div", {
+        }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node. The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this page configures is the one Nodes renders."), (unbound > 0 || skewed > 0) && /*#__PURE__*/React.createElement("div", {
           className: "card-b scope",
           style: {
             marginTop: "var(--space-3)"
@@ -10944,7 +11599,11 @@
           }
         }, /*#__PURE__*/React.createElement("table", {
           className: "tbl"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Hostname"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Status"), /*#__PURE__*/React.createElement("th", null, "Build"), /*#__PURE__*/React.createElement("th", null, "Enrolled"), /*#__PURE__*/React.createElement("th", null, "Last seen"), /*#__PURE__*/React.createElement("th", null, "Last error"))), /*#__PURE__*/React.createElement("tbody", null, agents.map(a => /*#__PURE__*/React.createElement(React.Fragment, {
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Hostname"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Status"), /*#__PURE__*/React.createElement("th", null, "Build"), /*#__PURE__*/React.createElement("th", null, "Enrolled"), /*#__PURE__*/React.createElement("th", null, "Last seen"), /*#__PURE__*/React.createElement("th", null, "Last error"), /*#__PURE__*/React.createElement("th", {
+          className: "col-actions"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "sr-only"
+        }, "Actions")))), /*#__PURE__*/React.createElement("tbody", null, agents.map(a => /*#__PURE__*/React.createElement(React.Fragment, {
           key: a.id
         }, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
           scope: "row",
@@ -10956,7 +11615,9 @@
           }
         }, a.node) : /*#__PURE__*/React.createElement(Pill, {
           variant: "warn"
-        }, "not bound")), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement(AgentPill, {
+        }, "not bound")), /*#__PURE__*/React.createElement("td", null, revoked[a.id] ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "danger"
+        }, "Revoked") : /*#__PURE__*/React.createElement(AgentPill, {
           status: a.status
         })), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
           className: "mono",
@@ -10980,10 +11641,25 @@
           agent: a,
           open: open === a.id,
           onToggle: () => setOpen(o => o === a.id ? null : a.id)
-        }))), open === a.id && a.lastError && /*#__PURE__*/React.createElement("tr", {
+        })), /*#__PURE__*/React.createElement("td", {
+          className: "col-actions"
+        }, revoked[a.id] ? /*#__PURE__*/React.createElement("span", {
+          style: {
+            color: "var(--fg-faint)",
+            fontSize: "var(--text-caption)"
+          }
+        }, "Credential revoked") : /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: "btn danger sm",
+          onClick: () => revoke(a),
+          "aria-label": "Revoke credential for " + a.hostname
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "key-round",
+          size: 13
+        }), "Revoke"))), open === a.id && a.lastError && /*#__PURE__*/React.createElement("tr", {
           className: "agent-err-row"
         }, /*#__PURE__*/React.createElement("td", {
-          colSpan: 7
+          colSpan: 8
         }, /*#__PURE__*/React.createElement("div", {
           className: "agent-err-full"
         }, /*#__PURE__*/React.createElement("div", {
@@ -11003,7 +11679,7 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "info",
           size: 14
-        }), /*#__PURE__*/React.createElement("span", null, "Errors are reported verbatim as the agent received them \u2014 Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking or re-enrolling an agent is an admin action behind the dangerous-action preflight.")));
+        }), /*#__PURE__*/React.createElement("span", null, "Errors are reported verbatim as the agent received them \u2014 Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token.")));
       }
 
       /* ---- Notifications — file-defined config, no in-console editor ----------- */
@@ -11055,7 +11731,8 @@
                           reducedMotion,
                           onReducedMotion,
                           density,
-                          onDensity
+                          onDensity,
+                          onRevokeAgent
                         }) {
         const [section, setSection] = React.useState(initialSection || "appearance");
         const meta = SETTINGS_SECTIONS.find(s => s.id === section);
@@ -11075,7 +11752,8 @@
               return /*#__PURE__*/React.createElement(RegistriesSection, null);
             case "agents":
               return /*#__PURE__*/React.createElement(AgentsSection, {
-                data: data
+                data: data,
+                onRevokeAgent: onRevokeAgent
               });
             case "terminal":
               return /*#__PURE__*/React.createElement(TerminalSection, null);
@@ -11242,9 +11920,13 @@
    opens the real diagnostics menu). Do NOT ship this in production — no
    operator-facing control may fake connectivity.
    ════════════════════════════════════════════════════════════════════════ */
+      const SHELL_MODES = [["auto", "Shell found (/bin/bash)", "First policy candidate exists — the normal path."], ["fallback", "Fallback (/bin/sh)", "bash missing, sh found — attach falls through the probe order."], ["none", "No shell found", "Every candidate missing — recovery state with a custom command."]];
+
       function DemoStatePanel({
                                 connLost,
-                                onToggleConn
+                                onToggleConn,
+                                shellMode,
+                                onSetShellMode
                               }) {
         const [open, setOpen] = React.useState(false);
         const btnRef = React.useRef(null);
@@ -11303,8 +11985,30 @@
           name: "check",
           size: 15
         }))), /*#__PURE__*/React.createElement("div", {
+          className: "demo-hd",
+          style: {
+            marginTop: "var(--space-2)"
+          }
+        }, "Terminal shell detection"), SHELL_MODES.map(([id, label, desc]) => /*#__PURE__*/React.createElement("button", {
+          key: id,
+          role: "menuitemradio",
+          "aria-checked": shellMode === id,
+          title: desc,
+          className: "demo-item" + (shellMode === id ? " on" : ""),
+          onClick: () => {
+            onSetShellMode(id);
+            setOpen(false);
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "demo-dot" + (id === "none" ? " bad" : id === "fallback" ? " warn" : "")
+        }), label, /*#__PURE__*/React.createElement("span", {
+          className: "demo-check"
+        }, shellMode === id && /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 15
+        })))), /*#__PURE__*/React.createElement("div", {
           className: "demo-foot"
-        }, "Simulates the offline path (banner, cached data, disabled mutations). Kit-only control.")));
+        }, "Simulates the offline path (banner, cached data, disabled mutations) and what the terminal's automatic shell probe finds. Kit-only control.")));
       }
 
       function Sidebar({
@@ -11314,7 +12018,9 @@
                          navOpen,
                          onClose,
                          connLost,
-                         onToggleConn
+                         onToggleConn,
+                         shellMode,
+                         onSetShellMode
                        }) {
         const parent = VIEW_PARENT[view] || view;
         return /*#__PURE__*/React.createElement("nav", {
@@ -11362,7 +12068,9 @@
           className: "spacer"
         }), /*#__PURE__*/React.createElement(DemoStatePanel, {
           connLost: connLost,
-          onToggleConn: onToggleConn
+          onToggleConn: onToggleConn,
+          shellMode: shellMode,
+          onSetShellMode: onSetShellMode
         }), /*#__PURE__*/React.createElement("div", {
           className: "side-hint"
         }, "Press ", /*#__PURE__*/React.createElement("kbd", null, "?"), " for shortcuts \xB7 ", /*#__PURE__*/React.createElement("kbd", null, "g"), " then a key to navigate"));
@@ -16463,7 +17171,7 @@
             labels: []
           }],
           /* Every secret a workload declares has a row here, so the derived "Used by
-       services" count and the consumers drawer describe the same cluster the
+       services" count and the consumers panel describe the same cluster the
        workload list does. `smtp_password` is declared by nothing on purpose — it
        is the unused, safe-to-remove case. */
           secrets: [{
@@ -17266,10 +17974,14 @@
           lvl: "info",
           msg: "claimed batch id=8840 size=64"
         }];
-        const shells = ["/bin/sh", "/bin/bash", "/busybox/sh"];
+
+        /* Shell candidates in PROBE ORDER — Terminal policy (file-defined, read at
+     startup). The agent attaches the first one that exists; operators never
+     pick from this list, they see what was found. */
+        const shells = ["/bin/bash", "/bin/sh", "/busybox/sh"];
 
         /* ---- Consumers — ONE derivation, used by both the Resources tables and the
-     resource drawer. A resource's “used by” count and its consumers list can no
+     resource panel. A resource's “used by” count and its consumers list can no
      longer disagree, because they are the same function. Consumers are read out
      of the declared workload specs (networks / volume mounts / configs /
      secrets / image reference), never authored a second time. */
@@ -17290,7 +18002,7 @@
         }
 
         /* Counts and removability are DERIVED from consumersOf, so “Used by”, “Safe to
-     remove?”, the blocked Remove tooltip, and the drawer always agree. Authored
+     remove?”, the blocked Remove tooltip, and the panel always agree. Authored
      flags survive only where they encode something consumers can't express:
      `system` (predefined Docker networks are never removable) and `protected`
      (operator-marked, keeps data even at zero consumers). */

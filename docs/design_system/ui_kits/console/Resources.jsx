@@ -56,7 +56,7 @@ function Bool({ v }) {
 }
 
 /* Observation + actions stay together (resources.md). Inspect and Show consumers
-   are the same pair on every tab — both open the resource drawer (Consumers |
+   are the same pair on every tab — both open the runtime panel in resource mode (Consumers |
    Inspect), both read-only; Remove is gated on “safe to remove” and routes
    through the dangerous-action preflight. */
 function ResActions({ removable, onRemove, onOpen, label, safety }) {

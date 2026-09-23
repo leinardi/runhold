@@ -29,7 +29,8 @@ Current browser streaming flow:
   read back (e.g. `none`, `syslog`, `fluentd`) end the stream immediately with `logs.end`
   `reason: "unsupported"` and `code: "log_driver_unsupported"` instead of attempting to read.
 - Text search/filter and log download are client-side, over the buffered lines already delivered.
-- Closing the drawer or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers.
+- Closing the runtime panel or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers. Resizing the panel or
+  switching it to full screen does not touch the stream.
 
 The controller still routes log collection through the responsible agent and local Docker Engine. Log lines share the browser event WebSocket;
 terminal

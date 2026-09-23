@@ -95,7 +95,7 @@ function AppearanceSection({ theme, onTheme, reducedMotion, onReducedMotion, den
                options={[["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]} />
         </SetRow>
         <SetRow label="Reduce motion"
-                help="Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference.">
+                help="Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference.">
           <Switch label="Reduce motion" checked={reducedMotion} onChange={onReducedMotion} />
         </SetRow>
         <SetRow label="Density" help="Comfortable spacing suits most operators; compact fits more rows on screen.">
@@ -262,9 +262,14 @@ function AgentError({ agent, open, onToggle }) {
   );
 }
 
-function AgentsSection({ data }) {
+function AgentsSection({ data, onRevokeAgent }) {
   const agents = (data && data.agents) || [];
   const [open, setOpen] = React.useState(null);
+  const [revoked, setRevoked] = React.useState({});
+  const revoke = (a) => onRevokeAgent && onRevokeAgent(a, () => setRevoked((r) => ({ ...r, [a.id]: "just now" })));
+  /* When the credential was withdrawn — the fixture's own `revoked`, or this session's confirm.
+     Revoking ends the session, so a just-revoked agent reads offline like the fixture does. */
+  const revokedAt = (a) => revoked[a.id] || a.revoked || null;
   const unbound = agents.filter((a) => !a.node).length;
   const skewed = agents.filter((a) => a.version !== AGENT_TARGET_VERSION).length;
   return (
@@ -299,6 +304,7 @@ function AgentsSection({ data }) {
               <th>Enrolled</th>
               <th>Last seen</th>
               <th>Last error</th>
+              <th className="col-actions"><span className="sr-only">Actions</span></th>
             </tr>
             </thead>
             <tbody>
@@ -309,7 +315,14 @@ function AgentsSection({ data }) {
                     {/* Absent, not blank: an unbound agent is a state to name, not a gap. */}
                     <td>{a.node ? <span className="mono" style={{ color: "var(--fg-muted)" }}>{a.node}</span> :
                         <Pill variant="warn">not bound</Pill>}</td>
-                    <td><AgentPill status={a.status} /></td>
+                    {/* Beside the connection status, never instead of it: the pill still answers "is this host
+                        talking to the controller", and the marker answers "may it". */}
+                    <td>
+                      <span style={{ display: "inline-flex", gap: "var(--space-1-5)", alignItems: "center" }}>
+                        <AgentPill status={revokedAt(a) ? "offline" : a.status} />
+                        {revokedAt(a) && <span title="This agent's credential was revoked; it can no longer connect."><Pill variant="danger">revoked</Pill></span>}
+                      </span>
+                    </td>
                     <td>
                       <span className="mono" style={{ color: "var(--fg-muted)" }}>{a.version}</span>
                       {a.version !== AGENT_TARGET_VERSION &&
@@ -320,10 +333,20 @@ function AgentsSection({ data }) {
                     <td className="agent-err-cell">
                       <AgentError agent={a} open={open === a.id} onToggle={() => setOpen((o) => o === a.id ? null : a.id)} />
                     </td>
+                    <td className="col-actions">
+                      {/* An already-revoked agent has nothing left to withdraw; when it was is the
+                          useful answer in its place. */}
+                      {revokedAt(a)
+                          ? <span style={{ color: "var(--fg-faint)", fontSize: "var(--text-caption)" }}>Revoked {revokedAt(a)}</span>
+                          : <button type="button" className="btn danger sm" onClick={() => revoke(a)}
+                                    aria-label={"Revoke credential for " + a.hostname}>
+                            <Icon name="key-round" size={13} />Revoke
+                          </button>}
+                    </td>
                   </tr>
                   {open === a.id && a.lastError && (
                       <tr className="agent-err-row">
-                        <td colSpan={7}>
+                        <td colSpan={8}>
                           <div className="agent-err-full">
                             <div className="k">Last error reported by <span className="mono">{a.hostname}</span></div>
                             <pre className="agent-err-pre">{a.lastError}</pre>
@@ -340,7 +363,7 @@ function AgentsSection({ data }) {
         <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
           <Icon name="info" size={14} />
           <span>Errors are reported verbatim as the agent received them — Runhold does not rewrite a daemon or transport message, because the exact
-            text is the diagnostic. Revoking or re-enrolling an agent is an admin action behind the dangerous-action preflight.</span>
+            text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token.</span>
         </div>
       </div>
   );
@@ -370,7 +393,7 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
+function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
   const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
 
@@ -381,7 +404,7 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
       case "registries":
         return <RegistriesSection />;
       case "agents":
-        return <AgentsSection data={data} />;
+        return <AgentsSection data={data} onRevokeAgent={onRevokeAgent} />;
       case "terminal":
         return <TerminalSection />;
       case "notifications":

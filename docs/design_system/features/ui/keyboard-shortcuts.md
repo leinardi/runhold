@@ -62,7 +62,7 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 | `j` | Move focus to the next row. |
 | `k` | Move focus to the previous row. |
 | `Enter` | Open the focused row's detail view. |
-| `Esc` | Close drawer/panel; or back to list — leaving the focused row. Each panel, drawer and dialog dismisses itself on `Esc`; the global handler only gives up row focus, and it is inert while any dialog is open, so one keypress never closes two things. |
+| `Esc` | Close the runtime panel (full screen → docked → closed); or back to list — leaving the focused row. Each panel, drawer and dialog dismisses itself on `Esc`; the global handler only gives up row focus, and it is inert while any dialog is open, so one keypress never closes two things. |
 
 ## Row and Detail Actions
 
@@ -83,8 +83,8 @@ the actual bindings.
 
 | Key | Action |
 | --- | --- |
-| `Esc` | Close the focused panel, drawer, or modal. |
-| `F` | Toggle the focused panel between expanded and full-screen — see [Panels and overlays](panels-and-overlays.md#progressive-panel-states). |
+| `Esc` | Step back down the panel ladder: full screen → docked → closed. Closes the focused drawer or modal outright. When full screen was forced (workspace under 440px tall, or a phone) one press closes the panel. |
+| `F` | Toggle the runtime panel between docked and full screen; inert while full screen is forced — see [Panels and overlays](panels-and-overlays.md#progressive-panel-states). |
 | `\` | Toggle the sidebar between full and icons-only. |
 
 ## Related

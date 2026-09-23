@@ -21,7 +21,8 @@ The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverab
 ## Focus Management
 
 - Tab order follows DOM order; visible focus rings on every interactive element.
-- Opening a drawer or panel moves focus to the panel; closing returns focus to the originating element.
+- Opening a panel moves focus to the panel; closing returns focus to the originating element. The runtime panel does not trap focus — it pushes the
+  page, which stays reachable by Tab.
 - Modal/sheet content traps focus until dismissed.
 - Skip-to-content link on every page for screen readers and keyboard users.
 
@@ -37,7 +38,7 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 | Main content region | `main` |
 | Workload/container tables | `table` with `rowheader` for the primary column |
 | Action bar | `toolbar` with descriptive `aria-label` |
-| Runtime drawer (logs / terminal / inspect) | `dialog` with `aria-modal="true"` when modal, `complementary` otherwise |
+| Runtime panel (logs / terminal / inspect) | `complementary` with an `aria-label` — it pushes the page instead of covering it, so it is never `aria-modal`. Its top edge is a focusable `separator` with `aria-valuenow` / `aria-valuemin` / `aria-valuemax` in px |
 | Command palette | `combobox` + listbox pattern (W3C combobox practice) |
 | Toasts / banners | `status` (polite) or `alert` (assertive) per severity |
 
@@ -75,7 +76,7 @@ Live-region visual implementation: [`docs/design_system/components/states.md`](.
 Honour `prefers-reduced-motion`:
 
 - Skeleton shimmer and transitions degrade to fades.
-- Drawer slide-in becomes an instant appearance.
+- The runtime panel’s rise from the bottom edge becomes an instant appearance.
 - Toast auto-dismiss timing remains unchanged; motion of dismissal is removed.
 
 See [Theming and i18n](theming-and-i18n.md#reduced-motion) for the token wiring.

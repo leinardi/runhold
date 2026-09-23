@@ -18,6 +18,7 @@
             "group": [
               "components/core/**",
               "explorations/**",
+              "explorations/drawer/**",
               "ui_kits/console/**",
               "ui_kits/web/**"
             ],

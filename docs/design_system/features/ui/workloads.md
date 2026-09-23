@@ -46,10 +46,10 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
   into the type chip: that chip is shared vocabulary with container cards, where no project exists. `runhold.group` stays off
   the card (see the status row) — it is sparse, opaque to Runhold, and deliberately cross-cuts projects, so it cannot locate a
   workload the way a project does.
-- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`), and
-  (v0.7) the [`runhold.group`](../labels.md) tag when the workload declares one. The tag is styled quieter than the badges beside it — it is a
+- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`), and (v0.7)
+  the [`runhold.group`](../labels.md) tag when the workload declares one. The tag is styled quieter than the badges beside it — it is a
   label an operator declared, not a condition needing attention — and is absent, not blank, when there is no group.
-- **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node(s) (node chips).
+- **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node (s) (node chips).
 - **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
   Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available — for a Swarm service and, since
   v0.6 Phase 6, for a Compose service too, which confirms through the command its node reported before anything is dispatched.
@@ -195,8 +195,8 @@ Tier 3 sits *above* tier 4 for that last reason: `updating` clears itself, a sta
 not.
 
 Every input to the tier — status, `flags`, `updateState`, agent reachability — is a server-side
-field, so the tier is computed server-side with the rest of the ordering
-(`GET /api/workloads?sort=`), consistent with filtering, counting and pagination. A client cannot
+field, so the tier is computed server-side with the rest of the ordering (`GET /api/workloads?sort=`), consistent with filtering, counting and
+pagination. A client cannot
 order what pagination never sent it.
 
 ## Quick Actions
@@ -269,11 +269,11 @@ Right side action bar (`role="toolbar"`), in render order:
 
 | Action | State | Notes |
 | --- | --- | --- |
-| Logs | Agent-gated | Opens log drawer; disabled-with-reason when the agent is offline. |
+| Logs | Agent-gated | Opens the runtime panel on Logs; disabled-with-reason when the agent is offline. |
 | Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task. Not a milestone stub. |
 | Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. |
 | Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
-| Inspect | Enabled | Opens `RuntimeDrawer`. |
+| Inspect | Enabled | Opens `RuntimePanel`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
 | ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned, `major`, and registry-failure states do not show this action — see `forceRefreshEligible()` and the eligibility rationale in the progressive-enrichment table. |
 | ⋯ Stop | Conditional | Standalone / Compose workloads only; agent-gated. |
@@ -325,8 +325,8 @@ one query per service for a panel only the detail page renders. The **Event time
 still carries the same transitions in its swarm lane, merged with the other four lanes.
 
 The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live CPU% and memory from
-`GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open
-(polled every 5 s, paused when the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no history behind these
+`GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open (polled
+every 5 s, paused when the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no history behind these
 tiles. When some replicas cannot be sampled the section says so rather than silently reporting a low figure; a service with no running replica reads
 `—`.
 
@@ -368,11 +368,11 @@ That rule decides the detail **action bar**, action by action:
 
 - **Logs, Terminal and Inspect, as of v0.8**, resolve to the sole backing container and dispatch to
   `/api/containers/{id}/…`, so they are available on a single-instance Compose service or
-  standalone container and open the runtime drawer on that container. With two or more instances
+  standalone container and open the runtime panel on that container. With two or more instances
   they are disabled and point at the Instances section — the rows carry Logs and Terminal, and
   Inspect lives on Container Detail, which a row click opens.
-- **Restart and Remove** are specified for the sole-instance case too, but the workload-level wiring
-  **is not built**: in the implementation both still dispatch to a service endpoint, which only a
+- **Restart and Remove** are specified for the sole-instance case too, but the workload-level wiring **is not built**: in the implementation both
+  still dispatch to a service endpoint, which only a
   Swarm workload has an id for, so **for now** they are disabled with that reason on the other two
   kinds and remain instance-scoped in the Instances section — see
   [Instance actions](#instance-actions-v06). **Stop** is specified for the sole-instance case too —
@@ -460,15 +460,15 @@ Instances interaction rules:
 
 - Clicking or keyboard-opening an instance with a known container ID opens Container Detail for that container.
 - Clicking a Swarm task that failed before a container ID existed opens task inspect/details rather than Container Detail.
-- Instance-scoped Logs and Terminal actions, when present, open the runtime drawer already scoped to that instance.
+- Instance-scoped Logs and Terminal actions, when present, open the runtime panel already scoped to that instance.
 - Offline-agent instances stay visible, are marked stale, and have runtime actions disabled with an explanatory reason.
 - Failed or recently replaced instances remain visible long enough to support update/rollback forensics, following the task retention policy.
 
 ### Instance Actions (v0.6)
 
 Actions on a container-backed workload are **instance-scoped by default**. Each instance row carries
-Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container
-(`/api/containers/{id}/…`), with the runtime drawer opening on that instance rather than the
+Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container (`/api/containers/{id}/…`), with the runtime panel opening on
+that instance rather than the
 workload. Restart, Stop and Remove go through the **same dangerous-action preflight** as everywhere
 else — scope does not change the rule that state-changing actions are confirmed, and a single
 misclick must not be able to destroy a running container. Removing a Compose instance also states

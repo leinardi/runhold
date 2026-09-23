@@ -31,7 +31,7 @@
    degraded agent with read-only inventory still visible. */
 const { useState: _useStateC } = React;
 
-/* Build the drawer target for a container so Logs / Terminal / Inspect open
+/* Build the panel target for a container so Logs / Terminal / Inspect open
    scoped to this single instance (replicas [1,1] → no task selector). */
 function containerDrawerTarget(c) {
   return {

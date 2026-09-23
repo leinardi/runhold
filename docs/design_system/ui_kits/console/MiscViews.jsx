@@ -81,7 +81,7 @@ function NodeCard({ n, onOpenNode, onInspect }) {
 
         <div className="ncard-foot" onClick={(e) => e.stopPropagation()}>
           <div className="qa" role="toolbar" aria-label={"Actions for " + n.id}>
-            {/* Inspect opens the inspect drawer, the same as the button of the
+            {/* Inspect opens the runtime panel on Inspect, the same as the button of the
               same name on Node Detail — it previously just navigated to the
               node page, so one label did two different things. Prune stays a
               navigation: it needs the detail page's preflight. */}

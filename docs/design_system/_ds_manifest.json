@@ -219,7 +219,7 @@
       "path": "ui_kits/console/index.html",
       "group": "UI Kit — Console",
       "viewport": "1280x720",
-      "subtitle": "Interactive runtime console — overview, services, detail, drawer, safe-action flows",
+      "subtitle": "Interactive runtime console — overview, services, detail, bottom runtime panel, safe-action flows",
       "name": "Console UI kit"
     },
     {

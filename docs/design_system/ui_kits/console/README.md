@@ -40,8 +40,8 @@ targets only).
   running has moved, the other whether a newer version exists behind a different tag, and only the
   first is something Runhold can act on. **Re-check** is monitor-only with inline button progress, and
   a **Check failed** chip finds the failed rows across a long list. **Inspect** and **Show consumers**
-  are the same read-only pair on every tab: both open the shared drawer in resource mode
-  (**Consumers | Inspect**) — Inspect prints `docker <kind> inspect` JSON (secrets stay metadata-only),
+  are the same read-only pair on every tab: both open the shared runtime panel in resource mode (**Consumers | Inspect**) — Inspect prints
+  `docker <kind> inspect` JSON (secrets stay metadata-only),
   Consumers lists the workloads that declare the object, derived from the workload specs (networks /
   volume mounts / configs / secrets / image ref), each row opening that workload. **Safe to remove?**
   has three states: an offline or incomplete consumer inventory reports **Unknown**, never safe.
@@ -56,7 +56,10 @@ targets only).
 - **Command palette** — `Ctrl+K` / `⌘K` or `/`; destructive commands are tagged *confirm* and open the same
   preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
-  unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, End session).
+  unavailable** state) and a resumable **terminal/exec** session — the shell is **auto-detected** by probing
+  the policy candidates in order (read-out, not a picker), with a custom-command override and a **no shell found** recovery state listing every
+  candidate tried. Drive all three from *Demo state →
+  Terminal shell detection*.
 - **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
   detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
 - **Settings → Appearance** owns the full **theme** selector (**System / Light / Dark**) and reduce-motion;
@@ -92,8 +95,8 @@ targets only).
 | `Maintenance.jsx` | Maintenance job list (rows open detail; Run now / Dry run inline). |
 | `MaintenanceDetail.jsx` | Job detail on the single-scroll pattern: scope & targets, schedule, last-run report, run history. |
 | `MaintenanceOverlays.jsx` | Dry-run sheet (blast-radius + *would refresh / would delete* framing) and the creation/edit flow. |
-| `Overlays.jsx` | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<LogsDrawer>` (logs toolbar + resumable terminal), `<Toasts>`. |
-| `App.jsx` | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/drawer/toast orchestration. |
+| `Overlays.jsx` | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<RuntimePanel>` (the bottom-docked logs / terminal / inspect / consumers surface — push layout, drag-resizable, auto full screen), `<Toasts>`. |
+| `App.jsx` | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/panel/toast orchestration. The `.ws-body` wrapper is the workspace the page and the runtime panel share. |
 | `buttons.css` | **Canonical `.btn` component** — variants / sizes / states (+ `.lg` marketing size) and the `.has-tip` disabled-reason tooltip pattern; single source shared with the preview cards and the web kit. |
 | `badges.css` | **Canonical status & indicator vocabulary** — `.pill` / `.sbadge` / `.ubadge` / `.badge` / `.typechip` / `.stale` / `.chip` / `.qa` `.iconact`, single source shared with the preview cards. |
 | `inputs.css` | **Canonical form-input contract** — field/label/input shell, focus ring, invalid/help messages (`.fmsg`/`.fhelp`). |
@@ -130,7 +133,7 @@ Workload, Container, and Maintenance-job detail share one **single-scroll patter
 
 - The **pickers** (`DatePicker` / `TimePicker` / `RangePicker`) are styled in `pickers.css`, entirely
   on design-system tokens. `RangePicker` portals its popover to `<body>` so it never clips against the
-  drawer; it composes the other two rather than reimplementing date/time logic. A standalone gallery of
+  runtime panel; it composes the other two rather than reimplementing date/time logic. A standalone gallery of
   all three (states, formats, presets, inline/popover) lives in `preview/pickers.html`.
 - Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
   real ES modules / SFCs.

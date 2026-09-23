@@ -2,10 +2,10 @@
 
 [Feature index](../README.md) / [UI](README.md) / Panels and Overlays
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → open Logs or Terminal from any workload; press
-`Ctrl+K` for the command palette.
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → open Logs or Terminal from any workload (the
+> panel docks at the bottom and pushes the page); press `Ctrl+K` for the command palette.
 > Implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) —
-> `<LogsDrawer>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
+> `<RuntimePanel>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
 >
 > **Visual contracts:**
 > preflight modal → [`components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight),
@@ -27,55 +27,101 @@ When the controller is unreachable or an agent is offline, panels must render th
 
 ## Progressive Panel States
 
-Panels should escalate from inline to expanded to full-screen so the user can choose how much room they want without losing context.
+The panel escalates by size, and the operator chooses how much room they want without losing context:
 
 ```text
-inline panel  →  expanded panel  →  full screen
+docked panel (default height)  →  dragged taller  →  full screen
 ```
 
-`F` toggles between expanded and full-screen — see
+`F` toggles between the docked panel and full screen; `Esc` steps back down the same ladder — see
 [Keyboard shortcuts](keyboard-shortcuts.md#pane-control).
 
 The user should never lose the originating context when opening logs or terminal — the originating workload/container is still represented in a
-breadcrumb or header at the top of the panel.
+breadcrumb or header at the top of the panel, and with the panel docked the originating page is still on screen above it.
 
-## Side Drawer
+## Runtime Panel (bottom dock)
 
-Good for quick inspection:
+One surface, docked at the bottom, shared by logs, terminal, inspect and resource consumers:
 
 ```text
-[Logs] opens the runtime drawer on the Logs tab
-[Terminal] opens the runtime drawer on the Terminal tab
-[Inspect] opens the runtime drawer on the Inspect tab
+[Logs] opens the runtime panel on the Logs tab
+[Terminal] opens the runtime panel on the Terminal tab
+[Inspect] opens the runtime panel on the Inspect tab
 ```
 
-The runtime drawer is a single right-side surface shared by logs, terminal, and inspect. The open action chooses the initial tab; switching tabs
-must not lose the current workload/container context shown in the header.
+The open action chooses the initial tab; switching tabs must not lose the current workload/container context shown in the header.
 
-Header contract:
+### Placement and push semantics
 
-- Leading icon reflects the active tab.
-- Title shows the workload or container name.
-- Subtitle shows the current image ref or equivalent runtime identifier when available.
-- Tabs are always visible: `Logs`, `Terminal`, `Inspect`.
-- A full-screen toggle expands the drawer to the full viewport width.
-- `Esc` exits full-screen first, then closes the drawer on the next press.
+- The panel docks to the **bottom of the workspace** — inside the content column, **below the top bar and any banners**, never over them.
+- It **pushes** the page rather than covering it: the page above shrinks vertically, keeps its **full width**, and stays **interactive and
+  scrollable**. An operator can read a log line and click a row on the same screen.
+- Therefore **no scrim and no blur**, and the panel is not `aria-modal`. It is a non-modal `complementary` region (see
+  [Accessibility](accessibility.md#semantics)); the page keeps its own scroll position.
+- While the panel is open the page scrolls inside the content column, so the top bar and banners stay pinned. The top bar's **Refresh** button is
+  hidden while a panel is open — logs, terminal and inspect own their own streaming refresh (see [Navigation](navigation.md#top-bar)).
 
-On tablet (< 1024 px) the drawer becomes a full-height sheet that slides over the detail; on mobile (< 768 px) it is a full-screen sheet — see
-[Viewports](viewports.md#workbench).
+### Resize
+
+| Rule | Value |
+| --- | --- |
+| Default height | **380 px** |
+| Minimum panel height | **200 px** |
+| Minimum page height above the panel | **240 px** |
+| Maximum panel height | workspace height − 240 px |
+| Reset | double-click the top edge (or `Home` with the edge focused) → back to 380 px |
+| Memory | the last height is remembered for the session and reused on the next open |
+
+- The top edge is a drag handle (`row-resize`), and a focusable `separator`: `↑` / `↓` resize in 24 px steps, `Home` resets. The height is never
+  printed in the header — the drag is direct manipulation and the panel itself is the read-out.
+- Clamping is continuous: window resize, a banner appearing, or the sidebar reflowing re-clamps the panel immediately.
+
+### Automatic full screen
+
+A split only exists when the workspace can seat the 200 px minimum panel **and** 240 px of usable page — **440 px** of workspace height. Below
+that there is nothing to split, so:
+
+- the panel goes **full screen automatically** (fixed to the viewport),
+- the full-screen toggle is **disabled with a reason** ("Not enough height to show the page and the panel together — a split needs 440px"),
+- the header carries the same reason inline (`full screen · window too short to split`),
+- `Esc` closes the panel outright, because there is no docked state to return to.
+
+On a **smartphone (≤ 768 px)** the panel is **always** full screen, with the reason `full screen · small screen`. Both rules are evaluated live, so
+rotating a tablet or dragging a window shorter switches the panel without reopening it.
+
+### Header contract
+
+- Leading icon reflects the active tab (dropped below a 440 px panel width).
+- Title shows the workload, container, node or resource name — truncates with an ellipsis, full value in `title`.
+- Sub-line shows the image ref or the resource kind/driver — truncates, then hides below a 560 px panel width.
+- Tabs sit on the right and are always visible; the controls cluster (full-screen toggle, close) is never pushed off the edge. Under pressure the
+  auto-full-screen reason shortens to its icon (< 680 px) before anything else gives.
+- `Esc` exits full screen first, then closes the panel on the next press. `F` toggles full screen.
+- Opening the panel moves focus to it; closing returns focus to the originating control.
+
+### Screens that use it
+
+Every drawer-style surface in the product is this one component, with the same placement, resize and full-screen rules:
+
+| Screen | Tabs |
+| --- | --- |
+| Workload Detail / Workloads rows | `Logs` · `Terminal` · `Inspect` |
+| Container Detail / Containers rows | `Logs` · `Terminal` · `Inspect`, scoped to the one container |
+| Resources (all five tabs) | `Consumers` · `Inspect` |
+| Node Detail / Nodes cards | `Agent logs` · `Inspect` (a node has no container to attach to, so there is no Terminal tab) |
 
 ### Current Implementation Note
 
-All three tabs of the unified runtime drawer are live.
+All three tabs of the unified runtime panel are live.
 
 - **Logs** is fully implemented: live tail, range picker, line cap, timestamps, wrap.
 - **Inspect** is fully implemented for workloads, containers, nodes, and tasks.
 - **Terminal** shipped in v0.3 (`web/src/components/TerminalSession.vue`, `internal/terminal/`): a real xterm.js session over
   `/api/stream/terminal`, admin-gated, with shell-candidate probing and a custom-command fallback for shell-less and distroless images. v0.8 made
-  the session outlive the socket: closing the drawer detaches, reopening offers Resume, idle timeout and session ownership are enforced, and the
+  the session outlive the socket: closing the panel detaches, reopening offers Resume, idle timeout and session ownership are enforced, and the
   session bar carries an End session action — see [Terminal observability](../observability/terminal.md).
 
-## Runtime Drawer Tabs
+## Runtime Panel Tabs
 
 ### Logs Tab
 
@@ -97,7 +143,7 @@ Function contract:
 
 - Opening the tab creates a stream with `POST /api/containers/{id}/logs` or `POST /api/services/{id}/logs`.
 - The UI subscribes to `logs.chunk` and `logs.end` events on the browser event stream.
-- Closing the drawer or leaving the tab should stop the stream with `DELETE /api/streams/{streamId}`.
+- Closing the panel or leaving the tab should stop the stream with `DELETE /api/streams/{streamId}`.
 - Timestamps must be preserved when available from the backend.
 - When the Docker logging driver does not support readable logs, the tab must render a clear unsupported-driver state instead of an empty viewer.
 - Historical retrieval controls must not imply the backend can always return the full history; rotation and driver limits still apply.
@@ -115,9 +161,9 @@ Toolbar contents:
 - **End session action** — a danger action in the session bar, behind a confirm that states what it does: Runhold stops managing the session and
   asks the node agent to detach. It is not process termination — a shell exits on end-of-input, a foreground program may keep running — and
   declared configuration is untouched.
-- **Resume prompts** — reopening the drawer on a container with a remembered session offers "Resume" or "New session"; a session attached in
+- **Resume prompts** — reopening the panel on a container with a remembered session offers "Resume" or "New session"; a session attached in
   another tab offers "Resume here", which takes the attachment over and leaves the other tab told why it lost it.
-- **Full-screen toggle** — same drawer-level expansion behavior used by the other tabs.
+- **Full-screen toggle** — same panel-level expansion behavior used by the other tabs.
 
 Function contract:
 
@@ -126,7 +172,7 @@ Function contract:
 - Browser-to-agent direct terminal access is not allowed; the controller remains in the path.
 - Session start/end must create audit records — `terminal.start`, `terminal.attach`, `terminal.detach`, `terminal.end_requested` and
   `terminal.end`, none of which carry PTY contents.
-- Closing the drawer detaches; it does not end the session. Live sessions are listed in Settings → Terminal policy, where any admin can end one.
+- Closing the panel detaches; it does not end the session. Live sessions are listed in Settings → Terminal policy, where any admin can end one.
 - Terminal contents must not be logged, stored, or exported by default.
 
 ### Inspect Tab
@@ -148,12 +194,14 @@ Function contract:
 Best for serious log or terminal work:
 
 ```text
-Open logs -> embedded panel
+Open logs -> docked panel
 Expand -> full screen logs view
 ```
 
-Full-screen workspaces still preserve the originating breadcrumb, so `Esc` returns the user to the source detail with their focus restored — see
-[Accessibility](accessibility.md#focus-management).
+Full screen covers the viewport, including the sidebar. It still preserves the originating breadcrumb in the panel header, and `Esc` returns the
+user to the docked panel and then to the source detail with their focus restored — see
+[Accessibility](accessibility.md#focus-management). When full screen was entered automatically (workspace too short, or a phone) there is no docked
+state to return to and `Esc` closes the panel in one press.
 
 ## Related
 

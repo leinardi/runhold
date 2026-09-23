@@ -105,7 +105,7 @@ The topbar holds exactly five elements:
 - **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an operator-initiated read-only re-sync of the cached
   controller state — never mutates declared or IaC intent. Disabled when the controller is unreachable or a refresh is already in flight.
   The tooltip shows the freshness of the last successful pull (`updated just now / Nm ago / Nh ago`). Hidden on the Settings screen (nothing to
-  re-sync there) and while a logs / terminal / inspect drawer is open (those drawers own their own streaming refresh).
+  re-sync there) and while the logs / terminal / inspect panel is open (that panel owns its own streaming refresh).
 - **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System` over the same persisted preference controlled by
   `Settings → Appearance`; the full labelled selector remains in Settings.
 - **User chip** — current user name, role, and session controls.

@@ -2,8 +2,8 @@
 
 [Feature index](../README.md) / [UI](README.md) / Notifications and Toasts
 
-Runhold has three surfaces for transient feedback: toasts (action results), banners (cluster-wide conditions), and inline indicators
-(in-context action progress). They are distinct so urgent conditions stay visible while routine confirmations stay out of the way.
+Runhold has three surfaces for transient feedback: toasts (action results), banners (cluster-wide conditions), and inline indicators (in-context
+action progress). They are distinct so urgent conditions stay visible while routine confirmations stay out of the way.
 
 Visual contracts (colours, tokens, anatomy):
 [`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
@@ -63,8 +63,8 @@ Banners use the assertive live region.
 
 Action-bar buttons surface progress in-place — see
 [Error, empty, and loading states](error-empty-loading-states.md#action-progress). Use inline indicators (not a toast) when the action originates
-from a button the user is already looking at. Use a toast in addition when the action's result needs to be visible after the user has moved on
-(e.g. a digest refresh launched from the Image panel and the user navigates away mid-run).
+from a button the user is already looking at. Use a toast in addition when the action's result needs to be visible after the user has moved on (e.g. a
+digest refresh launched from the Image panel and the user navigates away mid-run).
 
 ## Severity, Colour, and Icons
 
