@@ -32,7 +32,6 @@ web/src/components/resources/ImagesTable.vue	605
 web/src/components/settings/SettingsAgentsSection.vue	494
 web/src/composables/useCommandRegistry.ts	488
 web/src/composables/useEventStream.ts	467
-web/src/composables/useShortcutContext.ts	459
 web/src/layouts/Sidebar.vue	480
 web/src/layouts/Topbar.vue	585
 web/src/lib/auditOutcome.ts	440

@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import {
   useShortcutContext,
   __resetShortcutContext,
@@ -461,5 +461,107 @@ describe('useShortcutContext', () => {
 
     expect(runAction('R')).toBe(true)
     expect(restart).toHaveBeenCalledOnce()
+  })
+})
+
+// The runtime panel is docked beside the page, not over it, so it is not an overlay — yet while it
+// is open its letters must reach it. A page binding re-registers on every reactive change, so
+// registration order alone would hand the letters back to the page the moment anything moved.
+describe('useShortcutContext panel surface', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    document.body.innerHTML = ''
+  })
+
+  function mountPanel(): HTMLElement {
+    const panel = document.createElement('section')
+    panel.setAttribute('role', 'complementary')
+    document.body.appendChild(panel)
+
+    return panel
+  }
+
+  function setup() {
+    const ctx = useShortcutContext()
+    const page = document.createElement('div')
+    document.body.appendChild(page)
+
+    const pageRun = { L: vi.fn(), T: vi.fn(), I: vi.fn() }
+    const offline = ref(false)
+
+    const scope = effectScope()
+    scope.run(() => {
+      ctx.bindActions(
+        () => ({
+          entityType: 'workload',
+          defs: WORKLOAD,
+          // Reading offline makes this binding re-register whenever it changes.
+          actions: offline.value ? { L: pageRun.L } : { L: pageRun.L, T: pageRun.T, I: pageRun.I },
+        }),
+        { owner: () => page },
+      )
+    })
+
+    const panel = mountPanel()
+    const panelRun = { L: vi.fn(), T: vi.fn(), I: vi.fn() }
+    const release = ctx.registerActions(
+      { entityType: 'container', defs: CONTAINER, actions: panelRun },
+      { owner: () => panel, surface: 'panel' },
+    )
+
+    return { ctx, page, pageRun, offline, scope, panel, panelRun, release }
+  }
+
+  it('keeps L, T and I on the panel after the page re-registers behind it', async () => {
+    const { ctx, pageRun, offline, panelRun, scope } = setup()
+
+    offline.value = true
+    await nextTick()
+
+    for (const key of ['L', 'T', 'I'] as const) {
+      expect(ctx.runAction(key)).toBe(true)
+      expect(panelRun[key]).toHaveBeenCalledOnce()
+    }
+    expect(pageRun.L).not.toHaveBeenCalled()
+    expect(ctx.activeContext().entityType).toBe('container')
+
+    scope.stop()
+  })
+
+  it('hands the letters back to the page once the panel is gone', async () => {
+    const { ctx, pageRun, offline, panel, release, scope } = setup()
+
+    offline.value = true
+    await nextTick()
+
+    // Unmounted without releasing first: an owner out of the document takes no part.
+    panel.remove()
+    expect(ctx.runAction('L')).toBe(true)
+    expect(pageRun.L).toHaveBeenCalledOnce()
+
+    release()
+    expect(ctx.runAction('L')).toBe(true)
+    expect(pageRun.L).toHaveBeenCalledTimes(2)
+
+    scope.stop()
+  })
+
+  it('still yields to a dialog opened over the panel', () => {
+    const { ctx, panelRun, pageRun, scope } = setup()
+
+    const dialog = openDialog()
+    const dialogRestart = vi.fn()
+    ctx.registerActions(
+      { entityType: 'container', defs: CONTAINER, actions: { R: dialogRestart } },
+      { owner: () => dialog },
+    )
+
+    expect(ctx.runAction('L')).toBe(false)
+    expect(panelRun.L).not.toHaveBeenCalled()
+    expect(pageRun.L).not.toHaveBeenCalled()
+    expect(ctx.runAction('R')).toBe(true)
+    expect(dialogRestart).toHaveBeenCalledOnce()
+
+    scope.stop()
   })
 })

@@ -29,6 +29,13 @@ import {
   type Ref,
   type ShallowRef,
 } from 'vue'
+import {
+  dispatchTarget,
+  openOverlays,
+  type OwnerRef,
+  type ShortcutSurface,
+  type StackEntry,
+} from '@/lib/shortcutDispatch'
 
 // The contextual half of docs/features/ui/keyboard-shortcuts.md. The global keys (the `g` chord,
 // `\`, Ctrl/Cmd+K) mean the same thing everywhere and live in useKeyboardNav; these depend on what
@@ -108,15 +115,12 @@ interface ShortcutActionsContext {
 // So: a portalled surface must pass `owner`, a getter for a template ref placed inside the portalled
 // content. The same applies to a registration made outside a component instance (a watcher, a
 // test): with nothing to locate it, it can only be treated as page-level.
-type OwnerRef = () => Element | null
-
+//
+// `surface: 'panel'` puts the registration ahead of the page's for as long as its owner is in the
+// document, whatever the page registers afterwards — see dispatchTarget.
 interface RegisterOptions {
   owner?: OwnerRef
-}
-
-interface StackEntry<T> {
-  value: T
-  owner: OwnerRef | null
+  surface?: ShortcutSurface
 }
 
 type Unregister = () => void
@@ -160,10 +164,10 @@ function instanceOwner(): OwnerRef | null {
 function push<T>(
   stack: ShallowRef<StackEntry<T>[]>,
   value: T,
-  owner: OwnerRef | null,
+  opts: RegisterOptions | undefined,
   autoRelease = true,
 ): Unregister {
-  const entry: StackEntry<T> = { value, owner }
+  const entry: StackEntry<T> = { value, owner: opts?.owner ?? instanceOwner(), surface: opts?.surface }
   stack.value = [...stack.value, entry]
 
   let released = false
@@ -182,74 +186,8 @@ function push<T>(
   return release
 }
 
-// Anything that takes the keyboard away from the surface behind it: dialogs and drawers
-// (role="dialog"/"alertdialog" from Reka, aria-modal from our own overlay), and the menus and
-// selects whose own single-letter typeahead would otherwise collide with the letter actions.
-//
-// Read from the DOM rather than from a counter every one of them would have to remember to
-// increment: a shared counter is exactly the bookkeeping one new dialog forgets, and forgetting it
-// leaves the surface behind live to j/k and to `x`. `[data-state="closed"]` is excluded because the
-// house dialogs animate out and stay mounted while they do — an overlay on its way off screen must
-// not still own the keyboard.
-const OVERLAY_SELECTOR = [
-  '[role="dialog"]',
-  '[role="alertdialog"]',
-  '[aria-modal="true"]',
-  '[role="menu"]',
-  '[role="listbox"]',
-].map((role) => `${role}:not([data-state="closed"])`).join(', ')
-
-// Open overlays in document order. Portalled content is appended to the body, so the last one is the
-// frontmost — the confirmation over the drawer, not the drawer.
-//
-// A menu or listbox nested inside a dialog deliberately outranks the dialog containing it: while a
-// select is open inside a drawer, an `r` typed for its typeahead must not also run the drawer's
-// Restart. That the drawer's own registration goes inert for as long as the select is open is the
-// point, not a side effect.
-function openOverlays(): Element[] {
-  if (typeof document === 'undefined') return []
-
-  return Array.from(document.querySelectorAll(OVERLAY_SELECTOR))
-}
-
 function isDialogOpen(): boolean {
   return openOverlays().length > 0
-}
-
-// Whether a registration owns the keyboard right now, decided from where it sits in the document at
-// this moment rather than from anything captured when it registered. Capturing was tried and is
-// wrong: a page mounted while an unrelated overlay happened to be up — a detail page deep-linked
-// with ?runtime=logs, a destination navigated to while the previous dialog animates out — would be
-// judged against a condition that never recurs, and its shortcuts would be dead for good, silently.
-//
-// With an overlay open, only a registration inside the frontmost one answers: the list underneath
-// must not move under j/k, and an `x` read off the shortcut overlay must not open a removal
-// preflight behind it — while the drawer's own `F` keeps working. With none open, any registration
-// still in the document answers; one whose surface has been unmounted answers nothing.
-function isEligible<T>(entry: StackEntry<T>, front: Element | null): boolean {
-  const el = entry.owner?.() ?? null
-
-  if (el !== null && !el.isConnected) return false
-  if (front === null) return true
-
-  return el !== null && front.contains(el)
-}
-
-function targetAmong<T>(stack: ShallowRef<StackEntry<T>[]>, front: Element | null): T | null {
-  const entries = stack.value
-
-  for (let idx = entries.length - 1; idx >= 0; idx -= 1) {
-    if (isEligible(entries[idx], front)) return entries[idx].value
-  }
-
-  return null
-}
-
-// The registration a keypress goes to.
-function dispatchTarget<T>(stack: ShallowRef<StackEntry<T>[]>): T | null {
-  const overlays = openOverlays()
-
-  return targetAmong(stack, overlays[overlays.length - 1] ?? null)
 }
 
 // What the `?` overlay renders: exactly what a keypress would reach right now.
@@ -263,15 +201,15 @@ function dispatchTarget<T>(stack: ShallowRef<StackEntry<T>[]>): T | null {
 // all. Sampled before, with a drawer or a confirmation already up, it correctly lists only what that
 // surface offers, because that is all that would fire.
 function activeContext(): ShortcutContextSummary {
-  const actions = dispatchTarget(actionsStack)
+  const actions = dispatchTarget(actionsStack.value)
 
   return {
-    hasListNav: dispatchTarget(listNavStack) !== null,
-    hasFullScreen: dispatchTarget(fullScreenStack) !== null,
+    hasListNav: dispatchTarget(listNavStack.value) !== null,
+    hasFullScreen: dispatchTarget(fullScreenStack.value) !== null,
     // The getter is called, not merely counted: a page whose search field is not currently rendered
     // has a registration but no input, and `/` there falls through to the command palette. Saying
     // "Focus search" would describe a field that is not on screen.
-    hasSearch: (dispatchTarget(searchStack)?.() ?? null) !== null,
+    hasSearch: (dispatchTarget(searchStack.value)?.() ?? null) !== null,
     entityType: actions?.entityType ?? null,
     actionKeys: SHORTCUT_ACTION_KEYS.filter((key) => actions?.actions[key] !== undefined),
   }
@@ -311,7 +249,7 @@ function catalogBackedActions(ctx: ShortcutActionsContext): ShortcutActionsConte
 }
 
 function moveFocus(step: 1 | -1): boolean {
-  const nav = dispatchTarget(listNavStack)
+  const nav = dispatchTarget(listNavStack.value)
   if (!nav) return false
 
   const rows = toValue(nav.rows)
@@ -335,14 +273,14 @@ function moveFocus(step: 1 | -1): boolean {
 }
 
 function openFocused(): boolean {
-  const nav = dispatchTarget(listNavStack)
+  const nav = dispatchTarget(listNavStack.value)
   if (!nav?.open || !nav.focusedId.value) return false
 
   return nav.open(nav.focusedId.value) !== false
 }
 
 function clearFocus(): boolean {
-  const nav = dispatchTarget(listNavStack)
+  const nav = dispatchTarget(listNavStack.value)
   if (!nav || nav.focusedId.value === null) return false
 
   nav.focusedId.value = null
@@ -351,7 +289,7 @@ function clearFocus(): boolean {
 }
 
 function runAction(key: ShortcutActionKey): boolean {
-  const run = dispatchTarget(actionsStack)?.actions[key]
+  const run = dispatchTarget(actionsStack.value)?.actions[key]
   if (!run) return false
 
   run()
@@ -360,7 +298,7 @@ function runAction(key: ShortcutActionKey): boolean {
 }
 
 function toggleFullScreen(): boolean {
-  const toggle = dispatchTarget(fullScreenStack)
+  const toggle = dispatchTarget(fullScreenStack.value)
   if (!toggle) return false
 
   toggle()
@@ -369,7 +307,7 @@ function toggleFullScreen(): boolean {
 }
 
 function focusSearch(): boolean {
-  const element = dispatchTarget(searchStack)?.() ?? null
+  const element = dispatchTarget(searchStack.value)?.() ?? null
   if (!element) return false
 
   element.focus()
@@ -383,14 +321,10 @@ export function useShortcutContext() {
 
     /** Registers the rows j/k move through and what Enter opens. */
     registerListNav: (nav: ShortcutListNav, opts?: RegisterOptions): Unregister =>
-      push(listNavStack, nav, opts?.owner ?? instanceOwner()),
+      push(listNavStack, nav, opts),
     /** Registers the letter actions for the entity currently in focus. */
     registerActions: (ctx: ShortcutActionsContext, opts?: RegisterOptions): Unregister =>
-      push(
-        actionsStack,
-        { ...ctx, actions: catalogBackedActions(ctx) },
-        opts?.owner ?? instanceOwner(),
-      ),
+      push(actionsStack, { ...ctx, actions: catalogBackedActions(ctx) }, opts),
     /**
      * registerActions kept in step with availability. The registered actions object is read as
      * given, never observed, so a surface whose gating changes — an agent goes offline, a container
@@ -401,7 +335,7 @@ export function useShortcutContext() {
     bindActions: (getContext: () => ShortcutActionsContext, opts?: RegisterOptions): void => {
       // Resolved here, in setup, where the component instance still exists — inside the effect it
       // would not, and every binding would look like it belongs to no surface at all.
-      const owner = opts?.owner ?? instanceOwner()
+      const resolved: RegisterOptions = { owner: opts?.owner ?? instanceOwner() ?? undefined, surface: opts?.surface }
 
       // The context is tracked through a computed and applied from a watch callback, which is not
       // tracked. Registering inside the tracked effect itself would read and write the same stack,
@@ -412,19 +346,14 @@ export function useShortcutContext() {
 
       watch(context, (ctx) => {
         release?.()
-        release = push(
-          actionsStack,
-          { ...ctx, actions: catalogBackedActions(ctx) },
-          owner,
-          false,
-        )
+        release = push(actionsStack, { ...ctx, actions: catalogBackedActions(ctx) }, resolved, false)
       }, { immediate: true })
 
       if (getCurrentScope()) onScopeDispose(() => release?.())
     },
     /** Registers the panel `F` expands and collapses. */
     registerFullScreen: (toggle: () => void, opts?: RegisterOptions): Unregister =>
-      push(fullScreenStack, toggle, opts?.owner ?? instanceOwner()),
+      push(fullScreenStack, toggle, opts),
     /**
      * Registers the input `/` focuses. A getter rather than the element itself, because a page's
      * search field is rendered conditionally and a captured reference would outlive it.
@@ -432,9 +361,9 @@ export function useShortcutContext() {
     registerSearchInput: (
       getElement: () => HTMLElement | null,
       opts?: RegisterOptions,
-    ): Unregister => push(searchStack, getElement, opts?.owner ?? instanceOwner()),
+    ): Unregister => push(searchStack, getElement, opts),
 
-    /** Whether something is on screen that owns the keyboard — see OVERLAY_SELECTOR. */
+    /** Whether something is on screen that owns the keyboard — see OVERLAY_SELECTOR in lib/shortcutDispatch. */
     isDialogOpen,
 
     // Each of these reports whether it did anything, so the keyboard map can leave the key to the
