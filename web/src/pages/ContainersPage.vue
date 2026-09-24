@@ -71,7 +71,7 @@ const {
 // rows the browser holds, and taken over one page they would describe that page, not the cluster.
 const { data, isPending, isError } = useQuery({
   queryKey: containerKeys.inventory(),
-  queryFn: ({ signal }) => listAllContainers(signal),
+  queryFn: ({ signal }) => listAllContainers({}, signal),
 })
 
 const { data: servicesData } = useQuery({
