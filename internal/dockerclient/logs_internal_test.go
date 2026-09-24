@@ -21,6 +21,7 @@ package dockerclient
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func (errReader) Read(_ []byte) (int, error) {
 func TestDemuxLogs_PropagatesStreamError(t *testing.T) {
 	t.Parallel()
 
-	err := demuxLogs(errReader{}, func(_ []wire.LogLine) error { return nil })
+	err := demuxLogs(errReader{}, false, func(_ []wire.LogLine) error { return nil })
 	if err == nil {
 		t.Fatal("demuxLogs returned nil error for a genuine stream failure, want non-nil")
 	}
@@ -67,8 +68,100 @@ func TestDemuxLogs_PropagatesStreamError(t *testing.T) {
 func TestDemuxLogs_CleanEOFReturnsNilError(t *testing.T) {
 	t.Parallel()
 
-	err := demuxLogs(strings.NewReader(""), func(_ []wire.LogLine) error { return nil })
+	err := demuxLogs(strings.NewReader(""), false, func(_ []wire.LogLine) error { return nil })
 	if err != nil {
 		t.Errorf("demuxLogs error = %v, want nil for a clean EOF", err)
+	}
+}
+
+// TestScanLines_TimestampPrefix guards two bugs in the timestamp split: a line of 31 to 34 bytes
+// used to be sliced to 35 and panic the agent goroutine, and a line was parsed for a timestamp
+// even when none had been requested, so an application line starting with an RFC3339 time lost
+// its own first word.
+func TestScanLines_TimestampPrefix(t *testing.T) {
+	t.Parallel()
+
+	const stamp = "2026-01-01T00:00:00.123456789Z"
+
+	type want struct {
+		ts   string
+		line string
+	}
+
+	type testCase struct {
+		name       string
+		text       string
+		timestamps bool
+		want       want
+	}
+
+	fixed := []testCase{
+		{
+			name:       "timestamped line stripped into TS",
+			text:       stamp + " hello",
+			timestamps: true,
+			want:       want{ts: stamp, line: "hello"},
+		},
+		{
+			name:       "application time kept with timestamps off",
+			text:       "2026-01-01T00:00:00Z ready",
+			timestamps: false,
+			want:       want{line: "2026-01-01T00:00:00Z ready"},
+		},
+		{
+			name:       "non-time first word kept with timestamps on",
+			text:       "not-a-time T message",
+			timestamps: true,
+			want:       want{line: "not-a-time T message"},
+		},
+	}
+
+	lengths := []int{0, 30, 31, 32, 33, 34, 35, 36}
+	timestampModes := []bool{true, false}
+
+	cases := make([]testCase, 0, len(fixed)+len(lengths)*len(timestampModes))
+	cases = append(cases, fixed...)
+
+	for _, length := range lengths {
+		// The T sits inside the first 35 bytes, where the old check looked before slicing.
+		text := strings.Repeat("T", length)
+
+		for _, timestamps := range timestampModes {
+			cases = append(cases, testCase{
+				name: fmt.Sprintf(
+					"length %d timestamps %t",
+					length,
+					timestamps,
+				),
+				text:       text,
+				timestamps: timestamps,
+				want:       want{line: text},
+			})
+		}
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			lineCh := make(chan wire.LogLine, 1)
+
+			err := scanLines(strings.NewReader(tc.text+"\n"), "stdout", tc.timestamps, lineCh)
+			if err != nil {
+				t.Fatalf("scanLines: %v", err)
+			}
+
+			got := <-lineCh
+			if got.TS != tc.want.ts || got.Line != tc.want.line || got.Stream != "stdout" {
+				t.Errorf(
+					"scanLines(%q, timestamps=%t) = %+v, want TS %q line %q",
+					tc.text,
+					tc.timestamps,
+					got,
+					tc.want.ts,
+					tc.want.line,
+				)
+			}
+		})
 	}
 }

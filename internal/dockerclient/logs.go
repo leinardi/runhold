@@ -111,7 +111,7 @@ func (cli *Client) StreamContainerLogs(
 
 	defer logReader.Close()
 
-	return demuxLogs(logReader, chunkFn)
+	return demuxLogs(logReader, opts.Timestamps, chunkFn)
 }
 
 // logFlushInterval is the maximum time a partial batch waits before being flushed.
@@ -121,8 +121,9 @@ func (cli *Client) StreamContainerLogs(
 const logFlushInterval = 50 * time.Millisecond
 
 // demuxLogs reads Docker multiplexed stream, strips the 8-byte mux header,
-// and delivers lines in chunks via chunkFn.
-func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
+// and delivers lines in chunks via chunkFn. timestamps says whether the daemon was asked to
+// prefix each line with its timestamp.
+func demuxLogs(reader io.Reader, timestamps bool, chunkFn LogChunkFn) error {
 	stdoutPR, stdoutPW := io.Pipe()
 	stderrPR, stderrPW := io.Pipe()
 
@@ -158,13 +159,13 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 	go func() {
 		defer scanWG.Done()
 
-		recordScanErr(scanLines(stdoutPR, "stdout", lineCh))
+		recordScanErr(scanLines(stdoutPR, "stdout", timestamps, lineCh))
 	}()
 
 	go func() {
 		defer scanWG.Done()
 
-		recordScanErr(scanLines(stderrPR, "stderr", lineCh))
+		recordScanErr(scanLines(stderrPR, "stderr", timestamps, lineCh))
 	}()
 
 	go func() {
@@ -225,7 +226,10 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 // distinguish a genuine stream failure (e.g. a stdcopy demux error surfaced through the pipe by
 // CloseWithError) from a normal end of stream — a caller that ignores this would report every
 // log-transport error to the browser as a clean "eof".
-func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) error {
+//
+// A timestamp prefix is split off only when the daemon was asked for timestamps: with them off,
+// an application line that happens to start with an RFC3339 time is the application's own text.
+func scanLines(reader io.Reader, stream string, timestamps bool, lineCh chan<- wire.LogLine) error {
 	scanner := bufio.NewScanner(reader)
 
 	for scanner.Scan() {
@@ -233,16 +237,8 @@ func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) erro
 
 		var lineTS string
 
-		// Docker timestamps are prepended as "2006-01-02T15:04:05.999999999Z " when enabled.
-		if len(text) > 30 && strings.Contains(text[:35], "T") {
-			parts := strings.SplitN(text, " ", 2)
-			if len(parts) == 2 {
-				_, parseErr := time.Parse(time.RFC3339Nano, parts[0])
-				if parseErr == nil {
-					lineTS = parts[0]
-					text = parts[1]
-				}
-			}
+		if timestamps {
+			lineTS, text = splitLogTimestamp(text)
 		}
 
 		lineCh <- wire.LogLine{TS: lineTS, Stream: stream, Line: text}
@@ -259,4 +255,21 @@ func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) erro
 	}
 
 	return nil
+}
+
+// splitLogTimestamp splits the "2006-01-02T15:04:05.999999999Z " prefix Docker prepends when
+// timestamps are requested. A line whose first word does not parse as RFC3339Nano is returned
+// whole with an empty timestamp.
+func splitLogTimestamp(text string) (lineTS, rest string) {
+	prefix, after, found := strings.Cut(text, " ")
+	if !found {
+		return "", text
+	}
+
+	_, parseErr := time.Parse(time.RFC3339Nano, prefix)
+	if parseErr != nil {
+		return "", text
+	}
+
+	return prefix, after
 }
