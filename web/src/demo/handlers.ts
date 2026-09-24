@@ -20,7 +20,7 @@
 // URL router for demo mode. Matches method + path, returns response payload.
 
 import { ApiError } from '@/api/errors'
-import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
+import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import * as adapter from './adapter'
 import { problemsData } from './problems'
 import { DL } from './dataset'
@@ -38,12 +38,29 @@ function req<T>(val: T | undefined, kind: string, id: string): T {
 
 const DEMO_STREAM_ID = 'demo-stream'
 
-function startLogs(): { streamId: string } {
+type LogTargetKind = 'agent' | 'container' | 'service'
+type Attribution = Pick<LogLine, 'task' | 'slot' | 'node'>
+
+// Which task wrote each line of a service's stream, drawn from that service's own demo tasks and
+// the nodes they run on, as a manager's agent would resolve them. Only a service stream carries
+// it; a container's and an agent's own lines are never attributed.
+function serviceAttribution(serviceId: string): Attribution[] {
+  const tasks = adapter.listTasksData(new URLSearchParams({ serviceId, limit: '1000' })).items
+  return tasks.map((task) => ({
+    task: task.taskId,
+    slot: task.slot ?? undefined,
+    node: (task.nodeId && adapter.getNodeData(task.nodeId)?.hostname) || task.nodeId || undefined,
+  }))
+}
+
+function startLogs(kind: LogTargetKind, targetId: string): { streamId: string } {
+  const attribution = kind === 'service' ? serviceAttribution(targetId) : []
   setTimeout(() => {
-    const lines = DL.logLines.map(l => ({
+    const lines: LogLine[] = DL.logLines.map((l, idx) => ({
       line: `${l.t} [${l.lvl.toUpperCase()}] ${l.msg}`,
       ts: l.t,
       stream: 'stdout' as const,
+      ...(attribution.length ? attribution[idx % attribution.length] : {}),
     }))
     dispatchLogChunk(DEMO_STREAM_ID, lines)
     setTimeout(() => dispatchLogEnd(DEMO_STREAM_ID), 200)
@@ -58,7 +75,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   // Agents
   ['GET', /^\/api\/agents$/, () => adapter.listAgentsData()],
   ['GET', /^\/api\/agents\/([^/]+)$/, m => req(adapter.getAgentData(m[1]), 'agent', m[1])],
-  ['POST', /^\/api\/agents\/([^/]+)\/logs$/, () => startLogs()],
+  ['POST', /^\/api\/agents\/([^/]+)\/logs$/, m => startLogs('agent', m[1])],
   ['POST', /^\/api\/agents\/([^/]+)\/revoke$/, () => null],
   // Nodes
   ['GET', /^\/api\/nodes$/, () => adapter.listNodesData()],
@@ -73,7 +90,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/services$/, (_, p) => adapter.listServicesData(p)],
   ['GET', /^\/api\/services\/([^/]+)\/inspect$/, m => req(adapter.inspectServiceData(m[1]), 'service', m[1])],
   ['GET', /^\/api\/services\/([^/]+)$/, m => req(adapter.getServiceData(m[1]), 'service', m[1])],
-  ['POST', /^\/api\/services\/([^/]+)\/logs$/, () => startLogs()],
+  ['POST', /^\/api\/services\/([^/]+)\/logs$/, m => startLogs('service', m[1])],
   ['POST', /^\/api\/services\/([^/]+)\/restart$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/services\/([^/]+)\/refresh-digest$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/services\/([^/]+)\/check$/, () => adapter.demoActionData()],
@@ -89,7 +106,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/containers\/([^/]+)\/inspect$/, m => req(adapter.inspectContainerData(m[1]), 'container', m[1])],
   ['GET', /^\/api\/containers\/([^/]+)\/stats$/, m => adapter.getContainerStatsData(m[1])],
   ['GET', /^\/api\/containers\/([^/]+)$/, m => req(adapter.getContainerData(m[1]), 'container', m[1])],
-  ['POST', /^\/api\/containers\/([^/]+)\/logs$/, () => startLogs()],
+  ['POST', /^\/api\/containers\/([^/]+)\/logs$/, m => startLogs('container', m[1])],
   ['POST', /^\/api\/containers\/([^/]+)\/restart$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/containers\/([^/]+)\/stop$/, () => adapter.demoActionData()],
   ['DELETE', /^\/api\/containers\/([^/]+)$/, () => adapter.demoActionData()],

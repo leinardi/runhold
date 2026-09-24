@@ -51,6 +51,7 @@
       "truncatedNote": "Showing the last {cap} retrieved from the engine — choose \"All\" or a wider time range to see more.",
       "agentTruncatedNote": "Showing the last {cap} the agent retains — choose \"All available\" to see every retained line.",
       "driverUnsupported": "This container's logging driver does not support reading logs back through the Docker API.",
+      "serviceLogsUnsupported": "This service has no container, so it has no logs to read.",
       "streamError": "The log stream ended unexpectedly. Try reopening it.",
       "overflow": "The stream fell behind the agent's log and was ended. Reopen it to continue.",
       "expired": "The controller reclaimed this stream after it went unrenewed. Reopen it to continue.",

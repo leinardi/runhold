@@ -12,7 +12,7 @@ Required features:
 - Tail mode.
 - Search/filter text.
 - Per-container logs.
-- Per-service aggregated logs.
+- Per-service aggregated logs, each line prefixed with the task and node that wrote it.
 - Per-task logs.
 - Preserve timestamps where available.
 - Download logs if practical.
@@ -28,7 +28,23 @@ Current browser streaming flow:
 - The agent checks the container's logging driver before streaming; drivers the Engine API cannot
   read back (e.g. `none`, `syslog`, `fluentd`) end the stream immediately with `logs.end`
   `reason: "unsupported"` and `code: "log_driver_unsupported"` instead of attempting to read.
-- Text search/filter and log download are client-side, over the buffered lines already delivered.
+- A service's logs are read from a confirmed Swarm manager, the only engine that serves them, and
+  they aggregate every task of the service. Each line carries the `task`, replica `slot` and `node`
+  hostname that wrote it. The Logs tab prefixes it the way `docker service logs` does:
+  `<service>.<slot>@<node> |` (the first 12 characters of the task ID stand in for a slot that a
+  global service's task does not have). Container, task and agent lines have no prefix.
+- `until` is honored for a service too. The Engine ignores it for service logs, so the agent drops
+  every line stamped after it, and a followed stream ends by itself shortly after `until` passes.
+- Two unsupported states end a stream with `reason: "unsupported"`, and the tab shows both the same
+  way. With no lines, the reason replaces the empty viewer. After lines have arrived, it appears
+  below them, and the received lines are never hidden.
+    - `log_driver_unsupported`: the logging driver cannot be read back. For a service with no
+      explicit driver this can arrive mid-stream, once the stream reaches a task on a node whose
+      default driver cannot be read. The daemon's own text is shown.
+    - `service_logs_unsupported`: the service has no container (a plugin or network-attachment
+      runtime), so it has no logs to read.
+- Text search/filter and log download are client-side, over the buffered lines already delivered,
+  and both see a line exactly as it is shown, prefix included.
 - Closing the runtime panel or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers. Resizing the panel or
   switching it to full screen does not touch the stream.
 

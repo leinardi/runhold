@@ -137,6 +137,37 @@ describe('log stream pending buffer', () => {
     expect(onC).toHaveBeenCalled()
   })
 
+  // A service line carries its task and node as well as its text. Counting the text alone, 1500
+  // one-character lines would weigh 1500 bytes and all be held; with a 253-character hostname
+  // each, they are far over the byte bound, and the oldest must go.
+  it('counts attribution toward the held-bytes bound', async () => {
+    const events = await freshModule()
+    const pendingMaxBytes = 256 * 1024
+    const node = 'n'.repeat(253)
+    const lines = Array.from({ length: 1500 }, (_, idx) => ({
+      line: 'x',
+      stream: 'stdout',
+      ts: '2026-06-03T14:00:00.000000000Z',
+      task: `${String(idx).padStart(4, '0')}aaaaaaaaaaaaaaaaaaaaa`,
+      slot: 1,
+      node,
+    }))
+    events.dispatchLogChunk('svc', lines)
+
+    const onLines = vi.fn()
+    events.subscribeLogStream('svc', onLines, vi.fn())
+    await Promise.resolve()
+
+    const delivered = onLines.mock.calls[0]?.[0] as typeof lines
+    const heldBytes = delivered.reduce(
+      (sum, held) => sum + held.line.length + held.task.length + held.node.length + held.ts.length + held.stream.length,
+      0,
+    )
+    expect(delivered.length).toBeLessThan(lines.length)
+    expect(heldBytes).toBeLessThanOrEqual(pendingMaxBytes)
+    expect(delivered.at(-1)).toEqual(lines.at(-1))
+  })
+
   it('delivers straight to a subscribed stream without holding anything', async () => {
     const events = await freshModule()
     const onLines = vi.fn()

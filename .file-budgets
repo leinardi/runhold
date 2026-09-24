@@ -22,7 +22,7 @@ web/src/components/DatePicker.vue	715
 web/src/components/NodeCard.vue	434
 web/src/components/RangePicker.vue	709
 web/src/components/ResourcePanel.vue	467
-web/src/components/RuntimePanel.vue	607
+web/src/components/RuntimePanel.vue	603
 web/src/components/TerminalSession.vue	1232
 web/src/components/TimePicker.vue	502
 web/src/components/WorkloadCard.vue	882

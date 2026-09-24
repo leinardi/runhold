@@ -17,7 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { subscribeLogStream, type LogLine } from '@/api/logEvents'
+import * as adapter from './adapter'
 import { dispatch } from './handlers'
 
 describe('demo handlers', () => {
@@ -28,5 +30,51 @@ describe('demo handlers', () => {
       role: 'admin',
       source: 'demo',
     })
+  })
+})
+
+describe('demo log streams', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function streamLines(path: string): Promise<LogLine[]> {
+    const { streamId } = dispatch('POST', path, new URLSearchParams()) as { streamId: string }
+    const received: LogLine[] = []
+    const unsubscribe = subscribeLogStream(streamId, (lines) => received.push(...lines), () => {})
+    await vi.advanceTimersByTimeAsync(500)
+    unsubscribe()
+    return received
+  }
+
+  it('attributes a service stream to that service\'s own tasks and nodes', async () => {
+    const service = adapter.listServicesData(new URLSearchParams()).items.find((svc) =>
+      adapter.listTasksData(new URLSearchParams({ serviceId: svc.serviceId })).items.length > 0)
+    expect(service).toBeDefined()
+
+    const tasks = adapter.listTasksData(new URLSearchParams({ serviceId: service!.serviceId, limit: '1000' })).items
+    const taskIds = new Set(tasks.map((task) => task.taskId))
+    const lines = await streamLines(`/api/services/${service!.serviceId}/logs`)
+
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) {
+      expect(taskIds.has(line.task ?? '')).toBe(true)
+      expect(line.node).toBeTruthy()
+    }
+  })
+
+  it('leaves container and agent streams unattributed', async () => {
+    const container = adapter.listContainersData(new URLSearchParams()).items[0]
+    const agent = adapter.listAgentsData()[0]
+
+    for (const path of [`/api/containers/${container.containerId}/logs`, `/api/agents/${agent.agentId}/logs`]) {
+      const lines = await streamLines(path)
+      expect(lines.length).toBeGreaterThan(0)
+      expect(lines.every((line) => line.task === undefined && line.slot === undefined && line.node === undefined)).toBe(true)
+    }
   })
 })

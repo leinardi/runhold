@@ -346,6 +346,54 @@ describe('RuntimePanel logs', () => {
     expect(wrapper.text()).toContain('read tcp: connection reset by peer')
     expect(wrapper.text()).not.toContain('# stream ended')
   })
+  // Both unsupported codes go through the one failure the tab shows: the empty state when nothing
+  // arrived, and a trailer under the lines when a service's node refused its driver mid-stream.
+  const unsupportedEnds = [
+    {
+      code: 'log_driver_unsupported',
+      message: 'configured logging driver does not support reading',
+      shown: 'configured logging driver does not support reading',
+    },
+    {
+      code: 'service_logs_unsupported',
+      message: 'service has no container, so it has no logs to read',
+      shown: 'This service has no container, so it has no logs to read.',
+    },
+  ]
+
+  for (const end of unsupportedEnds) {
+    it(`shows ${end.code} as the empty state when no lines arrived`, async () => {
+      const wrapper = await mountLogsDrawer({ targetId: 'svc-1', targetType: 'service', title: 'web' })
+
+      const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+      endHandler({ reason: 'unsupported', code: end.code, message: end.message })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('.logs-empty').text()).toContain(end.shown)
+      expect(wrapper.text()).not.toContain('# stream ended')
+    })
+
+    it(`keeps the lines and adds ${end.code} below them when it ends a stream mid-way`, async () => {
+      const wrapper = await mountLogsDrawer({ targetId: 'svc-1', targetType: 'service', title: 'web' })
+
+      const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
+      linesHandler([{ line: 'before the refusal', stream: 'stdout', task: 'abcdefghijklmnopqrstuvwxy', slot: 1, node: 'n1' }])
+      await wrapper.vm.$nextTick()
+
+      const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+      endHandler({ reason: 'unsupported', code: end.code, message: end.message })
+      await wrapper.vm.$nextTick()
+
+      const lines = wrapper.findAll('.ln').map((ln) => ln.text())
+      const received = lines.findIndex((ln) => ln.includes('before the refusal'))
+      expect(received).toBeGreaterThanOrEqual(0)
+      expect(lines[received]).toContain('web.1@n1 | ')
+      expect(lines.at(-1)).toContain(end.shown)
+      expect(lines.length - 1).toBeGreaterThan(received)
+      expect(wrapper.find('.logs-empty').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('# stream ended')
+    })
+  }
 })
 
 describe('RuntimePanel terminal', () => {

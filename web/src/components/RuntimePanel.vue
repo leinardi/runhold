@@ -50,6 +50,7 @@ import TerminalTab from '@/components/runtime/TerminalTab.vue'
 import RuntimePanelFrame from '@/components/runtime/RuntimePanelFrame.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 import { useRuntimeInspect } from '@/composables/useRuntimeInspect'
+import { useLogLineFormat } from '@/composables/useLogLineFormat'
 import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
 
 const props = defineProps<{
@@ -84,6 +85,7 @@ const logsRange = ref<DateRangeValue | null>(null)
 const logsRangeUserSet = ref(false)
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
+const { formatLogLine } = useLogLineFormat({ title: () => props.target.title, showTimestamps: logsShowTimestamps })
 const logsWrap = ref(false)
 const logsSearch = ref('')
 const logsLines = ref<LogLine[]>([])
@@ -244,12 +246,6 @@ function shortDateTime(value: Date): string {
     minute: '2-digit',
     month: 'short',
   })
-}
-
-function formatLogLine(line: LogLine): string {
-  const prefix = logsShowTimestamps.value && line.ts ? `${line.ts} ` : ''
-  const stream = line.stream ? `[${line.stream}] ` : ''
-  return `${prefix}${stream}${line.line}`
 }
 
 function stopRenewing() {

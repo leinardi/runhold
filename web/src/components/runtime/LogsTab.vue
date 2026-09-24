@@ -71,14 +71,22 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 // A stream that ended on something other than running out of lines, and what to say about it. The
-// agent's own stream can also be refused (too many readers) or dropped for falling behind.
+// agent's own stream can also be refused (too many readers) or dropped for falling behind. An
+// unsupported stream is one of these too: a service's node can refuse its logging driver after
+// lines have already arrived, and those lines stay on screen above the reason.
 const endFailure = computed<string | null>(() => {
+  if (props.logsEndReason === 'unsupported') return unsupportedText()
   if (props.logsEndReason === 'error') return props.logsEndMessage || t('drawer.logs.streamError')
   if (props.logsEndCode === 'too_many_streams') return t('drawer.logs.tooManyStreams')
   if (props.logsEndReason === 'overflow') return t('drawer.logs.overflow')
   if (props.logsEndReason === 'expired') return t('drawer.logs.expired')
   return null
 })
+
+function unsupportedText(): string {
+  if (props.logsEndCode === 'service_logs_unsupported') return t('drawer.logs.serviceLogsUnsupported')
+  return props.logsEndMessage || t('drawer.logs.driverUnsupported')
+}
 </script>
 
 <template>
@@ -222,16 +230,6 @@ const endFailure = computed<string | null>(() => {
         class="runtime-state runtime-state--error logs-empty"
       >
         {{ logsError }}
-      </div>
-      <div
-        v-else-if="logsEndCode === 'log_driver_unsupported'"
-        class="runtime-state runtime-state--error logs-empty"
-      >
-        <AlertCircle
-          :size="15"
-          aria-hidden="true"
-        />
-        {{ logsEndMessage || t('drawer.logs.driverUnsupported') }}
       </div>
       <div
         v-else-if="endFailure && !filteredLogLines.length"

@@ -21,6 +21,12 @@ export interface LogLine {
   line: string
   ts?: string
   stream?: string
+  // Which Swarm task wrote the line. Set only on a service stream, which aggregates every task.
+  task?: string
+  // The task's replica slot; absent for a global service or a task that could not be resolved.
+  slot?: number
+  // The node's hostname, or its node ID when the hostname could not be resolved.
+  node?: string
 }
 
 export interface LogEndInfo {
@@ -57,8 +63,23 @@ const pending = new Map<string, PendingStream>()
 let pendingBytes = 0
 let pendingLines = 0
 
+// What a slot costs to hold: a number, and at most a few digits of it.
+const SLOT_BYTES = 8
+
+// What a held line costs. Every string it carries counts, not just its text: a service line's
+// task ID and a hostname of up to 253 characters can outweigh a short line many times over, and a
+// bound that ignored them would not bound anything.
+function lineSize(line: LogLine): number {
+  return line.line.length
+    + (line.task ?? '').length
+    + (line.node ?? '').length
+    + (line.ts ?? '').length
+    + (line.stream ?? '').length
+    + (line.slot === undefined ? 0 : SLOT_BYTES)
+}
+
 function lineBytes(lines: LogLine[]): number {
-  return lines.reduce((sum, line) => sum + line.line.length, 0)
+  return lines.reduce((sum, line) => sum + lineSize(line), 0)
 }
 
 function dropPending(streamId: string) {
@@ -91,8 +112,9 @@ function evictPending() {
   const [only] = pending.values()
   while (only && (pendingBytes > PENDING_MAX_BYTES || pendingLines > PENDING_MAX_LINES) && only.lines.length > 0) {
     const dropped = only.lines.shift() as LogLine
-    only.bytes -= dropped.line.length
-    pendingBytes -= dropped.line.length
+    const droppedBytes = lineSize(dropped)
+    only.bytes -= droppedBytes
+    pendingBytes -= droppedBytes
     pendingLines -= 1
   }
 }

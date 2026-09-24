@@ -145,7 +145,11 @@ Function contract:
 - The UI subscribes to `logs.chunk` and `logs.end` events on the browser event stream.
 - Closing the panel or leaving the tab should stop the stream with `DELETE /api/streams/{streamId}`.
 - Timestamps must be preserved when available from the backend.
-- When the Docker logging driver does not support readable logs, the tab must render a clear unsupported-driver state instead of an empty viewer.
+- A line reads `<timestamp> [<stream>] <text>`, with the timestamp shown only while timestamps are on. For a service target each line starts with
+  the task that wrote it, as `docker service logs` shows it: `<service>.<slot>@<node> | <timestamp> [<stream>] <text>`. A task with no slot (a
+  global service's) is named by the first 12 characters of its task ID instead. Search and download use exactly this text.
+- When the Docker logging driver does not support readable logs, or a service has no container to read, the tab must render a clear unsupported
+  state instead of an empty viewer. When lines arrived before the stream was refused, they stay, and the reason appears below them.
 - Historical retrieval controls must not imply the backend can always return the full history; rotation and driver limits still apply.
 
 ### Terminal Tab
