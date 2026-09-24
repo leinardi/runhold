@@ -1080,6 +1080,10 @@ onBeforeUnmount(() => {
 .term-canvas {
   min-height: 0;
   flex: 1;
+  /* FitAddon sizes the terminal from this element's computed height and width, which under the
+     global border-box would include the padding: it proposed a row and a half (and four columns) too
+     many, and the last line was cut off. content-box makes the computed size the terminal's real box. */
+  box-sizing: content-box;
   padding: var(--space-3-5) var(--space-4);
 }
 
@@ -1126,12 +1130,14 @@ onBeforeUnmount(() => {
   background: var(--surface-3);
 }
 
-.term-btn:disabled {
+.term-btn:disabled,
+.sess-end:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
-.term-btn:focus-visible {
+.term-btn:focus-visible,
+.sess-end:focus-visible {
   outline: var(--space-0-5) solid var(--ring);
   outline-offset: var(--space-0-5);
 }
@@ -1205,16 +1211,6 @@ onBeforeUnmount(() => {
 
 .sess-end:hover:not(:disabled) {
   background: color-mix(in oklch, var(--danger) 16%, transparent);
-}
-
-.sess-end:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.sess-end:focus-visible {
-  outline: var(--space-0-5) solid var(--ring);
-  outline-offset: var(--space-0-5);
 }
 
 .term-notice {
