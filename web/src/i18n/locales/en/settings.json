@@ -146,7 +146,7 @@
       },
       "reduceMotion": {
         "label": "Reduce motion",
-        "help": "Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference."
+        "help": "Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference."
       }
     }
   }

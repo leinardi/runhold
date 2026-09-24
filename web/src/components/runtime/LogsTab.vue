@@ -295,6 +295,11 @@ const endFailure = computed<string | null>(() => {
   flex-wrap: wrap;
 }
 
+/* The toolbar wraps whole controls on a narrow panel; a toggle's own label never breaks inside it. */
+.logs-toggle {
+  white-space: nowrap;
+}
+
 .logs-toggle.on {
   border-color: var(--primary-border);
   background: var(--primary-bg);
