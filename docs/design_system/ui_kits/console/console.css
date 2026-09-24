@@ -740,12 +740,11 @@ button {
     animation: none;
 }
 
+/* No `animation: none` while dragging: removing the class on release would
+   restart rp-in, so the panel would flash in from transparent every time a
+   resize ends. */
 .rpanel.dragging, .rpanel.dragging * {
     user-select: none;
-}
-
-.rpanel.dragging {
-    animation: none;
 }
 
 /* Swallows pointer events over the page (incl. iframes) mid-drag. */
