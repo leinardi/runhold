@@ -50,6 +50,11 @@ const (
 	testEngineVersion  = "26.0.0"
 	waitTimeout        = 5 * time.Second
 	waitPoll           = 100 * time.Millisecond
+	// agentDialTimeout is the budget for an agent's connect handshake. The hub verifies the agent's
+	// token with bcrypt at production cost (agenttoken.bcryptCost, 12) before it upgrades. Under the
+	// race detector one verify alone takes over two seconds on an idle machine, and far longer while
+	// the rest of the suite runs, so waitTimeout is not a budget it can be held to.
+	agentDialTimeout = 30 * time.Second
 )
 
 // newLiveServer starts a real httptest.Server backed by an in-memory SQLite
@@ -196,8 +201,14 @@ func dialTestAgent(
 
 	bearer := agentID + ":" + rawToken
 
+	// The handshake gets its own budget rather than ctx's deadline, which is sized for what the
+	// test does over the connection. That only helps a caller that starts its clock after the dial
+	// returns: the verify's time is still spent against any deadline already running.
+	dialCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), agentDialTimeout)
+	defer cancel()
+
 	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
-	conn, _, err := websocket.Dial(ctx, serverURL+"/api/agents/connect", &websocket.DialOptions{
+	conn, _, err := websocket.Dial(dialCtx, serverURL+"/api/agents/connect", &websocket.DialOptions{
 		HTTPHeader: map[string][]string{
 			"Authorization": {"Bearer " + bearer},
 		},
@@ -378,11 +389,13 @@ func TestAgentDisplayNameFilledByHello(t *testing.T) {
 		"the seeded row must start unnamed for this to prove anything",
 	)
 
+	// Dialed before the clock starts: the handshake's bcrypt verify has its own budget, and
+	// waitTimeout is for the hello round trip.
+	conn := dialTestAgent(t, seedCtx, testSrv.URL, agentID, rawToken)
+
 	ctx, cancel := context.WithTimeout(seedCtx, waitTimeout)
 
 	defer cancel()
-
-	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 
 	sendTestMessage(t, ctx, conn, wire.TypeHello, wire.HelloPayload{
 		Hostname:        "pollux",

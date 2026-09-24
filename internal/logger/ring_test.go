@@ -27,7 +27,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 // TestRedactedOutputReachesStdoutAndRing: the credential in a daemon error is scrubbed once, at the
@@ -128,17 +127,45 @@ func TestRingCapsALongLine(t *testing.T) {
 func TestSnapshotAndSubscribeLosesAndRepeatsNothing(t *testing.T) {
 	ring := NewRing(0)
 
-	const total = 2000
+	const (
+		total = 2000
+		// joinAt is how many lines are written before the reader joins; the writer still has credit
+		// left at that point, so it keeps appending while the snapshot is taken.
+		joinAt = subscriberBuffer / 2
+	)
+
+	// credits bounds how far the writer may run ahead of the reader. Unbounded, a reader descheduled
+	// under load falls subscriberBuffer lines behind and is dropped by design — which is not what
+	// this test is about, and would read as lines lost.
+	credits := make(chan struct{}, subscriberBuffer)
+	for range subscriberBuffer {
+		credits <- struct{}{}
+	}
+
+	stop := make(chan struct{})
+	defer close(stop)
+
+	joined := make(chan struct{})
 
 	var writers sync.WaitGroup
 
 	writers.Go(func() {
 		for i := range total {
+			select {
+			case <-credits:
+			case <-stop:
+				return
+			}
+
 			ring.Append(fmt.Sprintf("line %d", i))
+
+			if i+1 == joinAt {
+				close(joined)
+			}
 		}
 	})
 
-	time.Sleep(time.Millisecond)
+	<-joined
 
 	snapshot, sub, err := ring.SnapshotAndSubscribe(0)
 	if err != nil {
@@ -149,20 +176,29 @@ func TestSnapshotAndSubscribeLosesAndRepeatsNothing(t *testing.T) {
 	seen := make([]uint64, 0, total)
 	for _, line := range snapshot {
 		seen = append(seen, line.Seq)
+
+		credits <- struct{}{}
 	}
 
-	done := make(chan struct{})
+	written := make(chan struct{})
 
 	go func() {
 		writers.Wait()
-		close(done)
+		close(written)
 	}()
 
 	for len(seen) < total {
 		select {
-		case line := <-sub.Lines:
+		case line, ok := <-sub.Lines:
+			if !ok {
+				t.Fatalf("subscription closed after %d of %d lines (overflowed: %t)",
+					len(seen), total, sub.Overflowed())
+			}
+
 			seen = append(seen, line.Seq)
-		case <-done:
+
+			credits <- struct{}{}
+		case <-written:
 			// Drain what is already buffered once writing has stopped.
 			for len(sub.Lines) > 0 {
 				seen = append(seen, (<-sub.Lines).Seq)

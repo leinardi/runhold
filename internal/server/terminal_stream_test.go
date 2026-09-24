@@ -258,11 +258,13 @@ func TestTerminalStream_StalledBrowserDoesNotStallTheAgent(t *testing.T) {
 			MaxSessionsPerAgent: 8,
 		})
 
+	// Enrollment and the connect handshake each run a production-cost bcrypt, so they happen
+	// before the clock starts: ctx's budget is for the terminal traffic, not for hashing.
+	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
+	agentConn := dialTestAgent(t, t.Context(), sq.URL, agentID, rawToken)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-
-	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
-	agentConn := dialTestAgent(t, ctx, sq.URL, agentID, rawToken)
 
 	const containerID = "stalled-browser-container"
 
@@ -358,11 +360,13 @@ func TestTerminalSessions_EndLifecycle(t *testing.T) {
 			MaxSessionsPerAgent: 8,
 		})
 
+	// Enrollment and the connect handshake each run a production-cost bcrypt, so they happen
+	// before the clock starts: ctx's budget is for the terminal traffic, not for hashing.
+	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
+	agentConn := dialTestAgent(t, t.Context(), sq.URL, agentID, rawToken)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-
-	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
-	agentConn := dialTestAgent(t, ctx, sq.URL, agentID, rawToken)
 
 	const containerID = "end-session-container"
 
