@@ -20,10 +20,16 @@
 package wire
 
 // LogLine carries a single log line with its timestamp and stream source.
+//
+// Task, Slot and Node say which Swarm task wrote the line. They are set only on a service stream,
+// where one stream aggregates every task of the service and a line means nothing without them.
 type LogLine struct {
 	TS     string `json:"ts"`     // RFC 3339 UTC
 	Stream string `json:"stream"` // "stdout" | "stderr"
 	Line   string `json:"line"`
+	Task   string `json:"task,omitempty"` // Swarm task ID
+	Slot   int    `json:"slot,omitempty"` // replica slot (>=1); 0 = global or unresolved
+	Node   string `json:"node,omitempty"` // node hostname, or node ID when unresolvable
 }
 
 // LogsChunkPayload carries a batch of log lines for a given stream.

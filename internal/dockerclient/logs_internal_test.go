@@ -20,10 +20,15 @@
 package dockerclient
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/docker/docker/pkg/stdcopy"
 
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -47,7 +52,11 @@ func (errReader) Read(_ []byte) (int, error) {
 func TestDemuxLogs_PropagatesStreamError(t *testing.T) {
 	t.Parallel()
 
-	err := demuxLogs(errReader{}, false, func(_ []wire.LogLine) error { return nil })
+	err := demuxLogs(
+		errReader{},
+		containerLineParser(false),
+		func(_ []wire.LogLine) error { return nil },
+	)
 	if err == nil {
 		t.Fatal("demuxLogs returned nil error for a genuine stream failure, want non-nil")
 	}
@@ -68,7 +77,11 @@ func TestDemuxLogs_PropagatesStreamError(t *testing.T) {
 func TestDemuxLogs_CleanEOFReturnsNilError(t *testing.T) {
 	t.Parallel()
 
-	err := demuxLogs(strings.NewReader(""), false, func(_ []wire.LogLine) error { return nil })
+	err := demuxLogs(
+		strings.NewReader(""),
+		containerLineParser(false),
+		func(_ []wire.LogLine) error { return nil },
+	)
 	if err != nil {
 		t.Errorf("demuxLogs error = %v, want nil for a clean EOF", err)
 	}
@@ -146,7 +159,13 @@ func TestScanLines_TimestampPrefix(t *testing.T) {
 
 			lineCh := make(chan wire.LogLine, 1)
 
-			err := scanLines(strings.NewReader(tc.text+"\n"), "stdout", tc.timestamps, lineCh)
+			err := scanLines(
+				strings.NewReader(tc.text+"\n"),
+				"stdout",
+				containerLineParser(tc.timestamps),
+				lineCh,
+				nil,
+			)
 			if err != nil {
 				t.Fatalf("scanLines: %v", err)
 			}
@@ -163,5 +182,54 @@ func TestScanLines_TimestampPrefix(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+// TestDemuxLogs_LinesBeforeSystemErrorAllDelivered: when StdCopy aborts on a system-error frame
+// both pipes close at once, and a scanner can still be handing over lines it read before the
+// failure. Every one of them must be delivered; the stream error comes after them, not instead.
+func TestDemuxLogs_LinesBeforeSystemErrorAllDelivered(t *testing.T) {
+	t.Parallel()
+
+	const perStream = 500
+
+	var body bytes.Buffer
+
+	stdout := stdcopy.NewStdWriter(&body, stdcopy.Stdout)
+	stderr := stdcopy.NewStdWriter(&body, stdcopy.Stderr)
+	systemErr := stdcopy.NewStdWriter(&body, stdcopy.Systemerr)
+
+	for idx := range perStream {
+		_, _ = fmt.Fprintf(stdout, "out %d\n", idx)
+		_, _ = fmt.Fprintf(stderr, "err %d\n", idx)
+	}
+
+	_, _ = io.WriteString(systemErr, "Error grabbing logs: boom\n")
+
+	for range 50 {
+		var (
+			mu    sync.Mutex
+			count int
+		)
+
+		err := demuxLogs(
+			bytes.NewReader(body.Bytes()),
+			containerLineParser(false),
+			func(lines []wire.LogLine) error {
+				mu.Lock()
+				defer mu.Unlock()
+
+				count += len(lines)
+
+				return nil
+			},
+		)
+		if err == nil || !strings.Contains(err.Error(), "boom") {
+			t.Fatalf("err = %v, want the daemon's error", err)
+		}
+
+		if count != 2*perStream {
+			t.Fatalf("delivered %d lines, want all %d written before the error", count, 2*perStream)
+		}
 	}
 }

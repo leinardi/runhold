@@ -78,7 +78,13 @@ const (
 	// ActionAgentLogsStart streams the agent's own log output (its in-memory ring), not a
 	// container's. Its parameters are an AgentLogsStartPayload; it is stopped with ActionLogsStop
 	// like any other log stream.
-	ActionAgentLogsStart       ActionType = "agentlogs.start"
+	ActionAgentLogsStart ActionType = "agentlogs.start"
+	// ActionServiceLogsStart streams a Swarm service's logs, aggregated across its tasks, from a
+	// manager's engine. It takes the same parameters as ActionLogsStart and is stopped with
+	// ActionLogsStop, but it is its own action rather than logs.start with a kind param: a service
+	// is read through a different Engine endpoint, only a manager can serve it, and an agent too old
+	// to know that must refuse it by action name rather than mistake a service ID for a container's.
+	ActionServiceLogsStart     ActionType = "servicelogs.start"
 	ActionInventoryRefresh     ActionType = "inventory.refresh"
 	ActionInspectContainer     ActionType = "inspect.container"
 	ActionInspectService       ActionType = "inspect.service"
@@ -141,6 +147,9 @@ const (
 	// ErrorCodeInternal because nothing went wrong and nothing was attempted: the answer is a
 	// policy decision the UI shows verbatim, and retrying it will never help.
 	ErrorCodeRemovalUnsupported ErrorCode = "removal_unsupported"
+	// ErrorCodeServiceLogsUnsupported ends a service log stream for a service whose spec has no
+	// container -- a plugin or network-attachment runtime -- so there is no log to read at all.
+	ErrorCodeServiceLogsUnsupported ErrorCode = "service_logs_unsupported"
 )
 
 // Envelope is the top-level JSON wrapper for all controller↔agent messages.
