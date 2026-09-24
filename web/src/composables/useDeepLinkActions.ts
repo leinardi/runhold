@@ -19,7 +19,7 @@
 
 import { watch, toValue, type MaybeRefOrGetter } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 
 const RUNTIME_TABS: readonly RuntimeTab[] = ['logs', 'terminal', 'inspect']
 
@@ -65,7 +65,7 @@ export function useDeepLinkActions() {
     watchQueryAction('confirm', oneOf(actions), ready, onMatch)
   }
 
-  // `?runtime=logs|terminal|inspect`, the drawer tab a palette entry opens.
+  // `?runtime=logs|terminal|inspect`, the runtime panel tab a palette entry opens.
   function watchRuntimeAction(ready: MaybeRefOrGetter<boolean>, onMatch: (tab: RuntimeTab) => void): void {
     watchQueryAction('runtime', oneOf(RUNTIME_TABS), ready, onMatch)
   }

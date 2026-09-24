@@ -193,6 +193,36 @@ Defined in `colors_and_type.css` §3.
 | `--radius-xl` | 14px | Large containers |
 | `--radius-full` | 9999px | Pills, full-radius elements |
 
+## Runtime panel tokens
+
+The bottom-docked runtime panel's resize edge
+([panels-and-overlays.md § Resize](../features/ui/panels-and-overlays.md#resize)).
+Off the 4px grid on purpose: the hit area straddles the panel's top border
+evenly, and the grip is a fixed affordance width. The grip's 3px thickness is
+derived (`--panel-handle-hit` − `--space-2`), not a token of its own.
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--panel-handle-hit` | 11px | Height of the draggable top edge |
+| `--panel-grip-w` | 36px | Width of the grip drawn on that edge |
+
+### Runtime panel breakpoints
+
+Written literally in the stylesheet, because CSS cannot read a custom property
+inside an `@container` or `@media` condition. Named here so the spec and the
+CSS cite the same numbers.
+
+| Name | Value | Condition | Effect |
+| --- | --- | --- | --- |
+| `panel-note` | 680px | `@container rpanel (max-width)` on the panel | The forced full-screen note drops its reason, keeping its icon and label |
+| `panel-sub` | 560px | `@container rpanel (max-width)` on the panel | The sub-line (image ref, resource kind) hides |
+| `panel-lead` | 440px | `@container rpanel (max-width)` on the panel | The header's lead icon hides and its padding tightens |
+| `mobile` | 768px | `@media (max-width)` | The panel is always full screen; its tabs take a row of their own ([viewports.md](../features/ui/viewports.md)) |
+
+The panel's geometry — 380px default, 200px minimum, 240px of page, 24px
+keyboard step, and the 440px split minimum — is behaviour, not styling. It
+lives as named constants in `web/src/composables/useRuntimePanelGeometry.ts`.
+
 ## Motion tokens
 
 Calm and quick — no bounce, no spring:

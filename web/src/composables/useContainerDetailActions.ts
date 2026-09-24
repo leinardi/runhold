@@ -26,7 +26,8 @@ import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
-import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import {
@@ -71,11 +72,22 @@ export function useContainerDetailActions(
   const showRestartConfirm = ref(false)
   const showStopConfirm = ref(false)
   const showRemoveConfirm = ref(false)
-  const showTaskDrawer = ref(false)
-  const taskDrawerId = ref('')
-  const taskDrawerTitle = ref('')
   const actionPending = ref(false)
-  const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
+
+  // This container in the runtime panel, on the tab the trigger asked for.
+  function openRuntime(tab: RuntimeTab) {
+    const current = container.value
+    if (!current) return
+
+    openRuntimePanel({
+      kind: 'runtime',
+      targetType: 'container',
+      targetId: current.containerId,
+      title: current.name,
+      subtitle: current.imageRef,
+      tab,
+    })
+  }
 
   function actionCtx(): ContainerActionCtx {
     return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value }
@@ -186,9 +198,7 @@ export function useContainerDetailActions(
   }
 
   function openTaskDrawer(taskId: string) {
-    taskDrawerId.value = taskId
-    taskDrawerTitle.value = taskId
-    showTaskDrawer.value = true
+    openRuntimePanel({ kind: 'runtime', targetType: 'task', targetId: taskId, title: taskId, tab: 'inspect' })
   }
 
   // Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as the
@@ -202,7 +212,7 @@ export function useContainerDetailActions(
     if (action === 'remove') showRemoveConfirm.value = true
   })
 
-  // Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
+  // Command palette deep link (?runtime=…) — opens the same panel tab the action bar buttons open.
   watchRuntimeAction(() => !!container.value, (tab) => {
     if (tab === 'terminal' && terminalDisabled.value) return
     if (tab === 'logs' && isOffline.value) return
@@ -234,11 +244,6 @@ export function useContainerDetailActions(
     showRestartConfirm,
     showStopConfirm,
     showRemoveConfirm,
-    showRuntime,
-    runtimeTab,
-    showTaskDrawer,
-    taskDrawerId,
-    taskDrawerTitle,
     openRuntime,
     openTaskDrawer,
     handleRestart,

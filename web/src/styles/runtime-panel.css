@@ -1,0 +1,373 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Runtime panel chrome — the docked section, its resize edge, its header, tab strip and icon
+   buttons — ported from docs/design_system/ui_kits/console/console.css (.rpanel, .rp-handle,
+   .drawer-h). The panel docks at the bottom of the shell's workspace and pushes the page rather than
+   covering it, so there is no scrim and no blur here.
+
+   Shared rather than scoped to one component because the console shows two different bodies in the
+   same frame: the runtime panel (logs, terminal, inspect) and the resource panel (consumers,
+   inspect). Only what is common lives here; each body keeps its own styles. */
+
+.rpanel {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-1);
+  animation: rp-in var(--dur-slow) var(--ease-out);
+  /* The header's thresholds below query the panel rather than the header itself: an element cannot
+     match its own container query, and the header's own padding is one of the things they change. */
+  container: rpanel / inline-size;
+}
+
+.rpanel:focus {
+  outline: none;
+}
+
+@keyframes rp-in {
+  from {
+    transform: translateY(var(--space-2-5));
+    opacity: 0;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Reduced motion: the panel appears in place. The token override already zeroes --dur-slow; this
+   also drops the keyframes, so no frame of the offset start is ever painted. */
+@media (prefers-reduced-motion: reduce) {
+  .rpanel {
+    animation: none;
+  }
+}
+
+/* Full screen covers the viewport — chosen by the operator, or forced when the workspace cannot seat
+   a 200px panel plus 240px of page, or on a phone. */
+.rpanel.full {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  height: auto;
+  border-top: none;
+  animation: none;
+}
+
+.rpanel.dragging,
+.rpanel.dragging * {
+  user-select: none;
+}
+
+.rpanel.dragging {
+  animation: none;
+}
+
+/* Swallows pointer events over the panel's own content (an iframe, the terminal canvas) mid-drag. */
+.rpanel.dragging::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* The resize affordance on the top edge: drag, double-click to reset, or focus it and use ↑ / ↓ /
+   Home. The hit area straddles the border so it is easy to grab without covering the header. */
+.rp-handle {
+  position: absolute;
+  top: calc(var(--panel-handle-hit) / -2);
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: var(--panel-handle-hit);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.rp-handle::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: 0;
+  left: 0;
+  height: calc(var(--panel-handle-hit) - var(--space-2));
+  background: var(--primary);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.rp-handle:hover::after,
+.rp-handle:focus-visible::after,
+.rpanel.dragging .rp-handle::after {
+  opacity: 1;
+}
+
+/* The primary bar across the edge is the focus indicator for the handle. */
+.rp-handle:focus-visible {
+  outline: none;
+}
+
+.rp-grip {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  width: var(--panel-grip-w);
+  height: calc(var(--panel-handle-hit) - var(--space-2));
+  margin-left: calc(var(--panel-grip-w) / -2);
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+.runtime-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-3-5) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.runtime-header__icon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+
+/* Identity truncates; the controls are never pushed off the edge. */
+.runtime-header__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.runtime-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin-left: auto;
+}
+
+.runtime-header__title {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runtime-header__subtitle {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The forced full-screen read-out: why the panel is not docked. */
+.dh-note {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+/* The header never overflows: the least load-bearing parts drop out first. The thresholds are
+   literal because a custom property cannot be read inside an @container condition; tokens.md
+   records them as panel-note, panel-sub and panel-lead. */
+@container rpanel (max-width: 680px) {
+  .runtime-header .dh-note {
+    padding: 0 var(--space-1);
+  }
+
+  .runtime-header .dh-note .why {
+    display: none;
+  }
+}
+
+@container rpanel (max-width: 560px) {
+  .runtime-header .runtime-header__subtitle {
+    display: none;
+  }
+}
+
+@container rpanel (max-width: 440px) {
+  .runtime-header .runtime-header__icon {
+    display: none;
+  }
+
+  .runtime-header {
+    gap: var(--space-1-5);
+    padding: var(--space-2-5) var(--space-3);
+  }
+}
+
+.runtime-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+.runtime-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--space-8);
+  margin-bottom: -1px;
+  padding: 0 var(--space-3-5);
+  border: 0 solid transparent;
+  border-bottom-width: 2px;
+  background: none;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.runtime-tab:hover {
+  color: var(--fg);
+}
+
+.runtime-tab.active {
+  border-bottom-color: var(--primary);
+  color: var(--fg);
+}
+
+.runtime-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--space-8) + var(--space-0-5));
+  min-width: calc(var(--space-8) + var(--space-0-5));
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.runtime-icon-btn--full {
+  margin-left: var(--space-2);
+}
+
+.runtime-icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.runtime-icon-btn:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-0-5);
+}
+
+/* A forced full screen leaves the toggle nothing to do. It stays focusable so its reason can be
+   read — shown as a tooltip on hover and on focus, and described by the header note. */
+.runtime-icon-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.runtime-icon-btn[aria-disabled="true"]:hover {
+  background: var(--surface-2);
+  color: var(--fg-muted);
+}
+
+.runtime-icon-btn.has-tip:focus-visible .tip {
+  opacity: 1;
+}
+
+/* Anchored to the button's right edge: the toggle sits at the end of the header, and a centred tip
+   would run off the viewport. The panel is at the bottom, so the tip opens below the header. */
+.runtime-icon-btn .tip.tip-end {
+  top: calc(100% + var(--space-2));
+  right: 0;
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
+
+/* Phone: the panel is always full screen here, and the tab strip gets a row of its own under the
+   identity rather than squeezing it. 768px is viewports.md's mobile breakpoint, written literally
+   because a custom property cannot be read in a media condition. */
+@media (max-width: 768px) {
+  .runtime-header {
+    flex-wrap: wrap;
+  }
+
+  /* Wraps rather than scrolls: a scroll container clips on both axes, and would cut off the
+     forced-full reason tip that opens below the toggle — on the one viewport where it is always
+     forced. */
+  .runtime-header__actions {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .runtime-tabs {
+    flex: 1;
+    min-width: max-content;
+  }
+
+  .runtime-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 0 var(--space-3);
+  }
+}
+
+/* Copy-to-clipboard control in a panel toolbar, shared by both panels' Inspect tabs. */
+.runtime-copy {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.runtime-copy:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.runtime-copy:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

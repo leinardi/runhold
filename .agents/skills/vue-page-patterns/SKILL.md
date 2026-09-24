@@ -79,7 +79,7 @@ than states: if the test writes it out by hand, it is asserting against its own 
 
 No test file re-declares a key factory any more: the twenty-five that did now spread the real
 module, and the mocks whose only content was the copied keys are gone. `ContainerCard.test.ts`,
-`WorkloadCard.test.ts`, `Sidebar.test.ts`, `RuntimeDrawer.test.ts` and the page tests above are
+`WorkloadCard.test.ts`, `Sidebar.test.ts`, `RuntimePanel.test.ts` and the page tests above are
 models to follow rather than counter-examples. Do not add an exception.
 
 Replacing a module wholesale — `vi.mock(path, () => ({ … }))`, with no spread — is still how the
@@ -108,7 +108,7 @@ Everything else is a composable or a section component.
 
 | Concern | Where it goes | Examples in the tree |
 | --- | --- | --- |
-| A flow shared by more than one page | `web/src/composables/` | `useJobRun`, `useMutateWithFeedback`, `useDeepLinkActions`, `useActionGate`, `useCopyId`, `usePrunePreflight`, `useRuntimeDrawerTarget` |
+| A flow shared by more than one page | `web/src/composables/` | `useJobRun`, `useMutateWithFeedback`, `useDeepLinkActions`, `useActionGate`, `useCopyId`, `usePrunePreflight`, `useRuntimePanel` |
 | A derived read, gate or formatting rule | `web/src/composables/` | `useAgentReachability`, `useNodeHostname`, `useAuditResultLabel` |
 | A block of the page with its own markup | `web/src/components/detail/` | `ConfigurationSection`, `ActivitySection`, `ContainerImageSection` — each about a hundred lines. (`InstancesSection` and `ContainerWorkloadDetail` are the same idea at 897 and 566 lines: both are budgeted offenders awaiting their own split, not models.) |
 | Route parameters, layout, section order | the page | any `*DetailPage.vue` |

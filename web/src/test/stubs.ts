@@ -58,7 +58,6 @@ export const dropdownStubs = {
 
 /** The heavy children every detail page mounts beside its own content. */
 export const baseStubs = {
-  RuntimeDrawer: true,
   ConfirmDangerDialog: true,
   LogsSupport: true,
 }

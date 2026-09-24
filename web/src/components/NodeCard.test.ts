@@ -17,8 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { toValue } from 'vue'
 import NodeCard from './NodeCard.vue'
 import { makeNode } from '@/test/fixtures'
 import { makeTestI18n } from '@/test/i18n'
@@ -26,6 +27,13 @@ import type { Node } from '@/api/nodes'
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
+}))
+
+const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: panelMocks.openRuntimePanel,
 }))
 
 const node = makeNode({
@@ -44,15 +52,13 @@ const node = makeNode({
 })
 
 // The nodes list addresses each card by attribute — the id the keyboard focuses by and the roving
-// tabindex. This card renders its runtime drawer as a sibling of the card element, so Vue has no
-// single root to hand those to and drops them: the explicit binding is what makes j/k work on the
-// nodes list at all.
+// tabindex — and j/k work on the nodes list only if they land on the card element itself.
 describe('NodeCard attribute pass-through', () => {
   it('puts the attributes the list page gives it on the card itself', () => {
     const wrapper = mount(NodeCard, {
       props: { node },
       attrs: { 'data-shortcut-row': 'node-1', tabindex: '-1' },
-      global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
+      global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
     })
 
     const card = wrapper.get('article.ncard')
@@ -64,7 +70,7 @@ describe('NodeCard attribute pass-through', () => {
 function mountCard(overrides: Partial<Node>, diskPressure?: 'danger' | 'warn') {
   return mount(NodeCard, {
     props: { node: makeNode({ ...node, ...overrides }), diskPressure },
-    global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
+    global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
   })
 }
 
@@ -146,16 +152,24 @@ describe('NodeCard stats', () => {
   })
 })
 
-describe('NodeCard runtime drawer', () => {
-  // The drawer offers the agent's own logs only when it knows which agent, and whether it answers.
-  it('hands the drawer the node\'s agent and its status', () => {
-    const wrapper = mount(NodeCard, {
-      props: { node: makeNode({ ...node, agentId: 'agent-1', agentStatus: 'degraded' }) },
-      global: { stubs: { StatusBadge: true, AgentPill: true, RuntimeDrawer: true }, plugins: [makeTestI18n()] },
-    })
+describe('NodeCard runtime panel', () => {
+  beforeEach(() => {
+    panelMocks.openRuntimePanel.mockClear()
+  })
 
-    const drawer = wrapper.findComponent({ name: 'RuntimeDrawer' })
-    expect(drawer.props('agentId')).toBe('agent-1')
-    expect(drawer.props('agentStatus')).toBe('degraded')
+  // The panel offers the agent's own logs only when it knows which agent, and whether it answers —
+  // and it asks the latter live, so an agent that goes offline while the panel is open takes the tab.
+  it('opens the panel on the node, handing it the agent and a live status', async () => {
+    const wrapper = mountCard({ agentId: 'agent-1', agentStatus: 'degraded' })
+
+    await wrapper.get('button[aria-label="Inspect"]').trigger('click')
+
+    expect(panelMocks.openRuntimePanel).toHaveBeenCalledOnce()
+    const [target, opener] = panelMocks.openRuntimePanel.mock.calls[0]
+    expect(target).toMatchObject({
+      kind: 'runtime', targetType: 'node', targetId: 'node-1', title: 'castor', tab: 'inspect', agentId: 'agent-1',
+    })
+    expect(toValue(target.agentStatus)).toBe('degraded')
+    expect(opener).toBe(wrapper.get('button[aria-label="Inspect"]').element)
   })
 })

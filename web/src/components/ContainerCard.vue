@@ -31,7 +31,8 @@ import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
 import { useActionGate } from '@/composables/useActionGate'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
-import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
@@ -39,7 +40,6 @@ import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
-import RuntimeDrawer from './RuntimeDrawer.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
 import { containerStatus as statusOf } from '@/lib/containerStatus'
 
@@ -81,10 +81,14 @@ const agentHostname = computed(() => {
 })
 
 const showRestartConfirm = ref(false)
-const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
 const actionPending = ref(false)
 
 const containerStatus = computed(() => statusOf(props.container))
+
+function openRuntime(tab: RuntimeTab, event: Event) {
+  const { containerId: targetId, name: title, imageRef: subtitle } = props.container
+  openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId, title, subtitle, tab }, event.currentTarget as HTMLElement)
+}
 
 // Shorten Swarm-task names: "service.slot.taskid25charhash" → "service.slot.taskid6"
 const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
@@ -292,7 +296,7 @@ const {
           variant="card-action"
           :aria-label="t('containers.card.action.logs')"
           :title="t('containers.card.action.logs')"
-          @click.stop="openRuntime('logs')"
+          @click.stop="openRuntime('logs', $event)"
         >
           <component
             :is="logsIcon"
@@ -321,7 +325,7 @@ const {
           variant="card-action"
           :aria-label="t('containers.card.action.terminal')"
           :title="t('containers.card.action.terminal')"
-          @click.stop="openRuntime('terminal')"
+          @click.stop="openRuntime('terminal', $event)"
         >
           <component
             :is="terminalIcon"
@@ -379,7 +383,7 @@ const {
           variant="card-action"
           :aria-label="t('containers.card.action.inspect')"
           :title="t('containers.card.action.inspect')"
-          @click.stop="openRuntime('inspect')"
+          @click.stop="openRuntime('inspect', $event)"
         >
           <component
             :is="inspectIcon"
@@ -402,16 +406,6 @@ const {
     ]"
     @confirm="handleRestart"
     @cancel="showRestartConfirm = false"
-  />
-
-  <RuntimeDrawer
-    :open="showRuntime"
-    target-type="container"
-    :target-id="container.containerId"
-    :title="container.name"
-    :subtitle="container.imageRef"
-    :initial-tab="runtimeTab"
-    @close="showRuntime = false"
   />
 </template>
 

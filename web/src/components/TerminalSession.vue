@@ -421,7 +421,7 @@ async function handleClose(conn: Connection) {
   await loadSession()
 
   // Re-checked after the await, not only before it: the operator can end the session or close the
-  // drawer while the revalidation is in flight, and a retry scheduled afterwards would reconnect a
+  // panel while the revalidation is in flight, and a retry scheduled afterwards would reconnect a
   // session that is over.
   if (sessionOver || !isCurrent(conn)) return
 
@@ -437,7 +437,7 @@ async function handleClose(conn: Connection) {
 
   schedule(
     // Checked again inside the timer: the operator may have ended the session, unmounted the
-    // drawer, or started another one while this was pending.
+    // panel, or started another one while this was pending.
     () => !disposed && conn.gen === generation && sessionId.value === resumeSession,
     () =>
       connect(

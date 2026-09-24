@@ -19,10 +19,11 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import ResourceDrawer from './ResourceDrawer.vue'
-import type { ResourceTarget } from './ResourceDrawer.vue'
+import ResourcePanel from './ResourcePanel.vue'
+import type { ResourceTab, ResourceTarget } from '@/lib/runtimePanelTarget'
 import { mountWithQuery } from '@/test/mountQuery'
 import { routerLinkStub } from '@/test/stubs'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const inspectMocks = vi.hoisted(() => ({
   network: vi.fn(() => Promise.resolve({ Name: 'used-net', Driver: 'bridge' })),
@@ -65,16 +66,21 @@ function target(overrides: Partial<ResourceTarget> = {}): ResourceTarget {
   }
 }
 
-function mountDrawer(props: { target: ResourceTarget | null, mode: 'consumers' | 'inspect' }) {
-  return mountWithQuery(ResourceDrawer, { props, attach: true, stubs: { RouterLink: routerLinkStub } })
+function mountDrawer(props: { target: ResourceTarget, mode: ResourceTab }) {
+  return mountWithQuery(ResourcePanel, {
+    props: { resource: props.target, tab: props.mode, workspace: null },
+    attach: true,
+    stubs: { RouterLink: routerLinkStub },
+  })
 }
 
-// The drawer portals its content, so assertions read the document rather than the wrapper.
+// The panel is attached to the document so its shortcut owner is connected; assertions read the
+// document the way an operator would.
 function text(): string {
   return document.body.textContent ?? ''
 }
 
-describe('ResourceDrawer', () => {
+describe('ResourcePanel', () => {
   beforeEach(() => {
     for (const mock of Object.values(inspectMocks)) mock.mockClear()
   })
@@ -90,7 +96,7 @@ describe('ResourceDrawer', () => {
     expect(text()).toContain('web')
   })
 
-  // An inspect is a round trip to a node. Opening the drawer to read the consumer list should not
+  // An inspect is a round trip to a node. Opening the panel to read the consumer list should not
   // cost one, so nothing is fetched until the Inspect tab is actually shown.
   it('fetches nothing until the Inspect tab is opened', async () => {
     const wrapper = mountDrawer({ target: target(), mode: 'consumers' })
@@ -120,7 +126,7 @@ describe('ResourceDrawer', () => {
   })
 
   // The list may simply be missing entries under `unknown`, so it is context, not a verdict — and
-  // the drawer must never present "affects nothing" on evidence nobody could complete.
+  // the panel must never present "affects nothing" on evidence nobody could complete.
   it('warns instead of claiming an all-clear when the evidence is incomplete', async () => {
     mountDrawer({
       target: target({
@@ -164,10 +170,26 @@ describe('ResourceDrawer', () => {
     expect(text()).toContain('not a daemon document')
   })
 
-  it('renders nothing while no resource is open', async () => {
-    mountDrawer({ target: null, mode: 'consumers' })
+  // The resource panel shares the runtime panel's frame, so it gains the same keys: Esc closes it
+  // and F toggles full screen.
+  it('closes on Esc and toggles full screen on F', async () => {
+    __resetShortcutContext()
+    const wrapper = mountDrawer({ target: target(), mode: 'consumers' })
     await flushPromises()
 
-    expect(document.querySelector('.runtime-drawer')).toBeNull()
+    expect(useShortcutContext().toggleFullScreen()).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('.rpanel.full').exists()).toBe(true)
+
+    // The first Esc leaves the full screen the operator chose; the second closes.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('.rpanel.full').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    wrapper.unmount()
   })
 })

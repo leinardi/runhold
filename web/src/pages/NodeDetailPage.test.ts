@@ -18,6 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { toValue } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
@@ -103,8 +104,14 @@ vi.mock('@/api/problems', async (importOriginal) => ({
   })),
 }))
 
+const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: panelMocks.openRuntimePanel,
+}))
+
 const globalStubs = {
-  RuntimeDrawer: true,
   RunOutcome: true,
   PrunePlanCategories: true,
 }
@@ -662,7 +669,7 @@ describe('NodeDetailPage agent logs', () => {
   })
 
   for (const agentStatus of ['online', 'degraded'] as const) {
-    it(`opens the agent's logs in the runtime drawer when the agent is ${agentStatus}`, async () => {
+    it(`opens the agent's logs in the runtime panel when the agent is ${agentStatus}`, async () => {
       const { getNode } = await import('@/api/nodes')
       vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: 'agent-1', agentStatus }))
 
@@ -675,11 +682,11 @@ describe('NodeDetailPage agent logs', () => {
       action.vm.$emit('click')
       await flushPromises()
 
-      const drawer = wrapper.findComponent({ name: 'RuntimeDrawer' })
-      expect(drawer.props('open')).toBe(true)
-      expect(drawer.props('initialTab')).toBe('logs')
-      expect(drawer.props('agentId')).toBe('agent-1')
-      expect(drawer.props('agentStatus')).toBe(agentStatus)
+      expect(panelMocks.openRuntimePanel).toHaveBeenCalledOnce()
+      const [target] = panelMocks.openRuntimePanel.mock.calls[0]
+      expect(target).toMatchObject({ kind: 'runtime', targetType: 'node', tab: 'logs', agentId: 'agent-1' })
+      // Read live, not captured: an agent going offline while its logs are open takes the tab away.
+      expect(toValue(target.agentStatus)).toBe(agentStatus)
     })
   }
 
@@ -714,7 +721,7 @@ describe('NodeDetailPage agent logs availability', () => {
     expect(action.props('reason')).toBe('No agent is bound to this node — no log stream')
   })
 
-  // The drawer offers no Agent logs tab for an agent whose status is unknown; the button agrees.
+  // The panel offers no Agent logs tab for an agent whose status is unknown; the button agrees.
   it('refuses the agent logs while the agent\'s status is unknown', async () => {
     const { getNode } = await import('@/api/nodes')
     vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentId: 'agent-1', agentStatus: null }))

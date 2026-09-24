@@ -17,15 +17,15 @@
 # Regenerate with: scripts/check-file-budgets.sh --update
 # ceiling 400
 web/src/components/ConfirmDangerDialog.vue	449
-web/src/components/ContainerCard.vue	538
+web/src/components/ContainerCard.vue	532
 web/src/components/DatePicker.vue	715
-web/src/components/NodeCard.vue	445
+web/src/components/NodeCard.vue	434
 web/src/components/RangePicker.vue	709
-web/src/components/ResourceDrawer.vue	545
-web/src/components/RuntimeDrawer.vue	747
+web/src/components/ResourcePanel.vue	467
+web/src/components/RuntimePanel.vue	607
 web/src/components/TerminalSession.vue	1238
 web/src/components/TimePicker.vue	502
-web/src/components/WorkloadCard.vue	893
+web/src/components/WorkloadCard.vue	882
 web/src/components/detail/ContainerWorkloadDetail.vue	566
 web/src/components/detail/InstancesSection.vue	897
 web/src/components/resources/ImagesTable.vue	605
@@ -39,5 +39,5 @@ web/src/pages/ActivityPage.vue	427
 web/src/pages/ContainersPage.vue	415
 web/src/pages/DashboardPage.vue	661
 web/src/pages/MaintenanceJobDetailPage.vue	745
-web/src/pages/ResourcesPage.vue	675
+web/src/pages/ResourcesPage.vue	666
 web/src/pages/WorkloadsPage.vue	445

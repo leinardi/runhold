@@ -23,9 +23,9 @@ import { useI18n } from 'vue-i18n'
 import { Check, Copy, Loader2 } from '@lucide/vue'
 import { tokenizeJson, type useJsonInspect } from '@/composables/useJsonInspect'
 
-// The inspect tab renders what the drawer shell holds: the document, the previous one it diffs
-// against, the chosen view and the copied flag all live in RuntimeDrawer, which loads the document
-// and resets the view when the drawer reopens.
+// The inspect tab renders what the panel body holds: the document, the previous one it diffs
+// against, the chosen view and the copied flag all live in RuntimePanel, which loads the document
+// and starts the view over when the panel reopens.
 const props = defineProps<{
   targetLabel: string
   inspectText: string

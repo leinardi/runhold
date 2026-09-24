@@ -28,7 +28,6 @@ import { useContainerDetailActions } from '@/composables/useContainerDetailActio
 import ContainerDetailHeader from '@/components/detail/ContainerDetailHeader.vue'
 import ContainerDetailSections from '@/components/detail/ContainerDetailSections.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -48,7 +47,6 @@ const {
 const actions = useContainerDetailActions(queries, containerId)
 const {
   actionStates, showRestartConfirm, showStopConfirm, showRemoveConfirm,
-  showRuntime, runtimeTab, showTaskDrawer, taskDrawerId, taskDrawerTitle,
   openRuntime, openTaskDrawer, handleRestart, confirmRestart, handleStop, handleRemove,
   handleCopyId,
 } = actions
@@ -172,26 +170,6 @@ const lastSeenUsed = computed(() => (container.value?.startedAt
     ]"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
-  />
-
-  <RuntimeDrawer
-    v-if="container"
-    :open="showRuntime"
-    target-type="container"
-    :target-id="container.containerId"
-    :title="container.name"
-    :subtitle="container.imageRef"
-    :initial-tab="runtimeTab"
-    @close="showRuntime = false"
-  />
-
-  <RuntimeDrawer
-    :open="showTaskDrawer"
-    target-type="task"
-    :target-id="taskDrawerId"
-    :title="taskDrawerTitle"
-    initial-tab="inspect"
-    @close="showTaskDrawer = false"
   />
 </template>
 

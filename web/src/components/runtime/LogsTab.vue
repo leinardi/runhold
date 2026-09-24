@@ -33,8 +33,8 @@ import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 
-// The logs tab renders what the drawer shell holds. The stream, its lines and every control live in
-// RuntimeDrawer, because this tab is mounted only while it is showing and the operator's range, line
+// The logs tab renders what the panel body holds. The stream, its lines and every control live in
+// RuntimePanel, because this tab is mounted only while it is showing and the operator's range, line
 // cap, timestamps, wrap and search must survive a switch to another tab and back.
 const props = withDefaults(defineProps<{
   logsLive: boolean

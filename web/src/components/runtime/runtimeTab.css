@@ -17,9 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Rules more than one RuntimeDrawer tab uses: the tab toolbar, the loading/error state line with its
+/* Rules more than one RuntimePanel tab uses: the tab toolbar, the loading/error state line with its
    spinner, the toggle/select control shape and the faint label. Each tab pulls this file into its
-   own scoped style, so the rules keep the specificity they had when every tab lived in the drawer. */
+   own scoped style, so the rules keep the specificity they had when every tab lived in the panel. */
 
 .logs-toggle,
 .logs-select {

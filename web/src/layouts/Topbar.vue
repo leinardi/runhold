@@ -33,6 +33,7 @@ import { refreshControllerStatus } from '@/composables/useControllerProbe'
 import { useSession } from '@/composables/useSession'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
+import { isRuntimePanelOpen } from '@/composables/useRuntimePanel'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
 const { t } = useI18n()
@@ -96,7 +97,7 @@ const healthLabel = computed(() => {
   return t('shell.topbar.connected')
 })
 
-const showRefresh = computed(() => !route.path.startsWith('/settings'))
+const showRefresh = computed(() => !route.path.startsWith('/settings') && !isRuntimePanelOpen.value)
 
 const refreshTitle = computed(() => {
   if (isUnreachable.value) return t('shell.topbar.controllerUnreachableTitle')
@@ -137,7 +138,6 @@ function cycleTheme() {
   const nextTheme: Theme = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'
   setTheme(nextTheme)
 }
-
 </script>
 
 <template>

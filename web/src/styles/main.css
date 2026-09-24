@@ -27,7 +27,7 @@
 @import "./inputs.css";
 @import "./forensics.css";
 @import "./dialog.css";
-@import "./drawer.css";
+@import "./runtime-panel.css";
 
 /*
  * Expose the shadcn-vue bridge (tokens.css §7) to Tailwind v4. Without this, the color

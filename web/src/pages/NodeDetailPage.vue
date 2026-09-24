@@ -22,7 +22,6 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft } from '@lucide/vue'
-import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import NodeDetailHeader from '@/components/detail/NodeDetailHeader.vue'
 import NodeSummaryTiles from '@/components/detail/NodeSummaryTiles.vue'
@@ -31,14 +30,13 @@ import NodePrunePreviewCard from '@/components/detail/NodePrunePreviewCard.vue'
 import NodeEventsCard from '@/components/detail/NodeEventsCard.vue'
 import { useNodeDetailActions } from '@/composables/useNodeDetailActions'
 import { useNodeDetailQueries } from '@/composables/useNodeDetailQueries'
-import { useRuntimeDrawerTarget } from '@/composables/useRuntimeDrawerTarget'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 
 const route = useRoute()
 const { t } = useI18n()
 
 const nodeId = computed(() => route.params['nodeId'] as string)
-
-const { showRuntime, runtimeTab, openRuntime } = useRuntimeDrawerTarget()
 
 const {
   node,
@@ -75,6 +73,21 @@ const {
   refetchPrunePlan,
   pruneWhatWillHappen,
 } = useNodeDetailActions({ nodeId, node, isOffline })
+
+// This node in the runtime panel. Its logs are its agent's, and whether that agent can serve them is
+// read live: an agent going offline while its logs are open takes the tab away.
+function openRuntime(tab: RuntimeTab) {
+  openRuntimePanel({
+    kind: 'runtime',
+    targetType: 'node',
+    targetId: nodeId.value,
+    title: node.value?.hostname ?? nodeId.value,
+    subtitle: node.value?.addr ?? nodeId.value.slice(0, 12),
+    tab,
+    agentId: node.value?.agentId ?? null,
+    agentStatus: () => node.value?.agentStatus ?? null,
+  })
+}
 </script>
 
 <template>
@@ -150,18 +163,6 @@ const {
       </div>
     </template>
   </div>
-
-  <RuntimeDrawer
-    :open="showRuntime"
-    target-type="node"
-    :target-id="nodeId"
-    :initial-tab="runtimeTab"
-    :title="node?.hostname ?? nodeId"
-    :subtitle="node?.addr ?? nodeId.slice(0, 12)"
-    :agent-id="node?.agentId ?? null"
-    :agent-status="node?.agentStatus ?? null"
-    @close="showRuntime = false"
-  />
 
   <!-- The blast radius is this node's own dry-run plan, not a category list: what a prune deletes
        here is knowable before it runs. The protect-label override is an explicit opt-in and only

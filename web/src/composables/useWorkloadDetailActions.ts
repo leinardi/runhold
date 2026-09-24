@@ -29,7 +29,8 @@ import { formatRelative } from '@/composables/useTimeFormat'
 import { useCopyId } from '@/composables/useCopyId'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
-import { useRuntimeDrawerTarget, type RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useWorkloadActionReasons } from '@/composables/useWorkloadActionReasons'
@@ -41,7 +42,7 @@ type ConfirmAction = 'refresh-digest' | 'restart' | 'remove'
 
 /**
  * What the workload detail page's actions do: the confirmation surfaces they open, the mutations
- * they dispatch, the drawers they attach, and the two triggers that are not clicks — the `?confirm=`
+ * they dispatch, the runtime panel they open, and the two triggers that are not clicks — the `?confirm=`
  * and `?runtime=` deep links, and the letter shortcuts.
  *
  * Whether an action may be taken at all is decided next door, in useWorkloadActionReasons, and
@@ -67,17 +68,7 @@ export function useWorkloadDetailActions(
   const showRefreshConfirm = ref(false)
   const showComposeRefresh = ref(false)
   const showForceRefreshConfirm = ref(false)
-  const showTaskDrawer = ref(false)
-  const taskDrawerId = ref('')
-  const taskDrawerTitle = ref('')
   const actionPending = ref(false)
-  const { showRuntime, runtimeTab, openRuntime: openServiceRuntime } = useRuntimeDrawerTarget()
-
-  // An instance's logs, terminal and inspect are the container's, not the service's: the drawer is
-  // opened against that container id rather than the workload. The instance rows emit only 'logs'
-  // and 'terminal'; 'inspect' arrives from the action bar of a sole-instance workload, which has the
-  // same container to show.
-  const instanceRuntime = ref<{ containerId: string; name: string; tab: RuntimeTab } | null>(null)
 
   const reasons = useWorkloadActionReasons(queries, actionPending)
   const {
@@ -86,13 +77,23 @@ export function useWorkloadDetailActions(
     restartBlocked, removeBlocked, refreshBlocked, refreshDisabled,
   } = reasons
 
+  // An instance's logs, terminal and inspect are the container's, not the service's: the panel is
+  // opened against that container id rather than the workload. The instance rows emit only 'logs'
+  // and 'terminal'; 'inspect' arrives from the action bar of a sole-instance workload, which has the
+  // same container to show.
   function openInstanceRuntime(payload: { containerId: string; name: string; tab: RuntimeTab }) {
-    instanceRuntime.value = payload
+    openRuntimePanel({
+      kind: 'runtime',
+      targetType: 'container',
+      targetId: payload.containerId,
+      title: payload.name,
+      tab: payload.tab,
+    })
   }
 
   function openRuntime(tab: RuntimeTab) {
     // A container-backed workload with exactly one instance has a runtime target after all, and it
-    // is that container — the service drawer would have nothing to open. Null for a Swarm workload
+    // is that container — the service panel would have nothing to open. Null for a Swarm workload
     // by construction, so the service path below is untouched.
     const one = soleInstance.value
 
@@ -102,7 +103,17 @@ export function useWorkloadDetailActions(
       return
     }
 
-    openServiceRuntime(tab)
+    const current = service.value
+    if (!current) return
+
+    openRuntimePanel({
+      kind: 'runtime',
+      targetType: 'service',
+      targetId: current.serviceId,
+      title: current.name,
+      subtitle: current.imageRef,
+      tab,
+    })
   }
 
   // Which confirmation the Refresh digest button opens. Both are dangerous-action preflights; they
@@ -125,9 +136,13 @@ export function useWorkloadDetailActions(
 
       return
     }
-    taskDrawerId.value = task.taskId
-    taskDrawerTitle.value = `${service.value?.name}.${task.slot ?? '?'}`
-    showTaskDrawer.value = true
+    openRuntimePanel({
+      kind: 'runtime',
+      targetType: 'task',
+      targetId: task.taskId,
+      title: `${service.value?.name}.${task.slot ?? '?'}`,
+      tab: 'inspect',
+    })
   }
 
   // The name a restart or remove toast gives the service, read when the toast is shown.
@@ -275,9 +290,9 @@ export function useWorkloadDetailActions(
     openDeepLinkedConfirm,
   )
 
-  // Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
+  // Command palette deep link (?runtime=…) — opens the same panel tab the action bar buttons open.
   //
-  // Readiness is per kind, because what the drawer opens on differs: a Swarm workload waits for its
+  // Readiness is per kind, because what the panel opens on differs: a Swarm workload waits for its
   // service, a container-backed one for the list that names its sole instance. Waiting on the
   // service for both left the link permanently unready on a Compose or standalone workload, so it
   // never fired and `?runtime=` sat in the URL doing nothing. Firing early is the opposite hazard: a
@@ -323,12 +338,6 @@ export function useWorkloadDetailActions(
     showRefreshConfirm,
     showComposeRefresh,
     showForceRefreshConfirm,
-    showRuntime,
-    runtimeTab,
-    showTaskDrawer,
-    taskDrawerId,
-    taskDrawerTitle,
-    instanceRuntime,
     isProtected,
     removeDialogUsedBy,
     removeDialogLastSeen,

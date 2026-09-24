@@ -24,15 +24,21 @@ import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
-import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Service } from '@/api/services'
+import type { RuntimePanelTarget } from '@/lib/runtimePanelTarget'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
+const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: panelMocks.openRuntimePanel,
+}))
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
   const { routerHandles } = await import('@/test/mocks')
   const handles = routerHandles()
@@ -653,9 +659,12 @@ describe('WorkloadDetailPage per-type rendering', () => {
     }
   }
 
-  /** The drawer the page opened, whichever of the three it is. */
-  function openedDrawer(wrapper: ReturnType<typeof mountPage>) {
-    return wrapper.findAllComponents(RuntimeDrawer).find((d) => d.props('open') === true)
+  /** What the page last asked the runtime panel to show, if it asked at all. */
+  function openedTarget() {
+    const calls = panelMocks.openRuntimePanel.mock.calls
+    const target = calls[calls.length - 1]?.[0] as RuntimePanelTarget | undefined
+
+    return target?.kind === 'runtime' ? target : undefined
   }
 
   async function backedBy(instances: ReturnType<typeof container>[]) {
@@ -664,6 +673,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
   }
 
   beforeEach(async () => {
+    panelMocks.openRuntimePanel.mockClear()
     routeMocks.query = {}
     routeMocks.params = { workloadId: composeId }
     routerMocks.push.mockClear()
@@ -745,9 +755,9 @@ describe('WorkloadDetailPage per-type rendering', () => {
       await actionButton(wrapper, label).find('button').trigger('click')
       await flushPromises()
 
-      const drawer = openedDrawer(wrapper)
-      expect(drawer?.props('targetType')).toBe('container')
-      expect(drawer?.props('targetId')).toBe('ctr-1')
+      const opened = openedTarget()
+      expect(opened?.targetType).toBe('container')
+      expect(opened?.targetId).toBe('ctr-1')
     },
   )
 
@@ -809,23 +819,23 @@ describe('WorkloadDetailPage per-type rendering', () => {
 
   // The palette's ?runtime= link waited on a service, which never arrives for these kinds, so it
   // never fired and the param sat in the URL doing nothing.
-  it('opens the drawer from ?runtime=inspect on a Compose workload', async () => {
+  it('opens the panel from ?runtime=inspect on a Compose workload', async () => {
     sessionMocks.isAdmin.value = true
     routeMocks.query = { runtime: 'inspect' }
 
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
-    const drawer = openedDrawer(wrapper)
-    expect(drawer?.props('targetType')).toBe('container')
-    expect(drawer?.props('targetId')).toBe('ctr-1')
-    // The tab the link named, not the drawer's default — which is 'inspect', so only naming the
-    // drawer would pass for a link that lost its tab entirely.
-    expect(drawer?.props('initialTab')).toBe('inspect')
+    const opened = openedTarget()
+    expect(opened?.targetType).toBe('container')
+    expect(opened?.targetId).toBe('ctr-1')
+    // The tab the link named, not the panel's default — which is 'inspect', so only naming the
+    // panel would pass for a link that lost its tab entirely.
+    expect(opened?.tab).toBe('inspect')
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
-  // Without these the link opens the service drawer, which a Compose workload has no service for:
+  // Without these the link opens the service panel, which a Compose workload has no service for:
   // an empty target id, or nothing rendered at all.
   it.each(['inspect', 'logs'])(
     'opens nothing from ?runtime=%s when more than one container backs the workload',
@@ -834,10 +844,10 @@ describe('WorkloadDetailPage per-type rendering', () => {
       routeMocks.query = { runtime: tab }
       await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
 
-      const wrapper = mountPage()
+      mountPage()
       await flushPromises()
 
-      expect(openedDrawer(wrapper)).toBeUndefined()
+      expect(openedTarget()).toBeUndefined()
     },
   )
 
@@ -865,19 +875,19 @@ describe('WorkloadDetailPage per-type rendering', () => {
       }) as never,
     )
 
-    const wrapper = mountPage()
+    mountPage()
     await flushPromises()
 
     // The list has resolved and the projection has not: nothing may open, and nothing may be
     // consumed either.
-    expect(openedDrawer(wrapper)).toBeUndefined()
+    expect(openedTarget()).toBeUndefined()
     expect(routerMocks.replace).not.toHaveBeenCalled()
 
     releaseWorkload(composeWorkload)
     await flushPromises()
 
-    expect(openedDrawer(wrapper)?.props('targetId')).toBe('ctr-1')
-    expect(openedDrawer(wrapper)?.props('initialTab')).toBe('terminal')
+    expect(openedTarget()?.targetId).toBe('ctr-1')
+    expect(openedTarget()?.tab).toBe('terminal')
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
@@ -899,13 +909,13 @@ describe('WorkloadDetailPage per-type rendering', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(openedDrawer(wrapper)).toBeUndefined()
+    expect(openedTarget()).toBeUndefined()
     expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
   })
 
   // A standalone workload is always sole-instance and reaches its container through getContainer
   // rather than a list, so it is the branch most likely to be silently wrong.
-  it('opens the drawer on the container of a standalone workload', async () => {
+  it('opens the panel on the container of a standalone workload', async () => {
     sessionMocks.isAdmin.value = true
     routeMocks.params = { workloadId: standaloneId }
 
@@ -930,9 +940,9 @@ describe('WorkloadDetailPage per-type rendering', () => {
     await actionButton(wrapper, 'Logs').find('button').trigger('click')
     await flushPromises()
 
-    const drawer = openedDrawer(wrapper)
-    expect(drawer?.props('targetType')).toBe('container')
-    expect(drawer?.props('targetId')).toBe('ctr-solo')
+    const opened = openedTarget()
+    expect(opened?.targetType).toBe('container')
+    expect(opened?.targetId).toBe('ctr-solo')
   })
 
   // Refresh digest does have an equivalent as of v0.6 Phase 6 — a workload-scoped endpoint — so

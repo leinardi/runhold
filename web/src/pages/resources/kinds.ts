@@ -25,7 +25,7 @@
 import type { components } from '@/api/types.gen'
 import type { Image } from '@/api/images'
 import type { Volume } from '@/api/volumes'
-import type { ResourceTarget } from '@/components/ResourceDrawer.vue'
+import type { ResourceTarget } from '@/lib/runtimePanelTarget'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 
 type Network = components['schemas']['Network']

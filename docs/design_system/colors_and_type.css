@@ -511,6 +511,12 @@
     --space-16: 64px;
     --space-20: 80px;
 
+    /* Runtime panel resize edge — off the 4px grid on purpose: the hit area is
+       an odd height so it straddles the panel's top border evenly, and the grip
+       is a fixed affordance width. See panels-and-overlays.md § Resize. */
+    --panel-handle-hit: 11px;
+    --panel-grip-w: 36px;
+
     /* Radii — precise, control-room moderate */
     --radius-xs: 3px;
     --radius-sm: 5px;

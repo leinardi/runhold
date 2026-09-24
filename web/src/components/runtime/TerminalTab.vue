@@ -26,9 +26,9 @@ import TerminalSession from '@/components/TerminalSession.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 
-// The terminal tab renders what the drawer shell holds: the running-task list for a service target,
-// the chosen replica and whether the phone replica sheet is open all live in RuntimeDrawer, which
-// loads the tasks and resets the choice when the target changes.
+// The terminal tab renders what the panel body holds: the running-task list for a service target,
+// the chosen replica and whether the phone replica sheet is open all live in RuntimePanel, which
+// loads the tasks; a new target is a fresh panel body, so the choice starts over.
 const props = defineProps<{
   open: boolean
   targetType: 'service' | 'container' | 'node' | 'task'

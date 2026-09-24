@@ -31,8 +31,14 @@ const mocks = await vi.hoisted(async () => {
     invalidateQueries: vi.fn(),
     restartContainer: vi.fn().mockResolvedValue(undefined),
     isAdmin: { value: false },
+    openRuntimePanel: vi.fn(),
   }
 })
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: mocks.openRuntimePanel,
+}))
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: mocks.isAdmin }),
@@ -73,7 +79,6 @@ const stubs = {
   ConfirmDangerDialog: true,
   ConditionBadge: true,
   NodeChip: true,
-  RuntimeDrawer: true,
   StatusBadge: true,
   TypeChip: true,
   UpdateBadge: true,
@@ -133,6 +138,33 @@ describe('ContainerCard', () => {
     await flushPromises()
 
     expect(mocks.error).toHaveBeenCalled()
+  })
+})
+
+// Logs, Terminal and Inspect all open the one runtime panel on this container, on their own tab.
+describe('ContainerCard runtime panel', () => {
+  it.each([
+    ['Logs', 'logs'],
+    ['Inspect', 'inspect'],
+  ])('opens the panel from %s on its own tab', async (label, tab) => {
+    mocks.openRuntimePanel.mockClear()
+    mocks.push.mockClear()
+    const wrapper = mountWithI18n(ContainerCard, { props: { container }, stubs })
+
+    const button = wrapper.findAll('button').find((b) => b.attributes('aria-label') === label)!
+    await button.trigger('click')
+
+    expect(mocks.openRuntimePanel).toHaveBeenCalledOnce()
+    expect(mocks.openRuntimePanel).toHaveBeenCalledWith({
+      kind: 'runtime',
+      targetType: 'container',
+      targetId: 'ctr-1',
+      title: 'api.1.abcdef123456',
+      subtitle: 'registry.example/api:latest',
+      tab,
+    }, button.element)
+    // Opening the panel is not a click on the card: it must not also navigate away.
+    expect(mocks.push).not.toHaveBeenCalled()
   })
 })
 

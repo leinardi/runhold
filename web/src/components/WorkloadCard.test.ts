@@ -31,6 +31,12 @@ const mocks = vi.hoisted(() => ({
   isAdmin: { value: false },
   refreshDigest: vi.fn(),
   refreshWorkloadDigest: vi.fn(),
+  openRuntimePanel: vi.fn(),
+}))
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: mocks.openRuntimePanel,
 }))
 
 vi.mock('@/composables/useSession', () => ({
@@ -102,7 +108,6 @@ const stubs = {
   ConfirmDangerDialog: true,
   ConditionBadge: true,
   NodeChip: true,
-  RuntimeDrawer: true,
   StatusBadge: true,
   TypeChip: true,
   UpdateBadge: true,
@@ -137,6 +142,35 @@ function copyIdItem(wrapper: VueWrapper) {
 function logsButton(wrapper: VueWrapper) {
   return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Logs')!
 }
+
+// Logs, Inspect and Terminal all open the one runtime panel on this service, on their own tab.
+describe('WorkloadCard runtime panel', () => {
+  it.each([
+    ['Logs', 'logs', (w: VueWrapper) => logsButton(w)],
+    ['Inspect', 'inspect', (w: VueWrapper) => inspectItem(w)],
+    ['Terminal', 'terminal', (w: VueWrapper) => terminalItem(w)],
+  ])('opens the panel from %s on its own tab', async (_label, tab, find) => {
+    mocks.isAdmin.value = true
+    mocks.openRuntimePanel.mockClear()
+    mocks.push.mockClear()
+
+    const wrapper = mountCard()
+    const trigger = find(wrapper)
+    await trigger.trigger('click')
+
+    expect(mocks.openRuntimePanel).toHaveBeenCalledOnce()
+    expect(mocks.openRuntimePanel).toHaveBeenCalledWith({
+      kind: 'runtime',
+      targetType: 'service',
+      targetId: workload.id,
+      title: 'api',
+      subtitle: 'registry.example/api:latest',
+      tab,
+    }, trigger.element)
+    // Opening the panel is not a click on the card: it must not also navigate away.
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+})
 
 describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item for a viewer', () => {
@@ -260,7 +294,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     )
   })
 
-  // Logs, Inspect and Terminal open the runtime drawer against a *service* id, which a Compose or
+  // Logs, Inspect and Terminal open the runtime panel against a *service* id, which a Compose or
   // standalone workload does not have. An empty one is not a narrower request but an unfiltered
   // one — the terminal would list every running task in the cluster and attach to a stranger.
   it.each([

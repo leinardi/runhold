@@ -18,8 +18,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import AppShell from './AppShell.vue'
+import {
+  __resetRuntimePanel,
+  closeRuntimePanel,
+  isRuntimePanelOpen,
+  openRuntimePanel,
+} from '@/composables/useRuntimePanel'
 import { mountWithI18n } from '@/test/mount'
 import type { Agent } from '@/api/agents'
 import { makeAgent } from '@/test/fixtures'
@@ -57,10 +63,12 @@ vi.mock('@/composables/useControllerProbe', () => ({ useControllerProbe: () => u
 vi.mock('@/composables/useTimeFormat', () => ({
   formatRelative: (ts: string) => `${ts}-rel`,
 }))
+const mockRoute = reactive({ path: '/workloads' })
 vi.mock('vue-router', async () => {
   const { routerLinkStub } = await import('@/test/stubs')
   return {
     RouterLink: routerLinkStub,
+    useRoute: () => mockRoute,
   }
 })
 vi.mock('@lucide/vue', async (importOriginal) => {
@@ -79,6 +87,7 @@ const stubs = {
   ShortcutOverlay: true,
   ErrorBanner: { template: '<div class="error-banner-stub"><slot /></div>' },
   RetryCountdown: { template: '<span class="retry-stub"/>' },
+  RuntimePanelHost: { name: 'RuntimePanelHost', props: ['workspace'], template: '<section class="panel-host-stub" />' },
 }
 
 function mountShell() {
@@ -219,5 +228,70 @@ describe('AppShell / connection banner', () => {
 
   it('renders no connection banner while connected', () => {
     expect(mountShell().find('.error-banner-stub').exists()).toBe(false)
+  })
+})
+
+// The runtime panel docks at the bottom of the workspace, below the page and inside the content
+// column; while it is open the shell stops growing past the viewport so the page scrolls above it.
+describe('AppShell / runtime panel', () => {
+  beforeEach(() => {
+    mockOfflineAgents.value = []
+    mockDegradedAgents.value = []
+    mockIsUnreachable.value = false
+    mockRoute.path = '/workloads'
+    __resetRuntimePanel()
+  })
+
+  function openPanel() {
+    openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId: 'ctr-1', title: 'api', tab: 'logs' })
+  }
+
+  it('mounts the panel host in the workspace, after the page', async () => {
+    const wrapper = mountShell()
+    // The workspace element reaches the host once the shell has rendered and its ref is set.
+    await nextTick()
+    const workspace = wrapper.get('.shell__workspace')
+    const children = [...workspace.element.children].map((el) => el.className)
+
+    expect(children).toEqual(['shell__content', 'panel-host-stub'])
+    expect(wrapper.getComponent({ name: 'RuntimePanelHost' }).props('workspace')).toBe(workspace.element)
+  })
+
+  it('pins the shell to the viewport only while the panel is open', async () => {
+    const wrapper = mountShell()
+    expect(wrapper.get('.shell__body').classes()).not.toContain('shell__body--ws')
+
+    openPanel()
+    await nextTick()
+    expect(wrapper.get('.shell__body').classes()).toContain('shell__body--ws')
+
+    closeRuntimePanel()
+    await nextTick()
+    expect(wrapper.get('.shell__body').classes()).not.toContain('shell__body--ws')
+  })
+
+  it('closes the panel when the route changes', async () => {
+    mountShell()
+    openPanel()
+
+    mockRoute.path = '/containers'
+    await nextTick()
+
+    expect(isRuntimePanelOpen.value).toBe(false)
+  })
+
+  it('gives focus to the page when the control that opened the panel is gone', async () => {
+    const wrapper = mountShell()
+    document.body.appendChild(wrapper.element)
+
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId: 'ctr-1', title: 'api', tab: 'logs' }, opener)
+    opener.remove()
+
+    closeRuntimePanel()
+
+    expect(document.activeElement).toBe(wrapper.get('main.shell__content').element)
+    wrapper.element.remove()
   })
 })

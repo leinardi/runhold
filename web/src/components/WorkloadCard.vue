@@ -43,7 +43,8 @@ import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefr
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
-import { useRuntimeDrawerTarget, type RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
+import { keepRuntimePanelFocus, openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
@@ -54,7 +55,6 @@ import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
-import RuntimeDrawer from './RuntimeDrawer.vue'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -74,7 +74,6 @@ const { isAdmin } = useSession()
 
 const showConfirm = ref(false)
 const showComposeRefresh = ref(false)
-const { showRuntime, runtimeTab, openRuntime: openRuntimeTab } = useRuntimeDrawerTarget()
 
 // The server decides the type; the card no longer infers it from a service's mode and stack, which
 // could only ever describe Swarm services and guessed at the other two.
@@ -211,7 +210,8 @@ async function handleRemove() {
 
 function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
-  openRuntimeTab(tab)
+  const { name: title, imageRef: subtitle } = props.workload
+  openRuntimePanel({ kind: 'runtime', targetType: 'service', targetId: serviceId.value, title, subtitle, tab }, e.currentTarget as HTMLElement)
 }
 
 async function handleCopyId(e: Event) {
@@ -310,7 +310,7 @@ const removeBlocked = computed(
   () => !isSwarm.value || removeGateBlocked.value || isProtected.value,
 )
 
-// Logs, Inspect and Terminal open RuntimeDrawer with target-type="service" and this card's
+// Logs, Inspect and Terminal open the runtime panel with target type "service" and this card's
 // serviceId, which is empty for the two derived kinds. An empty service id is not a narrower
 // request but an unfiltered one — listTasks drops a falsy filter — so Terminal would offer every
 // running task in the cluster and auto-attach when exactly one came back. Their per-kind sources
@@ -517,12 +517,12 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
               align="end"
               :side-offset="6"
               @click.stop
+              @close-auto-focus="keepRuntimePanelFocus"
             >
               <!-- Inspect — Swarm only until the per-kind sources land (4.6) -->
               <RootDropdownMenuItem
                 as-child
                 :disabled="inspectDisabled"
-                @select.prevent
               >
                 <button
                   class="ovf-item"
@@ -545,7 +545,6 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
               <RootDropdownMenuItem
                 as-child
                 :disabled="terminalDisabled"
-                @select.prevent
               >
                 <button
                   class="ovf-item"
@@ -680,16 +679,6 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
     :workload="workload"
     @confirm="confirmComposeRefresh"
     @cancel="showComposeRefresh = false"
-  />
-
-  <RuntimeDrawer
-    :open="showRuntime"
-    target-type="service"
-    :target-id="serviceId"
-    :title="workload.name"
-    :subtitle="workload.imageRef"
-    :initial-tab="runtimeTab"
-    @close="showRuntime = false"
   />
 </template>
 

@@ -63,7 +63,7 @@ function computeDiff(prev: unknown, next: unknown): DiffLine[] {
 }
 
 /**
- * The diff half of an inspect view, shared by RuntimeDrawer and its InspectTab: whether the current
+ * The diff half of an inspect view, shared by RuntimePanel and its InspectTab: whether the current
  * document differs from the previous one, and the line diff between them when it does.
  */
 export function useJsonInspect(

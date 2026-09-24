@@ -31,8 +31,8 @@ import { useToast } from '@/composables/useToast'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import FilterChip from '@/components/FilterChip.vue'
-import ResourceDrawer from '@/components/ResourceDrawer.vue'
-import type { ResourceTarget } from '@/components/ResourceDrawer.vue'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
+import type { ResourceTab, ResourceTarget } from '@/lib/runtimePanelTarget'
 import EmptyState from '@/components/EmptyState.vue'
 import ImagesTable, { type CheckState } from '@/components/resources/ImagesTable.vue'
 import ResourceTable from '@/components/resources/ResourceTable.vue'
@@ -134,14 +134,10 @@ function toggleImageExpand(ref: string) {
   expandedImageRefs.value = next
 }
 
-// Inspect and Show consumers are the same read-only pair on every tab, so they open one drawer in
-// two modes rather than two unrelated surfaces.
-const drawerTarget = ref<ResourceTarget | null>(null)
-const drawerMode = ref<'consumers' | 'inspect'>('consumers')
-
-function openResource(target: ResourceTarget, mode: 'consumers' | 'inspect') {
-  drawerTarget.value = target
-  drawerMode.value = mode
+// Inspect and Show consumers are the same read-only pair on every tab, so they open the one runtime
+// panel in two modes rather than two unrelated surfaces.
+function openResource(target: ResourceTarget, mode: ResourceTab) {
+  openRuntimePanel({ kind: 'resource', resourceKind: target.kind, resource: target, tab: mode })
 }
 
 // A check reads the registry and changes nothing on any node, so it needs no confirmation and its
@@ -624,11 +620,6 @@ const removalConsequences = computed(() => {
       : undefined"
     @confirm="removal.confirm"
     @cancel="removal.close"
-  />
-  <ResourceDrawer
-    :target="drawerTarget"
-    :mode="drawerMode"
-    @close="drawerTarget = null"
   />
 </template>
 

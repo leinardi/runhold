@@ -27,9 +27,7 @@ import { inspectNode } from '@/api/nodes'
 import { inspectService } from '@/api/services'
 import { getTask, taskKeys } from '@/api/tasks'
 import { useJsonInspect } from '@/composables/useJsonInspect'
-
-/** What the runtime drawer's Inspect tab can be pointed at. */
-export type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
+import type { RuntimeTargetType } from '@/lib/runtimePanelTarget'
 
 /** An inspect document as the tab renders it: JSON, of a shape the drawer does not interpret. */
 type InspectDocument = Record<string, unknown>

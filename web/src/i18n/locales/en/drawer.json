@@ -10,8 +10,20 @@
     "header": {
       "fullScreen": "Full screen",
       "exitFullScreen": "Exit full screen",
-      "close": "Close"
+      "close": "Close panel",
+      "forcedFull": {
+        "label": "full screen",
+        "short": "window too short to split",
+        "phone": "small screen",
+        "reason": "Not enough height to show the page and the panel together — a split needs {px}px",
+        "phoneReason": "Small screen — the panel always fills the viewport here"
+      }
     },
+    "handle": {
+      "label": "Resize panel",
+      "title": "Drag to resize · double-click to reset"
+    },
+    "panelAriaLabel": "{title} runtime panel",
     "logs": {
       "sectionAriaLabel": "Logs",
       "liveTail": "Live tail",

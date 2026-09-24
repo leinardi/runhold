@@ -39,6 +39,7 @@ import { MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useIsCompact } from '@/composables/useMediaQuery'
+import { keepRuntimePanelFocus } from '@/composables/useRuntimePanel'
 
 // Read by the one global rule that reserves the room the fixed bar covers (styles/main.css).
 const FIXED_BAR_BODY_CLASS = 'has-fixed-actionbar'
@@ -51,10 +52,11 @@ const { t } = useI18n()
 const isCompact = useIsCompact()
 const isOpen = ref(false)
 
-// Every action in the sheet either opens something over the page — the runtime drawer, a
-// confirmation — or navigates. The sheet has to be gone before that happens: it is a modal at a
-// higher stacking level than the drawer, so a drawer opened from a sheet still on screen would
-// mount behind its scrim, invisible and with focus trapped in front of it.
+// Every action in the sheet either opens something — the runtime panel, a confirmation — or
+// navigates. The sheet has to be gone before that happens: it is a modal that traps focus and sits
+// over the page, so a panel opened from a sheet still on screen would be covered by it, with the
+// keyboard held in front of it. Closing it must not then hand focus back to the sheet's trigger
+// either, when the panel has just taken it (keepRuntimePanelFocus).
 //
 // Scoped to the action buttons themselves. A page's own overflow menu can be in here too, and its
 // trigger opens a popover anchored to itself — closing the sheet under it would leave that menu
@@ -126,6 +128,7 @@ watchEffect((onCleanup) => {
           <SheetContent
             side="bottom"
             class="detail-actionsheet"
+            @close-auto-focus="keepRuntimePanelFocus"
           >
             <SheetHeader>
               <SheetTitle>{{ label }}</SheetTitle>

@@ -22,6 +22,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
 import { mountWithI18n } from '@/test/mount'
+import { __resetRuntimePanel, openRuntimePanel } from '@/composables/useRuntimePanel'
 
 const invalidateQueries = vi.fn().mockResolvedValue(undefined)
 const isUnreachable = ref(false)
@@ -128,6 +129,22 @@ describe('Topbar refresh button', () => {
     await flushPromises()
 
     expect(invalidateQueries).not.toHaveBeenCalled()
+  })
+
+  // Logs, terminal and inspect own their own streaming refresh (panels-and-overlays.md), so the
+  // page-wide one steps aside while the panel is open.
+  it('is hidden while the runtime panel is open', async () => {
+    const wrapper = mountWithI18n(Topbar, { stubs })
+    const refresh = () => wrapper.find('button[aria-label*="Refresh backend data"]')
+    expect(refresh().exists()).toBe(true)
+
+    openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId: 'ctr-1', title: 'web', tab: 'logs' })
+    await flushPromises()
+    expect(refresh().exists()).toBe(false)
+
+    __resetRuntimePanel()
+    await flushPromises()
+    expect(refresh().exists()).toBe(true)
   })
 })
 

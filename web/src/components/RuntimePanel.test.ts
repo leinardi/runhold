@@ -19,14 +19,26 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import RuntimeDrawer from './RuntimeDrawer.vue'
+import RuntimePanel from './RuntimePanel.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
 import { mountWithQuery, makeQueryClient } from '@/test/mountQuery'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { QueryClient } from '@tanstack/vue-query'
 
-type RuntimeDrawerProps = InstanceType<typeof RuntimeDrawer>['$props']
+import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
+
+// What a test says about the target it opens the panel on. Spelled out flat so each case reads as
+// the one fact it varies; mountRuntimePanel folds it into the store's target shape.
+interface PanelCase {
+  targetType?: RuntimeTargetType
+  targetId?: string
+  title?: string
+  subtitle?: string | null
+  initialTab?: RuntimeTab
+  agentId?: string | null
+  agentStatus?: string | null
+}
 
 const logMocks = vi.hoisted(() => ({
   onEnd: null as ((info: LogEndInfo) => void) | null,
@@ -55,7 +67,7 @@ const inspectMocks = vi.hoisted(() => ({
   getTask: vi.fn(),
 }))
 
-// importOriginal keeps each module's real query-key factory: the drawer picks a key family per
+// importOriginal keeps each module's real query-key factory: the panel picks a key family per
 // target type, and a stubbed factory would let it pick the wrong one without a test noticing.
 vi.mock('@/api/nodes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/nodes')>()),
@@ -100,17 +112,6 @@ function resetInspectMocks() {
 
 resetInspectMocks()
 
-vi.mock('reka-ui', async () => {
-  const { passThrough } = await import('@/test/stubs')
-  return {
-    DialogContent: passThrough,
-    DialogOverlay: passThrough,
-    DialogPortal: passThrough,
-    DialogRoot: passThrough,
-    DialogTitle: passThrough,
-  }
-})
-
 const globalStubs = {
   RangePicker: true,
   TerminalSession: { props: ['containerId'], template: '<div data-test="term" :data-container-id="containerId" />' },
@@ -127,34 +128,42 @@ function resetMocks() {
   logMocks.onEnd = null
 }
 
-// attach: the drawer's shortcut registrations are located by where its content sits in the
-// document, so a drawer never inserted into one answers no keys.
-function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = false, queryClient?: QueryClient) {
-  return mountWithQuery(RuntimeDrawer, {
+// attach: the panel's shortcut registrations are located by where its section sits in the
+// document, so a panel never inserted into one answers no keys.
+function mountRuntimePanel(props: PanelCase = {}, attach = false, queryClient?: QueryClient) {
+  const target: RuntimePanelRuntimeTarget = {
+    kind: 'runtime',
+    targetType: props.targetType ?? 'container',
+    targetId: props.targetId ?? 'ctr-1',
+    title: props.title ?? 'api.1',
+    subtitle: props.subtitle,
+    tab: props.initialTab ?? 'logs',
+    agentId: props.agentId,
+    agentStatus: props.agentStatus,
+  }
+
+  return mountWithQuery(RuntimePanel, {
     attach,
     queryClient,
-    props: {
-      initialTab: 'logs',
-      open: true,
-      targetId: 'ctr-1',
-      targetType: 'container',
-      title: 'api.1',
-      ...props,
-    },
+    props: { target, workspace: null },
     stubs: globalStubs,
   })
 }
 
-async function mountLogsDrawer(props: Partial<RuntimeDrawerProps> = {}) {
+async function showTab(wrapper: ReturnType<typeof mountRuntimePanel>, label: string) {
+  await wrapper.findAll('[role="tab"]').find((tab) => tab.text() === label)!.trigger('click')
+}
+
+async function mountLogsDrawer(props: PanelCase = {}) {
   resetMocks()
 
-  const wrapper = mountRuntimeDrawer(props)
+  const wrapper = mountRuntimePanel(props)
   await flushPromises()
 
   return wrapper
 }
 
-// The defaults main.ts installs. The drawer's inspect query has to override them: under a
+// The defaults main.ts installs. The panel's inspect query has to override them: under a
 // 30-second stale time, returning to the tab would re-show the previous reading without asking the
 // agent, and with no second reading there is no diff to offer.
 function makeAppDefaultsQueryClient(): QueryClient {
@@ -167,7 +176,7 @@ const FIXED_NOW = new Date('2026-07-03T10:00:00Z')
 const DEFAULT_SINCE = new Date(FIXED_NOW.getTime() - 15 * 60_000).toISOString()
 const DEFAULT_UNTIL = FIXED_NOW.toISOString()
 
-describe('RuntimeDrawer logs', () => {
+describe('RuntimePanel logs', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(FIXED_NOW)
@@ -195,7 +204,8 @@ describe('RuntimeDrawer logs', () => {
     expect(wrapper.text()).toContain('[stdout] ready')
     expect(wrapper.text()).toContain('# stream ended')
 
-    await wrapper.setProps({ open: false })
+    // Closing the panel unmounts its body.
+    wrapper.unmount()
     await flushPromises()
 
     expect(logMocks.unsubscribe).toHaveBeenCalled()
@@ -338,9 +348,9 @@ describe('RuntimeDrawer logs', () => {
   })
 })
 
-describe('RuntimeDrawer terminal', () => {
+describe('RuntimePanel terminal', () => {
   it('attaches directly to the container id for container targets', async () => {
-    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
 
     await flushPromises()
     expect(taskMocks.listTasks).not.toHaveBeenCalled()
@@ -353,7 +363,7 @@ describe('RuntimeDrawer terminal', () => {
       total: 1,
     })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     expect(taskMocks.listTasks).toHaveBeenCalledWith({ serviceId: 'svc-1', currentState: 'running' })
@@ -370,7 +380,7 @@ describe('RuntimeDrawer terminal', () => {
       total: 2,
     })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     const select = wrapper.get('select')
@@ -387,7 +397,7 @@ describe('RuntimeDrawer terminal', () => {
   it('shows an empty state when a service has no running task', async () => {
     taskMocks.listTasks.mockResolvedValueOnce({ items: [], total: 0 })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('No running task to attach to.')
@@ -395,7 +405,7 @@ describe('RuntimeDrawer terminal', () => {
   })
 })
 
-describe('RuntimeDrawer tab switching', () => {
+describe('RuntimePanel tab switching', () => {
   it('stops the log stream when switching from logs to inspect tab', async () => {
     const wrapper = await mountLogsDrawer()
     expect(logMocks.startContainerLogs).toHaveBeenCalled()
@@ -408,16 +418,16 @@ describe('RuntimeDrawer tab switching', () => {
   })
 })
 
-// While the drawer is open it is the surface the operator is looking at, and the page underneath is
-// inert — so the drawer has to answer the keys itself (docs/features/ui/keyboard-shortcuts.md).
-describe('RuntimeDrawer keyboard shortcuts', () => {
+// While the panel is open it is the surface the operator is working in, so it answers its own keys
+// ahead of the page beside it (docs/features/ui/keyboard-shortcuts.md).
+describe('RuntimePanel keyboard shortcuts', () => {
   beforeEach(() => {
     __resetShortcutContext()
     resetMocks()
   })
 
   it('answers F and its three tab letters while open', async () => {
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' }, true)
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect' }, true)
     await flushPromises()
 
     const { toggleFullScreen, runAction, activeContext } = useShortcutContext()
@@ -427,7 +437,7 @@ describe('RuntimeDrawer keyboard shortcuts', () => {
 
     expect(toggleFullScreen()).toBe(true)
     await flushPromises()
-    expect(wrapper.find('.runtime-drawer--full').exists()).toBe(true)
+    expect(wrapper.find('.rpanel.full').exists()).toBe(true)
 
     expect(runAction('L')).toBe(true)
     await flushPromises()
@@ -437,39 +447,21 @@ describe('RuntimeDrawer keyboard shortcuts', () => {
     wrapper.unmount()
   })
 
-  // This component is mounted on every card and both detail pages, closed nearly all of the time.
-  // A closed drawer that still answered F would flip a panel nobody can see to full screen and
-  // swallow the key on every list page in the console.
-  it('answers nothing while closed', async () => {
-    const wrapper = mountRuntimeDrawer({ open: false }, true)
-    await flushPromises()
-
-    const { toggleFullScreen, runAction, activeContext } = useShortcutContext()
-
-    expect(activeContext().hasFullScreen).toBe(false)
-    expect(toggleFullScreen()).toBe(false)
-    expect(runAction('I')).toBe(false)
-
-    wrapper.unmount()
-  })
-
   it('gives the keys back when it closes', async () => {
-    const wrapper = mountRuntimeDrawer({}, true)
+    const wrapper = mountRuntimePanel({}, true)
     await flushPromises()
 
     expect(useShortcutContext().toggleFullScreen()).toBe(true)
 
-    await wrapper.setProps({ open: false })
+    wrapper.unmount()
     await flushPromises()
 
     expect(useShortcutContext().toggleFullScreen()).toBe(false)
-
-    wrapper.unmount()
   })
 
   // A node with no agent to answer has no logs, and a node never has a terminal.
   it('offers only Inspect for a target with no logs', async () => {
-    const wrapper = mountRuntimeDrawer({ targetType: 'node', targetId: 'node-1', initialTab: 'inspect' }, true)
+    const wrapper = mountRuntimePanel({ targetType: 'node', targetId: 'node-1', initialTab: 'inspect' }, true)
     await flushPromises()
 
     expect([...useShortcutContext().activeContext().actionKeys]).toEqual(['I'])
@@ -480,8 +472,8 @@ describe('RuntimeDrawer keyboard shortcuts', () => {
 
 // A node's logs are its agent's own output. They need only the agent's session, so a degraded
 // agent (Docker unreachable) still serves them; an offline one cannot.
-describe('RuntimeDrawer node agent logs', () => {
-  function tabLabels(wrapper: ReturnType<typeof mountRuntimeDrawer>) {
+describe('RuntimePanel node agent logs', () => {
+  function tabLabels(wrapper: ReturnType<typeof mountRuntimePanel>) {
     return wrapper.findAll('[role="tab"]').map((tab) => tab.text())
   }
 
@@ -540,7 +532,7 @@ describe('RuntimeDrawer node agent logs', () => {
 
   it('answers L and I, never T, for a node', async () => {
     __resetShortcutContext()
-    const wrapper = mountRuntimeDrawer({
+    const wrapper = mountRuntimePanel({
       targetType: 'node', targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
       initialTab: 'inspect',
     }, true)
@@ -552,9 +544,9 @@ describe('RuntimeDrawer node agent logs', () => {
   })
 })
 
-// A stream of an agent's own logs holds one of the agent's few slots. The drawer keeps its lease
+// A stream of an agent's own logs holds one of the agent's few slots. The panel keeps its lease
 // while open and gives the slot back even when the page goes away without unmounting.
-describe('RuntimeDrawer agent stream lease', () => {
+describe('RuntimePanel agent stream lease', () => {
   const nodeProps = {
     targetType: 'node' as const, targetId: 'node-1', title: 'castor', agentId: 'agent-1', agentStatus: 'online',
   }
@@ -608,7 +600,7 @@ describe('RuntimeDrawer agent stream lease', () => {
     expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-agent', { keepalive: true })
   })
 
-  // A stream that ended on its own was unregistered by the controller; the drawer must not then
+  // A stream that ended on its own was unregistered by the controller; the panel must not then
   // read the renewal's 404 as the stream having been reclaimed.
   it('stops renewing a stream that ended on its own, and keeps its own ending', async () => {
     const wrapper = await mountLogsDrawer(nodeProps)
@@ -653,8 +645,8 @@ describe('RuntimeDrawer agent stream lease', () => {
 // The inspect tab's cache and diff contract, as behaviour rather than as an implementation:
 // nothing is asked of an agent unless the tab that shows the answer is on screen, each target kind
 // is cached under its own key family, and the diff compares two readings of one target — never two
-// targets, and never a reading that arrived after the drawer moved on.
-describe('RuntimeDrawer inspect', () => {
+// targets, and never a reading that arrived after the panel moved on.
+describe('RuntimePanel inspect', () => {
   beforeEach(() => {
     resetInspectMocks()
   })
@@ -662,7 +654,7 @@ describe('RuntimeDrawer inspect', () => {
   it('loads and displays inspect JSON on inspect tab', async () => {
     inspectMocks.inspectContainer.mockResolvedValueOnce({ Id: 'ctr-1', Status: 'running' })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect', targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('ctr-1')
@@ -671,7 +663,7 @@ describe('RuntimeDrawer inspect', () => {
   it('shows error text when inspect fails', async () => {
     inspectMocks.inspectContainer.mockRejectedValueOnce(new Error('inspect failed'))
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect', targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('inspect failed')
@@ -682,31 +674,22 @@ describe('RuntimeDrawer inspect', () => {
   it('names a rejection that carries no message', async () => {
     inspectMocks.inspectContainer.mockRejectedValueOnce('nope')
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect', targetId: 'ctr-bad', targetType: 'container', title: 'bad' })
 
     await flushPromises()
     expect(wrapper.text()).toContain('Failed to load inspect data')
   })
 
-  function inspectText(wrapper: ReturnType<typeof mountRuntimeDrawer>): string {
+  function inspectText(wrapper: ReturnType<typeof mountRuntimePanel>): string {
     return wrapper.find('.json-view').text()
   }
 
-  function hasDiffToggle(wrapper: ReturnType<typeof mountRuntimeDrawer>): boolean {
+  function hasDiffToggle(wrapper: ReturnType<typeof mountRuntimePanel>): boolean {
     return wrapper.findAll('.seg-btn').some((button) => button.text() === 'Diff')
   }
 
-  // A drawer is mounted on every card of a list page, so a closed one that fetched would put a
-  // node round trip behind every row.
-  it('asks for nothing while the drawer is closed', async () => {
-    mountRuntimeDrawer({ initialTab: 'inspect', open: false })
-    await flushPromises()
-
-    expect(inspectMocks.inspectContainer).not.toHaveBeenCalled()
-  })
-
   it('asks for nothing while a tab other than inspect is showing', async () => {
-    mountRuntimeDrawer({ initialTab: 'logs' })
+    mountRuntimePanel({ initialTab: 'logs' })
     await flushPromises()
 
     expect(inspectMocks.inspectContainer).not.toHaveBeenCalled()
@@ -714,7 +697,7 @@ describe('RuntimeDrawer inspect', () => {
 
   it('caches a node inspect under the agent-read key family', async () => {
     const queryClient = makeQueryClient()
-    mountRuntimeDrawer(
+    mountRuntimePanel(
       { agentId: 'agent-1', agentStatus: 'online', initialTab: 'inspect', targetId: 'node-1', targetType: 'node', title: 'castor' },
       false,
       queryClient,
@@ -731,7 +714,7 @@ describe('RuntimeDrawer inspect', () => {
   // keeps the canonical task key rather than gaining a second family of its own.
   it('caches a task under the canonical task detail key', async () => {
     const queryClient = makeQueryClient()
-    mountRuntimeDrawer(
+    mountRuntimePanel(
       { initialTab: 'inspect', targetId: 'task-1', targetType: 'task', title: 'api.1' },
       false,
       queryClient,
@@ -742,7 +725,7 @@ describe('RuntimeDrawer inspect', () => {
   })
 
   it('passes the abort signal on to the fetcher', async () => {
-    mountRuntimeDrawer({ initialTab: 'inspect' })
+    mountRuntimePanel({ initialTab: 'inspect' })
     await flushPromises()
 
     expect(inspectMocks.inspectContainer).toHaveBeenCalledWith('ctr-1', expect.any(AbortSignal))
@@ -755,35 +738,38 @@ describe('RuntimeDrawer inspect', () => {
 
     // Mounted against the client the product builds: this is the interaction a stale time would
     // silently disable.
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' }, false, makeAppDefaultsQueryClient())
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect' }, false, makeAppDefaultsQueryClient())
     await flushPromises()
     expect(hasDiffToggle(wrapper)).toBe(false)
 
     // Leaving the tab and coming back is a fresh reading of the same target.
-    await wrapper.setProps({ initialTab: 'logs' })
+    await showTab(wrapper, 'Logs')
     await flushPromises()
-    await wrapper.setProps({ initialTab: 'inspect' })
+    await showTab(wrapper, 'Inspect')
     await flushPromises()
 
     expect(hasDiffToggle(wrapper)).toBe(true)
     expect(inspectText(wrapper)).toContain('exited')
   })
 
-  it('clears the diff when the drawer moves to another target', async () => {
+  // Opening the panel on another target is a fresh body against the same cache.
+  it('offers no diff when the panel opens on another target', async () => {
     inspectMocks.inspectContainer
       .mockResolvedValueOnce({ Id: 'ctr-1', State: { Status: 'running' } })
       .mockResolvedValueOnce({ Id: 'ctr-1', State: { Status: 'exited' } })
       .mockResolvedValue({ Id: 'ctr-2', State: { Status: 'running' } })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' })
+    const queryClient = makeQueryClient()
+    const first = mountRuntimePanel({ initialTab: 'inspect' }, false, queryClient)
     await flushPromises()
-    await wrapper.setProps({ initialTab: 'logs' })
+    await showTab(first, 'Logs')
     await flushPromises()
-    await wrapper.setProps({ initialTab: 'inspect' })
+    await showTab(first, 'Inspect')
     await flushPromises()
-    expect(hasDiffToggle(wrapper)).toBe(true)
+    expect(hasDiffToggle(first)).toBe(true)
+    first.unmount()
 
-    await wrapper.setProps({ targetId: 'ctr-2' })
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect', targetId: 'ctr-2' }, false, queryClient)
     await flushPromises()
 
     expect(hasDiffToggle(wrapper)).toBe(false)
@@ -799,10 +785,11 @@ describe('RuntimeDrawer inspect', () => {
       }))
       .mockResolvedValue({ Id: 'ctr-2' })
 
-    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' })
+    const queryClient = makeQueryClient()
+    mountRuntimePanel({ initialTab: 'inspect' }, false, queryClient).unmount()
     await flushPromises()
 
-    await wrapper.setProps({ targetId: 'ctr-2' })
+    const wrapper = mountRuntimePanel({ initialTab: 'inspect', targetId: 'ctr-2' }, false, queryClient)
     await flushPromises()
     expect(inspectText(wrapper)).toContain('ctr-2')
 

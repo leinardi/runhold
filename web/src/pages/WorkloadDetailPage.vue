@@ -29,7 +29,6 @@ import SwarmWorkloadDetail from '@/components/detail/SwarmWorkloadDetail.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
-import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,8 +48,7 @@ const actions = useWorkloadDetailActions(queries, workloadId)
 const {
   actionStates, blockedReason, isProtected, removeDialogUsedBy, removeDialogLastSeen,
   showRestartConfirm, showRemoveConfirm, showRefreshConfirm, showComposeRefresh,
-  showForceRefreshConfirm, showRuntime, runtimeTab, showTaskDrawer, taskDrawerId, taskDrawerTitle,
-  instanceRuntime, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
+  showForceRefreshConfirm, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
   handleRestart, confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh,
   handleCopyId,
 } = actions
@@ -169,36 +167,6 @@ const {
     ]"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
-  />
-
-  <RuntimeDrawer
-    v-if="service"
-    :open="showRuntime"
-    target-type="service"
-    :target-id="service.serviceId"
-    :title="service.name"
-    :subtitle="service.imageRef"
-    :initial-tab="runtimeTab"
-    @close="showRuntime = false"
-  />
-
-  <RuntimeDrawer
-    v-if="instanceRuntime"
-    :open="true"
-    target-type="container"
-    :target-id="instanceRuntime.containerId"
-    :title="instanceRuntime.name"
-    :initial-tab="instanceRuntime.tab"
-    @close="instanceRuntime = null"
-  />
-
-  <RuntimeDrawer
-    :open="showTaskDrawer"
-    target-type="task"
-    :target-id="taskDrawerId"
-    :title="taskDrawerTitle"
-    initial-tab="inspect"
-    @close="showTaskDrawer = false"
   />
 </template>
 

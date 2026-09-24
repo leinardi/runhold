@@ -18,23 +18,17 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Server, Boxes, Box, Cpu, MemoryStick, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
+import { openRuntimePanel } from '@/composables/useRuntimePanel'
 import AgentPill from './AgentPill.vue'
-import RuntimeDrawer from './RuntimeDrawer.vue'
 
 const { t } = useI18n()
-
-// This component renders the card and the dialogs it opens as siblings, so Vue has no single root
-// to hand a parent's attributes to and silently drops them. The list pages address a card by
-// attribute — the row id the keyboard focuses by, and the roving tabindex — so those have to be
-// placed deliberately, on the card itself.
-defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
   node: Node
@@ -49,7 +43,14 @@ const router = useRouter()
 
 const isOffline = computed(() => props.node.agentStatus === 'offline')
 const isLeader = computed(() => props.node.managerStatus === 'leader')
-const showInspect = ref(false)
+
+function openInspect(event: Event) {
+  const { node } = props
+  openRuntimePanel({
+    kind: 'runtime', targetType: 'node', targetId: node.nodeId, title: node.hostname, subtitle: node.addr ?? node.nodeId.slice(0, 12),
+    tab: 'inspect', agentId: node.agentId ?? null, agentStatus: () => props.node.agentStatus,
+  }, event.currentTarget as HTMLElement)
+}
 
 const pressure = computed(() => (isOffline.value ? undefined : props.diskPressure))
 
@@ -84,7 +85,6 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     role="button"
     tabindex="0"
     :aria-label="t('nodes.card.openAriaLabel', { name: node.hostname })"
-    v-bind="$attrs"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >
@@ -211,7 +211,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           variant="card-action"
           :aria-label="t('nodes.card.action.inspect')"
           :title="t('nodes.card.action.inspectTitle')"
-          @click.stop="showInspect = true"
+          @click.stop="openInspect"
         >
           <FileJson :size="16" />
         </Button>
@@ -241,17 +241,6 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       </div>
     </div>
   </article>
-
-  <RuntimeDrawer
-    :open="showInspect"
-    target-type="node"
-    :target-id="node.nodeId"
-    :title="node.hostname"
-    :subtitle="node.addr ?? node.nodeId.slice(0, 12)"
-    :agent-id="node.agentId ?? null"
-    :agent-status="node.agentStatus ?? null"
-    @close="showInspect = false"
-  />
 </template>
 
 <style scoped>

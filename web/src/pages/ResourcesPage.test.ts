@@ -23,13 +23,19 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountWithI18n } from '@/test/mount'
 import { makeConfig, makeNetwork, makeSecret, makeVolume } from '@/test/fixtures'
 import ResourcesPage from './ResourcesPage.vue'
-import ResourceDrawer from '@/components/ResourceDrawer.vue'
+import type { RuntimePanelTarget } from '@/lib/runtimePanelTarget'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const push = vi.fn()
+const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
+
+vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
+  openRuntimePanel: panelMocks.openRuntimePanel,
+}))
 const route = reactive({ params: { type: 'volumes' as string | undefined } })
 const queryItems = vi.hoisted(() => ({
   networks: [] as Record<string, unknown>[],
@@ -503,7 +509,18 @@ describe('ResourcesPage consumer safety', () => {
   })
 })
 
-describe('ResourcesPage resource drawer', () => {
+describe('ResourcesPage resource panel', () => {
+  beforeEach(() => {
+    panelMocks.openRuntimePanel.mockClear()
+  })
+
+  function openedResource() {
+    const calls = panelMocks.openRuntimePanel.mock.calls
+    const target = calls[calls.length - 1]?.[0] as RuntimePanelTarget | undefined
+
+    return target?.kind === 'resource' ? target : undefined
+  }
+
   const usedNetwork = {
     networkId: 'net-used',
     name: 'used-net',
@@ -527,21 +544,22 @@ describe('ResourcesPage resource drawer', () => {
   }
 
   // Inspect and Show consumers ask about the same object and neither mutates it, so both open the
-  // one drawer — on the tab that answers the question the operator clicked.
+  // one runtime panel — on the tab that answers the question the operator clicked.
   it.each([
     ['Inspect', 'inspect'],
     ['Show consumers', 'consumers'],
-  ])('opens the drawer from %s on its own tab', async (label, mode) => {
+  ])('opens the panel from %s on its own tab', async (label, mode) => {
     route.params.type = 'networks'
     queryItems.networks = [usedNetwork]
 
     const wrapper = mountPage()
     await actionButton(wrapper, label).trigger('click')
 
-    const drawer = wrapper.findComponent(ResourceDrawer)
-    expect(drawer.props('mode')).toBe(mode)
+    const opened = openedResource()
+    expect(opened?.tab).toBe(mode)
+    expect(opened?.resourceKind).toBe('network')
 
-    const target = drawer.props('target') as { kind: string, id: string, consumers: unknown[] }
+    const target = opened!.resource
     expect(target.kind).toBe('network')
     expect(target.id).toBe('net-used')
     // The consumer list is the row's own, not a second derivation that could disagree with it.
@@ -564,15 +582,16 @@ describe('ResourcesPage resource drawer', () => {
     const wrapper = mountPage()
     await actionButton(wrapper, 'Inspect').trigger('click')
 
-    const target = wrapper.findComponent(ResourceDrawer).props('target') as { agentId?: string }
-    expect(target.agentId).toBe('agent-1')
+    expect(openedResource()?.resource.agentId).toBe('agent-1')
   })
 
-  it('holds no drawer target until an action asks for one', () => {
+  it('opens nothing until an action asks for it', () => {
     route.params.type = 'networks'
     queryItems.networks = [usedNetwork]
 
-    expect(mountPage().findComponent(ResourceDrawer).props('target')).toBeNull()
+    mountPage()
+
+    expect(panelMocks.openRuntimePanel).not.toHaveBeenCalled()
   })
 })
 

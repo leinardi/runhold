@@ -325,8 +325,8 @@ describe('useShortcutContext', () => {
     drawer.remove()
   })
 
-  // RuntimeDrawer is mounted persistently and toggled by a prop, so a registration can outlive the
-  // dialog it was made for. It must not come back to life over the page underneath.
+  // A surface that stays mounted while its dialog is toggled by a prop keeps its registration past
+  // the dialog it was made for. It must not come back to life over the page underneath.
   it('never dispatches to a registration whose dialog has closed', () => {
     const { registerActions, runAction } = useShortcutContext()
     const pageRestart = vi.fn()
