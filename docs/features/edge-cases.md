@@ -206,6 +206,23 @@ Recommendation:
 - Display in configured/user timezone.
 - Support timezone-aware cron schedules.
 
+### 15.14 Shells That Reprint Their Prompt on Resize
+
+BusyBox ash (busybox, alpine and similar images) prints a fresh prompt on a new line every time the
+terminal size changes. Plain `docker exec -it` shows the same thing; it is the shell's reaction to
+the resize signal, not something Runhold writes.
+
+Recommendation:
+
+- Still pass every settled size to the process: full-screen programs (`top`, `vi`) need it, and
+  withholding it trades a cosmetic line for a real rendering bug.
+- Never filter the prompt out of the output: Runhold cannot tell it apart from real output.
+- Report a resize once the window settles, not on every step of a drag, so one drag costs at most
+  one line.
+- A re-attach sends a deliberate resize pair to make full-screen programs redraw, which costs two
+  prompt lines on these shells. Accepted; skipping the pair would need tracking whether a
+  full-screen program is running.
+
 ## Related
 
 - [Principles](principles.md)
