@@ -113,7 +113,9 @@ function submit() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Safe, because a short panel overflows this: plain centering would push the top above the scroll
+     origin, where no scrolling reaches it. */
+  justify-content: safe center;
   gap: var(--space-2);
   padding: var(--space-8) var(--space-6);
   overflow-y: auto;
@@ -124,7 +126,9 @@ function submit() {
   text-align: center;
 }
 
+/* Rigid, so a short panel scrolls the column instead of squashing the fixed-height glyph. */
 .no-shell > * {
+  flex: none;
   width: 100%;
   max-width: 60ch;
 }

@@ -1032,7 +1032,6 @@ onBeforeUnmount(() => {
   />
 </template>
 
-
 <style scoped>
 .term-keys {
   display: flex;
@@ -1093,9 +1092,10 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: var(--space-2-5);
   padding: var(--space-6);
+  overflow-y: auto;
   background: var(--term-bg);
   color: var(--term-fg);
   font-family: var(--font-mono);
