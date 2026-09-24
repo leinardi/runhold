@@ -75,6 +75,7 @@ func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
 			Compose: capabilityReport("GHCR.io", "https://ghcr.io"),
 		},
 	})
+	syncSession(t, ctx, fixture.hub, conn)
 
 	agent := readAgent(ctx, t, queries, agentID)
 
@@ -133,6 +134,7 @@ func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
 		DockerAvailable: true,
 		Report:          wire.AgentReport{Version: wire.AgentReportVersion},
 	})
+	syncSession(t, ctx, fixture.hub, conn)
 
 	// An absent report is not an absence of capability. Persisting "none" here would turn "has not
 	// reported yet" — transient — into an answer the console would act on.
@@ -161,6 +163,7 @@ func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
 		DockerAvailable: true,
 		Report:          wire.AgentReport{Version: wire.AgentReportVersion, Compose: future},
 	})
+	syncSession(t, ctx, fixture.hub, conn)
 
 	// A newer agent may mean something different by the same field. Storing it anyway is how that
 	// difference goes unnoticed; leaving it unstored reads as not-yet-reported, which offers nothing.
@@ -188,6 +191,7 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 			Compose: capabilityReport(),
 		},
 	})
+	syncSession(t, ctx, fixture.hub, first)
 
 	if agent := readAgent(ctx, t, queries, agentID); !agent.ComposeCapability.Valid {
 		t.Fatal("the first session's report was not persisted, so there is nothing to invalidate")
@@ -201,6 +205,10 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 	// tooling changed.
 	second := fixture.dialAgent(t, agentID)
 	defer second.CloseNow()
+
+	// dialAgent returns once the session is registered, which is before the connect-time clear
+	// runs; a barrier through the new session proves that clear is done.
+	syncSession(t, ctx, fixture.hub, second)
 
 	agent := readAgent(ctx, t, queries, agentID)
 	if agent.ComposeCapability.Valid {
@@ -231,6 +239,7 @@ func TestDisconnect_InvalidatesTheCapabilityItsSessionReported(t *testing.T) {
 			Compose: capabilityReport(),
 		},
 	})
+	syncSession(t, ctx, fixture.hub, conn)
 
 	if agent := readAgent(ctx, t, queries, agentID); !agent.ComposeCapability.Valid {
 		t.Fatal("the report was not persisted, so there is nothing to invalidate")

@@ -132,6 +132,7 @@ func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T)
 	}
 
 	writeSnapshot(t, ctx, conn, &candidate, "snapshot-candidate")
+	syncSession(t, ctx, fixture.hub, conn)
 
 	waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 		return svc.Version == 1
@@ -162,6 +163,7 @@ func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T)
 	}
 
 	writeSnapshot(t, ctx, conn, &confirmed, "snapshot-confirmed")
+	syncSession(t, ctx, fixture.hub, conn)
 
 	waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 		return svc.Version == 2
@@ -198,10 +200,12 @@ func TestServiceSnapshot_CompetingLeaderClaimRevokesOldAuthority(t *testing.T) {
 
 	// A confirms as authority, reporting only the pre-existing svc-old.
 	sendServiceSnapshotAt(t, ctx, connA, "svc-old", "", "2020-01-01T00:00:00Z")
+	syncSession(t, ctx, fixture.hub, connA)
 	waitForServiceField(t, ctx, queries, "svc-old", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2020-01-01T00:00:00Z"
 	}, "agent A's first snapshot to land")
 	sendServiceSnapshotAt(t, ctx, connA, "svc-old", "", "2020-01-01T00:00:01Z")
+	syncSession(t, ctx, fixture.hub, connA)
 	waitForServiceField(t, ctx, queries, "svc-old", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2020-01-01T00:00:01Z"
 	}, "agent A's confirming snapshot to land")
@@ -209,6 +213,7 @@ func TestServiceSnapshot_CompetingLeaderClaimRevokesOldAuthority(t *testing.T) {
 	// B claims leadership once and reports a brand-new service X that A has never seen. This
 	// displaces AND fences A, and forces A's connection closed.
 	sendServiceSnapshotAt(t, ctx, connB, "svc-new-from-b", "", "2021-01-01T00:00:00Z")
+	syncSession(t, ctx, fixture.hub, connB)
 	waitForServiceField(t, ctx, queries, "svc-new-from-b", func(*db.Service) bool {
 		return true
 	}, "agent B's new service to land")
@@ -287,12 +292,14 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 
 	// A's first report.
 	sendServiceSnapshotAt(t, ctx, connA, "svc-a", "", "2026-01-01T00:01:00Z")
+	syncSession(t, ctx, fixture.hub, connA)
 	waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2026-01-01T00:01:00Z"
 	}, "agent A's first snapshot to land")
 
 	// B claims once, displacing, fencing, and force-closing A's connection.
 	sendServiceSnapshotAt(t, ctx, connB, "svc-b-owner-check", "", "2026-01-01T00:02:00Z")
+	syncSession(t, ctx, fixture.hub, connB)
 	waitForServiceField(t, ctx, queries, "svc-b-owner-check", func(*db.Service) bool {
 		return true
 	}, "agent B's interleaving snapshot to land")
@@ -321,6 +328,7 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 	defer connA2.CloseNow()
 
 	sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:06:00Z")
+	syncSession(t, ctx, fixture.hub, connA2)
 	waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2026-01-01T00:06:00Z"
 	}, "reconnected A's first snapshot to land")
@@ -331,6 +339,7 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 	}
 
 	sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:07:00Z")
+	syncSession(t, ctx, fixture.hub, connA2)
 	waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2026-01-01T00:07:00Z"
 	}, "reconnected A's confirming snapshot to land")
@@ -405,10 +414,12 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 
 			// A confirms as authority.
 			sendServiceSnapshotAt(t, ctx, connA, "svc-a", "", "2026-01-01T00:00:00Z")
+			syncSession(t, ctx, fixture.hub, connA)
 			waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 				return svc.CollectedAt == "2026-01-01T00:00:00Z"
 			}, "agent A's first snapshot to land")
 			sendServiceSnapshotAt(t, ctx, connA, "svc-a", "", "2026-01-01T00:00:01Z")
+			syncSession(t, ctx, fixture.hub, connA)
 			waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 				return svc.CollectedAt == "2026-01-01T00:00:01Z"
 			}, "agent A's confirming snapshot to land")
@@ -428,6 +439,7 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 
 			// B's claim displaces, fences, and force-closes A.
 			sendServiceSnapshotAt(t, ctx, connB, "svc-b", "", "2026-01-01T00:01:00Z")
+			syncSession(t, ctx, fixture.hub, connB)
 			waitForServiceField(t, ctx, queries, "svc-b", func(*db.Service) bool {
 				return true
 			}, "agent B's snapshot to land")
@@ -461,6 +473,7 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 			defer connA2.CloseNow()
 
 			sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:02:00Z")
+			syncSession(t, ctx, fixture.hub, connA2)
 			waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 				return svc.CollectedAt == "2026-01-01T00:02:00Z"
 			}, "reconnected A's first snapshot to land")
@@ -472,6 +485,7 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 			}
 
 			sendServiceSnapshotAt(t, ctx, connA2, "svc-a", "", "2026-01-01T00:03:00Z")
+			syncSession(t, ctx, fixture.hub, connA2)
 			waitForServiceField(t, ctx, queries, "svc-a", func(svc *db.Service) bool {
 				return svc.CollectedAt == "2026-01-01T00:03:00Z"
 			}, "reconnected A's confirming snapshot to land")
@@ -557,6 +571,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	}
 
 	writeSnapshot(t, ctx, firstConn, &first1, "snapshot-first-1")
+	syncSession(t, ctx, fixture.hub, firstConn)
 	waitForServiceField(t, ctx, queries, "svc-x", func(svc *db.Service) bool {
 		return svc.CollectedAt == "2026-01-01T00:01:00Z"
 	}, "first session's first snapshot to land")
@@ -573,6 +588,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	}}
 
 	writeSnapshot(t, ctx, firstConn, &first2, "snapshot-first-2")
+	syncSession(t, ctx, fixture.hub, firstConn)
 	waitForServiceField(t, ctx, queries, "svc-x", func(svc *db.Service) bool {
 		return svc.Version == 2
 	}, "first session's confirming snapshot to land")
@@ -608,6 +624,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	}
 
 	writeSnapshot(t, ctx, secondConn, &notYetConfirmed, "snapshot-reconnect-1")
+	syncSession(t, ctx, fixture.hub, secondConn)
 
 	waitForServiceField(t, ctx, queries, "svc-x", func(svc *db.Service) bool {
 		return svc.Version == 2
@@ -637,6 +654,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	}
 
 	writeSnapshot(t, ctx, secondConn, &confirmed, "snapshot-reconnect-2")
+	syncSession(t, ctx, fixture.hub, secondConn)
 
 	waitForServiceField(t, ctx, queries, "svc-x", func(svc *db.Service) bool {
 		return svc.Version == 3
@@ -1008,6 +1026,7 @@ func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
 			Services:    []wire.ServiceRecord{},
 		}
 		writeSnapshot(t, ctx, conn, &payload, "snapshot-missing-collected-at")
+		syncSession(t, ctx, fixture.hub, conn)
 	})
 }
 
@@ -1034,6 +1053,7 @@ func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
 			Services:    []wire.ServiceRecord{},
 		}
 		writeSnapshot(t, ctx, conn, &payload, "snapshot-invalid-collected-at")
+		syncSession(t, ctx, fixture.hub, conn)
 	})
 }
 
@@ -1075,6 +1095,7 @@ func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 		}
 
 		writeSnapshot(t, ctx, conn, &payload, "snapshot-null-services")
+		syncSession(t, ctx, fixture.hub, conn)
 	})
 }
 
