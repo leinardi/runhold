@@ -60,7 +60,7 @@ STACK_FILE="$LAB_DIR/swarm/stack.yaml"
 SWARM_INGRESS_PORT=5056
 SWARM_HOST_PORT=5057
 # Every service swarm/stack.yaml declares, without the stack prefix.
-STACK_SERVICES="replicated replicated-shell global scaled-zero job-ok job-fail global-job failed pending
+STACK_SERVICES="replicated replicated-shell logs-levels global scaled-zero job-ok job-fail global-job failed pending
 stale-digest outdated bash no-shell unmanaged rollback update-paused"
 
 swarm_info() { docker info --format '{{.Swarm.LocalNodeState}} {{.Swarm.ControlAvailable}} {{if .Swarm.Cluster}}{{.Swarm.Cluster.ID}}{{end}}'; }

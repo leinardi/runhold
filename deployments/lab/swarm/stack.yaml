@@ -49,6 +49,50 @@ services:
       replicas: 3
       labels: *managed
 
+  # Levelled, colourised application logs from several tasks at once, for the service log view:
+  # each replica tags its lines with its slot, errors and their stack traces go to stderr, and
+  # the escapes cover dim, bold, the 16 basic and bright colours, backgrounds, underline, 256-colour
+  # and truecolour. '$$' is a literal '$' to the stack's own interpolation.
+  logs-levels:
+    image: alpine:3.20
+    environment:
+      SLOT: "{{.Task.Slot}}"
+    command:
+      - sh
+      - -c
+      - |
+        i=0
+        while :; do
+          i=$$((i + 1))
+          ts=$$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if [ $$((i % 2)) -eq 0 ]; then
+            printf '%s \033[2;37mDEBUG\033[0m \033[36m[replica-%s]\033[0m cache lookup key=user:%s hit=%s\n' "$$ts" "$$SLOT" "$$((i % 13))" "$$((i % 3 != 0))"
+          fi
+          printf '%s \033[32mINFO \033[0m \033[36m[replica-%s]\033[0m request served \033[1mGET\033[0m /api/items/%s status=\033[32m200\033[0m latency_ms=%s\n' "$$ts" "$$SLOT" "$$i" "$$((i * 7 % 97))"
+          if [ $$((i % 5)) -eq 0 ]; then
+            printf '%s \033[33mWARN \033[0m \033[36m[replica-%s]\033[0m slow query took \033[1;33m%sms\033[0m (threshold 250ms)\n' "$$ts" "$$SLOT" "$$((250 + i % 400))"
+          fi
+          if [ $$((i % 7)) -eq 0 ]; then
+            printf '%s \033[1;31mERROR\033[0m \033[36m[replica-%s]\033[0m upstream \033[4mhttp://inventory:8080\033[0m failed: connection refused\n' "$$ts" "$$SLOT" >&2
+            printf '    \033[31mat client.Do (client.go:%s)\033[0m\n    \033[31mat handler.Serve (handler.go:88)\033[0m\n' "$$((100 + i % 50))" >&2
+          fi
+          if [ $$((i % 11)) -eq 0 ]; then
+            printf '%s \033[1;97;41m FATAL \033[0m \033[36m[replica-%s]\033[0m circuit breaker open for \033[95minventory\033[0m, retrying in \033[93m30s\033[0m\n' "$$ts" "$$SLOT" >&2
+          fi
+          if [ $$((i % 10)) -eq 0 ]; then
+            printf '%s \033[38;5;208m256-colour orange\033[0m \033[38;2;120;90;255mtruecolour violet\033[0m \033[48;5;22m 256 background \033[0m \033[90mbright black\033[0m\n' "$$ts"
+          fi
+          sleep 2
+        done
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      replicas: 3
+      labels: *managed
+
   global:
     image: registry.k8s.io/pause:3.10
     labels: *owned

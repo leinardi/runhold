@@ -144,6 +144,7 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 | --- | --- |
 | `rhlab_replicated` | `traefik/whoami` 3/3, ingress port 5056 |
 | `rhlab_replicated-shell` | `alpine:3.20` 3/3; a terminal with `sh` in any of its three tasks |
+| `rhlab_logs-levels` | `alpine:3.20` 3/3; DEBUG/INFO/WARN/ERROR/FATAL lines in ANSI colour (basic, bright, 256-colour, truecolour), errors and stack traces on stderr, each tagged with its replica slot, every 2 s |
 | `rhlab_global` | `pause`, global 1/1 |
 | `rhlab_scaled-zero` | 0/0 |
 | `rhlab_job-ok` | replicated job, 1/1 completed |
