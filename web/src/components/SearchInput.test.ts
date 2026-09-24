@@ -58,7 +58,7 @@ describe('SearchInput', () => {
   // carries a number, and the same name means the same box everywhere it is used.
   it.each([
     ['default', 'search-input--default'],
-    ['compact', 'search-input--compact'],
+    ['fill', 'search-input--fill'],
     ['wide', 'search-input--wide'],
   ])('renders the %s size as its own class', (size, expected) => {
     const wrapper = size === 'default' ? mountSearch() : mountSearch({ size })

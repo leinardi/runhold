@@ -139,6 +139,8 @@ Toolbar contents:
   away.
 - **Time range selector** — the Runhold `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel
   validation, custom ranges, and the committed label shown in the stream header.
+- **Timezone badge** — `UTC`, beside the time range selector: stream timestamps are the engine's, in UTC. An agent's own logs have no range
+  selector and no badge.
 - **Line cap selector** — retrieval cap such as `100`, `500`, `1000`, `5000`, or `all available`.
 - **Display options menu** — timestamp visibility toggle, wrap-lines toggle, and download action.
 

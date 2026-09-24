@@ -34,7 +34,7 @@ withDefaults(defineProps<{
    * prototype's, they belong to the component that draws the box, and a caller that wants a new
    * one is describing a new size rather than nudging its own.
    */
-  size?: 'compact' | 'default' | 'wide'
+  size?: 'default' | 'wide' | 'fill'
   variant?: 'default' | 'filter'
 }>(), {
   size: 'default',
@@ -82,12 +82,10 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
-/* The three widths, declared once here so no call site carries a pixel count. `default` and `wide`
-   are the prototype's own (common.jsx SearchInput, 240; MiscViews.jsx Activity, 260). `compact`
-   is not: the prototype's drawer toolbar box (console.css .logs-search) is unconstrained —
-   `flex: 1; min-width: 150px`, no maximum — and 180px is what LogsTab.vue has asked for since it
-   was written. Kept as it is rather than widened here, because changing how the logs toolbar lays
-   out is a change to that toolbar, not to this box's prop shape. */
+/* The three sizes, declared once here so no call site carries a pixel count. `default` and `wide`
+   are the prototype's own widths (common.jsx SearchInput, 240; MiscViews.jsx Activity, 260).
+   `fill` is the prototype's runtime-panel logs box (console.css .logs-search): `flex: 1;
+   min-width: 150px` and no maximum, so it takes whatever the toolbar row leaves. */
 .search-input {
   --search-input-width: 240px;
   display: flex;
@@ -103,8 +101,9 @@ const { t } = useI18n()
   max-width: var(--search-input-width);
 }
 
-.search-input--compact {
-  --search-input-width: 180px;
+.search-input--fill {
+  flex: 1;
+  max-width: none;
 }
 
 .search-input--wide {

@@ -157,6 +157,17 @@ function mountRuntimePanel(props: PanelCase = {}, attach = false, queryClient?: 
   })
 }
 
+// The display options menu is portaled to <body>, outside the wrapper.
+async function openDisplayMenu(wrapper: ReturnType<typeof mountRuntimePanel>) {
+  await wrapper.get('button[aria-label="Log display options"]').trigger('keydown', { key: 'Enter' })
+  await flushPromises()
+}
+
+function menuItem(name: string): HTMLElement | undefined {
+  return [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')]
+    .find((el) => el.textContent?.includes(name))
+}
+
 async function showTab(wrapper: ReturnType<typeof mountRuntimePanel>, label: string) {
   await wrapper.findAll('[role="tab"]').find((tab) => tab.text() === label)!.trigger('click')
 }
@@ -264,33 +275,6 @@ describe('RuntimePanel logs', () => {
       since: DEFAULT_SINCE,
       until: DEFAULT_UNTIL,
     })
-  })
-
-  it('downloads the currently visible lines as a text blob', async () => {
-    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
-    const revokeObjectURL = vi.fn()
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-
-    const wrapper = await mountLogsDrawer()
-
-    const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
-    linesHandler([{ line: 'hello world', stream: 'stdout' }])
-    await wrapper.vm.$nextTick()
-
-    const downloadBtn = wrapper.findAll('button').find((b) => b.text().includes('Download'))
-    await downloadBtn!.trigger('click')
-
-    expect(createObjectURL).toHaveBeenCalledTimes(1)
-    const blobArg = createObjectURL.mock.calls[0][0] as Blob
-    expect(blobArg.type).toBe('text/plain')
-    await expect(blobArg.text()).resolves.toContain('hello world')
-    expect(clickSpy).toHaveBeenCalledTimes(1)
-    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('container-ctr-1-logs.txt')
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
-
-    clickSpy.mockRestore()
-    vi.unstubAllGlobals()
   })
 
   it('filters rendered lines by the search query', async () => {
@@ -468,7 +452,8 @@ describe('RuntimePanel log sources', () => {
     ;(logMocks.onLines as unknown as (lines: LogLine[]) => void)([{ line: 'hello', stream: 'stdout' }])
     await flushPromises()
 
-    await wrapper.findAll('button').find((b) => b.text().includes('Download'))!.trigger('click')
+    await openDisplayMenu(wrapper)
+    menuItem('Download logs')!.click()
 
     expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('container-ctr-a-logs.txt')
     clickSpy.mockRestore()
@@ -522,6 +507,118 @@ describe('RuntimePanel log sources', () => {
     const select = sourceSelect(wrapper)
     expect(select.attributes('disabled')).toBeDefined()
     expect(select.findAll('option').map((option) => option.text())).toEqual(['All tasks'])
+  })
+})
+
+// Timestamps, wrap and download sit in the display options menu, as the UI kit has them. Real
+// timers: the menu opens through Reka's own scheduling.
+describe('RuntimePanel display options', () => {
+  async function mountWithLines(lines: LogLine[]) {
+    resetMocks()
+    const wrapper = mountRuntimePanel({}, true)
+    await flushPromises()
+    ;(logMocks.onLines as unknown as (value: LogLine[]) => void)(lines)
+    await flushPromises()
+
+    return wrapper
+  }
+
+  it('lays the toolbar out in the kit\'s order', async () => {
+    const wrapper = await mountWithLines([])
+    const toolbar = wrapper.get('.logs-toolbar')
+    const order = [
+      toolbar.find('.search-input'),
+      toolbar.find('.logs-live'),
+      toolbar.find('.logs-range'),
+      toolbar.find('.tz-badge'),
+      toolbar.find('select[aria-label="Line limit"]'),
+      toolbar.find('button[aria-label="Log display options"]'),
+    ].map((found) => found.element)
+    const all = [...toolbar.element.querySelectorAll('*')]
+
+    expect(order.map((el) => all.indexOf(el))).toEqual([...order.map((el) => all.indexOf(el))].sort((a, b) => a - b))
+    expect(order.every((el) => all.includes(el))).toBe(true)
+    expect(toolbar.get('.search-input').classes()).toContain('search-input--fill')
+    expect(toolbar.get('.tz-badge').text()).toBe('UTC')
+    expect(toolbar.text()).not.toContain('Timestamps')
+  })
+
+  it('shows Live tail as on, pulsing, while it streams', async () => {
+    const wrapper = await mountWithLines([])
+    const live = wrapper.get('.logs-live')
+
+    expect(live.classes()).toContain('on')
+    expect(live.get('.logs-led').classes()).toContain('pulse')
+
+    await live.trigger('click')
+    expect(live.classes()).not.toContain('on')
+    expect(live.get('.logs-led').classes()).not.toContain('pulse')
+  })
+
+  it('toggles timestamps and keeps the menu open', async () => {
+    const wrapper = await mountWithLines([{ line: 'ready', stream: 'stdout', ts: '2026-01-01T00:00:00Z' }])
+    expect(wrapper.get('.logs-view').text()).toContain('2026-01-01T00:00:00Z [stdout] ready')
+
+    await openDisplayMenu(wrapper)
+    const item = menuItem('Show timestamps')!
+    expect(item.getAttribute('aria-checked')).toBe('true')
+    item.click()
+    await flushPromises()
+
+    expect(wrapper.get('.logs-view').text()).not.toContain('2026-01-01T00:00:00Z')
+    expect(menuItem('Show timestamps')?.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('toggles line wrap', async () => {
+    const wrapper = await mountWithLines([{ line: 'ready', stream: 'stdout' }])
+    expect(wrapper.get('.logs-view').classes()).not.toContain('wrap')
+
+    await openDisplayMenu(wrapper)
+    menuItem('Wrap lines')!.click()
+    await flushPromises()
+
+    expect(wrapper.get('.logs-view').classes()).toContain('wrap')
+  })
+
+  it('downloads the currently visible lines as a text blob', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = await mountWithLines([{ line: 'hello world', stream: 'stdout' }])
+
+    await openDisplayMenu(wrapper)
+    menuItem('Download logs')!.click()
+    await flushPromises()
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const blobArg = createObjectURL.mock.calls[0][0] as Blob
+    expect(blobArg.type).toBe('text/plain')
+    await expect(blobArg.text()).resolves.toContain('hello world')
+    const downloads = clickSpy.mock.contexts.filter((ctx) => ctx instanceof HTMLAnchorElement && ctx.download)
+    expect(downloads).toHaveLength(1)
+    expect((downloads[0] as HTMLAnchorElement).download).toBe('container-ctr-1-logs.txt')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+
+    clickSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('offers no download while no line is shown', async () => {
+    const wrapper = await mountWithLines([])
+
+    await openDisplayMenu(wrapper)
+
+    expect(menuItem('Download logs')?.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('has no range and no UTC badge for a node\'s agent logs', async () => {
+    resetMocks()
+    const wrapper = mountRuntimePanel({ targetType: 'node', targetId: 'node-1', agentId: 'agent-1', agentStatus: 'online' })
+    await flushPromises()
+
+    expect(wrapper.find('.logs-range').exists()).toBe(false)
+    expect(wrapper.find('.tz-badge').exists()).toBe(false)
   })
 })
 

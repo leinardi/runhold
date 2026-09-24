@@ -20,19 +20,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  AlertCircle,
-  Clock,
-  Download,
-  List,
-  Loader2,
-  WrapText,
-} from '@lucide/vue'
+import { AlertCircle, List, Loader2 } from '@lucide/vue'
 import type { LogLine } from '@/api/logs'
 import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
+import LogsDisplayMenu from '@/components/runtime/LogsDisplayMenu.vue'
 import LogsSourceSelect from '@/components/runtime/LogsSourceSelect.vue'
 
 // The logs tab renders what the panel body holds. The stream, its lines and every control live in
@@ -121,6 +115,8 @@ function unsupportedText(): string {
     role="tabpanel"
     :aria-label="t('drawer.logs.sectionAriaLabel')"
   >
+    <!-- The UI kit's order (Overlays.jsx LogsView): task, search, live tail, range, UTC, line cap,
+         then the display options menu. -->
     <div class="runtime-toolbar logs-toolbar">
       <LogsSourceSelect
         v-model="logsSource"
@@ -131,8 +127,14 @@ function unsupportedText(): string {
         @retry="emit('retrySources')"
       />
 
+      <SearchInput
+        v-model="logsSearch"
+        :placeholder="t('drawer.logs.search')"
+        size="fill"
+      />
+
       <button
-        class="logs-toggle"
+        class="logs-toggle logs-live"
         :class="{ on: logsLive }"
         type="button"
         :aria-pressed="logsLive"
@@ -141,24 +143,30 @@ function unsupportedText(): string {
       >
         <span
           class="logs-led"
+          :class="{ pulse: logsLive }"
           aria-hidden="true"
         />
         {{ t('drawer.logs.liveTail') }}
       </button>
 
-      <div
-        v-if="showRange"
-        class="logs-range"
-      >
-        <RangePicker
-          default-preset="15m"
-          trigger-class="logs-rangepick"
-          :presets="['15m', '1h', '6h', '24h', '7d']"
-          :max="new Date()"
-          :minute-step="1"
-          @change="(value, presetKey) => emit('rangeChange', value, presetKey)"
-        />
-      </div>
+      <!-- A stream with a time window is stamped by the engine, in UTC; an agent's own lines carry
+           the agent's clock, so the badge goes with the range picker. -->
+      <template v-if="showRange">
+        <div class="logs-range">
+          <RangePicker
+            default-preset="15m"
+            trigger-class="logs-rangepick"
+            :presets="['15m', '1h', '6h', '24h', '7d']"
+            :max="new Date()"
+            :minute-step="1"
+            @change="(value, presetKey) => emit('rangeChange', value, presetKey)"
+          />
+        </div>
+        <span
+          class="tz-badge"
+          :title="t('drawer.logs.utcTitle')"
+        >{{ t('common.utc') }}</span>
+      </template>
 
       <label
         class="logs-select"
@@ -182,56 +190,12 @@ function unsupportedText(): string {
         </select>
       </label>
 
-      <button
-        class="logs-toggle"
-        :class="{ on: logsShowTimestamps }"
-        type="button"
-        :aria-pressed="logsShowTimestamps"
-        @click="logsShowTimestamps = !logsShowTimestamps"
-      >
-        <Clock
-          :size="13"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        {{ t('drawer.logs.timestamps') }}
-      </button>
-
-      <button
-        class="logs-toggle"
-        :class="{ on: logsWrap }"
-        type="button"
-        :aria-pressed="logsWrap"
-        @click="logsWrap = !logsWrap"
-      >
-        <WrapText
-          :size="13"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        {{ t('drawer.logs.wrap') }}
-      </button>
-
-      <SearchInput
-        v-model="logsSearch"
-        :placeholder="t('drawer.logs.search')"
-        size="compact"
+      <LogsDisplayMenu
+        v-model:show-timestamps="logsShowTimestamps"
+        v-model:wrap="logsWrap"
+        :can-download="filteredLogLines.length > 0"
+        @download="downloadLogs"
       />
-
-      <button
-        class="logs-toggle"
-        type="button"
-        :disabled="!filteredLogLines.length"
-        :title="t('drawer.logs.downloadTitle')"
-        @click="downloadLogs"
-      >
-        <Download
-          :size="13"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        {{ t('drawer.logs.download') }}
-      </button>
     </div>
 
     <div
@@ -333,15 +297,11 @@ function unsupportedText(): string {
   white-space: nowrap;
 }
 
-.logs-toggle.on {
-  border-color: var(--primary-border);
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.logs-toggle:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+/* Live tail on is the kit's green: a stream that is running, not a selected option. */
+.logs-live.on {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-fg);
 }
 
 .logs-led {
@@ -350,6 +310,12 @@ function unsupportedText(): string {
   border-radius: var(--radius-full);
   background: currentColor;
   box-shadow: 0 0 0 var(--space-1) color-mix(in oklch, currentColor 18%, transparent);
+}
+
+/* The LED pulses in the ok hue through the shared .pulse (badges.css dlpulse), which reads it from
+   currentColor. */
+.logs-live.on .logs-led {
+  color: var(--ok);
 }
 
 .logs-range {
