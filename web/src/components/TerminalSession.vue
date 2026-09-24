@@ -45,6 +45,7 @@ import { useXterm } from '@/composables/useXterm'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { useTerminalEndConfirm } from '@/composables/useTerminalEndConfirm'
 import TerminalNoShell from '@/components/runtime/TerminalNoShell.vue'
 import TerminalShellBar from '@/components/runtime/TerminalShellBar.vue'
 import { compactDuration } from '@/lib/duration'
@@ -229,10 +230,7 @@ const canResume = computed(
   () => !FORGET_CODES.has(manualCode.value) && (remembered.value !== null || sessionId.value !== ''),
 )
 
-const endWhatWillHappen = computed(() => [
-  { kind: 'destructive' as const, text: t('drawer.terminal.endNote') },
-  { kind: 'info' as const, text: t('drawer.terminal.endNoteAudit') },
-])
+const endConfirm = useTerminalEndConfirm()
 
 /**
  * One connection's identity. The generation fences against a socket that has been replaced; the
@@ -1028,7 +1026,7 @@ onBeforeUnmount(() => {
     :description="t('drawer.terminal.endDescription')"
     :confirm-label="t('drawer.terminal.endSession')"
     :danger="true"
-    :what-will-happen="endWhatWillHappen"
+    v-bind="endConfirm"
     @confirm="confirmEnd"
     @cancel="endDialogOpen = false"
   />

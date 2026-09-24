@@ -117,6 +117,9 @@ async function openTerminalSection(wrapper: ReturnType<typeof mountPage>) {
   await flushPromises()
 }
 
+// The row's End session button, named for its container rather than by an icon alone.
+const END_SESSION = 'button[aria-label^="End the terminal session on"]'
+
 describe('SettingsPage — terminal sessions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -186,12 +189,29 @@ describe('SettingsPage — terminal sessions', () => {
     expect(wrapper.findComponent(ConfirmDangerDialog).exists()).toBe(false)
 
     const rows = wrapper.findAll('.tbl tbody tr')
-    await rows[1].find('button.iconact--danger').trigger('click')
+    const button = rows[1].get(END_SESSION)
+    expect(button.text()).toBe('End session')
+    expect(button.attributes('aria-label')).toBe('End the terminal session on qbittorrent')
+    await button.trigger('click')
+    await flushPromises()
 
     const dialog = wrapper.findComponent(ConfirmDangerDialog)
     expect(dialog.exists()).toBe(true)
     expect(dialog.props('description')).toContain('qbittorrent')
     expect(dialog.props('danger')).toBe(true)
+
+    // Laid out like the agent revoke: wide, the container in bold, and the consequences as steps
+    // with what matters most set in bold — not the old coloured list.
+    expect(dialog.props('wide')).toBe(true)
+    expect(dialog.props('icon')).toBeTruthy()
+    expect(dialog.props('confirmIcon')).toBe(dialog.props('icon'))
+    const steps = dialog.props('steps') as Array<{ lead?: string; text: string }>
+    expect(steps.map((step) => step.lead)).toEqual([
+      'The Runhold session ends, and the node agent is asked to detach from it.',
+      'Declared configuration is untouched.',
+      undefined,
+    ])
+    expect(steps[2].text).toMatch(/audit log/)
 
     dialog.vm.$emit('confirm')
     await flushPromises()
@@ -208,7 +228,7 @@ describe('SettingsPage — terminal sessions', () => {
     const wrapper = mountPage()
     await openTerminalSection(wrapper)
 
-    await wrapper.find('button.iconact--danger').trigger('click')
+    await wrapper.find(END_SESSION).trigger('click')
     wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
     await flushPromises()
 
@@ -226,7 +246,7 @@ describe('SettingsPage — terminal sessions', () => {
 
     expect(listTerminalSessionsMock).not.toHaveBeenCalled()
     expect(wrapper.find('.tbl').exists()).toBe(false)
-    expect(wrapper.find('button.iconact--danger').exists()).toBe(false)
+    expect(wrapper.find(END_SESSION).exists()).toBe(false)
     expect(wrapper.text()).toContain('Terminal sessions are admin-only')
   })
 

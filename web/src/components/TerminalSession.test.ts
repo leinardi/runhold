@@ -624,6 +624,29 @@ describe('TerminalSession resume', () => {
     expect(wrapper.text()).not.toContain('session live')
   })
 
+  // The same account Settings → Terminal gives for the same action, laid out like the agent revoke.
+  it('confirms an end in the revoke layout, with the consequences as steps', async () => {
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    await wrapper.findAll('button').find((b) => b.text().includes('End session'))!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    expect(dialog.props('wide')).toBe(true)
+    expect(dialog.props('icon')).toBeTruthy()
+    expect(dialog.props('confirmIcon')).toBe(dialog.props('icon'))
+    expect(dialog.props('whatWillHappen')).toBeNull()
+
+    const steps = dialog.props('steps') as Array<{ lead?: string; text: string }>
+    expect(steps.map((step) => step.lead)).toEqual([
+      'The Runhold session ends, and the node agent is asked to detach from it.',
+      'Declared configuration is untouched.',
+      undefined,
+    ])
+    expect(steps[0].text).toContain('may keep running')
+  })
+
   // Ending while a revalidation is in flight must stick: a retry scheduled after the await would
   // reconnect the session that was just ended and drag the UI off the screen saying so.
   it('does not reconnect after the session is ended mid-revalidation', async () => {

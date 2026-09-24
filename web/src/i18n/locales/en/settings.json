@@ -123,6 +123,7 @@
       "stateDetached": "detached",
       "stateEnding": "ending",
       "endAction": "End session",
+      "endActionFor": "End the terminal session on {container}",
       "endTitle": "End this terminal session?",
       "endDescription": "Runhold stops managing the session on {container} and asks its node agent to detach.",
       "adminOnly": "Terminal sessions are admin-only",

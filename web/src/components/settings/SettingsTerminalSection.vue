@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Square, SquareTerminal } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
@@ -26,7 +26,9 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import EmptyState from '@/components/EmptyState.vue'
+import { Button } from '@/components/ui/button'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { useTerminalEndConfirm } from '@/composables/useTerminalEndConfirm'
 import NodeChip from '@/components/NodeChip.vue'
 import RelTime from '@/components/RelTime.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
@@ -59,12 +61,14 @@ const endTarget = ref<TerminalSession | null>(null)
 // button of every other row.
 const endingSessionId = ref<string | null>(null)
 
-// The consequences of ending a session do not depend on where it was ended from, so the copy the
-// drawer introduced (D9) is the copy here; only the title and description name this row's target.
-const endWhatWillHappen = computed(() => [
-  { kind: 'destructive' as const, text: t('drawer.terminal.endNote') },
-  { kind: 'info' as const, text: t('drawer.terminal.endNoteAudit') },
-])
+// The consequences of ending a session do not depend on where it was ended from, so the account is
+// the runtime panel's (D9); only the title and description name this row's target.
+const endConfirm = useTerminalEndConfirm()
+
+// What a row calls its container: the name, or the short ID when the container has none.
+function containerLabel(session: TerminalSession): string {
+  return session.containerName || session.containerId.slice(0, 12)
+}
 
 function terminalStateLabel(state: TerminalSession['state']): string {
   switch (state) {
@@ -171,7 +175,7 @@ async function confirmEndTerminalSession() {
               class="rowhead"
             >
               <RouterLink :to="`/containers/${session.containerId}`">
-                {{ session.containerName || session.containerId.slice(0, 12) }}
+                {{ containerLabel(session) }}
               </RouterLink>
             </th>
             <td :data-label="t('settings.terminal.tableNode')">
@@ -220,15 +224,20 @@ async function confirmEndTerminalSession() {
                 role="toolbar"
                 :aria-label="t('settings.terminal.tableActions')"
               >
-                <button
-                  class="iconact iconact--danger"
+                <Button
+                  variant="danger"
+                  size="sm"
                   :disabled="endingSessionId === session.sessionId"
-                  :aria-label="t('settings.terminal.endAction')"
-                  :title="t('settings.terminal.endAction')"
+                  :aria-label="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
+                  :title="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
                   @click="endTarget = session"
                 >
-                  <Square :size="15" />
-                </button>
+                  <Square
+                    :size="13"
+                    aria-hidden="true"
+                  />
+                  {{ t('settings.terminal.endAction') }}
+                </Button>
               </div>
             </td>
           </tr>
@@ -253,13 +262,24 @@ async function confirmEndTerminalSession() {
     v-if="endTarget"
     :open="!!endTarget"
     :title="t('settings.terminal.endTitle')"
-    :description="t('settings.terminal.endDescription', { container: endTarget.containerName || endTarget.containerId.slice(0, 12) })"
+    :description="t('settings.terminal.endDescription', { container: containerLabel(endTarget) })"
     :confirm-label="t('settings.terminal.endAction')"
     :danger="true"
-    :what-will-happen="endWhatWillHappen"
+    v-bind="endConfirm"
     @confirm="confirmEndTerminalSession"
     @cancel="endTarget = null"
-  />
+  >
+    <template #description>
+      <i18n-t
+        keypath="settings.terminal.endDescription"
+        tag="span"
+      >
+        <template #container>
+          <strong>{{ containerLabel(endTarget) }}</strong>
+        </template>
+      </i18n-t>
+    </template>
+  </ConfirmDangerDialog>
 </template>
 
 <style scoped src="./settingsSection.css"></style>
