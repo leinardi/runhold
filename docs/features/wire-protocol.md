@@ -236,8 +236,8 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
 `logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`, `inspect.container`,
 `inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, and from v0.6
-`network.remove`, `volume.remove`, `config.remove`, `secret.remove`, and from protocol version 3
-`agentlogs.start`.
+`network.remove`, `volume.remove`, `config.remove`, `secret.remove`, from protocol version 3
+`agentlogs.start`, and from protocol version 4 `servicelogs.start`.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -757,6 +757,38 @@ classification in `failure` and drops the text.
 happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
 `POST /api/services/{id}/logs`) before the `action.request` is dispatched.
 
+`servicelogs.start` streams a Swarm service's logs, aggregated across all of its tasks, and takes
+exactly the `logs.start` params with the service ID as `targetId`. It is stopped with `logs.stop`.
+It is its own action rather than `logs.start` with a kind param because only a manager's engine
+serves a service's logs, and an agent too old to know that must ignore the action by name rather
+than read a service ID as a container's. The controller dispatches it only to a confirmed Swarm
+manager's agent (`502 no_manager` when there is none), and only to a session whose hello
+advertised protocol version 4 or later (`409 agent_unsupported` otherwise).
+
+- **`until` is enforced by the agent.** The Engine's service logs endpoint neither sends nor parses
+  an `until` bound. The agent drops each line stamped after it, one by one, because lines from
+  different tasks do not arrive in order. A `until` already in the past turns `follow` off, so the
+  stream ends at the end of what the daemon has. A followed stream with a future `until` ends by
+  itself 2 seconds after it, a grace for lines from slower nodes, with `logs.end` `eof`.
+- **Attribution is resolved on the manager.** The agent always asks the daemon for timestamps and
+  details. From the details token it keeps only the Swarm task ID and node ID, and each must be 25
+  lowercase letters or digits. It resolves the task to its replica slot and the node to its
+  hostname through the manager's own engine, which still knows replaced tasks within Swarm's task
+  history retention. A task or node the engine no longer knows keeps its ID with no slot, and a
+  hostname outside `[A-Za-z0-9._-]{1,253}` falls back to the node ID. Every other detail, including
+  `--log-opt` labels and env values, is dropped on the agent and never crosses the wire.
+- **Framing fails closed.** A non-TTY service's stream is multiplexed on every API version: API
+  1.42 changed only the `Content-Type` that announces it. A TTY service's stream is raw. The daemon
+  splits a line longer than its copy buffer into partial messages, and the manager interleaves
+  tasks, so one scanned line can hold several `<timestamp> <details> <message>` messages. Each is cut
+  at its own prefix: a continuation of the same task is joined onto its line, and another task's
+  message becomes a line of its own. A line of any other shape ends the stream with `error` rather
+  than being forwarded, because it could hold a details token nobody parsed.
+- **One task's read error ends the whole stream.** A multiplexed stream forces this, because the
+  daemon's per-task `Error grabbing logs` arrives as a system-error frame. A raw stream does the
+  same for consistency. Lines already delivered stay, and `logs.end` names the failure, as
+  `docker service logs` does.
+
 `agentlogs.start` streams the agent's own log output rather than a container's. Its one param,
 `start`, is a JSON-encoded `AgentLogsStartPayload`: `streamId`, `tail` (how many of the retained
 lines to send first; `0` sends all of them; the REST endpoint defaults it to 500) and `follow`.
@@ -806,7 +838,16 @@ agent sends `logs.end` or the controller sends a `logs.stop` action.
 
 `lines` is an array of `{stream, line}` objects — `stream` is `"stdout"` or `"stderr"` (Docker's
 multiplexed stream, 8-byte header stripped and demultiplexed by the agent), `line` the raw log
-text; not the array of pre-formatted strings shown in earlier drafts of this doc.
+text; not the array of pre-formatted strings shown in earlier drafts of this doc. A line also
+carries `ts` when timestamps were requested.
+
+On a `servicelogs.start` stream each line also says which task wrote it: `task` (the Swarm task
+ID), `slot` (the replica slot, 1 or more; absent for a global service or a task that could not be
+resolved) and `node` (the node's hostname, or its node ID when that cannot be resolved). The
+controller does not trust the agent's own validation. It clears all three on any other kind of
+stream. On a service stream it clears `task` and `slot` when `task` is not 25 lowercase letters or
+digits, clears `slot` when it is negative or has no `task`, and clears `node` outside
+`[A-Za-z0-9._-]{1,253}`.
 
 #### `logs.end`
 
@@ -818,6 +859,14 @@ failed — daemon connection dropped, I/O error, etc. — distinct from `eof` pr
 failure is never presented as normal completion). When `reason` is `unsupported`, `code` carries
 `log_driver_unsupported` and `message` describes the driver; when `reason` is `error`, `code`
 carries `internal` and `message` is the underlying error text.
+
+On a service stream, `unsupported` also carries `service_logs_unsupported` for a service whose
+spec has no container (a plugin or network-attachment runtime), so there is no log to read.
+`log_driver_unsupported` comes before any line when the service names an unreadable driver
+explicitly. With no explicit driver each node's own default applies, which the manager cannot know
+for a worker. So `log_driver_unsupported` can also arrive mid-stream, after lines already
+delivered, once the stream reaches a task on a node whose default cannot be read back. Its
+`message` is then the daemon's own text.
 
 ```json
 {
@@ -1129,14 +1178,15 @@ The wire protocol does not have an explicit version field in v0.1. Forward compa
 maintained by ignoring unknown `type` values and unknown `payload` fields. A version
 negotiation handshake will be added if breaking changes are needed in a future release.
 
-What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **3** as of v0.8),
-which the controller reads to decide what an *absence* means. Three behaviors depend on it today:
+What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **4** as of v0.8),
+which the controller reads to decide what an *absence* means. Four behaviors depend on it today:
 
 | Version | Meaning |
 | --- | --- |
 | `>= 1` (v0.6) | The agent reports Compose capability and declared project sets. Below it, an absent capability report is permanent and the answer is to upgrade the agent, not to wait. |
 | `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
 | `>= 3` (v0.8) | The agent streams its own logs (`agentlogs.start`, `wire.ProtocolVersionAgentLogs`). Below it, `POST /api/agents/{agentId}/logs` answers `409 agent_unsupported` rather than dispatching an action the agent would silently ignore. The live session's hello decides, not the stored row. |
+| `>= 4` (v0.8) | The agent streams a Swarm service's logs (`servicelogs.start`, `wire.ProtocolVersionServiceLogs`). Below it, `POST /api/services/{serviceId}/logs` answers `409 agent_unsupported` when the confirmed manager's agent is that old, rather than dispatching an action it would silently ignore. The live session's hello decides, not the stored row. |
 
 A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
 "this agent predates the field", never "this agent is faulty".

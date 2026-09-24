@@ -2689,8 +2689,9 @@ components:
             $ref: "#/components/schemas/IncompleteRecord"
     BadGateway:
       description: >-
-        The action could not be dispatched: no agent owns the resource, the owning agent is not
-        connected, or no confirmed Swarm manager is available to run a cluster-wide removal.
+        The request could not be dispatched: no agent owns the resource, the agent it must go to
+        is not connected, or no confirmed Swarm manager is available (`no_manager`) for a
+        cluster-wide removal or for a read only a manager can serve, such as a service's logs.
       content:
         application/json:
           schema:
@@ -3648,7 +3649,14 @@ paths:
     post:
       tags: [services]
       summary: Start service log stream
-      description: Starts a server-managed log stream for tasks belonging to a service.
+      description: >-
+        Starts a server-managed log stream aggregating every task of a Swarm service. Only a
+        manager's engine serves a service's logs, so the stream is dispatched to a confirmed Swarm
+        manager's agent, whatever node the tasks run on. Each line carries the `task` that wrote it,
+        its replica `slot` (absent for a global service or a task that can no longer be resolved)
+        and its `node` hostname (the node ID when the hostname cannot be resolved). The Engine does
+        not apply `until` to service logs, so the agent enforces it: a line stamped after `until`
+        is dropped, and a followed stream ends by itself shortly after `until` has passed.
       parameters:
         - name: serviceId
           in: path
@@ -3678,6 +3686,16 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: >-
+            `agent_unsupported` — the manager agent's live session has not advertised protocol
+            version 4 (its Hello has not arrived yet, or its build predates service log streaming).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/BadGateway"
 
   # ---------- Tasks ----------
 

@@ -92,10 +92,12 @@ type deployOpts struct {
 	// never expected to run, such as images in the in-process registry that DinD cannot pull. It
 	// cannot be combined with cmd or logDriver, which only shape a task that runs.
 	bare bool
+	// replicas is how many tasks the service runs; 0 means one.
+	replicas uint64
 }
 
-// deployService creates a single-replica service running imageRef, shaped by opts, and returns
-// its Docker service ID.
+// deployService creates a replicated service running imageRef, shaped by opts, and returns its
+// Docker service ID. It runs one replica unless opts.replicas says otherwise.
 func deployService(
 	t *testing.T,
 	cl *testenv.Cluster,
@@ -116,7 +118,7 @@ func deployService(
 		taskSpec = runningTaskSpec(imageRef, opts)
 	}
 
-	replicas := uint64(1)
+	replicas := max(opts.replicas, 1)
 	spec := swarm.ServiceSpec{
 		Annotations: swarm.Annotations{
 			Name:   testenv.ResourceName(cl.Spec.EnvID, baseName),

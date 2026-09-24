@@ -22,8 +22,10 @@
 package integration_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -31,6 +33,10 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/swarm"
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -317,6 +323,281 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		assert.Equal(subT, "unsupported", end.Reason)
 		assert.Equal(subT, string(wire.ErrorCodeLogDriverUnsupported), string(end.Code))
 	})
+}
+
+// serviceLogsSetup deploys a service pinned to the manager, starts a controller with an agent on
+// the manager, and dials the browser event stream.
+type serviceLogsSetup struct {
+	fix   *ctrlFixture
+	svcID string
+	conn  *websocket.Conn
+}
+
+func newServiceLogsSetup(t *testing.T, baseName string, opts deployOpts) *serviceLogsSetup {
+	t.Helper()
+
+	svcID := deployService(t, cluster, baseName, alpineImage, opts)
+
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
+	// The controller sends servicelogs.start only to a session that advertised protocol 4. The
+	// Compose declarations that version also promises are not read by anything these tests check.
+	launchAgentAtProtocol(
+		t,
+		fix.baseURL,
+		agentID,
+		rawToken,
+		cluster.Manager.DockerHost,
+		wire.ProtocolVersionServiceLogs,
+	)
+
+	wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
+
+	dialCtx, dialCancel := context.WithTimeout(t.Context(), inventoryWait)
+	defer dialCancel()
+
+	conn, wsResp, dialErr := websocket.Dial(dialCtx, withTicket(dialCtx, t, wsURL), nil)
+	if wsResp != nil && wsResp.Body != nil {
+		_ = wsResp.Body.Close()
+	}
+
+	require.NoError(t, dialErr, "dial WS event stream")
+	t.Cleanup(func() { conn.CloseNow() })
+
+	return &serviceLogsSetup{fix: fix, svcID: svcID, conn: conn}
+}
+
+// start asks for the service's logs. The service reaches the controller's inventory, and the
+// manager agent gains cluster-wide authority, only after its first snapshots, so a 404 or a
+// 502 no_manager is retried until neither is the answer.
+func (setup *serviceLogsSetup) start(t *testing.T, body map[string]any) string {
+	t.Helper()
+
+	var (
+		status int
+		raw    []byte
+	)
+
+	started := poll(t, containerRegisterWait, func() bool {
+		status, raw = setup.fix.request(
+			t,
+			http.MethodPost,
+			"/api/services/"+setup.svcID+"/logs",
+			body,
+		)
+
+		if status == http.StatusNotFound {
+			return false
+		}
+
+		return status != http.StatusBadGateway || !strings.Contains(string(raw), "no_manager")
+	})
+	require.True(t, started, "service logs never got past 404 / 502 no_manager: %d %s", status, raw)
+	require.Equal(t, http.StatusOK, status, "start service logs: %s", raw)
+
+	var resp struct {
+		StreamID string `json:"streamId"`
+	}
+
+	require.NoError(t, json.Unmarshal(raw, &resp))
+	require.NotEmpty(t, resp.StreamID)
+
+	return resp.StreamID
+}
+
+func (setup *serviceLogsSetup) drain(
+	t *testing.T,
+	body map[string]any,
+) ([]wire.LogLine, wire.LogsEndPayload) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*containerRegisterWait)
+	defer cancel()
+
+	return drainLogsStream(t, ctx, setup.conn, setup.start(t, body))
+}
+
+// waitServiceLogsContain waits, through the manager's own engine, until every running task of
+// svcID has written substr, so a non-following read is sure to find it.
+func waitServiceLogsContain(t *testing.T, svcID, substr string, tasks int) {
+	t.Helper()
+
+	cli := clusterClient(t)
+
+	ok := poll(t, containerRegisterWait, func() bool {
+		reader, err := cli.ServiceLogs(t.Context(), svcID, container.LogsOptions{
+			ShowStdout: true, Tail: "all", Details: true,
+		})
+		if err != nil {
+			return false
+		}
+		defer func() { _ = reader.Close() }()
+
+		var out bytes.Buffer
+
+		_, err = stdcopy.StdCopy(&out, io.Discard, reader)
+		if err != nil {
+			return false
+		}
+
+		seen := map[string]bool{}
+
+		for line := range strings.SplitSeq(out.String(), "\n") {
+			if !strings.Contains(line, substr) {
+				continue
+			}
+
+			for pair := range strings.SplitSeq(strings.SplitN(line, " ", 2)[0], ",") {
+				if taskID, found := strings.CutPrefix(pair, "com.docker.swarm.task.id="); found {
+					seen[taskID] = true
+				}
+			}
+		}
+
+		return len(seen) >= tasks
+	})
+	require.True(
+		t,
+		ok,
+		"service %s: %d tasks did not all log %q within %s",
+		svcID,
+		tasks,
+		substr,
+		containerRegisterWait,
+	)
+}
+
+// TestLogs_Service streams a two-replica service's logs from the manager and checks each line
+// names the task, slot and node that wrote it.
+func TestLogs_Service(t *testing.T) {
+	requireCluster(t)
+
+	setup := newServiceLogsSetup(t, "svc-logs-attr", deployOpts{
+		cmd:      []string{"/bin/sh", "-c", "echo svc-logs-marker; sleep 3600"},
+		replicas: 2,
+	})
+
+	waitServiceLogsContain(t, setup.svcID, "svc-logs-marker", 2)
+
+	lines, end := setup.drain(t, map[string]any{"tail": "all", "follow": false})
+	assert.Equal(t, "eof", end.Reason)
+
+	cli := clusterClient(t)
+
+	tasks, err := cli.TaskList(t.Context(), swarm.TaskListOptions{
+		Filters: filters.NewArgs(filters.Arg("service", setup.svcID)),
+	})
+	require.NoError(t, err)
+
+	taskIDs := map[string]bool{}
+	for idx := range tasks {
+		taskIDs[tasks[idx].ID] = true
+	}
+
+	info, err := cli.Info(t.Context())
+	require.NoError(t, err)
+
+	managerNode, _, err := cli.NodeInspectWithRaw(t.Context(), info.Swarm.NodeID)
+	require.NoError(t, err)
+
+	markers := 0
+
+	for _, line := range lines {
+		assert.True(t, taskIDs[line.Task], "line %+v names a task that is not the service's", line)
+		assert.Contains(t, []int{1, 2}, line.Slot, "line %+v", line)
+		assert.Equal(t, managerNode.Description.Hostname, line.Node, "line %+v", line)
+		assert.NotContains(t, line.Line, "com.docker.swarm", "a details token reached the line")
+
+		if strings.TrimSpace(line.Line) == "svc-logs-marker" {
+			markers++
+		}
+	}
+
+	assert.Equal(t, 2, markers, "want the marker once from each replica")
+}
+
+// TestLogs_ServiceSinceUntil is the service twin of TestLogs_TailSinceUntilAndDriver: the
+// Engine ignores until for a service, so the window, and the end of a followed stream, are
+// the agent's doing.
+func TestLogs_ServiceSinceUntil(t *testing.T) {
+	requireCluster(t)
+
+	script := `echo before; sleep 3; echo marker; sleep 3; echo after; ` +
+		`i=1; while [ "$i" -le 20 ]; do echo "tail-$i"; i=$((i+1)); done; sleep 3600`
+	setup := newServiceLogsSetup(
+		t,
+		"svc-logs-window",
+		deployOpts{cmd: []string{"/bin/sh", "-c", script}},
+	)
+
+	waitServiceLogsContain(t, setup.svcID, "tail-20", 1)
+
+	fullLines, _ := setup.drain(t, map[string]any{"tail": "all", "follow": false})
+
+	var markerTS string
+
+	for _, line := range fullLines {
+		if strings.TrimSpace(line.Line) == "marker" {
+			markerTS = line.TS
+
+			break
+		}
+	}
+
+	require.NotEmpty(t, markerTS, "expected a timestamped marker line")
+
+	markerTime, err := time.Parse(time.RFC3339Nano, markerTS)
+	require.NoError(t, err)
+
+	windowLines, end := setup.drain(t, map[string]any{
+		"tail": "all", "follow": false,
+		"since": markerTime.Format(time.RFC3339Nano),
+		"until": markerTime.Add(1500 * time.Millisecond).Format(time.RFC3339Nano),
+	})
+	assert.Equal(t, "eof", end.Reason)
+
+	texts := make([]string, 0, len(windowLines))
+	for _, line := range windowLines {
+		texts = append(texts, strings.TrimSpace(line.Line))
+	}
+
+	assert.Contains(t, texts, "marker")
+	assert.NotContains(t, texts, "before")
+	assert.NotContains(t, texts, "after")
+
+	tailLines, _ := setup.drain(t, map[string]any{"tail": "5", "follow": false})
+	assert.Len(t, tailLines, 5, "tail must cap a one-task service at 5 lines")
+
+	// A followed stream with until a few seconds ahead ends by itself: nothing stops it but the
+	// agent's own deadline.
+	followStart := time.Now()
+	_, followEnd := setup.drain(t, map[string]any{
+		"tail":   "1",
+		"follow": true,
+		"until":  time.Now().Add(3 * time.Second).Format(time.RFC3339Nano),
+	})
+	assert.Equal(t, "eof", followEnd.Reason)
+	assert.Empty(t, followEnd.Code)
+	assert.GreaterOrEqual(
+		t,
+		time.Since(followStart),
+		3*time.Second,
+		"the stream ended before until",
+	)
+}
+
+// TestLogs_ServiceUnreadableDriver: a service whose explicit driver cannot be read back is
+// refused before any line, as the container path does.
+func TestLogs_ServiceUnreadableDriver(t *testing.T) {
+	requireCluster(t)
+
+	setup := newServiceLogsSetup(t, "svc-logs-nodriver", deployOpts{
+		cmd: []string{"sleep", "3600"}, logDriver: "none",
+	})
+
+	_, end := setup.drain(t, nil)
+	assert.Equal(t, "unsupported", end.Reason)
+	assert.Equal(t, string(wire.ErrorCodeLogDriverUnsupported), string(end.Code))
 }
 
 // drainLogsStream reads browser event-stream frames until a logs.end for streamID arrives,

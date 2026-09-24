@@ -98,19 +98,6 @@ type session struct {
 	revoked atomic.Bool
 }
 
-// AnyConnectedAgentID returns the ID of any currently connected agent.
-// Used for service log streams where a specific agent cannot be determined.
-func (hub *Hub) AnyConnectedAgentID() (string, bool) {
-	hub.mu.RLock()
-	defer hub.mu.RUnlock()
-
-	for agentID := range hub.sessions {
-		return agentID, true
-	}
-
-	return "", false
-}
-
 // ConnectHandler handles WebSocket upgrade requests from agents.
 func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	agentID, rawToken, err := parseBearerToken(req.Header.Get("Authorization"))

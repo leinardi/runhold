@@ -1273,7 +1273,7 @@ export interface paths {
         put?: never;
         /**
          * Start service log stream
-         * @description Starts a server-managed log stream for tasks belonging to a service.
+         * @description Starts a server-managed log stream aggregating every task of a Swarm service. Only a manager's engine serves a service's logs, so the stream is dispatched to a confirmed Swarm manager's agent, whatever node the tasks run on. Each line carries the `task` that wrote it, its replica `slot` (absent for a global service or a task that can no longer be resolved) and its `node` hostname (the node ID when the hostname cannot be resolved). The Engine does not apply `until` to service logs, so the agent enforces it: a line stamped after `until` is dropped, and a followed stream ends by itself shortly after `until` has passed.
          */
         post: {
             parameters: {
@@ -1304,6 +1304,16 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                /** @description `agent_unsupported` — the manager agent's live session has not advertised protocol version 4 (its Hello has not arrived yet, or its build predates service log streaming). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                502: components["responses"]["BadGateway"];
             };
         };
         delete?: never;
@@ -4728,7 +4738,7 @@ export interface components {
                 "application/json": components["schemas"]["IncompleteRecord"];
             };
         };
-        /** @description The action could not be dispatched: no agent owns the resource, the owning agent is not connected, or no confirmed Swarm manager is available to run a cluster-wide removal. */
+        /** @description The request could not be dispatched: no agent owns the resource, the agent it must go to is not connected, or no confirmed Swarm manager is available (`no_manager`) for a cluster-wide removal or for a read only a manager can serve, such as a service's logs. */
         BadGateway: {
             headers: {
                 [name: string]: unknown;

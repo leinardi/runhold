@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -64,6 +65,19 @@ func newAgentLogsFixture(t *testing.T) *agentLogsFixture {
 func newAgentLogsFixtureWith(t *testing.T, opts ...hub.Option) *agentLogsFixture {
 	t.Helper()
 
+	return newLogsFixture(t, nil, opts...)
+}
+
+// newLogsFixture builds the fixture with the router routeFor makes over its hub. nil means a real
+// router over that hub; the service-log tests override it to decide which agent is the manager.
+// It is never nil in the handler, because this fixture's requests reach dispatch.
+func newLogsFixture(
+	t *testing.T,
+	routeFor func(agentHub *hub.Hub) *dispatcher.Router,
+	opts ...hub.Option,
+) *agentLogsFixture {
+	t.Helper()
+
 	queries := dbtest.Queries(t)
 
 	err := queries.InsertAgent(context.Background(), &db.InsertAgentParams{
@@ -88,7 +102,16 @@ func newAgentLogsFixtureWith(t *testing.T, opts ...hub.Option) *agentLogsFixture
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return &agentLogsFixture{handler: logs.New(queries, agentHub), queries: queries, srv: srv}
+	router := dispatcher.NewRouter(agentHub)
+	if routeFor != nil {
+		router = routeFor(agentHub)
+	}
+
+	return &agentLogsFixture{
+		handler: logs.New(queries, agentHub, router),
+		queries: queries,
+		srv:     srv,
+	}
 }
 
 // connect dials the agent and says hello with protocol, returning once the hub has recorded it.

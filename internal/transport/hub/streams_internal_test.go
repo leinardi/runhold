@@ -390,3 +390,191 @@ func TestSendAndRegisterStreamIf_ReclaimsStreamsNobodyRenewed(t *testing.T) {
 		t.Error("renewing a reclaimed stream reported it still registered")
 	}
 }
+
+func TestSendAndRegisterStreamAtLeast_GatesOnTheLiveSession(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		session *session
+		want    error
+	}{
+		{name: "no hello yet", session: liveSession("agent-a", -1), want: ErrAgentUnsupported},
+		{name: "version 3", session: liveSession("agent-a", 3), want: ErrAgentUnsupported},
+		{name: "version 4", session: liveSession("agent-a", 4), want: nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			agentHub, _ := streamsHub(tc.session)
+
+			err := agentHub.SendAndRegisterStreamAtLeast(
+				"s1",
+				"agent-a",
+				StreamKindService,
+				&wire.Envelope{ID: "start"},
+				wire.ProtocolVersionServiceLogs,
+			)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+
+			kind, registered := agentHub.StreamKind("s1")
+			if registered != (tc.want == nil) || (registered && kind != StreamKindService) {
+				t.Errorf("registered = %v (kind %q) after err %v", registered, kind, err)
+			}
+
+			if queued := len(
+				tc.session.sendCh,
+			); queued != map[bool]int{true: 1, false: 0}[tc.want == nil] {
+				t.Errorf("queued %d start frames", queued)
+			}
+		})
+	}
+}
+
+// The service gate takes no lease and no cap: a stream is registered with no lease, however many
+// are already open.
+func TestSendAndRegisterStreamAtLeast_NoLeaseNoCap(t *testing.T) {
+	t.Parallel()
+
+	sess := liveSession("agent-a", wire.ProtocolVersionServiceLogs)
+	sess.sendCh = make(chan wire.Envelope, maxStreamsPerKind+2)
+	agentHub, _ := streamsHub(sess)
+
+	for idx := range maxStreamsPerKind + 1 {
+		err := agentHub.SendAndRegisterStreamAtLeast(
+			"s"+strings.Repeat("x", idx), "agent-a", StreamKindService, &wire.Envelope{ID: "start"},
+			wire.ProtocolVersionServiceLogs,
+		)
+		if err != nil {
+			t.Fatalf("stream %d: %v", idx, err)
+		}
+	}
+
+	for streamID, entry := range agentHub.streams {
+		if !entry.leaseUntil.IsZero() {
+			t.Errorf("stream %s has a lease", streamID)
+		}
+	}
+}
+
+func TestSendAndRegisterStreamAtLeast_NoAgent(t *testing.T) {
+	t.Parallel()
+
+	agentHub, _ := streamsHub()
+
+	err := agentHub.SendAndRegisterStreamAtLeast(
+		"s1",
+		"agent-a",
+		StreamKindService,
+		&wire.Envelope{ID: "start"},
+		wire.ProtocolVersionServiceLogs,
+	)
+	if !errors.Is(err, ErrAgentNotConnected) {
+		t.Errorf("err = %v, want ErrAgentNotConnected", err)
+	}
+}
+
+const (
+	validTask = "aaaaaaaaaaaaaaaaaaaaaaaa1"
+	validNode = "worker-1.example"
+)
+
+// publishedLines are the lines of the next published chunk.
+func publishedLines(t *testing.T, sub *eventbus.Subscription) []wire.LogLine {
+	t.Helper()
+
+	evt, ok := published(sub)
+	if !ok {
+		t.Fatal("no chunk was published")
+	}
+
+	payload, isChunk := evt.Payload.(wire.LogsChunkPayload)
+	if !isChunk {
+		t.Fatalf("published %v, want a chunk", evt.Payload)
+	}
+
+	return payload.Lines
+}
+
+// The controller does not trust the agent to have shaped attribution: it is kept only on a service
+// stream, and only in the shape a Swarm task ID, a slot and a hostname have.
+func TestLogChunks_AttributionIsSanitized(t *testing.T) {
+	t.Parallel()
+
+	sess := liveSession("agent-a", wire.ProtocolVersion)
+	agentHub, sub := streamsHub(sess)
+
+	for streamID, kind := range map[string]StreamKind{"svc": StreamKindService, "ctr": StreamKindContainer, "agent": StreamKindAgent} {
+		agentHub.streams[streamID] = &streamEntry{agentID: "agent-a", owner: sess, kind: kind}
+	}
+
+	attributed := wire.LogLine{Line: "x", Task: validTask, Slot: 2, Node: validNode}
+
+	for _, streamID := range []string{"ctr", "agent"} {
+		agentHub.handleLogsChunk(
+			sess,
+			rawJSON(
+				t,
+				wire.LogsChunkPayload{StreamID: streamID, Lines: []wire.LogLine{attributed}},
+			),
+		)
+
+		got := publishedLines(t, sub)[0]
+		if got.Task != "" || got.Slot != 0 || got.Node != "" {
+			t.Errorf("%s stream kept attribution %+v", streamID, got)
+		}
+	}
+
+	cases := []struct {
+		name string
+		in   wire.LogLine
+		want wire.LogLine
+	}{
+		{name: "valid", in: attributed, want: attributed},
+		{
+			name: "invalid task clears task and slot",
+			in:   wire.LogLine{Line: "x", Task: "<script>", Slot: 2, Node: validNode},
+			want: wire.LogLine{Line: "x", Node: validNode},
+		},
+		{
+			name: "negative slot with a valid task",
+			in:   wire.LogLine{Line: "x", Task: validTask, Slot: -1, Node: validNode},
+			want: wire.LogLine{Line: "x", Task: validTask, Node: validNode},
+		},
+		{
+			name: "slot without a task",
+			in:   wire.LogLine{Line: "x", Slot: 3, Node: validNode},
+			want: wire.LogLine{Line: "x", Node: validNode},
+		},
+		{
+			name: "node with a space",
+			in:   wire.LogLine{Line: "x", Task: validTask, Slot: 1, Node: "bad node"},
+			want: wire.LogLine{Line: "x", Task: validTask, Slot: 1},
+		},
+		{
+			name: "node too long",
+			in:   wire.LogLine{Line: "x", Task: validTask, Slot: 1, Node: strings.Repeat("n", 254)},
+			want: wire.LogLine{Line: "x", Task: validTask, Slot: 1},
+		},
+		{
+			name: "longest node kept",
+			in:   wire.LogLine{Line: "x", Task: validTask, Slot: 1, Node: strings.Repeat("n", 253)},
+			want: wire.LogLine{Line: "x", Task: validTask, Slot: 1, Node: strings.Repeat("n", 253)},
+		},
+	}
+
+	for _, tc := range cases {
+		agentHub.handleLogsChunk(
+			sess,
+			rawJSON(t, wire.LogsChunkPayload{StreamID: "svc", Lines: []wire.LogLine{tc.in}}),
+		)
+
+		if got := publishedLines(t, sub)[0]; got != tc.want {
+			t.Errorf("%s: published %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}

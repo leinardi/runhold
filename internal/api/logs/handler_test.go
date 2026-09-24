@@ -44,7 +44,7 @@ func decodeErrBody(t *testing.T, rec *httptest.ResponseRecorder) string {
 func TestStartContainerLogs_InvalidBody(t *testing.T) {
 	t.Parallel()
 
-	hdl := logs.New(dbtest.Queries(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -73,7 +73,7 @@ func TestStartContainerLogs_TrailingGarbage(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(dbtest.Queries(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -104,7 +104,7 @@ func TestStartContainerLogs_InvalidTail(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(dbtest.Queries(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -132,7 +132,7 @@ func TestStartContainerLogs_TailAll(t *testing.T) {
 	// "all" is a valid non-numeric tail value and must not be rejected by the
 	// numeric-tail validation. The container does not exist in the empty test DB,
 	// so a pass-through 404 (not a 400) proves validation succeeded.
-	hdl := logs.New(dbtest.Queries(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -168,7 +168,7 @@ func TestStartContainerLogs_InvalidSinceUntil(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			hdl := logs.New(dbtest.Queries(t), nil)
+			hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 			req := httptest.NewRequestWithContext(
 				context.Background(),
@@ -195,7 +195,7 @@ func TestStartContainerLogs_NoBody_DefaultsPreserved(t *testing.T) {
 
 	// An absent body must not be treated as an invalid one — validation should
 	// pass straight through to the container lookup (404, not 400).
-	hdl := logs.New(dbtest.Queries(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -221,7 +221,7 @@ func TestStartContainerLogs_NoBody_DefaultsPreserved(t *testing.T) {
 func TestStartServiceLogs_InvalidBody(t *testing.T) {
 	t.Parallel()
 
-	hdl := logs.New(dbtest.Queries(t), nil)
+	hdl := logs.New(dbtest.Queries(t), nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),

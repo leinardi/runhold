@@ -32,6 +32,46 @@ type LogLine struct {
 	Node   string `json:"node,omitempty"` // node hostname, or node ID when unresolvable
 }
 
+const (
+	swarmObjectIDLen = 25
+	maxLogNodeLen    = 253
+)
+
+// ValidSwarmObjectID reports whether id has the shape SwarmKit gives task and node IDs: 25
+// lowercase letters and digits. It is what LogLine.Task must be.
+func ValidSwarmObjectID(id string) bool {
+	if len(id) != swarmObjectIDLen {
+		return false
+	}
+
+	for _, char := range id {
+		if (char < 'a' || char > 'z') && (char < '0' || char > '9') {
+			return false
+		}
+	}
+
+	return true
+}
+
+// ValidLogNode reports whether name is safe to show as LogLine.Node: 1 to 253 of [A-Za-z0-9._-],
+// which covers both a hostname and a node ID.
+func ValidLogNode(name string) bool {
+	if name == "" || len(name) > maxLogNodeLen {
+		return false
+	}
+
+	for _, char := range name {
+		switch {
+		case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
+		case char == '.', char == '_', char == '-':
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
 // LogsChunkPayload carries a batch of log lines for a given stream.
 // The Docker mux 8-byte header is stripped agent-side before populating Lines.
 type LogsChunkPayload struct {

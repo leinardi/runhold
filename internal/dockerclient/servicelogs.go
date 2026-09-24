@@ -44,9 +44,6 @@ const (
 	// just before until can reach the manager just after it.
 	serviceLogUntilGrace = 2 * time.Second
 
-	swarmObjectIDLen = 25
-	maxHostnameLen   = 253
-
 	detailTaskID = "com.docker.swarm.task.id"
 	detailNodeID = "com.docker.swarm.node.id"
 
@@ -575,7 +572,7 @@ func swarmDetails(details string) (taskID, nodeID string, err error) {
 		}
 
 		value, valueErr := url.QueryUnescape(rawValue)
-		if valueErr != nil || !isSwarmObjectID(value) {
+		if valueErr != nil || !wire.ValidSwarmObjectID(value) {
 			continue
 		}
 
@@ -587,41 +584,6 @@ func swarmDetails(details string) (taskID, nodeID string, err error) {
 	}
 
 	return taskID, nodeID, nil
-}
-
-// isSwarmObjectID reports whether id has the shape SwarmKit gives task and node IDs: 25
-// lowercase letters and digits.
-func isSwarmObjectID(id string) bool {
-	if len(id) != swarmObjectIDLen {
-		return false
-	}
-
-	for _, char := range id {
-		if (char < 'a' || char > 'z') && (char < '0' || char > '9') {
-			return false
-		}
-	}
-
-	return true
-}
-
-// isLogHostname reports whether name is safe to show as a line's node: 1 to 253 of
-// [A-Za-z0-9._-].
-func isLogHostname(name string) bool {
-	if name == "" || len(name) > maxHostnameLen {
-		return false
-	}
-
-	for _, char := range name {
-		switch {
-		case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
-		case char == '.', char == '_', char == '-':
-		default:
-			return false
-		}
-	}
-
-	return true
 }
 
 type taskAttribution struct {
@@ -701,7 +663,7 @@ func (attr *serviceLogAttributor) task(
 	if err == nil {
 		resolved.slot = max(slot, 0)
 
-		if isSwarmObjectID(nodeID) {
+		if wire.ValidSwarmObjectID(nodeID) {
 			resolved.nodeID = nodeID
 		}
 	}
@@ -723,7 +685,7 @@ func (attr *serviceLogAttributor) host(ctx context.Context, nodeID string) (stri
 	}
 
 	resolved := nodeID
-	if err == nil && isLogHostname(hostname) {
+	if err == nil && wire.ValidLogNode(hostname) {
 		resolved = hostname
 	}
 

@@ -34,8 +34,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/resourceremove"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -88,11 +90,14 @@ type agentLogsStartOptions struct {
 type Handler struct {
 	queries  *db.Queries
 	agentHub *hub.Hub
+	// router picks the confirmed manager a service's logs are read from: only a manager's engine
+	// serves them.
+	router *dispatcher.Router
 }
 
 // New creates a logs Handler.
-func New(queries *db.Queries, agentHub *hub.Hub) *Handler {
-	return &Handler{queries: queries, agentHub: agentHub}
+func New(queries *db.Queries, agentHub *hub.Hub, router *dispatcher.Router) *Handler {
+	return &Handler{queries: queries, agentHub: agentHub, router: router}
 }
 
 // StartContainerLogs handles POST /api/containers/{id}/logs.
@@ -132,7 +137,7 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 	agentID := cont.AgentID.String
 	streamID := uuid.New().String()
 
-	env, buildErr := buildLogsStartEnvelope(streamID, containerID, opts)
+	env, buildErr := buildLogsStartEnvelope(wire.ActionLogsStart, streamID, containerID, opts)
 	if buildErr != nil {
 		apierr.WriteInternal(resp, "build container logs start request", buildErr)
 
@@ -150,7 +155,9 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 }
 
 // StartServiceLogs handles POST /api/services/{id}/logs.
-// It dispatches a logs.start action to any available connected agent and returns the stream ID.
+// It dispatches a servicelogs.start action to a confirmed Swarm manager, whose engine is the only
+// one that serves a service's logs, and returns the stream ID. Read-only, so it records no audit
+// event.
 func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -172,30 +179,37 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 		return
 	}
 
-	agentID, ok := hdl.agentHub.AnyConnectedAgentID()
-	if !ok {
-		apierr.WriteError(resp, http.StatusBadGateway, "no_agent", "no agent connected")
+	agentID, err := hdl.router.SwarmObject()
+	if err != nil {
+		resourceremove.WriteRouteError(resp, "route service logs to a manager", err)
 
 		return
 	}
 
 	streamID := uuid.New().String()
 
-	env, buildErr := buildLogsStartEnvelope(streamID, serviceID, opts)
+	env, buildErr := buildLogsStartEnvelope(wire.ActionServiceLogsStart, streamID, serviceID, opts)
 	if buildErr != nil {
 		apierr.WriteInternal(resp, "build service logs start request", buildErr)
 
 		return
 	}
 
-	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, hub.StreamKindService, &env)
-	if sendErr != nil {
+	// The manager's live session decides whether it can serve the stream: an agent build older
+	// than service logs would conformantly ignore the action and the browser would wait forever.
+	sendErr := hdl.agentHub.SendAndRegisterStreamAtLeast(
+		streamID, agentID, hub.StreamKindService, &env, wire.ProtocolVersionServiceLogs,
+	)
+
+	switch {
+	case sendErr == nil:
+		stream.WriteLogStreamResponse(resp, streamID)
+	case errors.Is(sendErr, hub.ErrAgentUnsupported):
+		apierr.WriteError(resp, http.StatusConflict, "agent_unsupported",
+			"the manager agent's build cannot stream service logs; upgrade the agent")
+	default:
 		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
-
-		return
 	}
-
-	stream.WriteLogStreamResponse(resp, streamID)
 }
 
 // StartAgentLogs handles POST /api/agents/{agentId}/logs: a stream of the agent's own log output.
@@ -301,7 +315,10 @@ func (hdl *Handler) RenewStream(resp http.ResponseWriter, req *http.Request) {
 	resp.WriteHeader(http.StatusNoContent)
 }
 
+// buildLogsStartEnvelope builds a logs.start or servicelogs.start request; the two take the same
+// parameters.
 func buildLogsStartEnvelope(
+	action wire.ActionType,
 	streamID, targetID string,
 	opts logsStartOptions,
 ) (wire.Envelope, error) {
@@ -333,14 +350,14 @@ func buildLogsStartEnvelope(
 	}
 
 	reqPayload := wire.ActionRequestPayload{
-		Action:   wire.ActionLogsStart,
+		Action:   action,
 		TargetID: targetID,
 		Params:   params,
 	}
 
 	payloadBytes, err := json.Marshal(reqPayload)
 	if err != nil {
-		return wire.Envelope{}, fmt.Errorf("marshal logs start: %w", err)
+		return wire.Envelope{}, fmt.Errorf("marshal %s: %w", action, err)
 	}
 
 	return wire.Envelope{

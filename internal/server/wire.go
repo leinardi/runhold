@@ -264,35 +264,36 @@ func New(
 	// container.
 	workloadsHdl := workloads.New(queries, engine, consumerProjector)
 	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor, consumerProjector)
-	// Removal dispatch is routed by the object's Docker scope against live session state, never by
-	// the inventory row's agent_id — that column names whoever reported the object last.
-	removalRouter := dispatcher.NewRouter(agentHub)
+	// Removal dispatch, and every read only a manager can answer, is routed by the object's Docker
+	// scope against live session state, never by the inventory row's agent_id — that column names
+	// whoever reported the object last.
+	swarmRouter := dispatcher.NewRouter(agentHub)
 	networksHdl := networks.New(
 		queries,
 		consumerProjector,
 		agentDispatcher,
-		removalRouter,
+		swarmRouter,
 		wrappedAuditor,
 	)
 	volumesHdl := volumes.New(
 		queries,
 		consumerProjector,
 		agentDispatcher,
-		removalRouter,
+		swarmRouter,
 		wrappedAuditor,
 	)
 	configsHdl := configs.New(
 		queries,
 		consumerProjector,
 		agentDispatcher,
-		removalRouter,
+		swarmRouter,
 		wrappedAuditor,
 	)
 	secretsHdl := secrets.New(
 		queries,
 		consumerProjector,
 		agentDispatcher,
-		removalRouter,
+		swarmRouter,
 		wrappedAuditor,
 	)
 	quarantinesHdl := quarantines.New(queries, wrappedAuditor)
@@ -304,7 +305,7 @@ func New(
 		DiskStaleAfter:      cfg.Telemetry.Disk.StaleAfter,
 		RestartWindow:       cfg.Telemetry.Container.RestartRecentWindow,
 	})
-	logsHdl := apiLogs.New(queries, agentHub)
+	logsHdl := apiLogs.New(queries, agentHub, swarmRouter)
 	streamHdl := stream.New(bus)
 	wsTickets := wsticket.New()
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, bus, cfg.Terminal)

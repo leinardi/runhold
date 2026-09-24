@@ -139,13 +139,9 @@ func (hub *Hub) SendAndRegisterStreamIf(
 	hub.mu.RLock()
 	defer hub.mu.RUnlock()
 
-	sess, ok := hub.sessions[agentID]
-	if !ok {
-		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
-	}
-
-	if !sess.helloSeen.Load() || sess.protocolVersion.Load() < int64(minProtocol) {
-		return fmt.Errorf("agent %q: %w", agentID, ErrAgentUnsupported)
+	sess, err := hub.sessionAtLeastLocked(agentID, minProtocol)
+	if err != nil {
+		return err
 	}
 
 	now := hub.streamNow()
@@ -186,6 +182,49 @@ func (hub *Hub) SendAndRegisterStreamIf(
 	}
 
 	return hub.enqueueStreamStart(sess, streamID, env)
+}
+
+// SendAndRegisterStreamAtLeast is SendAndRegisterStream behind only the protocol gate of
+// SendAndRegisterStreamIf: the exact session the action is delivered to must have said Hello and
+// advertised at least minProtocol, checked in the same critical section, else ErrAgentUnsupported.
+// It takes no lease and no cap -- it is for a stream kind whose agent needs a newer build to serve
+// it at all, not for one whose readers the agent limits.
+func (hub *Hub) SendAndRegisterStreamAtLeast(
+	streamID, agentID string,
+	kind StreamKind,
+	env *wire.Envelope,
+	minProtocol int,
+) error {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	sess, err := hub.sessionAtLeastLocked(agentID, minProtocol)
+	if err != nil {
+		return err
+	}
+
+	hub.streamsMu.Lock()
+	hub.streams[streamID] = &streamEntry{agentID: agentID, owner: sess, kind: kind}
+	hub.streamsMu.Unlock()
+
+	return hub.enqueueStreamStart(sess, streamID, env)
+}
+
+// sessionAtLeastLocked returns agentID's current session when its Hello has arrived and advertised
+// at least minProtocol. Checking the session rather than the stored agent row matters on a
+// downgrade: the row still says what the previous build spoke until the new Hello overwrites it.
+// Callers hold hub.mu, so the session checked is the one the action is then delivered to.
+func (hub *Hub) sessionAtLeastLocked(agentID string, minProtocol int) (*session, error) {
+	sess, ok := hub.sessions[agentID]
+	if !ok {
+		return nil, fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+	}
+
+	if !sess.helloSeen.Load() || sess.protocolVersion.Load() < int64(minProtocol) {
+		return nil, fmt.Errorf("agent %q: %w", agentID, ErrAgentUnsupported)
+	}
+
+	return sess, nil
 }
 
 // RenewStream extends a leased stream's lease and reports whether the stream is still registered.
@@ -360,7 +399,35 @@ func (hub *Hub) handleLogsChunk(sess *session, payload json.RawMessage) {
 		}
 	}
 
+	for i := range chunk.Lines {
+		sanitizeAttribution(&chunk.Lines[i], entry.kind)
+	}
+
 	hub.bus.Publish(eventbus.Event{Type: eventbus.EventLogsChunk, Payload: chunk})
+}
+
+// sanitizeAttribution keeps a line's task, slot and node only on a service stream, and there only
+// in the shape the agent was meant to send. The agent validates them too; this does not rely on
+// it, because the fields end up in a browser and an agent is not trusted to shape what a browser
+// shows. Only a service stream aggregates tasks, so on any other the fields mean nothing.
+func sanitizeAttribution(line *wire.LogLine, kind StreamKind) {
+	if kind != StreamKindService {
+		line.Task, line.Slot, line.Node = "", 0, ""
+
+		return
+	}
+
+	if !wire.ValidSwarmObjectID(line.Task) {
+		line.Task, line.Slot = "", 0
+	}
+
+	if line.Slot < 0 || line.Task == "" {
+		line.Slot = 0
+	}
+
+	if !wire.ValidLogNode(line.Node) {
+		line.Node = ""
+	}
 }
 
 func (hub *Hub) handleLogsEnd(sess *session, payload json.RawMessage) {
