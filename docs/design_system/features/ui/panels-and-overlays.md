@@ -130,7 +130,10 @@ The Logs tab is the shared surface for service-aggregated, task-scoped, and cont
 Toolbar contents:
 
 - **Source selector** — when multiple replicas/tasks exist, choose the task or container whose stream should be shown. For single-instance targets,
-  omit the selector.
+  omit the selector. The first option, and the default, is "All tasks", which streams the service aggregate; picking a task streams that task's
+  container. The list is the service's containers in inventory, exited ones included, running ones first — a task whose container was pruned
+  has no logs to read and is not listed. While the list loads the selector holds only "All tasks", disabled; when it cannot be loaded, the
+  selector's slot says "Task list unavailable" with a Retry, and the aggregated stream keeps running.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
 - **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls
   away.

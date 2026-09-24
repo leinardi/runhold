@@ -26,6 +26,10 @@
     "panelAriaLabel": "{title} runtime panel",
     "logs": {
       "sectionAriaLabel": "Logs",
+      "sourceAll": "All tasks",
+      "sourceAriaLabel": "Log source task",
+      "sourcesError": "Task list unavailable",
+      "sourcesRetry": "Retry",
       "liveTail": "Live tail",
       "liveTailTitle": "Stream new lines and stick to the bottom",
       "timestamps": "Timestamps",

@@ -13,7 +13,8 @@ Required features:
 - Search/filter text.
 - Per-container logs.
 - Per-service aggregated logs, each line prefixed with the task and node that wrote it.
-- Per-task logs.
+- Per-task logs. A service's Logs tab can stream one task instead of the aggregate: the task's lines come
+  through its container's stream (`POST /api/containers/{id}/logs`), so they carry no prefix.
 - Preserve timestamps where available.
 - Download logs if practical.
 

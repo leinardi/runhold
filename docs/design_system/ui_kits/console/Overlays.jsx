@@ -245,10 +245,11 @@ function LogsView({ service, data }) {
     const presetLabels = { "15m": "Last 15 minutes", "1h": "Last 1 hour", "6h": "Last 6 hours", "24h": "Last 24 hours", "7d": "Last 7 days" };
     setRangeLabel(presetKey && presetLabels[presetKey] ? presetLabels[presetKey] : `${_shortDT(val.from)} → ${_shortDT(val.to)}`);
   };
-  // Logs are task-scoped — the same instance list the Terminal tab exposes, so
-  // an operator can read the stream from one specific replica (review note).
+  // "All tasks" (the default) is the service's aggregated stream, each line prefixed
+  // with the task that wrote it; picking a task streams that task's container alone,
+  // so an operator can read one specific replica (review note).
   const tasks = resolveTasks(service, data);
-  const [task, setTask] = _useStateOv((tasks[0] && tasks[0].slot) || service.id + ".1");
+  const [task, setTask] = _useStateOv("all");
 
   if (service.logsAvailable === false) {
     return (
@@ -281,6 +282,7 @@ function LogsView({ service, data }) {
               <label className="logs-task">
                 <span className="faint">task</span>
                 <select value={task} onChange={(e) => setTask(e.target.value)} aria-label="Log source task">
+                  <option value="all">All tasks</option>
                   {tasks.map((t) => <option key={t.slot} value={t.slot}>{t.slot}</option>)}
                 </select>
               </label>

@@ -51,6 +51,8 @@ import RuntimePanelFrame from '@/components/runtime/RuntimePanelFrame.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 import { useRuntimeInspect } from '@/composables/useRuntimeInspect'
 import { useLogLineFormat } from '@/composables/useLogLineFormat'
+import { ALL_LOG_SOURCES, useLogSources } from '@/composables/useLogSources'
+import { describeLogsRange } from '@/lib/logsRange'
 import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
 
 const props = defineProps<{
@@ -95,6 +97,21 @@ const logsEnded = ref(false)
 const logsEndCode = ref<string | null>(null)
 const logsEndMessage = ref<string | null>(null)
 const logsEndReason = ref<string | null>(null)
+const {
+  sources: logsSources,
+  selected: logsSource,
+  selectedLabel: logsSourceLabel,
+  sourcesLoading: logsSourcesLoading,
+  sourcesError: logsSourcesError,
+  retrySources: retryLogsSources,
+  showSelector: showLogsSourceSelector,
+} = useLogSources({
+  enabled: () => activeTab.value === 'logs' && targetType.value === 'service',
+  serviceId: () => (targetType.value === 'service' ? targetId.value : null),
+  title: () => props.target.title,
+})
+// A picked task streams its own container; "All tasks" is the service's aggregated stream.
+const logsTaskContainerId = computed(() => (logsSource.value === ALL_LOG_SOURCES ? null : logsSource.value))
 
 interface TerminalTaskOption {
   containerId: string
@@ -146,7 +163,11 @@ const logsCapLabel = computed(() => (
 const logsStreamHeader = computed(() => (
   isNodeTarget.value
     ? t('drawer.logs.agentStreamHeader', { targetId: props.target.title, cap: logsCapLabel.value })
-    : t('drawer.logs.streamHeader', { targetId: targetId.value, range: logsRangeLabel.value, cap: logsCapLabel.value })
+    : t('drawer.logs.streamHeader', {
+      targetId: logsTaskContainerId.value ? logsSourceLabel.value : targetId.value,
+      range: logsRangeLabel.value,
+      cap: logsCapLabel.value,
+    })
 ))
 
 const logsTruncatedNote = computed(() => (
@@ -216,36 +237,11 @@ function targetLabel(type: RuntimeTargetType): string {
   return t('drawer.targetLabel.container')
 }
 
-// fallow-ignore-next-line complexity
 function updateLogsRange(value: DateRangeValue | null, presetKey: string | null) {
   logsRangeUserSet.value = true
-  if (!value?.from || !value.to) {
-    logsRangeLabel.value = t('drawer.range.allTime')
-    logsRange.value = null
-    restartLogs()
-    return
-  }
-  const presetLabels: Record<string, string> = {
-    '15m': t('drawer.range.preset15m'),
-    '1h': t('drawer.range.preset1h'),
-    '6h': t('drawer.range.preset6h'),
-    '24h': t('drawer.range.preset24h'),
-    '7d': t('drawer.range.preset7d'),
-  }
-  logsRangeLabel.value = presetKey && presetLabels[presetKey]
-    ? presetLabels[presetKey]
-    : `${shortDateTime(value.from)} -> ${shortDateTime(value.to)}`
-  logsRange.value = value
+  logsRangeLabel.value = describeLogsRange(value, presetKey, t)
+  logsRange.value = value?.from && value.to ? value : null
   restartLogs()
-}
-
-function shortDateTime(value: Date): string {
-  return value.toLocaleString([], {
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    month: 'short',
-  })
 }
 
 function stopRenewing() {
@@ -322,17 +318,6 @@ function buildLogsOptions(): LogsStartOptions {
   return opts
 }
 
-function downloadLogs() {
-  const text = filteredLogLines.value.map(formatLogLine).join('\n')
-  const blob = new Blob([text], { type: 'text/plain' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${targetType.value}-${targetId.value}-logs.txt`
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
 // fallow-ignore-next-line complexity
 async function startLogs() {
   if (activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
@@ -348,9 +333,9 @@ async function startLogs() {
   try {
     const started = isNodeTarget.value
       ? await startNodeAgentLogs()
-      : targetType.value === 'service'
+      : targetType.value === 'service' && !logsTaskContainerId.value
         ? await startServiceLogs(targetId.value, buildLogsOptions())
-        : await startContainerLogs(targetId.value, buildLogsOptions())
+        : await startContainerLogs(logsTaskContainerId.value ?? targetId.value, buildLogsOptions())
     if (request !== logsRequest) {
       void stopLogStream(started.streamId)
       return
@@ -478,6 +463,7 @@ watch(
 // tail size determines how much history the engine sends at stream start —
 // it cannot be changed mid-stream, so a new value requires a fresh stream.
 watch(logsLineCap, () => restartLogs())
+watch(logsSource, () => restartLogs())
 
 watch(
   activeTab,
@@ -556,6 +542,7 @@ onUnmounted(() => {
       v-model:logs-show-timestamps="logsShowTimestamps"
       v-model:logs-wrap="logsWrap"
       v-model:logs-search="logsSearch"
+      v-model:logs-source="logsSource"
       :logs-live="logsLive"
       :logs-loading="logsLoading"
       :logs-error="logsError"
@@ -570,9 +557,14 @@ onUnmounted(() => {
       :logs-cap-label="logsCapLabel"
       :filtered-log-lines="filteredLogLines"
       :format-log-line="formatLogLine"
+      :download-name="`${logsTaskContainerId ? 'container' : targetType}-${logsTaskContainerId ?? targetId}-logs.txt`"
+      :sources="logsSources"
+      :sources-loading="logsSourcesLoading"
+      :sources-error="logsSourcesError"
+      :show-source-selector="showLogsSourceSelector"
       @toggle-live="toggleLive"
       @range-change="updateLogsRange"
-      @download="downloadLogs"
+      @retry-sources="retryLogsSources"
     />
 
     <TerminalTab

@@ -25,6 +25,7 @@ import type { LogEndInfo } from '@/api/logEvents'
 import { mountWithQuery, makeQueryClient } from '@/test/mountQuery'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { QueryClient } from '@tanstack/vue-query'
+import { makeContainer } from '@/test/fixtures'
 
 import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
 
@@ -83,9 +84,14 @@ vi.mock('@/api/logEvents', async (importOriginal) => ({
   }),
 }))
 
+const containerMocks = vi.hoisted(() => ({
+  listAllContainers: vi.fn(),
+}))
+
 vi.mock('@/api/containers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/containers')>()),
   inspectContainer: inspectMocks.inspectContainer,
+  listAllContainers: containerMocks.listAllContainers,
 }))
 
 vi.mock('@/api/services', async (importOriginal) => ({
@@ -118,6 +124,7 @@ const globalStubs = {
 }
 
 function resetMocks() {
+  containerMocks.listAllContainers.mockReset().mockResolvedValue({ items: [], total: 0 })
   logMocks.startContainerLogs.mockClear()
   logMocks.startServiceLogs.mockClear()
   logMocks.startAgentLogs.mockClear()
@@ -279,6 +286,7 @@ describe('RuntimePanel logs', () => {
     expect(blobArg.type).toBe('text/plain')
     await expect(blobArg.text()).resolves.toContain('hello world')
     expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('container-ctr-1-logs.txt')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
 
     clickSpy.mockRestore()
@@ -394,6 +402,127 @@ describe('RuntimePanel logs', () => {
       expect(wrapper.text()).not.toContain('# stream ended')
     })
   }
+})
+
+// A service's Logs tab streams either the aggregate or one task's container, picked from the
+// service's containers in inventory. Real timers: the list is a real query, and TanStack schedules
+// its notifications on them.
+describe('RuntimePanel log sources', () => {
+  const serviceCase: PanelCase = { targetId: 'svc-1', targetType: 'service', title: 'web' }
+  const replicas = {
+    items: [
+      makeContainer({ containerId: 'ctr-a', name: '/web.1.aaa', taskId: 'aaa', serviceId: 'svc-1' }),
+      makeContainer({ containerId: 'ctr-b', name: '/web.2.bbb', taskId: 'bbb', serviceId: 'svc-1', status: 'exited' }),
+    ],
+    total: 2,
+  }
+
+  function sourceSelect(wrapper: ReturnType<typeof mountRuntimePanel>) {
+    return wrapper.find('select[aria-label="Log source task"]')
+  }
+
+  async function mountService(listing: unknown = replicas) {
+    resetMocks()
+    containerMocks.listAllContainers.mockResolvedValue(listing)
+    const wrapper = mountRuntimePanel(serviceCase)
+    await flushPromises()
+
+    return wrapper
+  }
+
+  it('streams the aggregate by default and lists the service\'s own containers', async () => {
+    const wrapper = await mountService()
+
+    expect(containerMocks.listAllContainers).toHaveBeenCalledWith({ serviceId: 'svc-1' }, expect.any(AbortSignal))
+    expect(logMocks.startServiceLogs).toHaveBeenCalledTimes(1)
+    expect(logMocks.startContainerLogs).not.toHaveBeenCalled()
+    const options = sourceSelect(wrapper).findAll('option').map((option) => option.text())
+    expect(options).toEqual(['All tasks', 'web.1.aaa', 'web.2.bbb · exited'])
+    expect((sourceSelect(wrapper).element as HTMLSelectElement).value).toBe('all')
+  })
+
+  it('stops the service stream and streams the picked task\'s container', async () => {
+    const wrapper = await mountService()
+
+    await sourceSelect(wrapper).setValue('ctr-b')
+    await flushPromises()
+
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-service', {})
+    expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-b', expect.objectContaining({ follow: true, tail: '1000' }))
+    expect(wrapper.text()).toContain('# streaming web.2.bbb · exited')
+
+    await sourceSelect(wrapper).setValue('all')
+    await flushPromises()
+
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1', {})
+    expect(logMocks.startServiceLogs).toHaveBeenCalledTimes(2)
+  })
+
+  it('names a download of one task after its container', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = await mountService()
+    await sourceSelect(wrapper).setValue('ctr-a')
+    await flushPromises()
+    ;(logMocks.onLines as unknown as (lines: LogLine[]) => void)([{ line: 'hello', stream: 'stdout' }])
+    await flushPromises()
+
+    await wrapper.findAll('button').find((b) => b.text().includes('Download'))!.trigger('click')
+
+    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('container-ctr-a-logs.txt')
+    clickSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('offers no selector for a single-task service', async () => {
+    const wrapper = await mountService({ items: [replicas.items[0]], total: 1 })
+
+    expect(sourceSelect(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Task list unavailable')
+  })
+
+  it('offers no selector, and lists nothing, for a container target', async () => {
+    resetMocks()
+    const wrapper = mountRuntimePanel()
+    await flushPromises()
+
+    expect(containerMocks.listAllContainers).not.toHaveBeenCalled()
+    expect(sourceSelect(wrapper).exists()).toBe(false)
+  })
+
+  it('says the task list is unavailable, keeps the aggregate running, and retries', async () => {
+    resetMocks()
+    containerMocks.listAllContainers.mockRejectedValueOnce(new Error('controller unreachable'))
+    const wrapper = mountRuntimePanel(serviceCase)
+    await flushPromises()
+
+    expect(sourceSelect(wrapper).exists()).toBe(false)
+    const notice = wrapper.find('.logs-source-error')
+    expect(notice.text()).toContain('Task list unavailable')
+    expect(notice.find('[title="controller unreachable"]').exists()).toBe(true)
+    expect(logMocks.startServiceLogs).toHaveBeenCalledTimes(1)
+
+    containerMocks.listAllContainers.mockResolvedValueOnce(replicas)
+    await notice.findAll('button').find((b) => b.text() === 'Retry')!.trigger('click')
+    await flushPromises()
+
+    expect(containerMocks.listAllContainers).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.logs-source-error').exists()).toBe(false)
+    expect(sourceSelect(wrapper).exists()).toBe(true)
+    expect(logMocks.startServiceLogs).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds the selector disabled on "All tasks" while the list loads', async () => {
+    resetMocks()
+    containerMocks.listAllContainers.mockReturnValue(new Promise(() => {}))
+    const wrapper = mountRuntimePanel(serviceCase)
+    await flushPromises()
+
+    const select = sourceSelect(wrapper)
+    expect(select.attributes('disabled')).toBeDefined()
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['All tasks'])
+  })
 })
 
 describe('RuntimePanel terminal', () => {

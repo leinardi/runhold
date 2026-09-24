@@ -32,10 +32,12 @@ import type { LogLine } from '@/api/logs'
 import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
+import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
+import LogsSourceSelect from '@/components/runtime/LogsSourceSelect.vue'
 
 // The logs tab renders what the panel body holds. The stream, its lines and every control live in
-// RuntimePanel, because this tab is mounted only while it is showing and the operator's range, line
-// cap, timestamps, wrap and search must survive a switch to another tab and back.
+// RuntimePanel, because this tab is mounted only while it is showing and the operator's source,
+// range, line cap, timestamps, wrap and search must survive a switch to another tab and back.
 const props = withDefaults(defineProps<{
   logsLive: boolean
   logsLoading: boolean
@@ -51,11 +53,24 @@ const props = withDefaults(defineProps<{
   logsCapLabel: string
   filteredLogLines: LogLine[]
   formatLogLine: (line: LogLine) => string
+  // What a download of the shown lines is saved as.
+  downloadName: string
   // A stream with no time window (an agent's own logs) shows no range picker.
   showRange?: boolean
+  // A service's tasks, for the source selector; a target with none never shows it.
+  sources?: LogSource[]
+  sourcesLoading?: boolean
+  sourcesError?: string | null
+  showSourceSelector?: boolean
 }>(), {
   showRange: true,
+  sources: () => [],
+  sourcesLoading: false,
+  sourcesError: null,
+  showSourceSelector: false,
 })
+
+const logsSource = defineModel<string>('logsSource', { default: ALL_LOG_SOURCES })
 
 const logsLineCap = defineModel<string>('logsLineCap', { required: true })
 const logsShowTimestamps = defineModel<boolean>('logsShowTimestamps', { required: true })
@@ -65,7 +80,7 @@ const logsSearch = defineModel<string>('logsSearch', { required: true })
 const emit = defineEmits<{
   toggleLive: []
   rangeChange: [value: DateRangeValue | null, presetKey: string | null]
-  download: []
+  retrySources: []
 }>()
 
 const { t } = useI18n()
@@ -83,6 +98,17 @@ const endFailure = computed<string | null>(() => {
   return null
 })
 
+// The lines as shown — search applied, prefix and timestamps as displayed — saved as a text file.
+function downloadLogs() {
+  const text = props.filteredLogLines.map(props.formatLogLine).join('\n')
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = props.downloadName
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function unsupportedText(): string {
   if (props.logsEndCode === 'service_logs_unsupported') return t('drawer.logs.serviceLogsUnsupported')
   return props.logsEndMessage || t('drawer.logs.driverUnsupported')
@@ -96,6 +122,15 @@ function unsupportedText(): string {
     :aria-label="t('drawer.logs.sectionAriaLabel')"
   >
     <div class="runtime-toolbar logs-toolbar">
+      <LogsSourceSelect
+        v-model="logsSource"
+        :sources="sources"
+        :loading="sourcesLoading"
+        :error="sourcesError"
+        :show-selector="showSourceSelector"
+        @retry="emit('retrySources')"
+      />
+
       <button
         class="logs-toggle"
         :class="{ on: logsLive }"
@@ -188,7 +223,7 @@ function unsupportedText(): string {
         type="button"
         :disabled="!filteredLogLines.length"
         :title="t('drawer.logs.downloadTitle')"
-        @click="emit('download')"
+        @click="downloadLogs"
       >
         <Download
           :size="13"
