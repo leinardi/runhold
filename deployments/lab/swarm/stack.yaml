@@ -33,6 +33,22 @@ services:
       replicas: 3
       labels: *managed
 
+  # 'replicated' serves HTTP from a scratch image with no shell; this one gives the terminal a
+  # service with several tasks to pick between.
+  replicated-shell:
+    image: alpine:3.20
+    command:
+      - sleep
+      - infinity
+    init: true
+    labels: *owned
+    logging: *logging
+    networks:
+      - appnet
+    deploy:
+      replicas: 3
+      labels: *managed
+
   global:
     image: registry.k8s.io/pause:3.10
     labels: *owned
