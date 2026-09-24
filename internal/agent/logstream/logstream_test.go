@@ -22,6 +22,8 @@ package logstream_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -48,10 +50,56 @@ type mockLogStreamer struct {
 	driver   string
 	readable bool
 	failErr  error // returned by StreamContainerLogs on doneCh close, instead of nil, if set
+
+	serviceInfo    dockerclient.ServiceLogInfo
+	serviceInfoErr error // returned by ServiceLogTarget, if set
+	serviceCalled  bool  // StreamServiceLogs ran
+	serviceOpts    dockerclient.ServiceLogOptions
 }
 
 func newMockLogStreamer() *mockLogStreamer {
-	return &mockLogStreamer{doneCh: make(chan struct{}), readable: true}
+	return &mockLogStreamer{
+		doneCh:      make(chan struct{}),
+		readable:    true,
+		serviceInfo: dockerclient.ServiceLogInfo{Readable: true, Multiplexed: true},
+	}
+}
+
+func (mlk *mockLogStreamer) ServiceLogTarget(
+	_ context.Context,
+	_ string,
+) (dockerclient.ServiceLogInfo, error) {
+	mlk.mu.Lock()
+	defer mlk.mu.Unlock()
+
+	return mlk.serviceInfo, mlk.serviceInfoErr
+}
+
+// StreamServiceLogs behaves like StreamContainerLogs: it blocks until complete, fail or the
+// context ends. A nil return while the context is live is what the real one gives when its until
+// deadline ends the stream.
+func (mlk *mockLogStreamer) StreamServiceLogs(
+	ctx context.Context,
+	_ string,
+	opts dockerclient.ServiceLogOptions,
+	_ dockerclient.ServiceLogInfo,
+	chunkFn dockerclient.LogChunkFn,
+) error {
+	mlk.mu.Lock()
+	mlk.serviceCalled = true
+	mlk.serviceOpts = opts
+	mlk.chunkFn = chunkFn
+	mlk.mu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("service logs: %w", ctx.Err())
+	case <-mlk.doneCh:
+		mlk.mu.Lock()
+		defer mlk.mu.Unlock()
+
+		return mlk.failErr
+	}
 }
 
 func (mlk *mockLogStreamer) StreamContainerLogs(
@@ -84,6 +132,13 @@ func (mlk *mockLogStreamer) ContainerLogDriver(
 	defer mlk.mu.Unlock()
 
 	return mlk.driver, mlk.readable, nil
+}
+
+func (mlk *mockLogStreamer) serviceStarted() bool {
+	mlk.mu.Lock()
+	defer mlk.mu.Unlock()
+
+	return mlk.serviceCalled
 }
 
 func (mlk *mockLogStreamer) complete() {
@@ -431,4 +486,245 @@ func TestManager_Stop_Noop_UnknownStream(t *testing.T) {
 
 	// Stopping a stream that does not exist must not panic.
 	mgr.Stop("nonexistent-stream")
+}
+
+// endRecorder captures the end frame a stream sends.
+type endRecorder struct {
+	mu  sync.Mutex
+	end *wire.LogsEndPayload
+}
+
+func (rec *endRecorder) sendFn(msgType wire.MessageType, payload any) error {
+	if msgType != wire.TypeLogsEnd {
+		return nil
+	}
+
+	end, ok := payload.(wire.LogsEndPayload)
+	if ok {
+		rec.mu.Lock()
+		rec.end = &end
+		rec.mu.Unlock()
+	}
+
+	return nil
+}
+
+func (rec *endRecorder) wait(t *testing.T) wire.LogsEndPayload {
+	t.Helper()
+
+	testsync.WaitFor(t, streamWait, "the end frame", func() bool {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+
+		return rec.end != nil
+	})
+
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+
+	return *rec.end
+}
+
+func assertEnd(t *testing.T, got wire.LogsEndPayload, reason string, code wire.ErrorCode) {
+	t.Helper()
+
+	if got.Reason != reason || got.Code != code {
+		t.Errorf("end = %+v, want reason %q code %q", got, reason, code)
+	}
+}
+
+// startService starts a service stream and waits for StreamServiceLogs to be reached.
+func startService(
+	t *testing.T,
+	mock *mockLogStreamer,
+	streamID string,
+	opts dockerclient.ServiceLogOptions,
+) (*logstream.Manager, *endRecorder) {
+	t.Helper()
+
+	mgr := logstream.New(mock)
+	rec := &endRecorder{}
+
+	mgr.StartService(context.Background(), streamID, "service-1", opts, rec.sendFn)
+
+	testsync.WaitFor(t, streamWait, "the service stream to start", mock.serviceStarted)
+
+	return mgr, rec
+}
+
+func TestManager_Service_NaturalEndIsEOF(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	_, rec := startService(
+		t,
+		mock,
+		"svc-eof",
+		dockerclient.ServiceLogOptions{Tail: "5", Follow: true},
+	)
+
+	mock.complete()
+
+	assertEnd(t, rec.wait(t), "eof", "")
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+
+	if mock.serviceOpts.Tail != "5" || !mock.serviceOpts.Follow {
+		t.Errorf("service opts = %+v, want the caller's", mock.serviceOpts)
+	}
+
+	if mock.called {
+		t.Error("a service stream must not read a container's logs")
+	}
+}
+
+// TestManager_Service_UntilDeadlineIsEOF: StreamServiceLogs returns nil when its until deadline
+// ends a followed stream, and that must read as a natural end, not an error or a stop.
+func TestManager_Service_UntilDeadlineIsEOF(t *testing.T) {
+	t.Parallel()
+
+	until := time.Now().Add(time.Minute)
+	mock := newMockLogStreamer()
+	_, rec := startService(
+		t,
+		mock,
+		"svc-until",
+		dockerclient.ServiceLogOptions{Follow: true, Until: until},
+	)
+
+	mock.complete()
+
+	assertEnd(t, rec.wait(t), "eof", "")
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+
+	if !mock.serviceOpts.Until.Equal(until) {
+		t.Errorf("until = %v, want %v handed to the streamer", mock.serviceOpts.Until, until)
+	}
+}
+
+func TestManager_Service_StreamErrorIsError(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	_, rec := startService(t, mock, "svc-error", dockerclient.ServiceLogOptions{})
+
+	mock.fail(errSimulatedStreamFailure)
+
+	got := rec.wait(t)
+	assertEnd(t, got, "error", wire.ErrorCodeInternal)
+
+	if !strings.Contains(got.Message, errSimulatedStreamFailure.Error()) {
+		t.Errorf("message = %q, want the stream error", got.Message)
+	}
+}
+
+func TestManager_Service_StopIsStopped(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mgr, rec := startService(t, mock, "svc-stop", dockerclient.ServiceLogOptions{Follow: true})
+
+	mgr.Stop("svc-stop")
+
+	assertEnd(t, rec.wait(t), "stopped", "")
+}
+
+func TestManager_Service_UnreadableDriverBeforeStream(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mock.serviceInfo = dockerclient.ServiceLogInfo{Driver: "none", Readable: false}
+
+	mgr := logstream.New(mock)
+	rec := &endRecorder{}
+
+	mgr.StartService(
+		context.Background(),
+		"svc-driver",
+		"service-1",
+		dockerclient.ServiceLogOptions{},
+		rec.sendFn,
+	)
+
+	got := rec.wait(t)
+	assertEnd(t, got, "unsupported", wire.ErrorCodeLogDriverUnsupported)
+
+	if got.Message == "" {
+		t.Error("message: got empty, want the driver named")
+	}
+
+	if mock.serviceStarted() {
+		t.Error("StreamServiceLogs must not be called for an unreadable explicit driver")
+	}
+}
+
+// daemonDriverError is what StreamServiceLogs returns when a node's default driver cannot be read
+// back: the daemon's own text, wrapping ErrLogDriverUnsupported.
+type daemonDriverError struct{}
+
+func (daemonDriverError) Error() string { return "configured logging driver does not support reading" }
+
+func (daemonDriverError) Unwrap() error { return dockerclient.ErrLogDriverUnsupported }
+
+func TestManager_Service_UnreadableDriverMidStream(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	_, rec := startService(t, mock, "svc-driver-mid", dockerclient.ServiceLogOptions{Follow: true})
+
+	mock.fail(daemonDriverError{})
+
+	got := rec.wait(t)
+	assertEnd(t, got, "unsupported", wire.ErrorCodeLogDriverUnsupported)
+
+	if got.Message != (daemonDriverError{}).Error() {
+		t.Errorf("message = %q, want the daemon's own text", got.Message)
+	}
+}
+
+func TestManager_Service_NoContainerSpec(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mock.serviceInfoErr = fmt.Errorf("inspect: %w", dockerclient.ErrServiceLogsUnsupported)
+
+	mgr := logstream.New(mock)
+	rec := &endRecorder{}
+
+	mgr.StartService(
+		context.Background(),
+		"svc-spec",
+		"service-1",
+		dockerclient.ServiceLogOptions{},
+		rec.sendFn,
+	)
+
+	assertEnd(t, rec.wait(t), "unsupported", wire.ErrorCodeServiceLogsUnsupported)
+
+	if mock.serviceStarted() {
+		t.Error("StreamServiceLogs must not be called for a service with no container")
+	}
+}
+
+func TestManager_Service_TargetLookupFailureIsError(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mock.serviceInfoErr = errSimulatedStreamFailure
+
+	mgr := logstream.New(mock)
+	rec := &endRecorder{}
+
+	mgr.StartService(
+		context.Background(),
+		"svc-lookup",
+		"service-1",
+		dockerclient.ServiceLogOptions{},
+		rec.sendFn,
+	)
+
+	assertEnd(t, rec.wait(t), "error", wire.ErrorCodeInternal)
 }

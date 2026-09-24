@@ -190,7 +190,7 @@ type HelloPayload struct {
 }
 
 // ProtocolVersion is the protocol version this build's agent advertises in Hello.
-const ProtocolVersion = 3
+const ProtocolVersion = 4
 
 // ProtocolVersionComposeCapability is the lowest protocol version whose agent reports Compose
 // capability at all. Below it, an absent report is permanent and the answer is to upgrade the agent.
@@ -220,6 +220,12 @@ const ProtocolVersionPingPong = 2
 // dispatches, because a lower-version agent would conformantly ignore the unknown action and the
 // browser would wait on a stream that never starts.
 const ProtocolVersionAgentLogs = 3
+
+// ProtocolVersionServiceLogs is the lowest protocol version whose agent can stream a Swarm
+// service's logs (ActionServiceLogsStart). The controller checks it against the live session's
+// Hello before it dispatches, because a lower-version agent would conformantly ignore the unknown
+// action and the browser would wait on a stream that never starts.
+const ProtocolVersionServiceLogs = 4
 
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on

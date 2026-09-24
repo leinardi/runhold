@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package logstream manages active container log streams on the agent side.
+// Package logstream manages active container and Swarm service log streams on the agent side.
 package logstream
 
 import (
@@ -44,6 +44,30 @@ type logStreamer interface {
 		ctx context.Context,
 		containerID string,
 	) (driver string, readable bool, err error)
+	ServiceLogTarget(ctx context.Context, serviceID string) (dockerclient.ServiceLogInfo, error)
+	StreamServiceLogs(
+		ctx context.Context,
+		serviceID string,
+		opts dockerclient.ServiceLogOptions,
+		info dockerclient.ServiceLogInfo,
+		chunkFn dockerclient.LogChunkFn,
+	) error
+}
+
+// targetKind says which Engine read a stream uses.
+type targetKind int
+
+const (
+	targetContainer targetKind = iota
+	targetService
+)
+
+// logTarget is what one stream reads: its kind, its ID, and the options for that kind's read.
+type logTarget struct {
+	kind          targetKind
+	id            string
+	containerOpts dockerclient.LogStreamOptions
+	serviceOpts   dockerclient.ServiceLogOptions
 }
 
 // SendFn sends a wire message to the controller.
@@ -74,13 +98,29 @@ func (mgr *Manager) Start(
 	opts dockerclient.LogStreamOptions,
 	sendFn SendFn,
 ) {
-	streamCtx, cancel := context.WithCancel(ctx)
+	mgr.launch(
+		ctx,
+		streamID,
+		&logTarget{kind: targetContainer, id: containerID, containerOpts: opts},
+		sendFn,
+	)
+}
 
-	mgr.mu.Lock()
-	mgr.streams[streamID] = cancel
-	mgr.mu.Unlock()
-
-	go mgr.run(streamCtx, cancel, streamID, containerID, opts, sendFn)
+// StartService begins a Swarm service's log stream, aggregated across its tasks. This agent must
+// run on a manager: only a manager's engine serves service logs. It ends and is stopped exactly
+// like a container's stream.
+func (mgr *Manager) StartService(
+	ctx context.Context,
+	streamID, serviceID string,
+	opts dockerclient.ServiceLogOptions,
+	sendFn SendFn,
+) {
+	mgr.launch(
+		ctx,
+		streamID,
+		&logTarget{kind: targetService, id: serviceID, serviceOpts: opts},
+		sendFn,
+	)
 }
 
 // Stop cancels the active stream with the given streamID.
@@ -111,11 +151,21 @@ func (mgr *Manager) StopAll() {
 	}
 }
 
+func (mgr *Manager) launch(ctx context.Context, streamID string, target *logTarget, sendFn SendFn) {
+	streamCtx, cancel := context.WithCancel(ctx)
+
+	mgr.mu.Lock()
+	mgr.streams[streamID] = cancel
+	mgr.mu.Unlock()
+
+	go mgr.run(streamCtx, cancel, streamID, target, sendFn)
+}
+
 func (mgr *Manager) run(
 	ctx context.Context,
 	cancel context.CancelFunc,
-	streamID, containerID string,
-	opts dockerclient.LogStreamOptions,
+	streamID string,
+	target *logTarget,
 	sendFn SendFn,
 ) {
 	defer func() {
@@ -126,23 +176,6 @@ func (mgr *Manager) run(
 		mgr.mu.Unlock()
 	}()
 
-	driver, readable, driverErr := mgr.streamer.ContainerLogDriver(ctx, containerID)
-	if driverErr != nil {
-		logger.L().Warn("logstream: driver check",
-			slog.String("stream_id", streamID),
-			slog.String("err", driverErr.Error()),
-		)
-	} else if !readable {
-		logger.L().Info("logstream: unsupported log driver",
-			slog.String("stream_id", streamID),
-			slog.String("driver", driver),
-		)
-		sendLogsEnd(streamID, "unsupported", wire.ErrorCodeLogDriverUnsupported,
-			fmt.Sprintf("logging driver %q does not support reading logs back", driver), sendFn)
-
-		return
-	}
-
 	chunkFn := func(lines []wire.LogLine) error {
 		return sendFn(wire.TypeLogsChunk, wire.LogsChunkPayload{
 			StreamID: streamID,
@@ -150,7 +183,125 @@ func (mgr *Manager) run(
 		})
 	}
 
-	streamErr := mgr.streamer.StreamContainerLogs(ctx, containerID, opts, chunkFn)
+	var streamErr error
+
+	switch target.kind {
+	case targetService:
+		var ended bool
+
+		streamErr, ended = mgr.streamService(ctx, streamID, target, chunkFn, sendFn)
+		if ended {
+			return
+		}
+	case targetContainer:
+		if mgr.refuseUnreadableContainer(ctx, streamID, target.id, sendFn) {
+			return
+		}
+
+		streamErr = mgr.streamer.StreamContainerLogs(ctx, target.id, target.containerOpts, chunkFn)
+	}
+
+	finish(ctx, streamID, streamErr, sendFn)
+}
+
+// refuseUnreadableContainer ends the stream as unsupported when the container's logging driver
+// cannot be read back, and reports whether it did.
+func (mgr *Manager) refuseUnreadableContainer(
+	ctx context.Context,
+	streamID, containerID string,
+	sendFn SendFn,
+) bool {
+	driver, readable, driverErr := mgr.streamer.ContainerLogDriver(ctx, containerID)
+	if driverErr != nil {
+		logger.L().Warn("logstream: driver check",
+			slog.String("stream_id", streamID),
+			slog.String("err", driverErr.Error()),
+		)
+
+		return false
+	}
+
+	if readable {
+		return false
+	}
+
+	sendDriverUnsupported(streamID, driver, sendFn)
+
+	return true
+}
+
+// streamService reads a service's logs. ended is true when it already sent the end frame itself --
+// the service cannot be read at all, or a node's logging driver refused partway through;
+// otherwise the stream's own result is returned for finish.
+func (mgr *Manager) streamService(
+	ctx context.Context,
+	streamID string,
+	target *logTarget,
+	chunkFn dockerclient.LogChunkFn,
+	sendFn SendFn,
+) (streamErr error, ended bool) {
+	info, err := mgr.streamer.ServiceLogTarget(ctx, target.id)
+
+	switch {
+	case errors.Is(err, dockerclient.ErrServiceLogsUnsupported):
+		logger.L().Info("logstream: service has no container", slog.String("stream_id", streamID))
+		sendLogsEnd(
+			streamID,
+			"unsupported",
+			wire.ErrorCodeServiceLogsUnsupported,
+			err.Error(),
+			sendFn,
+		)
+
+		return nil, true
+	case err != nil:
+		return fmt.Errorf("service log target: %w", err), false
+	case !info.Readable:
+		sendDriverUnsupported(streamID, info.Driver, sendFn)
+
+		return nil, true
+	}
+
+	err = mgr.streamer.StreamServiceLogs(ctx, target.id, target.serviceOpts, info, chunkFn)
+
+	// With no explicit driver each node's own default applies, and a node whose default cannot be
+	// read back fails the stream once it reaches one of that node's tasks -- in the daemon's own
+	// words, which are what the operator is shown. A stop that raced it is still a stop.
+	if errors.Is(err, dockerclient.ErrLogDriverUnsupported) && ctx.Err() == nil {
+		logger.L().Info("logstream: node log driver unsupported",
+			slog.String("stream_id", streamID),
+			slog.String("err", err.Error()),
+		)
+		sendLogsEnd(
+			streamID,
+			"unsupported",
+			wire.ErrorCodeLogDriverUnsupported,
+			err.Error(),
+			sendFn,
+		)
+
+		return nil, true
+	}
+
+	if err != nil {
+		return fmt.Errorf("stream service logs: %w", err), false
+	}
+
+	// nil includes the stream reaching its until bound, which ends eof like any natural end.
+	return nil, false
+}
+
+func sendDriverUnsupported(streamID, driver string, sendFn SendFn) {
+	logger.L().Info("logstream: unsupported log driver",
+		slog.String("stream_id", streamID),
+		slog.String("driver", driver),
+	)
+	sendLogsEnd(streamID, "unsupported", wire.ErrorCodeLogDriverUnsupported,
+		fmt.Sprintf("logging driver %q does not support reading logs back", driver), sendFn)
+}
+
+// finish sends the end frame for a stream that ran.
+func finish(ctx context.Context, streamID string, streamErr error, sendFn SendFn) {
 	isRealErr := streamErr != nil && !errors.Is(streamErr, context.Canceled)
 
 	// Check ctx.Err() before the deferred cancel() runs, to distinguish natural EOF from Stop().

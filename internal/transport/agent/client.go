@@ -539,6 +539,8 @@ func (cli *Client) handleActionRequest(
 		cli.handleLogsStop(&req, sendFn)
 	case wire.ActionAgentLogsStart:
 		cli.handleAgentLogsStart(ctx, &req, sendFn)
+	case wire.ActionServiceLogsStart:
+		cli.handleServiceLogsStart(ctx, &req, sendFn)
 	case wire.ActionTerminalStart:
 		cli.handleTerminalStart(ctx, &req, sendFn)
 	case wire.ActionTerminalStop:
@@ -564,26 +566,82 @@ func (cli *Client) handleLogsStart(
 	req *wire.ActionRequestPayload,
 	sendFn collector.SendFn,
 ) {
-	streamID := req.Params["stream_id"]
-	opts := dockerclient.LogStreamOptions{
+	streamID, opts := logsStartParams(req)
+
+	// Start is non-blocking: it launches a goroutine that streams and sends chunks.
+	cli.logMgr.Start(ctx, streamID, req.TargetID, opts, sendFn)
+
+	sendLogsStartResult(req, streamID, nil, sendFn)
+}
+
+// handleServiceLogsStart streams a Swarm service's logs. It takes logs.start's parameters, with
+// until parsed here: the Engine ignores until for a service, so the agent enforces it itself.
+func (cli *Client) handleServiceLogsStart(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+	sendFn collector.SendFn,
+) {
+	streamID, opts := logsStartParams(req)
+	serviceOpts := dockerclient.ServiceLogOptions{
+		Tail:       opts.Tail,
+		Follow:     opts.Follow,
+		Timestamps: opts.Timestamps,
+		Since:      opts.Since,
+	}
+
+	if opts.Until != "" {
+		// The controller validated it as RFC3339 already; a value that still does not parse is
+		// refused rather than read as unbounded.
+		until, err := time.Parse(time.RFC3339, opts.Until)
+		if err != nil {
+			sendLogsStartResult(req, streamID, &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "invalid service logs start params: until must be RFC3339",
+			}, sendFn)
+
+			return
+		}
+
+		serviceOpts.Until = until
+	}
+
+	cli.logMgr.StartService(ctx, streamID, req.TargetID, serviceOpts, sendFn)
+
+	sendLogsStartResult(req, streamID, nil, sendFn)
+}
+
+// logsStartParams reads the parameters logs.start and servicelogs.start share.
+func logsStartParams(req *wire.ActionRequestPayload) (string, dockerclient.LogStreamOptions) {
+	return req.Params["stream_id"], dockerclient.LogStreamOptions{
 		Tail:       req.Params["tail"],
 		Follow:     req.Params["follow"] == "true",
 		Timestamps: req.Params["timestamps"] == "true",
 		Since:      req.Params["since"],
 		Until:      req.Params["until"],
 	}
+}
 
-	// Start is non-blocking: it launches a goroutine that streams and sends chunks.
-	cli.logMgr.Start(ctx, streamID, req.TargetID, opts, sendFn)
-
+// sendLogsStartResult answers a log stream's start action: success, or failure with refusal.
+func sendLogsStartResult(
+	req *wire.ActionRequestPayload,
+	streamID string,
+	refusal *wire.ErrorPayload,
+	sendFn collector.SendFn,
+) {
 	result := wire.ActionResultPayload{
 		OperationID: req.OperationID,
 		Status:      wire.ActionStatusSuccess,
 	}
 
+	if refusal != nil {
+		result.Status = wire.ActionStatusFailure
+		result.Error = refusal
+	}
+
 	sendErr := sendFn(wire.TypeActionResult, result)
 	if sendErr != nil {
 		logger.L().Warn("send logs start result",
+			slog.String("action", string(req.Action)),
 			slog.String("stream_id", streamID),
 			slog.String("err", sendErr.Error()),
 		)
