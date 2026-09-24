@@ -18,9 +18,10 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldAlert, AlertTriangle, ArrowRight, Info } from '@lucide/vue'
+import ConfirmConsequences from '@/components/confirm/ConfirmConsequences.vue'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -36,6 +37,7 @@ import { Switch } from '@/components/ui/switch'
 const props = withDefaults(defineProps<{
   open: boolean
   title: string
+  /** Plain text, and the fallback for the description slot, which carries markup when it is needed. */
   description: string
   confirmLabel?: string
   protected?: boolean
@@ -71,6 +73,14 @@ const props = withDefaults(defineProps<{
   scopeNode?: string
   /** Adds the "IaC may recreate this" line — true for anything a deployment declares. */
   mayBeRecreated?: boolean
+  /** The wide modal, for a body that is an account (steps and a note) rather than a sentence. */
+  wide?: boolean
+  /** Replaces the header icon. A blocked action keeps the shield: that it is blocked comes first. */
+  icon?: Component | null
+  confirmIcon?: Component | null
+  stepsTitle?: string
+  /** What happens, in order. A lead is set in bold before its text — markup without v-html. */
+  steps?: Array<{ lead?: string; text: string }> | null
 }>(), {
   // Every optional prop is defaulted explicitly rather than left implicit: the reason danger needed
   // one at all is that Vue casts an absent Boolean-typed prop to false.
@@ -85,6 +95,10 @@ const props = withDefaults(defineProps<{
   blockedReason: null,
   scope: undefined,
   scopeNode: undefined,
+  icon: null,
+  confirmIcon: null,
+  stepsTitle: undefined,
+  steps: null,
 })
 
 const emit = defineEmits<{
@@ -106,6 +120,12 @@ const isUnsupported = computed(() => !!props.blockedReason)
 
 const isBlocked = computed(() => isUnsupported.value || protectedBlocks.value)
 
+const headerIcon = computed(() => {
+  if (isBlocked.value) return { is: ShieldAlert, tone: 'danger' }
+
+  return { is: props.icon ?? (isDanger.value ? AlertTriangle : Info), tone: isDanger.value ? 'warn' : 'info' }
+})
+
 // The opt-in must never survive a close — the next open (even for the same action) starts unset.
 watch(() => props.open, (isOpen) => {
   if (isOpen) optIn.value = false
@@ -117,34 +137,46 @@ watch(() => props.open, (isOpen) => {
     :open="open"
     @update:open="(v) => !v && emit('cancel')"
   >
-    <AlertDialogContent class="dialog-content gap-4">
+    <AlertDialogContent
+      class="dialog-content gap-4"
+      :class="{ 'confirm--wide': wide }"
+    >
       <AlertDialogHeader class="gap-3">
         <div class="flex items-center gap-3">
-          <ShieldAlert
-            v-if="isBlocked"
-            class="shrink-0 dialog-icon--danger"
-            :size="20"
-            :stroke-width="1.75"
-            aria-hidden="true"
-          />
-          <AlertTriangle
-            v-else-if="isDanger"
-            class="shrink-0 dialog-icon--warn"
-            :size="20"
-            :stroke-width="1.75"
-            aria-hidden="true"
-          />
-          <Info
-            v-else
-            class="shrink-0 dialog-icon--info"
+          <component
+            :is="headerIcon.is"
+            :class="['shrink-0', `dialog-icon--${headerIcon.tone}`]"
             :size="20"
             :stroke-width="1.75"
             aria-hidden="true"
           />
           <AlertDialogTitle>{{ title }}</AlertDialogTitle>
         </div>
-        <AlertDialogDescription>{{ description }}</AlertDialogDescription>
+        <AlertDialogDescription>
+          <slot name="description">
+            {{ description }}
+          </slot>
+        </AlertDialogDescription>
       </AlertDialogHeader>
+
+      <div
+        v-if="steps?.length"
+        class="md-steps"
+      >
+        <div class="md-steps-k">
+          {{ stepsTitle ?? t('dialogs.confirm.whatWillHappen.title') }}
+        </div>
+        <ul>
+          <li
+            v-for="(step, idx) in steps"
+            :key="idx"
+          >
+            <template v-if="step.lead">
+              <b>{{ step.lead }}</b>{{ ' ' }}
+            </template>{{ step.text }}
+          </li>
+        </ul>
+      </div>
 
       <!-- Same shape as the digest-refresh preflight: two labelled rows on the shared grid, not a
            single from-arrow-to line that lines up with nothing around it. -->
@@ -207,101 +239,84 @@ watch(() => props.open, (isOpen) => {
         <span class="pf-meta-value">{{ lastSeenUsed.relative }}</span>
       </div>
 
-      <div
-        v-if="whatWillHappen?.length"
-        class="pf-meta-section"
+      <ConfirmConsequences
+        :what-will-happen="whatWillHappen"
+        :scope="scope"
+        :scope-node="scopeNode"
+        :may-be-recreated="mayBeRecreated"
+        :show-iac-note="!isBlocked"
       >
-        <p class="pf-meta-title">
-          {{ t('dialogs.confirm.whatWillHappen.title') }}
-        </p>
-        <ul class="pf-consequences">
-          <li
-            v-for="(item, idx) in whatWillHappen"
-            :key="idx"
-            :class="['pf-consequence', `pf-consequence--${item.kind}`]"
-          >
-            {{ item.text }}
-          </li>
-        </ul>
-      </div>
-
-      <div
-        v-if="showOptIn"
-        class="opt-in-row"
-      >
-        <Switch
-          id="confirm-opt-in"
-          v-model="optIn"
-        />
-        <label
-          for="confirm-opt-in"
-          class="opt-in-copy"
-        >
-          <span class="opt-in-label">{{ optInLabel }}</span>
-          <span class="opt-in-desc">{{ optInDescription }}</span>
-        </label>
-      </div>
-
-      <div
-        v-if="isUnsupported"
-        class="block-notice"
-      >
-        <ShieldAlert
-          :size="14"
-          :stroke-width="2"
-          aria-hidden="true"
-        />
-        <span>{{ blockedReason }}</span>
-      </div>
-
-      <div
-        v-else-if="protectedBlocks"
-        class="block-notice"
-      >
-        <ShieldAlert
-          :size="14"
-          :stroke-width="2"
-          aria-hidden="true"
-        />
-        <i18n-t
+        <div
           v-if="showOptIn"
-          keypath="dialogs.confirm.protectedOverridable"
-          tag="span"
-          scope="global"
+          class="opt-in-row"
         >
-          <template #label>
-            <code>runhold.prune.protect=true</code>
-          </template>
-        </i18n-t>
-        <i18n-t
-          v-else
-          keypath="dialogs.confirm.protectedNotice"
-          tag="span"
-          scope="global"
+          <Switch
+            id="confirm-opt-in"
+            v-model="optIn"
+          />
+          <label
+            for="confirm-opt-in"
+            class="opt-in-copy"
+          >
+            <span class="opt-in-label">{{ optInLabel }}</span>
+            <span class="opt-in-desc">{{ optInDescription }}</span>
+          </label>
+        </div>
+
+        <div
+          v-if="isUnsupported"
+          class="block-notice"
         >
-          <template #label>
-            <code>runhold.prune.protect=true</code>
-          </template>
-        </i18n-t>
-      </div>
+          <ShieldAlert
+            :size="14"
+            :stroke-width="2"
+            aria-hidden="true"
+          />
+          <span>{{ blockedReason }}</span>
+        </div>
 
-      <p
-        v-if="scope"
-        class="pf-scope"
-      >
-        {{
-          scope === 'cluster'
-            ? t('dialogs.confirm.scope.cluster')
-            : t('dialogs.confirm.scope.node', { node: scopeNode ?? t('dialogs.confirm.scope.thisNode') })
-        }}
-      </p>
+        <div
+          v-else-if="protectedBlocks"
+          class="block-notice"
+        >
+          <ShieldAlert
+            :size="14"
+            :stroke-width="2"
+            aria-hidden="true"
+          />
+          <i18n-t
+            v-if="showOptIn"
+            keypath="dialogs.confirm.protectedOverridable"
+            tag="span"
+            scope="global"
+          >
+            <template #label>
+              <code>runhold.prune.protect=true</code>
+            </template>
+          </i18n-t>
+          <i18n-t
+            v-else
+            keypath="dialogs.confirm.protectedNotice"
+            tag="span"
+            scope="global"
+          >
+            <template #label>
+              <code>runhold.prune.protect=true</code>
+            </template>
+          </i18n-t>
+        </div>
 
-      <p
-        v-if="!isBlocked"
-        class="iac-note"
-      >
-        {{ mayBeRecreated ? t('dialogs.confirm.iacRecreate') : t('dialogs.confirm.iacNote') }}
-      </p>
+        <div
+          v-if="$slots.note"
+          class="md-note"
+        >
+          <Info
+            :size="14"
+            aria-hidden="true"
+          />
+          <span><slot name="note" /></span>
+        </div>
+      </ConfirmConsequences>
 
       <AlertDialogFooter>
         <AlertDialogCancel @click="emit('cancel')">
@@ -312,6 +327,12 @@ watch(() => props.open, (isOpen) => {
           :variant="isDanger ? 'danger-solid' : 'default'"
           @click="!isBlocked && emit('confirm', optIn)"
         >
+          <component
+            :is="confirmIcon"
+            v-if="confirmIcon"
+            :size="14"
+            aria-hidden="true"
+          />
           {{ confirmLabel ?? t('dialogs.confirm.confirm') }}
         </AlertDialogAction>
       </AlertDialogFooter>
@@ -332,34 +353,12 @@ watch(() => props.open, (isOpen) => {
   color: var(--info);
 }
 
-.pf-meta-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.pf-meta-title {
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--fg-muted);
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.pf-scope {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin: 0;
-}
-
 .pf-meta-value {
   font-size: var(--text-sm);
   color: var(--fg-primary);
 }
 
-.pf-used-by,
-.pf-consequences {
+.pf-used-by {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -379,26 +378,6 @@ watch(() => props.open, (isOpen) => {
 
 .pf-link:hover {
   text-decoration: underline;
-}
-
-.pf-consequence {
-  font-size: var(--text-sm);
-  padding-left: var(--space-3);
-  position: relative;
-}
-
-.pf-consequence::before {
-  content: '·';
-  position: absolute;
-  left: 0;
-}
-
-.pf-consequence--warning {
-  color: var(--warn);
-}
-
-.pf-consequence--destructive {
-  color: var(--danger);
 }
 
 .opt-in-row {
@@ -439,11 +418,5 @@ watch(() => props.open, (isOpen) => {
   padding: var(--space-3);
   font-size: var(--text-sm);
   color: var(--danger);
-}
-
-.iac-note {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  margin: 0;
 }
 </style>

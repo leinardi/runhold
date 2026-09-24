@@ -223,6 +223,15 @@ The panel's geometry — 380px default, 200px minimum, 240px of page, 24px
 keyboard step, and the 440px split minimum — is behaviour, not styling. It
 lives as named constants in `web/src/composables/useRuntimePanelGeometry.ts`.
 
+## Modal tokens
+
+The confirmation modal's widths. The default is the modal's own: 452px in the
+kit's `.modal`, the dialog primitive's width in the console.
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--modal-w-wide` | 540px | A confirmation whose body is an account — a steps list and a note — rather than a sentence (`.modal.wide` in the kit, `.confirm--wide` in the console) |
+
 ## Motion tokens
 
 Calm and quick — no bounce, no spring:

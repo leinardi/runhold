@@ -137,7 +137,7 @@
 }
 
 .modal.wide {
-    width: 540px;
+    width: var(--modal-w-wide);
 }
 
 .modal .md-steps {

@@ -78,3 +78,85 @@
 .pf-v.ok {
   color: var(--ok-fg);
 }
+
+/* ---- Confirmation sections ---------------------------------------------- */
+/* A labelled section of a confirmation (Used by, Last seen, What will happen). Shared by
+   ConfirmDangerDialog and ConfirmConsequences, which render these sections on the same grid. */
+.pf-meta-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pf-meta-title {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+}
+
+/* A confirmation whose body is an account rather than a sentence — the steps list and its note —
+   gets the kit's wide modal (.modal.wide). Unlayered, so it outranks the primitive's max-w-lg
+   utility. */
+.confirm--wide {
+  max-width: var(--modal-w-wide);
+}
+
+/* ---- Steps and note (kit dialog.css .md-steps / .md-note) --------------- */
+/* An ordered account of what changes, and what does not, for an action whose effect is not one
+   line — credential revocation. The kit's side margins are dropped: the primitive already pads its
+   content, and the dialog grid spaces the sections. */
+.md-steps {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-2-5) var(--space-3);
+}
+
+.md-steps-k {
+  font-family: var(--font-cond);
+  font-size: var(--text-micro);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  margin-bottom: var(--space-1-5);
+}
+
+.md-steps ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  list-style: disc;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  line-height: var(--lh-normal);
+  text-wrap: pretty;
+}
+
+.md-steps li::marker {
+  color: var(--fg-faint);
+}
+
+.md-steps b,
+.md-note b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+.md-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  line-height: var(--lh-normal);
+}
+
+.md-note > svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+  color: var(--info);
+}

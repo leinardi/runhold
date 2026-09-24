@@ -413,6 +413,9 @@
   --panel-handle-hit: 11px;
   --panel-grip-w: 36px;
 
+  /* Wide confirmation modal; see tokens.md § Modal tokens. */
+  --modal-w-wide: 540px;
+
   --radius-xs: 3px;
   --radius-sm: 5px;
   --radius-md: 7px;

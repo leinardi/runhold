@@ -19,19 +19,17 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronDown, ChevronUp, CircleAlert, Info, Radio, ShieldOff } from '@lucide/vue'
+import { ChevronDown, ChevronUp, CircleAlert, Info, KeyRound, Radio, ShieldOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { useQueryClient } from '@tanstack/vue-query'
+import { Button } from '@/components/ui/button'
 import AgentPill from '@/components/AgentPill.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import RelTime from '@/components/RelTime.vue'
 import { useSession } from '@/composables/useSession'
-import { useToast } from '@/composables/useToast'
-import { agentKeys, type Agent } from '@/api/agents'
-import { revokeAgent } from '@/api/mutations'
-import { errorMessage } from '@/api/errors'
+import { useAgentRevoke } from '@/composables/useAgentRevoke'
+import type { Agent } from '@/api/agents'
 
 const props = defineProps<{
   agentsData: Agent[] | undefined
@@ -40,9 +38,8 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const queryClient = useQueryClient()
-const toast = useToast()
 const { isAdmin } = useSession()
+const { revokeTarget, revokingAgentId, revokeSteps, confirmRevoke } = useAgentRevoke()
 
 // Keyed by enrolled agent, so this is the one list that can show an agent bound to no node: the
 // Nodes page is keyed by node and has no row for it.
@@ -66,51 +63,6 @@ function isRevoked(agent: Agent): boolean {
 }
 
 const revokedCount = computed(() => agents.value.filter(isRevoked).length)
-
-// The agent an admin has asked to revoke, held until the confirmation is answered.
-const revokeTarget = ref<Agent | null>(null)
-
-// The agent whose revocation is in flight, not a section-wide flag: one confirm must not disable
-// every other row's action.
-const revokingAgentId = ref<string | null>(null)
-
-// The blast radius, stated as consequences rather than as a warning: what stops, what does not, and
-// what it takes to undo it. Nothing here touches a deployment — the containers and services on that
-// host keep running exactly as declared.
-const revokeWhatWillHappen = computed(() => [
-  { kind: 'destructive' as const, text: t('settings.agents.revokeNoteSession') },
-  { kind: 'warning' as const, text: t('settings.agents.revokeNoteStale') },
-  { kind: 'info' as const, text: t('settings.agents.revokeNoteIac') },
-  { kind: 'info' as const, text: t('settings.agents.revokeNoteReenroll') },
-  { kind: 'info' as const, text: t('settings.agents.revokeNoteAudit') },
-])
-
-async function confirmRevoke() {
-  const target = revokeTarget.value
-  if (!target) return
-
-  // Closed before the request: the confirmation has been given, and the outcome is a toast rather
-  // than a dialog left hanging over the table.
-  revokeTarget.value = null
-  revokingAgentId.value = target.agentId
-
-  try {
-    await revokeAgent(target.agentId)
-    toast.success(t('toast.agentRevoked', { hostname: target.hostname }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-  }
-  catch (err) {
-    toast.error(errorMessage(err, t('toast.agentRevokeFailed')))
-  }
-  finally {
-    revokingAgentId.value = null
-    // Refetched either way: a 409 means someone else revoked it first, and the list is what says
-    // so rather than this client's guess.
-    void queryClient.invalidateQueries({ queryKey: agentKeys.all })
-  }
-}
 
 // Last error is a verbatim daemon or transport message of arbitrary length, so it opens into its
 // own row rather than a tooltip, where it can be read whole and copied.
@@ -276,25 +228,33 @@ function toggleError(agentId: string) {
                     role="toolbar"
                     :aria-label="t('settings.agents.tableActions')"
                   >
-                    <button
+                    <Button
                       v-if="!isRevoked(agent)"
-                      type="button"
-                      class="iconact iconact--danger"
+                      variant="danger"
+                      size="sm"
                       :disabled="revokingAgentId === agent.agentId"
                       :aria-label="t('settings.agents.revokeAction', { hostname: agent.hostname })"
                       :title="t('settings.agents.revokeAction', { hostname: agent.hostname })"
                       @click="revokeTarget = agent"
                     >
-                      <ShieldOff :size="15" />
-                    </button>
+                      <KeyRound
+                        :size="13"
+                        aria-hidden="true"
+                      />
+                      {{ t('settings.agents.revokeButton') }}
+                    </Button>
                     <!-- An already-revoked agent has nothing left to withdraw; when it was is the
                          useful answer in its place. -->
-                    <span
+                    <i18n-t
                       v-else-if="agent.revokedAt"
+                      keypath="settings.agents.revokedAt"
+                      tag="span"
                       class="faint revoked-at"
                     >
-                      <RelTime :value="agent.revokedAt" />
-                    </span>
+                      <template #time>
+                        <RelTime :value="agent.revokedAt" />
+                      </template>
+                    </i18n-t>
                   </div>
                 </td>
               </tr>
@@ -346,12 +306,39 @@ function toggleError(agentId: string) {
     :description="t('settings.agents.revokeDescription', { hostname: revokeTarget.hostname })"
     :confirm-label="t('settings.agents.revokeConfirm')"
     :danger="true"
-    :scope="'node'"
-    :scope-node="revokeTarget.hostname"
-    :what-will-happen="revokeWhatWillHappen"
+    wide
+    :icon="KeyRound"
+    :confirm-icon="KeyRound"
+    :steps="revokeSteps"
     @confirm="confirmRevoke"
     @cancel="revokeTarget = null"
-  />
+  >
+    <template #description>
+      <i18n-t
+        keypath="settings.agents.revokeDescription"
+        tag="span"
+      >
+        <template #hostname>
+          <strong>{{ revokeTarget.hostname }}</strong>
+        </template>
+      </i18n-t>
+    </template>
+    <!-- Scope is stated here rather than through the dialog's scope line, which speaks of removing a
+         resource: nothing is removed, one host's credential is withdrawn. -->
+    <template #note>
+      <i18n-t
+        keypath="settings.agents.revokeNodeScoped"
+        tag="span"
+      >
+        <template #lead>
+          <b>{{ t('settings.agents.revokeNodeScopedLead') }}</b>
+        </template>
+        <template #hostname>
+          <span class="mono">{{ revokeTarget.hostname }}</span>
+        </template>
+      </i18n-t>
+    </template>
+  </ConfirmDangerDialog>
 </template>
 
 <style scoped src="./settingsSection.css"></style>

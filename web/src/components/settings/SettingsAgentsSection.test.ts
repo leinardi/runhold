@@ -75,6 +75,13 @@ function mountSection(agents: Agent[], targetVersion: string | null = '0.9.0') {
   return mountWithI18n(SettingsAgentsSection, { props: { agentsData: agents, targetVersion } })
 }
 
+const REVOKE = 'button[aria-label^="Revoke the credential of"]'
+
+// The confirmation renders through a portal, so what it shows is read off the document.
+function dialogEl(): HTMLElement {
+  return document.querySelector<HTMLElement>('[role="alertdialog"]')!
+}
+
 describe('SettingsAgentsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -94,12 +101,12 @@ describe('SettingsAgentsSection', () => {
   it('gives an admin an actions column that a viewer never sees', () => {
     const admin = mountSection([agent()])
     expect(admin.findAll('thead th').at(-1)?.text()).toBe('Actions')
-    expect(admin.find('button.iconact--danger').exists()).toBe(true)
+    expect(admin.find(REVOKE).exists()).toBe(true)
 
     mocks.isAdmin.value = false
     const viewer = mountSection([agent()])
     expect(viewer.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
-    expect(viewer.find('button.iconact--danger').exists()).toBe(false)
+    expect(viewer.find(REVOKE).exists()).toBe(false)
   })
 
   it('names an agent bound to no node instead of leaving the cell blank', () => {
@@ -208,31 +215,68 @@ describe('SettingsAgentsSection revocation', () => {
   it('offers no revoke action for an agent that is already revoked', () => {
     const wrapper = mountSection([agent({ revokedAt: '2026-09-18T09:00:00Z' })])
 
-    expect(wrapper.find('button.iconact--danger').exists()).toBe(false)
+    expect(wrapper.find(REVOKE).exists()).toBe(false)
     expect(wrapper.find('.revoked-at').exists()).toBe(true)
+  })
+
+  it('labels the revoke action with a word, not an icon alone', () => {
+    const button = mountSection([agent({ hostname: 'castor' })]).get(REVOKE)
+
+    expect(button.text()).toBe('Revoke')
+    expect(button.attributes('aria-label')).toBe('Revoke the credential of castor')
+  })
+
+  it('says when an already revoked agent was revoked', () => {
+    const wrapper = mountSection([agent({ revokedAt: new Date().toISOString() })])
+
+    expect(wrapper.get('.revoked-at').text()).toMatch(/^Revoked /)
   })
 
   it('names the blast radius before revoking, and says IaC is untouched', async () => {
     const wrapper = mountSection([agent({ hostname: 'castor' })])
 
-    await wrapper.get('button.iconact--danger').trigger('click')
+    await wrapper.get(REVOKE).trigger('click')
+    await flushPromises()
 
     const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
     expect(dialog.props('open')).toBe(true)
     expect(dialog.props('danger')).toBe(true)
-    expect(dialog.props('description')).toContain('castor')
-    expect(dialog.props('scopeNode')).toBe('castor')
+    expect(dialog.props('wide')).toBe(true)
 
-    const notes = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
-    expect(notes.some((note) => note.kind === 'destructive' && /session ends/i.test(note.text))).toBe(true)
-    expect(notes.some((note) => /keep running exactly as declared/i.test(note.text))).toBe(true)
-    expect(notes.some((note) => /audit log/i.test(note.text))).toBe(true)
+    const el = dialogEl()
+    // The hostname is the subject of the sentence, set in bold without any v-html.
+    expect(el.querySelector('strong')?.textContent).toBe('castor')
+    expect(el.textContent).toContain('will no longer be able to connect to this controller')
+
+    const steps = [...el.querySelectorAll('.md-steps li')].map((li) => li.textContent ?? '')
+    expect(steps).toHaveLength(5)
+    expect(steps[0]).toMatch(/session ends immediately/)
+    expect(el.querySelector('.md-steps li:nth-child(3) b')?.textContent).toBe('Nothing on the host is changed.')
+    expect(steps[2]).toMatch(/keep running exactly as declared/)
+    expect(steps[4]).toMatch(/audit log/)
+
+    const note = el.querySelector('.md-note')!
+    expect(note.querySelector('b')?.textContent).toBe('Node-scoped:')
+    expect(note.textContent).toContain('this revokes the credential held by castor only')
+  })
+
+  // The dialog's generic scope line speaks of removing a resource; revoking removes nothing.
+  it('carries no resource-removal scope copy', async () => {
+    const wrapper = mountSection([agent({ hostname: 'castor' })])
+
+    await wrapper.get(REVOKE).trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    expect(dialog.props('scope')).toBeUndefined()
+    expect(dialogEl().textContent).not.toMatch(/removes the resource/)
+    expect(dialogEl().querySelector('.pf-scope')).toBeNull()
   })
 
   it('revokes on confirm, reports it and refetches the list', async () => {
     const wrapper = mountSection([agent({ agentId: 'a-1', hostname: 'castor' })])
 
-    await wrapper.get('button.iconact--danger').trigger('click')
+    await wrapper.get(REVOKE).trigger('click')
     wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
     await flushPromises()
 
@@ -246,7 +290,7 @@ describe('SettingsAgentsSection revocation', () => {
     mocks.revokeAgent.mockRejectedValue(new Error('conflict'))
     const wrapper = mountSection([agent({ agentId: 'a-1' })])
 
-    await wrapper.get('button.iconact--danger').trigger('click')
+    await wrapper.get(REVOKE).trigger('click')
     wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
     await flushPromises()
 
@@ -258,7 +302,7 @@ describe('SettingsAgentsSection revocation', () => {
   it('closes the confirmation without revoking when it is cancelled', async () => {
     const wrapper = mountSection([agent()])
 
-    await wrapper.get('button.iconact--danger').trigger('click')
+    await wrapper.get(REVOKE).trigger('click')
     wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('cancel')
     await flushPromises()
 
