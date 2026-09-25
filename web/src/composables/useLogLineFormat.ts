@@ -19,6 +19,7 @@
 
 import { toValue, type MaybeRefOrGetter } from 'vue'
 import type { LogLine } from '@/api/logEvents'
+import { stripAnsi } from '@/lib/ansi'
 
 // How much of a task ID stands in for a slot the line does not have, as docker service logs does.
 const TASK_ID_SHORT = 12
@@ -34,17 +35,38 @@ function taskPrefix(title: string, line: LogLine): string {
   return `${title}.${replica}${node} | `
 }
 
+// Each line's text without its escapes. The search filter reads every buffered line on every
+// keystroke, and a line never changes once it has arrived, so each is stripped once.
+const plainText = new WeakMap<LogLine, string>()
+
+// A log line's text as search and download see it: the line with every ANSI escape removed.
+export function plainLogText(line: LogLine): string {
+  let text = plainText.get(line)
+  if (text === undefined) {
+    text = stripAnsi(line.line)
+    plainText.set(line, text)
+  }
+  return text
+}
+
 // Formats a log line the way the Logs tab shows it, searches it and downloads it. title is the
 // panel target's own name — for a service, the service name its task prefixes start with.
 export function useLogLineFormat(options: {
   title: MaybeRefOrGetter<string>
   showTimestamps: MaybeRefOrGetter<boolean>
 }) {
-  function formatLogLine(line: LogLine): string {
+  // What comes before the line's own text: task prefix, timestamp and stream.
+  function formatLogLinePrefix(line: LogLine): string {
     const stamp = toValue(options.showTimestamps) && line.ts ? `${line.ts} ` : ''
     const stream = line.stream ? `[${line.stream}] ` : ''
-    return `${taskPrefix(toValue(options.title), line)}${stamp}${stream}${line.line}`
+    return `${taskPrefix(toValue(options.title), line)}${stamp}${stream}`
   }
 
-  return { formatLogLine }
+  // The whole line as plain text. The Logs tab shows the prefix followed by the line in colour,
+  // which reads as exactly this.
+  function formatLogLine(line: LogLine): string {
+    return `${formatLogLinePrefix(line)}${plainLogText(line)}`
+  }
+
+  return { formatLogLine, formatLogLinePrefix }
 }

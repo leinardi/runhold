@@ -87,7 +87,7 @@ const logsRange = ref<DateRangeValue | null>(null)
 const logsRangeUserSet = ref(false)
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
-const { formatLogLine } = useLogLineFormat({ title: () => props.target.title, showTimestamps: logsShowTimestamps })
+const { formatLogLine, formatLogLinePrefix } = useLogLineFormat({ title: () => props.target.title, showTimestamps: logsShowTimestamps })
 const logsWrap = ref(false)
 const logsSearch = ref('')
 const logsLines = ref<LogLine[]>([])
@@ -556,7 +556,7 @@ onUnmounted(() => {
       :logs-truncated="logsTruncated"
       :logs-cap-label="logsCapLabel"
       :filtered-log-lines="filteredLogLines"
-      :format-log-line="formatLogLine"
+      :format-log-line-prefix="formatLogLinePrefix"
       :download-name="`${logsTaskContainerId ? 'container' : targetType}-${logsTaskContainerId ?? targetId}-logs.txt`"
       :sources="logsSources"
       :sources-loading="logsSourcesLoading"

@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useLogLineFormat } from './useLogLineFormat'
+import { plainLogText, useLogLineFormat } from './useLogLineFormat'
 
 const task = 'abcdefghijklmnopqrstuvwxy'
 
@@ -59,5 +59,31 @@ describe('useLogLineFormat', () => {
     expect(formatLogLine(line)).toBe('web.1@n1 | 2026-01-01T00:00:00Z x')
     showTimestamps.value = false
     expect(formatLogLine(line)).toBe('web.1@n1 | x')
+  })
+
+  it('formats the line without its escapes, for search and download', () => {
+    const { formatLogLine } = useLogLineFormat({ title: 'web', showTimestamps: true })
+
+    expect(formatLogLine({ line: 'status=\u001b[32m200\u001b[0m', stream: 'stdout', ts: '2026-01-01T00:00:00Z' }))
+      .toBe('2026-01-01T00:00:00Z [stdout] status=200')
+    expect(formatLogLine({ line: '\u001b]0;title\u0007\u009b1;31mERROR\u001b[m refused', task, slot: 3, node: 'n1' }))
+      .toBe('web.3@n1 | ERROR refused')
+  })
+
+  it('gives the prefix alone, which the Logs tab shows before the coloured line', () => {
+    const { formatLogLinePrefix } = useLogLineFormat({ title: 'rhlab_web', showTimestamps: true })
+
+    expect(formatLogLinePrefix({ line: '\u001b[31mred', stream: 'stderr', ts: '2026-01-01T00:00:00Z', task, slot: 2, node: 'w1' }))
+      .toBe('rhlab_web.2@w1 | 2026-01-01T00:00:00Z [stderr] ')
+    expect(formatLogLinePrefix({ line: 'bare' })).toBe('')
+  })
+
+  it('strips each line once', () => {
+    const line = { line: '\u001b[32mok\u001b[0m' }
+
+    expect(plainLogText(line)).toBe('ok')
+    line.line = 'changed'
+    expect(plainLogText(line)).toBe('ok')
+    expect(plainLogText({ line: 'changed' })).toBe('changed')
   })
 })

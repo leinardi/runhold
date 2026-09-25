@@ -298,6 +298,26 @@ describe('RuntimePanel logs', () => {
     expect(wrapper.text()).toContain('health check ok')
   })
 
+  it('finds a coloured line by the text it shows', async () => {
+    const wrapper = await mountLogsDrawer()
+
+    const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
+    linesHandler([
+      { line: 'GET /health status=\u001b[32m200\u001b[0m', stream: 'stdout' },
+      { line: 'GET /login status=\u001b[31m500\u001b[0m', stream: 'stdout' },
+    ])
+    await wrapper.vm.$nextTick()
+
+    const search = wrapper.findComponent({ name: 'SearchInput' })
+    await search.vm.$emit('update:modelValue', 'status=200')
+    await wrapper.vm.$nextTick()
+
+    const lines = wrapper.findAll('.logs-view .ln').filter((line) => line.find('.ansi').exists())
+    expect(lines).toHaveLength(1)
+    expect(lines[0].element.textContent).toBe('[stdout] GET /health status=200')
+    expect(lines[0].get('.ansi-fg-green').text()).toBe('200')
+  })
+
   it('shows a driver-unsupported panel when logs.end carries that code', async () => {
     const wrapper = await mountLogsDrawer()
 
@@ -599,6 +619,25 @@ describe('RuntimePanel display options', () => {
     expect(downloads).toHaveLength(1)
     expect((downloads[0] as HTMLAnchorElement).download).toBe('container-ctr-1-logs.txt')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+
+    clickSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('downloads a coloured line without its escapes', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = await mountWithLines([
+      { line: '\u001b[1;31mERROR\u001b[0m connection refused\u001b]0;title\u0007', stream: 'stderr', ts: '2026-01-01T00:00:00Z' },
+    ])
+
+    await openDisplayMenu(wrapper)
+    menuItem('Download logs')!.click()
+    await flushPromises()
+
+    const blobArg = createObjectURL.mock.calls[0][0] as Blob
+    await expect(blobArg.text()).resolves.toBe('2026-01-01T00:00:00Z [stderr] ERROR connection refused')
 
     clickSpy.mockRestore()
     vi.unstubAllGlobals()

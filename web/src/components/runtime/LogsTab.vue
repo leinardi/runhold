@@ -26,6 +26,8 @@ import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
+import { plainLogText } from '@/composables/useLogLineFormat'
+import AnsiText from '@/components/runtime/AnsiText.vue'
 import LogsDisplayMenu from '@/components/runtime/LogsDisplayMenu.vue'
 import LogsSourceSelect from '@/components/runtime/LogsSourceSelect.vue'
 
@@ -46,7 +48,8 @@ const props = withDefaults(defineProps<{
   logsTruncatedNote: string
   logsCapLabel: string
   filteredLogLines: LogLine[]
-  formatLogLine: (line: LogLine) => string
+  // Task prefix, timestamp and stream: what a line shows before its own coloured text.
+  formatLogLinePrefix: (line: LogLine) => string
   // What a download of the shown lines is saved as.
   downloadName: string
   // A stream with no time window (an agent's own logs) shows no range picker.
@@ -92,9 +95,10 @@ const endFailure = computed<string | null>(() => {
   return null
 })
 
-// The lines as shown — search applied, prefix and timestamps as displayed — saved as a text file.
+// The lines as shown — search applied, prefix and timestamps as displayed, escapes removed — saved
+// as a text file. This is the same prefix and plain text formatLogLine joins for the search.
 function downloadLogs() {
-  const text = props.filteredLogLines.map(props.formatLogLine).join('\n')
+  const text = props.filteredLogLines.map((line) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const link = document.createElement('a')
   link.href = url
@@ -246,7 +250,7 @@ function unsupportedText(): string {
           :key="`${line.ts ?? ''}-${index}-${line.line}`"
           class="ln"
         >
-          {{ formatLogLine(line) }}
+          {{ formatLogLinePrefix(line) }}<AnsiText :text="line.line" />
         </div>
         <div
           v-if="logsEnded && endFailure"
