@@ -108,7 +108,7 @@ func TestServiceRemove_ClientDisconnectStillRemoves(t *testing.T) {
 	defer cancel()
 
 	auditor := &svcDisconnectingAuditor{disconnect: cancel}
-	hdl := services.New(queries, disp, nil, nil, auditor)
+	hdl := services.New(queries, disp, nil, nil, nil, auditor)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -152,7 +152,7 @@ func TestServiceRemove_UnrecordableOverrideDispatchesNothing(t *testing.T) {
 	actions := apitest.AnswerOnce(t, agentHub, "agent-noaudit", nil)
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 
-	hdl := services.New(queries, disp, nil, nil, svcFailingAuditor{err: errSvcAuditStoreDown})
+	hdl := services.New(queries, disp, nil, nil, nil, svcFailingAuditor{err: errSvcAuditStoreDown})
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -190,7 +190,7 @@ func TestServiceRemove_AgentFailureKeepsTheRow(t *testing.T) {
 	apitest.FailOnce(t, agentHub, "agent-fail", wire.ErrorCodeNotFound, "no such service")
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 
-	hdl := services.New(queries, disp, nil, nil, &svcDisconnectingAuditor{})
+	hdl := services.New(queries, disp, nil, nil, nil, &svcDisconnectingAuditor{})
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)

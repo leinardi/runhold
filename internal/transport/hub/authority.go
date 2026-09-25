@@ -54,6 +54,31 @@ func (hub *Hub) ClusterAuthorityAgentID() (string, bool) {
 	return hub.clusterAuthorityAgent.agentID, true
 }
 
+// ClusterLeaderClaimAgentID returns the agent ID of the connected session currently claiming Swarm
+// leadership — the cluster-authority holder, confirmed or not — and false when no session holds
+// the claim.
+//
+// Good enough for a read, never for a destructive action or a coverage decision: the claim is
+// self-reported and, until clusterAuthorityConfirmThreshold, unconfirmed. A read aimed at a stale
+// claim costs an error from that node; a removal aimed at one could act on a cluster the controller
+// has not verified. Those use ClusterAuthorityAgentID.
+//
+// A non-nil holder is still a meaningful claim, not an arbitrary session:
+//   - it can never be fenced: decideClusterWideAuthorityLocked returns early for a fenced session,
+//     and replaces a displaced holder with its successor in the same critical section;
+//   - its streak is at least 1, so it has sent at least one cluster-wide snapshot claiming leadership;
+//   - it is cleared on a non-leader claim and on disconnect (revokeClusterWideAuthorityIfHeldBy).
+func (hub *Hub) ClusterLeaderClaimAgentID() (string, bool) {
+	hub.clusterAuthorityMu.Lock()
+	defer hub.clusterAuthorityMu.Unlock()
+
+	if hub.clusterAuthorityAgent == nil {
+		return "", false
+	}
+
+	return hub.clusterAuthorityAgent.agentID, true
+}
+
 // revokeClusterWideAuthorityIfHeldBy clears cluster-wide authority if sess is the session
 // currently holding or accumulating it. Called from a disconnecting session's own teardown
 // (becomeOfflineIfCurrent) — sess's pointer identity already stops it from ever presenting a new

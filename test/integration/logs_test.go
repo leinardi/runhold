@@ -368,8 +368,9 @@ func newServiceLogsSetup(t *testing.T, baseName string, opts deployOpts) *servic
 }
 
 // start asks for the service's logs. The service reaches the controller's inventory, and the
-// manager agent gains cluster-wide authority, only after its first snapshots, so a 404 or a
-// 502 no_manager is retried until neither is the answer.
+// manager agent becomes the leader claimant, only with its first leader snapshot — a read does not
+// wait for the second snapshot that confirms the claim — so a 404 or a 502 no_manager is retried
+// until neither is the answer, as a guard for that first snapshot not having arrived yet.
 func (setup *serviceLogsSetup) start(t *testing.T, body map[string]any) string {
 	t.Helper()
 

@@ -38,10 +38,13 @@ const (
 // them together.
 var _ dispatcher.Presence = (*hub.Hub)(nil)
 
-// fakePresence is a fixed view of who is connected and who holds confirmed cluster authority.
+// fakePresence is a fixed view of who is connected, who holds confirmed cluster authority, and who
+// merely claims Swarm leadership. A confirmed holder is also a claimant, so claimant falls back to
+// authority when it is empty.
 type fakePresence struct {
 	connected map[string]bool
 	authority string
+	claimant  string
 }
 
 func (f fakePresence) CurrentSessionID(agentID string) (string, bool) {
@@ -58,6 +61,14 @@ func (f fakePresence) ClusterAuthorityAgentID() (string, bool) {
 	}
 
 	return f.authority, true
+}
+
+func (f fakePresence) ClusterLeaderClaimAgentID() (string, bool) {
+	if f.claimant != "" {
+		return f.claimant, true
+	}
+
+	return f.ClusterAuthorityAgentID()
 }
 
 // bothOnline is the ordinary cluster: a confirmed manager and a worker, both connected.
@@ -229,4 +240,133 @@ func TestRouter_SwarmObject_RequiresConfirmedAuthority(t *testing.T) {
 			t.Errorf("SwarmObject: got %v, want ErrNoConfirmedManager", err)
 		}
 	})
+}
+
+// claimantOnly is a cluster right after a start: the manager has sent one leader snapshot, so it
+// claims leadership, but the hub has not confirmed the claim yet.
+func claimantOnly() fakePresence {
+	return fakePresence{
+		connected: map[string]bool{managerAgent: true, workerAgent: true},
+		claimant:  managerAgent,
+	}
+}
+
+// TestRouter_SwarmReader_UsesTheLeaderClaimant is the read half of the split: a manager-only read
+// goes to whoever claims leadership now, without waiting for the second snapshot that confirms it.
+func TestRouter_SwarmReader_UsesTheLeaderClaimant(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unconfirmed claimant", func(t *testing.T) {
+		t.Parallel()
+
+		agentID, err := dispatcher.NewRouter(claimantOnly()).SwarmReader()
+		if err != nil {
+			t.Fatalf("SwarmReader: %v", err)
+		}
+
+		if agentID != managerAgent {
+			t.Errorf("dispatch target = %q, want %q", agentID, managerAgent)
+		}
+	})
+
+	t.Run("confirmed holder", func(t *testing.T) {
+		t.Parallel()
+
+		agentID, err := dispatcher.NewRouter(bothOnline()).SwarmReader()
+		if err != nil {
+			t.Fatalf("SwarmReader: %v", err)
+		}
+
+		if agentID != managerAgent {
+			t.Errorf("dispatch target = %q, want %q", agentID, managerAgent)
+		}
+	})
+
+	t.Run("no holder", func(t *testing.T) {
+		t.Parallel()
+
+		presence := fakePresence{
+			connected: map[string]bool{managerAgent: true, workerAgent: true},
+		}
+
+		_, err := dispatcher.NewRouter(presence).SwarmReader()
+		if !errors.Is(err, dispatcher.ErrNoManager) {
+			t.Errorf("SwarmReader: got %v, want ErrNoManager", err)
+		}
+	})
+
+	t.Run("holder disconnected", func(t *testing.T) {
+		t.Parallel()
+
+		presence := fakePresence{
+			connected: map[string]bool{workerAgent: true},
+			claimant:  managerAgent,
+		}
+
+		_, err := dispatcher.NewRouter(presence).SwarmReader()
+		if !errors.Is(err, dispatcher.ErrNoManager) {
+			t.Errorf("SwarmReader: got %v, want ErrNoManager", err)
+		}
+	})
+}
+
+func TestRouter_NetworkReader(t *testing.T) {
+	t.Parallel()
+
+	router := dispatcher.NewRouter(claimantOnly())
+
+	t.Run("local goes to the owner", func(t *testing.T) {
+		t.Parallel()
+
+		agentID, err := router.NetworkReader(removal.ScopeLocal, workerAgent)
+		if err != nil {
+			t.Fatalf("NetworkReader(local): %v", err)
+		}
+
+		if agentID != workerAgent {
+			t.Errorf("dispatch target = %q, want the owner %q", agentID, workerAgent)
+		}
+	})
+
+	t.Run("swarm goes to the claimant, not the last reporter", func(t *testing.T) {
+		t.Parallel()
+
+		agentID, err := router.NetworkReader(removal.ScopeSwarm, workerAgent)
+		if err != nil {
+			t.Fatalf("NetworkReader(swarm): %v", err)
+		}
+
+		if agentID != managerAgent {
+			t.Errorf("dispatch target = %q, want the claimant %q", agentID, managerAgent)
+		}
+	})
+
+	t.Run("unroutable scope", func(t *testing.T) {
+		t.Parallel()
+
+		for _, scope := range []string{"global", ""} {
+			_, err := router.NetworkReader(scope, workerAgent)
+			if !errors.Is(err, dispatcher.ErrUnroutableScope) {
+				t.Errorf("NetworkReader(%q): got %v, want ErrUnroutableScope", scope, err)
+			}
+		}
+	})
+}
+
+// TestRouter_Removals_RefuseAnUnconfirmedClaimant pins the other half: the claim a read accepts is
+// not enough for a removal.
+func TestRouter_Removals_RefuseAnUnconfirmedClaimant(t *testing.T) {
+	t.Parallel()
+
+	router := dispatcher.NewRouter(claimantOnly())
+
+	_, err := router.SwarmObject()
+	if !errors.Is(err, dispatcher.ErrNoConfirmedManager) {
+		t.Errorf("SwarmObject: got %v, want ErrNoConfirmedManager", err)
+	}
+
+	_, err = router.Network(removal.ScopeSwarm, workerAgent)
+	if !errors.Is(err, dispatcher.ErrNoConfirmedManager) {
+		t.Errorf("Network(swarm): got %v, want ErrNoConfirmedManager", err)
+	}
 }

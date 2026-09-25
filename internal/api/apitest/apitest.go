@@ -167,6 +167,9 @@ func (NoSessions) CurrentSessionID(string) (string, bool) { return "", false }
 // ClusterAuthorityAgentID reports that nobody holds cluster-wide authority.
 func (NoSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }
 
+// ClusterLeaderClaimAgentID reports that nobody claims Swarm leadership.
+func (NoSessions) ClusterLeaderClaimAgentID() (string, bool) { return "", false }
+
 // TestProjector builds the consumer projector resource handlers need, over NoSessions: every
 // resource answers "unknown" unless a test sets up real coverage, so a handler test can never
 // accidentally assert on a spuriously "safe" answer.
@@ -175,9 +178,11 @@ func TestProjector(queries *db.Queries) *consumers.Projector {
 }
 
 // Presence reports every agent as connected, on session "session-<agentID>", with Authority holding
-// confirmed cluster-wide authority when it is set.
+// confirmed cluster-wide authority when it is set, and Claimant claiming Swarm leadership without
+// confirmation.
 type Presence struct {
 	Authority string
+	Claimant  string
 }
 
 // CurrentSessionID reports the agent as connected.
@@ -188,6 +193,16 @@ func (Presence) CurrentSessionID(agentID string) (string, bool) {
 // ClusterAuthorityAgentID returns Authority, and false when it is empty.
 func (presence Presence) ClusterAuthorityAgentID() (string, bool) {
 	return presence.Authority, presence.Authority != ""
+}
+
+// ClusterLeaderClaimAgentID returns Claimant, falling back to Authority because a confirmed holder
+// is also a claimant, and false when both are empty.
+func (presence Presence) ClusterLeaderClaimAgentID() (string, bool) {
+	if presence.Claimant != "" {
+		return presence.Claimant, true
+	}
+
+	return presence.ClusterAuthorityAgentID()
 }
 
 // RecordingDispatcher is a dispatcher.RunCaller that answers every dispatch with success, counting

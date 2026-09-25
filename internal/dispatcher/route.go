@@ -41,15 +41,19 @@ var (
 	// Runhold cannot name a manager to run a Swarm-scoped removal on.
 	ErrNoConfirmedManager = errors.New("no confirmed Swarm manager is connected")
 
+	// ErrNoManager means no connected session is even claiming Swarm leadership, so Runhold cannot
+	// name a manager to serve a manager-only read on.
+	ErrNoManager = errors.New("no Swarm manager is connected")
+
 	// ErrUnroutableScope means the object's scope is one Runhold has no routing rule for.
 	ErrUnroutableScope = errors.New("resource scope is not routable")
 )
 
-// Presence is the live view of which agents are connected and which one holds confirmed
-// cluster-wide authority.
+// Presence is the live view of which agents are connected, which one claims Swarm leadership, and
+// whether that claim is confirmed.
 //
 // Deliberately live hub state rather than the persisted agents.status column: routing decides where
-// a destructive action runs *now*, and a persisted copy is a second answer that can disagree with
+// an action runs *now*, and a persisted copy is a second answer that can disagree with
 // the connection the dispatch would actually use. internal/transport/hub.Hub satisfies this.
 type Presence interface {
 	// CurrentSessionID reports the agent's current session, and false when it is not connected.
@@ -57,15 +61,19 @@ type Presence interface {
 	// ClusterAuthorityAgentID reports the agent whose session holds confirmed cluster-wide
 	// authority, and false when none does.
 	ClusterAuthorityAgentID() (string, bool)
+	// ClusterLeaderClaimAgentID reports the agent whose session currently claims Swarm leadership,
+	// confirmed or not, and false when none does.
+	ClusterLeaderClaimAgentID() (string, bool)
 }
 
-// Router is the target-resolution step of a resource removal: it decides which agent must execute
-// it.
+// Router is the target-resolution step of a resource removal or a manager-only read: it decides
+// which agent must execute it.
 //
 // This is a separate question from whether the resource may be removed at all (internal/removal)
 // and from whether anything is still using it (internal/consumers). It answers only: given that a
-// removal is going ahead, where does it have to run? Nothing is dispatched here; the Dispatcher runs
-// the removal on the agent this resolves, and records its audit event as for every other action.
+// removal or a read is going ahead, where does it have to run? Nothing is dispatched here; the
+// Dispatcher runs the action on the agent this resolves, and records a removal's audit event as for
+// every other mutation.
 //
 // The stored agent_id is not that answer. Inventory upserts set `agent_id = excluded.agent_id` on
 // conflict, so a row's agent is whichever agent reported it most recently. Every node in a Swarm
@@ -75,7 +83,14 @@ type Presence interface {
 //
 //   - scope `local` (per-node networks, and volumes, which are node-qualified by nature) → the
 //     owning agent, the only one that can see the object at all.
-//   - scope `swarm` (overlay networks, configs, secrets) → a confirmed manager.
+//   - scope `swarm` (overlay networks, configs, secrets) → a manager.
+//
+// Which manager depends on what the action can do. A removal routes through the confirmed manager
+// (Network, SwarmObject): the one leadership claim the hub has verified. A read routes through the
+// leader claimant (NetworkReader, SwarmReader): the connected agent currently claiming Swarm
+// leadership, confirmed or not. The worst a stale claim does to a read is an error from that node,
+// while confirmation takes a second cluster-wide snapshot — the agent's next resync, minutes after
+// it connects — and would leave every manager-only read failing for that long.
 //
 // Scope, not driver: scope is one of local/swarm/global, while drivers are arbitrary strings a
 // plugin can supply, so "bridge versus overlay" does not partition the space. Anything outside
@@ -123,6 +138,39 @@ func (rtr *Router) Volume(ownerAgentID string) (string, error) {
 // Both exist only in the Raft store, and only a manager can remove them.
 func (rtr *Router) SwarmObject() (string, error) {
 	return rtr.manager()
+}
+
+// NetworkReader resolves the agent that must serve a read of a network, such as Inspect.
+//
+// The same scope split as Network, except that a `swarm`-scope network goes to the leader claimant
+// rather than the confirmed manager: a read needs no verified claim — see Router.
+func (rtr *Router) NetworkReader(scope, ownerAgentID string) (string, error) {
+	switch scope {
+	case removal.ScopeLocal:
+		return rtr.owner(ownerAgentID)
+	case removal.ScopeSwarm:
+		return rtr.SwarmReader()
+	default:
+		return "", fmt.Errorf("%w: network scope %q", ErrUnroutableScope, scope)
+	}
+}
+
+// SwarmReader resolves the agent that must serve a manager-only Swarm read: service logs, and
+// service, config, secret and overlay-network Inspect.
+//
+// It is the leader claimant, once it is connected. Never use it for a removal or any other
+// destructive action: those route through the confirmed manager.
+func (rtr *Router) SwarmReader() (string, error) {
+	agentID, ok := rtr.presence.ClusterLeaderClaimAgentID()
+	if !ok {
+		return "", ErrNoManager
+	}
+
+	if _, connected := rtr.presence.CurrentSessionID(agentID); !connected {
+		return "", ErrNoManager
+	}
+
+	return agentID, nil
 }
 
 // owner returns the recorded owning agent, once it is confirmed connected.

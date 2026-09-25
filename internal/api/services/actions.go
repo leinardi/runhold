@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/api/removedispatch"
+	"github.com/leinardi/runhold/internal/api/resourceremove"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
@@ -49,8 +50,15 @@ const (
 	actionAcceptedMsgF = "service image digest refresh accepted"
 )
 
-// Inspect handles GET /api/services/{id}/inspect by dispatching an
-// inspect action to the owning agent and returning the raw Docker JSON.
+// Inspect handles GET /api/services/{id}/inspect by dispatching an inspect action to a manager and
+// returning the raw Docker JSON.
+//
+// Service inspect is manager-only, so the row's agent_id is not the answer: it names the leader
+// session whose snapshot last upserted the row, which after a leader change or an agent going
+// offline is a node that can no longer serve it. The read goes to the leader claimant — the
+// connected agent currently claiming Swarm leadership — without waiting for the claim to be
+// confirmed, because the worst a stale claim does to a read is an error from that node. The row
+// lookup stays so an unknown service is still a 404.
 func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -67,21 +75,17 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if !svc.AgentID.Valid {
-		apierr.WriteError(
-			resp,
-			http.StatusBadGateway,
-			"no_agent",
-			"service has no associated agent",
-		)
+	agentID, err := hdl.router.SwarmReader()
+	if err != nil {
+		resourceremove.WriteRouteError(resp, "route service inspect to a manager", err)
 
 		return
 	}
 
 	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
-		AgentID:  svc.AgentID.String,
+		AgentID:  agentID,
 		Action:   wire.ActionInspectService,
-		TargetID: serviceID,
+		TargetID: svc.ServiceID,
 	})
 }
 

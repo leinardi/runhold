@@ -140,7 +140,7 @@ func TestServiceRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
 	queries := setupActionDB(t, "agent1", "svc1", "myservice", sql.NullString{})
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -164,7 +164,7 @@ func TestServiceRestart_NoAgent(t *testing.T) {
 
 	// Service with no agent ID.
 	queries := setupActionDB(t, "", "svc-noagent", "orphan", sql.NullString{})
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -188,7 +188,7 @@ func TestServiceRemove_Protected_Rejected(t *testing.T) {
 
 	svcLabels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, "agent1", "svc-protected", "protected-svc", svcLabels)
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -220,7 +220,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	agentHub := hub.New(queries, nil)
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, nil, nil, nil)
+	hdl := services.New(queries, disp, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -330,7 +330,7 @@ func TestServiceRestart_Success(t *testing.T) {
 	}()
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, nil, nil, nil)
+	hdl := services.New(queries, disp, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -358,20 +358,92 @@ func TestServiceRestart_Success(t *testing.T) {
 
 // An inspect is a read: it goes through the unaudited Call, so the document comes back and the
 // append-only audit log is left exactly as it was.
+//
+// It also goes to the leader claimant, not to the row's agent_id: that column names the leader
+// session whose snapshot last upserted the row, which after a leader change is a node that can no
+// longer serve a manager-only inspect. The claim here is unconfirmed, which a read accepts.
 func TestServiceInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 	t.Parallel()
 
 	const (
-		agentID   = "agent-svc-inspect"
-		serviceID = "svc-inspect"
+		staleAgentID = "agent-svc-former-leader"
+		claimantID   = "agent-svc-inspect"
+		serviceID    = "svc-inspect"
+	)
+
+	queries := setupActionDB(t, staleAgentID, serviceID, "inspected-svc", sql.NullString{})
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{
+		AgentID:   claimantID,
+		Hostname:  "manager-host",
+		SwarmRole: "manager",
+	})
+
+	agentHub := hub.New(queries, nil)
+	actions := apitest.AnswerOnce(t, agentHub, claimantID, []byte(`{"ID":"svc-inspect"}`))
+
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
+	swarmRouter := dispatcher.NewRouter(apitest.Presence{Claimant: claimantID})
+	hdl := services.New(queries, disp, swarmRouter, nil, nil, nil)
+
+	rec := serveServiceInspect(t, hdl, serviceID)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	if rec.Body.String() != `{"ID":"svc-inspect"}` {
+		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
+	}
+
+	if action := <-actions; action != wire.ActionInspectService {
+		t.Errorf("action = %q, want %q", action, wire.ActionInspectService)
+	}
+
+	apitest.RequireNoAuditRows(t, queries)
+}
+
+// With no connected agent claiming Swarm leadership there is no manager to ask, and the answer is
+// the same 502 no_manager every other manager-only read gives — not a dispatch to the row's agent.
+func TestServiceInspect_NoManager(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-svc-row"
+		serviceID = "svc-inspect-no-manager"
 	)
 
 	queries := setupActionDB(t, agentID, serviceID, "inspected-svc", sql.NullString{})
-	agentHub := hub.New(queries, nil)
-	actions := apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"ID":"svc-inspect"}`))
+	swarmRouter := dispatcher.NewRouter(apitest.NoSessions{})
+	hdl := services.New(queries, nil, swarmRouter, nil, nil, nil)
 
-	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, nil, nil, nil)
+	rec := serveServiceInspect(t, hdl, serviceID)
+
+	apitest.RequireStatus(t, rec, http.StatusBadGateway)
+
+	body := apitest.Decode[apitest.ActionErrorBody](t, rec)
+	if body.Code != "no_manager" {
+		t.Errorf("code = %q, want no_manager", body.Code)
+	}
+}
+
+// The row lookup comes before routing, so an unknown service is a 404 even while a manager is
+// there to ask.
+func TestServiceInspect_NotFound(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	swarmRouter := dispatcher.NewRouter(apitest.Presence{Claimant: "agent-svc-manager"})
+	hdl := services.New(queries, nil, swarmRouter, nil, nil, nil)
+
+	rec := serveServiceInspect(t, hdl, "svc-does-not-exist")
+
+	apitest.RequireStatus(t, rec, http.StatusNotFound)
+}
+
+func serveServiceInspect(
+	t *testing.T,
+	hdl *services.Handler,
+	serviceID string,
+) *httptest.ResponseRecorder {
+	t.Helper()
 
 	router := chi.NewRouter()
 	router.Get("/services/{id}/inspect", hdl.Inspect)
@@ -388,17 +460,7 @@ func TestServiceInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
-	apitest.RequireStatus(t, rec, http.StatusOK)
-
-	if rec.Body.String() != `{"ID":"svc-inspect"}` {
-		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
-	}
-
-	if action := <-actions; action != wire.ActionInspectService {
-		t.Errorf("action = %q, want %q", action, wire.ActionInspectService)
-	}
-
-	apitest.RequireNoAuditRows(t, queries)
+	return rec
 }
 
 func TestRefreshDigest_HappyPath(t *testing.T) {
@@ -445,7 +507,7 @@ func TestRefreshDigest_HappyPath(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil, nil)
+	hdl := services.New(queries, disp, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -494,7 +556,7 @@ func TestRefreshDigest_RegistryFailure_NeverOverrideEligible(t *testing.T) {
 			}
 			agentHub := hub.New(queries, nil)
 			disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-			hdl := services.New(queries, disp, checker, nil, nil)
+			hdl := services.New(queries, disp, nil, checker, nil, nil)
 
 			router := chi.NewRouter()
 			router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -595,7 +657,7 @@ func TestRefreshDigest_Override_Pinned_Dispatched(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil, nil)
+	hdl := services.New(queries, disp, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -669,7 +731,7 @@ func TestRefreshDigest_Override_Monitor_Dispatched(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil, nil)
+	hdl := services.New(queries, disp, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -709,7 +771,7 @@ func TestRefreshDigest_Override_DigestOnlyPinned_Rejected(t *testing.T) {
 			RemoteDigest: "",
 		},
 	}
-	hdl := services.New(queries, nil, checker, nil, nil)
+	hdl := services.New(queries, nil, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -763,7 +825,7 @@ func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
 			RemoteDigest: "",
 		},
 	}
-	hdl := services.New(queries, nil, checker, nil, nil)
+	hdl := services.New(queries, nil, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -846,7 +908,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil, nil)
+	hdl := services.New(queries, disp, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)

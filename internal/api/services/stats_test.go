@@ -46,7 +46,7 @@ type serviceStatsResponse struct {
 
 func TestServiceStats_NotFound(t *testing.T) {
 	queries := dbtest.Queries(t)
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	req := apitest.WithChiParam(httptest.NewRequestWithContext(
 		context.Background(),
@@ -111,7 +111,7 @@ func TestServiceStats_RunningContainerWithoutAgent_CountedButNotSampled(t *testi
 func requestServiceStats(t *testing.T, queries *db.Queries, serviceID string) serviceStatsResponse {
 	t.Helper()
 
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 	req := apitest.WithChiParam(httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

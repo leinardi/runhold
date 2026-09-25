@@ -246,7 +246,12 @@ func New(
 	wireReleaseDetection(engine, regClient, cfg.Image)
 	imagesHdl := apiImages.New(queries, engine)
 	imagesHdl.SetScanRunDiagnostics(bus, cfg.Maintenance.ImageScan.StaleAfter, registryHosts)
-	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)
+	// Removal dispatch, and every read only a manager can answer, is routed by the object's Docker
+	// scope against live session state, never by the inventory row's agent_id — that column names
+	// whoever reported the object last. Removals go to the confirmed manager, reads to the leader
+	// claimant.
+	swarmRouter := dispatcher.NewRouter(agentHub)
+	servicesHdl := services.New(queries, agentDispatcher, swarmRouter, engine, bus, wrappedAuditor)
 	tasksHdl := tasks.New(queries)
 	// One projector shared by the four resource handlers and by both container-workload views: it
 	// holds no mutable state, the consumer answer for a network is derived from the same evidence
@@ -264,10 +269,6 @@ func New(
 	// container.
 	workloadsHdl := workloads.New(queries, engine, consumerProjector)
 	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor, consumerProjector)
-	// Removal dispatch, and every read only a manager can answer, is routed by the object's Docker
-	// scope against live session state, never by the inventory row's agent_id — that column names
-	// whoever reported the object last.
-	swarmRouter := dispatcher.NewRouter(agentHub)
 	networksHdl := networks.New(
 		queries,
 		consumerProjector,

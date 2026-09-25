@@ -77,7 +77,7 @@ func TestServicesList_ReleasePerTargetPolicy(t *testing.T) {
 		t.Fatalf("seed release check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		ctx,

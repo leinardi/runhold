@@ -276,8 +276,10 @@ func configToJSON(row *db.Config, fields consumerview.Fields) configJSON {
 // A read: it returns the daemon's own `docker config inspect` document and changes nothing, so it
 // takes no target lease and records no audit event.
 //
-// Routed to a confirmed manager, like removal: configs live in the Raft store, and the agent that
-// last reported the row may be any node in the cluster.
+// Routed to a manager: configs live in the Raft store, and the agent that last reported the row may
+// be any node in the cluster. Unlike removal it takes the leader claimant — the connected agent
+// currently claiming Swarm leadership — without waiting for the claim to be confirmed, because the
+// worst a stale claim does to a read is an error from that node.
 func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 	configID := chi.URLParam(req, "id")
 
@@ -294,7 +296,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	agentID, err := hdl.router.SwarmObject()
+	agentID, err := hdl.router.SwarmReader()
 	if err != nil {
 		resourceremove.WriteRouteError(resp, "route config inspect to a manager", err)
 

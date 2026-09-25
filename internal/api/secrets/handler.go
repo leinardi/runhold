@@ -277,8 +277,11 @@ func secretToJSON(row *db.Secret, fields consumerview.Fields) secretJSON {
 // A read: it returns the daemon's own `docker secret inspect` document and changes nothing, so it
 // takes no target lease and records no audit event.
 //
-// Routed to a confirmed manager, like removal: secrets live in the Raft store, and the agent that
-// last reported the row may be any node in the cluster.
+// Routed to a manager: secrets live in the Raft store, and the agent that last reported the row may
+// be any node in the cluster. Unlike removal it takes the leader claimant — the connected agent
+// currently claiming Swarm leadership — without waiting for the claim to be confirmed, because the
+// worst a stale claim does to a read is an error from that node.
+//
 // Metadata only, and not because this handler filters anything: the daemon never returns a
 // secret's value on any read path, so the document that comes back is the name, labels, driver and
 // timestamps. Runhold does not read, store or export secret values.
@@ -298,7 +301,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	agentID, err := hdl.router.SwarmObject()
+	agentID, err := hdl.router.SwarmReader()
 	if err != nil {
 		resourceremove.WriteRouteError(resp, "route secret inspect to a manager", err)
 

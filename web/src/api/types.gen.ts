@@ -736,7 +736,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Raw Docker inspect JSON for a service */
+        /**
+         * Raw Docker inspect JSON for a service
+         * @description A read. Returns the daemon's own `docker service inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *
+         *     Service inspect is manager-only, so it is dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), not to the agent that last reported the service. The claim need not be confirmed yet: the worst a stale claim does to a read is an error from that node.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -759,6 +764,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -1273,7 +1279,7 @@ export interface paths {
         put?: never;
         /**
          * Start service log stream
-         * @description Starts a server-managed log stream aggregating every task of a Swarm service. Only a manager's engine serves a service's logs, so the stream is dispatched to a confirmed Swarm manager's agent, whatever node the tasks run on. Each line carries the `task` that wrote it, its replica `slot` (absent for a global service or a task that can no longer be resolved) and its `node` hostname (the node ID when the hostname cannot be resolved). The Engine does not apply `until` to service logs, so the agent enforces it: a line stamped after `until` is dropped, and a followed stream ends by itself shortly after `until` has passed.
+         * @description Starts a server-managed log stream aggregating every task of a Swarm service. Only a manager's engine serves a service's logs, so the stream is dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), whatever node the tasks run on. The claim need not be confirmed yet: this is a read, and the worst a stale claim does is an error from that node. Each line carries the `task` that wrote it, its replica `slot` (absent for a global service or a task that can no longer be resolved) and its `node` hostname (the node ID when the hostname cannot be resolved). The Engine does not apply `until` to service logs, so the agent enforces it: a line stamped after `until` is dropped, and a followed stream ends by itself shortly after `until` has passed.
          */
         post: {
             parameters: {
@@ -2345,7 +2351,7 @@ export interface paths {
          * Raw Docker inspect JSON for a network
          * @description A read. Returns the daemon's own `docker network inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
-         *     Dispatched by the network's Docker scope, like its removal: a `local`-scope network is inspected on its owning node, a `swarm`-scope one on a confirmed manager.
+         *     Dispatched by the network's Docker scope, like its removal: a `local`-scope network is inspected on its owning node. A `swarm`-scope one goes to the leader claimant (the connected agent currently claiming Swarm leadership), confirmed or not, where its removal waits for a confirmed manager.
          */
         get: {
             parameters: {
@@ -2691,7 +2697,7 @@ export interface paths {
          * Raw Docker inspect JSON for a config
          * @description A read. Returns the daemon's own `docker config inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
-         *     Dispatched to a confirmed Swarm manager, where the Raft store lives.
+         *     Dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), where the Raft store lives. Unlike a removal it does not wait for the claim to be confirmed: the worst a stale claim does to a read is an error from that node.
          */
         get: {
             parameters: {
@@ -2816,7 +2822,7 @@ export interface paths {
          * Raw Docker inspect JSON for a secret
          * @description A read. Returns the daemon's own `docker secret inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
-         *     Dispatched to a confirmed Swarm manager. Metadata only: the daemon never returns a secret's value on any read path, so the document carries name, labels, driver and timestamps. Runhold does not read, store or export secret values.
+         *     Dispatched to the leader claimant (the connected agent currently claiming Swarm leadership). Unlike a removal it does not wait for the claim to be confirmed: the worst a stale claim does to a read is an error from that node. Metadata only: the daemon never returns a secret's value on any read path, so the document carries name, labels, driver and timestamps. Runhold does not read, store or export secret values.
          */
         get: {
             parameters: {
@@ -4738,7 +4744,7 @@ export interface components {
                 "application/json": components["schemas"]["IncompleteRecord"];
             };
         };
-        /** @description The request could not be dispatched: no agent owns the resource, the agent it must go to is not connected, or no confirmed Swarm manager is available (`no_manager`) for a cluster-wide removal or for a read only a manager can serve, such as a service's logs. */
+        /** @description The request could not be dispatched: no agent owns the resource, the agent it must go to is not connected, or there is no Swarm manager to send it to (`no_manager`). For a cluster-wide removal that means no confirmed manager is connected. For a read only a manager can serve, such as a service's logs or a service, config, secret or overlay-network inspect, it means no connected agent is claiming Swarm leadership. */
         BadGateway: {
             headers: {
                 [name: string]: unknown;

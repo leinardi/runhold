@@ -302,6 +302,9 @@ func networkToJSON(row *db.Network, fields consumerview.Fields) networkJSON {
 // Routed by scope for the same reason a removal is. Every node in a Swarm reports the same overlay
 // network, so the row's agent_id names whoever collected last; a worker asked about a swarm-scoped
 // network can answer, but the answer it gives is its local view of an object the managers own.
+// Unlike removal, a swarm-scoped network goes to the leader claimant — the connected agent
+// currently claiming Swarm leadership — without waiting for the claim to be confirmed, because the
+// worst a stale claim does to a read is an error from that node.
 func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 	networkID := chi.URLParam(req, "id")
 
@@ -318,7 +321,7 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	agentID, err := hdl.router.Network(row.Scope, row.AgentID.String)
+	agentID, err := hdl.router.NetworkReader(row.Scope, row.AgentID.String)
 	if err != nil {
 		resourceremove.WriteRouteError(resp, "route network inspect", err)
 

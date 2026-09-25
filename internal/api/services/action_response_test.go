@@ -149,7 +149,7 @@ func serveServiceAction(
 	}
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil, svcNoopAuditor{})
+	hdl := services.New(queries, disp, nil, checker, nil, svcNoopAuditor{})
 
 	router := chi.NewRouter()
 	router.Method(action.method, action.route, action.handler(hdl))

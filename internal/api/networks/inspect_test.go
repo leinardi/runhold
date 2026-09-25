@@ -84,12 +84,14 @@ func inspectNetwork(
 	return rec
 }
 
+// inspectHandler routes over a cluster whose manager claims leadership without confirmation yet —
+// the minutes after a start. An inspect is a read, so that claim is enough.
 func inspectHandler(queries *db.Queries, disp *answeringDispatcher) *networks.Handler {
 	return networks.New(
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatcher.NewRouter(apitest.Presence{Authority: "manager-1"}),
+		dispatcher.NewRouter(apitest.Presence{Claimant: "manager-1"}),
 		nil,
 	)
 }
@@ -122,7 +124,8 @@ func TestNetworksInspect_ReturnsTheDaemonDocumentUnaudited(t *testing.T) {
 }
 
 // Routing follows scope, not the row's agent_id: every node reports the same overlay network, so
-// that column names whoever collected last.
+// that column names whoever collected last. A swarm-scope network goes to the leader claimant even
+// though nobody holds confirmed authority.
 func TestNetworksInspect_RoutesByScope(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -131,7 +134,7 @@ func TestNetworksInspect_RoutesByScope(t *testing.T) {
 		wantAgent string
 	}{
 		{"local scope goes to the owning node", "net-local", "local", "agent-1"},
-		{"swarm scope goes to a confirmed manager", "net-overlay", "swarm", "manager-1"},
+		{"swarm scope goes to the leader claimant", "net-overlay", "swarm", "manager-1"},
 	}
 
 	for _, tc := range cases {
@@ -161,5 +164,32 @@ func TestNetworksInspect_UnknownNetworkIs404(t *testing.T) {
 
 	if disp.calls != 0 {
 		t.Errorf("dispatched %d times for a network that does not exist", disp.calls)
+	}
+}
+
+// With no connected agent claiming Swarm leadership, a swarm-scope network has no manager to ask.
+func TestNetworksInspect_SwarmScopeWithoutManager(t *testing.T) {
+	queries := dbtest.Queries(t)
+	seedNetwork(t, queries, "net-overlay", "net-overlay", "overlay", "swarm")
+
+	disp := &answeringDispatcher{}
+	hdl := networks.New(
+		queries,
+		apitest.TestProjector(queries),
+		disp,
+		dispatcher.NewRouter(apitest.NoSessions{}),
+		nil,
+	)
+
+	rec := inspectNetwork(t, hdl, "net-overlay")
+
+	apitest.RequireStatus(t, rec, http.StatusBadGateway)
+
+	if code := errorCode(t, rec); code != "no_manager" {
+		t.Errorf("code = %q, want no_manager", code)
+	}
+
+	if disp.calls != 0 {
+		t.Errorf("dispatched %d times with no manager to ask", disp.calls)
 	}
 }

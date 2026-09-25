@@ -132,10 +132,13 @@ type imageChecker interface {
 type Handler struct {
 	queries    *db.Queries
 	dispatcher *dispatcher.Dispatcher
-	checker    imageChecker
-	bus        *eventbus.Bus
-	refresher  *maintenance.Refresher
-	sampler    *runtimestats.Sampler
+	// router picks the manager a manager-only read goes to. Only Inspect uses it: the service
+	// mutations still dispatch to the row's agent_id.
+	router    *dispatcher.Router
+	checker   imageChecker
+	bus       *eventbus.Bus
+	refresher *maintenance.Refresher
+	sampler   *runtimestats.Sampler
 	// auditor records the prune.protect_override event a manual removal must leave behind when an
 	// admin overrides the protect label. The action's own audit event comes from the dispatcher.
 	auditor audit.Auditor
@@ -147,6 +150,7 @@ type Handler struct {
 func New(
 	queries *db.Queries,
 	disp *dispatcher.Dispatcher,
+	router *dispatcher.Router,
 	checker imageChecker,
 	bus *eventbus.Bus,
 	auditor audit.Auditor,
@@ -154,6 +158,7 @@ func New(
 	return &Handler{
 		queries:    queries,
 		dispatcher: disp,
+		router:     router,
 		checker:    checker,
 		bus:        bus,
 		refresher:  maintenance.NewRefresher(queries, checker, disp, bus),

@@ -39,12 +39,14 @@ import (
 
 const serviceLogsServiceID = "svc-logs-1"
 
-// managerFixture is the real-hub fixture with the test agent as the confirmed manager.
+// managerFixture is the real-hub fixture with the test agent as the leader claimant, and nobody
+// holding confirmed authority: the state of a cluster in the minutes after a start, before the
+// second leader snapshot. Service logs are a read, so that claim is enough.
 func managerFixture(t *testing.T) *agentLogsFixture {
 	t.Helper()
 
 	fix := newLogsFixture(t, func(*hub.Hub) *dispatcher.Router {
-		return dispatcher.NewRouter(apitest.Presence{Authority: agentLogsAgentID})
+		return dispatcher.NewRouter(apitest.Presence{Claimant: agentLogsAgentID})
 	})
 	apitest.SeedService(t, fix.queries, &db.UpsertServiceParams{ServiceID: serviceLogsServiceID})
 
@@ -72,7 +74,8 @@ func (fix *agentLogsFixture) startService(
 	return rec
 }
 
-func TestStartServiceLogs_NoConfirmedManager(t *testing.T) {
+// With no connected agent claiming Swarm leadership there is no manager to ask.
+func TestStartServiceLogs_NoManager(t *testing.T) {
 	t.Parallel()
 
 	fix := newLogsFixture(t, func(*hub.Hub) *dispatcher.Router {
@@ -124,7 +127,8 @@ func TestStartServiceLogs_ManagerNotConnected(t *testing.T) {
 	}
 }
 
-func TestStartServiceLogs_AsksTheManager(t *testing.T) {
+// The start action reaches the leader claimant even though its claim is not confirmed.
+func TestStartServiceLogs_AsksTheLeaderClaimant(t *testing.T) {
 	t.Parallel()
 
 	fix := managerFixture(t)

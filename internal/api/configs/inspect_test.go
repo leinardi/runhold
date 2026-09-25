@@ -35,8 +35,9 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// An inspect is a read: it goes through the unaudited Call to a confirmed manager, never through
-// Run, and leaves the append-only audit log exactly as it was.
+// An inspect is a read: it goes through the unaudited Call, never through Run, and leaves the
+// append-only audit log exactly as it was. It goes to the leader claimant without waiting for the
+// claim to be confirmed — the presence here has a claimant and no confirmed holder.
 func TestConfigsInspect_GoesThroughCallUnaudited(t *testing.T) {
 	queries := dbtest.Queries(t)
 	apitest.SeedAgent(t, queries, &db.InsertAgentParams{AgentID: resourceremovetest.AgentID})
@@ -47,7 +48,7 @@ func TestConfigsInspect_GoesThroughCallUnaudited(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatcher.NewRouter(apitest.Presence{Authority: resourceremovetest.AgentID}),
+		dispatcher.NewRouter(apitest.Presence{Claimant: resourceremovetest.AgentID}),
 		nil,
 	)
 

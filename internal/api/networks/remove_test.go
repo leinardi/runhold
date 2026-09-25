@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
+	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -105,6 +106,47 @@ func TestNetworksRemove_ProtectedLabelBlocks(t *testing.T) {
 
 	if disp.Calls != 0 {
 		t.Errorf("dispatched %d times; a protected resource must reach no agent", disp.Calls)
+	}
+}
+
+// TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant: the leader claim an inspect accepts
+// is not enough for a removal. Until the hub confirms it, a swarm-scope network is not removed on
+// that manager's say-so.
+func TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant(t *testing.T) {
+	queries := dbtest.Queries(t)
+	seedNetwork(t, queries, "net-overlay", "app_overlay", "overlay", "swarm")
+
+	// A config can only exist in a Swarm, so it establishes one for the consumer projection: the
+	// removal must get past the safety gate for the routing to be what refuses it.
+	err := queries.UpsertConfig(context.Background(), &db.UpsertConfigParams{
+		ConfigID:    "cfg-swarm-evidence",
+		AgentID:     sql.NullString{String: coveredAgent, Valid: true},
+		Name:        "swarm-evidence",
+		CollectedAt: apitest.Now(),
+	})
+	if err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+
+	disp := &apitest.RecordingDispatcher{}
+	hdl := networks.New(
+		queries,
+		resourceremovetest.SafeProjector(t, queries),
+		disp,
+		dispatcher.NewRouter(apitest.Presence{Claimant: coveredAgent}),
+		nil,
+	)
+
+	rec := removeNetwork(t, hdl, "net-overlay")
+
+	apitest.RequireStatus(t, rec, http.StatusBadGateway)
+
+	if code := errorCode(t, rec); code != "no_manager" {
+		t.Errorf("code = %q, want no_manager", code)
+	}
+
+	if disp.Calls != 0 {
+		t.Errorf("dispatched %d times; an unconfirmed claim must remove nothing", disp.Calls)
 	}
 }
 

@@ -106,7 +106,12 @@ func Run[H Handler](t *testing.T, kind *Kind[H]) {
 	if kind.ManagerOnly {
 		t.Run(
 			"Remove_WithoutAConfirmedManagerIsRefused",
-			removeWithoutManager(kind),
+			removeWithoutManager(kind, apitest.Presence{}),
+		)
+		// The leader claim a read accepts is not enough for a removal.
+		t.Run(
+			"Remove_WithAnUnconfirmedClaimantIsRefused",
+			removeWithoutManager(kind, apitest.Presence{Claimant: AgentID}),
 		)
 	}
 
@@ -285,8 +290,9 @@ func removeUnknownSafety[H Handler](kind *Kind[H]) func(t *testing.T) {
 
 // removeWithoutManager: a kind living in the Raft store needs a manager Runhold has actually
 // confirmed. Without one the removal is refused rather than aimed at whichever agent happens to be
-// connected -- the answer is 502, since nothing is wrong with the request itself.
-func removeWithoutManager[H Handler](kind *Kind[H]) func(t *testing.T) {
+// connected, or at one merely claiming leadership -- the answer is 502, since nothing is wrong with
+// the request itself. presence holds no confirmed authority.
+func removeWithoutManager[H Handler](kind *Kind[H], presence apitest.Presence) func(t *testing.T) {
 	return func(t *testing.T) {
 		queries := dbtest.Queries(t)
 		resourceID := kind.IDPrefix + "-1"
@@ -297,7 +303,7 @@ func removeWithoutManager[H Handler](kind *Kind[H]) func(t *testing.T) {
 			queries,
 			SafeProjector(t, queries),
 			disp,
-			dispatcher.NewRouter(apitest.Presence{}),
+			dispatcher.NewRouter(presence),
 			nil,
 		)
 

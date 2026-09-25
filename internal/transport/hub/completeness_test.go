@@ -31,6 +31,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/testsync"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -358,6 +359,74 @@ func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
 	if _, ok = agentHub.ClusterAuthorityAgentID(); ok {
 		t.Error("cluster authority must not survive its holder's disconnect")
 	}
+}
+
+// TestClusterLeaderClaimAgentID_TracksTheUnconfirmedClaim covers the looser accessor manager-only
+// reads route through: it names the session claiming leadership from its first leader snapshot,
+// before ClusterAuthorityAgentID confirms it, and like that accessor it reports "none" as soon as
+// the claim is withdrawn or its connection is gone.
+func TestClusterLeaderClaimAgentID_TracksTheUnconfirmedClaim(t *testing.T) {
+	t.Parallel()
+
+	fixture := setupHubServer(t, hubServerOptions{})
+	agentHub, agentID := fixture.hub, fixture.agentID
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if _, ok := agentHub.ClusterLeaderClaimAgentID(); ok {
+		t.Error("no session has claimed leadership yet, so there must be no claimant")
+	}
+
+	conn := fixture.dialAgent(t, agentID)
+
+	// One leader snapshot: a claimant, not yet a confirmed holder.
+	sendNodesAndServiceSnapshot(t, ctx, conn, "2020-07-07T00:00:00Z", "node-claim")
+	syncSession(t, ctx, agentHub, conn)
+
+	claimant, ok := agentHub.ClusterLeaderClaimAgentID()
+	if !ok || claimant != agentID {
+		t.Errorf(
+			"leader claimant after one leader snapshot: got %q ok=%v, want %q",
+			claimant,
+			ok,
+			agentID,
+		)
+	}
+
+	if _, ok = agentHub.ClusterAuthorityAgentID(); ok {
+		t.Error("one leader snapshot must not yet confirm cluster authority")
+	}
+
+	// A non-leader snapshot withdraws the claim.
+	nonLeader := wire.InventorySnapshotPayload{
+		Kinds:       []wire.InventoryKind{wire.KindService},
+		CollectedAt: "2020-07-07T00:00:01Z",
+		IsLeader:    false,
+		Services:    []wire.ServiceRecord{},
+	}
+	writeSnapshot(t, ctx, conn, &nonLeader, "claim-non-leader")
+	syncSession(t, ctx, agentHub, conn)
+
+	if _, ok = agentHub.ClusterLeaderClaimAgentID(); ok {
+		t.Error("a non-leader snapshot must withdraw the leader claim")
+	}
+
+	// Claim again, then disconnect: the claim must not outlive its connection.
+	sendNodesAndServiceSnapshot(t, ctx, conn, "2020-07-07T00:00:02Z", "node-claim")
+	syncSession(t, ctx, agentHub, conn)
+
+	if _, ok = agentHub.ClusterLeaderClaimAgentID(); !ok {
+		t.Fatal("a fresh leader snapshot must re-establish the claim")
+	}
+
+	conn.CloseNow()
+
+	testsync.WaitFor(t, 2*time.Second, "the leader claim to end with its connection", func() bool {
+		_, claimed := agentHub.ClusterLeaderClaimAgentID()
+
+		return !claimed
+	})
 }
 
 // TestHandleInventorySnapshot_RejectsUnknownInventoryKind covers the fix bounding

@@ -56,7 +56,7 @@ type timelineResponse struct {
 
 func TestServicesTimeline_NotFound(t *testing.T) {
 	queries := dbtest.Queries(t)
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -384,7 +384,7 @@ func getTimeline(t *testing.T, queries *db.Queries, query string) timelineRespon
 
 	const serviceID = "svc-1"
 
-	hdl := services.New(queries, nil, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

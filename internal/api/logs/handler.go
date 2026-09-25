@@ -155,9 +155,10 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 }
 
 // StartServiceLogs handles POST /api/services/{id}/logs.
-// It dispatches a servicelogs.start action to a confirmed Swarm manager, whose engine is the only
-// one that serves a service's logs, and returns the stream ID. Read-only, so it records no audit
-// event.
+// It dispatches a servicelogs.start action to the leader claimant — the connected agent currently
+// claiming Swarm leadership, confirmed or not — because only a manager's engine serves a service's
+// logs, and returns the stream ID. Read-only, so it records no audit event, and so it need not wait
+// for the confirmation a removal does: the worst a stale claim does here is an error from that node.
 func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -179,7 +180,7 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 		return
 	}
 
-	agentID, err := hdl.router.SwarmObject()
+	agentID, err := hdl.router.SwarmReader()
 	if err != nil {
 		resourceremove.WriteRouteError(resp, "route service logs to a manager", err)
 

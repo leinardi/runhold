@@ -158,7 +158,9 @@ func WriteRouteError(resp http.ResponseWriter, action string, err error) {
 	case errors.Is(err, dispatcher.ErrOwnerOffline):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeAgentOffline, err.Error())
 
-	case errors.Is(err, dispatcher.ErrNoConfirmedManager):
+	// One code for both: a removal waits for a confirmed manager and a read only for a leader
+	// claimant, but either way the missing piece is a manager, and the client handles it the same.
+	case errors.Is(err, dispatcher.ErrNoConfirmedManager), errors.Is(err, dispatcher.ErrNoManager):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeNoManager, err.Error())
 
 	case errors.Is(err, dispatcher.ErrUnroutableScope):

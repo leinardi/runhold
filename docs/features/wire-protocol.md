@@ -761,9 +761,11 @@ happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
 exactly the `logs.start` params with the service ID as `targetId`. It is stopped with `logs.stop`.
 It is its own action rather than `logs.start` with a kind param because only a manager's engine
 serves a service's logs, and an agent too old to know that must ignore the action by name rather
-than read a service ID as a container's. The controller dispatches it only to a confirmed Swarm
-manager's agent (`502 no_manager` when there is none), and only to a session whose hello
-advertised protocol version 4 or later (`409 agent_unsupported` otherwise).
+than read a service ID as a container's. The controller dispatches it only to the leader
+claimant, the connected agent currently claiming Swarm leadership (`502 no_manager` when there is
+none), and only to a session whose hello advertised protocol version 4 or later
+(`409 agent_unsupported` otherwise). The claim need not be confirmed: this is a read, and the worst
+a stale claim does is an error from that node, where a removal waits for a confirmed manager.
 
 - **`until` is enforced by the agent.** The Engine's service logs endpoint neither sends nor parses
   an `until` bound. The agent drops each line stamped after it, one by one, because lines from
@@ -1186,7 +1188,7 @@ which the controller reads to decide what an *absence* means. Four behaviors dep
 | `>= 1` (v0.6) | The agent reports Compose capability and declared project sets. Below it, an absent capability report is permanent and the answer is to upgrade the agent, not to wait. |
 | `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
 | `>= 3` (v0.8) | The agent streams its own logs (`agentlogs.start`, `wire.ProtocolVersionAgentLogs`). Below it, `POST /api/agents/{agentId}/logs` answers `409 agent_unsupported` rather than dispatching an action the agent would silently ignore. The live session's hello decides, not the stored row. |
-| `>= 4` (v0.8) | The agent streams a Swarm service's logs (`servicelogs.start`, `wire.ProtocolVersionServiceLogs`). Below it, `POST /api/services/{serviceId}/logs` answers `409 agent_unsupported` when the confirmed manager's agent is that old, rather than dispatching an action it would silently ignore. The live session's hello decides, not the stored row. |
+| `>= 4` (v0.8) | The agent streams a Swarm service's logs (`servicelogs.start`, `wire.ProtocolVersionServiceLogs`). Below it, `POST /api/services/{serviceId}/logs` answers `409 agent_unsupported` when the leader claimant's agent is that old, rather than dispatching an action it would silently ignore. The live session's hello decides, not the stored row. |
 
 A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
 "this agent predates the field", never "this agent is faulty".

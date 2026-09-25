@@ -29,9 +29,11 @@ Current browser streaming flow:
 - The agent checks the container's logging driver before streaming; drivers the Engine API cannot
   read back (e.g. `none`, `syslog`, `fluentd`) end the stream immediately with `logs.end`
   `reason: "unsupported"` and `code: "log_driver_unsupported"` instead of attempting to read.
-- A service's logs are read from a confirmed Swarm manager, the only engine that serves them, and
-  they aggregate every task of the service. Each line carries the `task`, replica `slot` and `node`
-  hostname that wrote it. The Logs tab prefixes it the way `docker service logs` does:
+- A service's logs are read from a manager, the only engine that serves them: the leader claimant,
+  the connected agent currently claiming Swarm leadership. The claim need not be confirmed yet,
+  because this is a read and the worst a stale claim does is an error from that node; a removal
+  waits for a confirmed manager. A service's logs aggregate every task of the service. Each line
+  carries the `task`, replica `slot` and `node` hostname that wrote it. The Logs tab prefixes it the way `docker service logs` does:
   `<service>.<slot>@<node> |` (the first 12 characters of the task ID stand in for a slot that a
   global service's task does not have). Container, task and agent lines have no prefix.
 - `until` is honored for a service too. The Engine ignores it for service logs, so the agent drops
