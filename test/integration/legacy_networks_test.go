@@ -24,6 +24,7 @@ package integration_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,6 +46,10 @@ const legacyCreateAPIVersion = "v1.43"
 // authorityWait bounds how long the network verdict takes once a cluster-wide snapshot has been
 // prompted: the snapshot, its confirmation, and a projection read.
 const authorityWait = 60 * time.Second
+
+// networkTickHistory is how many of the last network reads a failed consumer poll reports. Enough
+// to show a pattern across a few Swarm task retries, which come about five seconds apart.
+const networkTickHistory = 20
 
 // legacyServiceFacts is what must not move while Runhold refuses to update the service. The spec
 // is compared whole, and PreviousSpec is what any update through the API leaves behind. The
@@ -157,14 +162,22 @@ func TestLegacyNetworks_ServiceUpdateRefused(t *testing.T) {
 		// send one now rather than at its next resync, so a throwaway service is created.
 		deploySwarmService(subT, cluster, imageRef, "legacy-net-nudge")
 
+		ticks := newNetworkTickLog(networkTickHistory)
+
 		inUse := poll(subT, authorityWait, func() bool {
 			var nets networkListJSON
 
 			fix.get(subT, "/api/networks", &nets)
 
 			for _, item := range nets.Items {
-				if item.Name != netName || item.SafeToRemove != "in-use" {
+				if item.Name != netName {
 					continue
+				}
+
+				ticks.record(true, item.SafeToRemove, item.UnknownReason, item.UsedBy)
+
+				if item.SafeToRemove != "in-use" {
+					return false
 				}
 
 				for _, consumer := range item.UsedBy {
@@ -172,11 +185,20 @@ func TestLegacyNetworks_ServiceUpdateRefused(t *testing.T) {
 						return true
 					}
 				}
+
+				return false
 			}
+
+			ticks.record(false, "", nil, nil)
 
 			return false
 		})
-		require.True(subT, inUse, "the network must name the legacy service as its consumer")
+		require.True(subT, inUse,
+			"the network must name the legacy service as its consumer; the last %d reads:\n%s",
+			networkTickHistory, ticks)
+		// Logged on a pass too: how long the verdict took, and whether the row came and went on the
+		// way, is the evidence a slow pass carries that a pass/fail line does not.
+		subT.Logf("network reads until the verdict (last %d):\n%s", networkTickHistory, ticks)
 
 		status, body := fix.request(subT, http.MethodDelete, "/api/networks/"+netResp.ID, nil)
 		require.Equal(subT, http.StatusConflict, status, "removal preflight must block: %s", body)
@@ -309,5 +331,56 @@ func requireRefusalAudited(t *testing.T, fix *ctrlFixture, svcID, action string)
 	if assert.NotNil(t, evt.Outcome, "the event must carry an outcome") &&
 		assert.NotNil(t, evt.Outcome.Error, "the outcome must be the error arm") {
 		assert.Equal(t, "service_update_unsupported", evt.Outcome.Error.Code)
+	}
+}
+
+// networkTickLog keeps the most recent reads of one network row, so a poll that runs out of time
+// can say what it saw rather than only that it never saw the answer it wanted. The difference
+// matters here: a row that is absent between reads, a verdict that stays unknown, and a verdict
+// that names the wrong consumers are three different faults behind the same timeout.
+type networkTickLog struct {
+	start time.Time
+	limit int
+	lines []string
+}
+
+func newNetworkTickLog(limit int) *networkTickLog {
+	return &networkTickLog{start: time.Now(), limit: limit}
+}
+
+func (log *networkTickLog) String() string {
+	return strings.Join(log.lines, "\n")
+}
+
+// record keeps one read: whether the row was listed at all, and if it was, its verdict and the
+// consumers it names.
+func (log *networkTickLog) record(
+	present bool,
+	safeToRemove string,
+	unknownReason *string,
+	usedBy []resourceConsumerJSON,
+) {
+	elapsed := time.Since(log.start).Round(10 * time.Millisecond)
+
+	line := fmt.Sprintf("+%s absent", elapsed)
+
+	if present {
+		reason := "-"
+		if unknownReason != nil {
+			reason = *unknownReason
+		}
+
+		consumers := make([]string, 0, len(usedBy))
+		for _, consumer := range usedBy {
+			consumers = append(consumers, consumer.Type+":"+consumer.ID)
+		}
+
+		line = fmt.Sprintf("+%s present safeToRemove=%s unknownReason=%q usedBy=[%s]",
+			elapsed, safeToRemove, reason, strings.Join(consumers, " "))
+	}
+
+	log.lines = append(log.lines, line)
+	if len(log.lines) > log.limit {
+		log.lines = log.lines[len(log.lines)-log.limit:]
 	}
 }
