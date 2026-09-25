@@ -28,8 +28,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/docker/docker/pkg/stdcopy"
-
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -195,9 +193,9 @@ func TestDemuxLogs_LinesBeforeSystemErrorAllDelivered(t *testing.T) {
 
 	var body bytes.Buffer
 
-	stdout := stdcopy.NewStdWriter(&body, stdcopy.Stdout)
-	stderr := stdcopy.NewStdWriter(&body, stdcopy.Stderr)
-	systemErr := stdcopy.NewStdWriter(&body, stdcopy.Systemerr)
+	stdout := newFrameWriter(&body, frameStdout)
+	stderr := newFrameWriter(&body, frameStderr)
+	systemErr := newFrameWriter(&body, frameSystemErr)
 
 	for idx := range perStream {
 		_, _ = fmt.Fprintf(stdout, "out %d\n", idx)

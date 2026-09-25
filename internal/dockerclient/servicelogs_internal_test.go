@@ -31,7 +31,6 @@ import (
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/pkg/stdcopy"
 
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -395,9 +394,9 @@ func muxFrames(t *testing.T, frames ...func(stdout, stderr, systemErr io.Writer)
 
 	var buf bytes.Buffer
 
-	stdout := stdcopy.NewStdWriter(&buf, stdcopy.Stdout)
-	stderr := stdcopy.NewStdWriter(&buf, stdcopy.Stderr)
-	systemErr := stdcopy.NewStdWriter(&buf, stdcopy.Systemerr)
+	stdout := newFrameWriter(&buf, frameStdout)
+	stderr := newFrameWriter(&buf, frameStderr)
+	systemErr := newFrameWriter(&buf, frameSystemErr)
 
 	for _, frame := range frames {
 		frame(stdout, stderr, systemErr)
