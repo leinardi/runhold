@@ -20,6 +20,8 @@
 import { describe, expect, it } from 'vitest'
 import preNetworkCleanup from '@/test/container-inspect-api-1.47.json'
 import postNetworkCleanup from '@/test/container-inspect-api-1.56.json'
+import ephemeralRunning from '@/test/container-inspect-ephemeral-running.json'
+import ephemeralStopped from '@/test/container-inspect-ephemeral-stopped.json'
 import {
   type Inspect,
   inspectEnvNames,
@@ -153,5 +155,74 @@ describe('containerInspect across Engine API versions', () => {
     expect(facts.paths['Config.WorkingDir']).toBe('/srv')
     expect(facts.paths['Config.Entrypoint']).toEqual(['/bin/sh'])
     expect(facts.paths['HostConfig.Memory']).toBe(134217728)
+  })
+
+  // Docker lists the 0.0.0.0 and :: bindings of one publish separately, and both documents carry
+  // both for 8080: one port to the reader, so one row.
+  it.each(Object.keys(shapes))('reads each published port once at %s', (version) => {
+    expect(inspectPorts(shapes[version])).toEqual([
+      { published: 5353, target: 53, proto: 'udp' },
+      { published: 8080, target: 80, proto: 'tcp' },
+    ])
+  })
+})
+
+/**
+ * One container started with "-p 80 -p 127.0.0.1::53/udp --expose 9000" on a Docker 29 daemon,
+ * inspected while running and again after docker stop. Neither publish names a host port, so the
+ * configured bindings carry an empty HostPort and only the running document's runtime map says
+ * which port the daemon picked.
+ */
+describe('inspectPorts with ephemeral publishes', () => {
+  it('shows the host ports actually bound while the container runs', () => {
+    const ports = inspectPorts(ephemeralRunning as Inspect)
+
+    // The daemon picked 32768 for both publishes when the fixture was captured.
+    expect(ports).toEqual([
+      { published: 32768, target: 53, proto: 'udp' },
+      { published: 32768, target: 80, proto: 'tcp' },
+    ])
+    expect(ports.some((port) => Number.isNaN(port.published))).toBe(false)
+    expect(ports.some((port) => port.target === 9000)).toBe(false)
+  })
+
+  it('shows no host port for a stopped container, whose bindings are not yet chosen', () => {
+    expect(inspectPorts(ephemeralStopped as Inspect)).toEqual([
+      { published: null, target: 53, proto: 'udp' },
+      { published: null, target: 80, proto: 'tcp' },
+    ])
+  })
+})
+
+describe('inspectPorts parsing', () => {
+  const withBinding = (key: string, hostPort: string): Inspect => ({
+    HostConfig: { PortBindings: { [key]: [{ HostIp: '', HostPort: hostPort }] } },
+  })
+
+  it.each([
+    ['', null],
+    ['abc', null],
+    ['8000-8010', null],
+    ['0', null],
+    ['70000', null],
+    ['8080', 8080],
+  ])('reads HostPort %j as %j', (hostPort, published) => {
+    expect(inspectPorts(withBinding('80/tcp', hostPort))).toEqual([{ published, target: 80, proto: 'tcp' }])
+  })
+
+  it.each(['x/tcp', '80-81/tcp', ''])('skips the malformed key %j', (key) => {
+    expect(inspectPorts(withBinding(key, '8080'))).toEqual([])
+  })
+
+  it('keeps a key with no protocol', () => {
+    expect(inspectPorts(withBinding('80', '8080'))).toEqual([{ published: 8080, target: 80, proto: undefined }])
+  })
+
+  it('skips an exposed port whose runtime binding is null', () => {
+    const inspect: Inspect = {
+      NetworkSettings: { Ports: { '9000/tcp': null, '80/tcp': [{ HostIp: '0.0.0.0', HostPort: '32768' }] } },
+    }
+
+    expect(inspectPorts(inspect)).toEqual([{ published: 32768, target: 80, proto: 'tcp' }])
   })
 })

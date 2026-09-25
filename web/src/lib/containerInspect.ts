@@ -42,7 +42,8 @@ export interface InspectNetwork {
 }
 
 export interface InspectPort {
-  published: number
+  /** The host port, or null when none is bound yet (an ephemeral publish on a stopped container). */
+  published: number | null
   target: number
   proto?: string | undefined
 }
@@ -98,18 +99,67 @@ export function inspectNetworks(inspect: Inspect): InspectNetwork[] {
   }))
 }
 
-/** Published ports, from the host bindings — an exposed-but-unpublished port is not reachable. */
+const MAX_PORT = 65535
+
+/**
+ * A port number exactly as Docker writes it, or null. Strict on purpose: parseInt reads "8000-8010"
+ * as 8000 and "" as NaN, and either would put a port on screen that nothing is listening on.
+ */
+function parsePort(raw: unknown): number | null {
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return null
+  const port = Number(raw)
+
+  return port >= 1 && port <= MAX_PORT ? port : null
+}
+
+/** A "<port>/<proto>" binding key; null for one whose port is not a single valid port. */
+function parsePortKey(key: string): { target: number; proto: string | undefined } | null {
+  const [targetStr, proto, ...rest] = key.split('/')
+  const target = parsePort(targetStr)
+  if (target === null || rest.length > 0) return null
+
+  return { target, proto: proto || undefined }
+}
+
+/**
+ * Rows from one binding map, keyed "<port>/<proto>" as Docker keys both of them. A key whose value is
+ * null is exposed but not published, and one whose port does not parse has no target to show, so
+ * neither makes a row. Docker lists the 0.0.0.0 and :: bindings of one publish separately; they are
+ * one port to the reader, so a repeated (published, target, proto) is dropped.
+ */
+function bindingRows(bindings: Record<string, unknown> | undefined): InspectPort[] {
+  const rows: InspectPort[] = []
+  const seen = new Set<string>()
+
+  for (const [key, binds] of Object.entries(bindings ?? {})) {
+    const parsed = parsePortKey(key)
+    if (!parsed || !Array.isArray(binds)) continue
+
+    for (const bind of binds as Array<Record<string, unknown> | null>) {
+      const published = parsePort(bind?.['HostPort'])
+      const identity = `${published}|${parsed.target}|${parsed.proto}`
+      if (seen.has(identity)) continue
+      seen.add(identity)
+      rows.push({ published, ...parsed })
+    }
+  }
+
+  return rows
+}
+
+/**
+ * Published ports — an exposed-but-unpublished port is not reachable, so it is not one.
+ *
+ * The runtime map comes first because it holds the host ports actually bound: an ephemeral "-p 80"
+ * and a "-P" publish-all only get a port number there, and "-P" has no configured binding at all.
+ * A stopped container has no runtime bindings, so its configured ones are read instead; an ephemeral
+ * one has no host port until the container starts, and shows none.
+ */
 export function inspectPorts(inspect: Inspect): InspectPort[] {
-  const bindings = inspectPath<Record<string, unknown>>(inspect, ['HostConfig', 'PortBindings']) ?? {}
+  const runtime = bindingRows(inspectPath<Record<string, unknown>>(inspect, ['NetworkSettings', 'Ports']))
+  if (runtime.length > 0) return runtime
 
-  return Object.entries(bindings).flatMap(([portProto, binds]) => {
-    const [targetStr, proto] = portProto.split('/')
-    const target = parseInt(targetStr, 10)
-    const bindArr = binds as Array<Record<string, string>> | null
-    if (!bindArr) return []
-
-    return bindArr.map((bind) => ({ published: parseInt(bind['HostPort'], 10), target, proto }))
-  })
+  return bindingRows(inspectPath<Record<string, unknown>>(inspect, ['HostConfig', 'PortBindings']))
 }
 
 export function inspectLogDriver(inspect: Inspect): string | null {
