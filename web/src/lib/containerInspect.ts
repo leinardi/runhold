@@ -162,6 +162,28 @@ export function inspectPorts(inspect: Inspect): InspectPort[] {
   return bindingRows(inspectPath<Record<string, unknown>>(inspect, ['HostConfig', 'PortBindings']))
 }
 
+/** Docker's default CFS period, used when a quota is set without one. */
+const DEFAULT_CPU_PERIOD = 100000
+
+const NANO_CPUS_PER_CPU = 1e9
+
+/**
+ * The container's CPU limit in cores, or null when it has none.
+ *
+ * "--cpus" (and Compose's cpus) is stored as NanoCpus, leaving CpuQuota at zero, so a reader of the
+ * quota alone shows no limit for the most common way of setting one. The quota is the older form,
+ * set with "--cpu-quota" and optionally "--cpu-period"; the daemon refuses both forms at once.
+ */
+export function inspectCpuLimit(inspect: Inspect): number | null {
+  const nanoCpus = inspectPath<number>(inspect, ['HostConfig', 'NanoCpus'])
+  if (nanoCpus && nanoCpus > 0) return nanoCpus / NANO_CPUS_PER_CPU
+
+  const quota = inspectPath<number>(inspect, ['HostConfig', 'CpuQuota'])
+  if (!quota || quota <= 0) return null
+
+  return quota / (inspectPath<number>(inspect, ['HostConfig', 'CpuPeriod']) || DEFAULT_CPU_PERIOD)
+}
+
 export function inspectLogDriver(inspect: Inspect): string | null {
   return inspectPath<string>(inspect, ['HostConfig', 'LogConfig', 'Type']) ?? null
 }

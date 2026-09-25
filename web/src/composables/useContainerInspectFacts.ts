@@ -22,6 +22,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectContainer } from '@/api/containers'
 import {
+  inspectCpuLimit,
   inspectEnvNames,
   inspectLogDriver,
   inspectMounts,
@@ -34,9 +35,6 @@ import {
 const KIB = 1024
 const MIB = KIB * 1024
 const GIB = MIB * 1024
-
-/** Docker's default CFS period, used when a quota is set without one. */
-const DEFAULT_CPU_PERIOD = 100000
 
 /**
  * The container's inspect document, read as the facts the sections display.
@@ -79,11 +77,9 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
   })
 
   const cpuLimit = computed(() => {
-    const quota = field<number>(['HostConfig', 'CpuQuota'])
-    if (!quota || quota <= 0) return null
-    const period = field<number>(['HostConfig', 'CpuPeriod']) ?? DEFAULT_CPU_PERIOD
+    const cores = inspectCpuLimit(inspect.value)
 
-    return `${(quota / period).toFixed(2)} cores`
+    return cores === null ? null : `${cores.toFixed(2)} cores`
   })
 
   // fallow-ignore-next-line complexity

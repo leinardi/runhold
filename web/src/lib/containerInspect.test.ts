@@ -24,6 +24,7 @@ import ephemeralRunning from '@/test/container-inspect-ephemeral-running.json'
 import ephemeralStopped from '@/test/container-inspect-ephemeral-stopped.json'
 import {
   type Inspect,
+  inspectCpuLimit,
   inspectEnvNames,
   inspectLogDriver,
   inspectMounts,
@@ -108,8 +109,7 @@ const factPaths = [
   ['Config', 'WorkingDir'],
   ['Config', 'Entrypoint'],
   ['Config', 'Cmd'],
-  ['HostConfig', 'CpuQuota'],
-  ['HostConfig', 'CpuPeriod'],
+  ['HostConfig', 'NanoCpus'],
   ['HostConfig', 'Memory'],
 ]
 
@@ -119,6 +119,7 @@ function containerFacts(inspect: Inspect) {
     mounts: inspectMounts(inspect),
     networks: inspectNetworks(inspect),
     ports: inspectPorts(inspect),
+    cpuLimit: inspectCpuLimit(inspect),
     logDriver: inspectLogDriver(inspect),
     paths: Object.fromEntries(factPaths.map((path) => [path.join('.'), inspectPath(inspect, path)])),
   }
@@ -155,6 +156,8 @@ describe('containerInspect across Engine API versions', () => {
     expect(facts.paths['Config.WorkingDir']).toBe('/srv')
     expect(facts.paths['Config.Entrypoint']).toEqual(['/bin/sh'])
     expect(facts.paths['HostConfig.Memory']).toBe(134217728)
+    // Started with --cpus 0.5, which the daemon stores as NanoCpus with the quota left at zero.
+    expect(facts.cpuLimit).toBe(0.5)
   })
 
   // Docker lists the 0.0.0.0 and :: bindings of one publish separately, and both documents carry
@@ -224,5 +227,22 @@ describe('inspectPorts parsing', () => {
     }
 
     expect(inspectPorts(inspect)).toEqual([{ published: 32768, target: 80, proto: 'tcp' }])
+  })
+})
+
+describe('inspectCpuLimit', () => {
+  const hostConfig = (fields: Record<string, number>): Inspect => ({ HostConfig: fields })
+
+  it('reads a quota over its period', () => {
+    expect(inspectCpuLimit(hostConfig({ NanoCpus: 0, CpuQuota: 50000, CpuPeriod: 100000 }))).toBe(0.5)
+  })
+
+  it('reads a quota set without a period against the default period', () => {
+    expect(inspectCpuLimit(hostConfig({ NanoCpus: 0, CpuQuota: 50000, CpuPeriod: 0 }))).toBe(0.5)
+  })
+
+  it('reads no limit when nothing is set', () => {
+    expect(inspectCpuLimit(hostConfig({ NanoCpus: 0, CpuQuota: 0, CpuPeriod: 0 }))).toBeNull()
+    expect(inspectCpuLimit(undefined)).toBeNull()
   })
 })

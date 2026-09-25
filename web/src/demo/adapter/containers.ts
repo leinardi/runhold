@@ -43,9 +43,9 @@ export function getContainerData(id: string): Container | undefined {
   return CONTAINER_BY_ID.get(id)
 }
 
-function parseCpuQuota(cpuLimit?: string): number {
+function parseNanoCpus(cpuLimit?: string): number {
   const cpuNum = cpuLimit ? parseFloat(cpuLimit) : 0
-  return isNaN(cpuNum) ? 0 : cpuNum * 100000
+  return isNaN(cpuNum) ? 0 : Math.round(cpuNum * 1e9)
 }
 
 function parseMemLimit(limit?: string): number {
@@ -115,12 +115,14 @@ function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containe
   }
 }
 
-function buildContainerInspectHostConfig(logDriver: string | undefined, cpuQuota: number, memBytes: number, PortBindings: Record<string, unknown>) {
+function buildContainerInspectHostConfig(logDriver: string | undefined, nanoCpus: number, memBytes: number, PortBindings: Record<string, unknown>) {
   return {
     RestartPolicy: { Name: 'unless-stopped' },
     LogConfig: { Type: logDriver ?? 'json-file' },
-    CpuQuota: cpuQuota,
-    CpuPeriod: 100000,
+    // --cpus, the common form, as the daemon stores it: NanoCpus, with the quota left at zero.
+    NanoCpus: nanoCpus,
+    CpuQuota: 0,
+    CpuPeriod: 0,
     Memory: memBytes,
     PortBindings,
   }
@@ -131,7 +133,7 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
   if (!c) return undefined
   const src = DL.containers.find(x => containerId(x.id) === id)
 
-  const cpuQuota = parseCpuQuota(src?.cpuLimit)
+  const nanoCpus = parseNanoCpus(src?.cpuLimit)
   const memBytes = parseMemLimit(src?.memLimit)
   const PortBindings = buildPortBindings(src?.publishedPorts)
 
@@ -140,7 +142,7 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
     Name: '/' + (src?.name ?? c.containerId),
     State: buildContainerInspectState(c.status, src),
     Config: buildContainerInspectConfig(c.imageRef, src),
-    HostConfig: buildContainerInspectHostConfig(src?.logDriver, cpuQuota, memBytes, PortBindings),
+    HostConfig: buildContainerInspectHostConfig(src?.logDriver, nanoCpus, memBytes, PortBindings),
     Mounts: mapContainerMounts(src?.mounts),
     NetworkSettings: {
       Networks: mapContainerNetworks(src?.networks),
