@@ -235,6 +235,11 @@ type fakeAuditor struct {
 	failOn   map[string]int
 	delay    time.Duration
 	delayFor string
+	// holdFor names the action whose next write blocks until holdRelease is closed; holdEntered
+	// is closed the moment that write begins. See holdOn.
+	holdFor     string
+	holdEntered chan struct{}
+	holdRelease chan struct{}
 }
 
 func newFakeAuditor() *fakeAuditor {
@@ -254,10 +259,27 @@ func (f *fakeAuditor) Record(ctx context.Context, evt *audit.Event) error {
 		delay = f.delay
 	}
 
+	var entered, release chan struct{}
+
+	if remaining == 0 && f.holdFor == evt.Action {
+		entered, release = f.holdEntered, f.holdRelease
+		f.holdFor = ""
+	}
+
 	f.mu.Unlock()
 
 	if remaining > 0 {
 		return errFakeAuditFailure
+	}
+
+	if entered != nil {
+		close(entered)
+
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return fmt.Errorf("held audit write: %w", ctx.Err())
+		}
 	}
 
 	if delay > 0 {
@@ -290,6 +312,45 @@ func (f *fakeAuditor) sleepOn(action string, delay time.Duration) {
 
 	f.delayFor = action
 	f.delay = delay
+}
+
+// holdOn makes the next write of action block until release is called. entered is closed the
+// moment that write begins, so a test can act while a caller is provably inside the write — the
+// ordering a sleep can only guess at, and loses on a loaded machine. release is safe to call more
+// than once, and is registered as a cleanup so a test that fails early does not leave the write
+// blocked.
+func (f *fakeAuditor) holdOn(
+	tb testing.TB,
+	action string,
+) (entered <-chan struct{}, release func()) {
+	tb.Helper()
+
+	enteredCh := make(chan struct{})
+	releaseCh := make(chan struct{})
+
+	f.mu.Lock()
+	f.holdFor = action
+	f.holdEntered = enteredCh
+	f.holdRelease = releaseCh
+	f.mu.Unlock()
+
+	var once sync.Once
+
+	release = func() { once.Do(func() { close(releaseCh) }) }
+	tb.Cleanup(release)
+
+	return enteredCh, release
+}
+
+// awaitEntered waits for a write held by holdOn to begin.
+func awaitEntered(tb testing.TB, entered <-chan struct{}, what string) {
+	tb.Helper()
+
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		tb.Fatalf("%s never began", what)
+	}
 }
 
 func (f *fakeAuditor) recorded() []audit.Event {

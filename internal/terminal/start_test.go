@@ -30,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
 )
 
 // TestStart_AuditsAcceptanceBeforeDispatch pins decision 10 at its most consequential point: the
@@ -40,7 +41,7 @@ func TestStart_AuditsAcceptanceBeforeDispatch(t *testing.T) {
 
 	mgr, fake, auditor := setupManager(t, enabledCfg())
 
-	auditor.sleepOn("terminal.start", 100*time.Millisecond)
+	entered, release := auditor.holdOn(t, "terminal.start")
 
 	done := make(chan struct{})
 
@@ -52,13 +53,16 @@ func TestStart_AuditsAcceptanceBeforeDispatch(t *testing.T) {
 		})
 	}()
 
-	// While the audit write is in flight, nothing has been dispatched.
-	time.Sleep(40 * time.Millisecond)
+	// While the audit write is in flight, nothing has been dispatched. Waiting for the write to
+	// begin, rather than for a guessed time, is what makes this a check: a start that had not got
+	// that far yet would pass it without proving anything.
+	awaitEntered(t, entered, "the terminal.start audit write")
 
 	if len(fake.sentEnvelopes()) != 0 {
 		t.Error("terminal.start reached the agent before its audit record was written")
 	}
 
+	release()
 	<-done
 
 	if auditor.countOf("terminal.start") != 1 {
@@ -172,7 +176,7 @@ func TestStart_CloseBetweenAuditAndDispatch(t *testing.T) {
 
 	mgr, fake, auditor := setupManager(t, enabledCfg())
 
-	auditor.sleepOn("terminal.start", 200*time.Millisecond)
+	entered, release := auditor.holdOn(t, "terminal.start")
 
 	type startResult struct {
 		err error
@@ -187,12 +191,18 @@ func TestStart_CloseBetweenAuditAndDispatch(t *testing.T) {
 		started <- startResult{err: err}
 	}()
 
-	// Let the start get past its reservation and into the audit write, then close.
-	time.Sleep(60 * time.Millisecond)
+	// The start must be past its reservation and inside the audit write before Close begins, and
+	// Close must have begun before the write finishes. Both are waited for, not slept past: a start
+	// that reached its reservation after Close would be refused there instead, with no session and
+	// so no terminal.end, and the case this test is named for would never run.
+	awaitEntered(t, entered, "the terminal.start audit write")
 
 	closed := make(chan error, 1)
 
 	go func() { closed <- mgr.Close(context.Background()) }()
+
+	testsync.WaitFor(t, 5*time.Second, "Close to begin", mgr.IsClosingForTest)
+	release()
 
 	var result startResult
 
