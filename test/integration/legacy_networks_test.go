@@ -23,7 +23,6 @@ package integration_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +30,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/network"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -75,16 +74,16 @@ func TestLegacyNetworks_ServiceUpdateRefused(t *testing.T) {
 	rawCli := clusterClient(t)
 
 	netName := testenv.ResourceName(cluster.Spec.EnvID, "legacy-net")
-	netResp, err := rawCli.NetworkCreate(t.Context(), netName, network.CreateOptions{
+	netResp, err := rawCli.NetworkCreate(t.Context(), netName, rawdocker.NetworkCreateOptions{
 		Driver:     "overlay",
 		Attachable: true,
 		Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
 	})
 	require.NoError(t, err, "create overlay network")
-	t.Cleanup(func() { _ = rawCli.NetworkRemove(context.Background(), netResp.ID) })
+	removeNetworkAtCleanup(t, rawCli, netResp.ID)
 
 	svcID := createLegacyNetworkService(t, imageRef, netResp.ID)
-	t.Cleanup(func() { _ = rawCli.ServiceRemove(context.Background(), svcID) })
+	removeServiceAtCleanup(t, rawCli, svcID)
 
 	before := inspectLegacyService(t, svcID)
 

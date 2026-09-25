@@ -29,9 +29,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/testenv"
@@ -50,10 +49,7 @@ const (
 func newClient(t *testing.T, cluster *testenv.Cluster) *dockerclient.Client {
 	t.Helper()
 
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(cluster.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
-	)
+	cli, err := dockerclient.New(dockerclient.WithHost(cluster.Manager.DockerHost))
 	require.NoError(t, err, "create Docker client for cluster manager")
 	t.Cleanup(func() {
 		closeErr := cli.Close()
@@ -70,18 +66,18 @@ func newClient(t *testing.T, cluster *testenv.Cluster) *dockerclient.Client {
 func waitForRunning(t *testing.T, cli *dockerclient.Client, serviceID string, wantRunning int) {
 	t.Helper()
 	ctx := t.Context()
-	filterArgs := filters.NewArgs(filters.Arg("service", serviceID))
+	filterArgs := make(dockerclient.Filters).Add("service", serviceID)
 
 	deadline := time.Now().Add(serviceReadyWait)
 
 	for {
-		tasks, err := cli.TaskList(ctx, swarm.TaskListOptions{Filters: filterArgs})
+		listed, err := cli.TaskList(ctx, dockerclient.TaskListOptions{Filters: filterArgs})
 		require.NoError(t, err, "list tasks for service %s", serviceID)
 
 		running := 0
 
-		for idx := range tasks {
-			if tasks[idx].Status.State == swarm.TaskStateRunning {
+		for idx := range listed.Items {
+			if listed.Items[idx].Status.State == swarm.TaskStateRunning {
 				running++
 			}
 		}
@@ -111,7 +107,7 @@ func removeService(t *testing.T, cli *dockerclient.Client, serviceID string) {
 
 	ctx := context.Background()
 
-	err := cli.ServiceRemove(ctx, serviceID)
+	_, err := cli.ServiceRemove(ctx, serviceID, dockerclient.ServiceRemoveOptions{})
 	if err != nil {
 		t.Logf("cleanup: remove service %s: %v", serviceID, err)
 	}

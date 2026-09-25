@@ -25,17 +25,15 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
-	"github.com/docker/go-connections/nat"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 )
 
 const (
@@ -72,10 +70,7 @@ type DinDProvider struct {
 
 // NewDinDProvider creates a DinDProvider connected to the host Docker daemon.
 func NewDinDProvider() (*DinDProvider, error) {
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.FromEnv,
-		dockerclient.WithAPIVersionNegotiation(),
-	)
+	cli, err := dockerclient.New(dockerclient.FromEnv)
 	if err != nil {
 		return nil, fmt.Errorf("connect to host Docker daemon: %w", err)
 	}
@@ -186,11 +181,11 @@ func (p *DinDProvider) Down(ctx context.Context, cluster *Cluster) error {
 // Sweep removes DinD containers and networks from environments older than maxAge.
 // It is called at the start of Up to GC leaks from previous panics.
 func (p *DinDProvider) Sweep(ctx context.Context, maxAge time.Duration, log *slog.Logger) {
-	args := filters.NewArgs(filters.Arg("label", LabelEnvID))
+	args := make(dockerclient.Filters).Add("label", LabelEnvID)
 
-	containers, err := p.hostClient.ContainerList(
+	listed, err := p.hostClient.ContainerList(
 		ctx,
-		container.ListOptions{All: true, Filters: args},
+		dockerclient.ContainerListOptions{All: true, Filters: args},
 	)
 	if err != nil {
 		log.Warn("sweep: list containers", slog.String("err", err.Error()))
@@ -198,6 +193,7 @@ func (p *DinDProvider) Sweep(ctx context.Context, maxAge time.Duration, log *slo
 		return
 	}
 
+	containers := listed.Items
 	now := time.Now()
 	leakedIDs := make(map[string]bool)
 
@@ -233,7 +229,7 @@ func (p *DinDProvider) createBridgeNetwork(
 	ctx context.Context,
 	name, envID string,
 ) (string, error) {
-	resp, err := p.hostClient.NetworkCreate(ctx, name, network.CreateOptions{
+	resp, err := p.hostClient.NetworkCreate(ctx, name, dockerclient.NetworkCreateOptions{
 		Driver: "bridge",
 		Labels: map[string]string{LabelEnvID: envID},
 	})
@@ -282,17 +278,19 @@ func (p *DinDProvider) startOneNode(
 	envID, networkName, name string,
 	role NodeRole,
 ) (*dindNode, error) {
-	portSpec := nat.Port(dindDaemonPort)
+	portSpec := network.MustParsePort(dindDaemonPort)
 	cfg := &container.Config{
 		Image:        p.dindImage,
 		Env:          []string{"DOCKER_TLS_CERTDIR="},
 		Labels:       map[string]string{LabelEnvID: envID},
-		ExposedPorts: nat.PortSet{portSpec: struct{}{}},
+		ExposedPorts: network.PortSet{portSpec: struct{}{}},
 	}
 	hostCfg := &container.HostConfig{
 		Privileged: true,
-		PortBindings: nat.PortMap{
-			portSpec: []nat.PortBinding{{HostIP: "127.0.0.1", HostPort: "0"}},
+		PortBindings: network.PortMap{
+			portSpec: []network.PortBinding{
+				{HostIP: netip.AddrFrom4([4]byte{127, 0, 0, 1}), HostPort: "0"},
+			},
 		},
 	}
 	netCfg := &network.NetworkingConfig{
@@ -301,12 +299,17 @@ func (p *DinDProvider) startOneNode(
 		},
 	}
 
-	resp, err := p.hostClient.ContainerCreate(ctx, cfg, hostCfg, netCfg, nil, name)
+	resp, err := p.hostClient.ContainerCreate(ctx, dockerclient.ContainerCreateOptions{
+		Config:           cfg,
+		HostConfig:       hostCfg,
+		NetworkingConfig: netCfg,
+		Name:             name,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("create container %q: %w", name, err)
 	}
 
-	err = p.hostClient.ContainerStart(ctx, resp.ID, container.StartOptions{})
+	_, err = p.hostClient.ContainerStart(ctx, resp.ID, dockerclient.ContainerStartOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("start container %q: %w", name, err)
 	}
@@ -320,22 +323,28 @@ func (p *DinDProvider) inspectNode(
 	role NodeRole,
 	networkName string,
 ) (*dindNode, error) {
-	info, err := p.hostClient.ContainerInspect(ctx, containerID)
+	inspected, err := p.hostClient.ContainerInspect(
+		ctx,
+		containerID,
+		dockerclient.ContainerInspectOptions{},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("inspect container %q: %w", name, err)
 	}
 
+	info := &inspected.Container
+
 	netEndpoint, ok := info.NetworkSettings.Networks[networkName]
-	if !ok {
+	if !ok || !netEndpoint.IPAddress.IsValid() {
 		return nil, fmt.Errorf(
-			"container %q not attached to network %q: %w",
+			"container %q has no address on network %q: %w",
 			name,
 			networkName,
 			errNotAttached,
 		)
 	}
 
-	portBindings := info.NetworkSettings.Ports[nat.Port(dindDaemonPort)]
+	portBindings := info.NetworkSettings.Ports[network.MustParsePort(dindDaemonPort)]
 	if len(portBindings) == 0 {
 		return nil, fmt.Errorf(
 			"container %q: no host port binding for %s: %w",
@@ -359,15 +368,14 @@ func (p *DinDProvider) inspectNode(
 		name:        name,
 		containerID: containerID,
 		role:        role,
-		bridgeIP:    netEndpoint.IPAddress,
+		bridgeIP:    netEndpoint.IPAddress.String(),
 		hostPort:    hostPort,
 	}, nil
 }
 
 func newInnerClient(hostPort int) (*dockerclient.Client, error) {
-	cli, err := dockerclient.NewClientWithOpts(
+	cli, err := dockerclient.New(
 		dockerclient.WithHost(fmt.Sprintf("tcp://127.0.0.1:%d", hostPort)),
-		dockerclient.WithAPIVersionNegotiation(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create inner Docker client on port %d: %w", hostPort, err)
@@ -408,7 +416,7 @@ func (*DinDProvider) waitForOneDaemon(
 	defer ticker.Stop()
 
 	for {
-		_, pingErr := cli.Ping(ctx)
+		_, pingErr := cli.Ping(ctx, dockerclient.PingOptions{})
 		if pingErr == nil {
 			log.Debug("daemon ready", slog.String("node", node.name))
 
@@ -439,7 +447,7 @@ func (*DinDProvider) initSwarm(ctx context.Context, manager *dindNode) (swarm.Jo
 	}
 	defer cli.Close()
 
-	_, err = cli.SwarmInit(ctx, swarm.InitRequest{
+	_, err = cli.SwarmInit(ctx, dockerclient.SwarmInitOptions{
 		ListenAddr:    "0.0.0.0:" + swarmManagePort,
 		AdvertiseAddr: manager.bridgeIP,
 	})
@@ -447,12 +455,12 @@ func (*DinDProvider) initSwarm(ctx context.Context, manager *dindNode) (swarm.Jo
 		return swarm.JoinTokens{}, fmt.Errorf("swarm init on %q: %w", manager.name, err)
 	}
 
-	info, err := cli.SwarmInspect(ctx)
+	info, err := cli.SwarmInspect(ctx, dockerclient.SwarmInspectOptions{})
 	if err != nil {
 		return swarm.JoinTokens{}, fmt.Errorf("swarm inspect on %q: %w", manager.name, err)
 	}
 
-	return info.JoinTokens, nil
+	return info.Swarm.JoinTokens, nil
 }
 
 func (*DinDProvider) joinWorkers(
@@ -469,7 +477,7 @@ func (*DinDProvider) joinWorkers(
 			return err
 		}
 
-		err = cli.SwarmJoin(ctx, swarm.JoinRequest{
+		_, err = cli.SwarmJoin(ctx, dockerclient.SwarmJoinOptions{
 			ListenAddr:    "0.0.0.0:" + swarmManagePort,
 			AdvertiseAddr: worker.bridgeIP,
 			RemoteAddrs:   []string{remoteAddr},
@@ -502,12 +510,12 @@ func (*DinDProvider) waitForSwarmReady(
 	defer ticker.Stop()
 
 	for {
-		nodes, listErr := cli.NodeList(ctx, swarm.NodeListOptions{})
+		listed, listErr := cli.NodeList(ctx, dockerclient.NodeListOptions{})
 		if listErr == nil {
 			ready := 0
 
-			for idx := range nodes {
-				if nodes[idx].Status.State == swarm.NodeStateReady {
+			for idx := range listed.Items {
+				if listed.Items[idx].Status.State == swarm.NodeStateReady {
 					ready++
 				}
 			}
@@ -564,7 +572,7 @@ func (*DinDProvider) buildCluster(
 // ensureImage pulls imgRef if it is not already present on the host daemon.
 // It drains the pull response stream so the daemon completes the download.
 func (p *DinDProvider) ensureImage(ctx context.Context, imgRef string, log *slog.Logger) error {
-	pullStream, err := p.hostClient.ImagePull(ctx, imgRef, image.PullOptions{})
+	pullStream, err := p.hostClient.ImagePull(ctx, imgRef, dockerclient.ImagePullOptions{})
 	if err != nil {
 		return fmt.Errorf("pull DinD image %q: %w", imgRef, err)
 	}
@@ -589,11 +597,11 @@ func (p *DinDProvider) ensureImage(ctx context.Context, imgRef string, log *slog
 }
 
 func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logger) {
-	args := filters.NewArgs(filters.Arg("label", LabelFilter(envID)))
+	args := make(dockerclient.Filters).Add("label", LabelFilter(envID))
 
 	containers, err := p.hostClient.ContainerList(
 		ctx,
-		container.ListOptions{All: true, Filters: args},
+		dockerclient.ContainerListOptions{All: true, Filters: args},
 	)
 	if err != nil {
 		log.Warn(
@@ -603,10 +611,14 @@ func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logg
 		)
 	}
 
-	for idx := range containers {
-		ctrID := containers[idx].ID
+	for idx := range containers.Items {
+		ctrID := containers.Items[idx].ID
 
-		rmErr := p.hostClient.ContainerRemove(ctx, ctrID, container.RemoveOptions{Force: true})
+		_, rmErr := p.hostClient.ContainerRemove(
+			ctx,
+			ctrID,
+			dockerclient.ContainerRemoveOptions{Force: true},
+		)
 		if rmErr != nil {
 			log.Warn(
 				"cleanup: remove container",
@@ -616,7 +628,7 @@ func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logg
 		}
 	}
 
-	nets, err := p.hostClient.NetworkList(ctx, network.ListOptions{Filters: args})
+	nets, err := p.hostClient.NetworkList(ctx, dockerclient.NetworkListOptions{Filters: args})
 	if err != nil {
 		log.Warn(
 			"cleanup: list networks",
@@ -625,10 +637,10 @@ func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logg
 		)
 	}
 
-	for idx := range nets {
-		netID := nets[idx].ID
+	for idx := range nets.Items {
+		netID := nets.Items[idx].ID
 
-		rmErr := p.hostClient.NetworkRemove(ctx, netID)
+		_, rmErr := p.hostClient.NetworkRemove(ctx, netID, dockerclient.NetworkRemoveOptions{})
 		if rmErr != nil {
 			log.Warn(
 				"cleanup: remove network",

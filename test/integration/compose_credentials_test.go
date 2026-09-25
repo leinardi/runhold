@@ -32,8 +32,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/docker/docker/api/types/container"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -86,33 +86,42 @@ func runTool(
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	created, err := cli.ContainerCreate(ctx, &container.Config{
-		Image:      ref,
-		Entrypoint: entrypoint,
-		Cmd:        cmd,
-		Env:        []string{"DOCKER_HOST=unix:///var/run/docker.sock"},
-		Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
-	}, &container.HostConfig{
-		Binds: []string{"/var/run/docker.sock:/var/run/docker.sock"},
-	}, nil, nil, "")
+	created, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
+			Image:      ref,
+			Entrypoint: entrypoint,
+			Cmd:        cmd,
+			Env:        []string{"DOCKER_HOST=unix:///var/run/docker.sock"},
+			Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
+		},
+		HostConfig: &container.HostConfig{
+			Binds: []string{"/var/run/docker.sock:/var/run/docker.sock"},
+		},
+	})
 	require.NoError(t, err, "create the tool container")
 
 	t.Cleanup(func() {
 		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
-		_ = cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
+		_, _ = cli.ContainerRemove(
+			removeCtx,
+			created.ID,
+			rawdocker.ContainerRemoveOptions{Force: true},
+		)
 	})
 
-	err = cli.ContainerStart(ctx, created.ID, container.StartOptions{})
+	_, err = cli.ContainerStart(ctx, created.ID, rawdocker.ContainerStartOptions{})
 	require.NoError(t, err, "start the tool container")
 
-	statusCh, errCh := cli.ContainerWait(ctx, created.ID, container.WaitConditionNotRunning)
+	waited := cli.ContainerWait(ctx, created.ID, rawdocker.ContainerWaitOptions{
+		Condition: container.WaitConditionNotRunning,
+	})
 
 	select {
-	case waitErr := <-errCh:
+	case waitErr := <-waited.Error:
 		require.NoError(t, waitErr, "wait for the tool container")
-	case status := <-statusCh:
+	case status := <-waited.Result:
 		exitCode = status.StatusCode
 	}
 
@@ -143,7 +152,10 @@ func copyInto(t *testing.T, cli *rawdocker.Client, containerID string, files map
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	err := cli.CopyToContainer(ctx, containerID, "/", &buf, container.CopyToContainerOptions{})
+	_, err := cli.CopyToContainer(ctx, containerID, rawdocker.CopyToContainerOptions{
+		DestinationPath: "/",
+		Content:         &buf,
+	})
 	require.NoError(t, err, "copy files into the container")
 }
 

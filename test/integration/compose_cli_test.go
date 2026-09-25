@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -575,7 +576,12 @@ volumes:
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	require.NoError(t, fix.cli.VolumeRemove(ctx, fix.name+"_used-data", true), "remove the volume")
+	_, err := fix.cli.VolumeRemove(
+		ctx,
+		fix.name+"_used-data",
+		rawdocker.VolumeRemoveOptions{Force: true},
+	)
+	require.NoError(t, err, "remove the volume")
 
 	fix.precreate(t, "used-data")
 

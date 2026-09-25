@@ -29,8 +29,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/docker/docker/api/types/container"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -271,22 +271,16 @@ func createComposeContainer(
 		labels[composelabels.Service] = service
 	}
 
-	resp, err := cli.ContainerCreate(
-		t.Context(),
-		&container.Config{Image: image, Labels: labels},
-		&container.HostConfig{},
-		nil,
-		nil,
-		name,
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	resp, err := cli.ContainerCreate(t.Context(), rawdocker.ContainerCreateOptions{
+		Config:     &container.Config{Image: image, Labels: labels},
+		HostConfig: &container.HostConfig{},
+		Name:       name,
 	})
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t,
-		cli.ContainerStart(t.Context(), resp.ID, container.StartOptions{}),
-		"start container %q", name)
+	_, err = cli.ContainerStart(t.Context(), resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start container %q", name)
 
 	return resp.ID
 }

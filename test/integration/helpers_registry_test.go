@@ -24,20 +24,18 @@ package integration_test
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/registry"
-	rawdocker "github.com/docker/docker/client"
-	"github.com/docker/go-connections/nat"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	gcrreg "github.com/google/go-containerregistry/pkg/registry"
@@ -45,6 +43,10 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/tarball"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/registry"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 
@@ -139,7 +141,7 @@ func privateImage(t *testing.T, cli *rawdocker.Client) string {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	err := cli.ImageTag(ctx, composeAppImage, reference)
+	err := tagImage(ctx, cli, composeAppImage, reference)
 	require.NoError(t, err, "tag the image for the private registry")
 
 	pushPrivateImage(t, cli, reference)
@@ -163,33 +165,41 @@ func startPrivateRegistry(t *testing.T, cli *rawdocker.Client) {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	created, err := cli.ContainerCreate(ctx, &container.Config{
-		Image: registryImage,
-		Env: []string{
-			"REGISTRY_AUTH=htpasswd",
-			"REGISTRY_AUTH_HTPASSWD_REALM=Runhold Test Registry",
-			"REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd",
+	created, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
+			Image: registryImage,
+			Env: []string{
+				"REGISTRY_AUTH=htpasswd",
+				"REGISTRY_AUTH_HTPASSWD_REALM=Runhold Test Registry",
+				"REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd",
+			},
+			Labels: map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
 		},
-		Labels: map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
-	}, &container.HostConfig{
-		PortBindings: nat.PortMap{
-			nat.Port(registryPort + "/tcp"): []nat.PortBinding{
-				{HostIP: "127.0.0.1", HostPort: registryPort},
+		HostConfig: &container.HostConfig{
+			PortBindings: network.PortMap{
+				network.MustParsePort(registryPort + "/tcp"): []network.PortBinding{
+					{HostIP: netip.AddrFrom4([4]byte{127, 0, 0, 1}), HostPort: registryPort},
+				},
 			},
 		},
-	}, nil, nil, testenv.ResourceName(cluster.Spec.EnvID, "registry"))
+		Name: testenv.ResourceName(cluster.Spec.EnvID, "registry"),
+	})
 	require.NoError(t, err, "create the private registry")
 
 	t.Cleanup(func() {
 		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
-		_ = cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
+		_, _ = cli.ContainerRemove(
+			removeCtx,
+			created.ID,
+			rawdocker.ContainerRemoveOptions{Force: true},
+		)
 	})
 
 	copyInto(t, cli, created.ID, map[string]string{"auth/htpasswd": htpasswdLine(t)})
 
-	err = cli.ContainerStart(ctx, created.ID, container.StartOptions{})
+	_, err = cli.ContainerStart(ctx, created.ID, rawdocker.ContainerStartOptions{})
 	require.NoError(t, err, "start the private registry")
 }
 
@@ -225,7 +235,11 @@ func pushPrivateImage(t *testing.T, cli *rawdocker.Client, reference string) {
 		ctx, cancel := opCtx()
 		defer cancel()
 
-		body, pushErr := cli.ImagePush(ctx, reference, image.PushOptions{RegistryAuth: encoded})
+		body, pushErr := cli.ImagePush(
+			ctx,
+			reference,
+			rawdocker.ImagePushOptions{RegistryAuth: encoded},
+		)
 		if pushErr != nil {
 			t.Logf("push %s: %v", reference, pushErr)
 
@@ -297,11 +311,21 @@ func pushAs(t *testing.T, cli *rawdocker.Client, base, reference string) {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)
+	require.NoErrorf(t, tagImage(ctx, cli, base, reference), "tag %s as %s", base, reference)
 
 	pushPrivateImage(t, cli, reference)
 
 	removeImageIfPresent(t, cli, reference)
+}
+
+// tagImage points target at the local image source.
+func tagImage(ctx context.Context, cli *rawdocker.Client, source, target string) error {
+	_, err := cli.ImageTag(ctx, rawdocker.ImageTagOptions{Source: source, Target: target})
+	if err != nil {
+		return fmt.Errorf("tag %s as %s: %w", source, target, err)
+	}
+
+	return nil
 }
 
 // pushOver publishes a *different* image behind a tag some container already runs, and then points
@@ -318,10 +342,10 @@ func pushOver(t *testing.T, cli *rawdocker.Client, base, reference, restore stri
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)
+	require.NoErrorf(t, tagImage(ctx, cli, base, reference), "tag %s as %s", base, reference)
 
 	pushPrivateImage(t, cli, reference)
 
-	require.NoErrorf(t, cli.ImageTag(ctx, restore, reference),
+	require.NoErrorf(t, tagImage(ctx, cli, restore, reference),
 		"restore %s to %s", reference, restore)
 }

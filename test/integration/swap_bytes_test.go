@@ -22,7 +22,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -66,7 +65,7 @@ func TestSwapBytes_SurviveRestartAndRefresh(t *testing.T) {
 
 	rawCli := clusterClient(t)
 	// Not t.Context(): it is already canceled when cleanups run.
-	t.Cleanup(func() { _ = rawCli.ServiceRemove(context.Background(), svcID) })
+	removeServiceAtCleanup(t, rawCli, svcID)
 
 	requireSwapKept(t, svcID, 0)
 

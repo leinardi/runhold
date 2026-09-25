@@ -24,7 +24,8 @@ package integration_test
 import (
 	"testing"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -59,8 +60,10 @@ func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 
 	cli := dockerClient(t, activeCluster.Manager.DockerHost)
 
-	nodes, err := cli.NodeList(t.Context(), swarm.NodeListOptions{})
+	listed, err := cli.NodeList(t.Context(), rawdocker.NodeListOptions{})
 	require.NoError(t, err, "list swarm nodes")
+
+	nodes := listed.Items
 
 	wantNodes := activeCluster.Spec.Managers + activeCluster.Spec.Workers
 	assert.Len(t, nodes, wantNodes, "expected %d nodes", wantNodes)

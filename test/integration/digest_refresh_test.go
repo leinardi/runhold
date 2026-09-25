@@ -28,7 +28,7 @@ import (
 	"strings"
 	"testing"
 
-	dockerswarm "github.com/docker/docker/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -148,14 +148,14 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 		specCli := clusterClient(subT)
 
 		specUpdated := poll(subT, inventoryWait, func() bool {
-			svc, _, err := specCli.ServiceInspectWithRaw(
+			inspected, err := specCli.ServiceInspect(
 				subT.Context(),
 				floatingSvcID,
-				dockerswarm.ServiceInspectOptions{},
+				rawdocker.ServiceInspectOptions{},
 			)
 
 			return err == nil &&
-				strings.Contains(svc.Spec.TaskTemplate.ContainerSpec.Image, digest2)
+				strings.Contains(inspected.Service.Spec.TaskTemplate.ContainerSpec.Image, digest2)
 		})
 		require.True(subT, specUpdated,
 			"Docker service spec must reference new digest %s within %s", digest2, inventoryWait)

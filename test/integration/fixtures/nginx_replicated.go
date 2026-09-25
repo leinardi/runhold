@@ -25,7 +25,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/testenv"
@@ -63,14 +65,14 @@ func DeployNginxReplicated(t *testing.T, cluster *testenv.Cluster) string {
 		},
 		EndpointSpec: &swarm.EndpointSpec{
 			Ports: []swarm.PortConfig{{
-				Protocol:    swarm.PortConfigProtocolTCP,
+				Protocol:    network.TCP,
 				TargetPort:  nginxPort,
 				PublishMode: swarm.PortConfigPublishModeIngress,
 			}},
 		},
 	}
 
-	resp, err := cli.ServiceCreate(ctx, spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(ctx, dockerclient.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create nginx-replicated service")
 
 	serviceID := resp.ID
@@ -112,7 +114,7 @@ func DeployNginxReplicatedBare(t *testing.T, cluster *testenv.Cluster) string {
 		},
 	}
 
-	resp, err := cli.ServiceCreate(ctx, spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(ctx, dockerclient.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create nginx-replicated-bare service")
 
 	serviceID := resp.ID

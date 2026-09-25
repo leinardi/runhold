@@ -29,7 +29,7 @@ import (
 	"strings"
 	"testing"
 
-	dockerswarm "github.com/docker/docker/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -197,14 +197,14 @@ func TestMaintenance_Jobs(t *testing.T) {
 		specCli := clusterClient(subT)
 
 		converged := poll(subT, inventoryWait, func() bool {
-			svc, _, err := specCli.ServiceInspectWithRaw(
+			inspected, err := specCli.ServiceInspect(
 				subT.Context(),
 				svcID,
-				dockerswarm.ServiceInspectOptions{},
+				rawdocker.ServiceInspectOptions{},
 			)
 
 			return err == nil &&
-				strings.Contains(svc.Spec.TaskTemplate.ContainerSpec.Image, digest2)
+				strings.Contains(inspected.Service.Spec.TaskTemplate.ContainerSpec.Image, digest2)
 		})
 		require.True(subT, converged,
 			"Docker service spec must reference new digest %s within %s", digest2, inventoryWait)
@@ -321,14 +321,18 @@ func TestMaintenance_Jobs(t *testing.T) {
 
 		specCli := clusterClient(subT)
 
-		svc, _, err := specCli.ServiceInspectWithRaw(
+		inspected, err := specCli.ServiceInspect(
 			subT.Context(),
 			dryRunSvcID,
-			dockerswarm.ServiceInspectOptions{},
+			rawdocker.ServiceInspectOptions{},
 		)
 		require.NoError(subT, err)
-		assert.NotContains(subT, svc.Spec.TaskTemplate.ContainerSpec.Image, dryDigest2,
-			"a dry run must never mutate the running service")
+		assert.NotContains(
+			subT,
+			inspected.Service.Spec.TaskTemplate.ContainerSpec.Image,
+			dryDigest2,
+			"a dry run must never mutate the running service",
+		)
 	})
 
 	t.Run("scan_run_never_mutates_even_when_a_target_is_eligible", func(subT *testing.T) {
@@ -388,15 +392,15 @@ func TestMaintenance_Jobs(t *testing.T) {
 
 		specCli := clusterClient(subT)
 
-		svc, _, err := specCli.ServiceInspectWithRaw(
+		inspected, err := specCli.ServiceInspect(
 			subT.Context(),
 			dryRunSvcID,
-			dockerswarm.ServiceInspectOptions{},
+			rawdocker.ServiceInspectOptions{},
 		)
 		require.NoError(subT, err)
 		assert.NotContains(
 			subT,
-			svc.Spec.TaskTemplate.ContainerSpec.Image,
+			inspected.Service.Spec.TaskTemplate.ContainerSpec.Image,
 			dryDigest2,
 			"a scan run must never mutate the running service, even though it is eligible for a refresh",
 		)

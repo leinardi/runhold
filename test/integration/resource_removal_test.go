@@ -22,13 +22,10 @@
 package integration_test
 
 import (
-	"context"
 	"testing"
 
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/swarm"
-	"github.com/docker/docker/api/types/volume"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -73,14 +70,18 @@ func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *do
 
 	unusedName := testenv.ResourceName(cluster.Spec.EnvID, "removal-net")
 
-	unused, err := rawCli.NetworkCreate(ctx, unusedName, network.CreateOptions{Driver: "bridge"})
+	unused, err := rawCli.NetworkCreate(
+		ctx,
+		unusedName,
+		rawdocker.NetworkCreateOptions{Driver: "bridge"},
+	)
 	require.NoError(t, err, "create removable network")
 
-	t.Cleanup(func() { _ = rawCli.NetworkRemove(context.Background(), unused.ID) })
+	removeNetworkAtCleanup(t, rawCli, unused.ID)
 
 	require.NoError(t, runholdCli.RemoveNetwork(ctx, unused.ID), "remove an unused bridge network")
 
-	_, err = rawCli.NetworkInspect(ctx, unused.ID, network.InspectOptions{})
+	_, err = rawCli.NetworkInspect(ctx, unused.ID, rawdocker.NetworkInspectOptions{})
 	require.Error(t, err, "the network must be gone from the engine")
 
 	// Docker's own predefined networks are refused by the allowlist, so nothing is even attempted.
@@ -88,7 +89,7 @@ func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *do
 	require.ErrorIs(t, err, dockerclient.ErrRemovalUnsupported,
 		"a predefined network must be refused, not attempted")
 
-	_, err = rawCli.NetworkInspect(ctx, "bridge", network.InspectOptions{})
+	_, err = rawCli.NetworkInspect(ctx, "bridge", rawdocker.NetworkInspectOptions{})
 	require.NoError(t, err, "the predefined network must still exist")
 
 	// A network with a container attached: the daemon refuses, and that refusal stands — this is
@@ -96,15 +97,19 @@ func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *do
 	inUseName := testenv.ResourceName(cluster.Spec.EnvID, "removal-net-inuse")
 	volName := testenv.ResourceName(cluster.Spec.EnvID, "removal-net-vol")
 
-	inUse, err := rawCli.NetworkCreate(ctx, inUseName, network.CreateOptions{Driver: "bridge"})
+	inUse, err := rawCli.NetworkCreate(
+		ctx,
+		inUseName,
+		rawdocker.NetworkCreateOptions{Driver: "bridge"},
+	)
 	require.NoError(t, err, "create attached network")
 
-	t.Cleanup(func() { _ = rawCli.NetworkRemove(context.Background(), inUse.ID) })
+	removeNetworkAtCleanup(t, rawCli, inUse.ID)
 
-	_, err = rawCli.VolumeCreate(ctx, volume.CreateOptions{Name: volName})
+	_, err = rawCli.VolumeCreate(ctx, rawdocker.VolumeCreateOptions{Name: volName})
 	require.NoError(t, err, "create volume for the attached container")
 
-	t.Cleanup(func() { _ = rawCli.VolumeRemove(context.Background(), volName, true) })
+	removeVolumeAtCleanup(t, rawCli, volName)
 
 	createAttachedContainer(
 		t, rawCli,
@@ -117,7 +122,7 @@ func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *do
 	require.NotErrorIs(t, err, dockerclient.ErrRemovalUnsupported,
 		"this one is supported — it is the daemon that refused, and the reason must say so")
 
-	_, err = rawCli.NetworkInspect(ctx, inUse.ID, network.InspectOptions{})
+	_, err = rawCli.NetworkInspect(ctx, inUse.ID, rawdocker.NetworkInspectOptions{})
 	require.NoError(t, err, "the in-use network must survive the refused removal")
 }
 
@@ -134,14 +139,14 @@ func assertVolumeRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *doc
 
 	unusedName := testenv.ResourceName(cluster.Spec.EnvID, "removal-vol")
 
-	_, err := rawCli.VolumeCreate(ctx, volume.CreateOptions{Name: unusedName})
+	_, err := rawCli.VolumeCreate(ctx, rawdocker.VolumeCreateOptions{Name: unusedName})
 	require.NoError(t, err, "create removable volume")
 
-	t.Cleanup(func() { _ = rawCli.VolumeRemove(context.Background(), unusedName, true) })
+	removeVolumeAtCleanup(t, rawCli, unusedName)
 
 	require.NoError(t, runholdCli.RemoveVolume(ctx, unusedName), "remove an unused local volume")
 
-	_, err = rawCli.VolumeInspect(ctx, unusedName)
+	_, err = rawCli.VolumeInspect(ctx, unusedName, rawdocker.VolumeInspectOptions{})
 	require.Error(t, err, "the volume must be gone from the engine")
 
 	// Mounted by a running container: the daemon refuses, and Runhold reports that refusal rather
@@ -149,15 +154,19 @@ func assertVolumeRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *doc
 	inUseVol := testenv.ResourceName(cluster.Spec.EnvID, "removal-vol-inuse")
 	netName := testenv.ResourceName(cluster.Spec.EnvID, "removal-vol-net")
 
-	netResp, err := rawCli.NetworkCreate(ctx, netName, network.CreateOptions{Driver: "bridge"})
+	netResp, err := rawCli.NetworkCreate(
+		ctx,
+		netName,
+		rawdocker.NetworkCreateOptions{Driver: "bridge"},
+	)
 	require.NoError(t, err, "create network for the mounting container")
 
-	t.Cleanup(func() { _ = rawCli.NetworkRemove(context.Background(), netResp.ID) })
+	removeNetworkAtCleanup(t, rawCli, netResp.ID)
 
-	_, err = rawCli.VolumeCreate(ctx, volume.CreateOptions{Name: inUseVol})
+	_, err = rawCli.VolumeCreate(ctx, rawdocker.VolumeCreateOptions{Name: inUseVol})
 	require.NoError(t, err, "create mounted volume")
 
-	t.Cleanup(func() { _ = rawCli.VolumeRemove(context.Background(), inUseVol, true) })
+	removeVolumeAtCleanup(t, rawCli, inUseVol)
 
 	createAttachedContainer(
 		t, rawCli,
@@ -168,7 +177,7 @@ func assertVolumeRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *doc
 	err = runholdCli.RemoveVolume(ctx, inUseVol)
 	require.Error(t, err, "a mounted volume must not be removed")
 
-	_, err = rawCli.VolumeInspect(ctx, inUseVol)
+	_, err = rawCli.VolumeInspect(ctx, inUseVol, rawdocker.VolumeInspectOptions{})
 	require.NoError(t, err, "the mounted volume must survive the refused removal")
 }
 
@@ -184,33 +193,37 @@ func assertSwarmObjectRemoval(
 
 	ctx := t.Context()
 
-	configResp, err := rawCli.ConfigCreate(ctx, swarm.ConfigSpec{
-		Annotations: swarm.Annotations{
-			Name: testenv.ResourceName(cluster.Spec.EnvID, "removal-config"),
+	configResp, err := rawCli.ConfigCreate(ctx, rawdocker.ConfigCreateOptions{
+		Spec: swarm.ConfigSpec{
+			Annotations: swarm.Annotations{
+				Name: testenv.ResourceName(cluster.Spec.EnvID, "removal-config"),
+			},
+			Data: []byte("removal-fixture"),
 		},
-		Data: []byte("removal-fixture"),
 	})
 	require.NoError(t, err, "create config")
 
-	t.Cleanup(func() { _ = rawCli.ConfigRemove(context.Background(), configResp.ID) })
+	removeConfigAtCleanup(t, rawCli, configResp.ID)
 
 	require.NoError(t, runholdCli.RemoveConfig(ctx, configResp.ID), "remove config")
 
-	_, _, err = rawCli.ConfigInspectWithRaw(ctx, configResp.ID)
+	_, err = rawCli.ConfigInspect(ctx, configResp.ID, rawdocker.ConfigInspectOptions{})
 	require.Error(t, err, "the config must be gone from the engine")
 
-	secretResp, err := rawCli.SecretCreate(ctx, swarm.SecretSpec{
-		Annotations: swarm.Annotations{
-			Name: testenv.ResourceName(cluster.Spec.EnvID, "removal-secret"),
+	secretResp, err := rawCli.SecretCreate(ctx, rawdocker.SecretCreateOptions{
+		Spec: swarm.SecretSpec{
+			Annotations: swarm.Annotations{
+				Name: testenv.ResourceName(cluster.Spec.EnvID, "removal-secret"),
+			},
+			Data: []byte("removal-fixture"),
 		},
-		Data: []byte("removal-fixture"),
 	})
 	require.NoError(t, err, "create secret")
 
-	t.Cleanup(func() { _ = rawCli.SecretRemove(context.Background(), secretResp.ID) })
+	removeSecretAtCleanup(t, rawCli, secretResp.ID)
 
 	require.NoError(t, runholdCli.RemoveSecret(ctx, secretResp.ID), "remove secret")
 
-	_, _, err = rawCli.SecretInspectWithRaw(ctx, secretResp.ID)
+	_, err = rawCli.SecretInspect(ctx, secretResp.ID, rawdocker.SecretInspectOptions{})
 	require.Error(t, err, "the secret must be gone from the engine")
 }

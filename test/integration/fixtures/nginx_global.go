@@ -24,7 +24,8 @@ package fixtures
 import (
 	"testing"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/testenv"
@@ -54,7 +55,7 @@ func DeployNginxGlobal(t *testing.T, cluster *testenv.Cluster, wantRunning int) 
 		},
 	}
 
-	resp, err := cli.ServiceCreate(ctx, spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(ctx, dockerclient.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create nginx-global service")
 
 	serviceID := resp.ID

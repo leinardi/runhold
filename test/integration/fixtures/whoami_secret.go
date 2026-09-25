@@ -26,7 +26,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/testenv"
@@ -50,19 +51,25 @@ func DeployWhoamiWithSecret(t *testing.T, cluster *testenv.Cluster) string {
 	require.NoError(t, err, "generate agent token for whoami secret")
 
 	secretName := serviceName(cluster, "whoami-token")
-	secretResp, err := cli.SecretCreate(ctx, swarm.SecretSpec{
-		Annotations: swarm.Annotations{
-			Name:   secretName,
-			Labels: serviceLabel(cluster),
+	secretResp, err := cli.SecretCreate(ctx, dockerclient.SecretCreateOptions{
+		Spec: swarm.SecretSpec{
+			Annotations: swarm.Annotations{
+				Name:   secretName,
+				Labels: serviceLabel(cluster),
+			},
+			Data: []byte(token.Raw()),
 		},
-		Data: []byte(token.Raw()),
 	})
 	require.NoError(t, err, "create whoami secret")
 
 	secretID := secretResp.ID
 
 	t.Cleanup(func() {
-		rmErr := cli.SecretRemove(context.Background(), secretID)
+		_, rmErr := cli.SecretRemove(
+			context.Background(),
+			secretID,
+			dockerclient.SecretRemoveOptions{},
+		)
 		if rmErr != nil {
 			t.Logf("cleanup: remove secret %s: %v", secretID, rmErr)
 		}
@@ -96,7 +103,7 @@ func DeployWhoamiWithSecret(t *testing.T, cluster *testenv.Cluster) string {
 		},
 	}
 
-	resp, err := cli.ServiceCreate(ctx, spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(ctx, dockerclient.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create whoami service")
 
 	serviceID := resp.ID

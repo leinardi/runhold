@@ -31,6 +31,7 @@ import (
 	"testing"
 	"time"
 
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -290,8 +291,11 @@ func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 	tagCtx, cancelTag := opCtx()
 	defer cancelTag()
 
-	require.NoError(t, rawCli.ImageTag(tagCtx, composeAppImage, floating),
-		"tag the fixture image under a floating reference")
+	_, err := rawCli.ImageTag(tagCtx, rawdocker.ImageTagOptions{
+		Source: composeAppImage,
+		Target: floating,
+	})
+	require.NoError(t, err, "tag the fixture image under a floating reference")
 
 	createComposeContainer(t, rawCli,
 		testenv.ResourceName(cluster.Spec.EnvID, "unconfigured-web-1"), project, "web", floating)

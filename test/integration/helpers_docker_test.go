@@ -29,11 +29,9 @@ import (
 	"time"
 
 	"github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/swarm"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -63,10 +61,7 @@ const serviceReapWait = 20 * time.Second
 func dockerClient(t *testing.T, host string) *rawdocker.Client {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(host),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
+	cli, err := rawdocker.New(rawdocker.WithHost(host))
 	require.NoError(t, err, "create a Docker client for %s", host)
 	t.Cleanup(func() { _ = cli.Close() })
 
@@ -130,13 +125,13 @@ func deployService(
 		},
 	}
 
-	resp, err := cli.ServiceCreate(t.Context(), spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(t.Context(), rawdocker.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create service %q", spec.Name)
 
 	svcID := resp.ID
 
 	t.Cleanup(func() {
-		rmErr := cli.ServiceRemove(context.Background(), svcID)
+		_, rmErr := cli.ServiceRemove(context.Background(), svcID, rawdocker.ServiceRemoveOptions{})
 		if rmErr != nil {
 			t.Logf("cleanup: remove service %s: %v", svcID, rmErr)
 
@@ -192,18 +187,18 @@ func waitServiceTasksReaped(t *testing.T, cli *rawdocker.Client, svcID string) {
 	// subtest's fresh DB, which fails inventory-snapshot FK validation (tasks upsert before
 	// containers — see hub.snapshotSteps) and can starve that subtest's container lookup.
 	//
-	// The list is deliberately unfiltered: Docker resolves filters.Arg("service", ...) by
+	// The list is deliberately unfiltered: Docker resolves a "service" filter by
 	// looking the service up first, so once ServiceRemove has succeeded every filtered call
 	// fails with "service not found" and the loop can never observe an empty result. Count the
 	// service's tasks client-side instead.
 	reaped := poll(t, serviceReapWait, func() bool {
-		tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{})
+		tasks, listErr := cli.TaskList(context.Background(), rawdocker.TaskListOptions{})
 		if listErr != nil {
 			return false
 		}
 
-		for idx := range tasks {
-			if tasks[idx].ServiceID == svcID {
+		for idx := range tasks.Items {
+			if tasks.Items[idx].ServiceID == svcID {
 				return false
 			}
 		}
@@ -225,15 +220,15 @@ func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string
 	var containerID string
 
 	ok := poll(t, containerRegisterWait, func() bool {
-		tasks, listErr := cli.TaskList(t.Context(), swarm.TaskListOptions{
-			Filters: filters.NewArgs(filters.Arg("service", serviceID)),
+		tasks, listErr := cli.TaskList(t.Context(), rawdocker.TaskListOptions{
+			Filters: make(rawdocker.Filters).Add("service", serviceID),
 		})
 		if listErr != nil {
 			return false
 		}
 
-		for idx := range tasks {
-			task := &tasks[idx]
+		for idx := range tasks.Items {
+			task := &tasks.Items[idx]
 			if task.Status.State == swarm.TaskStateRunning &&
 				task.Status.ContainerStatus != nil &&
 				task.Status.ContainerStatus.ContainerID != "" {
@@ -264,10 +259,14 @@ func waitDockerLogsContain(t *testing.T, cl *testenv.Cluster, containerID, subst
 	cli := dockerClient(t, cl.Manager.DockerHost)
 
 	ok := poll(t, containerRegisterWait, func() bool {
-		reader, logErr := cli.ContainerLogs(t.Context(), containerID, container.LogsOptions{
-			ShowStdout: true,
-			Tail:       "all",
-		})
+		reader, logErr := cli.ContainerLogs(
+			t.Context(),
+			containerID,
+			rawdocker.ContainerLogsOptions{
+				ShowStdout: true,
+				Tail:       "all",
+			},
+		)
 		if logErr != nil {
 			return false
 		}
@@ -351,7 +350,7 @@ func pullTestImage(t *testing.T, cli *rawdocker.Client, ref string) {
 		require.NoError(t, inspectErr, "inspect image %q", ref)
 	}
 
-	rc, err := cli.ImagePull(t.Context(), ref, image.PullOptions{})
+	rc, err := cli.ImagePull(t.Context(), ref, rawdocker.ImagePullOptions{})
 	require.NoError(t, err, "pull image %q", ref)
 
 	defer func() { _ = rc.Close() }()
@@ -375,30 +374,19 @@ func createStoppedContainer(
 
 	ctx := t.Context()
 
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{Image: fixtures.NginxReplicatedImage, Labels: extraLabels},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, name),
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	resp, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{Image: fixtures.NginxReplicatedImage, Labels: extraLabels},
+		Name:   testenv.ResourceName(cluster.Spec.EnvID, name),
 	})
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(
-		t,
-		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start container %q",
-		name,
-	)
+	_, err = cli.ContainerStart(ctx, resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start container %q", name)
 
 	stopTimeout := 1
-	require.NoError(
-		t,
-		cli.ContainerStop(ctx, resp.ID, container.StopOptions{Timeout: &stopTimeout}),
-		"stop container %q", name,
-	)
+	_, err = cli.ContainerStop(ctx, resp.ID, rawdocker.ContainerStopOptions{Timeout: &stopTimeout})
+	require.NoError(t, err, "stop container %q", name)
 
 	return resp.ID
 }
@@ -415,49 +403,104 @@ func createDanglingImage(t *testing.T, cli *rawdocker.Client) string {
 
 	ctx := t.Context()
 
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{
+	resp, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
 			Image: fixtures.NginxReplicatedImage,
 			Cmd:   []string{"sh", "-c", "dd if=/dev/zero of=/prune-marker bs=1M count=2"},
 		},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, "prune-dangling-src"),
-	)
-	require.NoError(t, err, "create throwaway container for image commit")
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+		Name: testenv.ResourceName(cluster.Spec.EnvID, "prune-dangling-src"),
 	})
+	require.NoError(t, err, "create throwaway container for image commit")
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(
-		t,
-		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start throwaway container",
-	)
+	_, err = cli.ContainerStart(ctx, resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start throwaway container")
 
-	waitCh, waitErrCh := cli.ContainerWait(ctx, resp.ID, container.WaitConditionNotRunning)
+	waited := cli.ContainerWait(ctx, resp.ID, rawdocker.ContainerWaitOptions{
+		Condition: container.WaitConditionNotRunning,
+	})
 	select {
-	case <-waitCh:
-	case waitErr := <-waitErrCh:
+	case <-waited.Result:
+	case waitErr := <-waited.Error:
 		require.NoError(t, waitErr, "wait for throwaway container to write its marker file")
 	case <-time.After(30 * time.Second):
 		t.Fatal("throwaway container did not exit before writing its marker file")
 	}
 
-	commit, err := cli.ContainerCommit(ctx, resp.ID, container.CommitOptions{})
+	commit, err := cli.ContainerCommit(ctx, resp.ID, rawdocker.ContainerCommitOptions{})
 	require.NoError(t, err, "commit throwaway container to a dangling image")
 
-	require.NoError(
-		t,
-		cli.ContainerRemove(ctx, resp.ID, container.RemoveOptions{Force: true}),
-		"remove throwaway container after commit",
-	)
+	_, err = cli.ContainerRemove(ctx, resp.ID, rawdocker.ContainerRemoveOptions{Force: true})
+	require.NoError(t, err, "remove throwaway container after commit")
 
 	t.Cleanup(func() {
-		_, _ = cli.ImageRemove(context.Background(), commit.ID, image.RemoveOptions{Force: true})
+		_, _ = cli.ImageRemove(
+			context.Background(),
+			commit.ID,
+			rawdocker.ImageRemoveOptions{Force: true},
+		)
 	})
 
 	return commit.ID
+}
+
+// removeNetworkAtCleanup removes networkID, best effort, when the test ends.
+func removeNetworkAtCleanup(t *testing.T, cli *rawdocker.Client, networkID string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		_, _ = cli.NetworkRemove(context.Background(), networkID, rawdocker.NetworkRemoveOptions{})
+	})
+}
+
+// removeVolumeAtCleanup force-removes the volume name, best effort, when the test ends.
+func removeVolumeAtCleanup(t *testing.T, cli *rawdocker.Client, name string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		_, _ = cli.VolumeRemove(
+			context.Background(),
+			name,
+			rawdocker.VolumeRemoveOptions{Force: true},
+		)
+	})
+}
+
+// removeServiceAtCleanup removes serviceID, best effort, when the test ends.
+func removeServiceAtCleanup(t *testing.T, cli *rawdocker.Client, serviceID string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		_, _ = cli.ServiceRemove(context.Background(), serviceID, rawdocker.ServiceRemoveOptions{})
+	})
+}
+
+// removeConfigAtCleanup removes configID, best effort, when the test ends.
+func removeConfigAtCleanup(t *testing.T, cli *rawdocker.Client, configID string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		_, _ = cli.ConfigRemove(context.Background(), configID, rawdocker.ConfigRemoveOptions{})
+	})
+}
+
+// removeSecretAtCleanup removes secretID, best effort, when the test ends.
+func removeSecretAtCleanup(t *testing.T, cli *rawdocker.Client, secretID string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		_, _ = cli.SecretRemove(context.Background(), secretID, rawdocker.SecretRemoveOptions{})
+	})
+}
+
+// forceRemoveContainer is a cleanup's best-effort removal of containerID, which may already be
+// gone.
+func forceRemoveContainer(cli *rawdocker.Client, containerID string) {
+	_, _ = cli.ContainerRemove(
+		context.Background(),
+		containerID,
+		rawdocker.ContainerRemoveOptions{Force: true},
+	)
 }
 
 // assertContainerExists inspects containerID and asserts it exists (or has been removed).
@@ -469,7 +512,7 @@ func assertContainerExists(
 ) {
 	t.Helper()
 
-	_, err := cli.ContainerInspect(t.Context(), containerID)
+	_, err := cli.ContainerInspect(t.Context(), containerID, rawdocker.ContainerInspectOptions{})
 	if wantExists {
 		assert.NoError(t, err, "container %s must still exist", containerID)
 	} else {

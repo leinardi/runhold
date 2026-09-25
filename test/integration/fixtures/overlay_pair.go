@@ -25,8 +25,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/testenv"
@@ -49,7 +49,7 @@ func DeployOverlayPair(t *testing.T, cluster *testenv.Cluster) OverlayPair {
 	ctx := t.Context()
 	netName := serviceName(cluster, "overlay-test")
 
-	netResp, err := cli.NetworkCreate(ctx, netName, network.CreateOptions{
+	netResp, err := cli.NetworkCreate(ctx, netName, dockerclient.NetworkCreateOptions{
 		Driver:     "overlay",
 		Attachable: true,
 		Labels:     serviceLabel(cluster),
@@ -59,7 +59,11 @@ func DeployOverlayPair(t *testing.T, cluster *testenv.Cluster) OverlayPair {
 	networkID := netResp.ID
 
 	t.Cleanup(func() {
-		rmErr := cli.NetworkRemove(context.Background(), networkID)
+		_, rmErr := cli.NetworkRemove(
+			context.Background(),
+			networkID,
+			dockerclient.NetworkRemoveOptions{},
+		)
 		if rmErr != nil {
 			t.Logf("cleanup: remove overlay network %s: %v", networkID, rmErr)
 		}
@@ -83,8 +87,15 @@ func DeployOverlayPair(t *testing.T, cluster *testenv.Cluster) OverlayPair {
 func deployOverlayService(
 	t *testing.T,
 	cli interface {
-		ServiceCreate(ctx context.Context, service swarm.ServiceSpec, options swarm.ServiceCreateOptions) (swarm.ServiceCreateResponse, error)
-		ServiceRemove(ctx context.Context, serviceID string) error
+		ServiceCreate(
+			ctx context.Context,
+			options dockerclient.ServiceCreateOptions,
+		) (dockerclient.ServiceCreateResult, error)
+		ServiceRemove(
+			ctx context.Context,
+			serviceID string,
+			options dockerclient.ServiceRemoveOptions,
+		) (dockerclient.ServiceRemoveResult, error)
 	},
 	cluster *testenv.Cluster,
 	base string,
@@ -111,13 +122,17 @@ func deployOverlayService(
 		},
 	}
 
-	resp, err := cli.ServiceCreate(ctx, spec, swarm.ServiceCreateOptions{})
+	resp, err := cli.ServiceCreate(ctx, dockerclient.ServiceCreateOptions{Spec: spec})
 	require.NoError(t, err, "create overlay service %s", base)
 
 	serviceID := resp.ID
 
 	t.Cleanup(func() {
-		rmErr := cli.ServiceRemove(context.Background(), serviceID)
+		_, rmErr := cli.ServiceRemove(
+			context.Background(),
+			serviceID,
+			dockerclient.ServiceRemoveOptions{},
+		)
 		if rmErr != nil {
 			t.Logf("cleanup: remove overlay service %s: %v", serviceID, rmErr)
 		}

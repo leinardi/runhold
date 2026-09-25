@@ -33,10 +33,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/swarm"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -426,7 +424,7 @@ func waitServiceLogsContain(t *testing.T, svcID, substr string, tasks int) {
 	cli := clusterClient(t)
 
 	ok := poll(t, containerRegisterWait, func() bool {
-		reader, err := cli.ServiceLogs(t.Context(), svcID, container.LogsOptions{
+		reader, err := cli.ServiceLogs(t.Context(), svcID, rawdocker.ServiceLogsOptions{
 			ShowStdout: true, Tail: "all", Details: true,
 		})
 		if err != nil {
@@ -485,21 +483,27 @@ func TestLogs_Service(t *testing.T) {
 
 	cli := clusterClient(t)
 
-	tasks, err := cli.TaskList(t.Context(), swarm.TaskListOptions{
-		Filters: filters.NewArgs(filters.Arg("service", setup.svcID)),
+	tasks, err := cli.TaskList(t.Context(), rawdocker.TaskListOptions{
+		Filters: make(rawdocker.Filters).Add("service", setup.svcID),
 	})
 	require.NoError(t, err)
 
 	taskIDs := map[string]bool{}
-	for idx := range tasks {
-		taskIDs[tasks[idx].ID] = true
+	for idx := range tasks.Items {
+		taskIDs[tasks.Items[idx].ID] = true
 	}
 
-	info, err := cli.Info(t.Context())
+	info, err := cli.Info(t.Context(), rawdocker.InfoOptions{})
 	require.NoError(t, err)
 
-	managerNode, _, err := cli.NodeInspectWithRaw(t.Context(), info.Swarm.NodeID)
+	inspected, err := cli.NodeInspect(
+		t.Context(),
+		info.Info.Swarm.NodeID,
+		rawdocker.NodeInspectOptions{},
+	)
 	require.NoError(t, err)
+
+	managerNode := &inspected.Node
 
 	markers := 0
 

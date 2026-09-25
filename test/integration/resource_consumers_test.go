@@ -22,14 +22,12 @@
 package integration_test
 
 import (
-	"context"
 	"testing"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/mount"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/volume"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -87,15 +85,15 @@ func TestResources_ConsumerInventory(t *testing.T) {
 	netName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-net")
 	volName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-vol")
 
-	netResp, err := rawCli.NetworkCreate(t.Context(), netName, network.CreateOptions{
+	netResp, err := rawCli.NetworkCreate(t.Context(), netName, rawdocker.NetworkCreateOptions{
 		Driver: "bridge",
 	})
 	require.NoError(t, err, "create network")
-	t.Cleanup(func() { _ = rawCli.NetworkRemove(context.Background(), netResp.ID) })
+	removeNetworkAtCleanup(t, rawCli, netResp.ID)
 
-	_, err = rawCli.VolumeCreate(t.Context(), volume.CreateOptions{Name: volName})
+	_, err = rawCli.VolumeCreate(t.Context(), rawdocker.VolumeCreateOptions{Name: volName})
 	require.NoError(t, err, "create volume")
-	t.Cleanup(func() { _ = rawCli.VolumeRemove(context.Background(), volName, true) })
+	removeVolumeAtCleanup(t, rawCli, volName)
 
 	ctrName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-ctr")
 	ctrID := createAttachedContainer(t, rawCli, ctrName, netName, volName)
@@ -221,29 +219,25 @@ func createAttachedContainer(
 
 	ctx := t.Context()
 
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{Image: fixtures.NginxReplicatedImage},
-		&container.HostConfig{
+	resp, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{Image: fixtures.NginxReplicatedImage},
+		HostConfig: &container.HostConfig{
 			Mounts: []mount.Mount{{
 				Type:   mount.TypeVolume,
 				Source: volName,
 				Target: "/data",
 			}},
 		},
-		&network.NetworkingConfig{
+		NetworkingConfig: &network.NetworkingConfig{
 			EndpointsConfig: map[string]*network.EndpointSettings{netName: {}},
 		},
-		nil,
-		name,
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+		Name: name,
 	})
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t, cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start container %q", name)
+	_, err = cli.ContainerStart(ctx, resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start container %q", name)
 
 	return resp.ID
 }

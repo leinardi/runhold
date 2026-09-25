@@ -31,13 +31,9 @@ import (
 	"time"
 
 	"github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/volume"
-	rawdocker "github.com/docker/docker/client"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/composelabels"
@@ -208,16 +204,19 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 	createCtx, cancelCreate := opCtx()
 	defer cancelCreate()
 
-	created, createErr := fix.cli.ContainerCreate(createCtx, &container.Config{
-		Image:      fix.plugin,
-		Entrypoint: []string{"/docker-compose"},
-		Cmd:        argv,
-		WorkingDir: "/project",
-		Env:        fix.env(),
-		Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
-	}, &container.HostConfig{
-		Binds: []string{"/var/run/docker.sock:/var/run/docker.sock"},
-	}, nil, nil, "")
+	created, createErr := fix.cli.ContainerCreate(createCtx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
+			Image:      fix.plugin,
+			Entrypoint: []string{"/docker-compose"},
+			Cmd:        argv,
+			WorkingDir: "/project",
+			Env:        fix.env(),
+			Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
+		},
+		HostConfig: &container.HostConfig{
+			Binds: []string{"/var/run/docker.sock:/var/run/docker.sock"},
+		},
+	})
 	if createErr != nil {
 		return composeResult{}, fmt.Errorf("create the compose plugin container: %w", createErr)
 	}
@@ -226,7 +225,11 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
-		_ = fix.cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
+		_, _ = fix.cli.ContainerRemove(
+			removeCtx,
+			created.ID,
+			rawdocker.ContainerRemoveOptions{Force: true},
+		)
 	})
 
 	err := fix.copyProject(t, created.ID)
@@ -237,7 +240,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 	startCtx, cancelStart := opCtx()
 	defer cancelStart()
 
-	err = fix.cli.ContainerStart(startCtx, created.ID, container.StartOptions{})
+	_, err = fix.cli.ContainerStart(startCtx, created.ID, rawdocker.ContainerStartOptions{})
 	if err != nil {
 		return composeResult{}, fmt.Errorf("start the compose plugin container: %w", err)
 	}
@@ -245,14 +248,16 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	statusCh, errCh := fix.cli.ContainerWait(ctx, created.ID, container.WaitConditionNotRunning)
+	waited := fix.cli.ContainerWait(ctx, created.ID, rawdocker.ContainerWaitOptions{
+		Condition: container.WaitConditionNotRunning,
+	})
 
 	var code int64
 
 	select {
-	case waitErr := <-errCh:
+	case waitErr := <-waited.Error:
 		return composeResult{}, fmt.Errorf("wait for the compose plugin container: %w", waitErr)
-	case status := <-statusCh:
+	case status := <-waited.Result:
 		code = status.StatusCode
 	}
 
@@ -334,8 +339,10 @@ func (fix *composeFixture) copyProject(t *testing.T, containerID string) error {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	err = fix.cli.CopyToContainer(ctx, containerID, "/", &buf,
-		container.CopyToContainerOptions{})
+	_, err = fix.cli.CopyToContainer(ctx, containerID, rawdocker.CopyToContainerOptions{
+		DestinationPath: "/",
+		Content:         &buf,
+	})
 	if err != nil {
 		return fmt.Errorf("copy the project into the plugin container: %w", err)
 	}
@@ -367,14 +374,13 @@ func (fix *composeFixture) containers(t *testing.T) []container.Summary {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	found, err := fix.cli.ContainerList(ctx, container.ListOptions{
-		All: true,
-		Filters: filters.NewArgs(
-			filters.Arg("label", composelabels.Project+"="+fix.name)),
+	found, err := fix.cli.ContainerList(ctx, rawdocker.ContainerListOptions{
+		All:     true,
+		Filters: make(rawdocker.Filters).Add("label", composelabels.Project+"="+fix.name),
 	})
 	require.NoError(t, err, "list the project's containers")
 
-	return found
+	return found.Items
 }
 
 // serviceContainers is containers narrowed to one service.
@@ -400,14 +406,14 @@ func (fix *composeFixture) volumeCreatedAt(t *testing.T, name string) string {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	found, err := fix.cli.VolumeList(ctx, volume.ListOptions{
-		Filters: filters.NewArgs(filters.Arg("name", fix.name+"_"+name)),
+	found, err := fix.cli.VolumeList(ctx, rawdocker.VolumeListOptions{
+		Filters: make(rawdocker.Filters).Add("name", fix.name+"_"+name),
 	})
 	require.NoError(t, err, "list volumes")
 
-	for _, candidate := range found.Volumes {
-		if candidate != nil && candidate.Name == fix.name+"_"+name {
-			return candidate.CreatedAt
+	for idx := range found.Items {
+		if found.Items[idx].Name == fix.name+"_"+name {
+			return found.Items[idx].CreatedAt
 		}
 	}
 
@@ -431,7 +437,7 @@ func (fix *composeFixture) precreate(t *testing.T, name string) {
 
 	switch name {
 	case "used", "unused":
-		_, err := fix.cli.NetworkCreate(ctx, fix.name+"_"+name, network.CreateOptions{
+		_, err := fix.cli.NetworkCreate(ctx, fix.name+"_"+name, rawdocker.NetworkCreateOptions{
 			Labels: map[string]string{
 				composelabels.Project: fix.name,
 				composelabels.Network: name,
@@ -442,7 +448,7 @@ func (fix *composeFixture) precreate(t *testing.T, name string) {
 	default:
 		labels[composelabels.Volume] = name
 
-		_, err := fix.cli.VolumeCreate(ctx, volume.CreateOptions{
+		_, err := fix.cli.VolumeCreate(ctx, rawdocker.VolumeCreateOptions{
 			Name:   fix.name + "_" + name,
 			Labels: labels,
 		})
@@ -456,13 +462,13 @@ func (fix *composeFixture) hasNetwork(t *testing.T, name string) bool {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	found, err := fix.cli.NetworkList(ctx, network.ListOptions{
-		Filters: filters.NewArgs(filters.Arg("name", fix.name+"_"+name)),
+	found, err := fix.cli.NetworkList(ctx, rawdocker.NetworkListOptions{
+		Filters: make(rawdocker.Filters).Add("name", fix.name+"_"+name),
 	})
 	require.NoError(t, err, "list networks")
 
-	for idx := range found {
-		if found[idx].Name == fix.name+"_"+name {
+	for idx := range found.Items {
+		if found.Items[idx].Name == fix.name+"_"+name {
 			return true
 		}
 	}
@@ -476,13 +482,13 @@ func (fix *composeFixture) hasVolume(t *testing.T, name string) bool {
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	found, err := fix.cli.VolumeList(ctx, volume.ListOptions{
-		Filters: filters.NewArgs(filters.Arg("name", fix.name+"_"+name)),
+	found, err := fix.cli.VolumeList(ctx, rawdocker.VolumeListOptions{
+		Filters: make(rawdocker.Filters).Add("name", fix.name+"_"+name),
 	})
 	require.NoError(t, err, "list volumes")
 
-	for _, candidate := range found.Volumes {
-		if candidate.Name == fix.name+"_"+name {
+	for idx := range found.Items {
+		if found.Items[idx].Name == fix.name+"_"+name {
 			return true
 		}
 	}
@@ -549,7 +555,7 @@ func requireImageAbsent(t *testing.T, cli *rawdocker.Client, ref string) {
 func removeImageIfPresent(t *testing.T, cli *rawdocker.Client, ref string) {
 	t.Helper()
 
-	_, err := cli.ImageRemove(t.Context(), ref, image.RemoveOptions{Force: true})
+	_, err := cli.ImageRemove(t.Context(), ref, rawdocker.ImageRemoveOptions{Force: true})
 	if err != nil && !errdefs.IsNotFound(err) {
 		t.Logf("remove image %q: %v", ref, err)
 	}
@@ -563,7 +569,7 @@ func containerOutput(
 	ctx, cancel := opCtx()
 	defer cancel()
 
-	logs, err := cli.ContainerLogs(ctx, containerID, container.LogsOptions{
+	logs, err := cli.ContainerLogs(ctx, containerID, rawdocker.ContainerLogsOptions{
 		ShowStdout: true,
 		ShowStderr: true,
 	})

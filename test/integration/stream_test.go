@@ -30,8 +30,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"github.com/docker/docker/api/types/container"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -252,11 +252,13 @@ func TestStream_ExecEventsAreNotForwarded(t *testing.T) {
 
 	timer := time.AfterFunc(execNegativeWindow, func() {
 		stopTimeout := 1
-		stopErrCh <- cli.ContainerStop(
+
+		_, stopErr := cli.ContainerStop(
 			context.Background(),
 			containerID,
-			container.StopOptions{Timeout: &stopTimeout},
+			rawdocker.ContainerStopOptions{Timeout: &stopTimeout},
 		)
+		stopErrCh <- stopErr
 	})
 	defer timer.Stop()
 
@@ -279,13 +281,20 @@ func TestStream_ExecEventsAreNotForwarded(t *testing.T) {
 
 	// The guard against a vacuous pass: the daemon really was probing — and therefore really was
 	// emitting exec events — while the stream carried none.
-	inspected, err := cli.ContainerInspect(t.Context(), containerID)
+	inspected, err := cli.ContainerInspect(
+		t.Context(),
+		containerID,
+		rawdocker.ContainerInspectOptions{},
+	)
 	require.NoError(t, err, "inspect the health-checked container")
-	require.NotNil(t, inspected.State.Health, "container must have a health state")
-	require.GreaterOrEqual(t, len(inspected.State.Health.Log), minProbesInWindow,
+	require.NotNil(t, inspected.Container.State, "container must have a state")
+
+	health := inspected.Container.State.Health
+	require.NotNil(t, health, "container must have a health state")
+	require.GreaterOrEqual(t, len(health.Log), minProbesInWindow,
 		"the daemon must have run health probes during the window")
 
-	lastProbe := inspected.State.Health.Log[len(inspected.State.Health.Log)-1]
+	lastProbe := health.Log[len(health.Log)-1]
 	require.True(t, lastProbe.Start.After(windowStart),
 		"the newest health probe (%s) must fall inside the negative window that started at %s",
 		lastProbe.Start, windowStart)
@@ -300,9 +309,8 @@ func startHealthCheckedContainer(t *testing.T, cli *rawdocker.Client) string {
 
 	ctx := t.Context()
 
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{
+	resp, err := cli.ContainerCreate(ctx, rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
 			Image: alpineImage,
 			Cmd:   []string{"sleep", "3600"},
 			Healthcheck: &container.HealthConfig{
@@ -312,16 +320,13 @@ func startHealthCheckedContainer(t *testing.T, cli *rawdocker.Client) string {
 				Retries:  1,
 			},
 		},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, "wi4-exec-events"),
-	)
-	require.NoError(t, err, "create the health-checked container")
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+		Name: testenv.ResourceName(cluster.Spec.EnvID, "wi4-exec-events"),
 	})
+	require.NoError(t, err, "create the health-checked container")
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t, cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start the health-checked container")
+	_, err = cli.ContainerStart(ctx, resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start the health-checked container")
 
 	return resp.ID
 }
@@ -344,19 +349,15 @@ func TestStream_ContainerStartedAtAgentStartIsCollected(t *testing.T) {
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Immediately: no wait for the agent's first snapshot, so the start races the baseline.
-	resp, err := cli.ContainerCreate(
-		t.Context(),
-		&container.Config{Image: alpineImage, Cmd: []string{"sleep", "3600"}},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, "collector-order"),
-	)
-	require.NoError(t, err, "create the container")
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	resp, err := cli.ContainerCreate(t.Context(), rawdocker.ContainerCreateOptions{
+		Config: &container.Config{Image: alpineImage, Cmd: []string{"sleep", "3600"}},
+		Name:   testenv.ResourceName(cluster.Spec.EnvID, "collector-order"),
 	})
+	require.NoError(t, err, "create the container")
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t, cli.ContainerStart(t.Context(), resp.ID, container.StartOptions{}),
-		"start the container")
+	_, err = cli.ContainerStart(t.Context(), resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start the container")
 
 	// containerRegisterWait is a minute: far inside the five-minute resync that used to be the
 	// only way a container started in the gap was ever collected.

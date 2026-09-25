@@ -22,14 +22,13 @@
 package integration_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	rawdocker "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -210,9 +209,8 @@ func TestInventory_ContainerState(t *testing.T) {
 func createHealthcheckedContainer(t *testing.T, cli *rawdocker.Client, name string) string {
 	t.Helper()
 
-	resp, err := cli.ContainerCreate(
-		t.Context(),
-		&container.Config{
+	resp, err := cli.ContainerCreate(t.Context(), rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
 			Image: fixtures.NginxReplicatedImage,
 			Cmd:   []string{"sleep", "600"},
 			Healthcheck: &container.HealthConfig{
@@ -222,18 +220,13 @@ func createHealthcheckedContainer(t *testing.T, cli *rawdocker.Client, name stri
 				Retries:  1,
 			},
 		},
-		nil,
-		nil,
-		nil,
-		name,
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+		Name: name,
 	})
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t, cli.ContainerStart(t.Context(), resp.ID, container.StartOptions{}),
-		"start container %q", name)
+	_, err = cli.ContainerStart(t.Context(), resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start container %q", name)
 
 	return resp.ID
 }
@@ -243,26 +236,21 @@ func createHealthcheckedContainer(t *testing.T, cli *rawdocker.Client, name stri
 func createRestartingContainer(t *testing.T, cli *rawdocker.Client, name string) string {
 	t.Helper()
 
-	resp, err := cli.ContainerCreate(
-		t.Context(),
-		&container.Config{
+	resp, err := cli.ContainerCreate(t.Context(), rawdocker.ContainerCreateOptions{
+		Config: &container.Config{
 			Image: fixtures.NginxReplicatedImage,
 			Cmd:   []string{"sh", "-c", "exit 1"},
 		},
-		&container.HostConfig{
+		HostConfig: &container.HostConfig{
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyAlways},
 		},
-		nil,
-		nil,
-		name,
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+		Name: name,
 	})
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() { forceRemoveContainer(cli, resp.ID) })
 
-	require.NoError(t, cli.ContainerStart(t.Context(), resp.ID, container.StartOptions{}),
-		"start container %q", name)
+	_, err = cli.ContainerStart(t.Context(), resp.ID, rawdocker.ContainerStartOptions{})
+	require.NoError(t, err, "start container %q", name)
 
 	return resp.ID
 }

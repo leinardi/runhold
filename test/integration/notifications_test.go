@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -161,18 +161,16 @@ func forceServiceUpdateFailure(t *testing.T, cl *testenv.Cluster, svcID string) 
 
 	cli := dockerClient(t, cl.Manager.DockerHost)
 
-	svc, _, err := cli.ServiceInspectWithRaw(t.Context(), svcID, swarm.ServiceInspectOptions{})
+	inspected, err := cli.ServiceInspect(t.Context(), svcID, rawdocker.ServiceInspectOptions{})
 	require.NoError(t, err, "inspect service %s", svcID)
 
+	svc := &inspected.Service
 	svc.Spec.TaskTemplate.ContainerSpec.Image = "alpine:runhold-notify-test-missing-tag"
 
-	_, err = cli.ServiceUpdate(
-		t.Context(),
-		svcID,
-		svc.Version,
-		svc.Spec,
-		swarm.ServiceUpdateOptions{},
-	)
+	_, err = cli.ServiceUpdate(t.Context(), svcID, rawdocker.ServiceUpdateOptions{
+		Version: svc.Version,
+		Spec:    svc.Spec,
+	})
 	require.NoError(t, err, "update service %s to unpullable image", svcID)
 }
 
