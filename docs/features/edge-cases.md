@@ -246,6 +246,32 @@ Behavior:
 Repair: redeploy the service from its definition (`docker stack deploy`, or the tool that owns it).
 Current tooling writes the networks under the task template, after which restart and refresh work.
 
+### 15.16 Engine API Floor
+
+Runhold requires Docker Engine 19.03 or newer (Engine API 1.40), and is tested on 27.x through 29.x.
+The Docker SDK it is built on speaks API 1.40 to 1.56 and negotiates the highest version the
+daemon and the SDK share.
+
+Behavior:
+
+- An engine older than 19.03 fails negotiation: the SDK refuses a daemon that offers less than API
+  1.40, and every call against it fails, either with that refusal or with the daemon rejecting a
+  version it does not know.
+- `DOCKER_API_VERSION` turns negotiation off and pins the version. The agent validates it against
+  the same range when it starts: a value below 1.40 or above 1.56 is refused with an error naming
+  the range, rather than sending requests the SDK does not speak. Unset it to negotiate.
+- On Docker 29 the negotiated version is 1.52 or newer, where a service's `SwapBytes` and
+  `MemorySwappiness` are part of its spec. A restart or a digest refresh sends them back as
+  declared. An agent pinned below 1.52 cannot: the daemon clears both fields on any update sent at
+  an older version, so pinning `DOCKER_API_VERSION` that low against Docker 29 would drop a
+  service's swap settings on every restart.
+- The service list is the one request Runhold sends itself rather than through the SDK, so that it
+  can read the deprecated top-level service networks the SDK no longer decodes. It goes over the
+  SDK's own connection, with the same path, version and `Host` header, but it dials the daemon
+  directly: for a `tcp://` host, `HTTP_PROXY`/`HTTPS_PROXY` do not apply to it, while they do to
+  every other call. An engine that is reachable only through such a proxy reports everything except
+  its services.
+
 ## Related
 
 - [Principles](principles.md)

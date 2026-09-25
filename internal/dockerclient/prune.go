@@ -25,12 +25,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/build"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/api/types/image"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/labels"
 )
@@ -158,8 +155,9 @@ func tooRecent(created, cutoff time.Time) bool {
 // pruneRealFilters builds the label!/until filter set accepted by the
 // containers/networks/images/volumes prune endpoints (docker/docker
 // daemon/prune.go, volume/service/service.go accepted-filter maps).
-func pruneRealFilters(policy PrunePolicy, includeUntil bool) filters.Args {
-	args := filters.NewArgs()
+func pruneRealFilters(policy PrunePolicy, includeUntil bool) client.Filters {
+	// client.Filters is a map: its nil zero value panics on Add.
+	args := make(client.Filters)
 
 	if !policy.ProtectOverride {
 		args.Add("label!", labels.KeyPruneProtect+"=true")
@@ -180,14 +178,17 @@ func (cli *Client) pruneContainers(
 		return cli.planContainerPrune(ctx, policy)
 	}
 
-	report, err := cli.docker.ContainersPrune(ctx, pruneRealFilters(policy, true))
+	pruned, err := cli.docker.ContainerPrune(
+		ctx,
+		client.ContainerPruneOptions{Filters: pruneRealFilters(policy, true)},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("containers prune: %w", err)
 	}
 
 	result := &PruneCategoryResult{
-		Count:          len(report.ContainersDeleted),
-		SpaceReclaimed: report.SpaceReclaimed,
+		Count:          len(pruned.Report.ContainersDeleted),
+		SpaceReclaimed: pruned.Report.SpaceReclaimed,
 	}
 
 	if !policy.ProtectOverride {
@@ -206,11 +207,12 @@ func (cli *Client) pruneContainers(
 // real path prunes via a single ContainersPrune API call (no candidate listing), so reporting how
 // many otherwise-eligible containers were skipped for protection requires this extra listing pass.
 func (cli *Client) countProtectedContainers(ctx context.Context, policy PrunePolicy) (int, error) {
-	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
+	listed, err := cli.docker.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return 0, fmt.Errorf("list containers: %w", err)
 	}
 
+	containers := listed.Items
 	cutoff := pruneCutoff(policy.Until)
 
 	count := 0
@@ -240,11 +242,15 @@ func (cli *Client) planContainerPrune(
 	ctx context.Context,
 	policy PrunePolicy,
 ) (*PruneCategoryResult, error) {
-	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true, Size: true})
+	listed, err := cli.docker.ContainerList(
+		ctx,
+		client.ContainerListOptions{All: true, Size: true},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
 
+	containers := listed.Items
 	cutoff := pruneCutoff(policy.Until)
 
 	result := &PruneCategoryResult{}
@@ -303,10 +309,12 @@ func (cli *Client) pruneNetworks(
 	ctx context.Context,
 	policy PrunePolicy,
 ) (*PruneCategoryResult, error) {
-	nets, err := cli.docker.NetworkList(ctx, network.ListOptions{})
+	listed, err := cli.docker.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("list networks: %w", err)
 	}
+
+	nets := listed.Items
 
 	cutoff := pruneCutoff(policy.Until)
 
@@ -329,7 +337,7 @@ func (cli *Client) pruneNetworks(
 		}
 
 		if !policy.DryRun {
-			removeErr := cli.docker.NetworkRemove(ctx, net.ID)
+			_, removeErr := cli.docker.NetworkRemove(ctx, net.ID, client.NetworkRemoveOptions{})
 			if removeErr != nil {
 				return nil, fmt.Errorf("remove network %q: %w", net.Name, removeErr)
 			}
@@ -347,7 +355,7 @@ func (cli *Client) pruneNetworks(
 // networks are excluded), not protect-labeled, and not too recently created.
 // Attachment (the remaining candidacy check) requires a NetworkInspect call
 // and is checked separately by networkIsAttached.
-func networkPassesStaticFilters(net *network.Inspect, cutoff time.Time, protectOverride bool) bool {
+func networkPassesStaticFilters(net *network.Summary, cutoff time.Time, protectOverride bool) bool {
 	if net.ConfigOnly || builtinNetworkNames[net.Name] {
 		return false
 	}
@@ -367,12 +375,12 @@ func networkPassesStaticFilters(net *network.Inspect, cutoff time.Time, protectO
 // using NetworkInspect since NetworkList does not reliably populate this on
 // modern API versions (see pruneNetworks' doc comment).
 func (cli *Client) networkIsAttached(ctx context.Context, networkID string) (bool, error) {
-	detail, err := cli.docker.NetworkInspect(ctx, networkID, network.InspectOptions{})
+	detail, err := cli.docker.NetworkInspect(ctx, networkID, client.NetworkInspectOptions{})
 	if err != nil {
 		return false, fmt.Errorf("network inspect: %w", err)
 	}
 
-	return len(detail.Containers) > 0, nil
+	return len(detail.Network.Containers) > 0, nil
 }
 
 func (cli *Client) pruneImages(
@@ -386,14 +394,14 @@ func (cli *Client) pruneImages(
 	args := pruneRealFilters(policy, true)
 	args.Add("dangling", strconv.FormatBool(!policy.AllImages))
 
-	report, err := cli.docker.ImagesPrune(ctx, args)
+	pruned, err := cli.docker.ImagePrune(ctx, client.ImagePruneOptions{Filters: args})
 	if err != nil {
 		return nil, fmt.Errorf("images prune: %w", err)
 	}
 
 	result := &PruneCategoryResult{
-		Count:          len(report.ImagesDeleted),
-		SpaceReclaimed: report.SpaceReclaimed,
+		Count:          len(pruned.Report.ImagesDeleted),
+		SpaceReclaimed: pruned.Report.SpaceReclaimed,
 	}
 
 	if !policy.ProtectOverride {
@@ -412,19 +420,9 @@ func (cli *Client) pruneImages(
 // prunes via a single ImagesPrune API call (no candidate listing), so reporting how many
 // otherwise-eligible images were skipped for protection requires this extra listing pass.
 func (cli *Client) countProtectedImages(ctx context.Context, policy PrunePolicy) (int, error) {
-	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
+	inUse, imgs, err := cli.imagePruneInputs(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("list containers: %w", err)
-	}
-
-	inUse := make(map[string]bool, len(containers))
-	for i := range containers {
-		inUse[containers[i].ImageID] = true
-	}
-
-	imgs, err := cli.docker.ImageList(ctx, image.ListOptions{})
-	if err != nil {
-		return 0, fmt.Errorf("list images: %w", err)
+		return 0, err
 	}
 
 	cutoff := pruneCutoff(policy.Until)
@@ -457,23 +455,34 @@ func (cli *Client) countProtectedImages(ctx context.Context, policy PrunePolicy)
 	return count, nil
 }
 
+// imagePruneInputs is what both image passes read: the IDs of images some container, running or
+// not, still uses, and the image list itself.
+func (cli *Client) imagePruneInputs(ctx context.Context) (map[string]bool, []image.Summary, error) {
+	listed, err := cli.docker.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	inUse := make(map[string]bool, len(listed.Items))
+	for i := range listed.Items {
+		inUse[listed.Items[i].ImageID] = true
+	}
+
+	imgs, err := cli.docker.ImageList(ctx, client.ImageListOptions{})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list images: %w", err)
+	}
+
+	return inUse, imgs.Items, nil
+}
+
 func (cli *Client) planImagePrune(
 	ctx context.Context,
 	policy PrunePolicy,
 ) (*PruneCategoryResult, error) {
-	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
+	inUse, imgs, err := cli.imagePruneInputs(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list containers: %w", err)
-	}
-
-	inUse := make(map[string]bool, len(containers))
-	for i := range containers {
-		inUse[containers[i].ImageID] = true
-	}
-
-	imgs, err := cli.docker.ImageList(ctx, image.ListOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("list images: %w", err)
+		return nil, err
 	}
 
 	cutoff := pruneCutoff(policy.Until)
@@ -521,8 +530,8 @@ func (cli *Client) planImagePrune(
 // buildkit version (builder/builder-next/builder.go: "TODO(tiborvass): handle
 // label"), so protect-label enforcement is intentionally skipped here — build
 // cache records are anonymous layers, not user-labeled resources.
-func buildCacheFilters(policy PrunePolicy) filters.Args {
-	args := filters.NewArgs()
+func buildCacheFilters(policy PrunePolicy) client.Filters {
+	args := make(client.Filters)
 
 	if policy.Until > 0 {
 		args.Add("until", policy.Until.String())
@@ -539,16 +548,16 @@ func (cli *Client) pruneBuildCache(
 		return cli.planBuildCachePrune(ctx, policy)
 	}
 
-	opts := build.CachePruneOptions{Filters: buildCacheFilters(policy)}
+	opts := client.BuildCachePruneOptions{Filters: buildCacheFilters(policy)}
 
-	report, err := cli.docker.BuildCachePrune(ctx, opts)
+	pruned, err := cli.docker.BuildCachePrune(ctx, opts)
 	if err != nil {
 		return nil, fmt.Errorf("build cache prune: %w", err)
 	}
 
 	return &PruneCategoryResult{
-		Count:          len(report.CachesDeleted),
-		SpaceReclaimed: report.SpaceReclaimed,
+		Count:          len(pruned.Report.CachesDeleted),
+		SpaceReclaimed: pruned.Report.SpaceReclaimed,
 	}, nil
 }
 
@@ -556,8 +565,11 @@ func (cli *Client) planBuildCachePrune(
 	ctx context.Context,
 	policy PrunePolicy,
 ) (*PruneCategoryResult, error) {
-	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{
-		Types: []types.DiskUsageObject{types.BuildCacheObject},
+	// Verbose lists the records themselves on an API 1.52+ daemon, which otherwise sends only its
+	// totals.
+	usage, err := cli.docker.DiskUsage(ctx, client.DiskUsageOptions{
+		BuildCache: true,
+		Verbose:    true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("disk usage: %w", err)
@@ -567,7 +579,9 @@ func (cli *Client) planBuildCachePrune(
 
 	result := &PruneCategoryResult{}
 
-	for _, record := range usage.BuildCache {
+	for idx := range usage.BuildCache.Items {
+		record := &usage.BuildCache.Items[idx]
+
 		// Shared records are counted here and skipped by reclaimableBuildCacheBytes, on purpose.
 		// A prune does evict them and the daemon puts their size in SpaceReclaimed, so a dry run
 		// that dropped them would disagree with the run it is predicting. The summary answers the
@@ -613,17 +627,19 @@ func (cli *Client) pruneVolumes(
 		return cli.planVolumePrune(ctx, policy)
 	}
 
+	// The "all" filter is set here rather than through VolumePruneOptions.All: the client refuses
+	// the two together, and the filter is what reaches the daemon either way.
 	args := pruneRealFilters(policy, false)
 	args.Add("all", "true")
 
-	report, err := cli.docker.VolumesPrune(ctx, args)
+	pruned, err := cli.docker.VolumePrune(ctx, client.VolumePruneOptions{Filters: args})
 	if err != nil {
 		return nil, fmt.Errorf("volumes prune: %w", err)
 	}
 
 	return &PruneCategoryResult{
-		Count:          len(report.VolumesDeleted),
-		SpaceReclaimed: report.SpaceReclaimed,
+		Count:          len(pruned.Report.VolumesDeleted),
+		SpaceReclaimed: pruned.Report.SpaceReclaimed,
 	}, nil
 }
 
@@ -644,8 +660,9 @@ func (cli *Client) planVolumePrune(
 	ctx context.Context,
 	policy PrunePolicy,
 ) (*PruneCategoryResult, error) {
-	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{
-		Types: []types.DiskUsageObject{types.VolumeObject},
+	usage, err := cli.docker.DiskUsage(ctx, client.DiskUsageOptions{
+		Volumes: true,
+		Verbose: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("disk usage: %w", err)
@@ -653,7 +670,7 @@ func (cli *Client) planVolumePrune(
 
 	result := &PruneCategoryResult{}
 
-	for _, vol := range usage.Volumes {
+	for _, vol := range usage.Volumes.Items {
 		if vol.Driver != dockerLocalScope {
 			continue
 		}

@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
 )
 
 // The Docker SDK calls themselves (ServiceList) are exercised against a real daemon in
@@ -37,7 +37,7 @@ func TestServiceInfoFromSwarm_NoUpdateInProgress(t *testing.T) {
 		Spec: swarm.ServiceSpec{Annotations: swarm.Annotations{Name: "web"}},
 	}
 
-	info := serviceInfoFromSwarm(svc, "2026-01-02T15:04:05Z")
+	info := serviceInfoFromSwarm(svc, nil, "2026-01-02T15:04:05Z")
 
 	if info.UpdateState != "" {
 		t.Errorf("UpdateState: got %q, want empty", info.UpdateState)
@@ -79,7 +79,7 @@ func TestServiceInfoFromSwarm_RollbackInProgress(t *testing.T) {
 		},
 	}
 
-	info := serviceInfoFromSwarm(svc, "2026-01-02T15:05:00Z")
+	info := serviceInfoFromSwarm(svc, nil, "2026-01-02T15:05:00Z")
 
 	if info.UpdateState != string(swarm.UpdateStateRollbackStarted) {
 		t.Errorf("UpdateState: got %q, want %q", info.UpdateState, swarm.UpdateStateRollbackStarted)

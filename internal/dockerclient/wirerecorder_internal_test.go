@@ -149,18 +149,62 @@ func canonicalJSON(raw string) string {
 // except the version negotiation.
 type recordingEngine struct {
 	routes map[string]cannedResponse
+	// apiVersion is what the engine answers a ping with; empty means pinnedAPIVersion.
+	apiVersion string
+	// prefix is the base path a host such as tcp://127.0.0.1:2375/prefix puts in front of the
+	// version. A request without it is recorded under its full path, so a pin can only match
+	// when the prefix was sent.
+	prefix string
+
+	// failPings is how many pings to fail, with a 500, before answering one.
+	failPings int
 
 	mu       sync.Mutex
 	requests []recordedRequest
+	rawPaths []string
+	hosts    []string
+	pings    int
 }
 
 func (engine *recordingEngine) ServeHTTP(resp http.ResponseWriter, req *http.Request) {
-	path := apiVersionPrefix.ReplaceAllString(req.URL.Path, "")
+	path := req.URL.Path
+
+	engine.mu.Lock()
+	engine.rawPaths = append(engine.rawPaths, req.Method+" "+req.URL.Path)
+	engine.hosts = append(engine.hosts, req.Host)
+	engine.mu.Unlock()
+
+	if engine.prefix != "" {
+		trimmed, found := strings.CutPrefix(path, engine.prefix)
+		if found {
+			path = trimmed
+		} else {
+			path = "(no prefix)" + path
+		}
+	}
+
+	path = apiVersionPrefix.ReplaceAllString(path, "")
 
 	// Negotiation is not part of any pin: when and how often the client pings is its own business,
 	// and nothing about it reaches a container.
 	if path == "/_ping" {
-		resp.Header().Set("Api-Version", pinnedAPIVersion)
+		engine.mu.Lock()
+		engine.pings++
+		failing := engine.pings <= engine.failPings
+		engine.mu.Unlock()
+
+		if failing {
+			http.Error(resp, "ping refused", http.StatusInternalServerError)
+
+			return
+		}
+
+		version := engine.apiVersion
+		if version == "" {
+			version = pinnedAPIVersion
+		}
+
+		resp.Header().Set("Api-Version", version)
 		resp.Header().Set("Ostype", "linux")
 		_, _ = resp.Write([]byte("OK"))
 
@@ -236,6 +280,30 @@ func hijackExecStream(resp http.ResponseWriter) {
 	}()
 }
 
+// pingCount is how many version negotiations the engine has answered.
+func (engine *recordingEngine) pingCount() int {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+
+	return engine.pings
+}
+
+// sentPaths is every path the engine received, pings included, exactly as sent.
+func (engine *recordingEngine) sentPaths() []string {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+
+	return slices.Clone(engine.rawPaths)
+}
+
+// sentHosts is the Host header of every request the engine received, pings included, in order.
+func (engine *recordingEngine) sentHosts() []string {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+
+	return slices.Clone(engine.hosts)
+}
+
 // recorded returns every request so far, each normalized by the wire allowances, as pin strings.
 func (engine *recordingEngine) recorded() []string {
 	engine.mu.Lock()
@@ -258,12 +326,18 @@ func newRecordingClient(
 ) (*Client, *recordingEngine) {
 	t.Helper()
 
-	engine := &recordingEngine{routes: routes}
+	return startRecordingEngine(t, &recordingEngine{routes: routes})
+}
+
+// startRecordingEngine serves engine and returns a client built for it the way production builds
+// one for an explicit host, with the engine's prefix as the host's path.
+func startRecordingEngine(t *testing.T, engine *recordingEngine) (*Client, *recordingEngine) {
+	t.Helper()
 
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 
-	cli, err := NewWithHost("tcp://" + srv.Listener.Addr().String())
+	cli, err := NewWithHost("tcp://" + srv.Listener.Addr().String() + engine.prefix)
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -286,10 +360,14 @@ type wireAllowance struct {
 	apply    func(req *recordedRequest)
 }
 
-// wireAllowances are W3 to W6 of the Docker SDK v29 migration plan. The rest of that plan's list is
-// out of the recorder's sight on purpose: the version prefix (W1) is stripped before anything is
-// compared, W2 is the one intended change and has its own test, and the events Accept header (W7)
-// and the User-Agent (W8) are headers no pin records.
+// wireAllowances are W3 to W6 of the Docker SDK v29 migration plan, and W9 to W11, the three the
+// migration itself turned up that the plan did not list. The rest of the plan's list is out of the
+// recorder's sight on purpose: the version prefix (W1) is stripped before anything is compared, W2
+// is the one intended change and has its own test, and the events Accept header (W7) and the
+// User-Agent (W8) are headers no pin records.
+//
+// The daemon source cited in W9 to W11 is docker/docker v28.5.2, the daemon side of the API these
+// pins were recorded against.
 var wireAllowances = []wireAllowance{
 	{
 		id: "W3",
@@ -350,6 +428,68 @@ var wireAllowances = []wireAllowance{
 			req.query = query
 		},
 	},
+	{
+		id: "W9",
+		evidence: "stats with stream=false rather than stream=0: the daemon reads stream with " +
+			"httputils.BoolValueOrDefault (api/server/router/container/container_routes.go:130), " +
+			"and BoolValue (api/server/httputils/form.go:18) reads both 0 and false as false",
+		apply: func(req *recordedRequest) {
+			if req.method != http.MethodGet || !strings.HasPrefix(req.path, "/containers/") ||
+				!strings.HasSuffix(req.path, "/stats") || req.query.Get("stream") != "false" {
+				return
+			}
+
+			req.query = withQueryValue(req.query, "stream", "0")
+		},
+	},
+	{
+		id: "W10",
+		evidence: "service inspect without insertDefaults=false: the daemon parses the parameter " +
+			"only when it is present (api/server/router/swarm/cluster_routes.go:178-182), so an " +
+			"absent one and false both leave insertDefaults false",
+		apply: func(req *recordedRequest) {
+			if req.method != http.MethodGet || req.query.Has("insertDefaults") {
+				return
+			}
+
+			rest, found := strings.CutPrefix(req.path, "/services/")
+			if !found || rest == "" || strings.Contains(rest, "/") {
+				return
+			}
+
+			req.query = withQueryValue(req.query, "insertDefaults", "false")
+		},
+	},
+	{
+		id: "W11",
+		evidence: "disk usage names its categories in another order: the daemon reads each type " +
+			"value into its own flag (api/server/router/system/system_routes.go:165-179), so the " +
+			"order of the values carries nothing",
+		apply: func(req *recordedRequest) {
+			if req.method != http.MethodGet || req.path != "/system/df" ||
+				len(req.query["type"]) < 2 {
+				return
+			}
+
+			// The order Runhold sent before the migration, which the pins hold.
+			rank := map[string]int{"image": 0, "container": 1, "build-cache": 2, "volume": 3}
+
+			query := cloneQuery(req.query)
+			slices.SortStableFunc(query["type"], func(a, b string) int {
+				return rankOf(rank, a) - rankOf(rank, b)
+			})
+			req.query = query
+		},
+	},
+}
+
+// rankOf is value's place in rank, and after every ranked value when it has none.
+func rankOf(rank map[string]int, value string) int {
+	if place, ok := rank[value]; ok {
+		return place
+	}
+
+	return len(rank)
 }
 
 func applyWireAllowances(req recordedRequest) recordedRequest {

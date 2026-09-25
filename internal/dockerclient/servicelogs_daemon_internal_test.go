@@ -32,8 +32,7 @@ import (
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/swarm"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/swarm"
 )
 
 const testServiceID = "svcsvcsvcsvcsvcsvcsvcsvc1"
@@ -121,18 +120,14 @@ func newFakeDaemonClient(t *testing.T, daemon *fakeDaemon) *Client {
 	srv := httptest.NewServer(daemon)
 	t.Cleanup(srv.Close)
 
-	docker, err := client.NewClientWithOpts(
-		client.WithHost("tcp://"+srv.Listener.Addr().String()),
-		client.WithHTTPClient(srv.Client()),
-		client.WithAPIVersionNegotiation(),
-	)
+	cli, err := NewWithHost("tcp://" + srv.Listener.Addr().String())
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
 
-	t.Cleanup(func() { _ = docker.Close() })
+	t.Cleanup(func() { _ = cli.Close() })
 
-	return &Client{docker: docker}
+	return cli
 }
 
 // TestServiceLogTarget_Framing pins the daemon's own rule: a service's stream is multiplexed

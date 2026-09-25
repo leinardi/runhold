@@ -47,13 +47,13 @@ const (
 	resourceTypeImage   = "image"
 )
 
-// swarmNodeStateReady is Docker's NodeState value for a healthy node (github.com/docker/docker
-// api/types/swarm.NodeStateReady); any other value ("down", "disconnected", "unknown") is
+// swarmNodeStateReady is Docker's NodeState value for a healthy node (github.com/moby/moby/api
+// types/swarm.NodeStateReady); any other value ("down", "disconnected", "unknown") is
 // node.unhealthy.
 const swarmNodeStateReady = "ready"
 
 // swarmUpdateStatePaused and swarmUpdateStateRollbackPrefix are Docker's own swarm.UpdateStatus.State
-// values (github.com/docker/docker api/types/swarm): "paused" is how Swarm reports an update that
+// values (github.com/moby/moby/api types/swarm): "paused" is how Swarm reports an update that
 // stopped due to failure or breach of its update config; "rollback_*" covers the three rollback
 // phases (rollback_started/paused/completed). Mirrors internal/api/services/handler.go's
 // rollbackStatePrefix.

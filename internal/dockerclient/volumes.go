@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/docker/docker/api/types/volume"
+	"github.com/moby/moby/client"
 )
 
 // VolumeInfo holds Docker volume facts.
@@ -48,18 +48,16 @@ type VolumeInfo struct {
 
 // ListVolumes returns all named volumes on this engine.
 func (cli *Client) ListVolumes(ctx context.Context) ([]VolumeInfo, error) {
-	resp, err := cli.docker.VolumeList(ctx, volume.ListOptions{})
+	resp, err := cli.docker.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("volume list: %w", err)
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	result := make([]VolumeInfo, 0, len(resp.Volumes))
+	result := make([]VolumeInfo, 0, len(resp.Items))
 
-	for _, vol := range resp.Volumes {
-		if vol == nil {
-			continue
-		}
+	for idx := range resp.Items {
+		vol := &resp.Items[idx]
 
 		result = append(result, VolumeInfo{
 			VolumeName:  vol.Name,

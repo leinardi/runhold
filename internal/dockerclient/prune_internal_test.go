@@ -20,10 +20,12 @@
 package dockerclient
 
 import (
+	"slices"
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 )
 
 // The Docker SDK calls themselves (ContainersPrune, ImagesPrune, etc.) are exercised
@@ -100,12 +102,12 @@ func TestPruneRealFilters_ProtectLabelAlwaysPresent(t *testing.T) {
 
 	args := pruneRealFilters(PrunePolicy{}, true)
 
-	values := args.Get("label!")
+	values := filterValues(args, "label!")
 	if len(values) != 1 || values[0] != "runhold.prune.protect=true" {
 		t.Errorf("label! filter: got %v, want [runhold.prune.protect=true]", values)
 	}
 
-	if args.Contains("until") {
+	if hasFilter(args, "until") {
 		t.Error("until filter should be absent when policy.Until is zero")
 	}
 }
@@ -116,12 +118,12 @@ func TestPruneRealFilters_UntilOmittedWhenNotIncluded(t *testing.T) {
 	policy := PrunePolicy{Until: 168 * time.Hour}
 
 	args := pruneRealFilters(policy, false)
-	if args.Contains("until") {
+	if hasFilter(args, "until") {
 		t.Error("until filter should be omitted when includeUntil is false")
 	}
 
 	args = pruneRealFilters(policy, true)
-	if !args.Contains("until") {
+	if !hasFilter(args, "until") {
 		t.Error("until filter should be present when includeUntil is true and policy.Until > 0")
 	}
 }
@@ -130,13 +132,13 @@ func TestBuildCacheFilters(t *testing.T) {
 	t.Parallel()
 
 	args := buildCacheFilters(PrunePolicy{})
-	if args.Contains("until") {
+	if hasFilter(args, "until") {
 		t.Error("until filter should be absent when policy.Until is zero")
 	}
 
 	args = buildCacheFilters(PrunePolicy{Until: 24 * time.Hour})
 
-	values := args.Get("until")
+	values := filterValues(args, "until")
 	if len(values) != 1 || values[0] != (24*time.Hour).String() {
 		t.Errorf("until filter: got %v, want [%s]", values, (24 * time.Hour).String())
 	}
@@ -150,56 +152,56 @@ func TestBuildCacheFilters(t *testing.T) {
 func TestNetworkPassesStaticFilters(t *testing.T) {
 	t.Parallel()
 
-	base := func() network.Inspect {
-		return network.Inspect{
+	base := func() network.Summary {
+		return network.Summary{Network: network.Network{
 			Name:  "my-net",
 			Scope: dockerLocalScope,
-		}
+		}}
 	}
 
 	cases := []struct {
 		name   string
-		modify func(*network.Inspect)
+		modify func(*network.Summary)
 		want   bool
 	}{
 		{
 			name:   "plain local network passes",
-			modify: func(*network.Inspect) {},
+			modify: func(*network.Summary) {},
 			want:   true,
 		},
 		{
 			name:   "config-only network excluded",
-			modify: func(net *network.Inspect) { net.ConfigOnly = true },
+			modify: func(net *network.Summary) { net.ConfigOnly = true },
 			want:   false,
 		},
 		{
 			name:   "builtin bridge network excluded",
-			modify: func(net *network.Inspect) { net.Name = "bridge" },
+			modify: func(net *network.Summary) { net.Name = "bridge" },
 			want:   false,
 		},
 		{
 			name:   "builtin host network excluded",
-			modify: func(net *network.Inspect) { net.Name = "host" },
+			modify: func(net *network.Summary) { net.Name = "host" },
 			want:   false,
 		},
 		{
 			name:   "builtin none network excluded",
-			modify: func(net *network.Inspect) { net.Name = networkNameNone },
+			modify: func(net *network.Summary) { net.Name = networkNameNone },
 			want:   false,
 		},
 		{
 			name:   "swarm-scope network excluded",
-			modify: func(net *network.Inspect) { net.Scope = "swarm" },
+			modify: func(net *network.Summary) { net.Scope = "swarm" },
 			want:   false,
 		},
 		{
 			name:   "global-scope network excluded",
-			modify: func(net *network.Inspect) { net.Scope = "global" },
+			modify: func(net *network.Summary) { net.Scope = "global" },
 			want:   false,
 		},
 		{
 			name: "protect-labeled network excluded",
-			modify: func(net *network.Inspect) {
+			modify: func(net *network.Summary) {
 				net.Labels = map[string]string{"runhold.prune.protect": "true"}
 			},
 			want: false,
@@ -225,11 +227,11 @@ func TestNetworkPassesStaticFilters_TooRecentExcluded(t *testing.T) {
 	t.Parallel()
 
 	cutoff := time.Now().Add(-24 * time.Hour)
-	net := network.Inspect{
+	net := network.Summary{Network: network.Network{
 		Name:    "my-net",
 		Scope:   dockerLocalScope,
 		Created: time.Now(),
-	}
+	}}
 
 	if networkPassesStaticFilters(&net, cutoff, false) {
 		t.Error("network created after cutoff should not pass")
@@ -239,11 +241,11 @@ func TestNetworkPassesStaticFilters_TooRecentExcluded(t *testing.T) {
 func TestNetworkPassesStaticFilters_ProtectOverrideAllowsProtectedNetwork(t *testing.T) {
 	t.Parallel()
 
-	net := network.Inspect{
+	net := network.Summary{Network: network.Network{
 		Name:   "my-net",
 		Scope:  dockerLocalScope,
 		Labels: map[string]string{"runhold.prune.protect": "true"},
-	}
+	}}
 
 	if !networkPassesStaticFilters(&net, time.Time{}, true) {
 		t.Error("protect-labeled network should pass when protectOverride is true")
@@ -255,7 +257,57 @@ func TestPruneRealFilters_OverrideDropsProtectFilter(t *testing.T) {
 
 	args := pruneRealFilters(PrunePolicy{ProtectOverride: true}, true)
 
-	if args.Contains("label!") {
+	if hasFilter(args, "label!") {
 		t.Error("label! filter should be absent when ProtectOverride is true")
 	}
+}
+
+// TestPruneFilters_AreAddable: client.Filters is a map, and Add on its nil zero value panics. A
+// filter set that came back empty -- override on, no until -- is still added to by the image and
+// volume passes, so it has to be a made map, never the zero value.
+func TestPruneFilters_AreAddable(t *testing.T) {
+	t.Parallel()
+
+	emptySets := map[string]client.Filters{
+		"prune filters with nothing in them": pruneRealFilters(
+			PrunePolicy{ProtectOverride: true},
+			false,
+		),
+		"build cache filters with nothing in them": buildCacheFilters(PrunePolicy{}),
+	}
+
+	for name, args := range emptySets {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if args == nil {
+				t.Fatal("filters are the nil map; Add would panic")
+			}
+
+			args.Add("dangling", "true")
+
+			if !hasFilter(args, "dangling") {
+				t.Error("Add did not record the filter")
+			}
+		})
+	}
+}
+
+// filterValues returns the values set for key, sorted.
+func filterValues(args client.Filters, key string) []string {
+	values := make([]string, 0, len(args[key]))
+
+	for value := range args[key] {
+		values = append(values, value)
+	}
+
+	slices.Sort(values)
+
+	return values
+}
+
+func hasFilter(args client.Filters, key string) bool {
+	_, ok := args[key]
+
+	return ok
 }

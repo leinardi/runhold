@@ -46,9 +46,14 @@ linters:
         docker-sdk-boundary:
           deny:
             - pkg: "github.com/docker/docker/"
-              desc: Docker SDK access only via internal/dockerclient — IaC safety boundary.
+              desc: >-
+                Docker SDK access only via internal/dockerclient, which is built on
+                github.com/moby/moby; this v28 module is left to the integration harness alone —
+                IaC safety boundary.
             - pkg: "github.com/moby/moby/"
-              desc: Docker SDK access only via internal/dockerclient — IaC safety boundary.
+              desc: >-
+                Docker SDK (github.com/moby/moby/client and api) access only via
+                internal/dockerclient — IaC safety boundary.
           files:
             - "!**/internal/dockerclient/**.go"
             - "!**/internal/agent/collector/**.go"

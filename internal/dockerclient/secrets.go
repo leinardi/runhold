@@ -25,7 +25,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/client"
 )
 
 // SecretInfo holds Swarm secret metadata. Values are NEVER included.
@@ -42,11 +43,12 @@ type SecretInfo struct {
 
 // ListSecrets returns Swarm secret metadata. Values are never included. Manager-only.
 func (cli *Client) ListSecrets(ctx context.Context) ([]SecretInfo, error) {
-	secrets, err := cli.docker.SecretList(ctx, swarm.SecretListOptions{})
+	listed, err := cli.docker.SecretList(ctx, client.SecretListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("secret list: %w", err)
 	}
 
+	secrets := listed.Items
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]SecretInfo, 0, len(secrets))
 

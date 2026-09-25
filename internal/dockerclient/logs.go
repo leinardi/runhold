@@ -29,8 +29,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -66,10 +66,16 @@ func (cli *Client) ContainerLogDriver(
 	ctx context.Context,
 	containerID string,
 ) (driver string, readable bool, err error) {
-	info, err := cli.docker.ContainerInspect(ctx, containerID)
+	inspected, err := cli.docker.ContainerInspect(
+		ctx,
+		containerID,
+		client.ContainerInspectOptions{},
+	)
 	if err != nil {
 		return "", false, fmt.Errorf("inspect container %q: %w", containerID, err)
 	}
+
+	info := &inspected.Container
 
 	if info.HostConfig == nil {
 		return "", true, nil
@@ -96,7 +102,7 @@ func (cli *Client) StreamContainerLogs(
 		tail = defaultLogTail
 	}
 
-	logReader, err := cli.docker.ContainerLogs(ctx, containerID, container.LogsOptions{
+	body, err := cli.docker.ContainerLogs(ctx, containerID, client.ContainerLogsOptions{
 		ShowStdout: true,
 		ShowStderr: true,
 		Follow:     opts.Follow,
@@ -109,7 +115,9 @@ func (cli *Client) StreamContainerLogs(
 		return fmt.Errorf("container logs %q: %w", containerID, err)
 	}
 
-	defer logReader.Close()
+	logReader := newEndingStream(ctx, body)
+
+	defer func() { _ = logReader.Close() }()
 
 	return demuxLogs(logReader, containerLineParser(opts.Timestamps), chunkFn)
 }

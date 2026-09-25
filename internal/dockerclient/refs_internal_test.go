@@ -20,13 +20,15 @@
 package dockerclient
 
 import (
+	"encoding/json"
+	"net/netip"
 	"reflect"
 	"testing"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/mount"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/swarm"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 )
 
@@ -39,8 +41,8 @@ func TestContainerNetworkRefs_SortedAndIdentityOnly(t *testing.T) {
 
 	settings := &container.NetworkSettingsSummary{
 		Networks: map[string]*network.EndpointSettings{
-			"zeta":   {NetworkID: "net-z", IPAddress: "10.0.0.9"},
-			"alpha":  {NetworkID: "net-a", IPAddress: "10.0.0.2"},
+			"zeta":   {NetworkID: "net-z", IPAddress: netip.MustParseAddr("10.0.0.9")},
+			"alpha":  {NetworkID: "net-a", IPAddress: netip.MustParseAddr("10.0.0.2")},
 			"orphan": nil,
 		},
 	}
@@ -250,7 +252,7 @@ func TestResolveServiceNetworkRefs_IDsAndNamesNotGuessed(t *testing.T) {
 		},
 	}
 
-	got := resolveServiceNetworkRefs(svc)
+	got := resolveServiceNetworkRefs(svc, nil)
 
 	want := []ObjectRef{
 		{ID: "net-resolved-id"},
@@ -281,7 +283,7 @@ func TestRealExtractionPathsNeverReturnNilForEmpty(t *testing.T) {
 		t.Error("ContainerInfo.Mounts from a bare summary must be empty, not nil")
 	}
 
-	svc := serviceInfoFromSwarm(&swarm.Service{ID: "bare"}, "2026-01-01T00:00:00Z")
+	svc := serviceInfoFromSwarm(&swarm.Service{ID: "bare"}, nil, "2026-01-01T00:00:00Z")
 
 	if svc.NetworkRefs == nil {
 		t.Error("ServiceInfo.NetworkRefs from a bare service must be empty, not nil")
@@ -317,7 +319,7 @@ func TestResolveServiceNetworkRefs_DNSRRServiceHasNoVirtualIPs(t *testing.T) {
 		// No VirtualIPs: dnsrr services never get one.
 	}
 
-	got := resolveServiceNetworkRefs(svc)
+	got := resolveServiceNetworkRefs(svc, nil)
 
 	want := []ObjectRef{
 		{Target: "o8dm4dnnhzu9x1n1nqk3xhpzy"},
@@ -337,18 +339,15 @@ func TestResolveServiceNetworkRefs_DNSRRServiceHasNoVirtualIPs(t *testing.T) {
 
 // TestResolveServiceNetworkRefs_DeprecatedTopLevelSpec covers services created by older clients,
 // which populate the deprecated top-level Spec.Networks instead of TaskTemplate.Networks. Ignoring
-// it would silently drop real attachments and let a network look unused.
+// it would silently drop real attachments and let a network look unused. The SDK's types no longer
+// have the field, so the input is the daemon's own JSON, decoded the way ListServices decodes it.
 func TestResolveServiceNetworkRefs_DeprecatedTopLevelSpec(t *testing.T) {
 	t.Parallel()
 
-	svc := &swarm.Service{
-		Spec: swarm.ServiceSpec{
-			//nolint:staticcheck // the deprecated field is the input under test
-			Networks: []swarm.NetworkAttachmentConfig{{Target: "legacy-net"}},
-		},
-	}
-
-	got := resolveServiceNetworkRefs(svc)
+	got := refsFromRawService(t, `{
+	  "ID": "legacy",
+	  "Spec": {"Name": "legacy", "Networks": [{"Target": "legacy-net"}]}
+	}`)
 
 	want := []ObjectRef{{Target: "legacy-net"}}
 	if !reflect.DeepEqual(got, want) {
@@ -361,21 +360,15 @@ func TestResolveServiceNetworkRefs_DeprecatedTopLevelSpec(t *testing.T) {
 func TestResolveServiceNetworkRefs_DeduplicatesAcrossSources(t *testing.T) {
 	t.Parallel()
 
-	svc := &swarm.Service{
-		Spec: swarm.ServiceSpec{
-			TaskTemplate: swarm.TaskSpec{
-				Networks: []swarm.NetworkAttachmentConfig{{Target: "shared"}, {Target: "shared"}},
-			},
-
-			//nolint:staticcheck // the deprecated field is the input under test
-			Networks: []swarm.NetworkAttachmentConfig{{Target: "shared"}},
-		},
-		Endpoint: swarm.Endpoint{
-			VirtualIPs: []swarm.EndpointVirtualIP{{NetworkID: "vip"}, {NetworkID: "vip"}},
-		},
-	}
-
-	got := resolveServiceNetworkRefs(svc)
+	got := refsFromRawService(t, `{
+	  "ID": "both",
+	  "Spec": {
+	    "Name": "both",
+	    "TaskTemplate": {"Networks": [{"Target": "shared"}, {"Target": "shared"}]},
+	    "Networks": [{"Target": "shared"}]
+	  },
+	  "Endpoint": {"VirtualIPs": [{"NetworkID": "vip"}, {"NetworkID": "vip"}]}
+	}`)
 
 	want := []ObjectRef{{Target: "shared"}, {ID: "vip"}}
 	if !reflect.DeepEqual(got, want) {
@@ -383,10 +376,23 @@ func TestResolveServiceNetworkRefs_DeduplicatesAcrossSources(t *testing.T) {
 	}
 }
 
+// refsFromRawService decodes one service as the raw service list does and resolves its network
+// references.
+func refsFromRawService(t *testing.T, raw string) []ObjectRef {
+	t.Helper()
+
+	decoded, err := decodeRawService(json.RawMessage(raw))
+	if err != nil {
+		t.Fatalf("decode service: %v", err)
+	}
+
+	return resolveServiceNetworkRefs(&decoded.service, decoded.legacyTargets)
+}
+
 func TestResolveServiceNetworkRefs_None(t *testing.T) {
 	t.Parallel()
 
-	if got := resolveServiceNetworkRefs(&swarm.Service{}); got == nil || len(got) != 0 {
+	if got := resolveServiceNetworkRefs(&swarm.Service{}, nil); got == nil || len(got) != 0 {
 		t.Errorf("no networks: got %+v, want non-nil empty", got)
 	}
 }
@@ -522,7 +528,7 @@ func TestResolveServiceRefs_InFlightRolloutIncludesPreviousSpec(t *testing.T) {
 				t.Errorf("secret refs: got %v, want %v", gotSecrets, wantSecrets)
 			}
 
-			gotNetworks := refIDs(resolveServiceNetworkRefs(svc))
+			gotNetworks := refIDs(resolveServiceNetworkRefs(svc, nil))
 			wantNetworks := []string{"||new-net", "||old-net"}
 
 			if !reflect.DeepEqual(gotNetworks, wantNetworks) {
@@ -559,7 +565,7 @@ func TestResolveServiceRefs_ConvergedRolloutRetiresPreviousSpec(t *testing.T) {
 				t.Errorf("secret refs: got %v, want %v", gotSecrets, want)
 			}
 
-			gotNetworks := refIDs(resolveServiceNetworkRefs(svc))
+			gotNetworks := refIDs(resolveServiceNetworkRefs(svc, nil))
 			if want := []string{"||new-net"}; !reflect.DeepEqual(gotNetworks, want) {
 				t.Errorf("network refs: got %v, want %v", gotNetworks, want)
 			}

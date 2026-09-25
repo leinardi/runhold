@@ -62,6 +62,7 @@ type legacyServiceFacts struct {
 // is left exactly as it was, and the network still counts it as a consumer.
 func TestLegacyNetworks_ServiceUpdateRefused(t *testing.T) {
 	requireCluster(t)
+	requireEngineAPIBelow(t, swapAPIVersion)
 
 	// DinD cannot reach this registry, so the task never runs: the service spec is all this case
 	// needs, and a service update does not depend on a task pulling anything.

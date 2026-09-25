@@ -25,7 +25,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/docker/docker/api/types/system"
+	"github.com/moby/moby/api/types/system"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/redact"
 )
@@ -104,12 +105,12 @@ type engineInspectRegistry struct {
 // Swarm call, so dispatched to a worker's own agent it could only fail, while every agent can
 // describe its own engine.
 func (cli *Client) EngineInspect(ctx context.Context) (json.RawMessage, error) {
-	info, err := cli.docker.Info(ctx)
+	result, err := cli.docker.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("docker info: %w", err)
 	}
 
-	return sanitizeEngineInfo(&info)
+	return sanitizeEngineInfo(&result.Info)
 }
 
 // sanitizeEngineInfo projects info onto the allow-list and scrubs URL userinfo from every string.
@@ -190,7 +191,8 @@ func projectEngineInfo(info *system.Info) engineInspect {
 		projected.RegistryConfig.Mirrors = orEmpty(cfg.Mirrors)
 
 		for _, cidr := range cfg.InsecureRegistryCIDRs {
-			if cidr != nil {
+			// A zero netip.Prefix prints as "invalid Prefix", which is not a CIDR anyone configured.
+			if cidr.IsValid() {
 				projected.RegistryConfig.InsecureRegistryCIDRs = append(
 					projected.RegistryConfig.InsecureRegistryCIDRs, cidr.String())
 			}

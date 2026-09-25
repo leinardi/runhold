@@ -23,7 +23,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/client"
 )
 
 const nanoCPUsPerCPU = 1_000_000_000
@@ -49,10 +50,12 @@ type NodeInfo struct {
 // NodeList returns the list of Swarm nodes visible to a manager-role engine.
 // On worker nodes or non-Swarm engines this call will fail with a permission error.
 func (cli *Client) NodeList(ctx context.Context) ([]NodeInfo, error) {
-	nodes, err := cli.docker.NodeList(ctx, swarm.NodeListOptions{})
+	listed, err := cli.docker.NodeList(ctx, client.NodeListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("node list: %w", err)
 	}
+
+	nodes := listed.Items
 
 	result := make([]NodeInfo, 0, len(nodes))
 

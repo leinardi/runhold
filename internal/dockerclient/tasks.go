@@ -25,7 +25,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/client"
 )
 
 // TaskInfo holds Swarm task facts. Manager-only; calling on a worker returns an error.
@@ -50,11 +51,12 @@ type TaskInfo struct {
 
 // ListTasks returns all Swarm tasks. Manager-only.
 func (cli *Client) ListTasks(ctx context.Context) ([]TaskInfo, error) {
-	tasks, err := cli.docker.TaskList(ctx, swarm.TaskListOptions{})
+	listed, err := cli.docker.TaskList(ctx, client.TaskListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("task list: %w", err)
 	}
 
+	tasks := listed.Items
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]TaskInfo, 0, len(tasks))
 

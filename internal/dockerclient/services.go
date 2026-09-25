@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
 )
 
 const labelStackNamespace = "com.docker.stack.namespace"
@@ -75,22 +75,32 @@ type ServiceInfo struct {
 
 // ListServices returns all Swarm services. Manager-only.
 func (cli *Client) ListServices(ctx context.Context) ([]ServiceInfo, error) {
-	services, err := cli.docker.ServiceList(ctx, swarm.ServiceListOptions{Status: true})
+	// Raw rather than through the SDK's ServiceList, and still one request: see servicelist.go.
+	services, err := cli.rawServiceList(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("service list: %w", err)
+		return nil, err
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]ServiceInfo, 0, len(services))
 
 	for idx := range services {
-		result = append(result, serviceInfoFromSwarm(&services[idx], now))
+		result = append(
+			result,
+			serviceInfoFromSwarm(&services[idx].service, services[idx].legacyTargets, now),
+		)
 	}
 
 	return result, nil
 }
 
-func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
+// serviceInfoFromSwarm projects one service. legacyTargets are its deprecated top-level
+// Spec.Networks targets, which swarm.Service cannot carry -- see rawService.
+func serviceInfoFromSwarm(
+	svc *swarm.Service,
+	legacyTargets []string,
+	collectedAt string,
+) ServiceInfo {
 	mode, desired := resolveServiceMode(svc)
 
 	running := int64(0)
@@ -128,7 +138,7 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 		UpdateStartedAt:   updateStarted,
 		UpdateCompletedAt: updateCompleted,
 		PreviousImageRef:  resolveServicePreviousImage(svc),
-		NetworkRefs:       resolveServiceNetworkRefs(svc),
+		NetworkRefs:       resolveServiceNetworkRefs(svc, legacyTargets),
 		ConfigRefs:        resolveServiceConfigRefs(svc),
 		SecretRefs:        resolveServiceSecretRefs(svc),
 	}
@@ -152,10 +162,14 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 // attached without a declaration of its own — the ingress network of a service that publishes
 // ports being the everyday case, and it is genuinely in use.
 //
+// The SDK's swarm.ServiceSpec no longer has the deprecated field, so its targets arrive separately
+// as legacyTargets, read from the same response (rawService): the current spec's, and the previous
+// spec's under the same rollout gate specsInUse applies.
+//
 // Returns a non-nil empty slice when the service references no network at all. That distinction is
 // load-bearing: nil means "this agent does not report the field" and preserves whatever was stored
 // before, so returning nil here would make a service's last network detachment invisible forever.
-func resolveServiceNetworkRefs(svc *swarm.Service) []ObjectRef {
+func resolveServiceNetworkRefs(svc *swarm.Service, legacyTargets []string) []ObjectRef {
 	knownIDs := make(map[string]bool, len(svc.Endpoint.VirtualIPs))
 	for idx := range svc.Endpoint.VirtualIPs {
 		if id := svc.Endpoint.VirtualIPs[idx].NetworkID; id != "" {
@@ -167,19 +181,20 @@ func resolveServiceNetworkRefs(svc *swarm.Service) []ObjectRef {
 	seenIDs := make(map[string]bool, len(knownIDs))
 	seenTargets := make(map[string]bool)
 
-	var declared []swarm.NetworkAttachmentConfig
+	var declared []string
 
 	for _, spec := range specsInUse(svc) {
-		declared = append(declared, spec.TaskTemplate.Networks...)
-		// The deprecated top-level Networks field is read on purpose: services created by older
-		// clients still populate it instead of TaskTemplate.Networks, and skipping it would drop
-		// real attachments and let a network look unused.
-		//nolint:staticcheck // deprecated field read deliberately; see above
-		declared = append(declared, spec.Networks...)
+		for idx := range spec.TaskTemplate.Networks {
+			declared = append(declared, spec.TaskTemplate.Networks[idx].Target)
+		}
 	}
 
-	for idx := range declared {
-		target := declared[idx].Target
+	// The deprecated top-level targets are read on purpose: services created by older clients
+	// still populate that field instead of TaskTemplate.Networks, and skipping it would drop real
+	// attachments and let a network look unused.
+	declared = append(declared, legacyTargets...)
+
+	for _, target := range declared {
 		if target == "" {
 			continue
 		}

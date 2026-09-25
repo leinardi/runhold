@@ -24,7 +24,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/client"
 )
 
 // Raw inspect reads for the four resource kinds the Resources view can open.
@@ -38,12 +38,12 @@ func (cli *Client) InspectNetworkJSON(
 	ctx context.Context,
 	networkID string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.NetworkInspectWithRaw(ctx, networkID, network.InspectOptions{})
+	inspected, err := cli.docker.NetworkInspect(ctx, networkID, client.NetworkInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect network %q: %w", networkID, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }
 
 // InspectVolumeJSON returns the raw JSON from docker volume inspect.
@@ -54,12 +54,12 @@ func (cli *Client) InspectVolumeJSON(
 	ctx context.Context,
 	volumeName string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.VolumeInspectWithRaw(ctx, volumeName)
+	inspected, err := cli.docker.VolumeInspect(ctx, volumeName, client.VolumeInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect volume %q: %w", volumeName, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }
 
 // InspectConfigJSON returns the raw JSON from docker config inspect.
@@ -70,12 +70,12 @@ func (cli *Client) InspectConfigJSON(
 	ctx context.Context,
 	configID string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.ConfigInspectWithRaw(ctx, configID)
+	inspected, err := cli.docker.ConfigInspect(ctx, configID, client.ConfigInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect config %q: %w", configID, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }
 
 // InspectSecretJSON returns the raw JSON from docker secret inspect.
@@ -88,10 +88,10 @@ func (cli *Client) InspectSecretJSON(
 	ctx context.Context,
 	secretID string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.SecretInspectWithRaw(ctx, secretID)
+	inspected, err := cli.docker.SecretInspect(ctx, secretID, client.SecretInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect secret %q: %w", secretID, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }

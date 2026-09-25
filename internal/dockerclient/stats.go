@@ -26,7 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 )
 
 // maxConcurrentStatsSamples bounds the fan-out of ContainerStats. Each sample keeps a Docker
@@ -103,19 +104,25 @@ func (cli *Client) sampleContainer(ctx context.Context, containerID string) Cont
 	// stream=false without one-shot: the daemon collects two cycles and returns the second, so
 	// PreCPUStats is populated and the CPU delta is a real instantaneous reading. The one-shot
 	// variant returns immediately with a zeroed PreCPUStats, which would turn CPUPercent into a
-	// since-boot average — a number that looks live but is not.
-	reader, err := cli.docker.ContainerStats(ctx, containerID, false)
+	// since-boot average — a number that looks live but is not. IncludePreviousSample is what keeps
+	// the client from asking for one-shot.
+	reader, err := cli.docker.ContainerStats(ctx, containerID, client.ContainerStatsOptions{
+		Stream:                false,
+		IncludePreviousSample: true,
+	})
 	if err != nil {
 		sample.Err = err.Error()
 
 		return sample
 	}
 
-	defer func() { _ = reader.Body.Close() }()
+	body := newEndingStream(ctx, reader.Body)
+
+	defer func() { _ = body.Close() }()
 
 	var stats container.StatsResponse
 
-	err = json.NewDecoder(reader.Body).Decode(&stats)
+	err = json.NewDecoder(body).Decode(&stats)
 	if err != nil {
 		sample.Err = fmt.Sprintf("decode stats: %v", err)
 

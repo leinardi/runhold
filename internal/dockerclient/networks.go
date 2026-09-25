@@ -24,7 +24,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 )
 
 // NetworkInfo holds Docker network facts.
@@ -43,11 +44,12 @@ type NetworkInfo struct {
 
 // ListNetworks returns all networks visible on this engine.
 func (cli *Client) ListNetworks(ctx context.Context) ([]NetworkInfo, error) {
-	networks, err := cli.docker.NetworkList(ctx, network.ListOptions{})
+	listed, err := cli.docker.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("network list: %w", err)
 	}
 
+	networks := listed.Items
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]NetworkInfo, 0, len(networks))
 
@@ -83,11 +85,22 @@ func buildIPAMMap(ipam *network.IPAM) map[string]any {
 	configs := make([]map[string]string, 0, len(ipam.Config))
 
 	for idx := range ipam.Config {
-		c := &ipam.Config[idx]
+		config := &ipam.Config[idx]
 		entry := map[string]string{
-			"subnet":  c.Subnet,
-			"gateway": c.Gateway,
+			"subnet":  "",
+			"gateway": "",
 		}
+
+		// An unset subnet or gateway is the zero netip value, whose String is "invalid Prefix" or
+		// "invalid IP": it stays empty, as the daemon sent it.
+		if config.Subnet.IsValid() {
+			entry["subnet"] = config.Subnet.String()
+		}
+
+		if config.Gateway.IsValid() {
+			entry["gateway"] = config.Gateway.String()
+		}
+
 		configs = append(configs, entry)
 	}
 

@@ -25,15 +25,14 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/image"
 )
 
 // RestartContainer restarts the given container.
 func (cli *Client) RestartContainer(ctx context.Context, containerID string) error {
-	err := cli.docker.ContainerRestart(ctx, containerID, container.StopOptions{})
+	_, err := cli.docker.ContainerRestart(ctx, containerID, client.ContainerRestartOptions{})
 	if err != nil {
 		return fmt.Errorf("restart container %q: %w", containerID, err)
 	}
@@ -43,7 +42,7 @@ func (cli *Client) RestartContainer(ctx context.Context, containerID string) err
 
 // StopContainer stops the given container gracefully.
 func (cli *Client) StopContainer(ctx context.Context, containerID string) error {
-	err := cli.docker.ContainerStop(ctx, containerID, container.StopOptions{})
+	_, err := cli.docker.ContainerStop(ctx, containerID, client.ContainerStopOptions{})
 	if err != nil {
 		return fmt.Errorf("stop container %q: %w", containerID, err)
 	}
@@ -56,7 +55,7 @@ func (cli *Client) StopContainer(ctx context.Context, containerID string) error 
 // gate intent; once those pass, the user expects removal to succeed regardless
 // of running state. Volumes are never removed automatically.
 func (cli *Client) RemoveContainer(ctx context.Context, containerID string) error {
-	err := cli.docker.ContainerRemove(ctx, containerID, container.RemoveOptions{
+	_, err := cli.docker.ContainerRemove(ctx, containerID, client.ContainerRemoveOptions{
 		RemoveVolumes: false,
 		Force:         true,
 	})
@@ -72,12 +71,16 @@ func (cli *Client) InspectContainerJSON(
 	ctx context.Context,
 	containerID string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.ContainerInspectWithRaw(ctx, containerID, false)
+	inspected, err := cli.docker.ContainerInspect(
+		ctx,
+		containerID,
+		client.ContainerInspectOptions{},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("inspect container %q: %w", containerID, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }
 
 // ContainerHealth is what the daemon reports about one container's healthcheck.
@@ -108,10 +111,12 @@ func (cli *Client) InspectContainerHealth(
 	ctx context.Context,
 	containerID string,
 ) (ContainerHealth, error) {
-	inspected, err := cli.docker.ContainerInspect(ctx, containerID)
+	result, err := cli.docker.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
 	if err != nil {
 		return ContainerHealth{}, fmt.Errorf("inspect container %q: %w", containerID, err)
 	}
+
+	inspected := &result.Container
 
 	health := ContainerHealth{}
 
@@ -123,7 +128,7 @@ func (cli *Client) InspectContainerHealth(
 
 	if inspected.State.Health != nil {
 		health.Configured = true
-		health.Status = inspected.State.Health.Status
+		health.Status = string(inspected.State.Health.Status)
 	}
 
 	return health, nil
@@ -140,32 +145,18 @@ var ErrServiceUpdateUnsupported = errors.New("service update is not supported fo
 // An update sends the spec back as the SDK decoded it, and an SDK that no longer knows the field
 // would send it back without those networks: the daemon would then detach the service from them,
 // which is exactly the declared-intent change Runhold must never make. The check reads the daemon's
-// own bytes rather than a decoded struct so it holds whichever SDK is doing the decoding, and it
-// walks them as plain JSON objects keyed by the Engine API's own names. The message names the
-// remedy and never the networks themselves.
+// own bytes rather than the SDK's decoded struct so it holds whichever SDK is doing the decoding,
+// through the same shim the raw service list uses, keyed by the Engine API's own names. The message
+// names the remedy and never the networks themselves.
 func refuseLegacyNetworks(raw []byte) error {
-	var service map[string]json.RawMessage
+	var shim legacyNetworkShim
 
-	err := json.Unmarshal(raw, &service)
+	err := json.Unmarshal(raw, &shim)
 	if err != nil {
-		return fmt.Errorf("decode service: %w", err)
+		return fmt.Errorf("decode service networks: %w", err)
 	}
 
-	var spec map[string]json.RawMessage
-
-	err = json.Unmarshal(orNull(service["Spec"]), &spec)
-	if err != nil {
-		return fmt.Errorf("decode service spec: %w", err)
-	}
-
-	var networks []json.RawMessage
-
-	err = json.Unmarshal(orNull(spec["Networks"]), &networks)
-	if err != nil {
-		return fmt.Errorf("decode service spec networks: %w", err)
-	}
-
-	if len(networks) > 0 {
+	if len(shim.Spec.Networks) > 0 {
 		return fmt.Errorf(
 			"%w: its spec attaches networks through the deprecated top-level Networks field, "+
 				"which an update would drop; redeploy the service from its definition so the "+
@@ -177,26 +168,19 @@ func refuseLegacyNetworks(raw []byte) error {
 	return nil
 }
 
-// orNull stands in JSON null for a member that was absent, which decodes to the zero value.
-func orNull(member json.RawMessage) json.RawMessage {
-	if member == nil {
-		return json.RawMessage("null")
-	}
-
-	return member
-}
-
 // RestartService restarts all tasks in the given Swarm service by incrementing
 // ForceUpdate. This is the standard Docker mechanism for restarting a service
 // without changing its declared spec (image, env, mounts, etc.). A service whose spec uses the
 // deprecated top-level networks is refused before anything is sent (refuseLegacyNetworks).
 func (cli *Client) RestartService(ctx context.Context, serviceID string) error {
-	svc, raw, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	inspected, err := cli.docker.ServiceInspect(ctx, serviceID, client.ServiceInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("inspect service %q: %w", serviceID, err)
 	}
 
-	err = refuseLegacyNetworks(raw)
+	svc := &inspected.Service
+
+	err = refuseLegacyNetworks(inspected.Raw)
 	if err != nil {
 		return fmt.Errorf("restart service %q: %w", serviceID, err)
 	}
@@ -206,9 +190,7 @@ func (cli *Client) RestartService(ctx context.Context, serviceID string) error {
 	_, err = cli.docker.ServiceUpdate(
 		ctx,
 		serviceID,
-		svc.Version,
-		svc.Spec,
-		swarm.ServiceUpdateOptions{},
+		client.ServiceUpdateOptions{Version: svc.Version, Spec: svc.Spec},
 	)
 	if err != nil {
 		return fmt.Errorf("update service %q: %w", serviceID, err)
@@ -231,12 +213,14 @@ func (cli *Client) RefreshServiceImageDigest(
 	serviceID string,
 	newDigest string,
 ) error {
-	svc, raw, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	inspected, err := cli.docker.ServiceInspect(ctx, serviceID, client.ServiceInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("inspect service %q: %w", serviceID, err)
 	}
 
-	err = refuseLegacyNetworks(raw)
+	svc := &inspected.Service
+
+	err = refuseLegacyNetworks(inspected.Raw)
 	if err != nil {
 		return fmt.Errorf("refresh service %q: %w", serviceID, err)
 	}
@@ -264,9 +248,7 @@ func (cli *Client) RefreshServiceImageDigest(
 	_, updateErr := cli.docker.ServiceUpdate(
 		ctx,
 		serviceID,
-		svc.Version,
-		svc.Spec,
-		swarm.ServiceUpdateOptions{},
+		client.ServiceUpdateOptions{Version: svc.Version, Spec: svc.Spec},
 	)
 	if updateErr != nil {
 		return fmt.Errorf("update service %q: %w", serviceID, updateErr)
@@ -277,7 +259,7 @@ func (cli *Client) RefreshServiceImageDigest(
 
 // RemoveService removes the given Swarm service.
 func (cli *Client) RemoveService(ctx context.Context, serviceID string) error {
-	err := cli.docker.ServiceRemove(ctx, serviceID)
+	_, err := cli.docker.ServiceRemove(ctx, serviceID, client.ServiceRemoveOptions{})
 	if err != nil {
 		return fmt.Errorf("remove service %q: %w", serviceID, err)
 	}
@@ -290,10 +272,10 @@ func (cli *Client) InspectServiceJSON(
 	ctx context.Context,
 	serviceID string,
 ) (json.RawMessage, error) {
-	_, raw, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	inspected, err := cli.docker.ServiceInspect(ctx, serviceID, client.ServiceInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect service %q: %w", serviceID, err)
 	}
 
-	return json.RawMessage(raw), nil
+	return inspected.Raw, nil
 }

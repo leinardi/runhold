@@ -558,9 +558,10 @@ func TestWireAllowances_LeaveThePinsAlone(t *testing.T) {
 		}
 	}
 
-	if !slices.Equal(ids, []string{"W3", "W4", "W5", "W6"}) {
+	if !slices.Equal(ids, []string{"W3", "W4", "W5", "W6", "W9", "W10", "W11"}) {
 		t.Errorf(
-			"allowances = %v, want exactly W3 to W6; a new one needs its evidence and this list",
+			"allowances = %v, want exactly W3 to W6 and W9 to W11; "+
+				"a new one needs its evidence and this list",
 			ids,
 		)
 	}
@@ -574,6 +575,18 @@ func TestWireAllowances_LeaveThePinsAlone(t *testing.T) {
 		{method: "GET", path: "/containers/c1/logs", query: map[string][]string{"tail": {"all"}}},
 		{method: "GET", path: "/services/s1/logs", query: map[string][]string{"tail": {"7"}}},
 		{method: "GET", path: "/system/df", query: map[string][]string{"type": {"image"}}},
+		{
+			method: "GET", path: "/containers/c1/stats",
+			query: map[string][]string{"stream": {"0"}},
+		},
+		{
+			method: "GET", path: "/services/s1",
+			query: map[string][]string{"insertDefaults": {"false"}},
+		},
+		{
+			method: "GET", path: "/system/df",
+			query: map[string][]string{"type": {"image", "container", "build-cache", "volume"}},
+		},
 	}
 
 	for _, req := range pinned {
@@ -603,6 +616,23 @@ func TestWireAllowances_LeaveThePinsAlone(t *testing.T) {
 		"GET /tasks/t1/logs":  {method: "GET", path: "/tasks/t1/logs"},
 		"GET /system/df?verbose=0": {
 			method: "GET", path: "/system/df", query: map[string][]string{"verbose": {"0"}},
+		},
+		"GET /containers/c1/stats?stream=0": {
+			method: "GET", path: "/containers/c1/stats",
+			query: map[string][]string{"stream": {"false"}},
+		},
+		"GET /services/s1?insertDefaults=false": {method: "GET", path: "/services/s1"},
+		"GET /system/df?type=image&type=container&type=build-cache": {
+			method: "GET", path: "/system/df",
+			query: map[string][]string{"type": {"container", "image", "build-cache"}},
+		},
+		"GET /containers/c1/stats?stream=true": {
+			method: "GET", path: "/containers/c1/stats",
+			query: map[string][]string{"stream": {"true"}},
+		},
+		"GET /services": {method: "GET", path: "/services"},
+		"GET /services/s1/logs?tail=7": {
+			method: "GET", path: "/services/s1/logs", query: map[string][]string{"tail": {"7"}},
 		},
 	}
 

@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/events"
+	"github.com/moby/moby/api/types/events"
 
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/logger"

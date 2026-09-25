@@ -25,8 +25,7 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -44,7 +43,7 @@ type ExecOptions struct {
 type execStream struct {
 	reader io.Reader
 	writer io.Writer
-	hijack types.HijackedResponse
+	hijack client.HijackedResponse
 }
 
 // Read and Write pass errors through unwrapped (including io.EOF) so callers that compare
@@ -70,19 +69,21 @@ func (cli *Client) ContainerExecStart(
 	containerID string,
 	opts ExecOptions,
 ) (io.ReadWriteCloser, string, error) {
-	created, err := cli.docker.ContainerExecCreate(ctx, containerID, container.ExecOptions{
+	// No create-time ConsoleSize: the TTY is sized by the resize below, after attach, as it always
+	// was -- the wire request stays the one the daemon has been answering.
+	created, err := cli.docker.ExecCreate(ctx, containerID, client.ExecCreateOptions{
 		Cmd:          opts.Cmd,
 		AttachStdin:  true,
 		AttachStdout: true,
 		AttachStderr: true,
-		Tty:          true,
+		TTY:          true,
 	})
 	if err != nil {
 		return nil, "", fmt.Errorf("exec create %q: %w", containerID, err)
 	}
 
-	attached, err := cli.docker.ContainerExecAttach(ctx, created.ID, container.ExecAttachOptions{
-		Tty: true,
+	attached, err := cli.docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{
+		TTY: true,
 	})
 	if err != nil {
 		return nil, "", fmt.Errorf("exec attach %q: %w", created.ID, err)
@@ -93,7 +94,7 @@ func (cli *Client) ContainerExecStart(
 	// "cannot resize a stopped container" even though the exec itself started successfully.
 	// Sizing only matters for a live interactive process, so a resize failure must not abort
 	// the session.
-	resizeErr := cli.docker.ContainerExecResize(ctx, created.ID, container.ResizeOptions{
+	_, resizeErr := cli.docker.ExecResize(ctx, created.ID, client.ExecResizeOptions{
 		Height: opts.Rows,
 		Width:  opts.Cols,
 	})
@@ -107,7 +108,7 @@ func (cli *Client) ContainerExecStart(
 	stream := &execStream{
 		reader: attached.Reader,
 		writer: attached.Conn,
-		hijack: attached,
+		hijack: attached.HijackedResponse,
 	}
 
 	return stream, created.ID, nil
@@ -115,7 +116,7 @@ func (cli *Client) ContainerExecStart(
 
 // ContainerExecResize resizes the TTY of an active exec session.
 func (cli *Client) ContainerExecResize(ctx context.Context, execID string, cols, rows uint) error {
-	err := cli.docker.ContainerExecResize(ctx, execID, container.ResizeOptions{
+	_, err := cli.docker.ExecResize(ctx, execID, client.ExecResizeOptions{
 		Height: rows,
 		Width:  cols,
 	})
@@ -132,7 +133,7 @@ func (cli *Client) ContainerExecInspect(
 	ctx context.Context,
 	execID string,
 ) (running bool, exitCode int, err error) {
-	inspect, err := cli.docker.ContainerExecInspect(ctx, execID)
+	inspect, err := cli.docker.ExecInspect(ctx, execID, client.ExecInspectOptions{})
 	if err != nil {
 		return false, 0, fmt.Errorf("exec inspect %q: %w", execID, err)
 	}

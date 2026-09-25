@@ -23,7 +23,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/docker/docker/api/types"
+	"github.com/moby/moby/client"
 )
 
 // containerStateRunning is Docker's own state string for a running container. A running container's
@@ -64,7 +64,7 @@ func (cli *Client) DiskUsage(
 	ctx context.Context,
 	opts DiskUsageOptions,
 ) (*ReclaimableUsage, error) {
-	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{Types: diskUsageTypes(opts)})
+	usage, err := cli.docker.DiskUsage(ctx, diskUsageRequest(opts))
 	if err != nil {
 		return nil, fmt.Errorf("disk usage: %w", err)
 	}
@@ -73,7 +73,9 @@ func (cli *Client) DiskUsage(
 
 	result.Images = reclaimableImageBytes(&usage)
 
-	for _, cont := range usage.Containers {
+	for idx := range usage.Containers.Items {
+		cont := &usage.Containers.Items[idx]
+
 		// SizeRw is the writable layer — the only part of a container prune reclaims, since its
 		// image layers are shared and counted above.
 		if cont.State != containerStateRunning {
@@ -81,7 +83,7 @@ func (cli *Client) DiskUsage(
 		}
 	}
 
-	for _, vol := range usage.Volumes {
+	for _, vol := range usage.Volumes.Items {
 		// UsageData is nil when the daemon declined to compute it, which is not zero: a volume of
 		// unknown size is left out rather than counted as free space that is not there.
 		if vol.UsageData == nil || vol.UsageData.RefCount != 0 {
@@ -98,19 +100,22 @@ func (cli *Client) DiskUsage(
 	return result, nil
 }
 
-// diskUsageTypes is the category list one DiskUsage call asks the daemon for.
-func diskUsageTypes(opts DiskUsageOptions) []types.DiskUsageObject {
-	objects := []types.DiskUsageObject{
-		types.ImageObject,
-		types.ContainerObject,
-		types.BuildCacheObject,
+// diskUsageRequest is the category list one DiskUsage call asks the daemon for. Every category
+// is named, because a request that names none makes the daemon walk them all, volumes included.
+//
+// Verbose is what makes an API 1.52+ daemon list the objects themselves rather than only its own
+// totals. The figures below are computed from those objects, not taken from the daemon's
+// Reclaimable, so that they mean the same thing on every engine version: before 1.52 there was no
+// daemon total to take, and its formulas differ from ours (it counts a shared image layer as
+// reclaimable, for one).
+func diskUsageRequest(opts DiskUsageOptions) client.DiskUsageOptions {
+	return client.DiskUsageOptions{
+		Containers: true,
+		Images:     true,
+		BuildCache: true,
+		Volumes:    opts.Volumes,
+		Verbose:    true,
 	}
-
-	if opts.Volumes {
-		objects = append(objects, types.VolumeObject)
-	}
-
-	return objects
 }
 
 // reclaimableBuildCacheBytes is `docker system df`'s own build-cache figure: the unused records
@@ -127,10 +132,12 @@ func diskUsageTypes(opts DiskUsageOptions) []types.DiskUsageObject {
 // size in SpaceReclaimed, so the dry run has to as well or it would not match the real thing. This
 // one answers "how much of the disk would come back", which for a shared record is nothing while
 // the image survives.
-func reclaimableBuildCacheBytes(usage *types.DiskUsage) int64 {
+func reclaimableBuildCacheBytes(usage *client.DiskUsageResult) int64 {
 	total := int64(0)
 
-	for _, record := range usage.BuildCache {
+	for idx := range usage.BuildCache.Items {
+		record := &usage.BuildCache.Items[idx]
+
 		if record.InUse || record.Shared || record.Size <= 0 {
 			continue
 		}
@@ -154,10 +161,12 @@ func reclaimableBuildCacheBytes(usage *types.DiskUsage) int64 {
 // *this* prune policy free", filtered by protect labels and age, while this answers "how much is
 // sitting on the disk unused". A summary that named the second and an action that delivered the
 // first would be an operator's problem, so the two are never presented as the same figure.
-func reclaimableImageBytes(usage *types.DiskUsage) int64 {
+func reclaimableImageBytes(usage *client.DiskUsageResult) int64 {
 	inUse := int64(0)
 
-	for _, img := range usage.Images {
+	for idx := range usage.Images.Items {
+		img := &usage.Images.Items[idx]
+
 		// Size is -1 when the daemon did not compute it. Guarded like planImagePrune does, since
 		// subtracting a sentinel would inflate the reclaimable total rather than shrink it.
 		if img.Containers <= 0 || img.Size <= 0 {
@@ -174,7 +183,10 @@ func reclaimableImageBytes(usage *types.DiskUsage) int64 {
 		}
 	}
 
+	// Images.TotalSize is the size of every layer on disk: LayersSize on an API 1.47 daemon, which
+	// the client carries over into this field, and the daemon's own image total from 1.52 on.
+	//
 	// Clamped rather than trusted: the two figures come from separate daemon accounting, and a
 	// negative "reclaimable" is a nonsense answer to show an operator.
-	return max(usage.LayersSize-inUse, 0)
+	return max(usage.Images.TotalSize-inUse, 0)
 }

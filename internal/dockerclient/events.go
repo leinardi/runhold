@@ -22,8 +22,8 @@ package dockerclient
 import (
 	"context"
 
-	"github.com/docker/docker/api/types/events"
-	"github.com/docker/docker/api/types/filters"
+	"github.com/moby/moby/api/types/events"
+	"github.com/moby/moby/client"
 )
 
 // Subscribe returns channels for Docker events and subscription errors.
@@ -32,13 +32,16 @@ import (
 func (cli *Client) Subscribe(
 	ctx context.Context,
 ) (msgCh <-chan events.Message, errCh <-chan error) {
-	filterArgs := filters.NewArgs()
-	filterArgs.Add("type", string(events.ContainerEventType))
-	filterArgs.Add("type", string(events.ServiceEventType))
-	filterArgs.Add("type", string(events.NetworkEventType))
-	filterArgs.Add("type", string(events.VolumeEventType))
+	// client.Filters is a map: its nil zero value panics on Add.
+	filterArgs := make(client.Filters).Add(
+		"type",
+		string(events.ContainerEventType),
+		string(events.ServiceEventType),
+		string(events.NetworkEventType),
+		string(events.VolumeEventType),
+	)
 
-	msgCh, errCh = cli.docker.Events(ctx, events.ListOptions{Filters: filterArgs})
+	result := cli.docker.Events(ctx, client.EventsListOptions{Filters: filterArgs})
 
-	return msgCh, errCh
+	return result.Messages, result.Err
 }

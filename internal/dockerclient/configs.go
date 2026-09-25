@@ -25,7 +25,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/client"
 )
 
 // ConfigInfo holds Swarm config metadata. Values are NEVER included.
@@ -42,11 +43,12 @@ type ConfigInfo struct {
 
 // ListConfigs returns Swarm config metadata. Values are never included. Manager-only.
 func (cli *Client) ListConfigs(ctx context.Context) ([]ConfigInfo, error) {
-	configs, err := cli.docker.ConfigList(ctx, swarm.ConfigListOptions{})
+	listed, err := cli.docker.ConfigList(ctx, client.ConfigListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("config list: %w", err)
 	}
 
+	configs := listed.Items
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]ConfigInfo, 0, len(configs))
 

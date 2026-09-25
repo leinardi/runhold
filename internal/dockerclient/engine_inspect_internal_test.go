@@ -21,14 +21,14 @@ package dockerclient
 
 import (
 	"encoding/json"
-	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/docker/docker/api/types/registry"
-	"github.com/docker/docker/api/types/swarm"
-	"github.com/docker/docker/api/types/system"
+	"github.com/moby/moby/api/types/registry"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/api/types/system"
 )
 
 const leakedSecret = "p4ssw0rd"
@@ -36,7 +36,7 @@ const leakedSecret = "p4ssw0rd"
 func engineInfoFixture(t *testing.T) *system.Info {
 	t.Helper()
 
-	_, cidr, err := net.ParseCIDR("10.0.0.0/8")
+	cidr, err := netip.ParsePrefix("10.0.0.0/8")
 	if err != nil {
 		t.Fatalf("parse cidr: %v", err)
 	}
@@ -86,7 +86,9 @@ func engineInfoFixture(t *testing.T) *system.Info {
 			Mirrors: []string{
 				"https://mirroruser:" + leakedSecret + "@mirror.example",
 			},
-			InsecureRegistryCIDRs: []*registry.NetIPNet{(*registry.NetIPNet)(cidr)},
+			// The zero prefix is what an unset entry decodes to, and must not be printed as
+			// "invalid Prefix".
+			InsecureRegistryCIDRs: []netip.Prefix{cidr, {}},
 		},
 	}
 }

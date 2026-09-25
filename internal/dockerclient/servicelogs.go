@@ -29,8 +29,8 @@ import (
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/swarm"
+	"github.com/moby/moby/api/types/swarm"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -101,12 +101,12 @@ type ServiceLogInfo struct {
 
 // ServiceLogTarget inspects serviceID and reports how its logs can be read.
 func (cli *Client) ServiceLogTarget(ctx context.Context, serviceID string) (ServiceLogInfo, error) {
-	svc, _, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	inspected, err := cli.docker.ServiceInspect(ctx, serviceID, client.ServiceInspectOptions{})
 	if err != nil {
 		return ServiceLogInfo{}, fmt.Errorf("inspect service %q: %w", serviceID, err)
 	}
 
-	return serviceLogInfo(&svc.Spec.TaskTemplate)
+	return serviceLogInfo(&inspected.Service.Spec.TaskTemplate)
 }
 
 func serviceLogInfo(template *swarm.TaskSpec) (ServiceLogInfo, error) {
@@ -137,22 +137,22 @@ func (cli *Client) ResolveTask(
 	ctx context.Context,
 	taskID string,
 ) (slot int, nodeID string, err error) {
-	task, _, err := cli.docker.TaskInspectWithRaw(ctx, taskID)
+	inspected, err := cli.docker.TaskInspect(ctx, taskID, client.TaskInspectOptions{})
 	if err != nil {
 		return 0, "", fmt.Errorf("inspect task %q: %w", taskID, err)
 	}
 
-	return max(task.Slot, 0), task.NodeID, nil
+	return max(inspected.Task.Slot, 0), inspected.Task.NodeID, nil
 }
 
 // NodeHostname returns the hostname nodeID reports.
 func (cli *Client) NodeHostname(ctx context.Context, nodeID string) (string, error) {
-	node, _, err := cli.docker.NodeInspectWithRaw(ctx, nodeID)
+	inspected, err := cli.docker.NodeInspect(ctx, nodeID, client.NodeInspectOptions{})
 	if err != nil {
 		return "", fmt.Errorf("inspect node %q: %w", nodeID, err)
 	}
 
-	return node.Description.Hostname, nil
+	return inspected.Node.Description.Hostname, nil
 }
 
 // serviceLogResolver is the attribution lookup: ResolveTask and NodeHostname.
@@ -187,7 +187,7 @@ func (cli *Client) StreamServiceLogs(
 		// Timestamps and details are always requested: the timestamp is what until is checked
 		// against, and the details token is the only place the daemon says which task wrote a
 		// line. What the caller asked for decides only what is handed on.
-		reader, err := cli.docker.ServiceLogs(streamCtx, serviceID, container.LogsOptions{
+		reader, err := cli.docker.ServiceLogs(streamCtx, serviceID, client.ServiceLogsOptions{
 			ShowStdout: true,
 			ShowStderr: true,
 			Follow:     follow,
@@ -200,7 +200,7 @@ func (cli *Client) StreamServiceLogs(
 			return nil, fmt.Errorf("service logs %q: %w", serviceID, err)
 		}
 
-		return reader, nil
+		return newEndingStream(streamCtx, reader), nil
 	}
 
 	return streamServiceLogs(

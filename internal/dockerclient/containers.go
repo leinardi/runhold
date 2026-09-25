@@ -27,7 +27,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/image"
@@ -96,10 +97,12 @@ type ContainerInfo struct {
 // HealthStatus and RestartCount are populated via a per-container inspect call, with the same
 // degradation: a container whose inspect fails is still reported, with those two fields at zero.
 func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
-	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
+	listed, err := cli.docker.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, fmt.Errorf("container list: %w", err)
 	}
+
+	containers := listed.Items
 
 	// Deduplicate image IDs for bulk inspect.
 	imageIDs := make(map[string]struct{}, len(containers))
@@ -158,7 +161,11 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 // persist the silence as one. A container removed between the list and this call fails the same way,
 // which is why this is a warning and not an error.
 func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo) {
-	inspected, err := cli.docker.ContainerInspect(ctx, info.ContainerID)
+	result, err := cli.docker.ContainerInspect(
+		ctx,
+		info.ContainerID,
+		client.ContainerInspectOptions{},
+	)
 	if err != nil {
 		logger.L().Warn("container inspect failed; health and restart count stay unknown",
 			slog.String("containerID", info.ContainerID),
@@ -167,15 +174,18 @@ func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo)
 		return
 	}
 
-	if inspected.ContainerJSONBase == nil {
+	inspected := &result.Container
+
+	// An inspect that answered without a state has not said anything about health or restarts.
+	if inspected.State == nil {
 		return
 	}
 
 	info.StateKnown = true
 	info.RestartCount = int64(inspected.RestartCount)
 
-	if inspected.State != nil && inspected.State.Health != nil {
-		info.HealthStatus = inspected.State.Health.Status
+	if inspected.State.Health != nil {
+		info.HealthStatus = string(inspected.State.Health.Status)
 	}
 }
 
@@ -250,7 +260,7 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		Name:           name,
 		ImageRef:       summary.Image,
 		ImageID:        summary.ImageID,
-		Status:         summary.State,
+		Status:         string(summary.State),
 		Ports:          formatContainerPorts(summary.Ports),
 		Labels:         summary.Labels,
 		ComposeProject: summary.Labels[composelabels.Project],
@@ -317,10 +327,12 @@ type BindMount struct {
 
 // ContainerMounts returns one container's mounts, host source included.
 func (cli *Client) ContainerMounts(ctx context.Context, containerID string) ([]BindMount, error) {
-	info, err := cli.docker.ContainerInspect(ctx, containerID)
+	result, err := cli.docker.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("inspect container %q: %w", containerID, err)
 	}
+
+	info := &result.Container
 
 	mounts := make([]BindMount, 0, len(info.Mounts))
 
@@ -370,7 +382,7 @@ func containerPlatform(summary *container.Summary) (osName, arch string) {
 		summary.ImageManifestDescriptor.Platform.Architecture
 }
 
-func formatContainerPorts(ports []container.Port) []string {
+func formatContainerPorts(ports []container.PortSummary) []string {
 	if len(ports) == 0 {
 		return nil
 	}
@@ -382,7 +394,9 @@ func formatContainerPorts(ports []container.Port) []string {
 
 		var portStr string
 
-		if port.PublicPort != 0 && port.IP != "" {
+		// An unpublished port has no host address: the zero netip.Addr, whose String is
+		// "invalid IP" rather than empty.
+		if port.PublicPort != 0 && port.IP.IsValid() {
 			portStr = fmt.Sprintf(
 				"%s:%d->%d/%s",
 				port.IP,
