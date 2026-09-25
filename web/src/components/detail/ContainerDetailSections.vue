@@ -266,13 +266,11 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
     <div class="col-6">
       <ContainerImageSection
         :container="container"
-        :platform="facts.platform.value"
         :workload-update-state="parentService?.updateState ?? undefined"
         :workload-decision="parentService?.decision ?? undefined"
         :workload-reason="parentService?.reason ?? undefined"
         :workload-release="parentService?.release ?? undefined"
         :has-digest-drift="hasDigestDrift"
-        :repo-digests="facts.repoDigests.value"
       />
     </div>
 

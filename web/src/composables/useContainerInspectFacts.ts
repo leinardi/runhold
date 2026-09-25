@@ -62,7 +62,6 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
   const mounts = computed(() => inspectMounts(inspect.value))
   const networks = computed(() => inspectNetworks(inspect.value))
   const publishedPorts = computed(() => inspectPorts(inspect.value))
-  const repoDigests = computed(() => field<string[]>(['RepoDigests']) ?? [])
   const workdir = computed(() => field<string>(['Config', 'WorkingDir']) ?? null)
 
   const entrypoint = computed(() => {
@@ -97,14 +96,6 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
     return `${(bytes / GIB).toFixed(1)}GB`
   })
 
-  const platform = computed(() => {
-    const os = field<string>(['Os'])
-    const arch = field<string>(['Architecture'])
-    if (!os && !arch) return null
-
-    return [os, arch].filter(Boolean).join('/')
-  })
-
   return {
     envNames,
     entrypoint,
@@ -116,7 +107,5 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
     mounts,
     networks,
     publishedPorts,
-    repoDigests,
-    platform,
   }
 }

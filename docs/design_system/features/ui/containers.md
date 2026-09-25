@@ -182,7 +182,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
 | Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
 | Timing | col-6 | Created, started, finished times; uptime / finished age | — |
-| Image | col-6 | Image ref, image ID, platform, repo digests (from `inspectContainer`) | — |
+| Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
 | Storage | col-6 | Mounts table with type / src / dest / RO flag (from `inspectContainer`) | — |
 | Process | col-6 | Entrypoint, command, working dir (from `inspectContainer`) | — |

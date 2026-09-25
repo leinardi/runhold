@@ -126,11 +126,6 @@ function buildContainerInspectHostConfig(logDriver: string | undefined, cpuQuota
   }
 }
 
-function parsePlatform(platform?: string): [string, string] {
-  const [os, arch] = (platform ?? 'linux/amd64').split('/')
-  return [os ?? 'linux', arch ?? 'amd64']
-}
-
 export function inspectContainerData(id: string): Record<string, unknown> | undefined {
   const c = CONTAINER_BY_ID.get(id)
   if (!c) return undefined
@@ -139,7 +134,6 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
   const cpuQuota = parseCpuQuota(src?.cpuLimit)
   const memBytes = parseMemLimit(src?.memLimit)
   const PortBindings = buildPortBindings(src?.publishedPorts)
-  const [os, arch] = parsePlatform(src?.platform)
 
   return {
     Id: c.containerId,
@@ -151,9 +145,6 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
     NetworkSettings: {
       Networks: mapContainerNetworks(src?.networks),
     },
-    RepoDigests: src?.repoDigests ?? [],
-    Os: os,
-    Architecture: arch,
   }
 }
 

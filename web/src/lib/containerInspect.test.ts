@@ -109,9 +109,6 @@ const factPaths = [
   ['HostConfig', 'CpuQuota'],
   ['HostConfig', 'CpuPeriod'],
   ['HostConfig', 'Memory'],
-  ['RepoDigests'],
-  ['Os'],
-  ['Architecture'],
 ]
 
 function containerFacts(inspect: Inspect) {
@@ -156,18 +153,5 @@ describe('containerInspect across Engine API versions', () => {
     expect(facts.paths['Config.WorkingDir']).toBe('/srv')
     expect(facts.paths['Config.Entrypoint']).toEqual(['/bin/sh'])
     expect(facts.paths['HostConfig.Memory']).toBe(134217728)
-  })
-
-  // A known gap, not a contract: useContainerInspectFacts reads repo digests and the platform from
-  // the container inspect, but those are image-inspect fields that a container inspect has never
-  // carried at either version, so both facts are empty against every real engine (docs/STATUS.md,
-  // "Container page repo digests and platform"). The migration neither causes nor changes that.
-  // When the page reads them from somewhere that has them, this test is the one to delete.
-  it.each(Object.keys(shapes))('known gap: a container inspect carries no image-only fields at %s', (version) => {
-    const facts = containerFacts(shapes[version])
-
-    expect(facts.paths['RepoDigests']).toBeUndefined()
-    expect(facts.paths['Os']).toBeUndefined()
-    expect(facts.paths['Architecture']).toBeUndefined()
   })
 })

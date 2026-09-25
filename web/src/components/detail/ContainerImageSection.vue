@@ -18,6 +18,7 @@
   -->
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Layers } from '@lucide/vue'
 import type { Container } from '@/api/containers'
@@ -27,18 +28,20 @@ import KV from '@/components/detail/KV.vue'
 import ReleasePanel from '@/components/detail/ReleasePanel.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 
-defineProps<{
+const props = defineProps<{
   container: Container
-  platform: string | null
   workloadUpdateState?: NonNullable<Service['updateState']>
   workloadDecision?: NonNullable<Service['decision']>
   workloadReason?: NonNullable<Service['reason']>
   workloadRelease?: NonNullable<Service['release']>
   hasDigestDrift: boolean
-  repoDigests: string[]
 }>()
 
 const { t } = useI18n()
+
+// Both come from the inventory row, which the agent fills from the image inspect it already makes;
+// a container inspect carries neither. No digests is a real answer — a locally built image has none.
+const repoDigests = computed(() => props.container.repoDigests ?? [])
 </script>
 
 <template>
@@ -68,7 +71,7 @@ const { t } = useI18n()
       :rows="[
         { k: t('containers.detail.fields.image'), v: container.imageRef, mono: true },
         { k: t('containers.detail.fields.imageId'), v: container.imageId?.slice(0, 20) ?? null, mono: true },
-        { k: t('containers.detail.fields.platform'), v: platform, mono: true },
+        { k: t('containers.detail.fields.platform'), v: container.platform ?? null, mono: true },
       ]"
     />
     <ReleasePanel :release="workloadRelease" />
