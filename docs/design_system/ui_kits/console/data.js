@@ -1973,13 +1973,15 @@ window.DL = (function() {
     }
   ];
 
+  /* Two lines carry ANSI SGR escapes, as real application output does: the Logs
+     tab renders their colour, and search and download see the text without them. */
   const logLines = [
-    { t: "14:02:11.402", lvl: "info", msg: "172.18.0.4 - \"GET /healthz\" 200 0.4ms" },
+    { t: "14:02:11.402", lvl: "info", msg: "172.18.0.4 - \"GET /healthz\" \u001b[32m200\u001b[0m 0.4ms" },
     { t: "14:02:11.118", lvl: "info", msg: "172.18.0.9 - \"POST /v1/jobs\" 202 12.8ms" },
     { t: "14:02:10.904", lvl: "warn", msg: "queue depth 1842 above soft limit 1500" },
     { t: "14:02:10.551", lvl: "info", msg: "claimed batch id=8841 size=64" },
     { t: "14:02:10.300", lvl: "info", msg: "172.18.0.4 - \"GET /metrics\" 200 1.1ms" },
-    { t: "14:02:09.873", lvl: "error", msg: "upstream cache: connection refused (redis:6379)" },
+    { t: "14:02:09.873", lvl: "error", msg: "upstream cache: \u001b[1;31mconnection refused\u001b[0m (redis:6379)" },
     { t: "14:02:09.402", lvl: "info", msg: "worker.2 heartbeat ok · lag 0.2s" },
     { t: "14:02:08.991", lvl: "info", msg: "claimed batch id=8840 size=64" }
   ];

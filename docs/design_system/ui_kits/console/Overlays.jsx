@@ -200,6 +200,56 @@ function CommandPalette({ data, onClose, onNav, onOpenWorkload, onOpenNode, onRe
   );
 }
 
+/* ANSI SGR in a log message — the subset the fixtures use: the 16 colours, bold,
+   dim and reset, with parameters applied in the order they are written. The
+   console's own parser (web/src/lib/ansi.ts) holds the full contract: every
+   other escape removed whole, extended colours mapped to the nearest of the 16. */
+const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+
+function ansiSgrPattern() {
+  return /\u001b\[([\d;]*)m/g;
+}
+
+/* The message as search and download see it: its text without escapes. */
+function stripAnsi(msg) {
+  return msg.replace(ansiSgrPattern(), "");
+}
+
+/* Runs of the stripped text, each with the .ansi* classes that style it. */
+function ansiSegments(msg) {
+  const segments = [];
+  let fg = null, bg = null, bold = false, dim = false, last = 0, match;
+  const push = (text) => {
+    if (!text) return;
+    const cls = ["ansi"];
+    if (fg) cls.push("ansi-fg-" + fg);
+    if (bg) cls.push("ansi-bg-" + bg);
+    if (bold) cls.push("ansi-bold");
+    if (dim) cls.push("ansi-dim");
+    segments.push({ text, cls: cls.join(" ") });
+  };
+  const re = ansiSgrPattern();
+  while ((match = re.exec(msg))) {
+    push(msg.slice(last, match.index));
+    last = re.lastIndex;
+    match[1].split(";").forEach((param) => {
+      const n = Number(param || 0);
+      if (n === 0) { fg = null; bg = null; bold = false; dim = false; }
+      else if (n === 1) bold = true;
+      else if (n === 2) dim = true;
+      else if (n === 22) { bold = false; dim = false; }
+      else if (n >= 30 && n <= 37) fg = ANSI_NAMES[n - 30];
+      else if (n === 39) fg = null;
+      else if (n >= 40 && n <= 47) bg = ANSI_NAMES[n - 40];
+      else if (n === 49) bg = null;
+      else if (n >= 90 && n <= 97) fg = "bright-" + ANSI_NAMES[n - 90];
+      else if (n >= 100 && n <= 107) bg = "bright-" + ANSI_NAMES[n - 100];
+    });
+  }
+  push(msg.slice(last));
+  return segments;
+}
+
 function highlight(text, q) {
   if (!q) return text;
   const idx = text.toLowerCase().indexOf(q.toLowerCase());
@@ -274,7 +324,7 @@ function LogsView({ service, data }) {
     );
   }
 
-  const lines = data.logLines.filter((l) => !q || l.msg.toLowerCase().includes(q.toLowerCase()));
+  const lines = data.logLines.filter((l) => !q || stripAnsi(l.msg).toLowerCase().includes(q.toLowerCase()));
   return (
       <React.Fragment>
         <div className="logs-bar">
@@ -336,7 +386,11 @@ function LogsView({ service, data }) {
                     <div className="ln" key={i}>
                       {showTs && <span className="ts">{l.t}</span>}
                       <span className={"lv " + l.lvl}>{l.lvl}</span>
-                      <span className="mg">{highlight(l.msg, q)}</span>
+                      {/* Highlight applies per segment of the stripped text, so a match that
+                          crosses a colour boundary goes unhighlighted in the prototype. */}
+                      <span className="mg">{ansiSegments(l.msg).map((seg, j) => (
+                          <span key={j} className={seg.cls}>{highlight(seg.text, q)}</span>
+                      ))}</span>
                     </div>
                 ))}
               </React.Fragment>

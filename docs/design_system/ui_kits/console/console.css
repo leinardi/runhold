@@ -932,6 +932,64 @@ button {
     color: var(--term-fg);
 }
 
+/* ANSI log colour — the same classes as the console's AnsiText. Colours go
+   through --ansi-fg and --ansi-bg so dim fades whichever foreground is in
+   effect: currentColor would be the inherited colour. */
+.ansi {
+    color: var(--ansi-fg, inherit);
+    background: var(--ansi-bg, transparent);
+}
+
+.ansi-fg-black { --ansi-fg: var(--ansi-black); }
+.ansi-fg-red { --ansi-fg: var(--ansi-red); }
+.ansi-fg-green { --ansi-fg: var(--ansi-green); }
+.ansi-fg-yellow { --ansi-fg: var(--ansi-yellow); }
+.ansi-fg-blue { --ansi-fg: var(--ansi-blue); }
+.ansi-fg-magenta { --ansi-fg: var(--ansi-magenta); }
+.ansi-fg-cyan { --ansi-fg: var(--ansi-cyan); }
+.ansi-fg-white { --ansi-fg: var(--ansi-white); }
+.ansi-fg-bright-black { --ansi-fg: var(--ansi-bright-black); }
+.ansi-fg-bright-red { --ansi-fg: var(--ansi-bright-red); }
+.ansi-fg-bright-green { --ansi-fg: var(--ansi-bright-green); }
+.ansi-fg-bright-yellow { --ansi-fg: var(--ansi-bright-yellow); }
+.ansi-fg-bright-blue { --ansi-fg: var(--ansi-bright-blue); }
+.ansi-fg-bright-magenta { --ansi-fg: var(--ansi-bright-magenta); }
+.ansi-fg-bright-cyan { --ansi-fg: var(--ansi-bright-cyan); }
+.ansi-fg-bright-white { --ansi-fg: var(--ansi-bright-white); }
+.ansi-fg-default-bg { --ansi-fg: var(--term-bg); }
+
+.ansi-bg-black { --ansi-bg: var(--ansi-black); }
+.ansi-bg-red { --ansi-bg: var(--ansi-red); }
+.ansi-bg-green { --ansi-bg: var(--ansi-green); }
+.ansi-bg-yellow { --ansi-bg: var(--ansi-yellow); }
+.ansi-bg-blue { --ansi-bg: var(--ansi-blue); }
+.ansi-bg-magenta { --ansi-bg: var(--ansi-magenta); }
+.ansi-bg-cyan { --ansi-bg: var(--ansi-cyan); }
+.ansi-bg-white { --ansi-bg: var(--ansi-white); }
+.ansi-bg-bright-black { --ansi-bg: var(--ansi-bright-black); }
+.ansi-bg-bright-red { --ansi-bg: var(--ansi-bright-red); }
+.ansi-bg-bright-green { --ansi-bg: var(--ansi-bright-green); }
+.ansi-bg-bright-yellow { --ansi-bg: var(--ansi-bright-yellow); }
+.ansi-bg-bright-blue { --ansi-bg: var(--ansi-bright-blue); }
+.ansi-bg-bright-magenta { --ansi-bg: var(--ansi-bright-magenta); }
+.ansi-bg-bright-cyan { --ansi-bg: var(--ansi-bright-cyan); }
+.ansi-bg-bright-white { --ansi-bg: var(--ansi-bright-white); }
+.ansi-bg-default-fg { --ansi-bg: var(--term-fg); }
+
+.ansi-bold { font-weight: var(--weight-bold); }
+.ansi-dim { color: color-mix(in oklch, var(--ansi-fg, var(--term-fg)) 60%, transparent); }
+.ansi-italic { font-style: italic; }
+
+/* One class per combination: separate classes would each set
+   text-decoration-line and overwrite one another. */
+.ansi-deco-underline { text-decoration-line: underline; }
+.ansi-deco-strike { text-decoration-line: line-through; }
+.ansi-deco-overline { text-decoration-line: overline; }
+.ansi-deco-underline-strike { text-decoration-line: underline line-through; }
+.ansi-deco-underline-overline { text-decoration-line: underline overline; }
+.ansi-deco-strike-overline { text-decoration-line: line-through overline; }
+.ansi-deco-underline-strike-overline { text-decoration-line: underline line-through overline; }
+
 .term.wrap .ln {
     white-space: normal;
 }
