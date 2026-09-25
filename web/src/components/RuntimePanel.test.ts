@@ -194,6 +194,11 @@ const FIXED_NOW = new Date('2026-07-03T10:00:00Z')
 const DEFAULT_SINCE = new Date(FIXED_NOW.getTime() - 15 * 60_000).toISOString()
 const DEFAULT_UNTIL = FIXED_NOW.toISOString()
 
+async function toggleLiveTail(wrapper: ReturnType<typeof mountRuntimePanel>) {
+  await wrapper.findAll('button').find((b) => b.text().includes('Live tail'))!.trigger('click')
+  await flushPromises()
+}
+
 describe('RuntimePanel logs', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -206,11 +211,12 @@ describe('RuntimePanel logs', () => {
 
   it('starts, renders, and stops a container log stream', async () => {
     const wrapper = await mountLogsDrawer()
+    // Live tail over a relative preset has no end: an until of "now" would close the followed
+    // stream as soon as it caught up.
     expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-1', {
       follow: true,
       tail: '1000',
       since: DEFAULT_SINCE,
-      until: DEFAULT_UNTIL,
     })
 
     const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
@@ -236,12 +242,11 @@ describe('RuntimePanel logs', () => {
       follow: true,
       tail: '1000',
       since: DEFAULT_SINCE,
-      until: DEFAULT_UNTIL,
     })
     expect(logMocks.startContainerLogs).not.toHaveBeenCalled()
   })
 
-  it('restarts the stream with since/until when the range picker changes', async () => {
+  it('follows a picked preset live, and re-resolves it on the next restart', async () => {
     const wrapper = await mountLogsDrawer()
     expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(1)
 
@@ -256,17 +261,53 @@ describe('RuntimePanel logs', () => {
     expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
       follow: true,
       tail: '1000',
+      since: new Date(FIXED_NOW.getTime() - 60 * 60_000).toISOString(),
+    })
+
+    // A restart later asks for the hour ending then, not the one frozen when the preset was picked.
+    vi.setSystemTime(new Date(FIXED_NOW.getTime() + 10 * 60_000))
+    await toggleLiveTail(wrapper)
+    await toggleLiveTail(wrapper)
+
+    expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
+      follow: true,
+      tail: '1000',
+      since: new Date(FIXED_NOW.getTime() - 50 * 60_000).toISOString(),
+    })
+  })
+
+  it('keeps the fixed end of a custom window even while live', async () => {
+    const wrapper = await mountLogsDrawer()
+
+    const from = new Date('2026-01-01T00:00:00Z')
+    const to = new Date('2026-01-01T01:00:00Z')
+    wrapper.findComponent({ name: 'RangePicker' }).vm.$emit('change', { from, to }, null)
+    await flushPromises()
+
+    expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
+      follow: true,
+      tail: '1000',
       since: from.toISOString(),
       until: to.toISOString(),
     })
   })
 
-  it('restarts the stream when the live-tail toggle is switched off', async () => {
+  it('sends neither since nor until for all time', async () => {
     const wrapper = await mountLogsDrawer()
 
-    const liveToggle = wrapper.findAll('button').find((b) => b.text().includes('Live tail'))
-    await liveToggle!.trigger('click')
+    wrapper.findComponent({ name: 'RangePicker' }).vm.$emit('change', null, null)
     await flushPromises()
+
+    expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
+      follow: true,
+      tail: '1000',
+    })
+  })
+
+  it('bounds the window with since and until when Live tail is off', async () => {
+    const wrapper = await mountLogsDrawer()
+
+    await toggleLiveTail(wrapper)
 
     expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(2)
     expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {

@@ -52,7 +52,7 @@ import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 import { useRuntimeInspect } from '@/composables/useRuntimeInspect'
 import { useLogLineFormat } from '@/composables/useLogLineFormat'
 import { ALL_LOG_SOURCES, useLogSources } from '@/composables/useLogSources'
-import { describeLogsRange } from '@/lib/logsRange'
+import { describeLogsRange, logsWindow } from '@/lib/logsRange'
 import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
 
 const props = defineProps<{
@@ -81,10 +81,10 @@ const { t } = useI18n()
 
 const logsRangeLabel = ref(t('drawer.range.preset15m'))
 const logsRange = ref<DateRangeValue | null>(null)
-// True once the user has explicitly changed the range via RangePicker. Until then,
-// each stream start re-seeds a fresh "last 15 minutes" window from RangePicker's own
-// default-preset="15m", so the displayed label always matches what was requested.
-const logsRangeUserSet = ref(false)
+// The committed relative preset (RangePicker's default-preset="15m" until the user picks), null for
+// a custom window or all time. Every stream start re-resolves it, so a restart asks for a window
+// ending now rather than the one frozen when the preset was picked.
+const logsRangePreset = ref<string | null>('15m')
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
 const { formatLogLine, formatLogLinePrefix } = useLogLineFormat({ title: () => props.target.title, showTimestamps: logsShowTimestamps })
@@ -238,9 +238,9 @@ function targetLabel(type: RuntimeTargetType): string {
 }
 
 function updateLogsRange(value: DateRangeValue | null, presetKey: string | null) {
-  logsRangeUserSet.value = true
   logsRangeLabel.value = describeLogsRange(value, presetKey, t)
   logsRange.value = value?.from && value.to ? value : null
+  logsRangePreset.value = value?.from && value.to ? presetKey : null
   restartLogs()
 }
 
@@ -309,19 +309,13 @@ function startNodeAgentLogs() {
 }
 
 function buildLogsOptions(): LogsStartOptions {
-  const opts: LogsStartOptions = {
-    follow: logsLive.value,
-    tail: logsLineCap.value,
-  }
-  if (logsRange.value?.from) opts.since = logsRange.value.from.toISOString()
-  if (logsRange.value?.to) opts.until = logsRange.value.to.toISOString()
-  return opts
+  return { follow: logsLive.value, tail: logsLineCap.value, ...logsWindow(logsRange.value, logsRangePreset.value, logsLive.value) }
 }
 
 // fallow-ignore-next-line complexity
 async function startLogs() {
   if (activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
-  if (!isNodeTarget.value && !logsRangeUserSet.value) logsRange.value = resolvePreset('15m').getRange()
+  if (!isNodeTarget.value && logsRangePreset.value) logsRange.value = resolvePreset(logsRangePreset.value).getRange()
   const request = ++logsRequest
   logsLoading.value = true
   logsError.value = null

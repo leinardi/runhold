@@ -46,3 +46,18 @@ export function describeLogsRange(value: DateRangeValue | null, presetKey: strin
     ? presetLabels[presetKey]
     : `${shortDateTime(value.from)} -> ${shortDateTime(value.to)}`
 }
+
+// The since/until a Logs stream asks for. A relative preset followed live has no end: it means "from
+// N ago, and keep following", and an until of the moment the stream started would have Docker close
+// a followed stream as soon as it caught up. A custom window keeps its fixed end even while live,
+// and with Live tail off every window is bounded.
+export function logsWindow(
+  range: DateRangeValue | null,
+  presetKey: string | null,
+  live: boolean,
+): { since?: string; until?: string } {
+  const window: { since?: string; until?: string } = {}
+  if (range?.from) window.since = range.from.toISOString()
+  if (range?.to && (!live || !presetKey)) window.until = range.to.toISOString()
+  return window
+}

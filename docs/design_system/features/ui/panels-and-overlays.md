@@ -136,9 +136,12 @@ Toolbar contents:
   selector's slot says "Task list unavailable" with a Retry, and the aggregated stream keeps running.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
 - **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls
-  away.
+  away. Under a relative preset the stream keeps following past the moment it started: it reads from that long ago and has no end. A bounded
+  window — a custom range with a fixed end, or any range with Live tail off — ends by itself once it has delivered that window.
 - **Time range selector** — the Runhold `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel
-  validation, custom ranges, and the committed label shown in the stream header.
+  validation, custom ranges, and the committed label shown in the stream header. A preset stays relative: every stream start (a restart from
+  the line cap, the Live tail toggle or the source selector included) resolves it again against the current time, so it never asks for a
+  window that ended in the past. A custom window keeps its two fixed ends, even while live.
 - **Timezone badge** — `UTC`, beside the time range selector: stream timestamps are the engine's, in UTC. An agent's own logs have no range
   selector and no badge.
 - **Line cap selector** — retrieval cap such as `100`, `500`, `1000`, `5000`, or `all available`.

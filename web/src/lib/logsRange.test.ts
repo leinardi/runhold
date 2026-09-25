@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { describeLogsRange } from './logsRange'
+import { describeLogsRange, logsWindow } from './logsRange'
 
 const t = (key: string) => `<${key}>`
 
@@ -37,5 +37,30 @@ describe('describeLogsRange', () => {
 
   it('names a custom window by its two ends', () => {
     expect(describeLogsRange({ from, to }, null, t)).toMatch(/^[^<]+ -> [^<]+$/)
+  })
+})
+
+describe('logsWindow', () => {
+  const from = new Date('2026-01-01T00:00:00Z')
+  const to = new Date('2026-01-01T01:00:00Z')
+  const since = from.toISOString()
+  const until = to.toISOString()
+
+  it('follows a live relative preset with no end', () => {
+    expect(logsWindow({ from, to }, '15m', true)).toEqual({ since })
+  })
+
+  it('bounds a relative preset when Live tail is off', () => {
+    expect(logsWindow({ from, to }, '15m', false)).toEqual({ since, until })
+  })
+
+  it('keeps a custom window bounded even while live', () => {
+    expect(logsWindow({ from, to }, null, true)).toEqual({ since, until })
+    expect(logsWindow({ from, to }, null, false)).toEqual({ since, until })
+  })
+
+  it('sends neither for all time', () => {
+    expect(logsWindow(null, null, true)).toEqual({})
+    expect(logsWindow(null, null, false)).toEqual({})
   })
 })
