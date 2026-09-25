@@ -223,6 +223,29 @@ The panel's geometry — 380px default, 200px minimum, 240px of page, 24px
 keyboard step, and the 440px split minimum — is behaviour, not styling. It
 lives as named constants in `web/src/composables/useRuntimePanelGeometry.ts`.
 
+### Log colour tokens
+
+The 16 colours a log line's ANSI SGR escapes select in the Logs tab
+([logs.md](../features/observability/logs.md)). 256-colour and truecolour
+escapes resolve to the nearest of these 16, so no other colour ever reaches the
+log view. Defined in `colors_and_type.css` §2c.
+
+The tokens are **theme-independent**: each is defined once, in the block shared
+by both themes, because they are only ever drawn on `--term-bg`, which is dark
+in both themes. Black is `--slate-7` rather than true black so black text stays
+visible on that surface.
+
+| ANSI | Normal | Bright |
+| --- | --- | --- |
+| black | `--ansi-black` → `--slate-7` | `--ansi-bright-black` → `--slate-5` |
+| red | `--ansi-red` → `--red-5` | `--ansi-bright-red` → `--red-4` |
+| green | `--ansi-green` → `--green-5` | `--ansi-bright-green` → `--green-4` |
+| yellow | `--ansi-yellow` → `--amber-5` | `--ansi-bright-yellow` → `--amber-4` |
+| blue | `--ansi-blue` → `--blue-5` | `--ansi-bright-blue` → `--blue-4` |
+| magenta | `--ansi-magenta` → `--violet-5` | `--ansi-bright-magenta` → `--violet-4` |
+| cyan | `--ansi-cyan` → `--teal-5` | `--ansi-bright-cyan` → `--teal-4` |
+| white | `--ansi-white` → `--slate-3` | `--ansi-bright-white` → `--slate-0` |
+
 ## Modal tokens
 
 The confirmation modal's widths. The default is the modal's own: 452px in the

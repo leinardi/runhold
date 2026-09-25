@@ -44,6 +44,16 @@ Current browser streaming flow:
       default driver cannot be read. The daemon's own text is shown.
     - `service_logs_unsupported`: the service has no container (a plugin or network-attachment
       runtime), so it has no logs to read.
+- ANSI escape sequences in a line are interpreted by the Logs tab, never passed through. Log output
+  is untrusted, and the agent forwards it unchanged.
+    - SGR renders: the 16 colours, bold, dim, italic, underline, strikethrough, overline and
+      reverse. 256-colour and truecolour show as the nearest of the 16. An empty or `0` parameter
+      resets. A malformed extended colour is ignored.
+    - Every other escape or control sequence is removed whole, in 7-bit or 8-bit (C1) form, and so
+      is its payload.
+    - Hidden text is shown.
+    - Colour state does not carry from one line to the next.
+    - Search and download see the line without its escapes.
 - Text search/filter and log download are client-side, over the buffered lines already delivered,
   and both see a line exactly as it is shown, prefix included.
 - Closing the runtime panel or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers. Resizing the panel or

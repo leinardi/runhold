@@ -291,7 +291,7 @@
 }
 
 /* ============================================================================
-   2c. OPERATIONAL TOKENS — agent status, runtime-drift badges, stale data
+   2c. OPERATIONAL TOKENS — agent status, runtime-drift badges, stale data, log colours
    ============================================================================ */
 :root,
 [data-theme="dark"],
@@ -309,6 +309,25 @@
   --stale: var(--warn);
   --stale-bg: var(--warn-bg);
   --stale-border: var(--warn-border);
+
+  /* ANSI log colours — only ever drawn on --term-bg, which is dark in both themes;
+     see tokens.md § Log colour tokens. */
+  --ansi-black: var(--slate-7);
+  --ansi-red: var(--red-5);
+  --ansi-green: var(--green-5);
+  --ansi-yellow: var(--amber-5);
+  --ansi-blue: var(--blue-5);
+  --ansi-magenta: var(--violet-5);
+  --ansi-cyan: var(--teal-5);
+  --ansi-white: var(--slate-3);
+  --ansi-bright-black: var(--slate-5);
+  --ansi-bright-red: var(--red-4);
+  --ansi-bright-green: var(--green-4);
+  --ansi-bright-yellow: var(--amber-4);
+  --ansi-bright-blue: var(--blue-4);
+  --ansi-bright-magenta: var(--violet-4);
+  --ansi-bright-cyan: var(--teal-4);
+  --ansi-bright-white: var(--slate-0);
 }
 
 /* ============================================================================

@@ -153,6 +153,8 @@ Function contract:
 - A line reads `<timestamp> [<stream>] <text>`, with the timestamp shown only while timestamps are on. For a service target each line starts with
   the task that wrote it, as `docker service logs` shows it: `<service>.<slot>@<node> | <timestamp> [<stream>] <text>`. A task with no slot (a
   global service's) is named by the first 12 characters of its task ID instead. Search and download use exactly this text.
+- `<text>` is the line with its escape sequences removed. Its ANSI colour and style are shown (see
+  [Logs](../observability/logs.md)), and search and download use that text.
 - When the Docker logging driver does not support readable logs, or a service has no container to read, the tab must render a clear unsupported
   state instead of an empty viewer. When lines arrived before the stream was refused, they stay, and the reason appears below them.
 - Historical retrieval controls must not imply the backend can always return the full history; rotation and driver limits still apply.

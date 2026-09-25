@@ -317,7 +317,8 @@
 }
 
 /* ----------------------------------------------------------------------------
-   2c. OPERATIONAL SEMANTICS — agent status, runtime-condition badges, stale data
+   2c. OPERATIONAL SEMANTICS — agent status, runtime-condition badges, stale data,
+   log colours
    Carries the runtime vocabulary defined in the product docs (node agent
    connectivity, the six named runtime-condition badges, and the stale-data
    indicator). These alias onto the status triads above so a given meaning
@@ -349,6 +350,27 @@
     --stale: var(--warn);
     --stale-bg: var(--warn-bg);
     --stale-border: var(--warn-border);
+
+    /* ANSI log colours — the 16 colours a log line's SGR escapes select. They
+       are only ever drawn on the terminal / log surface (--term-bg), which is
+       dark in both themes, so each is defined once here rather than per theme.
+       Black is --slate-7, not true black, so black text stays visible there. */
+    --ansi-black: var(--slate-7);
+    --ansi-red: var(--red-5);
+    --ansi-green: var(--green-5);
+    --ansi-yellow: var(--amber-5);
+    --ansi-blue: var(--blue-5);
+    --ansi-magenta: var(--violet-5);
+    --ansi-cyan: var(--teal-5);
+    --ansi-white: var(--slate-3);
+    --ansi-bright-black: var(--slate-5);
+    --ansi-bright-red: var(--red-4);
+    --ansi-bright-green: var(--green-4);
+    --ansi-bright-yellow: var(--amber-4);
+    --ansi-bright-blue: var(--blue-4);
+    --ansi-bright-magenta: var(--violet-4);
+    --ansi-bright-cyan: var(--teal-4);
+    --ansi-bright-white: var(--slate-0);
 }
 
 /* ----------------------------------------------------------------------------
