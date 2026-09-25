@@ -361,6 +361,19 @@ Docker network inventory. Agent-reported; refreshed on each collection cycle.
 | `ipam_json` | TEXT |  | IPAM config JSON blob. |
 | `collected_at` | TEXT | NOT NULL |  |
 
+A row leaves the inventory by scope, because the two scopes are different kinds of object:
+
+- **Node-local** (`scope` other than `swarm`): the reporting node's own object. It is removed when
+  the owning agent's next complete network list omits it (`PruneLocalNetworksNotIn`, scoped to that
+  agent). An older agent's removal delta deletes it too, but only when that agent owns the row.
+- **Swarm-scoped** (`scope = 'swarm'`): one cluster-wide object that every node running one of its
+  tasks reports, and that a node stops listing as soon as its last such task leaves. `agent_id` is
+  just whichever agent reported it last. No one node's list or destroy event can say it is gone:
+  it is pruned only from the confirmed Swarm leader's complete network list, under the same
+  per-envelope authority decision as services, configs and secrets (`PruneSwarmNetworksNotIn`), and
+  every pruned row is tombstoned in `resource_tombstones` (kind `network`, version 0) in the same
+  transaction, so a worker's delayed snapshot cannot insert it back.
+
 ---
 
 ## volumes

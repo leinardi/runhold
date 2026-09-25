@@ -428,7 +428,7 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 		// the periodic snapshot (up to resyncInterval, default 5m).
 		coll.sendTaskUpdateBestEffort(ctx, sendFn)
 	case events.ServiceEventType:
-		// Unlike containers/networks/volumes (agent-owned, no cross-manager race), services are
+		// Unlike containers/volumes (agent-owned, no cross-manager race), services are
 		// cluster-wide -- every manager reports the same ones, and pruning them is guarded by
 		// version/tombstone checks a delta-remove has no way to participate in: a delta-remove
 		// is a plain, unconditional DELETE with no cutoff and no tombstone, so a delayed
@@ -444,12 +444,11 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 
 		coll.sendTaskUpdateBestEffort(ctx, sendFn)
 	case events.NetworkEventType:
-		if isRemove {
-			sendDeltaRemove(sendFn, wire.KindNetwork, msg.Actor.ID)
-
-			return
-		}
-
+		// A removal is reported as a full list as well, never as a delta. A swarm-scoped network
+		// is one cluster-wide object: its destroy event on this node means only that its last task
+		// here has gone, and the controller must hear "this node no longer lists it", not "it is
+		// gone" — which only the confirmed leader's list can say. A node-local network the list no
+		// longer carries is pruned from it on the controller exactly as the delta removed it.
 		err := coll.sendNetworkUpdate(ctx, sendFn)
 		if err != nil {
 			log.Warn("network update failed", slog.String("err", err.Error()))
@@ -691,15 +690,29 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 	return nil
 }
 
-//nolint:dupl // each send*Update fn is per-resource by design
+// sendNetworkUpdate sends this node's full network list. On a manager the list also carries
+// whether this node is the Swarm leader, sampled before and after the list call as
+// sendServiceUpdate does: a manager lists every swarm-scoped network in the cluster, so the
+// confirmed leader's list is the one the controller prunes swarm-scoped networks by, and the
+// leadership it reports must hold for the whole of the list it vouches for. A worker, or a manager
+// that cannot prove its leadership, reports IsLeader=false.
 func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) error {
+	nodeID, manager, ok := coll.identity()
+	if !ok {
+		return errDockerUnavailable
+	}
+
 	// See sendContainerUpdate for why this is stamped before the list call.
 	collectedAt := snapshotNow()
+	isLeaderBefore := manager && coll.isSwarmLeader(ctx, nodeID)
 
 	networks, err := coll.docker.ListNetworks(ctx)
 	if err != nil {
 		return fmt.Errorf("list networks: %w", err)
 	}
+
+	// Re-checked after the list call, for the reason given in sendServiceUpdate.
+	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx, nodeID)
 
 	records := make([]wire.NetworkRecord, 0, len(networks))
 
@@ -712,6 +725,7 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 		Generation:   coll.nextGeneration(),
 		Kinds:        []wire.InventoryKind{wire.KindNetwork},
 		Completeness: completenessFor(wire.KindNetwork),
+		IsLeader:     isLeader,
 		Networks:     records,
 	})
 	if err != nil {
@@ -721,7 +735,6 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 	return nil
 }
 
-//nolint:dupl // each send*Update fn is per-resource by design
 func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) error {
 	// See sendContainerUpdate for why this is stamped before the list call.
 	collectedAt := snapshotNow()

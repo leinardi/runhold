@@ -56,7 +56,12 @@ type fakeDocker struct {
 	onList        func(call int)
 	subscribeErr  map[int]error
 	containers    []dockerclient.ContainerInfo
+	networks      []dockerclient.NetworkInfo
 	nodes         []dockerclient.NodeInfo
+	// nodeList, when set, answers NodeList in place of nodes, given the 1-based call number: a
+	// test of a leadership check sampled twice needs the two samples to differ.
+	nodeList      func(call int) ([]dockerclient.NodeInfo, error)
+	nodeListCalls int
 }
 
 func newFakeDocker() *fakeDocker {
@@ -113,8 +118,11 @@ func (fd *fakeDocker) ListContainers(context.Context) ([]dockerclient.ContainerI
 	return slices.Clone(fd.containers), nil
 }
 
-func (*fakeDocker) ListNetworks(context.Context) ([]dockerclient.NetworkInfo, error) {
-	return nil, nil
+func (fd *fakeDocker) ListNetworks(context.Context) ([]dockerclient.NetworkInfo, error) {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+
+	return slices.Clone(fd.networks), nil
 }
 
 func (*fakeDocker) ListVolumes(context.Context) ([]dockerclient.VolumeInfo, error) {
@@ -140,6 +148,11 @@ func (*fakeDocker) ListSecrets(context.Context) ([]dockerclient.SecretInfo, erro
 func (fd *fakeDocker) NodeList(context.Context) ([]dockerclient.NodeInfo, error) {
 	fd.mu.Lock()
 	defer fd.mu.Unlock()
+
+	fd.nodeListCalls++
+	if fd.nodeList != nil {
+		return fd.nodeList(fd.nodeListCalls)
+	}
 
 	return slices.Clone(fd.nodes), nil
 }

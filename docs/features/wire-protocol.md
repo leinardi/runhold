@@ -535,7 +535,15 @@ snapshot — not the controller's receipt time.
 `isLeader` reports whether this manager currently observes itself as the Swarm cluster's raft
 leader (`docker`'s own `swarm.ManagerStatus.Leader`, fetched via `NodeList` — see
 `internal/agent/collector/collector.go`'s `isSwarmLeader`), and is the sole authority signal the
-controller trusts for mutating cluster-wide kinds (services/configs/secrets). Trust is scoped to
+controller trusts for mutating cluster-wide kinds (services/configs/secrets) and for pruning
+swarm-scoped networks. A manager samples it before and after its `List*` calls and claims it only
+when both samples agree — the full snapshot around all of them, a kind-scoped service or network
+list around its own one list. A complete `networks` list takes part in the same authority decision
+as the cluster-wide kinds, even in a network-only snapshot: the confirmed leader's list prunes, and
+tombstones, every swarm-scoped network it omits, and an `isLeader: false` list demotes the session
+it came from exactly as a service list would. A network-only list decides only from an agent at
+protocol version 5 or above (see [Versioning](#versioning)); an older agent sends every such list
+with `isLeader: false`, which is an unset field, not an answer. Trust is scoped to
 the specific WebSocket **session**, not the agent ID: `internal/transport/hub`'s
 `clusterWideKindsStep`/`decideClusterWideAuthorityLocked` upsert immediately for any session
 currently claiming `isLeader: true`, and — once the *same* session has claimed it across two
@@ -597,12 +605,17 @@ instead (see above), not as a delta upsert.
 }
 ```
 
-`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `network`, `volume` —
+`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `volume` —
 the controller evicts the named row and, for `container` only, republishes the resource's own
-`*.status_changed` event (status `"removed"`) alongside `inventory.updated`. `network`/`volume`
+`*.status_changed` event (status `"removed"`) alongside `inventory.updated`. `volume`
 removal evicts the row and publishes `inventory.updated` with no resource-specific status event —
-there is no `network.status_changed` or `volume.status_changed` today. `node`, `task`, `config`,
-`secret` are not sent via delta today (the agent always re-snapshots those kinds). `service` is
+there is no `volume.status_changed` today. `node`, `task`, `config`,
+`secret` are not sent via delta today (the agent always re-snapshots those kinds). `network` is no
+longer sent either: a network destroy or remove event re-sends the node's full network list. A
+swarm-scoped network's destroy event on one node means only that its last task there left, and a
+delta would evict a network that still exists; a list lets the controller prune node-local
+networks as before and leave swarm-scoped ones to the confirmed leader's list. A `network` delta
+from an older agent is still honored, but only for a non-swarm row that agent owns. `service` is
 deliberately excluded too, even though Docker's own event stream reports service removals: a
 delta-remove is a plain, unconditional delete with no leader-authority check and no tombstone, so
 a stale write from a non-leader (or a since-demoted former leader) could otherwise resurrect a
@@ -1188,8 +1201,8 @@ The wire protocol does not have an explicit version field in v0.1. Forward compa
 maintained by ignoring unknown `type` values and unknown `payload` fields. A version
 negotiation handshake will be added if breaking changes are needed in a future release.
 
-What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **4** as of v0.8),
-which the controller reads to decide what an *absence* means. Four behaviors depend on it today:
+What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **5** as of v0.8),
+which the controller reads to decide what an *absence* means. Five behaviors depend on it today:
 
 | Version | Meaning |
 | --- | --- |
@@ -1197,6 +1210,7 @@ which the controller reads to decide what an *absence* means. Four behaviors dep
 | `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
 | `>= 3` (v0.8) | The agent streams its own logs (`agentlogs.start`, `wire.ProtocolVersionAgentLogs`). Below it, `POST /api/agents/{agentId}/logs` answers `409 agent_unsupported` rather than dispatching an action the agent would silently ignore. The live session's hello decides, not the stored row. |
 | `>= 4` (v0.8) | The agent streams a Swarm service's logs (`servicelogs.start`, `wire.ProtocolVersionServiceLogs`). Below it, `POST /api/services/{serviceId}/logs` answers `409 agent_unsupported` when the leader claimant's agent is that old, rather than dispatching an action it would silently ignore. The live session's hello decides, not the stored row. |
+| `>= 5` (v0.8) | The agent sets `isLeader` on a network-only `inventory.snapshot`, sampled around the network list (`wire.ProtocolVersionNetworkLeaderClaim`), and reports network removals as lists rather than deltas. Below it, a network-only list takes no part in the cluster-authority decision and prunes no swarm-scoped network: its `isLeader: false` is an unset field, and reading it as a demotion would clear the confirmed leader on every network event its node reports. That agent's full snapshots still decide, since they have always sampled leadership around the network list. The live session's hello decides. |
 
 A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
 "this agent predates the field", never "this agent is faulty".
