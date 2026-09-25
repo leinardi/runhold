@@ -179,6 +179,7 @@ load_budgets() {
 # is the only thing that is not per file.
 check() {
 	local ceiling path lines budget scanned failed=0
+	local -A governed=()
 
 	ceiling="$(read_ceiling)" || return 1
 	load_budgets || failed=1
@@ -187,6 +188,7 @@ check() {
 	while IFS= read -r path; do
 		[[ -n $path ]] || continue
 
+		governed[$path]=1
 		lines="$(count_lines "$path")"
 		budget="${budgets[$path]-}"
 
@@ -221,8 +223,10 @@ check() {
 		fi
 	done <<<"$scanned"
 
+	# A lookup, not printf | grep -q: grep exits on the match, the printf still writing takes
+	# SIGPIPE, and pipefail reports a file that is there as missing.
 	for path in "${budget_order[@]}"; do
-		if ! printf '%s\n' "$scanned" | grep -Fxq -- "$path"; then
+		if [[ -z ${governed[$path]+set} ]]; then
 			printf '%s: budgeted at %s, but it is not a file this ceiling governs -- run --update\n' \
 				"$path" "${budgets[$path]}" >&2
 			failed=1

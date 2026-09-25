@@ -282,6 +282,30 @@ func TestFileBudgetsRejectsAnEntryWithNoFile(t *testing.T) {
 	}
 }
 
+// TestFileBudgetsFindsABudgetedFileInALongTree pins that a budgeted file that exists is found
+// however many files come after it. Searching the scanned list through a pipe into grep -q let
+// grep exit on the match while the writer was still writing, and pipefail turned the writer's
+// SIGPIPE into "not a file this ceiling governs" -- only sometimes, and more often the longer the
+// tree. The names are long so the list outgrows the pipe on every run without thousands of files.
+func TestFileBudgetsFindsABudgetedFileInALongTree(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeSource(t, dir, "web/src/a/Big.vue", 12)
+
+	padding := strings.Repeat("x", 200)
+	for index := range 500 {
+		writeSource(t, dir, "web/src/b/"+padding+strconv.Itoa(index)+".vue", 1)
+	}
+
+	writeBudgets(t, dir, entry("web/src/a/Big.vue", 12))
+
+	output, err := runBudgets(t, dir)
+	if err != nil {
+		t.Fatalf("a budgeted file that exists was not found: %v\n%s", err, output)
+	}
+}
+
 // TestFileBudgetsWithoutABudgetFile pins that a missing budget file is a failure rather than a
 // green run over nothing.
 func TestFileBudgetsWithoutABudgetFile(t *testing.T) {
