@@ -189,7 +189,8 @@ lab's ID.
 1. `make lab-up`, then `make lab-status`: `rhlab_rollback` is `rollback_completed`, `rhlab_update-paused` is `paused`, `rhlab-oom` shows
    `OOMKilled=true`, `rhlab_pending` is pending, and the jobs are complete or failed.
 2. `make lab-run` and open <http://localhost:8080>: Swarm, Compose and standalone grouping; the unmanaged flag only on the `*-unmanaged` fixtures;
-   a terminal in `bash` and `sh` but not in the distroless containers; no logs for `rhlab-logs-none`; the release check flagging `3.18.0`.
+   a terminal in `bash` and `sh` but not in the distroless containers; no logs for `rhlab-logs-none`; the release check flagging `3.18.0`;
+   `rhlab-logs-chatty` and `rhlab_logs-levels` showing their log lines in colour, with no escape codes.
 3. `make lab-bump`, then trigger an image check: the standalone, Compose and Swarm stale fixtures show an update. A Compose refresh on
    `rhlab-jobs/stale` succeeds.
 4. A minute after `lab-up` returns, `docker events` reports no container `create`, `start`, `die` or `destroy` — only health-check `exec_*`.
