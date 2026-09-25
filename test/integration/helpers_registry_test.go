@@ -336,16 +336,26 @@ func tagImage(ctx context.Context, cli *rawdocker.Client, source, target string)
 // that container by image ID rather than by name, which the refresh preflight reads (correctly) as
 // an image-reference mismatch and refuses. The registry keeps the pushed image regardless; only the
 // local pointer is put back.
-func pushOver(t *testing.T, cli *rawdocker.Client, base, reference, restore string) {
+//
+// It is put back by image ID, read before the retag, and never by a name that looks equivalent. On
+// the classic image store an ID is the config digest, so the image the container was pulled from
+// and the same content under its original name share one ID. Under the containerd store (the
+// default from Docker 29) an ID is the manifest or index digest: a single-platform image pulled back
+// from this registry and the multi-platform index it was pushed from carry the same content but are
+// two images, and restoring the tag from the original name would point it at the wrong one.
+func pushOver(t *testing.T, cli *rawdocker.Client, base, reference string) {
 	t.Helper()
 
 	ctx, cancel := opCtx()
 	defer cancel()
 
+	running, err := cli.ImageInspect(ctx, reference)
+	require.NoErrorf(t, err, "inspect %s before retagging it", reference)
+
 	require.NoErrorf(t, tagImage(ctx, cli, base, reference), "tag %s as %s", base, reference)
 
 	pushPrivateImage(t, cli, reference)
 
-	require.NoErrorf(t, tagImage(ctx, cli, restore, reference),
-		"restore %s to %s", reference, restore)
+	require.NoErrorf(t, tagImage(ctx, cli, running.ID, reference),
+		"restore %s to %s", reference, running.ID)
 }

@@ -187,7 +187,7 @@ func TestCompose_DigestRefresh(t *testing.T) {
 	oldDigest := target.ImageDigest
 
 	// --- the registry now serves something else behind the same tag ----------------------------
-	pushOver(t, cli, refreshedImageBase, reference, composeAppImage)
+	pushOver(t, cli, refreshedImageBase, reference)
 
 	// --- the dispatched refresh -----------------------------------------------------------------
 	var accepted struct {
