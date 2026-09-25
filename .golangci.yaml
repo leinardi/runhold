@@ -40,9 +40,14 @@ linters:
               desc: Should be replaced by standard lib errors package.
             - pkg: "github.com/instana/testify"
               desc: It's a fork of github.com/stretchr/testify.
+        # The trailing slash is load-bearing: depguard matches a deny entry as a plain string
+        # prefix, so without it the entries would also deny docker-credential-helpers and any other
+        # neighbour whose path merely starts the same way. test/sdkboundary pins the rule.
         docker-sdk-boundary:
           deny:
-            - pkg: "github.com/docker/docker"
+            - pkg: "github.com/docker/docker/"
+              desc: Docker SDK access only via internal/dockerclient — IaC safety boundary.
+            - pkg: "github.com/moby/moby/"
               desc: Docker SDK access only via internal/dockerclient — IaC safety boundary.
           files:
             - "!**/internal/dockerclient/**.go"

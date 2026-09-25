@@ -77,8 +77,9 @@ These are the ways this codebase breaks that generic reviewers miss. Read
   author or modify deployment intent: service/stack specs, Compose files, image tags, env
   vars, mounts, labels, networks, secrets, configs. A diff that mutates any of those is a
   top-severity finding regardless of how clean the code is. The depguard boundary
-  (`github.com/docker/docker` only inside `internal/dockerclient` + listed exceptions) is
-  the mechanical half — a new Docker SDK import outside those packages is a finding.
+  (`github.com/docker/docker/…` and `github.com/moby/moby/…` only inside
+  `internal/dockerclient` + listed exceptions) is the mechanical half — a new Docker SDK
+  import outside those packages is a finding.
 - **Every mutating action produces an audit event** — on success *and* failure. A mutation
   that bypasses `dispatcher.Run` without an explicit `audit.Auditor.Record` is a finding.
 - **Secrets never logged, stored, or exported** — registry creds, tokens, terminal session

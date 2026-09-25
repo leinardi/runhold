@@ -37,7 +37,7 @@ deployments/docker/       agent.Dockerfile, controller.Dockerfile
 - Every mutating action → audit event.
 - Persistence must go through explicit interface (sqlc-generated) — no inline raw SQL.
 - Never log/store/export secret values, registry credentials, or terminal session contents.
-- `github.com/docker/docker` importable only by `internal/dockerclient`, `internal/agent/collector`, and test infra (`internal/testenv`, `test/integration`) — depguard.
+- Docker SDK (`github.com/docker/docker/…` and `github.com/moby/moby/…`) importable only by `internal/dockerclient`, `internal/agent/collector`, and test infra (`internal/testenv`, `test/integration`) — depguard.
 
 ## Docs
 

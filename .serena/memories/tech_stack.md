@@ -6,7 +6,7 @@
 - Go: 1.26
 - Key deps: chi (router), coder/websocket, docker/docker SDK, koanf (config), goose (migrations), sqlc (queries), modernc.org/sqlite (driver, CGO-free), prometheus client, testify
 - Linter: `golangci-lint` v2 (`default: all`); see `mem:conventions`
-- Forbidden deps (depguard): `logrus` (use `internal/logger`), `github.com/pkg/errors` (use stdlib), `github.com/instana/testify` (use `stretchr/testify`); `docker/docker` outside `internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`
+- Forbidden deps (depguard): `logrus` (use `internal/logger`), `github.com/pkg/errors` (use stdlib), `github.com/instana/testify` (use `stretchr/testify`); the Docker SDK (`github.com/docker/docker/…`, `github.com/moby/moby/…`) outside `internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`
 
 ## Frontend (implemented, `web/`)
 

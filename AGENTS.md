@@ -59,7 +59,7 @@ the checker says which rows are missing or stale.
 
 | Package | Responsibility |
 | --- | --- |
-| `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
+| `dockerclient` | **Sole production Docker SDK boundary** (`github.com/docker/docker/…` and `github.com/moby/moby/…`) — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
 | `composeprobe` | Can this agent run Compose against this project at all — CLI present, files readable, and the file the agent reads is the file the daemon reads |
 | `composescan` | Reads a project's own files for the local paths it depends on, and whether the shape is refreshable |
 | `composedecl` | The contract for what an agent's Compose projects declare, with the controller-side sanitizing |
@@ -205,6 +205,7 @@ Run before considering an edit done:
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
+| `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
@@ -365,8 +366,9 @@ Runhold may change runtime state but must not change declared deployment intent.
 Core invariant. Never edit service specs, Compose files, image tags, environment variables,
 mounts, labels, networks, secrets, or configs.
 
-Mechanical guard: depguard (`.golangci.yaml`) restricts `github.com/docker/docker` imports to
-`internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`.
+Mechanical guard: depguard (`.golangci.yaml`) restricts `github.com/docker/docker/…` and
+`github.com/moby/moby/…` imports to `internal/dockerclient`, `internal/agent/collector`,
+`internal/testenv`, `test/integration`. `go test ./test/sdkboundary/` pins the rule.
 New runtime mutations go through `internal/dockerclient`; review against the invariant.
 
 ## Frontend constraints

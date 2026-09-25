@@ -46,7 +46,8 @@ Never write to declared deployment intent. Forbidden in any Docker API call: ser
 fields (image tag/name, env, mounts, labels, networks, secrets, configs, replicas, placement,
 update config), Compose files, stack definitions. A future digest refresh may call
 `ServiceUpdate` **only** with the inspected spec unchanged except the image digest.
-depguard blocks Docker SDK imports outside `internal/dockerclient` — do not work around it.
+depguard blocks Docker SDK imports (`github.com/docker/docker/…` and `github.com/moby/moby/…`) outside
+`internal/dockerclient` — do not work around it.
 
 ## 4. API contract
 
