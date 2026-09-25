@@ -257,6 +257,10 @@ type Container struct {
 	// crash-looped last month reads identically to one crash-looping now; this is what separates
 	// them. See migration 038.
 	RestartCountChangedAt sql.NullString // RFC 3339 UTC
+	// RepoDigestsJSON is every repo digest the agent's image inspect reported, as a JSON array of
+	// strings (migration 042). NULL means the agent reported none -- a locally built image has
+	// none -- or its image inspect failed; either way there is no list to show.
+	RepoDigestsJSON sql.NullString
 }
 
 // AgentTelemetry mirrors a row in the agent_telemetry table: one agent's most recent host reading.

@@ -193,6 +193,58 @@ func TestContainerState_UnreadableInspectPreservesStoredState(t *testing.T) {
 	}
 }
 
+// TestUpsertContainer_RepoDigestsRoundTrip pins how a container's repo digests are stored: the full
+// list as a JSON array, and none at all as NULL. The column is overwritten, never kept: a later
+// reading with no digests, whether nil or an empty list, clears it rather than leaving the earlier
+// list to be shown as if it were still true.
+func TestUpsertContainer_RepoDigestsRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	store, queries := newStore(t)
+	ctx := context.Background()
+
+	upsert := func(digests []string) sql.NullString {
+		t.Helper()
+
+		_, err := store.UpsertContainer(ctx, testAgentID, &wire.ContainerRecord{
+			ContainerID: "ctr-digests",
+			Name:        "digests",
+			ImageRef:    "nginx:1.27",
+			Status:      "running",
+			RepoDigests: digests,
+		})
+		if err != nil {
+			t.Fatalf("upsert container: %v", err)
+		}
+
+		cont, err := queries.GetContainerByID(ctx, "ctr-digests")
+		if err != nil {
+			t.Fatalf("get container: %v", err)
+		}
+
+		return cont.RepoDigestsJSON
+	}
+
+	got := upsert([]string{"nginx@sha256:aaa", "mirror.example/nginx@sha256:aaa"})
+
+	want := `["nginx@sha256:aaa","mirror.example/nginx@sha256:aaa"]`
+	if !got.Valid || got.String != want {
+		t.Fatalf("populated: got %+v, want %s", got, want)
+	}
+
+	got = upsert(nil)
+	if got.Valid {
+		t.Errorf("nil list after a populated one: got %q, want NULL", got.String)
+	}
+
+	upsert([]string{"nginx@sha256:aaa"})
+
+	got = upsert([]string{})
+	if got.Valid {
+		t.Errorf("empty list after a populated one: got %q, want NULL", got.String)
+	}
+}
+
 // TestUpsertService_ReportsTransitionsOnlyForRealChanges pins what UpsertService hands back for the
 // hub to publish: a transition for a changed update state, and nothing for a repeat or a stale
 // write.

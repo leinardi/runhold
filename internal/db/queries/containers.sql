@@ -21,13 +21,13 @@ INSERT INTO containers (
     status, health_status, restart_count, ports, labels,
     compose_project, compose_service, swarm_task_id, swarm_service_id,
     created_at, started_at, finished_at, collected_at,
-    networks_json, mounts_json, platform_os, platform_arch
+    networks_json, mounts_json, platform_os, platform_arch, repo_digests_json
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?,
-    ?, ?, ?, ?
+    ?, ?, ?, ?, ?
 )
 -- restart_count_changed_at is not in the column list: it is never supplied by a caller, only
 -- derived below from the two counts the upsert can compare. A first insert leaves it NULL, which is
@@ -60,6 +60,9 @@ ON CONFLICT(container_id) DO UPDATE SET
     mounts_json      = COALESCE(excluded.mounts_json, containers.mounts_json),
     platform_os      = COALESCE(excluded.platform_os, containers.platform_os),
     platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch),
+    -- A plain overwrite, like image_digest: the same image inspect produces both, so an agent
+    -- whose reading now has no repo digests clears the list instead of keeping a stale one.
+    repo_digests_json = excluded.repo_digests_json,
     -- Stamped only when the counter actually went up, and left alone otherwise. restart_count is a
     -- running total, so on its own it says a container restarted at some point and never when; this
     -- is the only place the increase is visible, because it is the only place the previous count

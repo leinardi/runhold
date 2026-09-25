@@ -57,7 +57,7 @@ func (q *Queries) DeleteContainerByID(ctx context.Context, containerID string) e
 }
 
 const getContainerByID = `-- name: GetContainerByID :one
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE container_id = ? LIMIT 1
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers WHERE container_id = ? LIMIT 1
 `
 
 func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Container, error) {
@@ -90,12 +90,13 @@ func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Con
 		&i.PlatformOs,
 		&i.PlatformArch,
 		&i.RestartCountChangedAt,
+		&i.RepoDigestsJson,
 	)
 	return i, err
 }
 
 const listContainers = `-- name: ListContainers :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers ORDER BY name ASC
 `
 
 func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
@@ -134,6 +135,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 			&i.PlatformOs,
 			&i.PlatformArch,
 			&i.RestartCountChangedAt,
+			&i.RepoDigestsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -149,7 +151,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 }
 
 const listContainersByAgent = `-- name: ListContainersByAgent :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE agent_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers WHERE agent_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullString) ([]Container, error) {
@@ -188,6 +190,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 			&i.PlatformOs,
 			&i.PlatformArch,
 			&i.RestartCountChangedAt,
+			&i.RepoDigestsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -203,7 +206,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 }
 
 const listContainersByNode = `-- name: ListContainersByNode :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE node_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers WHERE node_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullString) ([]Container, error) {
@@ -242,6 +245,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 			&i.PlatformOs,
 			&i.PlatformArch,
 			&i.RestartCountChangedAt,
+			&i.RepoDigestsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -257,7 +261,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 }
 
 const listContainersByStatus = `-- name: ListContainersByStatus :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE status = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers WHERE status = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]Container, error) {
@@ -296,6 +300,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 			&i.PlatformOs,
 			&i.PlatformArch,
 			&i.RestartCountChangedAt,
+			&i.RepoDigestsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -311,7 +316,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 }
 
 const listContainersBySwarmService = `-- name: ListContainersBySwarmService :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at, repo_digests_json FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmServiceID sql.NullString) ([]Container, error) {
@@ -350,6 +355,7 @@ func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmService
 			&i.PlatformOs,
 			&i.PlatformArch,
 			&i.RestartCountChangedAt,
+			&i.RepoDigestsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -371,13 +377,13 @@ INSERT INTO containers (
     status, health_status, restart_count, ports, labels,
     compose_project, compose_service, swarm_task_id, swarm_service_id,
     created_at, started_at, finished_at, collected_at,
-    networks_json, mounts_json, platform_os, platform_arch
+    networks_json, mounts_json, platform_os, platform_arch, repo_digests_json
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?,
-    ?, ?, ?, ?
+    ?, ?, ?, ?, ?
 )
 ON CONFLICT(container_id) DO UPDATE SET
     agent_id         = excluded.agent_id,
@@ -407,6 +413,9 @@ ON CONFLICT(container_id) DO UPDATE SET
     mounts_json      = COALESCE(excluded.mounts_json, containers.mounts_json),
     platform_os      = COALESCE(excluded.platform_os, containers.platform_os),
     platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch),
+    -- A plain overwrite, like image_digest: the same image inspect produces both, so an agent
+    -- whose reading now has no repo digests clears the list instead of keeping a stale one.
+    repo_digests_json = excluded.repo_digests_json,
     -- Stamped only when the counter actually went up, and left alone otherwise. restart_count is a
     -- running total, so on its own it says a container restarted at some point and never when; this
     -- is the only place the increase is visible, because it is the only place the previous count
@@ -419,30 +428,31 @@ ON CONFLICT(container_id) DO UPDATE SET
 `
 
 type UpsertContainerParams struct {
-	ContainerID    string
-	AgentID        sql.NullString
-	NodeID         sql.NullString
-	Name           string
-	ImageRef       string
-	ImageID        sql.NullString
-	ImageDigest    sql.NullString
-	Status         string
-	HealthStatus   sql.NullString
-	RestartCount   int64
-	Ports          sql.NullString
-	Labels         sql.NullString
-	ComposeProject sql.NullString
-	ComposeService sql.NullString
-	SwarmTaskID    sql.NullString
-	SwarmServiceID sql.NullString
-	CreatedAt      sql.NullString
-	StartedAt      sql.NullString
-	FinishedAt     sql.NullString
-	CollectedAt    string
-	NetworksJson   sql.NullString
-	MountsJson     sql.NullString
-	PlatformOs     sql.NullString
-	PlatformArch   sql.NullString
+	ContainerID     string
+	AgentID         sql.NullString
+	NodeID          sql.NullString
+	Name            string
+	ImageRef        string
+	ImageID         sql.NullString
+	ImageDigest     sql.NullString
+	Status          string
+	HealthStatus    sql.NullString
+	RestartCount    int64
+	Ports           sql.NullString
+	Labels          sql.NullString
+	ComposeProject  sql.NullString
+	ComposeService  sql.NullString
+	SwarmTaskID     sql.NullString
+	SwarmServiceID  sql.NullString
+	CreatedAt       sql.NullString
+	StartedAt       sql.NullString
+	FinishedAt      sql.NullString
+	CollectedAt     string
+	NetworksJson    sql.NullString
+	MountsJson      sql.NullString
+	PlatformOs      sql.NullString
+	PlatformArch    sql.NullString
+	RepoDigestsJson sql.NullString
 }
 
 //	This file is part of Runhold.
@@ -491,6 +501,7 @@ func (q *Queries) UpsertContainer(ctx context.Context, arg UpsertContainerParams
 		arg.MountsJson,
 		arg.PlatformOs,
 		arg.PlatformArch,
+		arg.RepoDigestsJson,
 	)
 	return err
 }

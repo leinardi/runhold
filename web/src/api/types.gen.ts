@@ -3664,6 +3664,10 @@ export interface components {
             collectedAt: string;
             /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
             imageDigest?: string | null;
+            /** @description Every repo digest the agent's image inspect reported for the image this container runs. Null when there are none (a locally built image has none) or the agent could not inspect the image. */
+            repoDigests?: string[] | null;
+            /** @description os/arch of the image this container runs; null when the agent could not establish it. */
+            platform?: string | null;
             /** @description Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns). */
             flags?: ("unmanaged-resource" | "orphaned-compose-container" | "agent-offline")[];
         };

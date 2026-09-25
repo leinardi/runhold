@@ -62,6 +62,10 @@ type containerJSON struct {
 	FinishedAt     *string          `json:"finishedAt"`
 	CollectedAt    string           `json:"collectedAt"`
 	Flags          []string         `json:"flags,omitempty"`
+	// RepoDigests and Platform come from the inventory row, filled from the image inspect the agent
+	// already makes for every container list; the container page shows them without a new call.
+	RepoDigests []string `json:"repoDigests"`
+	Platform    *string  `json:"platform"`
 }
 
 // Handler provides HTTP handlers for /api/containers.
@@ -303,6 +307,8 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 	}
 
 	rec.Flags = containerFlags(row, lookups)
+	rec.RepoDigests = storedRepoDigests(row)
+	rec.Platform = containerPlatform(row)
 
 	return rec
 }

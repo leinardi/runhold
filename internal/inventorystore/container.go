@@ -81,6 +81,11 @@ func (st *Store) UpsertContainer(
 		return ContainerResult{}, err
 	}
 
+	repoDigestsJSON, err := marshalRepoDigests(rec.RepoDigests)
+	if err != nil {
+		return ContainerResult{}, err
+	}
+
 	reportsEvidence := rec.ReportsConsumerEvidence()
 
 	previous, err := st.PreviousContainer(ctx, rec.ContainerID)
@@ -121,8 +126,9 @@ func (st *Store) UpsertContainer(
 		// longer populates the manifest descriptor). Keying on the value instead would send NULL
 		// for that case, which the same COALESCE reads as "not reported" and preserves the stale
 		// platform forever. See wire.ContainerRecord.ReportsConsumerEvidence.
-		PlatformOS:   sql.NullString{String: rec.PlatformOS, Valid: reportsEvidence},
-		PlatformArch: sql.NullString{String: rec.PlatformArch, Valid: reportsEvidence},
+		PlatformOS:      sql.NullString{String: rec.PlatformOS, Valid: reportsEvidence},
+		PlatformArch:    sql.NullString{String: rec.PlatformArch, Valid: reportsEvidence},
+		RepoDigestsJSON: repoDigestsJSON,
 	}
 
 	err = st.queries.UpsertContainer(ctx, params)
@@ -131,6 +137,22 @@ func (st *Store) UpsertContainer(
 	}
 
 	return ContainerResult{PreviousStatus: previousStatus}, nil
+}
+
+// marshalRepoDigests stores a container's repo digests as a JSON array, and none at all as NULL,
+// matching ImageDigest: an empty list and a failed image inspect both leave nothing to show, so the
+// column does not pretend to tell them apart.
+func marshalRepoDigests(digests []string) (sql.NullString, error) {
+	if len(digests) == 0 {
+		return sql.NullString{}, nil
+	}
+
+	data, err := json.Marshal(digests)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("marshal container repo digests: %w", err)
+	}
+
+	return sql.NullString{String: string(data), Valid: true}, nil
 }
 
 // ContainerFacts is what the previous snapshot of a container still says about it: the status a

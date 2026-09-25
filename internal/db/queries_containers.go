@@ -64,35 +64,41 @@ type UpsertContainerParams struct {
 	MountsJSON   sql.NullString
 	PlatformOS   sql.NullString
 	PlatformArch sql.NullString
+
+	// RepoDigestsJSON is a JSON array of every repo digest the image inspect reported, NULL when
+	// there were none. Overwritten on update, not COALESCEd, like ImageDigest: both come from the
+	// same inspect, so a list that is gone now must not survive from an earlier reading.
+	RepoDigestsJSON sql.NullString
 }
 
 // UpsertContainer inserts or updates a container row identified by container_id.
 func (qrs *Queries) UpsertContainer(ctx context.Context, params *UpsertContainerParams) error {
 	err := qrs.generated.UpsertContainer(ctx, sqlcgen.UpsertContainerParams{
-		ContainerID:    params.ContainerID,
-		AgentID:        params.AgentID,
-		NodeID:         params.NodeID,
-		Name:           params.Name,
-		ImageRef:       params.ImageRef,
-		ImageID:        params.ImageID,
-		ImageDigest:    params.ImageDigest,
-		Status:         params.Status,
-		HealthStatus:   params.HealthStatus,
-		RestartCount:   params.RestartCount,
-		Ports:          params.Ports,
-		Labels:         params.Labels,
-		ComposeProject: params.ComposeProject,
-		ComposeService: params.ComposeService,
-		SwarmTaskID:    params.SwarmTaskID,
-		SwarmServiceID: params.SwarmServiceID,
-		CreatedAt:      params.CreatedAt,
-		StartedAt:      params.StartedAt,
-		FinishedAt:     params.FinishedAt,
-		CollectedAt:    params.CollectedAt,
-		NetworksJson:   params.NetworksJSON,
-		MountsJson:     params.MountsJSON,
-		PlatformOs:     params.PlatformOS,
-		PlatformArch:   params.PlatformArch,
+		ContainerID:     params.ContainerID,
+		AgentID:         params.AgentID,
+		NodeID:          params.NodeID,
+		Name:            params.Name,
+		ImageRef:        params.ImageRef,
+		ImageID:         params.ImageID,
+		ImageDigest:     params.ImageDigest,
+		Status:          params.Status,
+		HealthStatus:    params.HealthStatus,
+		RestartCount:    params.RestartCount,
+		Ports:           params.Ports,
+		Labels:          params.Labels,
+		ComposeProject:  params.ComposeProject,
+		ComposeService:  params.ComposeService,
+		SwarmTaskID:     params.SwarmTaskID,
+		SwarmServiceID:  params.SwarmServiceID,
+		CreatedAt:       params.CreatedAt,
+		StartedAt:       params.StartedAt,
+		FinishedAt:      params.FinishedAt,
+		CollectedAt:     params.CollectedAt,
+		NetworksJson:    params.NetworksJSON,
+		MountsJson:      params.MountsJSON,
+		PlatformOs:      params.PlatformOS,
+		PlatformArch:    params.PlatformArch,
+		RepoDigestsJson: params.RepoDigestsJSON,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert container %q: %w", params.ContainerID, err)
@@ -262,6 +268,7 @@ func containerFromRow(row *sqlcgen.Container) Container {
 		PlatformArch:   row.PlatformArch,
 		// Derived by the upsert, never supplied: see queries/containers.sql.
 		RestartCountChangedAt: row.RestartCountChangedAt,
+		RepoDigestsJSON:       row.RepoDigestsJson,
 	}
 }
 
