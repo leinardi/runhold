@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/logtest"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 func TestWriteNotFound(t *testing.T) {
@@ -273,5 +274,74 @@ func TestWriteDispatchError_RecognizedOutcomeIsNotAFailure(t *testing.T) {
 
 	if messages := capture.Messages(); len(messages) != 0 {
 		t.Errorf("logged %v, want nothing: a busy target is not a controller failure", messages)
+	}
+}
+
+// TestWriteActionFailure_Status pins which agent refusals are conflicts: a service update the agent
+// declined before touching the engine is 409, because the request conflicts with the service as it
+// is declared and will keep conflicting until that changes. Every other failure stays 500, and the
+// agent's own code and message travel through either way.
+func TestWriteActionFailure_Status(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		result     wire.ActionResultPayload
+		wantStatus int
+		wantCode   string
+	}{
+		{
+			name: "service update refused",
+			result: wire.ActionResultPayload{
+				Status: wire.ActionStatusFailure,
+				Error: &wire.ErrorPayload{
+					Code:    wire.ErrorCodeServiceUpdateUnsupported,
+					Message: "redeploy the service",
+				},
+			},
+			wantStatus: http.StatusConflict,
+			wantCode:   "service_update_unsupported",
+		},
+		{
+			name: "any other agent failure",
+			result: wire.ActionResultPayload{
+				Status: wire.ActionStatusFailure,
+				Error:  &wire.ErrorPayload{Code: wire.ErrorCodeInternal, Message: "boom"},
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   "internal",
+		},
+		{
+			name:       "a failure with no detail",
+			result:     wire.ActionResultPayload{Status: wire.ActionStatusFailure},
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   apierr.CodeActionFailed,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := httptest.NewRecorder()
+			apierr.WriteActionFailure(rec, tc.result)
+
+			if rec.Code != tc.wantStatus {
+				t.Errorf("status = %d, want %d", rec.Code, tc.wantStatus)
+			}
+
+			var body struct {
+				Code string `json:"code"`
+			}
+
+			err := json.NewDecoder(rec.Body).Decode(&body)
+			if err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+
+			if body.Code != tc.wantCode {
+				t.Errorf("code = %q, want %q", body.Code, tc.wantCode)
+			}
+		})
 	}
 }

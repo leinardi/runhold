@@ -223,6 +223,29 @@ Recommendation:
   prompt lines on these shells. Accepted; skipping the pair would need tracking whether a
   full-screen program is running.
 
+### 15.15 Services With Legacy Top-Level Networks
+
+Before API 1.44 a service could attach networks through the top-level `Spec.Networks` field instead
+of `Spec.TaskTemplate.Networks`. A daemon older than Docker 29 still stores and reports such a
+service that way. A restart or a digest refresh is a service update that sends the inspected spec
+back, and a Docker SDK that no longer decodes the deprecated field would send it back without those
+networks — detaching the service from them, which is a change to declared intent.
+
+Behavior:
+
+- The agent reads the daemon's own inspect bytes and, when the top-level `Networks` list is
+  non-empty, refuses the restart or refresh with `service_update_unsupported` before any update is
+  sent. The API answers 409 with that code; the audit event carries it; a scheduled refresh records
+  the target as failed with the refusal message and goes on with the other targets.
+- The message names the remedy and never the networks.
+- Docker 29 folds legacy networks into `TaskTemplate.Networks` itself, so on a Docker 29 daemon the
+  guard never trips.
+- The service stays visible as a consumer of those networks, so their removal preflight still
+  blocks.
+
+Repair: redeploy the service from its definition (`docker stack deploy`, or the tool that owns it).
+Current tooling writes the networks under the task template, after which restart and refresh work.
+
 ## Related
 
 - [Principles](principles.md)

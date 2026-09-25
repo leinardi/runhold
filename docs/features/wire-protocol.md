@@ -246,6 +246,13 @@ re-checks Runhold's removal allowlist against the object's live facts before act
 for something unsupported comes back as `failure` with code `removal_unsupported` and the reason in
 `message` — nothing was attempted, and retrying will not change the answer.
 
+`service.restart` and `service.image_digest_refresh` refuse the same way, with code
+`service_update_unsupported`, when the service's spec still attaches networks through the
+deprecated top-level `Spec.Networks` field: the update would drop them, so nothing is sent to the
+daemon. The controller answers that refusal with 409 rather than 500. A controller older than the
+code drops the audit event's structured outcome — the outcome allowlist refuses a code it does not
+name and stores `NULL` — and keeps the event itself and its error details.
+
 The agent MUST reply with `action.result` using the same `id`.
 
 #### `ping`
@@ -707,7 +714,8 @@ envelope.
 `status`: `"success"`, `"failure"`, `"partial"`.
 `error`: `null` when `status == "success"`, otherwise a structured object — `{"code": "...",
 "message": "..."}` (see `ErrorCode` in `internal/transport/wire/wire.go`, e.g.
-`docker_unavailable`, `not_found`, `conflict`, `timeout`, `removal_unsupported`).
+`docker_unavailable`, `not_found`, `conflict`, `timeout`, `removal_unsupported`,
+`service_update_unsupported`).
 `outputRef`: `{"inline": <base64 bytes>}` or `{"url": "..."}` for larger payloads cached
 server-side (v0.5+); `null` when there is no output to return (e.g. a plain restart/remove).
 It is not used for `logs.start`/`terminal.start` — those stream their output over

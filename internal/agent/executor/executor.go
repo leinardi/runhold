@@ -172,12 +172,7 @@ func (ex *Executor) dispatch(
 		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
 
 	case wire.ActionServiceRestart:
-		err := ex.ops.RestartService(ctx, req.TargetID)
-		if err != nil {
-			return wire.ActionResultPayload{}, fmt.Errorf("restart service: %w", err)
-		}
-
-		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+		return serviceUpdateResult(ex.ops.RestartService(ctx, req.TargetID), "restart service")
 
 	case wire.ActionServiceRemove:
 		err := ex.ops.RemoveService(ctx, req.TargetID)
@@ -190,12 +185,10 @@ func (ex *Executor) dispatch(
 	case wire.ActionServiceDigestRefresh:
 		digest := req.Params["digest"]
 
-		err := ex.ops.RefreshServiceImageDigest(ctx, req.TargetID, digest)
-		if err != nil {
-			return wire.ActionResultPayload{}, fmt.Errorf("refresh service image digest: %w", err)
-		}
-
-		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+		return serviceUpdateResult(
+			ex.ops.RefreshServiceImageDigest(ctx, req.TargetID, digest),
+			"refresh service image digest",
+		)
 
 	case wire.ActionComposeDigestRefresh:
 		return ex.dispatchComposeRefresh(ctx, req)
@@ -300,6 +293,30 @@ func removalResult(err error, action string) (wire.ActionResultPayload, error) {
 			Status: wire.ActionStatusFailure,
 			Error: &wire.ErrorPayload{
 				Code:    wire.ErrorCodeRemovalUnsupported,
+				Message: err.Error(),
+			},
+		}, nil
+
+	case err != nil:
+		return wire.ActionResultPayload{}, fmt.Errorf("%s: %w", action, err)
+
+	default:
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+	}
+}
+
+// serviceUpdateResult maps a service restart's or digest refresh's error onto the action result.
+//
+// A service Runhold refused to update is reported with its own code, for the reasons removalResult
+// gives: nothing was sent to the daemon, the message names the remedy, and retrying cannot help
+// until the service is redeployed. Every other error is wrapped like any other action's failure.
+func serviceUpdateResult(err error, action string) (wire.ActionResultPayload, error) {
+	switch {
+	case errors.Is(err, dockerclient.ErrServiceUpdateUnsupported):
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeServiceUpdateUnsupported,
 				Message: err.Error(),
 			},
 		}, nil

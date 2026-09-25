@@ -787,7 +787,7 @@ export interface paths {
         put?: never;
         /**
          * Restart a service
-         * @description Forces a service update that recreates all tasks. Does not change the service spec. Requires admin role. Creates an audit event.
+         * @description Forces a service update that recreates all tasks. Does not change the service spec. Requires admin role. Creates an audit event. Refused with 409 `service_update_unsupported` when the service's spec still attaches networks through the deprecated top-level `Spec.Networks` field: an update would drop them, so nothing is sent to the engine. Redeploy the service from its definition to repair it.
          */
         post: {
             parameters: {
@@ -813,7 +813,15 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
+                /** @description Conflict. `target_busy`: another operation holds the service. `target_quarantined`: an unresolved earlier outcome has quarantined it. `service_update_unsupported`: the service's spec attaches networks through the deprecated top-level field, and nothing was sent to the engine. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -834,7 +842,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh a service's image to the latest remote digest
-         * @description Resolves the current remote digest for the service's image and dispatches a same-reference digest refresh to the agent. Only the image digest is changed; no other spec fields are touched (IaC safety invariant). Requires admin role. Creates an audit event. Returns 409 if the service is not eligible (e.g. already current or auth failed). Pass X-Runhold-Override: true to force refresh when the service is semver-pinned or monitoring-only. Digest-only pinned refs (repo/img@sha256:…) are not override-eligible.
+         * @description Resolves the current remote digest for the service's image and dispatches a same-reference digest refresh to the agent. Only the image digest is changed; no other spec fields are touched (IaC safety invariant). Requires admin role. Creates an audit event. Returns 409 if the service is not eligible (e.g. already current or auth failed), and 409 `service_update_unsupported` when the agent refuses the update because the service's spec still attaches networks through the deprecated top-level `Spec.Networks` field — an update would drop them, so nothing is sent to the engine. Pass X-Runhold-Override: true to force refresh when the service is semver-pinned or monitoring-only. Digest-only pinned refs (repo/img@sha256:…) are not override-eligible.
          */
         post: {
             parameters: {
@@ -860,7 +868,15 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
+                /** @description Not eligible for a refresh; `no_remote_digest` when the registry could not be resolved; `target_busy` when another operation holds the service; `target_quarantined` when an unresolved earlier outcome has quarantined it; or `service_update_unsupported` when the service's spec attaches networks through the deprecated top-level field, and nothing was sent to the engine. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 504: components["responses"]["GatewayTimeout"];
             };
         };

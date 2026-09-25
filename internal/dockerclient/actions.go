@@ -22,6 +22,7 @@ package dockerclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/docker/docker/api/types/container"
@@ -128,13 +129,76 @@ func (cli *Client) InspectContainerHealth(
 	return health, nil
 }
 
+// ErrServiceUpdateUnsupported reports a service Runhold cannot update without changing what it
+// declares. Like ErrRemovalUnsupported, it is not a failure of the update: nothing was sent to the
+// daemon, and retrying cannot help until the service itself is redeployed.
+var ErrServiceUpdateUnsupported = errors.New("service update is not supported for this service")
+
+// refuseLegacyNetworks refuses a service whose spec still attaches networks through the top-level
+// Spec.Networks field, which the Engine API deprecated in favor of TaskTemplate.Networks.
+//
+// An update sends the spec back as the SDK decoded it, and an SDK that no longer knows the field
+// would send it back without those networks: the daemon would then detach the service from them,
+// which is exactly the declared-intent change Runhold must never make. The check reads the daemon's
+// own bytes rather than a decoded struct so it holds whichever SDK is doing the decoding, and it
+// walks them as plain JSON objects keyed by the Engine API's own names. The message names the
+// remedy and never the networks themselves.
+func refuseLegacyNetworks(raw []byte) error {
+	var service map[string]json.RawMessage
+
+	err := json.Unmarshal(raw, &service)
+	if err != nil {
+		return fmt.Errorf("decode service: %w", err)
+	}
+
+	var spec map[string]json.RawMessage
+
+	err = json.Unmarshal(orNull(service["Spec"]), &spec)
+	if err != nil {
+		return fmt.Errorf("decode service spec: %w", err)
+	}
+
+	var networks []json.RawMessage
+
+	err = json.Unmarshal(orNull(spec["Networks"]), &networks)
+	if err != nil {
+		return fmt.Errorf("decode service spec networks: %w", err)
+	}
+
+	if len(networks) > 0 {
+		return fmt.Errorf(
+			"%w: its spec attaches networks through the deprecated top-level Networks field, "+
+				"which an update would drop; redeploy the service from its definition so the "+
+				"networks are recorded under the task template, then retry",
+			ErrServiceUpdateUnsupported,
+		)
+	}
+
+	return nil
+}
+
+// orNull stands in JSON null for a member that was absent, which decodes to the zero value.
+func orNull(member json.RawMessage) json.RawMessage {
+	if member == nil {
+		return json.RawMessage("null")
+	}
+
+	return member
+}
+
 // RestartService restarts all tasks in the given Swarm service by incrementing
 // ForceUpdate. This is the standard Docker mechanism for restarting a service
-// without changing its declared spec (image, env, mounts, etc.).
+// without changing its declared spec (image, env, mounts, etc.). A service whose spec uses the
+// deprecated top-level networks is refused before anything is sent (refuseLegacyNetworks).
 func (cli *Client) RestartService(ctx context.Context, serviceID string) error {
-	svc, _, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	svc, raw, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("inspect service %q: %w", serviceID, err)
+	}
+
+	err = refuseLegacyNetworks(raw)
+	if err != nil {
+		return fmt.Errorf("restart service %q: %w", serviceID, err)
 	}
 
 	svc.Spec.TaskTemplate.ForceUpdate++
@@ -161,14 +225,20 @@ func (cli *Client) RestartService(ctx context.Context, serviceID string) error {
 //   - If the spec image is already digest-pinned to a *different* digest, the call is
 //     refused — the user expressed immutable intent via a pinned ref.
 //   - Only the digest suffix of the image ref is changed; no other spec fields are touched.
+//   - A spec using the deprecated top-level networks is refused (refuseLegacyNetworks).
 func (cli *Client) RefreshServiceImageDigest(
 	ctx context.Context,
 	serviceID string,
 	newDigest string,
 ) error {
-	svc, _, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	svc, raw, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("inspect service %q: %w", serviceID, err)
+	}
+
+	err = refuseLegacyNetworks(raw)
+	if err != nil {
+		return fmt.Errorf("refresh service %q: %w", serviceID, err)
 	}
 
 	currentImage := svc.Spec.TaskTemplate.ContainerSpec.Image

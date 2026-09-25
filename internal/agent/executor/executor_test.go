@@ -41,6 +41,7 @@ type mockOps struct {
 	stopContainerFn    func(ctx context.Context, id string) error
 	removeContainerFn  func(ctx context.Context, id string) error
 	restartServiceFn   func(ctx context.Context, id string) error
+	refreshServiceFn   func(ctx context.Context, id, digest string) error
 	removeServiceFn    func(ctx context.Context, id string) error
 	removeNetworkFn    func(ctx context.Context, id string) error
 	removeVolumeFn     func(ctx context.Context, name string) error
@@ -127,7 +128,11 @@ func (m *mockOps) RemoveSecret(ctx context.Context, id string) error {
 	return nil
 }
 
-func (*mockOps) RefreshServiceImageDigest(_ context.Context, _, _ string) error {
+func (m *mockOps) RefreshServiceImageDigest(ctx context.Context, id, digest string) error {
+	if m.refreshServiceFn != nil {
+		return m.refreshServiceFn(ctx, id, digest)
+	}
+
 	return nil
 }
 
@@ -851,6 +856,70 @@ func TestExecutor_ResourceRemoval_UnsupportedIsItsOwnErrorCode(t *testing.T) {
 	// The reason travels with it: the UI renders it verbatim, so it must not be swallowed.
 	if !strings.Contains(result.Error.Message, "some-plugin") {
 		t.Errorf("message = %q, want it to carry the blocked reason", result.Error.Message)
+	}
+}
+
+// TestExecutor_ServiceUpdate_UnsupportedIsItsOwnErrorCode: a service update refused before it
+// reached the engine is a policy answer, for a restart and a digest refresh alike. Any other error
+// from the same calls stays an ordinary failure.
+func TestExecutor_ServiceUpdate_UnsupportedIsItsOwnErrorCode(t *testing.T) {
+	t.Parallel()
+
+	refused := fmt.Errorf("restart service %q: %w: redeploy the service",
+		"svc-1", dockerclient.ErrServiceUpdateUnsupported)
+
+	cases := []struct {
+		name     string
+		action   wire.ActionType
+		err      error
+		wantCode wire.ErrorCode
+	}{
+		{
+			"restart refused",
+			wire.ActionServiceRestart,
+			refused,
+			wire.ErrorCodeServiceUpdateUnsupported,
+		},
+		{
+			"refresh refused",
+			wire.ActionServiceDigestRefresh,
+			refused,
+			wire.ErrorCodeServiceUpdateUnsupported,
+		},
+		{"restart failed", wire.ActionServiceRestart, errDockerFail, wire.ErrorCodeInternal},
+		{"refresh failed", wire.ActionServiceDigestRefresh, errDockerFail, wire.ErrorCodeInternal},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ops := &mockOps{
+				restartServiceFn: func(context.Context, string) error { return tc.err },
+				refreshServiceFn: func(context.Context, string, string) error { return tc.err },
+			}
+
+			result := executor.New(ops, func() {}).Execute(context.Background(),
+				&wire.ActionRequestPayload{
+					OperationID: "op-1",
+					Action:      tc.action,
+					TargetID:    "svc-1",
+					Params:      map[string]string{"digest": "sha256:abc"},
+				})
+
+			if result.Status != wire.ActionStatusFailure {
+				t.Fatalf("status = %q, want failure", result.Status)
+			}
+
+			if result.Error == nil || result.Error.Code != tc.wantCode {
+				t.Fatalf("error = %+v, want code %q", result.Error, tc.wantCode)
+			}
+
+			if tc.wantCode == wire.ErrorCodeServiceUpdateUnsupported &&
+				!strings.Contains(result.Error.Message, "redeploy") {
+				t.Errorf("message = %q, want it to carry the remedy", result.Error.Message)
+			}
+		})
 	}
 }
 

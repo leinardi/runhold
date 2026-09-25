@@ -353,19 +353,20 @@ type ErrorOutcome struct {
 type ErrorCode string
 
 const (
-	// ErrDockerUnavailable and the ten codes after it are what an agent can report: they mirror the
-	// wire.ErrorCode constants one for one.
-	ErrDockerUnavailable    ErrorCode = "docker_unavailable"
-	ErrNotFound             ErrorCode = "not_found"
-	ErrConflict             ErrorCode = "conflict"
-	ErrInternal             ErrorCode = "internal"
-	ErrLogDriverUnsupported ErrorCode = "log_driver_unsupported"
-	ErrTooLarge             ErrorCode = "too_large"
-	ErrTimeoutReported      ErrorCode = "timeout"
-	ErrTooManyStreams       ErrorCode = "too_many_streams"
-	ErrShellNotFound        ErrorCode = "shell_not_found"
-	ErrTerminalDisabled     ErrorCode = "terminal_disabled"
-	ErrRemovalUnsupported   ErrorCode = "removal_unsupported"
+	// ErrDockerUnavailable and the eleven codes after it are what an agent can report: they mirror
+	// the wire.ErrorCode constants one for one.
+	ErrDockerUnavailable        ErrorCode = "docker_unavailable"
+	ErrNotFound                 ErrorCode = "not_found"
+	ErrConflict                 ErrorCode = "conflict"
+	ErrInternal                 ErrorCode = "internal"
+	ErrLogDriverUnsupported     ErrorCode = "log_driver_unsupported"
+	ErrTooLarge                 ErrorCode = "too_large"
+	ErrTimeoutReported          ErrorCode = "timeout"
+	ErrTooManyStreams           ErrorCode = "too_many_streams"
+	ErrShellNotFound            ErrorCode = "shell_not_found"
+	ErrTerminalDisabled         ErrorCode = "terminal_disabled"
+	ErrRemovalUnsupported       ErrorCode = "removal_unsupported"
+	ErrServiceUpdateUnsupported ErrorCode = "service_update_unsupported"
 
 	// ErrCanceled and the five codes after it are decided by the controller, when no agent answer
 	// settles the operation.
@@ -514,11 +515,24 @@ var (
 		EndAgentDisconnected: {}, EndAgentStopped: {},
 	}
 	errorCodes = map[ErrorCode]struct{}{
-		ErrDockerUnavailable: {}, ErrNotFound: {}, ErrConflict: {}, ErrInternal: {},
-		ErrLogDriverUnsupported: {}, ErrTooLarge: {}, ErrTimeoutReported: {},
-		ErrTooManyStreams: {}, ErrShellNotFound: {}, ErrTerminalDisabled: {},
-		ErrRemovalUnsupported: {}, ErrCanceled: {}, ErrSendFailed: {}, ErrOrphaned: {},
-		ErrRunFailed: {}, ErrUnrecognizedStatus: {}, ErrMalformedPayload: {},
+		ErrDockerUnavailable:        {},
+		ErrNotFound:                 {},
+		ErrConflict:                 {},
+		ErrInternal:                 {},
+		ErrLogDriverUnsupported:     {},
+		ErrTooLarge:                 {},
+		ErrTimeoutReported:          {},
+		ErrTooManyStreams:           {},
+		ErrShellNotFound:            {},
+		ErrTerminalDisabled:         {},
+		ErrRemovalUnsupported:       {},
+		ErrServiceUpdateUnsupported: {},
+		ErrCanceled:                 {},
+		ErrSendFailed:               {},
+		ErrOrphaned:                 {},
+		ErrRunFailed:                {},
+		ErrUnrecognizedStatus:       {},
+		ErrMalformedPayload:         {},
 	}
 	reasonSlugs = map[ReasonSlug]struct{}{
 		ReasonBindingMismatch:            {},

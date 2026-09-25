@@ -120,19 +120,27 @@ func WriteActionAccepted(resp http.ResponseWriter, operationID, message string) 
 // WriteActionFailure reports an action the agent ran and refused, carrying the agent's own code and
 // message so a client can tell "no such container" from "device or resource busy".
 //
-// 500 in every case: the controller worked, the agent worked, and the operation did not. A failure
-// reported without any detail still gets a code and a sentence rather than an empty envelope,
-// because a client that switches on the code must always find one.
+// 500 in general: the controller worked, the agent worked, and the operation did not. The one
+// exception is a policy refusal the agent made before touching the engine -- a service update that
+// would change what the service declares -- which is 409: nothing failed, the request conflicts
+// with the state of the resource, and it will keep conflicting until the resource changes. A
+// failure reported without any detail still gets a code and a sentence rather than an empty
+// envelope, because a client that switches on the code must always find one.
 func WriteActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {
 	code := CodeActionFailed
 	message := "action failed"
+	status := http.StatusInternalServerError
 
 	if result.Error != nil {
 		code = string(result.Error.Code)
 		message = result.Error.Message
+
+		if result.Error.Code == wire.ErrorCodeServiceUpdateUnsupported {
+			status = http.StatusConflict
+		}
 	}
 
-	WriteError(resp, http.StatusInternalServerError, code, message)
+	WriteError(resp, status, code, message)
 }
 
 // WriteIncompleteRecord writes the 207 Multi-Status body for a performed-but-unrecorded mutation.

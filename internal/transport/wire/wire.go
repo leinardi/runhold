@@ -147,6 +147,12 @@ const (
 	// ErrorCodeInternal because nothing went wrong and nothing was attempted: the answer is a
 	// policy decision the UI shows verbatim, and retrying it will never help.
 	ErrorCodeRemovalUnsupported ErrorCode = "removal_unsupported"
+	// ErrorCodeServiceUpdateUnsupported reports a service restart or digest refresh refused before
+	// anything was sent, because the update would change what the service declares -- today, a
+	// spec that still attaches networks through the deprecated top-level field. Its own code for
+	// the same reason as ErrorCodeRemovalUnsupported: nothing was attempted, and retrying will
+	// not help until the service is redeployed.
+	ErrorCodeServiceUpdateUnsupported ErrorCode = "service_update_unsupported"
 	// ErrorCodeServiceLogsUnsupported ends a service log stream for a service whose spec has no
 	// container -- a plugin or network-attachment runtime -- so there is no log to read at all.
 	ErrorCodeServiceLogsUnsupported ErrorCode = "service_logs_unsupported"

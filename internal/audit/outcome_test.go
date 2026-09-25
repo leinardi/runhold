@@ -23,6 +23,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 func TestParseOutcome_Accepts(t *testing.T) {
@@ -80,6 +82,13 @@ func TestParseOutcome_Accepts(t *testing.T) {
 		{
 			name: "error",
 			raw:  `{"kind":"error","error":{"code":"timeout"}}`,
+			kind: KindError,
+		},
+		{
+			// An agent's refused service update: without its allowlist entry the outcome would be
+			// dropped, and the audit event would lose the code that says why nothing happened.
+			name: "error refusing a service update",
+			raw:  `{"kind":"error","error":{"code":"service_update_unsupported"}}`,
 			kind: KindError,
 		},
 	}
@@ -336,6 +345,34 @@ func TestMarshalOutcome(t *testing.T) {
 
 		if parsed.Kind != KindLifecycle || parsed.Lifecycle.PriorState != PriorExited {
 			t.Errorf("round-tripped outcome = %+v, want the lifecycle arm intact", parsed)
+		}
+	})
+
+	// A refused service update is the agent's code, carried through the allowlist: it must be
+	// stored and read back, not dropped as a code this package does not name.
+	t.Run("refused service update round-trips", func(t *testing.T) {
+		t.Parallel()
+
+		evt := &Event{
+			Action: "service.restart",
+			Outcome: &Outcome{
+				Kind:  KindError,
+				Error: &ErrorOutcome{Code: ErrorCode(wire.ErrorCodeServiceUpdateUnsupported)},
+			},
+		}
+
+		stored := evt.MarshalOutcome()
+		if !stored.Valid {
+			t.Fatal("a refused service update stored NULL")
+		}
+
+		parsed, ok := ParseOutcome([]byte(stored.String))
+		if !ok || parsed.Error == nil || parsed.Error.Code != ErrServiceUpdateUnsupported {
+			t.Errorf(
+				"round-tripped outcome = %+v, want code %q",
+				parsed,
+				ErrServiceUpdateUnsupported,
+			)
 		}
 	})
 

@@ -35,6 +35,11 @@ repo/image:latest → repo/image:stable
 repo/image@sha256:old → repo/image@sha256:new
 ```
 
+A Swarm service whose spec still attaches networks through the deprecated top-level
+`Spec.Networks` field is not refreshed: the agent refuses with `service_update_unsupported`
+before sending anything, because the update would drop those networks. See
+[edge cases §15.15](edge-cases.md#1515-services-with-legacy-top-level-networks).
+
 ### 9.3 Digest-Pinned Images
 
 Images declared with an explicit digest should be monitor-only by default.

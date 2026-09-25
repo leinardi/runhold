@@ -227,3 +227,38 @@ func TestServiceActions_FailureWithoutDetailResponse(t *testing.T) {
 		})
 	}
 }
+
+// TestServiceActions_UpdateRefusalIsAConflict pins the one agent refusal that is not a 500: a
+// restart or refresh the agent declined because the update would drop what the service declares.
+// Nothing failed and nothing was sent to the engine, and the request will keep conflicting with the
+// service until it is redeployed, which is what 409 says. The agent's code and message still travel.
+func TestServiceActions_UpdateRefusalIsAConflict(t *testing.T) {
+	t.Parallel()
+
+	const message = "service update is not supported for this service: redeploy it"
+
+	for _, action := range serviceActions {
+		if action.name == "remove" {
+			continue
+		}
+
+		t.Run(action.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := serveServiceAction(t, &action,
+				func(t *testing.T, agentHub *hub.Hub, agentID string) {
+					t.Helper()
+					apitest.FailOnce(t, agentHub, agentID,
+						wire.ErrorCodeServiceUpdateUnsupported, message)
+				})
+
+			apitest.RequireStatus(t, rec, http.StatusConflict)
+
+			body := apitest.Decode[apitest.ActionErrorBody](t, rec)
+			if body.Code != string(wire.ErrorCodeServiceUpdateUnsupported) ||
+				body.Message != message {
+				t.Errorf("body = %+v, want the agent's code and message", body)
+			}
+		})
+	}
+}
