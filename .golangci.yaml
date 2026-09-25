@@ -48,8 +48,8 @@ linters:
             - pkg: "github.com/docker/docker/"
               desc: >-
                 Docker SDK access only via internal/dockerclient, which is built on
-                github.com/moby/moby; this v28 module is left to the integration harness alone —
-                IaC safety boundary.
+                github.com/moby/moby; this v28 module is no longer a dependency and stays denied
+                so it cannot come back — IaC safety boundary.
             - pkg: "github.com/moby/moby/"
               desc: >-
                 Docker SDK (github.com/moby/moby/client and api) access only via

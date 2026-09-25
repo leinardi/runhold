@@ -34,8 +34,8 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/swarm"
+	dockerclient "github.com/moby/moby/client"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -416,10 +416,7 @@ func (p *MultipassProvider) listVMsByPrefix(ctx context.Context, prefix string) 
 }
 
 func waitForDockerDaemon(ctx context.Context, vmIP string, timeout time.Duration) error {
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost("tcp://"+vmIP+":2375"),
-		dockerclient.WithAPIVersionNegotiation(),
-	)
+	cli, err := dockerclient.New(dockerclient.WithHost("tcp://" + vmIP + ":2375"))
 	if err != nil {
 		return fmt.Errorf("create Docker client for %s: %w", vmIP, err)
 	}
@@ -431,7 +428,7 @@ func waitForDockerDaemon(ctx context.Context, vmIP string, timeout time.Duration
 	defer ticker.Stop()
 
 	for {
-		_, pingErr := cli.Ping(ctx)
+		_, pingErr := cli.Ping(ctx, dockerclient.PingOptions{})
 		if pingErr == nil {
 			return nil
 		}
@@ -452,16 +449,13 @@ func (*MultipassProvider) initSwarmOnVMs(
 	ctx context.Context,
 	manager *multipassVMNode,
 ) (swarm.JoinTokens, error) {
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost("tcp://"+manager.vmIP+":2375"),
-		dockerclient.WithAPIVersionNegotiation(),
-	)
+	cli, err := dockerclient.New(dockerclient.WithHost("tcp://" + manager.vmIP + ":2375"))
 	if err != nil {
 		return swarm.JoinTokens{}, fmt.Errorf("connect to manager %q: %w", manager.name, err)
 	}
 	defer cli.Close()
 
-	_, err = cli.SwarmInit(ctx, swarm.InitRequest{
+	_, err = cli.SwarmInit(ctx, dockerclient.SwarmInitOptions{
 		ListenAddr:    "0.0.0.0:" + swarmManagePort,
 		AdvertiseAddr: manager.vmIP,
 	})
@@ -469,12 +463,12 @@ func (*MultipassProvider) initSwarmOnVMs(
 		return swarm.JoinTokens{}, fmt.Errorf("swarm init on %q: %w", manager.name, err)
 	}
 
-	info, err := cli.SwarmInspect(ctx)
+	info, err := cli.SwarmInspect(ctx, dockerclient.SwarmInspectOptions{})
 	if err != nil {
 		return swarm.JoinTokens{}, fmt.Errorf("swarm inspect on %q: %w", manager.name, err)
 	}
 
-	return info.JoinTokens, nil
+	return info.Swarm.JoinTokens, nil
 }
 
 func (*MultipassProvider) joinVMWorkers(
@@ -486,15 +480,12 @@ func (*MultipassProvider) joinVMWorkers(
 	remoteAddr := managerIP + ":" + swarmManagePort
 
 	for _, worker := range workers {
-		cli, err := dockerclient.NewClientWithOpts(
-			dockerclient.WithHost("tcp://"+worker.vmIP+":2375"),
-			dockerclient.WithAPIVersionNegotiation(),
-		)
+		cli, err := dockerclient.New(dockerclient.WithHost("tcp://" + worker.vmIP + ":2375"))
 		if err != nil {
 			return fmt.Errorf("connect to worker %q: %w", worker.name, err)
 		}
 
-		err = cli.SwarmJoin(ctx, swarm.JoinRequest{
+		_, err = cli.SwarmJoin(ctx, dockerclient.SwarmJoinOptions{
 			ListenAddr:  "0.0.0.0:" + swarmManagePort,
 			RemoteAddrs: []string{remoteAddr},
 			JoinToken:   workerToken,
@@ -514,10 +505,7 @@ func (*MultipassProvider) waitForVMSwarmReady(
 	manager *multipassVMNode,
 	totalNodes int,
 ) error {
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost("tcp://"+manager.vmIP+":2375"),
-		dockerclient.WithAPIVersionNegotiation(),
-	)
+	cli, err := dockerclient.New(dockerclient.WithHost("tcp://" + manager.vmIP + ":2375"))
 	if err != nil {
 		return fmt.Errorf("connect to manager %q: %w", manager.name, err)
 	}
@@ -529,12 +517,12 @@ func (*MultipassProvider) waitForVMSwarmReady(
 	defer ticker.Stop()
 
 	for {
-		nodes, listErr := cli.NodeList(ctx, swarm.NodeListOptions{})
+		listed, listErr := cli.NodeList(ctx, dockerclient.NodeListOptions{})
 		if listErr == nil {
 			ready := 0
 
-			for idx := range nodes {
-				if nodes[idx].Status.State == swarm.NodeStateReady {
+			for idx := range listed.Items {
+				if listed.Items[idx].Status.State == swarm.NodeStateReady {
 					ready++
 				}
 			}

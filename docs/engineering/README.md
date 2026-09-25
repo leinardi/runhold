@@ -7,7 +7,7 @@ contract, and nothing here constrains the product.
 | --- | --- |
 | [`going-public.md`](going-public.md) | The checklist for the day this repository stops being private: branch protection, the gates that exist only in pre-commit today, scheduled scanning, licensing, and the two things that fail silently — private base images a fork cannot pull, and a CI workflow that checks nothing on a push |
 | [`health-audit.md`](health-audit.md) | Rerun every milestone: the dependency scan and its triage, the three audit prompts, and the four metrics that only mean something compared with the previous run |
-| `health-audits/<version>.md` | One committed file per milestone, holding that run's triage table, its three reports and its four readings. The directory appears with the first audit |
+| `health-audits/<version>.md` | One committed file per milestone, holding that run's triage table, its three reports and its four readings. The first, [`v0.8.0`](health-audits/v0.8.0.md), is still open and holds only its dependency triage |
 | [`idle-cost-audit.md`](idle-cost-audit.md) | What a controller and an agent cost a host that is doing nothing, measured on the lab: the three conditions it compares, what each subsystem was found to cost, and what the numbers deliberately do not attribute; a follow-up splits the daemon's share by endpoint and measures the cost after the fixes |
 | [`workload-detail-component-map.md`](workload-detail-component-map.md) | Which file renders which part of the Workload Detail page, reconciled against the console prototype, and the divergences that are deliberate |
 | [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |
