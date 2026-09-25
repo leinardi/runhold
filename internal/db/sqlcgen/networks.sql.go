@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const deleteLocalNetworkByAgent = `-- name: DeleteLocalNetworkByAgent :exec
+DELETE FROM networks WHERE network_id = ? AND agent_id = ? AND scope <> 'swarm'
+`
+
+type DeleteLocalNetworkByAgentParams struct {
+	NetworkID string
+	AgentID   sql.NullString
+}
+
+// A removal an agent reports reaches only a network that agent owns and that is not swarm-scoped.
+// A swarm-scoped network is one cluster-wide object every node reports, and a node-local destroy
+// (its last task leaving that node) says nothing about whether it still exists; it leaves the
+// inventory only through the confirmed leader's prune (PruneSwarmNetworksNotIn).
+func (q *Queries) DeleteLocalNetworkByAgent(ctx context.Context, arg DeleteLocalNetworkByAgentParams) error {
+	_, err := q.db.ExecContext(ctx, deleteLocalNetworkByAgent, arg.NetworkID, arg.AgentID)
+	return err
+}
+
 const deleteNetworkByID = `-- name: DeleteNetworkByID :exec
 DELETE FROM networks WHERE network_id = ?
 `

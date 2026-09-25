@@ -33,9 +33,9 @@ import (
 const clusterAuthorityConfirmThreshold = 2
 
 // ClusterAuthorityAgentID returns the agent ID of the session that currently holds confirmed
-// cluster-wide authority (services/configs/secrets, and therefore node membership), and false when
-// no session holds it — nobody has claimed leadership, the holder disconnected, or its claim is not
-// yet confirmed past clusterAuthorityConfirmThreshold.
+// cluster-wide authority (services/configs/secrets and swarm-scoped networks, and therefore node
+// membership), and false when no session holds it — nobody has claimed leadership, the holder
+// disconnected, or its claim is not yet confirmed past clusterAuthorityConfirmThreshold.
 //
 // It is the read side of the coverage algorithm's Step 2 for leader-only evidence. Like
 // CurrentSessionID this is live hub state by design: leadership is re-decided per snapshot from
@@ -106,10 +106,11 @@ func (hub *Hub) revokeClusterWideAuthorityIfHeldBy(sess *session) {
 }
 
 // decideClusterWideAuthorityLocked implements the cluster-wide authority state machine for one
-// manager-only, cluster-wide-kind snapshot (services/configs/secrets) reported by sess with the
-// given self-reported isLeader flag — see clusterAuthorityAgent/Streak/Fenced for the rules this
-// enforces. Must be called with clusterAuthorityMu held, and the caller must keep holding it for
-// as long as it acts on the returned decision (see clusterWideStep): releasing it in between would
+// snapshot carrying cluster-wide data (services/configs/secrets, or a complete network list, whose
+// swarm-scoped half is cluster-wide) reported by sess with the given self-reported isLeader flag —
+// see clusterAuthorityAgent/Streak/Fenced for the rules this enforces. Must be called with
+// clusterAuthorityMu held, and the caller must keep holding it for as long as it acts on the
+// returned decision (see clusterWideKindsStep): releasing it in between would
 // let a concurrent claim from another session invalidate a decision that has already been, or is
 // about to be, applied to the database.
 func (hub *Hub) decideClusterWideAuthorityLocked(
@@ -206,15 +207,27 @@ func applyClusterWideKind[T any](
 }
 
 // clusterWideKindsStep builds the single snapshotStep that applies every cluster-wide kind
-// (services, configs, secrets) this envelope carries. Authority is decided exactly ONCE for the
-// whole envelope — not once per kind — and clusterAuthorityMu is held across applying that one
-// decision to all three kinds, not just across the decision itself. Both of these fix a real bug
+// (services, configs, secrets) this envelope carries, and prunes swarm-scoped networks when it
+// carries a complete network list. Authority is decided exactly ONCE for the whole envelope — not
+// once per kind — and clusterAuthorityMu is held across applying that one decision to every kind
+// and to the network prune, not just across the decision itself. Both of these fix a real bug
 // found in an earlier version of this design: deciding (and thus advancing the confirm streak)
 // separately per kind meant a single full snapshot carrying all three kinds could reach
 // clusterAuthorityConfirmThreshold by its second kind and start pruning within its own first-ever
 // message; and releasing the lock between kinds let a genuinely different agent's snapshot
 // interleave its own claim mid-envelope, reclaim authority, and have this envelope's later kinds
 // prune under credentials that had already been revoked by the time they ran.
+//
+// A complete network list takes part in that one decision exactly as a cluster-wide kind does, even
+// when it is all the envelope carries: a swarm-scoped network is one cluster-wide object that only
+// the confirmed leader's list can say is gone, and every envelope that could prune one moves the
+// streak, so an IsLeader=false list clears a holder it came from rather than slipping past. A
+// worker's snapshot therefore reaches the decision too, always as a non-leader, which changes
+// nothing: a worker never holds authority and is never fenced. The one exception is a network-only
+// list from an agent that does not report leadership on it (reportsNetworkLeadership), whose
+// IsLeader=false is an unset field rather than an answer. The prune itself runs here, under
+// the lock, and before the envelope's own network upserts in the networks step; that order is
+// harmless, since the keep list is the payload's own network IDs rather than anything read back.
 //
 // knownServiceIDs (pre-allocated by the caller, empty) is filled in-place with the service IDs
 // actually persisted after this step — read back from the database, not from payload.Services —
@@ -239,6 +252,14 @@ func (hub *Hub) clusterWideKindsStep(
 		kinds[wire.KindSecret] ||
 		len(payload.Services) > 0 || len(payload.Configs) > 0 || len(payload.Secrets) > 0
 
+	// Only a complete, declared network list can prune, so only that one needs the decision: a
+	// network upsert is last-writer-wins by design and needs no authority at all. The list's
+	// IsLeader must also be a real answer: it is in a snapshot that carries cluster-wide kinds,
+	// whose leadership samples have always bracketed the network list, and in a network-only list
+	// only from an agent that says it samples there too (see reportsNetworkLeadership).
+	networkAuthority := kinds[wire.KindNetwork] && kindComplete(payload, wire.KindNetwork) &&
+		(anyClusterWideKind || reportsNetworkLeadership(sess))
+
 	return func(ctx context.Context, agentID string) error {
 		return hub.runClusterWideKindsStep(
 			ctx,
@@ -247,9 +268,21 @@ func (hub *Hub) clusterWideKindsStep(
 			kinds,
 			sess,
 			knownServiceIDs,
-			anyClusterWideKind,
+			anyClusterWideKind || networkAuthority,
+			networkAuthority,
 		)
 	}
+}
+
+// reportsNetworkLeadership reports whether sess's agent sets IsLeader on a network-only list. An
+// agent below wire.ProtocolVersionNetworkLeaderClaim, or one that has not said hello yet, sends
+// every such list as IsLeader=false whatever its node's role; letting that list decide would read a
+// field it never filled in as a demotion. Its network-only lists therefore stay out of the decision
+// entirely, as every network list was before swarm-scoped networks were pruned here: they upsert,
+// and prune only local networks.
+func reportsNetworkLeadership(sess *session) bool {
+	return sess.helloSeen.Load() &&
+		sess.protocolVersion.Load() >= wire.ProtocolVersionNetworkLeaderClaim
 }
 
 // runClusterWideKindsStep is clusterWideKindsStep's returned snapshotStep body, split out to keep
@@ -262,11 +295,11 @@ func (hub *Hub) runClusterWideKindsStep(
 	kinds map[wire.InventoryKind]bool,
 	sess *session,
 	knownServiceIDs map[string]bool,
-	anyClusterWideKind bool,
+	decideAuthority, networkAuthority bool,
 ) error {
 	canUpsert, canPrune := true, false
 
-	if anyClusterWideKind {
+	if decideAuthority {
 		hub.clusterAuthorityMu.Lock()
 		defer hub.clusterAuthorityMu.Unlock()
 
@@ -321,6 +354,11 @@ func (hub *Hub) runClusterWideKindsStep(
 		return err
 	}
 
+	err = hub.pruneSwarmNetworksIfLeaderConfirmed(ctx, canPrune && networkAuthority, payload)
+	if err != nil {
+		return err
+	}
+
 	err = hub.applyNodeMembershipIfLeaderConfirmed(ctx, canPrune, kinds, payload)
 	if err != nil {
 		return err
@@ -338,13 +376,43 @@ func (hub *Hub) runClusterWideKindsStep(
 	return nil
 }
 
+// pruneSwarmNetworksIfLeaderConfirmed removes every swarm-scoped network the envelope's complete
+// network list omits, when confirmed — the leader-confirmed canPrune for an envelope whose network
+// list is complete (see clusterWideKindsStep). A manager lists every swarm-scoped network in the
+// cluster whether or not a task of its own uses one, which is what makes the leader's list, and
+// no other, a complete answer.
+func (hub *Hub) pruneSwarmNetworksIfLeaderConfirmed(
+	ctx context.Context,
+	confirmed bool,
+	payload *wire.InventorySnapshotPayload,
+) error {
+	if !confirmed {
+		return nil
+	}
+
+	keep := make([]string, 0, len(payload.Networks))
+	for idx := range payload.Networks {
+		keep = append(keep, payload.Networks[idx].NetworkID)
+	}
+
+	err := hub.queries.PruneSwarmNetworksNotIn(ctx, keep)
+	if err != nil {
+		return fmt.Errorf("prune swarm networks: %w", err)
+	}
+
+	return nil
+}
+
 // applyNodeMembershipIfLeaderConfirmed marks node membership (removed_at) as a state, under the
 // same confirmed-leader gate (canPrune) as services/configs/secrets — never merely per-node
-// upserted (that stays unconditional, last-writer-wins, in the node-upsert step above). A worker's
-// snapshot always declares KindNode (the base kind every agent advertises) but never
-// Service/Config/Secret, so anyClusterWideKind is false for it and canPrune never fires here —
-// "workers must not claim node-list authority" per docs/features/data-model.md "Inventory
-// completeness" holds without a separate check.
+// upserted (that stays unconditional, last-writer-wins, in the node-upsert step above). It is
+// gated on the envelope's own complete node list too, and that is what keeps it out of reach of
+// every envelope but a manager's full snapshot: a worker never declares KindNode (it has no node
+// list; see the collector's buildFullSnapshot), so its snapshot — which does reach the authority
+// decision now, for its network list, always as a non-leader — can never apply membership, and
+// neither can a leader's network-only list, whose canPrune is otherwise genuine. "Workers must not
+// claim node-list authority" per docs/features/data-model.md "Inventory completeness" holds
+// without a separate check.
 func (hub *Hub) applyNodeMembershipIfLeaderConfirmed(
 	ctx context.Context,
 	canPrune bool,

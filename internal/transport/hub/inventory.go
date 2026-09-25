@@ -117,8 +117,9 @@ func (hub *Hub) handleInventorySnapshot(
 		sess.lastGeneration = payload.Generation
 	}
 
-	// Cluster-wide kinds (services/configs/secrets) are gated per-step to the confirmed Swarm
-	// leader session — see decideClusterWideAuthorityLocked and clusterWideStep.
+	// Cluster-wide kinds (services/configs/secrets, and the prune of swarm-scoped networks) are
+	// gated per-step to the confirmed Swarm leader session — see decideClusterWideAuthorityLocked
+	// and clusterWideKindsStep.
 	for _, step := range hub.snapshotSteps(&payload, kinds, sess) {
 		err = step(ctx, sess.agentID)
 		if err != nil {
@@ -170,18 +171,21 @@ func (hub *Hub) recordInventoryCoverage(
 	}
 }
 
-// clusterWideArrayKeys maps each cluster-wide InventoryKind to its InventorySnapshotPayload JSON
-// field name — see validateClusterWideArraysPresent.
+// clusterWideArrayKeys maps each InventoryKind whose absence-based prune tombstones to its
+// InventorySnapshotPayload JSON field name — see validateClusterWideArraysPresent. Networks are
+// here for their swarm-scoped half: a confirmed leader's network list prunes and permanently
+// tombstones every swarm-scoped network it omits (PruneSwarmNetworksNotIn).
 var clusterWideArrayKeys = map[wire.InventoryKind]string{
 	wire.KindService: "services",
 	wire.KindConfig:  "configs",
 	wire.KindSecret:  "secrets",
+	wire.KindNetwork: "networks",
 }
 
 // validateClusterWideArraysPresent rejects a snapshot that declares a cluster-wide kind
 // authoritative (kinds[...]) without actually including that kind's array in the raw JSON
 // payload. Go's JSON decoding cannot tell an omitted or explicit-null field apart from a
-// genuinely empty []: InventorySnapshotPayload.Services (and Configs/Secrets) decode to a nil
+// genuinely empty []: InventorySnapshotPayload.Services (and Configs/Secrets/Networks) decode to a nil
 // slice either way, and a nil slice applied as an authoritative keep-list prunes — and
 // permanently tombstones, see resource_tombstones — every existing row of that kind. A real agent
 // never sends this combination (collector.go always includes the array, even empty, for any kind
@@ -245,7 +249,12 @@ func (hub *Hub) handleInventoryDelta(ctx context.Context, sess *session, env *wi
 				hub.publishContainerStatusChanged(item.ID, "removed", "")
 			}
 		case wire.KindNetwork:
-			err = hub.queries.DeleteNetworkByID(ctx, item.ID)
+			// Only a non-swarm network this agent owns. A swarm-scoped network's destroy event on
+			// one node means its last task left that node, not that the network is gone; deleting
+			// the row on it made the network vanish from the inventory, and answer 404 to a
+			// removal, every time a task moved. It leaves through the confirmed leader's prune
+			// instead (clusterWideKindsStep), so an older agent's delta for one is a no-op.
+			err = hub.queries.DeleteLocalNetwork(ctx, item.ID, sess.agentID)
 		case wire.KindVolume:
 			err = hub.queries.DeleteVolumeByNameAndAgent(ctx, &db.DeleteVolumeByNameAndAgentParams{
 				VolumeName: item.ID,
@@ -348,9 +357,10 @@ type snapshotStep func(ctx context.Context, agentID string) error
 // before referencing rows. tasks.service_id FK requires services before tasks;
 // tasks.node_id FK requires nodes before tasks.
 //
-// sess identifies the reporting connection for the cluster-wide (services/configs/secrets) step —
-// see clusterWideKindsStep and decideClusterWideAuthorityLocked; a non-authoritative snapshot's
-// items for those three kinds are dropped entirely rather than merely having their prune skipped,
+// sess identifies the reporting connection for the cluster-wide (services/configs/secrets, and the
+// swarm-network prune) step — see clusterWideKindsStep and decideClusterWideAuthorityLocked; a
+// non-authoritative snapshot's items for those three kinds are dropped entirely rather than merely
+// having their prune skipped,
 // since Runhold only trusts the confirmed Swarm leader to mutate cluster-wide inventory at all —
 // see InventorySnapshotPayload.IsLeader.
 func (hub *Hub) snapshotSteps(
@@ -442,7 +452,9 @@ func (hub *Hub) snapshotSteps(
 			payload.Networks,
 			func(rec *wire.NetworkRecord) string { return rec.NetworkID },
 			hub.store.UpsertNetwork,
-			hub.queries.PruneNetworksNotIn,
+			// Local networks only: swarm-scoped rows are pruned in clusterWideKindsStep, under
+			// the authority decision, since no one node's list is a complete list of them.
+			hub.queries.PruneLocalNetworksNotIn,
 			"networks",
 			kinds[wire.KindNetwork] && kindComplete(payload, wire.KindNetwork),
 		),

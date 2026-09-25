@@ -126,8 +126,8 @@ type Hub struct {
 	pingTimeout  time.Duration
 
 	// clusterAuthorityMu guards clusterAuthorityAgent/Streak below AND is held for the full
-	// decide-then-apply span of every cluster-wide (services/configs/secrets) snapshot step — see
-	// decideClusterWideAuthorityLocked and clusterWideStep. Swarm's own raft leader (docker's
+	// decide-then-apply span of every cluster-wide (services/configs/secrets, swarm-network prune)
+	// snapshot step — see decideClusterWideAuthorityLocked and clusterWideKindsStep. Swarm's own raft leader (docker's
 	// ManagerStatus.Leader, carried as wire.InventorySnapshotPayload.IsLeader) is the only reliable
 	// cluster-wide authority signal the Engine API exposes; a non-leader manager's list can be
 	// answered from a stale local store.View() (SwarmKit does not do a linearizable/ReadIndex read

@@ -22,6 +22,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"github.com/leinardi/runhold/internal/db/sqlcgen"
@@ -121,6 +122,23 @@ func (qrs *Queries) DeleteNetworkByID(ctx context.Context, networkID string) err
 	return nil
 }
 
+// DeleteLocalNetwork removes the network row with the given id when agentID owns it and it is not
+// swarm-scoped, and does nothing otherwise. It is how an agent's removal report is applied: a
+// node-local network is that node's own object, while a swarm-scoped one is a cluster-wide object
+// whose node-local destroy (its last task leaving the node) is not a removal at all. See
+// PruneSwarmNetworksNotIn for how a swarm-scoped network does leave the inventory.
+func (qrs *Queries) DeleteLocalNetwork(ctx context.Context, networkID, agentID string) error {
+	err := qrs.generated.DeleteLocalNetworkByAgent(ctx, sqlcgen.DeleteLocalNetworkByAgentParams{
+		NetworkID: networkID,
+		AgentID:   sql.NullString{String: agentID, Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("delete local network %q for agent %q: %w", networkID, agentID, err)
+	}
+
+	return nil
+}
+
 // ForgetNetwork removes a network row and tombstones it, in one transaction.
 //
 // The tombstone matters most for swarm-scope overlay networks: every node reports them,
@@ -149,10 +167,74 @@ func networkFromRow(row *sqlcgen.Network) Network {
 	}
 }
 
-// PruneNetworksNotIn removes network rows for the given agent whose network_id
-// is not in the provided set. Empty keep removes all rows for the agent.
-func (qrs *Queries) PruneNetworksNotIn(ctx context.Context, agentID string, keep []string) error {
-	return qrs.pruneByAgentNotIn(ctx, "networks", "network_id", agentID, keep)
+// PruneLocalNetworksNotIn removes the given agent's non-swarm network rows whose network_id is not
+// in keep. Empty keep removes all of them. Swarm-scoped rows are never touched here, whoever last
+// reported them: a node lists an overlay only while one of its tasks uses it, so its absence from
+// one node's list says nothing about the network — see PruneSwarmNetworksNotIn.
+func (qrs *Queries) PruneLocalNetworksNotIn(
+	ctx context.Context,
+	agentID string,
+	keep []string,
+) error {
+	return qrs.pruneByAgentNotInWhere(
+		ctx,
+		"networks",
+		"network_id",
+		networkNotSwarmScoped,
+		agentID,
+		keep,
+	)
+}
+
+// PruneSwarmNetworksNotIn removes every swarm-scoped network row whose network_id is not in keep,
+// whichever agent last reported it, and tombstones each one in the same transaction.
+//
+// A swarm-scoped network is one cluster-wide object, like a service, so it is pruned the way
+// services are (pruneAndTombstone): only from a list the caller has established as authoritative —
+// the confirmed Swarm leader's, see internal/transport/hub.clusterWideKindsStep — and with a
+// permanent tombstone, because Swarm never reuses an ID and a worker's snapshot collected before
+// the removal must not insert the row back (inventorystore.UpsertNetwork refuses tombstoned IDs).
+// Networks carry no Swarm version, so the tombstone records version 0 and the row's own
+// collected_at, as ForgetNetwork does.
+func (qrs *Queries) PruneSwarmNetworksNotIn(ctx context.Context, keep []string) error {
+	return qrs.pruneAndTombstoneSelected(ctx, "networks", "network_id", "network",
+		func(pruneTx *sql.Tx) ([]pruneCandidate, error) {
+			return selectSwarmNetworkPruneCandidates(ctx, pruneTx, keep)
+		})
+}
+
+// networkNotSwarmScoped is the condition that keeps an agent-scoped network prune away from
+// swarm-scoped rows.
+const networkNotSwarmScoped = "scope <> 'swarm'"
+
+// selectSwarmNetworkPruneCandidates returns every swarm-scoped network row (within pruneTx) whose
+// network_id is not in keep, each with version 0: the networks table has no version column. keep
+// travels as one JSON array parameter, read back with json_each, so the statement text is the same
+// constant whatever the list holds.
+func selectSwarmNetworkPruneCandidates(
+	ctx context.Context,
+	pruneTx *sql.Tx,
+	keep []string,
+) ([]pruneCandidate, error) {
+	if keep == nil {
+		keep = []string{}
+	}
+
+	keepJSON, err := json.Marshal(keep)
+	if err != nil {
+		return nil, fmt.Errorf("marshal swarm network keep list: %w", err)
+	}
+
+	rows, err := pruneTx.QueryContext(ctx, `
+		SELECT network_id, 0, collected_at FROM networks
+		WHERE scope = 'swarm' AND network_id NOT IN (SELECT value FROM json_each(?))`,
+		string(keepJSON),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("select swarm network prune candidates: %w", err)
+	}
+
+	return scanPruneCandidates(rows, "networks")
 }
 
 func boolToInt64(b bool) int64 {

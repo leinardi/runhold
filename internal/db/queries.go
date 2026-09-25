@@ -533,8 +533,23 @@ func (qrs *Queries) pruneByAgentNotIn(
 	table, idColumn, agentID string,
 	keep []string,
 ) error {
+	return qrs.pruneByAgentNotInWhere(ctx, table, idColumn, "", agentID, keep)
+}
+
+// pruneByAgentNotInWhere is pruneByAgentNotIn narrowed further by filter, an SQL condition that is
+// a caller-controlled constant like table and idColumn. An empty filter narrows nothing.
+func (qrs *Queries) pruneByAgentNotInWhere(
+	ctx context.Context,
+	table, idColumn, filter, agentID string,
+	keep []string,
+) error {
+	where := "agent_id = ?"
+	if filter != "" {
+		where += " AND " + filter
+	}
+
 	if len(keep) == 0 {
-		query := fmt.Sprintf("DELETE FROM %s WHERE agent_id = ?", table)
+		query := fmt.Sprintf("DELETE FROM %s WHERE %s", table, where)
 
 		_, err := qrs.raw().ExecContext(ctx, query, agentID)
 		if err != nil {
@@ -547,8 +562,8 @@ func (qrs *Queries) pruneByAgentNotIn(
 	placeholders := strings.Repeat("?,", len(keep)-1) + "?"
 
 	query := fmt.Sprintf(
-		"DELETE FROM %s WHERE agent_id = ? AND %s NOT IN (%s)",
-		table, idColumn, placeholders,
+		"DELETE FROM %s WHERE %s AND %s NOT IN (%s)",
+		table, where, idColumn, placeholders,
 	)
 
 	args := make([]any, 0, len(keep)+1)
@@ -598,6 +613,21 @@ func (qrs *Queries) pruneAndTombstone(
 	table, idColumn, kind string,
 	keep []string,
 ) error {
+	return qrs.pruneAndTombstoneSelected(ctx, table, idColumn, kind,
+		func(pruneTx *sql.Tx) ([]pruneCandidate, error) {
+			return selectPruneCandidates(ctx, pruneTx, table, idColumn, keep)
+		})
+}
+
+// pruneAndTombstoneSelected is pruneAndTombstone with the candidate selection supplied by the
+// caller, for a table the generic selectPruneCandidates cannot read as it stands (no version
+// column, or not every row eligible). The selection runs inside the same transaction as the delete
+// and the tombstones, for the reason given below.
+func (qrs *Queries) pruneAndTombstoneSelected(
+	ctx context.Context,
+	table, idColumn, kind string,
+	selectCandidates func(*sql.Tx) ([]pruneCandidate, error),
+) error {
 	// The whole select-delete-tombstone sequence below must be one transaction: without it, a
 	// concurrent upsert for a candidate row (e.g. a differently-authoritative snapshot racing
 	// this prune) could commit between this method's own SELECT and DELETE statements — each of
@@ -610,7 +640,7 @@ func (qrs *Queries) pruneAndTombstone(
 	}
 	defer func() { _ = pruneTx.Rollback() }() // no-op once Commit has succeeded
 
-	toDelete, err := selectPruneCandidates(ctx, pruneTx, table, idColumn, keep)
+	toDelete, err := selectCandidates(pruneTx)
 	if err != nil {
 		return err
 	}
@@ -667,6 +697,11 @@ func selectPruneCandidates(
 		return nil, fmt.Errorf("select prune candidates %s: %w", table, err)
 	}
 
+	return scanPruneCandidates(rows, table)
+}
+
+// scanPruneCandidates reads (id, version, collected_at) rows into candidates and closes rows.
+func scanPruneCandidates(rows *sql.Rows, table string) ([]pruneCandidate, error) {
 	var candidates []pruneCandidate
 
 	for rows.Next() {
@@ -687,7 +722,7 @@ func selectPruneCandidates(
 		return nil, fmt.Errorf("close prune candidates %s: %w", table, closeErr)
 	}
 
-	err = rows.Err()
+	err := rows.Err()
 	if err != nil {
 		return nil, fmt.Errorf("iterate prune candidates %s: %w", table, err)
 	}

@@ -233,6 +233,15 @@ const ProtocolVersionAgentLogs = 3
 // action and the browser would wait on a stream that never starts.
 const ProtocolVersionServiceLogs = 4
 
+// ProtocolVersionNetworkLeaderClaim is the lowest protocol version whose agent sets IsLeader on a
+// network-only inventory list, sampled before and after the list call as a service list is. The
+// controller lets such a list take part in the cluster-authority decision, and prune swarm-scoped
+// networks, only from an agent at this version or above: a lower-version agent sends every
+// network-only list with IsLeader false, and reading that as a claim would demote the confirmed
+// leader on every network event its node reports, for the whole of a controller-first upgrade. Its
+// full snapshots are unaffected, since those have always sampled leadership around the network list.
+const ProtocolVersionNetworkLeaderClaim = 5
+
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on
 // any health transition.
