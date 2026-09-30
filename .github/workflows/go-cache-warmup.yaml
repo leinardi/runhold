@@ -30,6 +30,10 @@ concurrency:
   group: go-cache-warmup
   cancel-in-progress: true
 
+# Every job reads the repository and nothing else, unless it says otherwise below.
+permissions:
+  contents: read
+
 jobs:
   go-test:
     uses: ./.github/workflows/go-test.yaml
