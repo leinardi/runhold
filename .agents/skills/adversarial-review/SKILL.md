@@ -30,10 +30,11 @@ diff. Pick the scope from what the user said, defaulting to the most useful:
 
 | User intent | Command |
 | --- | --- |
-| "my work" / "before I commit" / uncommitted | `git status` then `git diff HEAD` (add `git diff --staged` if staged) |
-| a branch / "this PR" / "ready to merge" | `git diff main...HEAD` (merge-base diff; use the repo's default branch) |
+| "my work" / "before I commit" / uncommitted | `git status --short`, then `git diff HEAD`; read untracked files too, which no diff shows |
+| staged changes only | `git diff --staged` |
+| a branch / "this PR" / "ready to merge" | `git diff main...HEAD` (merge-base diff; `main` is this repo's default branch) |
 | a specific commit range | `git diff <base>..<head>` |
-| a GitHub PR number | `gh pr diff <n>` (and `gh pr view <n>` for intent) |
+| a GitHub PR number | `gh pr view <n>` for intent, then `gh pr diff <n>` |
 
 Also read `git log --oneline` for the range and any linked issue/PR body — the stated
 **intent** is what you check the code against. A change that works but does something other
@@ -41,8 +42,9 @@ than what it claims is a finding.
 
 Read every changed file in full, not just the hunks. A hunk looks correct in isolation and
 wrong against the 40 lines above it that git didn't show you. For non-trivial changes, also
-read the callers of what changed — a signature or behavior change is only safe if every
-call site agrees.
+read the callers, implementations, tests and docs of what changed — found with a reference
+search, not assumed from the diff: a signature or behavior change is only safe if every call
+site agrees.
 
 ## 2. Route to the domain skills (path → authority)
 
@@ -89,6 +91,15 @@ These are the ways this codebase breaks that generic reviewers miss. Read
   finding — it will be clobbered or fail CI.
 - **Spec/type parity**: an `internal/api` route without an `api/openapi.yaml` entry, or a
   spec edit without `make api-types`, fails the build. Flag it before CI does.
+- **Release and CI.** `docs/release.md` is the contract and `.github/workflows/release.yaml`
+  implements it; tags are immutable, so the order of the release job is the safety property.
+  The mode comes from fail-closed lookups (only "not found" reads as absent). Each image is
+  built once into the job-local registry, and only the scanned digest is copied to GHCR,
+  hash-checked, attested and signed before it is tagged `:<version>`. A reused image is
+  verified by attestation and signature, never by comparing a rebuilt index. Trivy exceptions
+  live only in `.trivyignore`. Workflows are `contents: read` at the top and widen per job with
+  a comment; every action is pinned to a full SHA and every image a workflow runs to a digest.
+  Breaking any of these is a finding.
 
 ## 4. Adversarial passes — language-agnostic
 
@@ -98,24 +109,28 @@ Do not skim for style. Run these passes, each with a "how would I make this fail
   precedence, negated guards, early returns that skip cleanup, copy-paste that kept the old
   variable. Trace one concrete failing input end to end rather than asserting "looks fine".
 - **Boundaries & nil/empty**: empty slice/map/string, zero, negative, missing key, `nil`
-  receiver/pointer, unset optional, first/last element, single-element collection.
-- **Errors**: swallowed errors, `err` checked then ignored, wrapped-but-not-returned,
-  wrong sentinel, panics on attacker- or user-controlled input, partial writes left on the
-  error path.
+  receiver/pointer, unset optional, first/last element, single-element collection, nil and
+  empty treated as the same thing where they mean different things.
+- **Aliasing**: a returned slice or map that shares its backing store with internal state, so
+  a caller's write changes it; an `append` onto a slice another owner still holds.
+- **Errors**: swallowed errors, `err` checked then ignored, wrapped-but-not-returned, `%v`
+  where `%w` was needed so `errors.Is`/`errors.As` stop matching, wrong sentinel, panics on
+  attacker- or user-controlled input, partial writes left on the error path.
 - **Concurrency**: shared state without a lock, lock held across I/O or a channel op, goroutine
   leak, context not honored, map written from two goroutines, TOCTOU between check and use.
-- **Resources**: unclosed file/conn/rows/response body, missing `defer`, context/timer leak,
-  unbounded growth, N+1 query, work inside a loop that belongs outside it.
+- **Resources**: unclosed file/conn/rows/response body, an ignored `Close` error on a write,
+  missing `defer`, context/timer leak, unbounded growth, N+1 query, work inside a loop that
+  belongs outside it.
 - **Security**: input reaching a query/command/path/HTML without validation, authz check
   missing or after the effect, secret in a log or response, unsafe deserialization, SSRF via
   user-supplied URL, missing rate/size limits.
-- **Contract drift**: does the code do what the commit message / PR / issue claims? Public
-  signature, JSON field, DB column, error code, or config key changed without updating every
-  consumer and the docs/spec.
+- **Contract drift**: does the code do what the commit message / PR / issue claims? A public
+  signature, JSON field, DB column, error code, config key or environment variable changed
+  without updating every consumer and the docs/spec (§5 (e)).
 - **Tests**: does the diff add or change a test for the behavior it introduces? A test that
-  passes against the *old* code (asserts nothing new), that tests mocks instead of behavior,
-  or that was weakened/deleted to make the change pass — all findings. A bug fix with no
-  regression test is a gap worth flagging.
+  passes against the *old* code (asserts nothing new), that asserts on a fake's recorded calls
+  instead of the behavior they produced, or that was weakened/deleted to make the change pass —
+  all findings. A bug fix with no regression test is a gap worth flagging.
 
 Prefer one confirmed, reproducible defect over ten vague "consider"s. If you cannot name the
 input and the resulting wrong behavior, it is not yet a finding — keep digging or drop it.
@@ -161,7 +176,7 @@ gate was green: the tests passed, the linters passed, the i18n unused-key rule w
 before. A test flipped from "X appears" to "X does not appear" is not evidence that X should go —
 it is the deletion wearing the test's clothes.
 
-Ask, in order: which spec line says this surface is retired? If none, this is a blocker-level
+Ask, in order: which spec line says this surface is retired? If none, this is a critical-level
 finding whatever the diff's stated intent was. If one exists, is the diff removing exactly what
 that line retires and no more?
 
@@ -210,23 +225,32 @@ matrix in `AGENTS.md`, and treat a failure as a confirmed finding with the outpu
 | `web/src/**` | `make verify-web` |
 | `api/openapi.yaml` | `make api-types` (expect no diff), then `make verify-web` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
+| `go.mod` / `go.sum`, `web/package*.json` | `make audit-deps` (govulncheck and `npm audit`; network required) |
+| `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` |
+| `.github/workflows/release.yaml` | actionlint via `make check`; a release dry run is the only end-to-end check, so say which steps you could not exercise |
+| anything else | `make check` (pre-commit on all files: markdownlint, yamllint, actionlint, checkmake, shellcheck, …) |
 
-If a gate is impractical here (no Docker, slow integration suite), say so explicitly and
-mark that risk unverified rather than implying it passed.
+golangci-lint may not be on `PATH`; run it through pre-commit. Several hooks rewrite files
+(prettier, markdownlint, the golangci formatters): check `git status` afterwards and report a
+rewrite as a finding instead of reviewing the rewritten tree. A skipped test is not a pass —
+check the `-v` output for `SKIP`. If a gate is impractical here (no Docker, slow integration
+suite, no network for govulncheck), say so explicitly and mark that risk unverified rather
+than implying it passed.
 
 ## 7. Report
 
 Rank by severity, worst first. Nothing is more important than a genuine correctness or
-IaC-safety break; skip pure formatting the linters already catch unless it changes meaning.
-For each finding:
+IaC-safety break: those are normally **critical**. Skip pure formatting the linters
+already catch unless it changes meaning or breaks a required gate. For each finding:
 
-```
-<path>:<line> — <severity: blocker | high | medium | low>: <one-line defect>
+```text
+<path>:<line> — <severity: critical | high | medium | low>: <one-line defect>
   Failure: <the concrete input/state → the wrong result or broken invariant>
   Fix: <the specific change>
 ```
 
-End with a one-line verdict: **block**, **approve with nits**, or **approve** — plus which
-verification gates you actually ran and which you couldn't. If you found nothing, state what
-you tried to break so the "no findings" is credible. Be blunt; do not soften a real defect to
-be polite, and do not invent findings to look thorough.
+Findings first, then open questions or assumptions, then a one-line verdict: **block**,
+**approve with nits**, or **approve** — plus which verification gates you actually ran and which
+you couldn't. If you found nothing, state what you tried to break so the "no findings" is
+credible. Be blunt; do not soften a real defect to be polite, and do not invent findings to look
+thorough.

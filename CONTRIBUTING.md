@@ -47,18 +47,40 @@ CI runs the same checks on every pull request via `golangci-lint-full` in `.gith
 
 - Branch names: `feat/<short-description>`, `fix/<short-description>`, `chore/<short-description>`.
 - Keep PRs focused; one logical change per PR.
-- PR titles should be short and in the imperative mood: _Add digest refresh endpoint_, _Fix service restart error handling_.
+- PR titles are short and in the imperative mood: _Add digest refresh endpoint_, _Fix service restart error handling_. The
+  release notes list pull requests by title.
 - All CI checks must pass before merge.
 
 ## Commit messages
 
-No conventional-commit prefix is required. Start with a capitalized verb in the imperative mood:
+All commits must follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) with a scope:
+`<type>(<scope>)[!]: <description>`. Use the package, area or component as the scope. The `conventional-pre-commit` hook enforces
+this on `commit-msg` (installed by `make pre-commit-install`), and the `conventional-commits` CI job checks it again on every pull
+request.
 
+```text
+fix(terminal): close the session when the agent disconnects
+feat(maintenance): add a prune retention window
+docs(readme): document the agent-compose image
 ```
-Add image digest resolver for Swarm services
-Fix agent heartbeat timeout handling
-Replace manual JSON marshalling with encoding/json
-```
+
+## Versioning
+
+A release with no explicit version is derived by `svu` from the commits since the last `vX.Y.Z` tag:
+
+| Release | Commit |
+| --- | --- |
+| major | any type with `!` before the colon, or a `BREAKING CHANGE:` footer |
+| minor | `feat` |
+| patch | `fix` |
+| none | everything else: `perf`, `refactor`, `build`, `ci`, `chore`, `docs`, `style`, `test`, `revert` |
+
+Pick the type by whether the change should ship: anything users should receive in the binaries, the images or the web UI is a `fix`
+or a `feat`, even a performance improvement or a refactor. See [AGENTS.md](AGENTS.md#commit-messages) for the details, and
+[`docs/release.md`](docs/release.md) for how a release is cut.
+
+Pull requests are merged with merge commits; squash and rebase merging are disabled. Every commit therefore lands on `main` as it
+is, so each one needs a correct type and scope, not just the pull request as a whole.
 
 ## Verification
 

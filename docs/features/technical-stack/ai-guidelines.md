@@ -7,9 +7,10 @@ The project should include explicit guidelines for AI-assisted development.
 Recommended files:
 
 ```text
-CLAUDE.md    — one-line redirect to AGENTS.md (already present)
 AGENTS.md    — canonical AI context file (already present)
 ```
+
+There is no `CLAUDE.md`: Claude Code reads `AGENTS.md` directly.
 
 `CONTRIBUTING.md` documents contributor workflow; see the file in the repo root.
 
