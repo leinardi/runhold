@@ -173,22 +173,31 @@ Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refre
 
 ## Commit messages
 
-All commits MUST be Conventional Commits 1.0.0:
+All commits MUST be Conventional Commits 1.0.0 **with a scope**: `<type>(<scope>)[!]: <description>`, optional blank-line body and
+footers. Enforced by the `conventional-pre-commit` `commit-msg` hook (`--force-scope`, installed by `make pre-commit-install`) and by
+the `conventional-commits` CI job. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`,
+`revert`. Breaking changes use `!` before `:` or a `BREAKING CHANGE:` footer. Release notes are not built from these messages:
+`gh release create --generate-notes` lists the merged pull requests by title. Examples: `fix(terminal): close the session when the
+agent disconnects`, `feat(api)!: remove legacy token`, `ci(release): pin trivy`.
 
-`<type>[scope][!]: <description>` + optional blank-line body + optional blank-line footers.
+Release versions are derived by `svu` from the commits since the last tag, so a wrong type ships a wrong version:
 
-`type` required noun. Use `feat` for features, `fix` for bugs. Other nouns allowed: `docs`,
-`test`, `refactor`, `chore`, `build`, `ci`, `perf`, `style`, `revert`.
+| Release | Commit | Example |
+| --- | --- | --- |
+| major | any type with `!` before the colon, or a `BREAKING CHANGE:` footer | `feat(api)!: remove legacy token` |
+| minor | `feat` | `feat(maintenance): add a prune retention window` |
+| patch | `fix` | `fix(web): keep filters` |
+| none | everything else: `perf`, `refactor`, `build`, `ci`, `chore`, `docs`, `style`, `test`, `revert` | `test(terminal): order the start-versus-close tests with gates` |
 
-`scope` optional noun in `()`. Description required after colon + space. Body free-form. Footers use
-`Token: value` or `Token #value`; footer tokens use `-` not spaces, except `BREAKING CHANGE`.
+The highest bump among the commits wins; with only "none" commits since the last tag, a release with no version fails with
+"nothing to bump".
 
-Breaking change MUST use either `!` before `:` or footer `BREAKING CHANGE: description`.
-`BREAKING-CHANGE` also valid. `BREAKING CHANGE` MUST be uppercase. If `!` used, description
-describes break.
-
-Examples: `feat(api): add restart endpoint`, `fix(web): keep filters`,
-`feat(api)!: remove legacy token`.
+**Pick the type by whether the change should ship, not by what kind of change it is.** Anything that changes the shipped binaries,
+images or web UI and that users should receive is `fix` (or `feat`), even when it is a performance improvement, a refactor or a
+revert. Use `perf`, `refactor`, `style` and `revert` only when the commit is deliberately not meant to trigger a release on its own. A
+`revert` of a shipped `feat` or `fix` is itself a `fix`. `svu` matches `feat`/`fix` anywhere in the subject (e.g. `prefix:` counts
+as `fix:`), so avoid a word ending in `feat` or `fix` directly before a colon in other subjects. PRs land as merge commits, so every
+commit counts, not just the PR title. See [`docs/release.md`](docs/release.md).
 
 ## Validation matrix
 
@@ -207,6 +216,8 @@ Run before considering an edit done:
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
+| `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
+| `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`

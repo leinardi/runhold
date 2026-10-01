@@ -156,10 +156,10 @@ func runtimeFrom(t *testing.T, path string) string {
 }
 
 // TestEveryImageIsBuiltAndReleased: an image that nothing builds is an image nobody signs,
-// attests, or discovers is broken. The release workflow's matrix and the Makefile's DOCKER_TARGETS
-// are two hand-maintained lists of the same set, and a new Dockerfile that lands in neither looks
-// finished while being unreachable — which is exactly what agent-compose was between its own phase
-// and this one.
+// attests, or discovers is broken. The release workflow's IMAGES list, its per-image build and
+// attest steps, and the Makefile's DOCKER_TARGETS are hand-maintained copies of the same set, and a
+// new Dockerfile that lands in none of them looks finished while being unreachable — which is
+// exactly what agent-compose was between its own phase and this one.
 func TestEveryImageIsBuiltAndReleased(t *testing.T) {
 	t.Parallel()
 
@@ -169,18 +169,32 @@ func TestEveryImageIsBuiltAndReleased(t *testing.T) {
 		t.Fatalf("expected the three shipped images, found %v", images)
 	}
 
-	// Membership in the parsed lists, not a substring search over the files: every one of these
-	// names appears elsewhere in both — the release job's artifact list, the Makefile's per-image
-	// variables — so a free-text search would stay green with a matrix entry deleted. And "agent"
-	// is a substring of "agent-compose", which no such search can tell apart.
-	built := matrixEntries(t, readFile(t, releaseWorkflow), "image:")
+	// Membership in the parsed lists and whole-line matches, not a substring search over the
+	// files: every one of these names appears elsewhere in both — the release job's artifact list,
+	// the Makefile's per-image variables — so a free-text search would stay green with an entry
+	// deleted. And "agent" is a substring of "agent-compose", which no such search can tell apart.
+	release := readFile(t, releaseWorkflow)
+	released := workflowEnvList(t, release, "IMAGES")
 	makefile := readFile(t, makefilePath)
 	targets := makeListEntries(t, makefile, "DOCKER_TARGETS")
 
 	for _, image := range images {
-		if !slices.Contains(built, image) {
-			t.Errorf("%s is not in the release image matrix %v: it would never be built, signed "+
-				"or attested", image, built)
+		if !slices.Contains(released, image) {
+			t.Errorf("%s is not in the release workflow's IMAGES %v: it would never be checked, "+
+				"signed or tagged", image, released)
+		}
+
+		// The release job builds and attests each image in a step of its own, so the list above
+		// is not enough: an image with no build step reports no digest, and one with no attest
+		// step is published without provenance.
+		for _, line := range []string{
+			"file: deployments/docker/" + image + ".Dockerfile",
+			"subject-name: ${{ env.IMAGE_PREFIX }}" + image,
+		} {
+			if !hasLine(release, line) {
+				t.Errorf("the release workflow has no `%s` step line: %s would not be built or "+
+					"attested", line, image)
+			}
 		}
 
 		if !slices.Contains(targets, image) {
@@ -197,6 +211,32 @@ func TestEveryImageIsBuiltAndReleased(t *testing.T) {
 			}
 		}
 	}
+}
+
+// workflowEnvList returns the names in a space-separated workflow env value (`KEY: a b c`).
+func workflowEnvList(t *testing.T, workflow, key string) []string {
+	t.Helper()
+
+	for line := range strings.SplitSeq(workflow, "\n") {
+		if value, found := strings.CutPrefix(strings.TrimSpace(line), key+":"); found {
+			return strings.Fields(value)
+		}
+	}
+
+	t.Fatalf("no %s env in %s", key, releaseWorkflow)
+
+	return nil
+}
+
+// hasLine reports whether a line of the file, trimmed, is exactly want.
+func hasLine(file, want string) bool {
+	for line := range strings.SplitSeq(file, "\n") {
+		if strings.TrimSpace(line) == want {
+			return true
+		}
+	}
+
+	return false
 }
 
 // matrixEntries returns the names in a one-line GitHub Actions matrix (`key: [a, b, c]`).
@@ -264,26 +304,26 @@ func definesMakeVar(makefile, name string) bool {
 	return false
 }
 
-// TestImageMatrixIsNotTheBinaryMatrix: the release workflow compiles ./cmd/<name> for its binary
-// matrix, and agent-compose has no such command — it is the agent binary plus two tools. Listing it
-// there would fail the build; listing it only there would leave the image unbuilt.
-func TestImageMatrixIsNotTheBinaryMatrix(t *testing.T) {
+// TestImageListIsNotTheBinaryList: the release workflow compiles ./cmd/<name> for each of its
+// BINARIES, and agent-compose has no such command — it is the agent binary plus two tools. Listing
+// it there would fail the build; listing it only there would leave the image unreleased.
+func TestImageListIsNotTheBinaryList(t *testing.T) {
 	t.Parallel()
 
 	release := readFile(t, releaseWorkflow)
 
-	binaries := matrixEntries(t, release, "binary:")
-	images := matrixEntries(t, release, "image:")
+	binaries := workflowEnvList(t, release, "BINARIES")
+	images := workflowEnvList(t, release, "IMAGES")
 
 	if slices.Contains(binaries, "agent-compose") {
 		t.Errorf(
-			"agent-compose is in the binary matrix %v, but ./cmd/agent-compose does not exist",
+			"agent-compose is in BINARIES %v, but ./cmd/agent-compose does not exist",
 			binaries,
 		)
 	}
 
 	if !slices.Contains(images, "agent-compose") {
-		t.Errorf("agent-compose is missing from the image matrix %v", images)
+		t.Errorf("agent-compose is missing from IMAGES %v", images)
 	}
 }
 
