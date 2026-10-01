@@ -89,7 +89,7 @@ env:
   TRIVY_VERSION: v0.74.0
   # The Node line the web UI is built with, as in frontend.yaml and the
   # controller Dockerfile's web stage.
-  NODE_LINE: "22"
+  NODE_LINE: "24"
 
 jobs:
   # workflow_dispatch lets the caller pick any branch, and the release job holds
