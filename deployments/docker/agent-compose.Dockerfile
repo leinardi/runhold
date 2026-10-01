@@ -65,12 +65,12 @@ RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 # single static binary at /docker-compose. Both are pulled per-platform by BuildKit from the pinned
 # multi-arch index, so the amd64 and arm64 images each get their own architecture's build.
 ########################
-FROM docker.io/library/docker:28.5.2-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d AS docker-cli
+FROM docker.io/library/docker:29.8.1-cli@sha256:018edbc908e08fcc9dbf029c812c34251e9b4719e6f71ca0e5eae2a987d014ca AS docker-cli
 
 # Moving this pin is not a routine dependency bump: the Compose CLI contract this agent depends on
 # (config --hash stability and the fields it covers) is classified against this exact plugin build,
 # so a version change has to be re-validated against that harness before it ships.
-FROM docker.io/docker/compose-bin:v2.40.0@sha256:2e23c7afaab8d4c8bff007913298cb3d26bc8212f212b7513ea8e9783bcab252 AS compose-bin
+FROM docker.io/docker/compose-bin:v5.5.1@sha256:14162382692aae43977f79effa64a499d61de19d4645461881daaf88773f7e74 AS compose-bin
 
 ########################
 # verify: prove the pinned images contain what this image says they do
@@ -89,7 +89,7 @@ FROM docker.io/docker/compose-bin:v2.40.0@sha256:2e23c7afaab8d4c8bff007913298cb3
 # automated dependency updates, so these are the checks standing between such an update and a
 # broken image.
 ########################
-FROM --platform=$BUILDPLATFORM docker.io/library/docker:28.5.2-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d AS verify
+FROM --platform=$BUILDPLATFORM docker.io/library/docker:29.8.1-cli@sha256:018edbc908e08fcc9dbf029c812c34251e9b4719e6f71ca0e5eae2a987d014ca AS verify
 
 ARG TARGETARCH
 

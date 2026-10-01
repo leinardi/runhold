@@ -96,11 +96,13 @@ var denyFixtures = map[string]string{
 	"service.provider": "services:\n  db:\n    provider:\n      type: awesomecloud\n",
 	"topLevel.models":  "models:\n  llm:\n    model: ai/smollm2\n" + baseCompose,
 	"service.models":   baseCompose + "    models:\n      - llm\n",
+	"service.pre_start": baseCompose +
+		"    pre_start:\n      - image: busybox:1.37\n        command: [\"true\"]\n",
 }
 
 // schemaPath is the checked-in key list of the pinned plugin's schema — the other half of the
 // classification contract, which the manifest is diffed against.
-const schemaPath = "testdata/plugin-schema-v2.40.0.yaml"
+const schemaPath = "testdata/plugin-schema-v5.5.1.yaml"
 
 // TestManifestClassifiesEveryKeyOfThePinnedSchema is the test that makes "every other key is
 // inert" an assertion rather than an assumption.

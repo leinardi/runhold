@@ -249,6 +249,14 @@ func (s *scanner) inspectService(name string, service *yaml.Node) error {
 			// A provider service is materialized by an external binary Runhold neither ships nor
 			// reasons about, and it names no image for a refresh to act on.
 			return refuse("service %q is provider-backed, which Runhold does not refresh", name)
+		case "pre_start":
+			// Init containers `up` runs before the service starts. Each step may name its own
+			// `image:`, a second image source like `models:`; refused whole rather than per step,
+			// because even an image-less step is a container the refresh would start unaccounted.
+			return refuse(
+				"service %q uses `pre_start:`, whose init containers this refresh does not account for",
+				name,
+			)
 		case "image":
 			if value.Kind != yaml.ScalarNode {
 				return refuse("service %q has a non-literal image", name)

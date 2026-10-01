@@ -137,9 +137,9 @@ Everything stamped into an artifact comes from the commit rather than from the c
 prefix, the commit date as the build date, and the commit time as BuildKit's `SOURCE_DATE_EPOCH`. The binaries are built with
 `-trimpath`, which is what lets a recovery check published assets by sha256.
 
-The toolchains are the one gap: `.go-version` names a Go line (`1.26`) and the web UI is built with Node 22, and both resolve to
+The toolchains are the one gap: `.go-version` names a Go line (`1.26`) and the web UI is built with Node 24, and both resolve to
 their newest patch on the day the job runs, so a recovery a week later could build different bytes. The tag message therefore
-records the exact versions (`Go: go1.26.N`, `Node: v22.N.N`), and a recovery switches to them before building. A tag without them,
+records the exact versions (`Go: go1.26.N`, `Node: v24.N.N`), and a recovery switches to them before building. A tag without them,
 created outside this workflow, falls back to the current versions with a warning; if the rebuilt binaries then differ from the
 published ones, the asset check stops the run for a human.
 
