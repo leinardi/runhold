@@ -19,7 +19,7 @@
 
 import { computed, toValue } from 'vue'
 import type { ComputedRef } from 'vue'
-import { useNow } from '@vueuse/core'
+import { useIntervalFn, useNow } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 import { coarseUptime } from '@/lib/duration'
 
@@ -114,7 +114,7 @@ export function useDateTime(dateVal: MaybeRefOrGetter<string | number | Date | n
 }
 
 export function useRelativeTime(timestamp: MaybeRefOrGetter<string | number | Date | null | undefined>): ComputedRef<string | null> {
-  const now = useNow({ interval: 60000 })
+  const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60000) })
   return computed(() => {
     const val = toValue(timestamp)
     if (!val) return null

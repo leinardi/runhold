@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "fallow_version": "3.27.0",
-  "timestamp": "2026-09-20T10:03:27Z",
-  "git_sha": "881eb6a13a5e1ebd584040c5ce296d137e8ec8eb",
+  "fallow_version": "3.30.0",
+  "timestamp": "2026-10-01T10:59:02Z",
+  "git_sha": "e7acbf82d9cbe7dcce6c9837d47cdc8fa844c786",
   "analysis_identity": {
     "mode": "syntactic",
     "semantic_schema_version": 1,

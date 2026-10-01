@@ -110,6 +110,15 @@ describe('useTimeFormat utility and composables', () => {
       expect(formatted.value).toBe('1h ago')
     })
 
+    it('ticks on a minute interval, not every animation frame', () => {
+      // useNow's own default scheduler is requestAnimationFrame: every relative timestamp on a
+      // page would re-render each frame for a label that only changes once a minute.
+      const raf = vi.spyOn(window, 'requestAnimationFrame')
+      useRelativeTime(new Date('2026-06-07T12:00:00Z').getTime())
+      vi.advanceTimersByTime(2 * 60 * 1000)
+      expect(raf).not.toHaveBeenCalled()
+    })
+
     it('handles MaybeRefOrGetter inputs properly', () => {
       const baseTime = ref<number | null>(new Date('2026-06-07T12:00:00Z').getTime())
       const formatted = useRelativeTime(() => baseTime.value)
