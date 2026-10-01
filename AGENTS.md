@@ -218,7 +218,7 @@ Run before considering an edit done:
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
 | `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
-| `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
+| `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin or `allowScripts`, `web/.npmrc`, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository
