@@ -30,7 +30,7 @@
 -->
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref } from 'vue'
 
 // Not exported: callers build plain object literals and let inference do the rest, so an exported
 // alias would be a public name with no consumer.
@@ -48,7 +48,6 @@ const props = defineProps<{
 
 const model = defineModel<string>({ required: true })
 
-const container = useTemplateRef<HTMLElement>('container')
 const buttons = ref<HTMLButtonElement[]>([])
 
 function setButtonRef(el: Element | { $el: Element } | null, index: number) {
@@ -85,7 +84,6 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <span
-    ref="container"
     class="fb-seg"
     role="radiogroup"
     :aria-label="label"

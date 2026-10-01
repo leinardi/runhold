@@ -1,4 +1,5 @@
 {
+  "kind": "dead-code",
   "analysis_identity": {
     "mode": "syntactic",
     "semantic_schema_version": 1,
@@ -11,6 +12,7 @@
   "unused_exports": [],
   "unused_types": [],
   "private_type_leaks": [],
+  "deprecated_exports_in_use": [],
   "unused_dependencies": [],
   "unused_dev_dependencies": [],
   "circular_dependencies": [],
@@ -22,7 +24,6 @@
   "unprovided_injects": [],
   "unrendered_components": [
     "web/src/components/ui/alert-dialog/AlertDialogTrigger.vue:AlertDialogTrigger",
-    "web/src/components/ui/dropdown-menu/DropdownMenuCheckboxItem.vue:DropdownMenuCheckboxItem",
     "web/src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
     "web/src/components/ui/dropdown-menu/DropdownMenuLabel.vue:DropdownMenuLabel",
     "web/src/components/ui/dropdown-menu/DropdownMenuRadioGroup.vue:DropdownMenuRadioGroup",

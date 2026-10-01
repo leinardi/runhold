@@ -87,6 +87,13 @@ updates:
       prefix-development: "chore(deps)"
     open-pull-requests-limit: 5
     labels: ["dependencies", "ci"]
+    # TypeScript stays on the 5.x line: openapi-typescript (make api-types)
+    # peers on typescript ^5.x and typescript-eslint on <6.1.0, so a newer
+    # major makes npm ci fail with ERESOLVE and blocks the whole web group.
+    # Raise this cap once both accept the newer line.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">= 6"]
     groups:
       web:
         patterns:
