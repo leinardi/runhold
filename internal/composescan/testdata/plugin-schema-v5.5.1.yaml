@@ -1,14 +1,18 @@
-# Key list of the Compose Spec schema as shipped by docker/compose-bin v2.40.0 — the plugin build
+# Key list of the Compose Spec schema as shipped by docker/compose-bin v5.5.1 — the plugin build
 # pinned in deployments/docker/agent-compose.Dockerfile.
 #
 # This is the *schema* side of the classification contract, kept apart from manifest.yaml, which is
 # the *decision* side. Keeping both and diffing them is what makes "every other key is inert" an
 # assertion rather than an assumption: a key present in the plugin and absent from the manifest is
 # a key nobody classified, and it would otherwise pass unnoticed as inert — which is how a new
-# image source (`models`, in this very version) gets in.
+# image source gets in (`models` in the v2.40.0 plugin, `pre_start` in v5.5.1).
 #
 # Re-extract this on every plugin bump, from that build's own schema, before touching the manifest.
-# The test that compares the two fails until they agree in both directions.
+# The test that compares the two fails until they agree in both directions. The schema is the one
+# compose-go embeds, so the extraction is: `go version -m` on the plugin binary from the pinned
+# image names the compose-go version, and the key list is the `properties` of that version's
+# schema/compose-spec.json at the top level and under `$defs.service` (`definitions.service` in
+# older compose-go releases).
 
 topLevel:
   - configs
@@ -86,6 +90,7 @@ service:
   - platform
   - ports
   - post_start
+  - pre_start
   - pre_stop
   - privileged
   - profiles

@@ -23,7 +23,7 @@
 # That half is a human reading of the pinned plugin's schema, and this file is where that reading is
 # recorded so the next person can check it rather than re-derive it.
 #
-# What keeps that human half from silently rotting is testdata/plugin-schema-v2.40.0.yaml: the key
+# What keeps that human half from silently rotting is testdata/plugin-schema-v5.5.1.yaml: the key
 # list of the pinned build, checked in beside this file and diffed against it in both directions. A
 # key the plugin has and this file does not is a key nobody classified — which is how `models`, an
 # image source neither the deny set nor the image-mount check would have caught, would have entered
@@ -51,11 +51,13 @@
 # nor an image-backed mount, and so one that the dispatch binding, the credential check, the audit
 # record and the postcondition would all miss. `provider` names a service materialised by an
 # external binary Runhold neither ships nor reasons about, and which names no image to refresh.
+# `pre_start` (new in the v5 plugin) declares init containers `up` runs before the service, each of
+# which may name its own `image:` — the same second-image-source problem as `models`.
 
 plugin:
-  version: v2.40.0
+  version: v5.5.1
   image: docker.io/docker/compose-bin
-  digest: sha256:2e23c7afaab8d4c8bff007913298cb3d26bc8212f212b7513ea8e9783bcab252
+  digest: sha256:14162382692aae43977f79effa64a499d61de19d4645461881daaf88773f7e74
 
 topLevel:
   include: deny
@@ -73,6 +75,7 @@ service:
   build: deny
   models: deny
   provider: deny
+  pre_start: deny
   image: accept
   env_file: accept
   label_file: accept
