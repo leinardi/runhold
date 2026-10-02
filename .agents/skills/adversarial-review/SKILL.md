@@ -1,13 +1,13 @@
 ---
 name: adversarial-review
 description: >
-  Adversarial code review of a set of changes to this repo — working tree, staged
+  Adversarial code review of a set of changes to runhold — working tree, staged
   diff, a branch vs main, a commit range, or a PR. Language-agnostic (Go, TS/Vue,
-  bash, SQL, YAML, docs). Loads the relevant Runhold domain skills for the paths that
+  bash, SQL, YAML, docs). Loads the relevant runhold domain skills for the paths that
   changed, hunts for real defects and IaC-safety violations, then reports ranked
-  findings. Use whenever the user asks to review changes/a diff/a PR/a branch, "check
-  my work before committing", "is this ready to merge", or "poke holes in this" — even
-  if they don't name a language or say the word "review".
+  findings. Use when the user asks to review changes, a diff, a PR, a branch or a
+  commit, "check my work before committing", "is this ready to merge", or "poke holes
+  in this" — even if they don't name a language or say the word "review".
 ---
 
 # Adversarial Review — runhold
@@ -17,16 +17,30 @@ bug, breaks an invariant, or drifts from a contract. Your job is to find the spe
 input, state, or path where it fails — not to praise it, not to restyle it. A review that
 finds nothing is only credible after you have actively tried to break the code and failed.
 
-This skill is the **entry point for reviewing any change in this repo, in any language**.
+This skill is the **entry point for reviewing any change in runhold, in any language**.
 It does not replace the domain skills — it routes to them. The domain skills own the rules;
 this skill owns the mindset, the routing, and the report.
+
+Copy this checklist and tick items as you go:
+
+```text
+Review progress:
+- [ ] 1. Diff and stated intent read; every changed file read in full
+- [ ] 2. Domain skills loaded for the changed paths
+- [ ] 3. Repo invariants checked
+- [ ] 4. Adversarial passes run
+- [ ] 5. Always-on passes (a)–(e) run
+- [ ] 6. Validation-matrix gates run, or marked unverified
+- [ ] 7. Report written: ranked findings, verdict, gates run
+```
 
 ---
 
 ## 1. Establish the diff (what am I reviewing?)
 
 Never review from memory or from the user's description of the change — read the actual
-diff. Pick the scope from what the user said, defaulting to the most useful:
+diff. Pick the scope from what the user said. With no scope given, review the uncommitted work;
+if the tree is clean, review the branch against `main`.
 
 | User intent | Command |
 | --- | --- |
@@ -61,7 +75,7 @@ green. Load only what the diff touches.
 | `web/**`, `docs/design_system/**`, `docs/features/ui/**` | `design-system-guard` | token-only styling, design-drift |
 | `web/**/*.vue`, composables, router, Vue tests | `vue-best-practices`, `vue-testing-best-practices`, `vue-router-best-practices`, `create-adaptable-composable` | Composition API, testing, routing, reactivity |
 | any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`, `web/src/components/detail/**` | `vue-page-patterns` | mocking a module without forking its query keys, page line budget, composable-first split |
-| `internal/auth/**`, `internal/config/**`, `internal/server/router.go` + middleware, enrollment, tokens, `**/*.Dockerfile` | `trust-boundary` | fail-closed config, CSRF, header trust, credentials in URLs, limiters, revocation, image privilege |
+| `internal/auth/**`, `internal/config/**`, `internal/server/router.go` + middleware, enrollment, tokens, `**/*Dockerfile*` | `trust-boundary` | fail-closed config, CSRF, header trust, credentials in URLs, limiters, revocation, image privilege |
 
 If the diff touches JS/TS at scale (dead code, cycles, duplication, complexity), `fallow`
 can surface structural risk on the changed set — use it as evidence, not as the review.
@@ -82,8 +96,11 @@ These are the ways this codebase breaks that generic reviewers miss. Read
   (`github.com/docker/docker/…` and `github.com/moby/moby/…` only inside
   `internal/dockerclient` + listed exceptions) is the mechanical half — a new Docker SDK
   import outside those packages is a finding.
-- **Every mutating action produces an audit event** — on success *and* failure. A mutation
-  that bypasses `dispatcher.Run` without an explicit `audit.Auditor.Record` is a finding.
+- **Every mutating action produces an audit event**, on success and failure, except a
+  controller-local DB mutation whose audit row shares the transaction: there a rollback leaves
+  nothing to record, so no failure row is written (the *Audit policy by mutation class* section of
+  `go-style-guide`, class (a)). A mutation that bypasses `dispatcher.Run` without an explicit
+  `audit.Auditor.Record` is a finding.
 - **Secrets never logged, stored, or exported** — registry creds, tokens, terminal session
   contents. A new log line, error string, or serialized struct carrying one is a finding.
 - **Generated files are never hand-edited**: `internal/db/sqlcgen/`,
@@ -105,25 +122,11 @@ These are the ways this codebase breaks that generic reviewers miss. Read
 
 Do not skim for style. Run these passes, each with a "how would I make this fail" framing:
 
-- **Correctness / logic**: off-by-one, inverted conditions (`<` vs `<=`), wrong operator
-  precedence, negated guards, early returns that skip cleanup, copy-paste that kept the old
-  variable. Trace one concrete failing input end to end rather than asserting "looks fine".
-- **Boundaries & nil/empty**: empty slice/map/string, zero, negative, missing key, `nil`
-  receiver/pointer, unset optional, first/last element, single-element collection, nil and
-  empty treated as the same thing where they mean different things.
-- **Aliasing**: a returned slice or map that shares its backing store with internal state, so
-  a caller's write changes it; an `append` onto a slice another owner still holds.
-- **Errors**: swallowed errors, `err` checked then ignored, wrapped-but-not-returned, `%v`
-  where `%w` was needed so `errors.Is`/`errors.As` stop matching, wrong sentinel, panics on
-  attacker- or user-controlled input, partial writes left on the error path.
-- **Concurrency**: shared state without a lock, lock held across I/O or a channel op, goroutine
-  leak, context not honored, map written from two goroutines, TOCTOU between check and use.
-- **Resources**: unclosed file/conn/rows/response body, an ignored `Close` error on a write,
-  missing `defer`, context/timer leak, unbounded growth, N+1 query, work inside a loop that
-  belongs outside it.
-- **Security**: input reaching a query/command/path/HTML without validation, authz check
-  missing or after the effect, secret in a log or response, unsafe deserialization, SSRF via
-  user-supplied URL, missing rate/size limits.
+- **The generic passes**: correctness, boundaries and nil/empty, aliasing, errors, concurrency,
+  resources, security. Trace one concrete failing input end to end rather than asserting "looks
+  fine". Angles that bite in runhold: a mutation running under `req.Context()`, which a browser
+  disconnect cancels (use `opctx.Detach`); `%v` where `%w` was needed, so `errors.Is` and
+  `cerrdefs` stop matching; an authz check after the effect; input from outside with no size limit.
 - **Contract drift**: does the code do what the commit message / PR / issue claims? A public
   signature, JSON field, DB column, error code, config key or environment variable changed
   without updating every consumer and the docs/spec (§5 (e)).
@@ -132,8 +135,12 @@ Do not skim for style. Run these passes, each with a "how would I make this fail
   instead of the behavior they produced, or that was weakened/deleted to make the change pass —
   all findings. A bug fix with no regression test is a gap worth flagging.
 
-Prefer one confirmed, reproducible defect over ten vague "consider"s. If you cannot name the
-input and the resulting wrong behavior, it is not yet a finding — keep digging or drop it.
+For every suspected defect, run this loop:
+
+1. Reproduce it, or trace the concrete input through the code to the wrong result.
+2. Confirmed (you can name the input and the wrong behavior)? Report it.
+3. Not confirmed? Dig once more — read the caller, the test, or run the code. Still nothing? Drop
+   it; do not report a vague "consider".
 
 ## 5. Always-on passes
 
@@ -144,7 +151,7 @@ because each names a way this repository has actually lost something without any
 
 If the diff touches `internal/auth/**`, `internal/config/**`, `internal/server/router.go` or its
 middleware, enrollment, tokens, the WebSocket ticket path, or a Dockerfile, load the
-`trust-boundary` skill and walk its ten items against the diff. Anywhere else, ask the one
+`trust-boundary` skill and walk its checklist against the diff. Anywhere else, ask the one
 question it is built on: does this change create a new place where something from outside becomes
 something the controller believes — a config value that becomes a policy, a header that becomes an
 identity, a token that becomes a session, a body that becomes work? If it does, the checklist
@@ -165,16 +172,9 @@ on the surface, and all three count:
 
 A commit message is none of them.
 
-This is not hypothetical. Commit `9b5f0c5`, "fix(web): align offline dashboard state", dropped the
-degraded-agent banner and its two i18n keys, narrowed the offline problem filter to `offline` only
-— then called `agentOfflineProblems` in `useProblems.ts`, since reorganized into
-`useOfflineAgents.ts` — and rewrote `AppShell.test.ts` so the suite now asserted the degraded
-banner does not render. The surface was specified the whole time, at
-`docs/design_system/features/ui/notifications-and-toasts.md` and
-`docs/design_system/components/states.md`, neither of which the commit touched. Every
-gate was green: the tests passed, the linters passed, the i18n unused-key rule was happier than
-before. A test flipped from "X appears" to "X does not appear" is not evidence that X should go —
-it is the deletion wearing the test's clothes.
+Precedent: `9b5f0c5` deleted the specified degraded-agent banner and flipped `AppShell.test.ts` to
+assert its absence with every gate green. A test flipped from "X appears" to "X does not appear" is
+not evidence that X should go.
 
 Ask, in order: which spec line says this surface is retired? If none, this is a critical-level
 finding whatever the diff's stated intent was. If one exists, is the diff removing exactly what
@@ -208,7 +208,7 @@ Two contracts in this repository are written down twice and can disagree silentl
 
 - **Config.** A new or changed key under `internal/config` needs its entry in
   `docs/features/configuration.md`, a `validate*` clause that rejects bad values by name, and — if
-  it is accepted but not yet enforced — a line in `Config.Warnings()` saying so. A key the code
+  it is accepted but not enforced — a line in `Config.Warnings()` saying so. A key the code
   reads and the docs do not mention is a finding; so is a documented key nothing reads.
 - **API.** A route or schema change needs `api/openapi.yaml` in the same commit and
   `make api-types` run. The parity tests catch a missing route; they do not catch a description
@@ -216,19 +216,13 @@ Two contracts in this repository are written down twice and can disagree silentl
 
 ## 6. Verify before you trust (don't hand-wave the gates)
 
-Static reading misses things. Run the gates the change already owes, per the validation
-matrix in `AGENTS.md`, and treat a failure as a confirmed finding with the output attached:
+Static reading misses things. Run every row of the validation matrix in `AGENTS.md` that matches
+the changed paths, and treat a failure as a confirmed finding with the output attached. For a path
+no row matches, run `make check` (pre-commit on all files). Review-specific notes:
 
-| Diff touched | Run |
-| --- | --- |
-| any `**/*.go` | `make verify-go`, then `make check-stage` |
-| `web/src/**` | `make verify-web` |
-| `api/openapi.yaml` | `make api-types` (expect no diff), then `make verify-web` |
-| `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
-| `go.mod` / `go.sum`, `web/package*.json` | `make audit-deps` (govulncheck and `npm audit`; network required) |
-| `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` |
-| `.github/workflows/release.yaml` | actionlint via `make check`; a release dry run is the only end-to-end check, so say which steps you could not exercise |
-| anything else | `make check` (pre-commit on all files: markdownlint, yamllint, actionlint, checkmake, shellcheck, …) |
+- `api/openapi.yaml`: `make api-types` must leave no diff.
+- `.github/workflows/release.yaml`: a release dry run is the only end-to-end check, so say which
+  steps you could not exercise.
 
 golangci-lint may not be on `PATH`; run it through pre-commit. Several hooks rewrite files
 (prettier, markdownlint, the golangci formatters): check `git status` afterwards and report a

@@ -109,11 +109,8 @@ signal worth having, and only the committed reports can show it.
 > 2. **Docs**: does `docs/features/**` describe the software that exists — configuration keys that
 >    are read, endpoints that are served, states that are rendered? Is `STATUS.md` accurate? Does
 >    `AGENTS.md` describe the current tree?
-> 3. **Trust boundary**: walk `.agents/skills/trust-boundary/SKILL.md` against the code — config
->    that fails open, unvalidated enum-like values, ambient-credential mutations without CSRF
->    defence, header trust without proof of source, long-lived credentials in URLs, unbounded
->    limiters, revocation that leaves live sessions running, unauthenticated endpoints without a
->    size limit or a strict decode, spec and implementation disagreeing, and image privilege.
+> 3. **Trust boundary**: walk every item of the checklist in
+>    `.agents/skills/trust-boundary/SKILL.md` against the code.
 
 ## 3. Compare the metrics with the previous run
 

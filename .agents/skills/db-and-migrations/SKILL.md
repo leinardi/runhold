@@ -1,9 +1,11 @@
 ---
 name: db-and-migrations
 description: >
-  Runhold persistence workflow: goose migrations + sqlc queries on SQLite.
-  Apply when touching internal/db/migrations/, internal/db/queries/, sqlc.yaml,
-  or anything schema-related. Generated code in internal/db/sqlcgen/ is never hand-edited.
+  Persistence workflow for runhold's goose migrations and sqlc queries on SQLite:
+  migration naming and Up/Down rules, ASCII-only query files, regenerating
+  internal/db/sqlcgen (never hand-edited), and dbtest helpers for tests. Use when
+  adding or changing a table, column, migration, or query, or touching
+  internal/db/migrations/, internal/db/queries/, or sqlc.yaml.
 ---
 
 # DB & Migrations — runhold
@@ -15,10 +17,11 @@ No inline SQL strings in business logic — everything goes through `db.Queries`
 
 ## 1. Migrations (`internal/db/migrations/`)
 
-- Naming: zero-padded sequence prefix — `NNN_short_name.sql` (next after `012_…`).
+- Naming: zero-padded sequence prefix — `NNN_short_name.sql`, using the next number after the
+  highest file in `internal/db/migrations/`.
 - Every file: GPL header comment, then `-- +goose Up` and `-- +goose Down` sections.
   Down must actually revert.
-- Embedded via `embed.go` (`embed.FS`); applied at startup by `db.Migrate`
+- Embedded via `migrations/embed.go` (`embed.FS`); applied at startup by `db.Migrate`
   (`internal/db/migrate.go`). No external goose CLI in production.
 - Never edit an already-committed migration — add a new one.
 - SQLite dialect: no `ALTER COLUMN`; use table-rebuild pattern when changing columns.
@@ -38,33 +41,29 @@ No inline SQL strings in business logic — everything goes through `db.Queries`
 
 - `internal/db/sqlcgen/` is **generated** — never hand-edit (golangci excludes it).
 - The `sqlc-generate` pre-commit hook regenerates on changes to `queries/`, `migrations/`,
-  or `sqlc.yaml`; CI fails if committed output is stale. Manual:
-  `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate`.
+  or `sqlc.yaml`; CI fails if committed output is stale. To run it by hand:
+  `pre-commit run sqlc-generate --all-files` (the hook pins the sqlc version).
 - sqlc reads the schema from the migration files — a new column needs a migration first,
   then query changes, then regen.
 
 ## 4. Tests
 
-In-memory pattern (see `newLiveServer` in `internal/server/agent_flow_test.go`):
+Unit tests that need a migrated database use `dbtest.Open(t)` / `dbtest.Queries(t)`
+(`internal/db/dbtest`): migrations run once per test binary and each call deserializes a fresh
+copy, which is far cheaper under `-race`. The `dbtest` schema-parity test fails the suite on a
+broken migration.
 
-```go
-sqlDB, err := db.Open(ctx, ":memory:")
-// …
-err = db.Migrate(ctx, sqlDB)
-queries := db.New(sqlDB)
-```
-
-Unit tests that only need a migrated database use `dbtest.Open(t)` / `dbtest.Queries(t)`
-(`internal/db/dbtest`) instead: migrations run once per test binary and each call deserializes a
-fresh copy, which is far cheaper under `-race`. Keep the explicit `db.Open` + `db.Migrate` pattern
-only for tests that exercise migrations themselves (step-wise `UpTo`/`Down`, `TestMigrate_*`).
-The `dbtest` schema-parity test still fails the suite on a broken migration.
+Only a test *of* a migration opens and migrates its own database: a step-wise `TestMigrate_NNN_*`
+test in `internal/db/` (`migrate_NNN_test.go`) that walks the goose provider with `UpTo` and
+`Down` — copy `migrate_038_test.go`, which migrates to N-1, seeds rows, applies N, asserts,
+then runs `Down`.
 
 ---
 
 ## Checklist
 
 - [ ] New migration `NNN_*.sql` with working Up **and** Down; old migrations untouched
+- [ ] Up and Down exercised by a step-wise `TestMigrate_NNN_*` test (`UpTo(N-1)` → `UpTo(N)` → `Down`)
 - [ ] Queries via sqlc annotations; no SQL strings in handlers/services
-- [ ] `sqlcgen/` regenerated (hook or manual), never edited
-- [ ] `make go-test` green (in-memory migration tests cover the new schema)
+- [ ] `sqlcgen/` regenerated (hook), never edited
+- [ ] `make verify-go` green; fix and re-run until it is

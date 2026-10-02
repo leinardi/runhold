@@ -1,15 +1,18 @@
 ---
 name: api-contract
 description: >
-  Spec-first workflow for Runhold's public REST API. Apply when touching
-  api/openapi.yaml, any internal/api/* handler, or web/src/api/* modules.
-  Route/response parity and TS-type drift are test-enforced — edit the spec first.
+  Spec-first workflow for runhold's REST API: edit api/openapi.yaml first, register
+  the route in the right auth group, regenerate web/src/api/types.gen.ts with
+  make api-types, and follow handler conventions (apierr error codes, {items,total}
+  list envelope, metadata-only secrets). Route/response parity and TS-type drift are
+  test-enforced. Use when adding or changing a route, response schema, or error
+  code, or touching api/openapi.yaml, internal/api/*, or web/src/api/*.
 ---
 
 # API Contract — runhold
 
 `api/openapi.yaml` is the contract. REST + OpenAPI 3, chi router, WS event stream at
-`/api/stream/events`. ConnectRPC/GraphQL rejected (locked decision).
+`/api/stream/events`.
 
 ---
 
@@ -17,10 +20,12 @@ description: >
 
 1. Edit `api/openapi.yaml` (paths, schemas, error responses).
 2. Implement/adjust the handler in `internal/api/<resource>/` and register the route in
-   `internal/server/server.go` (correct auth group: public / protected / admin).
+   `internal/server/router.go` (correct auth group: public / protected / admin).
 3. `make api-types` → regenerates `web/src/api/types.gen.ts` (never hand-edit; the
    `api-types-generate` pre-commit hook + CI fail on drift).
 4. Update the `web/src/api/` resource module.
+5. Run `make verify-go` (route/response parity tests) and `make verify-web`. On a failure, fix the
+   spec or the handler, never the test, and re-run until both are green.
 
 ## 2. Parity is test-enforced
 
@@ -33,10 +38,9 @@ description: >
 
 - Response structs are handler-local `<thing>JSON` types with camelCase tags
   (`secretJSON`, `json:"secretId"`) — see `internal/api/secrets/handler.go`.
-- Errors via `internal/api/apierr`: `WriteNotFound`, `WriteUnauthenticated`,
-  `WriteForbidden`, `WriteInternal(resp, action, err)`,
-  `WriteError(resp, status, code, message)`. Stable snake_case `code` strings
-  (`no_agent`, `no_output`). No ad-hoc error JSON.
+- Every error body goes through `internal/api/apierr` with a stable snake_case code
+  (`no_agent`, `no_output`); no ad-hoc error JSON. The full helper list is in the *Reuse before
+  writing* section (§16) of `go-style-guide`.
 - List endpoints return `{ "items": [...], "total": n }`.
 - Secrets/configs: **metadata only** — values are never serialized.
 

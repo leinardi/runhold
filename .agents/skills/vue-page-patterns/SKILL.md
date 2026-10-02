@@ -1,13 +1,14 @@
 ---
 name: vue-page-patterns
 description: >
-  How a Runhold page is built and tested: the one mocking rule that keeps every
-  frontend test honest (never re-declare a query-key factory in vi.mock), the
-  committed per-file line budget, and the composable-first split for detail pages.
-  Apply to any web/**/*.test.ts that mocks an @/api/* module, and when adding or
-  editing anything under web/src/pages/ or web/src/components/detail/. Complements
-  the generic vue-testing-best-practices skill, which owns Vitest and Vue Test Utils
-  technique.
+  Frontend page and test patterns for runhold. In vi.mock, spread the real @/api/*
+  module and mock only request functions; never re-declare query-key factories.
+  Keep production .vue/.ts files under the .file-budgets line ceiling, and split
+  detail pages composable-first into web/src/composables/ and
+  web/src/components/detail/. Use when writing or editing any web/**/*.test.ts that
+  mocks an @/api/* module, or anything under web/src/pages/ or
+  web/src/components/detail/. Vitest and Vue Test Utils technique lives in
+  vue-testing-best-practices.
 ---
 
 # Vue Page Patterns — runhold
@@ -36,7 +37,7 @@ A page test that mocks the module and hand-writes those keys has forked the cach
 scheme:
 
 ```ts
-// Don't. The literals match today and nothing keeps them matching.
+// Don't. Nothing keeps these literals matching the real factory.
 vi.mock('@/api/workloads', () => ({
   workloadKeys: {
     all: ['workloads'],
@@ -66,10 +67,8 @@ vi.mock('@/api/workloads', async (importOriginal) => ({
 }))
 ```
 
-A plain top-level `const workloadFixture` referenced inside the factory throws
-`ReferenceError: Cannot access 'workloadFixture' before initialization` — the fixture has to go
-through `vi.hoisted` (as `ContainerCard.test.ts` and `SettingsAgentsSection.test.ts` do for their
-handles) or be built inside the factory.
+Anything the factory closes over goes through `vi.hoisted` (as `ContainerCard.test.ts` and
+`SettingsAgentsSection.test.ts` do for their handles) or is built inside the factory.
 
 `vi.importActual<typeof import('@/api/workloads')>('@/api/workloads')` does the same job where the
 factory needs the module under another name. Either way the keys are the ones the page uses.
@@ -77,10 +76,8 @@ factory needs the module under another name. Either way the keys are the ones th
 **Mock the requests. Never the keys.** The same goes for anything else the module derives rather
 than states: if the test writes it out by hand, it is asserting against its own copy.
 
-No test file re-declares a key factory any more: the twenty-five that did now spread the real
-module, and the mocks whose only content was the copied keys are gone. `ContainerCard.test.ts`,
-`WorkloadCard.test.ts`, `Sidebar.test.ts`, `RuntimePanel.test.ts` and the page tests above are
-models to follow rather than counter-examples. Do not add an exception.
+Models: `ContainerCard.test.ts`, `WorkloadCard.test.ts`, `Sidebar.test.ts`,
+`RuntimePanel.test.ts`. Do not add an exception.
 
 Replacing a module wholesale — `vi.mock(path, () => ({ … }))`, with no spread — is still how the
 mocks of `@/api/mutations` and `@/api/client` are written, and that is fine: neither module exports
@@ -89,17 +86,14 @@ a key factory, so there is nothing for the mock to shadow. The rule is about wha
 
 ## 2. A page has a line budget
 
-ESLint holds every production `web/src` `.vue` and `.ts` file to the ceiling declared in
-`.file-budgets` (400 lines). The pages that already exceeded it are exempt from the rule and held
+ESLint holds every production `web/src` `.vue` and `.ts` file to the `# ceiling` value in
+`.file-budgets`. The pages that already exceeded it are exempt from the rule and held
 at their exact length by `scripts/check-file-budgets.sh`, so an exempted page may shrink and never
 grow. Shrinking one is not free either: the hook fails until the number is lowered to match, in the
 same commit (`scripts/check-file-budgets.sh --update`). See AGENTS.md, "Frontend files have a line
 ceiling".
 
-The number is not an aesthetic. A 1,300-line detail page is one where a reviewer cannot see the
-whole of any one concern, the test file mounts the entire thing to check one branch, and a section
-cannot be reused because it is not a thing. When a page will not fit, that is the design telling
-you which of §3's pieces it is hiding.
+When a page will not fit, that is the design telling you which of §3's pieces it is hiding.
 
 ## 3. Detail pages are composable-first
 
@@ -110,16 +104,14 @@ Everything else is a composable or a section component.
 | --- | --- | --- |
 | A flow shared by more than one page | `web/src/composables/` | `useJobRun`, `useMutateWithFeedback`, `useDeepLinkActions`, `useActionGate`, `useCopyId`, `usePrunePreflight`, `useRuntimePanel` |
 | A derived read, gate or formatting rule | `web/src/composables/` | `useAgentReachability`, `useNodeHostname`, `useAuditResultLabel` |
-| A block of the page with its own markup | `web/src/components/detail/` | `ConfigurationSection`, `ActivitySection`, `ContainerImageSection` — each about a hundred lines. (`InstancesSection` and `ContainerWorkloadDetail` are the same idea at 897 and 566 lines: both are budgeted offenders awaiting their own split, not models.) |
+| A block of the page with its own markup | `web/src/components/detail/` | `ConfigurationSection`, `ActivitySection`, `ContainerImageSection`. A section listed in `.file-budgets` is an offender awaiting its own split, not a model. |
 | Route parameters, layout, section order | the page | any `*DetailPage.vue` |
 
 Why composable-first rather than "extract when it gets long":
 
-- **A composable is testable without a page.** `useJobRun`'s toast-and-invalidate behavior is one
-  test, not one test per page that triggers a run.
-- **A shared flow behaves the same everywhere by construction.** `useJobRun` is used by
-  `MaintJobRow`, `MaintenancePage` and `MaintenanceJobDetailPage`; three inline copies would eventually
-  disagree about which queries to invalidate, and the one nobody read would be the stale one.
+- **A composable is testable without a page, and a shared flow behaves the same everywhere by
+  construction.** `useJobRun`'s toast-and-invalidate behavior is one test, and its callers cannot
+  drift apart on which queries to invalidate.
 - **The page stays readable as a list of sections**, which is also what makes the budget in §2
   achievable rather than a rule to be exempted from.
 
@@ -137,3 +129,5 @@ question — by behavior, not by the name you were about to give it.
 - [ ] Shared flows and derived reads live in composables; page-sized markup blocks live in
       `components/detail/`
 - [ ] Searched for an existing composable before adding one
+- [ ] `make verify-web` and `scripts/check-file-budgets.sh` clean (`--update` after shrinking a
+      budgeted file); fix and re-run until both are

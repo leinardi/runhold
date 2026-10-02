@@ -1,11 +1,14 @@
 ---
 name: trust-boundary
 description: >
-  Checklist for code that decides who someone is, what they may do, or what the
-  controller believes about a request. Apply before editing internal/auth/**,
-  internal/config/**, internal/server/router.go and its middleware, agent enrollment
-  and tokens, the WebSocket ticket path, or any Dockerfile. Read it before writing the
-  change, not after review finds the hole.
+  Fail-closed checklist for runhold code that decides who a caller is, what they
+  may do, or what the controller believes about a request. Covers config
+  validation, CSRF for ambient credentials, trusted-proxy headers, credentials in
+  URLs, bounded rate limiters, revocation, public-endpoint limits, spec/route
+  parity, and unprivileged images. Use when editing internal/auth/**,
+  internal/config/**, internal/server/router.go and its middleware, agent
+  enrollment and tokens, the WebSocket ticket path, or any Dockerfile, before
+  writing the change.
 ---
 
 # Trust Boundary — runhold
@@ -17,6 +20,13 @@ translation fails open — it grants more than intended when the input is empty,
 simply late.
 
 Nothing here is enforced by a linter. The tests named under each item are what enforces it.
+
+How to use it, before writing the change:
+
+1. Walk sections 1–10 and mark each one *applies* or *N/A* for this change.
+2. For each item that applies, write the test it names first.
+3. Make the change, then run `make verify-go` (a Dockerfile change: `make go-test-image`).
+4. Fix and re-run until green; finish with the checklist at the end.
 
 ---
 
@@ -67,11 +77,10 @@ to the forwarded address only when the peer is in `server.trusted_proxies`.
 
 ## 5. Long-lived credentials never travel in a URL
 
-URLs land in proxy access logs, browser history and error messages. A browser cannot set an
-`Authorization` header on a WebSocket handshake, and the ticket in `internal/wsticket` is the one
-narrow exception this creates: the client trades its real credential for a ticket over an ordinary
-authenticated request, then spends it once in the upgrade URL. That is only acceptable because the
-ticket is all four of these at once:
+A browser cannot set an `Authorization` header on a WebSocket handshake, and the ticket in
+`internal/wsticket` is the one narrow exception this creates: the client trades its real credential
+for a ticket over an ordinary authenticated request, then spends it once in the upgrade URL. That
+is only acceptable because the ticket is all four of these at once:
 
 - single-use, seconds-long, bound to one route and one target, stored as a hash;
 - issued over a response marked `Cache-Control: no-store` (`internal/api/stream/tickets.go`);
@@ -111,10 +120,9 @@ is no state in which a credential is withdrawn without a record of who withdrew 
 
 ## 8. Public endpoints: size limit, strict decode, rate limit
 
-An endpoint reachable without authentication is one an attacker can call in a loop with a
-gigabyte of JSON. Enrollment (`internal/api/agents/handler.go`) and ticket issue
-(`internal/api/stream/tickets.go`) both wrap the body in `http.MaxBytesReader` and decode with
-`DisallowUnknownFields`, and enrollment is rate limited.
+Enrollment (`internal/api/agents/handler.go`) and ticket issue (`internal/api/stream/tickets.go`)
+both wrap the body in `http.MaxBytesReader` and decode with `DisallowUnknownFields`, and enrollment
+is rate limited.
 
 - [ ] Body capped by `http.MaxBytesReader` with a named constant.
 - [ ] `DisallowUnknownFields` — an unexpected field is a client that disagrees with the contract.
@@ -130,7 +138,7 @@ change that adds, moves or renames a route updates `api/openapi.yaml` in the sam
 `api-contract` skill.
 
 - [ ] Route registered in the right auth group (public / protected / admin) in
-      `internal/server/server.go`.
+      `internal/server/router.go`.
 - [ ] `api/openapi.yaml` updated, `make api-types` run.
 
 ## 10. Least privilege in the images
