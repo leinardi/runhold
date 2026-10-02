@@ -241,7 +241,7 @@ fix: the file is meant to describe the repository, not a past one.
 ## Frontend files have a line ceiling
 
 ESLint's `max-lines` holds every production `web/src` `.vue` and `.ts` file under the ceiling
-declared on the `# ceiling` line of `.file-budgets` (400 today). Generated, vendored, demo-only and
+declared on the `# ceiling` line of `.file-budgets`. Generated, vendored, demo-only and
 test code is out of scope: `src/api/types.gen.ts`, `src/components/ui/`, `src/demo/`, `src/test/`
 and `*.test.ts`/`*.spec.ts`.
 
