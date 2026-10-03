@@ -27,8 +27,10 @@ The shared **Actions** column for each row contains: Inspect + Show consumers ic
 status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
 
 > **Implementation availability:** Show consumers and Remove are both live as of v0.6 Phase 3.
-> Remove opens the dangerous-action preflight; when it is disabled the tooltip names the real
-> reason — in use, consumers unknown, or a driver/scope Runhold does not support removing.
+> A decided "in use" disables Remove, and the tooltip names the consumers. Otherwise Remove opens
+> the dangerous-action preflight: when the consumers are unknown, or the driver or scope is one
+> Runhold does not support removing, its Blocked? verdict states the reason and no override is
+> offered (see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs)).
 
 A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks *inside* the preflight, where an admin can read what
 they would be overriding and turn on an

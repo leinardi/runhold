@@ -39,5 +39,5 @@ web/src/pages/ActivityPage.vue	427
 web/src/pages/ContainersPage.vue	415
 web/src/pages/DashboardPage.vue	661
 web/src/pages/MaintenanceJobDetailPage.vue	745
-web/src/pages/ResourcesPage.vue	666
+web/src/pages/ResourcesPage.vue	601
 web/src/pages/WorkloadsPage.vue	445

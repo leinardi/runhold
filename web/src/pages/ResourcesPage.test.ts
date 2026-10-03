@@ -136,6 +136,25 @@ function mountPage(attach = false) {
   return mountWithI18n(ResourcesPage, { stubs, attach })
 }
 
+// The removal preflight portals into the body, so what it says is read from the document.
+function modalText(): string {
+  return document.querySelector('.modal')?.textContent ?? ''
+}
+
+function verdictText(): string {
+  return document.querySelector('.preflight .pf-v.bad')?.textContent ?? ''
+}
+
+function confirmButton(): HTMLButtonElement {
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.modal .mf button')
+
+  return buttons[buttons.length - 1]!
+}
+
+function removalDialog(wrapper: VueWrapper) {
+  return wrapper.findComponent({ name: 'ResourceRemovalDialog' })
+}
+
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
@@ -306,31 +325,32 @@ describe('ResourcesPage consumer safety', () => {
     expect(chips[0]!.text()).toContain('Check failed')
   })
 
-  // An admin gets the action on every row: the reason a removal cannot proceed belongs in the
-  // preflight, next to the consumers it names, not only in a tooltip.
-  it('offers the action to an admin and states the reason in the preflight', async () => {
+  // A decided "in use" blocks at the button, with its consumers in the tooltip: a preflight that
+  // could only say no has nothing to review (layout.md § Alert dialogs). Any other reason belongs in
+  // the preflight, where the operator reads the server's own words.
+  it('blocks an in-use resource at the button and states other reasons in the preflight', async () => {
     route.params.type = 'networks'
     queryItems.networks = mixedNetworks
     sessionState.admin = true
 
-    const wrapper = mountPage()
+    const wrapper = mountPage(true)
     const cells = wrapper.findAll('tbody td.col-actions')
 
-    expect(cells.every((cell) => cell.find('button.iconact--danger').exists())).toBe(true)
+    expect(cells[0].find('button.iconact--danger').exists()).toBe(true)
+    expect(cells[1].find('button.iconact--danger').exists()).toBe(false)
+    expect(cells[1].findComponent({ name: 'BlockedBtn' }).props('reason')).toContain('web')
+    expect(cells[2].find('button.iconact--danger').exists()).toBe(true)
 
-    const reasons: (string | null)[] = []
+    await cells[0].get('button.iconact--danger').trigger('click')
+    await flushPromises()
+    expect(verdictText()).toBe('')
+    removalDialog(wrapper).vm.$emit('cancel')
+    await flushPromises()
 
-    for (const cell of cells) {
-      await cell.get('button.iconact--danger').trigger('click')
-      reasons.push(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('blockedReason'))
-      await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('cancel')
-    }
-
-    expect(reasons).toEqual([
-      null,
-      'Still in use by the consumers listed above — remove or detach them first.',
-      'agent "agent-1" has no fresh, complete container inventory',
-    ])
+    await cells[2].get('button.iconact--danger').trigger('click')
+    await flushPromises()
+    expect(verdictText()).toContain('agent "agent-1" has no fresh, complete container inventory')
+    expect(confirmButton().getAttribute('aria-disabled')).toBe('true')
   })
 
   // Every removal endpoint is admin-only, so a viewer is told that up front rather than after
@@ -362,15 +382,15 @@ describe('ResourcesPage consumer safety', () => {
       removalBlockedReason: 'network driver "weaveworks/net-plugin" is not one Runhold supports removing',
     }]
 
-    const wrapper = mountPage()
+    const wrapper = mountPage(true)
 
     expect(wrapper.get('tbody td.col-actions')
       .findComponent({ name: 'BlockedBtn' }).exists()).toBe(false)
 
-    return wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click').then(() => {
-      const reason = wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('blockedReason')
+    return wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click').then(async () => {
+      await flushPromises()
 
-      expect(reason).toContain('weaveworks/net-plugin')
+      expect(verdictText()).toContain('weaveworks/net-plugin')
     })
   })
 
@@ -477,7 +497,7 @@ describe('ResourcesPage consumer safety', () => {
     expect(counts).toEqual(['0', '1', '—'])
   })
 
-  it('names the actual consumers of a blocked resource in the preflight', async () => {
+  it('names the actual consumers of an in-use resource at the button, and opens no preflight', async () => {
     route.params.type = 'networks'
     queryItems.networks = [{
       networkId: 'net-busy',
@@ -498,14 +518,14 @@ describe('ResourcesPage consumer safety', () => {
     }]
 
     const wrapper = mountPage()
-    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    const cell = wrapper.get('tbody td.col-actions')
 
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('usedBy'))
-      .toEqual([
-        { id: 'c1', label: 'web' },
-        { id: 'c2', label: 'api' },
-        { id: 'c3', label: 'db' },
-      ])
+    expect(cell.find('button.iconact--danger').exists()).toBe(false)
+    const reason = cell.findComponent({ name: 'BlockedBtn' }).props('reason') as string
+    expect(reason).toContain('web')
+    expect(reason).toContain('api')
+    expect(reason).toContain('db')
+    expect(removalDialog(wrapper).props('open')).toBe(false)
   })
 })
 
@@ -596,24 +616,21 @@ describe('ResourcesPage resource panel', () => {
 })
 
 describe('ResourcesPage removal preflight', () => {
-  it('names the consumers of a blocked resource in the preflight, and removes nothing on open',
-    async () => {
-      route.params.type = 'networks'
-      queryItems.networks = mixedNetworks
+  it('opens the destructive preflight, and removes nothing on open', async () => {
+    route.params.type = 'networks'
+    queryItems.networks = mixedNetworks
 
-      const wrapper = mountPage()
-      // The second network is in use — the case where "used by" has something to say.
-      await wrapper.findAll('tbody td.col-actions')[1]
-        .get('button.iconact--danger').trigger('click')
+    const wrapper = mountPage(true)
+    await wrapper.findAll('tbody td.col-actions')[0]
+      .get('button.iconact--danger').trigger('click')
+    await flushPromises()
 
-      expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('usedBy'))
-        .toEqual([{ id: 'ctr-1', label: 'web' }])
-
-      const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-      expect(dialog.exists()).toBe(true)
-      expect(dialog.props('open')).toBe(true)
-      expect(deleteNetwork).not.toHaveBeenCalled()
-    })
+    expect(removalDialog(wrapper).props('open')).toBe(true)
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('preflight')
+    expect(modalText()).toContain('Remove network “safe-net”?')
+    expect(modalText()).toContain('no active consumers')
+    expect(deleteNetwork).not.toHaveBeenCalled()
+  })
 
   // A local network exists on one node and an overlay exists on all of them. The operator cannot
   // tell those apart from the name, so the preflight says which it is.
@@ -623,14 +640,17 @@ describe('ResourcesPage removal preflight', () => {
       { ...mixedNetworks[0], networkId: 'net-overlay', name: 'overlay-net', driver: 'overlay', scope: 'swarm' },
     ]
 
-    let wrapper = mountPage()
+    let wrapper = mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('scope')).toBe('cluster')
+    await flushPromises()
+    expect(document.querySelector('.md-note')?.textContent).toContain('Cluster-scoped')
+    wrapper.unmount()
 
     queryItems.networks = [mixedNetworks[0]]
-    wrapper = mountPage()
+    wrapper = mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('scope')).toBe('node')
+    await flushPromises()
+    expect(document.querySelector('.md-note')?.textContent).toContain('Node-scoped')
   })
 
   // The protect label does not hide the action: it blocks inside the preflight, where an admin can
@@ -646,12 +666,16 @@ describe('ResourcesPage removal preflight', () => {
 
     sessionState.admin = true
 
-    let wrapper = mountPage()
+    let wrapper = mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    await flushPromises()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    expect(dialog.props('protected')).toBe(true)
-    expect(dialog.props('optInLabel')).toBeTruthy()
+    expect(verdictText()).toContain('runhold.prune.protect')
+    expect(confirmButton().getAttribute('aria-disabled')).toBe('true')
+    document.querySelector<HTMLInputElement>('.pf-override input')!.click()
+    await flushPromises()
+    expect(confirmButton().getAttribute('aria-disabled')).toBeNull()
+    wrapper.unmount()
 
     // A viewer cannot remove anything, so there is no preflight to offer an override in.
     sessionState.admin = false
@@ -672,10 +696,49 @@ describe('ResourcesPage removal preflight', () => {
     const wrapper = mountPage()
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
 
-    await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm', true)
+    await removalDialog(wrapper).vm.$emit('confirm', true)
     await flushPromises()
 
     expect(deleteNetwork).toHaveBeenCalledWith('net-safe', true)
+  })
+
+  // A hard block — safety unknown, removal unsupported — is never overridable, protected or not: a
+  // switch meant for the label must not enable a removal the server already refuses for another
+  // reason. A decided "in use" never opens the preflight at all.
+  it.each([
+    ['unknown', { safeToRemove: 'unknown', unknownReason: 'agent "agent-1" has no fresh, complete container inventory' }],
+    ['unsupported', { removalEligible: false, removalBlockedReason: 'network driver "weave" is not one Runhold supports removing' }],
+  ])('offers no override on a protected resource whose safety is %s', async (_, block) => {
+    vi.mocked(deleteNetwork).mockClear()
+    route.params.type = 'networks'
+    sessionState.admin = true
+    queryItems.networks = [{
+      ...mixedNetworks[0],
+      labels: { 'runhold.prune.protect': 'true' },
+      ...block,
+    }]
+
+    const wrapper = mountPage(true)
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('.pf-override')).toBeNull()
+    expect(confirmButton().getAttribute('aria-disabled')).toBe('true')
+    confirmButton().click()
+    await flushPromises()
+    expect(deleteNetwork).not.toHaveBeenCalled()
+  })
+
+  it('offers no removal at all on a protected resource that is in use', () => {
+    route.params.type = 'networks'
+    sessionState.admin = true
+    queryItems.networks = [{ ...mixedNetworks[1], labels: { 'runhold.prune.protect': 'true' } }]
+
+    const wrapper = mountPage()
+    const cell = wrapper.get('tbody td.col-actions')
+
+    expect(cell.find('button.iconact--danger').exists()).toBe(false)
+    expect(cell.findComponent({ name: 'BlockedBtn' }).props('reason')).toContain('web')
   })
 
   // A volume name means nothing without its node, so the removal call has to carry the agent.
@@ -694,14 +757,15 @@ describe('ResourcesPage removal preflight', () => {
       ...safeConsumerBlock,
     }]
 
-    const wrapper = mountPage()
+    const wrapper = mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    await flushPromises()
 
     // "Last seen used" is the decisive fact for a volume removal, so it has to reach the preflight.
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('lastSeenUsed'))
-      .toMatchObject({ timestamp: '2026-01-02T00:00:00Z' })
+    expect(modalText()).toContain('Last seen used')
+    expect(modalText()).toContain('Any data the volume holds is destroyed with it.')
 
-    await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm', false)
+    await removalDialog(wrapper).vm.$emit('confirm', false)
     await flushPromises()
 
     expect(deleteVolume).toHaveBeenCalledWith('data', 'agent-1', false)

@@ -145,8 +145,8 @@
       "andMore": "{names} +{count} more"
     },
     "removal": {
-      "title": "Remove {kind}",
-      "description": "Remove the {kind} “{name}”? This cannot be undone from Runhold.",
+      "title": "Remove {kind} “{name}”?",
+      "description": "Removing the {kind} “{name}” cannot be undone from Runhold.",
       "confirm": "Remove",
       "accepted": "Removal of {name} accepted.",
       "failed": "The removal could not be completed.",
@@ -157,13 +157,15 @@
         "secret": "secret"
       },
       "happens": {
-        "removed": "The {kind} “{name}” is deleted from Docker",
-        "volumeData": "Any data the volume holds is destroyed with it",
-        "audited": "Audit entry recorded, naming you and the target"
+        "removed": "The {kind} “{name}” is deleted from Docker.",
+        "volumeData": "Any data the volume holds is destroyed with it.",
+        "mayRecreate": "If a deployment declares it, the next deploy may recreate it."
       },
       "blocked": {
         "inUse": "Still in use by the consumers listed above — remove or detach them first."
-      }
+      },
+      "usedByUnknown": "unknown — the consumer evidence is incomplete",
+      "noConsumers": "no active consumers"
     },
     "actionsForAriaLabel": "Actions for {name}",
     "drawer": {

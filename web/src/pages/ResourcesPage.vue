@@ -39,12 +39,11 @@ import ResourceTable from '@/components/resources/ResourceTable.vue'
 import { useListRowFocus } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ResourceRemovalDialog from '@/components/resources/ResourceRemovalDialog.vue'
 import PageHead from '@/components/PageHead.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
-import { formatRelative } from '@/composables/useTimeFormat'
 import { sortResourceRows, sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import {
@@ -404,50 +403,6 @@ function openRemoval(target: RemovalTarget): void {
 function kindNoun(kind: ResourceKind): string {
   return REMOVABLE_KINDS[kind].kindNoun(t)
 }
-
-// The dialog's own copy needs a resource-kind noun; the rest of its content is per-row.
-const removalTitle = computed(() => {
-  const target = removal.target.value
-  if (!target) return ''
-
-  return t('resources.removal.title', { kind: kindNoun(target.kind) })
-})
-
-const removalDescription = computed(() => {
-  const target = removal.target.value
-  if (!target) return ''
-
-  return t('resources.removal.description', {
-    kind: kindNoun(target.kind),
-    name: target.name,
-  })
-})
-
-// "What will happen" is written from the resource's own facts rather than a fixed script, because
-// the honest answer differs: a node-scoped removal names its node, and an overridden protect label
-// is worth restating at the moment of confirmation.
-const removalConsequences = computed(() => {
-  const target = removal.target.value
-  if (!target) return []
-
-  const items: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> = [
-    {
-      kind: 'destructive',
-      text: t('resources.removal.happens.removed', {
-        kind: kindNoun(target.kind),
-        name: target.name,
-      }),
-    },
-  ]
-
-  if (target.kind === 'volume') {
-    items.push({ kind: 'destructive', text: t('resources.removal.happens.volumeData') })
-  }
-
-  items.push({ kind: 'info', text: t('resources.removal.happens.audited') })
-
-  return items
-})
 </script>
 
 <template>
@@ -593,31 +548,11 @@ const removalConsequences = computed(() => {
       />
     </template>
   </div>
-  <ConfirmDangerDialog
-    v-if="removal.target.value"
+  <ResourceRemovalDialog
     :open="removal.isOpen.value"
-    :title="removalTitle"
-    :description="removalDescription"
-    :confirm-label="t('resources.removal.confirm')"
-    :protected="removal.target.value.protectedByLabel"
-    :blocked-reason="removal.target.value.blockedReason"
-    :used-by="removal.target.value.usedBy.map((c) => ({ id: c.id, label: c.name || c.id }))"
-    :last-seen-used="removal.target.value.lastSeenUsedAt
-      ? {
-        timestamp: removal.target.value.lastSeenUsedAt,
-        relative: formatRelative(removal.target.value.lastSeenUsedAt),
-      }
-      : null"
-    :what-will-happen="removalConsequences"
-    :scope="removal.target.value.scope"
-    :scope-node="removal.target.value.nodeName ?? undefined"
-    may-be-recreated
-    :opt-in-label="removal.target.value.protectedByLabel && isAdmin
-      ? t('dialogs.confirm.removal.overrideLabel')
-      : undefined"
-    :opt-in-description="removal.target.value.protectedByLabel && isAdmin
-      ? t('dialogs.confirm.removal.overrideDescription')
-      : undefined"
+    :target="removal.target.value"
+    :kind-noun="removal.target.value ? kindNoun(removal.target.value.kind) : ''"
+    :can-override="isAdmin"
     @confirm="removal.confirm"
     @cancel="removal.close"
   />

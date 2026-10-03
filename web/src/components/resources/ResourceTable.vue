@@ -94,12 +94,12 @@ function removeBlockedReason(row: RemovableRow): string {
 // offering a viewer a destructive button that ends in a 403 after a full preflight is worse than
 // telling them up front why it is unavailable.
 //
-// Safety and the protect label are deliberately not part of this. Both block *inside* the
-// preflight, where the operator can read the consumers or the server's own reason — which is what
-// the canonical preflight is for. Hiding the action would leave them with the answer "no" and no
-// way to learn why.
-function canAttemptRemoval(): boolean {
-  return isAdmin.value
+// A decided "in use" blocks here too, with the consumers named in the tooltip: there is nothing to
+// review in a preflight that could only say no (layout.md § Alert dialogs). Unknown safety, an
+// unsupported kind and the protect label still open it, where the operator reads the server's own
+// reason — or, for the label, may override it.
+function canAttemptRemoval(row: RemovableRow): boolean {
+  return isAdmin.value && row.safeToRemove !== 'in-use'
 }
 </script>
 
@@ -281,7 +281,7 @@ function canAttemptRemoval(): boolean {
                     <Share2 :size="15" />
                   </button>
                   <button
-                    v-if="canAttemptRemoval()"
+                    v-if="canAttemptRemoval(row)"
                     class="iconact iconact--danger"
                     :aria-label="t('resources.action.remove')"
                     :title="t('resources.action.remove')"
