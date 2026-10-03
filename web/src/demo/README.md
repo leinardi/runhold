@@ -12,6 +12,10 @@ make frontend-demo
 Opens the Vite dev server at `http://localhost:5173` with demo data. A **DEMO
 MODE** badge appears in the sidebar footer.
 
+To find where the demo and the prototype differ, run the parity harness, `make demo-parity`. It
+drives both through the same scenarios and holds the known differences in a ratcheted baseline; see
+[`docs/engineering/demo-parity.md`](../../../docs/engineering/demo-parity.md).
+
 ## How it works
 
 - `VITE_DEMO=1` is set by the `frontend-demo` Makefile target.

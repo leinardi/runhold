@@ -150,6 +150,11 @@ make build                 # production: frontend + controller (SPA embedded)
 make frontend-install      # npm install in web/
 make frontend-dev          # Vite dev server :5173
 make frontend-demo         # Vite dev server with demo fixtures
+make demo-parity           # compare the console prototype with the Vue demo against .parity-baseline (SCENARIO=, MATRIX=full)
+make demo-parity-full      # the same over all eight theme × density × viewport projects
+make demo-parity-update    # drop baseline entries a complete run no longer finds (demo-parity-accept REASON= adds)
+make demo-parity-report    # the last run's HTML report: screenshots, heatmaps, snapshots
+make demo-parity-servers   # both sites on the harness ports, for playwright-cli triage
 make api-types             # regen TS types from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
 make go-test-image         # build the shipped images and smoke-test them (Docker required)
@@ -216,6 +221,8 @@ Run before considering an edit done:
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
+| `docs/design_system/ui_kits/console/**`, `web/src/demo/**` | `make demo-parity` (network on the first run; `demo-parity` skill) |
+| `web/parity/**`, `web/playwright.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
 | `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin or `allowScripts`, `web/.npmrc`, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
@@ -326,7 +333,8 @@ action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml
 `internal/api/*`, `web/src/api/*`), `trust-boundary` (`internal/auth/**`, `internal/config/**`,
 `internal/server/router.go` and its middleware, enrollment, tokens, Dockerfiles),
 `vue-page-patterns` (any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`,
-`web/src/components/detail/**`).
+`web/src/components/detail/**`), `demo-parity` (prototype vs demo differences,
+`docs/design_system/ui_kits/console/**`, `web/src/demo/**`, `web/parity/**`).
 
 ## Quality rules not enforced by tooling
 
