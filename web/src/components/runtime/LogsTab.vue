@@ -186,6 +186,7 @@ function downloadLogs() {
 
     <LogsBody
       :lines="filteredLogLines"
+      :live="logsLive"
       :wrap="logsWrap"
       :searching="!!logsSearch.trim()"
       :stream-header="logsStreamHeader"

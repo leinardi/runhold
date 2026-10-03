@@ -22,15 +22,17 @@
   them (starting, an error, no matches, waiting) or follows them (the stream's end).
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Loader2 } from '@lucide/vue'
 import type { LogLine } from '@/api/logs'
 import type { ShownLogLine } from '@/composables/useLogsDisplay'
+import { useLogScrollPin } from '@/composables/useLogScrollPin'
 import AnsiText from '@/components/runtime/AnsiText.vue'
 
 const props = defineProps<{
   lines: ShownLogLine[]
+  live: boolean
   wrap: boolean
   // Whether a search is narrowing the lines, so an empty view says "no matches" instead of waiting.
   searching: boolean
@@ -48,6 +50,16 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const view = ref<HTMLElement | null>(null)
+
+// The stream's end lands at the live edge like a line does. A restart is the moment it starts
+// loading again.
+useLogScrollPin(view, {
+  live: () => props.live,
+  newest: () => `${props.lines.at(-1)?.seq ?? ''}|${props.ended}`,
+  restart: () => props.loading,
+})
 
 // A stream that ended on something other than running out of lines, and what to say about it. The
 // agent's own stream can also be refused (too many readers) or dropped for falling behind. An
@@ -69,9 +81,12 @@ function unsupportedText(): string {
 </script>
 
 <template>
+  <!-- Focusable, so the keys that scroll it reach it — and reach the live-edge pin with them. -->
   <div
+    ref="view"
     class="logs-view"
     :class="{ wrap }"
+    tabindex="0"
   >
     <div class="ln">
       <span class="mg subtle">
@@ -160,6 +175,11 @@ function unsupportedText(): string {
   font-size: var(--text-sm);
   line-height: var(--lh-relaxed);
   white-space: pre;
+}
+
+.logs-view:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: calc(-1 * var(--space-0-5));
 }
 
 .logs-view.wrap {
