@@ -17,7 +17,7 @@
 # Regenerate with: scripts/check-file-budgets.sh --update
 # ceiling 400
 web/src/components/ConfirmDangerDialog.vue	422
-web/src/components/ContainerCard.vue	532
+web/src/components/ContainerCard.vue	528
 web/src/components/DatePicker.vue	715
 web/src/components/NodeCard.vue	434
 web/src/components/RangePicker.vue	709

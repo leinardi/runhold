@@ -73,6 +73,9 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
 
   const isOffline = computed(() => isAgentUnreachable(agentStatus.value))
 
+  // The node a confirmation names: the hostname of the agent that reports this container.
+  const nodeName = computed(() => containerAgent.value?.hostname ?? null)
+
   // Gates the terminal action and the CPU/Mem sampling. For stats it gates the query and the
   // rendered readings alike: disabling a query does not evict its cache, so a container that stopped
   // mid-visit would otherwise keep showing the last live sample as if it were still burning CPU.
@@ -111,6 +114,7 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
     parentWorkloadId,
     parentWorkloadName,
     agentStatus,
+    nodeName,
     isOffline,
     isRunning,
     isProtected,

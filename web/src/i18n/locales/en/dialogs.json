@@ -17,21 +17,9 @@
           "tasksRecreated": "All running tasks are recreated on their current nodes",
           "auditRecorded": "Audit entry recorded"
         },
-        "containerRestart": {
-          "processRestarted": "Container process is stopped and started again",
-          "auditRecorded": "Audit entry recorded"
-        },
         "serviceRemove": {
           "specRemoved": "Service spec removed from Swarm",
           "tasksTerminated": "All tasks terminated on all nodes",
-          "auditRecorded": "Audit entry recorded"
-        },
-        "containerStop": {
-          "processStopped": "Container stopped (process receives SIGTERM/SIGKILL)",
-          "auditRecorded": "Audit entry recorded"
-        },
-        "containerRemove": {
-          "containerRemoved": "Container removed from the host",
           "auditRecorded": "Audit entry recorded"
         },
         "jobRunPrune": {
@@ -71,6 +59,10 @@
       "scopeLine": {
         "runtime": "Runtime action — Runhold won't change your Compose files or IaC.",
         "runhold": "Runhold-side change — your Compose files, IaC and running workloads are not touched."
+      },
+      "protect": {
+        "reason": "protected by the runhold.prune.protect label",
+        "remedy": "Remove the label in your deployment definition to allow removal."
       }
     },
     "digestRefresh": {

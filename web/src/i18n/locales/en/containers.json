@@ -185,15 +185,41 @@
       }
     },
     "dialog": {
-      "restartTitle": "Restart container",
-      "restartDescription": "Restart '{name}'?",
-      "restartConfirm": "Restart",
-      "stopTitle": "Stop container",
-      "stopDescription": "Stop container {name}? The container will be stopped but not removed.",
-      "stopConfirm": "Stop",
-      "removeTitle": "Remove container",
-      "removeDescription": "Remove container {name}? This cannot be undone.",
-      "removeConfirm": "Remove"
+      "restart": {
+        "title": "Restart {name}?",
+        "bodySwarm": "Swarm recreates the task to reconcile the service {service}.",
+        "bodyCompose": "This restarts the container directly. Compose or your IaC may recreate it later, but the declared definition is unchanged.",
+        "bodyStandalone": "This restarts the container directly. Nothing reconciles it back — it is standalone.",
+        "noteLead": "Usually not the right action.",
+        "note": "Restart the service {service} instead — it rolls every task in order.",
+        "confirm": "Restart container"
+      },
+      "stop": {
+        "title": "Stop {name}?",
+        "bodySwarm": "Stopping a task of {service} halts this one container.",
+        "body": "Stopping {name} halts the container.",
+        "willHappenSwarm": "The task is stopped, then Swarm recreates it to keep the service at its desired replica count.",
+        "willHappenCompose": "The container is stopped. Compose or your IaC may recreate it on the next apply.",
+        "willHappenStandalone": "The container is stopped. It is not removed and can be started again.",
+        "noteLead": "Discouraged.",
+        "note": "Swarm recreates the task immediately to keep {service} at its desired replica count. Scale or stop the service instead.",
+        "confirm": "Stop"
+      },
+      "remove": {
+        "title": "Remove {name}?",
+        "bodySwarm": "Removing {name} deletes this task's container.",
+        "body": "Removing {name} deletes the container.",
+        "willHappenSwarm": "Swarm immediately reconciles the service and recreates this task.",
+        "willHappenCompose": "The container is removed. Compose or your IaC may recreate it on the next apply.",
+        "willHappenStandalone": "The container is removed. Nothing reconciles a standalone container back.",
+        "noteLead": "Rarely useful.",
+        "note": "Swarm recreates the task immediately. Remove the service from Workload Detail if you mean to stop it permanently.",
+        "confirm": "Remove"
+      },
+      "usedBy": "{workload} · node {node}",
+      "usedByNode": "node {node}",
+      "lastSeenRunning": "running now",
+      "lastSeenStarted": "last started {relative}"
     }
   }
 }

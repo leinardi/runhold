@@ -20,18 +20,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { formatRelative } from '@/composables/useTimeFormat'
 import { useSession } from '@/composables/useSession'
 import { useContainerDetailQueries } from '@/composables/useContainerDetailQueries'
 import { useContainerDetailActions } from '@/composables/useContainerDetailActions'
 import ContainerDetailHeader from '@/components/detail/ContainerDetailHeader.vue'
 import ContainerDetailSections from '@/components/detail/ContainerDetailSections.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ContainerActionDialog, { type ContainerAction } from '@/components/confirm/ContainerActionDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
 const { isAdmin } = useSession()
 
 const containerId = computed(() => route.params['containerId'] as string)
@@ -41,7 +38,7 @@ const containerId = computed(() => route.params['containerId'] as string)
 const queries = useContainerDetailQueries(containerId)
 const {
   container, isPending, parentService, parentWorkloadId, parentWorkloadName,
-  agentStatus, isProtected,
+  agentStatus, nodeName, isProtected,
 } = queries
 
 const actions = useContainerDetailActions(queries, containerId)
@@ -68,19 +65,25 @@ function openNode() {
   router.push({ name: 'node-detail', params: { nodeId: container.value.nodeId } })
 }
 
-// What a stop or a remove takes with it: the workload that will notice, and when this container was
-// last started.
-const usedBy = computed(() => (parentService.value
-  ? [{
-      id: parentService.value.serviceId,
-      label: parentService.value.name,
-      href: `/workloads/${parentService.value.serviceId}`,
-    }]
-  : null))
+// One dialog for the three confirmations, worded by whichever is open; at most one ever is.
+const pendingAction = computed<ContainerAction>(() => {
+  if (showStopConfirm.value) return 'stop'
 
-const lastSeenUsed = computed(() => (container.value?.startedAt
-  ? { timestamp: container.value.startedAt, relative: formatRelative(container.value.startedAt) }
-  : null))
+  return showRemoveConfirm.value ? 'remove' : 'restart'
+})
+const confirmOpen = computed(() => showRestartConfirm.value || showStopConfirm.value || showRemoveConfirm.value)
+
+function closeConfirm() {
+  showRestartConfirm.value = false
+  showStopConfirm.value = false
+  showRemoveConfirm.value = false
+}
+
+async function onConfirm(overridden: boolean) {
+  if (pendingAction.value === 'stop') await handleStop()
+  else if (pendingAction.value === 'remove') await handleRemove(overridden)
+  else await confirmRestart()
+}
 </script>
 
 <template>
@@ -124,52 +127,16 @@ const lastSeenUsed = computed(() => (container.value?.startedAt
     />
   </div>
 
-  <ConfirmDangerDialog
-    :open="showRestartConfirm"
-    :title="t('containers.dialog.restartTitle')"
-    :description="t('containers.dialog.restartDescription', { name: container?.name ?? '' })"
-    :confirm-label="t('containers.dialog.restartConfirm')"
-    :protected="false"
-    :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerRestart.processRestarted') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRestart.auditRecorded') },
-    ]"
-    @confirm="confirmRestart"
-    @cancel="showRestartConfirm = false"
-  />
-
-  <ConfirmDangerDialog
-    :open="showStopConfirm"
-    :title="t('containers.dialog.stopTitle')"
-    :description="t('containers.dialog.stopDescription', { name: container?.name ?? '' })"
-    :confirm-label="t('containers.dialog.stopConfirm')"
-    :protected="false"
-    :used-by="usedBy"
-    :last-seen-used="lastSeenUsed"
-    :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerStop.processStopped') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerStop.auditRecorded') },
-    ]"
-    @confirm="handleStop"
-    @cancel="showStopConfirm = false"
-  />
-
-  <ConfirmDangerDialog
-    :open="showRemoveConfirm"
-    :title="t('containers.dialog.removeTitle')"
-    :description="t('containers.dialog.removeDescription', { name: container?.name ?? '' })"
-    :confirm-label="t('containers.dialog.removeConfirm')"
+  <ContainerActionDialog
+    :open="confirmOpen"
+    :action="pendingAction"
+    :container="container ?? null"
+    :workload-name="parentWorkloadName"
+    :node-name="nodeName"
     :protected="isProtected"
-    :opt-in-label="isProtected && isAdmin ? t('dialogs.confirm.removal.overrideLabel') : undefined"
-    :opt-in-description="isProtected && isAdmin ? t('dialogs.confirm.removal.overrideDescription') : undefined"
-    :used-by="usedBy"
-    :last-seen-used="lastSeenUsed"
-    :what-will-happen="[
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.containerRemove.containerRemoved') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRemove.auditRecorded') },
-    ]"
-    @confirm="handleRemove"
-    @cancel="showRemoveConfirm = false"
+    :can-override="isAdmin"
+    @confirm="onConfirm"
+    @cancel="closeConfirm"
   />
 </template>
 

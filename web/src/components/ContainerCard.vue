@@ -39,7 +39,7 @@ import TypeChip from './TypeChip.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
-import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
+import ContainerActionDialog from './confirm/ContainerActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
 import { containerStatus as statusOf } from '@/lib/containerStatus'
 
@@ -394,16 +394,12 @@ const {
     </div>
   </article>
 
-  <ConfirmDangerDialog
+  <ContainerActionDialog
     :open="showRestartConfirm"
-    :title="t('containers.dialog.restartTitle')"
-    :description="t('containers.dialog.restartDescription', { name: container.name })"
-    :confirm-label="t('containers.dialog.restartConfirm')"
-    :protected="false"
-    :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerRestart.processRestarted') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRestart.auditRecorded') },
-    ]"
+    action="restart"
+    :container="container"
+    :workload-name="workload?.type === 'swarm' ? workload.id : null"
+    :node-name="agentHostname"
     @confirm="handleRestart"
     @cancel="showRestartConfirm = false"
   />

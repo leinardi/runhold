@@ -19,7 +19,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import ContainerCard from './ContainerCard.vue'
-import type { VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { makeContainer } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 
@@ -76,7 +76,7 @@ const container = makeContainer({
 
 const stubs = {
   Button: { template: '<button><slot /></button>' },
-  ConfirmDangerDialog: true,
+  ContainerActionDialog: true,
   ConditionBadge: true,
   NodeChip: true,
   StatusBadge: true,
@@ -118,7 +118,7 @@ describe('ContainerCard', () => {
     mocks.restartContainer.mockRejectedValueOnce(new Error('network error'))
     mocks.error.mockClear()
 
-    // Stub ConfirmDangerDialog to auto-confirm when opened
+    // Stub the dialog to auto-confirm when opened
     const autoConfirmStub = {
       props: ['open'],
       emits: ['confirm', 'cancel'],
@@ -128,7 +128,7 @@ describe('ContainerCard', () => {
 
     const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      stubs: { ...stubs, ConfirmDangerDialog: autoConfirmStub },
+      stubs: { ...stubs, ContainerActionDialog: autoConfirmStub },
     })
 
     const restartBtn = wrapper.findAll('button').find(
@@ -217,24 +217,20 @@ describe('ContainerCard terminal action gating', () => {
 describe('ContainerCard restart confirmation copy', () => {
   it('describes a restart, not a stop', async () => {
     mocks.isAdmin.value = true
-    const dialogStub = {
-      name: 'ConfirmDangerDialog',
-      props: ['open', 'whatWillHappen'],
-      template: '<div />',
-    }
     const wrapper = mountWithI18n(ContainerCard, {
       props: { container },
-      stubs: { ...stubs, ConfirmDangerDialog: dialogStub },
+      stubs: { ...stubs, ContainerActionDialog: false },
+      attach: true,
     })
 
     const restartBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')
     await restartBtn!.trigger('click')
+    await flushPromises()
 
-    const dialog = wrapper.findComponent(dialogStub)
-    expect(dialog.props('open')).toBe(true)
-    const texts = (dialog.props('whatWillHappen') as Array<{ text: string }>).map((w) => w.text)
-    expect(texts).toContain('Container process is stopped and started again')
-    expect(texts).not.toContain('Container stopped (process receives SIGTERM/SIGKILL)')
+    const text = document.querySelector('.modal')?.textContent ?? ''
+    expect(text).toContain('Restart api.1.abcdef123456?')
+    expect(text).toContain('This restarts the container directly.')
+    expect(text).not.toContain('Stop')
   })
 })
 

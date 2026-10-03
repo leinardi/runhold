@@ -26,7 +26,7 @@
   focus to Cancel itself, and a primary confirm needs role="dialog" with focus on its confirm.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, useSlots, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { Info, ShieldCheck, TriangleAlert } from '@lucide/vue'
@@ -87,7 +87,6 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const slots = useSlots()
 const { t } = useI18n()
 const hintId = useId()
 const contentRef = ref<InstanceType<typeof DialogContent> | null>(null)
@@ -109,10 +108,15 @@ const verdict = computed<'ok' | 'bad' | 'overridden'>(() => {
 // The hard reason first: it is the one nothing here can clear.
 const verdictBlock = computed(() => props.blocked ?? (protectBlocks.value ? props.protectBlock : null))
 
-const hasPreflight = computed(() =>
-  !!props.preflight || !!slots.preflight || !!props.blocked || !!props.protectBlock || !!props.override)
-const variant = computed<ConfirmVariant>(() => confirmVariant(props.kind, hasPreflight.value, !!props.steps?.length))
-const hasNote = computed(() => !!props.note || !!slots.note)
+// Whether a slot was passed is read in the template, never in a computed: slots are not reactive, so
+// a computed would keep its first answer while the parent swaps a v-if'd slot in or out — a page
+// reused for another container would show the last one's warn note, or lose its own.
+const preflightFromProps = computed(() =>
+  !!props.preflight || !!props.blocked || !!props.protectBlock || !!props.override)
+
+function variantOf(hasPreflightSlot: boolean): ConfirmVariant {
+  return confirmVariant(props.kind, preflightFromProps.value || hasPreflightSlot, !!props.steps?.length)
+}
 
 // Esc belongs to the dialog alone (keyboard-shortcuts.md): taken in the capture phase at the window
 // and stopped there, so neither the runtime panel nor the page's own Esc handling also fires.
@@ -165,7 +169,7 @@ function onConfirm() {
           :class="['modal', { wide }]"
           :role="isDanger ? 'alertdialog' : 'dialog'"
           aria-modal="true"
-          :data-variant="variant"
+          :data-variant="variantOf(!!$slots.preflight)"
           @open-auto-focus="onOpenAutoFocus"
           @escape-key-down.prevent
           @interact-outside.prevent
@@ -195,7 +199,7 @@ function onConfirm() {
           </div>
 
           <ConfirmPreflight
-            v-if="hasPreflight"
+            v-if="preflightFromProps || $slots.preflight"
             v-model:overridden="overridden"
             :rows="preflight"
             :verdict="verdict"
@@ -231,7 +235,7 @@ function onConfirm() {
           </div>
 
           <div
-            v-if="hasNote"
+            v-if="note || $slots.note"
             :class="['md-note', { warn: noteKind === 'warn' }]"
           >
             <TriangleAlert

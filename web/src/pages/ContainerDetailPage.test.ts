@@ -20,7 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import ContainerDetailPage from './ContainerDetailPage.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ContainerActionDialog from '@/components/confirm/ContainerActionDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeContainer } from '@/test/fixtures'
 import { mountWithQuery, type QueryMountOptions } from '@/test/mountQuery'
@@ -188,8 +188,9 @@ describe('ContainerDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    expect(dialogs[0]!.props('open')).toBe(true)
+    const dialog = wrapper.findComponent(ContainerActionDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('action')).toBe('restart')
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
@@ -199,8 +200,9 @@ describe('ContainerDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    expect(dialogs[1]!.props('open')).toBe(true)
+    const dialog = wrapper.findComponent(ContainerActionDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('action')).toBe('stop')
   })
 
   it('does not open the restart confirmation when the container agent is offline', async () => {
@@ -212,7 +214,7 @@ describe('ContainerDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+    for (const dialog of wrapper.findAllComponents(ContainerActionDialog)) {
       expect(dialog.props('open')).toBe(false)
     }
   })
@@ -235,7 +237,7 @@ describe('ContainerDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+    for (const dialog of wrapper.findAllComponents(ContainerActionDialog)) {
       expect(dialog.props('open')).toBe(false)
     }
     expect(routerMocks.replace).not.toHaveBeenCalled()
@@ -247,9 +249,49 @@ describe('ContainerDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+    for (const dialog of wrapper.findAllComponents(ContainerActionDialog)) {
       expect(dialog.props('open')).toBe(false)
     }
+  })
+})
+
+// One dialog serves the three confirmations, so its confirm must reach the action that is open —
+// and a remove must carry the override the operator ticked.
+describe('ContainerDetailPage confirm routing', () => {
+  beforeEach(() => {
+    sessionMocks.isAdmin.value = true
+  })
+
+  it('stops the container when the stop confirmation is confirmed', async () => {
+    routeMocks.query = { confirm: 'stop' }
+    const { stopContainer, deleteContainer } = await import('@/api/mutations')
+    vi.mocked(stopContainer).mockClear()
+    vi.mocked(deleteContainer).mockClear()
+    vi.mocked(stopContainer).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent(ContainerActionDialog).vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(vi.mocked(stopContainer)).toHaveBeenCalledWith(containerFixture.containerId)
+    expect(vi.mocked(deleteContainer)).not.toHaveBeenCalled()
+  })
+
+  it('removes with the override when the remove confirmation is confirmed overridden', async () => {
+    routeMocks.query = { confirm: 'remove' }
+    const { deleteContainer } = await import('@/api/mutations')
+    vi.mocked(deleteContainer).mockClear()
+    vi.mocked(deleteContainer).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ContainerActionDialog)
+    expect(dialog.props('action')).toBe('remove')
+    dialog.vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(vi.mocked(deleteContainer)).toHaveBeenCalledWith(containerFixture.containerId, true)
   })
 })
 
@@ -462,7 +504,7 @@ describe('ContainerDetailPage keyboard actions', () => {
     expect(useShortcutContext().runAction('X')).toBe(true)
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    const dialogs = wrapper.findAllComponents(ContainerActionDialog)
     expect(dialogs.some((dialog) => dialog.props('open') === true)).toBe(true)
 
     const { deleteContainer } = await import('@/api/mutations')
