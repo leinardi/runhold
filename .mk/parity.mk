@@ -36,4 +36,16 @@ demo-parity-accept: demo-parity-browsers ## Accept a complete run's differences 
 demo-parity-report: ## Open the last demo-parity HTML report (screenshots, heatmaps, snapshots)
 	cd "$(FRONTEND_DIR)" && npm exec --no -- playwright show-report playwright-report
 
+# Both sides on the harness's own ports, in the foreground, for interactive triage with
+# playwright-cli (npm --prefix web exec --no -- playwright-cli). Ctrl+C stops both.
+.PHONY: demo-parity-servers
+demo-parity-servers: frontend-install ## Serve the prototype (:5181) and the Vue demo build (:5180) for playwright-cli triage
+	@cd "$(FRONTEND_DIR)" && { \
+	  npm run parity:serve:prototype & proto=$$!; \
+	  trap 'kill $$proto 2>/dev/null' EXIT INT TERM; \
+	  echo "prototype: http://127.0.0.1:5181/ui_kits/console/index.html"; \
+	  echo "vue demo:  http://127.0.0.1:5180/"; \
+	  npm run parity:serve:demo; \
+	}
+
 endif  # MK_LOCAL_PARITY_INCLUDED

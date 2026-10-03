@@ -9,3 +9,4 @@ test-results/
 playwright-report/
 parity/.cache/
 parity/.run/
+.playwright-cli/
