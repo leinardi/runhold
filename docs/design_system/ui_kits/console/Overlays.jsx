@@ -20,21 +20,45 @@
 /* Overlays: confirmation modal, bottom runtime panel (logs / terminal / inspect), toasts */
 const { useState: _useStateOv, useEffect: _useEffectOv, useRef: _useRefOv } = React;
 
+/* The two canonical scope lines (layout.md § Alert dialogs · Copy). Context
+   that is specific to one action goes in the body or note, never here. */
+const SCOPE_RUNTIME = "Runtime action — Runhold won't change your Compose files or IaC.";
+const SCOPE_RUNHOLD = "Runhold-side change — your Compose files, IaC and running workloads are not touched.";
+
+/* ConfirmModal — the ONE alert dialog. Variant follows from the config
+   (components/layout.md § Alert dialogs):
+     confirm       kind:"primary"                        reversible runtime action
+     review        kind:"primary", preflight (+diff)      replaces runtime state, recommended path
+     destroy       kind:"danger"                         Runhold-side deletion, no runtime blast radius
+     preflight     kind:"danger", preflight              removes / replaces / halts runtime state
+     consequences  kind:"danger", steps + note, wide     withdraws trust or ends a session
+   States: blocked:{reason, remedy} (verdict = Yes, confirm unavailable) ·
+   override:{label, detail} (admin switch that lifts a protect-label block) ·
+   noteKind:"warn" (discouraged — steer to the better action).
+   `icon` is the verb glyph; the confirm button repeats it. Danger dialogs
+   take initial focus on Cancel so Enter never destroys. */
 function ConfirmModal({ config, onCancel, onConfirm }) {
   if (!config) return null;
   const c = config;
+  const danger = c.kind === "danger";
+  const [overridden, setOverridden] = _useStateOv(false);
+  const blocked = !!c.blocked && !(c.override && overridden);
   _useEffectOv(() => {
+    /* Capture phase + stop: Esc belongs to the dialog only — the surface behind it
+       (runtime panel, App shortcuts) must not also close (keyboard-shortcuts.md). */
     const h = (e) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCancel();
+      }
     };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
   }, []);
   return (
       <div className="modal-wrap">
         <div className="scrim" onClick={onCancel} />
-        <div className={"modal" + (c.wide ? " wide" : "")} role={c.kind === "danger" ? "alertdialog" : "dialog"} aria-modal="true"
-             aria-label={c.title}>
+        <div className={"modal" + (c.wide ? " wide" : "")} role={danger ? "alertdialog" : "dialog"} aria-modal="true" aria-label={c.title}>
           <div className="mh">
             <div className={"mi " + (c.kind || "primary")}><Icon name={c.icon} size={19} /></div>
             <div>
@@ -63,7 +87,22 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
                 ) : c.newDigest &&
                     <div className="pf-row"><span className="pf-k">New digest</span><span className="pf-v mono">{c.newDigest}</span></div>}
                 <div className="pf-row"><span className="pf-k">What will happen</span><span className="pf-v">{c.willHappen}</span></div>
-                <div className="pf-row"><span className="pf-k">Blocked?</span><span className="pf-v ok">No — allowed with confirmation</span></div>
+                {c.blocked ? (
+                    <div className={"pf-row" + (blocked ? " is-blocked" : "")}><span className="pf-k">Blocked?</span>
+                      <span className={"pf-v " + (blocked ? "bad" : "ok")}>
+                        {blocked ? "Yes — " + c.blocked.reason : "Overridden for this action — allowed with confirmation"}
+                        {blocked && c.blocked.remedy && <span className="pf-remedy">{c.blocked.remedy}</span>}
+                      </span></div>
+                ) : (
+                    <div className="pf-row"><span className="pf-k">Blocked?</span><span className="pf-v ok">No — allowed with confirmation</span>
+                    </div>
+                )}
+                {c.blocked && c.override && (
+                    <label className="pf-override">
+                      <input type="checkbox" checked={overridden} onChange={(e) => setOverridden(e.target.checked)} />
+                      <span><b>{c.override.label}</b><span className="pf-audit">{c.override.detail || "Admin only · recorded in the audit log"}</span></span>
+                    </label>
+                )}
               </div>
           )}
 
@@ -76,14 +115,20 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
               </div>
           )}
           {c.note && (
-              <div className="md-note"><Icon name="info" size={14} /><span dangerouslySetInnerHTML={{ __html: c.note }} /></div>
+              <div className={"md-note" + (c.noteKind === "warn" ? " warn" : "")}>
+                <Icon name={c.noteKind === "warn" ? "triangle-alert" : "info"} size={14} /><span dangerouslySetInnerHTML={{ __html: c.note }} />
+              </div>
           )}
-          {c.scope && (
-              <div className="scope"><span className="ico"><Icon name="shield-check" size={14} /></span>{c.scope}</div>
-          )}
+          <div className="scope"><span className="ico"><Icon name="shield-check" size={14} /></span>{c.scope || SCOPE_RUNTIME}</div>
           <div className="mf">
-            <button className="btn secondary" onClick={onCancel}>Cancel</button>
-            <button className={"btn " + (c.kind === "danger" ? "danger-solid" : "primary")} onClick={onConfirm} autoFocus>
+            {blocked && <span className="mf-hint"
+                              id="mf-why">{c.override ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."}</span>}
+            <button className="btn secondary" onClick={onCancel} autoFocus={danger}>Cancel</button>
+            <button className={"btn " + (danger ? "danger-solid" : "primary")} autoFocus={!danger}
+                    aria-disabled={blocked || undefined} aria-describedby={blocked ? "mf-why" : undefined}
+                    onClick={() => {
+                      if (!blocked) onConfirm();
+                    }}>
               <Icon name={c.confirmIcon || c.icon} size={14} />{c.confirmLabel}
             </button>
           </div>
@@ -282,6 +327,9 @@ function LogsView({ service, data }) {
   const [limit, setLimit] = _useStateOv("1000");  // line cap retrieved
   const [showTs, setShowTs] = _useStateOv(true);  // display timestamps
   const [wrap, setWrap] = _useStateOv(false);     // wrap long lines
+  // Sort order: "asc" = oldest first (terminal-style, live lines append at the
+  // bottom); "desc" = newest first (live lines arrive at the top).
+  const [order, setOrder] = _useStateOv("asc");
   // Time window retrieved — driven by the composed <RangePicker> DS component.
   // It owns its own draft/commit/validation; LogsView only stores the committed
   // result + a label for the stream header. Default = Last 15 minutes.
@@ -325,6 +373,13 @@ function LogsView({ service, data }) {
   }
 
   const lines = data.logLines.filter((l) => !q || stripAnsi(l.msg).toLowerCase().includes(q.toLowerCase()));
+  const desc = order === "desc";
+  const shown = lines.slice().sort((a, b) => (desc ? -1 : 1) * String(a.t).localeCompare(String(b.t)));
+  const liveCaret = live && lines.length > 0 && (
+      <div className="ln">{showTs && <span className="ts">{" "}</span>}<span className="lv" /><span className="mg"><span className="caret"
+                                                                                                                         style={{ display: "inline-block" }} /></span>
+      </div>
+  );
   return (
       <React.Fragment>
         <div className="logs-bar">
@@ -344,6 +399,11 @@ function LogsView({ service, data }) {
           </div>
           <button className={"toggle" + (live ? " on" : "")} onClick={() => setLive((v) => !v)} title="Stream new lines and stick to the bottom">
             <span className="led" />Live tail
+          </button>
+          <button className="btn ghost sm logs-ovf" onClick={() => setOrder((o) => (o === "asc" ? "desc" : "asc"))}
+                  aria-label={desc ? "Sorted newest first — switch to oldest first" : "Sorted oldest first — switch to newest first"}
+                  title={desc ? "Newest first — click for oldest first" : "Oldest first — click for newest first"}>
+            <Icon name={desc ? "arrow-down-wide-narrow" : "arrow-down-narrow-wide"} size={16} />
           </button>
           <div className="logs-range">
             <RangePicker mode="datetime" align="end" defaultPreset="15m"
@@ -380,9 +440,10 @@ function LogsView({ service, data }) {
           ) : (
               <React.Fragment>
                 <div className="ln"><span
-                    className="mg subtle"># streaming {task} on {(tasks.find((t) => t.slot === task) || {}).node || service.nodes[0]} · {rangeLabel} · {limit === "all" ? "all lines" : limit + " line cap"}</span>
+                    className="mg subtle"># streaming {task} on {(tasks.find((t) => t.slot === task) || {}).node || service.nodes[0]} · {rangeLabel} · {limit === "all" ? "all lines" : limit + " line cap"} · {desc ? "newest first" : "oldest first"}</span>
                 </div>
-                {lines.map((l, i) => (
+                {desc && liveCaret}
+                {shown.map((l, i) => (
                     <div className="ln" key={i}>
                       {showTs && <span className="ts">{l.t}</span>}
                       <span className={"lv " + l.lvl}>{l.lvl}</span>
@@ -395,11 +456,7 @@ function LogsView({ service, data }) {
                 ))}
               </React.Fragment>
           )}
-          {live && lines.length > 0 && (
-              <div className="ln">{showTs && <span className="ts">{" "}</span>}<span className="lv" /><span className="mg"><span className="caret"
-                                                                                                                                 style={{ display: "inline-block" }} /></span>
-              </div>
-          )}
+          {!desc && liveCaret}
         </div>
       </React.Fragment>
   );
@@ -425,6 +482,9 @@ function TerminalView({ service, data, probeMode }) {
   const replicas = service.replicas[1];
   const [task, setTask] = _useStateOv(service.id + ".1");
   const [ended, setEnded] = _useStateOv(false);
+  /* End session goes through the SAME consequence-list confirm as Settings → Terminal
+     (activity-settings.md) — never a one-click end. */
+  const [confirmEnd, setConfirmEnd] = _useStateOv(false);
   const taskOpts = Array.from({ length: replicas }, (_, i) => service.id + "." + (i + 1));
   /* A distroless image can never resolve a shell, whatever the demo knob says. */
   const mode = service.noShell ? "none" : (probeMode || "auto");
@@ -496,8 +556,8 @@ function TerminalView({ service, data, probeMode }) {
           {/* "End session", never "kill": Runhold stops managing the session and asks the node
               agent to detach. Docker does not terminate an exec on detach, so no string here may
               claim the container process exited. */}
-          <button className="btn danger sm end-session" onClick={() => setEnded(true)} disabled={ended || !attached}>
-            <Icon name="square" size={13} />End session
+          <button className="btn danger sm end-session" onClick={() => setConfirmEnd(true)} disabled={ended || !attached}>
+            <Icon name="log-out" size={13} />End session
           </button>
         </div>
         {/* Override row — a custom command replaces the auto-attached shell for a
@@ -512,6 +572,23 @@ function TerminalView({ service, data, probeMode }) {
               <span
                   className="hint">Starts a new session with this command instead of {probe.found}. A non-interactive command exits immediately.</span>
             </form>
+        )}
+        {confirmEnd && (
+            <ConfirmModal onCancel={() => setConfirmEnd(false)} onConfirm={() => {
+              setConfirmEnd(false);
+              setEnded(true);
+            }} config={{
+              kind: "danger", icon: "log-out", wide: true, title: "End this terminal session?",
+              body: `Runhold stops managing your session in <span class="mono">${task}</span> on <b>${service.nodes[0]}</b> and asks its node agent to detach.`,
+              steps: [
+                "Ends the Runhold session and asks the node agent to detach. A shell exits on end-of-input; a program still running in the foreground may keep running.",
+                "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.",
+                "The end is recorded in the audit log."
+              ],
+              note: `<b>Session-scoped:</b> this ends your session on <span class="mono">${task}</span> only. Other sessions are unaffected.`,
+              scope: SCOPE_RUNHOLD,
+              confirmLabel: "End session", confirmIcon: "log-out"
+            }} />
         )}
         {!attached ? (
             <div className="term" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -1163,4 +1240,4 @@ function Toasts({ toasts, onDismiss }) {
   );
 }
 
-Object.assign(window, { ConfirmModal, CommandPalette, RuntimePanel, Toasts, LogsView, TerminalView, InspectView });
+Object.assign(window, { SCOPE_RUNTIME, SCOPE_RUNHOLD, ConfirmModal, CommandPalette, RuntimePanel, Toasts, LogsView, TerminalView, InspectView });

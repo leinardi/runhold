@@ -180,7 +180,9 @@ const TERMINAL_SESSIONS = [
   }
 ];
 
-function TerminalSection() {
+function TerminalSection({ onEndSession }) {
+  const [ended, setEnded] = React.useState({});
+  const end = (t) => onEndSession && onEndSession(t, () => setEnded((e) => ({ ...e, [t.id]: true })));
   return (
       <div>
         <SecHead title="Terminal policy"
@@ -212,13 +214,17 @@ function TerminalSection() {
                   <td><span className="mono" style={{ fontFamily: "var(--font-mono)" }}>{s.shell}</span></td>
                   {/* Detached is neutral: a session nobody is attached to is the resting state of a
                       resumable session, not a fault. */}
-                  <td>{s.state === "attached" ? <Pill variant="ok">attached</Pill> : <Pill variant="neutral">detached</Pill>}</td>
+                  <td>{ended[s.id] ? <Pill variant="danger">ended</Pill> : s.state === "attached" ? <Pill variant="ok">attached</Pill> :
+                      <Pill variant="neutral">detached</Pill>}</td>
                   <td style={{ color: "var(--fg-muted)" }}>{s.started}</td>
                   <td style={{ color: "var(--fg-muted)" }}>{s.lastInput}</td>
                   <td className="col-actions">
-                    <button className="btn danger sm" aria-label={`End session on ${s.container}`}>
-                      <Icon name="square" size={13} />End session
-                    </button>
+                    {ended[s.id]
+                        ? <span style={{ color: "var(--fg-faint)", fontSize: "var(--text-caption)" }}>Session ended</span>
+                        : <button type="button" className="btn danger sm" onClick={() => end(s)}
+                                  aria-label={"End session on " + s.container}>
+                          <Icon name="log-out" size={13} />End session
+                        </button>}
                   </td>
                 </tr>
             ))}
@@ -393,7 +399,7 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent }) {
+function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
   const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
 
@@ -406,7 +412,7 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
       case "agents":
         return <AgentsSection data={data} onRevokeAgent={onRevokeAgent} />;
       case "terminal":
-        return <TerminalSection />;
+        return <TerminalSection onEndSession={onEndSession} />;
       case "notifications":
         return <NotificationsSection />;
       case "audit":

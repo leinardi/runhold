@@ -302,9 +302,13 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Reclaim candidate?">{v.reclaim ?
                                 <span className="ubadge u-avail"><Icon name="trash-2" size={12} />candidate</span> :
                                 <span className="subtle">—</span>}</td>
-                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim && !v.protected}
+                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim || v.protectedRemovable}
                                                                     onOpen={open("volume", v)}
-                                                                    onRemove={() => onPreflight({ kind: "volume", name: v.name })} /></td>
+                                                                    onRemove={() => onPreflight({
+                                                                      kind: "volume",
+                                                                      name: v.name,
+                                                                      protected: v.protected
+                                                                    })} /></td>
                           </tr>
                       ))}</tbody>
                     </table>

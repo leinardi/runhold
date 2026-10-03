@@ -1371,7 +1371,9 @@ window.DL = (function() {
     volumes: [
       { name: "pg_data", driver: "local", mountpoint: "/var/lib/docker/volumes/pg_data/_data", lastUsed: "now", protected: true },
       { name: "jellyfin_config", driver: "local", mountpoint: "/var/lib/docker/volumes/jellyfin_config/_data", lastUsed: "now", protected: false },
-      { name: "old_cache_2024", driver: "local", mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data", lastUsed: "94d ago", protected: false }
+      { name: "old_cache_2024", driver: "local", mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data", lastUsed: "94d ago", protected: false },
+      /* Protected AND unused — Remove is offered, and the protect label blocks INSIDE the preflight (resources.md). */
+      { name: "pg_backup_2025", driver: "local", mountpoint: "/var/lib/docker/volumes/pg_backup_2025/_data", lastUsed: "212d ago", protected: true }
     ],
     configs: [
       { name: "traefik_static", created: "12d ago", labels: ["com.docker.stack.namespace=edge"] },
@@ -2027,6 +2029,8 @@ window.DL = (function() {
         x.safety = decided ? (n === 0 && !x.system && !x.protected ? "safe" : "in-use") : "unknown";
         if (kind === "volume") {
           x.reclaim = decided && n === 0 && !x.protected;
+          /* Unused but protect-labelled: removable only through the blocked preflight + admin override. */
+          x.protectedRemovable = decided && n === 0 && !!x.protected;
         } else if (kind !== "image") {
           x.removable = decided && n === 0 && !x.system && !x.protected;
         }

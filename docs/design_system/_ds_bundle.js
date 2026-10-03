@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"47b48ccfd6de","explorations/design-canvas.jsx":"bd8746af6e58","explorations/drawer/DrawerExplorations.jsx":"42e838535b6f","ui_kits/console/App.jsx":"9880ec2de60b","ui_kits/console/ContainerDetail.jsx":"1f16b6ff2b74","ui_kits/console/Dashboard.jsx":"27f7ce19960f","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bc85cafdaa5c","ui_kits/console/NodeDetail.jsx":"33873e63a7dd","ui_kits/console/Overlays.jsx":"27027bbcd5fe","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"eb890fa5a7c2","ui_kits/console/Settings.jsx":"07f1ab632857","ui_kits/console/Shell.jsx":"e648eb962e00","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"bcd6d64ffe8c","ui_kits/console/Workloads.jsx":"be1ad8800cc0","ui_kits/console/common.jsx":"dce4937dbcca","ui_kits/console/data.js":"0f9b120b9962","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"47b48ccfd6de","explorations/design-canvas.jsx":"bd8746af6e58","explorations/drawer/DrawerExplorations.jsx":"42e838535b6f","ui_kits/console/App.jsx":"427d6a3af182","ui_kits/console/ContainerDetail.jsx":"1f16b6ff2b74","ui_kits/console/Dashboard.jsx":"27f7ce19960f","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bc85cafdaa5c","ui_kits/console/NodeDetail.jsx":"33873e63a7dd","ui_kits/console/Overlays.jsx":"056cc072a887","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"5e0a09cc8b09","ui_kits/console/Settings.jsx":"184e06592fab","ui_kits/console/Shell.jsx":"e648eb962e00","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"bcd6d64ffe8c","ui_kits/console/Workloads.jsx":"be1ad8800cc0","ui_kits/console/common.jsx":"dce4937dbcca","ui_kits/console/data.js":"ba34f97020a1","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -2743,7 +2743,7 @@
             to: fmtDigest(w.remote || w.declared)
           },
           willHappen: `Runhold pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
-          scope: "Infrastructure as Code will not be changed.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Refresh digest",
           onConfirm: () => {
             setWorkloads(arr => arr.map(x => x.id === w.id ? {
@@ -2796,7 +2796,8 @@
           },
           willHappen: `Runhold pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
           body: `<b>${w.id}</b> is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy <b>this one time</b>.`,
-          scope: "Runtime action — your declared IaC and the standing policy are not changed.",
+          note: "<b>This run only:</b> the standing policy is not changed — the next scheduled check behaves exactly as before.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Force refresh",
           confirmIcon: "refresh-cw",
           onConfirm: () => {
@@ -2828,7 +2829,7 @@
             lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
             willHappen: compose ? "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply." : "The standalone container is stopped. It is not removed and can be started again.",
             body: compose ? `Stopping <b>${w.id}</b> halts its container(s). <b>Compose / IaC may recreate</b> them later, but your declared definition is unchanged.` : `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
-            scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+            scope: SCOPE_RUNTIME,
             confirmLabel: "Stop",
             confirmIcon: "square",
             onConfirm: () => {
@@ -2849,7 +2850,7 @@
           icon: "rotate-cw",
           title: `Restart ${w.id}?`,
           body: `This will force a <b>rolling task recreation</b> using the existing service definition. It does not change the declared image, replicas, mounts, labels, or networks.`,
-          scope: "Runtime only — your declared state is untouched.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Restart",
           onConfirm: () => {
             setConfirm(null);
@@ -2870,7 +2871,7 @@
         // Overflow (⋯) → dangerous-action preflight for a workload (Remove / Force refresh).
         const doMore = w => setConfirm({
           kind: "danger",
-          icon: "alert-triangle",
+          icon: "trash-2",
           preflight: true,
           title: `Remove ${w.id}?`,
           usedBy: `${w.nodes.length} node(s) · ${w.replicas[1]} task(s)`,
@@ -2878,7 +2879,7 @@
           lastSeen: w.lastAction || "active now",
           willHappen: w.type === "Swarm" ? "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply." : "The container is removed. Compose/IaC may recreate it on the next apply.",
           body: `Removing <b>${w.id}</b> affects running state. Review what depends on it before continuing.`,
-          scope: "This is a runtime action. Your declared IaC is the source of truth and is not edited.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Remove",
           confirmIcon: "trash-2",
           onConfirm: () => {
@@ -2941,7 +2942,7 @@
               lastSeen: "scheduled " + m.next,
               willHappen: "Stopped containers, dangling images, and build cache matching the policy are deleted on every reachable node. Deletion is permanent — this cannot be undone.",
               body: `Prune deletes runtime objects per the job policy (<b>until=${m.policy && m.policy.until || "168h"}</b>, <b>volumes=${String(!!(m.policy && m.policy.volumes))}</b>). Run a dry run first to see exactly what would be deleted.`,
-              scope: "Runtime only — IaC will not be affected.",
+              scope: SCOPE_RUNTIME,
               confirmLabel: "Run prune",
               confirmIcon: "trash-2",
               onConfirm: () => {
@@ -2956,7 +2957,8 @@
             icon: "play",
             title: `Run “${m.name}” now?`,
             body: `Checks ${m.scope.toLowerCase()} and refreshes any whose declared reference resolves to a new digest — a <b>same-reference refresh</b>, never a version upgrade. Affected tasks are rolled.`,
-            scope: "Runtime only — pinned and monitor-only workloads are skipped; IaC is not edited.",
+            note: "Pinned and monitor-only workloads are skipped.",
+            scope: SCOPE_RUNTIME,
             confirmLabel: "Run now",
             confirmIcon: "play",
             onConfirm: () => {
@@ -2999,7 +3001,7 @@
           icon: "trash-2",
           title: `Delete job “${m.name}”?`,
           body: `The schedule is removed and future runs stop — <b>1 job</b> is deleted. This cannot be undone. Past runs and their audit entries are kept.`,
-          scope: "Removing a job is a Runhold-side change only. IaC will not be affected.",
+          scope: SCOPE_RUNHOLD,
           confirmLabel: "Delete job",
           confirmIcon: "trash-2",
           onConfirm: () => {
@@ -3073,7 +3075,7 @@
           lastSeen: "agent " + n.lastSeen,
           willHappen: `Reclaims ${n.disk.reclaimable} — stopped containers, dangling images, build cache. Running resources are never touched.`,
           body: `Prune reclaims <b>${n.disk.reclaimable}</b> on <b>${n.id}</b>.`,
-          scope: "Runtime only — declared workloads and IaC are never affected.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Run prune",
           confirmIcon: "trash-2",
           onConfirm: () => {
@@ -3097,7 +3099,7 @@
           body: `<b>${a.hostname}</b> will no longer be able to connect to this controller.`,
           steps: ["The agent's session ends immediately and its token stops working. Logs, terminals and node-local actions on that host become unavailable.", "What the agent last reported stays listed but stops being updated, so it ages like any other agent that has gone away.", "<b>Nothing on the host is changed.</b> Its containers and services keep running exactly as declared; only the controller's trust in what it reports is withdrawn.", "Enrolling the same hostname again reuses this agent and issues a new token, so its history stays attached.", "The revocation is recorded in the audit log."],
           note: `<b>Node-scoped:</b> this revokes the credential held by <span class="mono">${a.hostname}</span> only. Other nodes' agents are unaffected.`,
-          scope: "Runhold won't change your Compose files.",
+          scope: SCOPE_RUNHOLD,
           confirmLabel: "Revoke credential",
           confirmIcon: "key-round",
           onConfirm: () => {
@@ -3116,17 +3118,55 @@
             });
           }
         });
+
+        // End a terminal session (Settings → Terminal). Runhold stops managing it and asks the node
+        // agent to detach — Docker doesn't terminate an exec on detach, so never claim the process exited.
+        const doEndSession = (t, onDone) => setConfirm({
+          kind: "danger",
+          icon: "log-out",
+          wide: true,
+          title: "End this terminal session?",
+          body: `Runhold stops managing <b>${t.owner}</b>'s session in <span class="mono">${t.container}</span> on <b>${t.node}</b> and asks its node agent to detach.`,
+          steps: ["Ends the Runhold session and asks the node agent to detach. A shell exits on end-of-input; a program still running in the foreground may keep running.", "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.", `The end is recorded in the audit log against you, and the session's own end is recorded against its owner, <b>${t.owner}</b>.`],
+          note: `<b>Session-scoped:</b> this ends session <span class="mono">${t.id}</span> only. Other sessions on <span class="mono">${t.container}</span> are unaffected.`,
+          scope: SCOPE_RUNHOLD,
+          confirmLabel: "End session",
+          confirmIcon: "log-out",
+          onConfirm: () => {
+            setConfirm(null);
+            onDone && onDone();
+            pushToast({
+              kind: "ok",
+              icon: "circle-check",
+              title: `Ended session on ${t.container}`,
+              msg: "Recorded in audit log.",
+              actions: [{
+                label: "View in activity",
+                icon: "arrow-up-right",
+                onClick: () => nav("activity")
+              }]
+            });
+          }
+        });
         const doPreflight = r => setConfirm({
           kind: "danger",
-          icon: "alert-triangle",
+          icon: "trash-2",
           preflight: true,
           title: `Remove ${r.kind} “${r.name}”?`,
           usedBy: "no active consumers",
-          protectedLabels: "—",
+          protectedLabels: r.protected ? "runhold.prune.protect=true" : "—",
           lastSeen: "not in use",
+          blocked: r.protected ? {
+            reason: "protected by runhold.prune.protect=true",
+            remedy: "Remove the label in your IaC, or override it for this removal as an admin."
+          } : undefined,
+          override: r.protected ? {
+            label: `Override the protect label and remove “${r.name}”`,
+            detail: "Admin only · recorded in the audit log as prune.protect_override"
+          } : undefined,
           willHappen: `The ${r.kind} is deleted. This cannot be undone.`,
           body: `Removing the ${r.kind} <b>${r.name}</b>. Runhold verified it has no active consumers.`,
-          scope: "Runtime resource removal — your declared IaC is not edited.",
+          scope: SCOPE_RUNTIME,
           confirmLabel: "Remove",
           confirmIcon: "trash-2",
           onConfirm: () => {
@@ -3219,8 +3259,10 @@
             kind: "primary",
             icon: "rotate-cw",
             title: `Restart ${c.name || c.id}?`,
-            body: o === "Swarm" ? `Restarting a single Swarm task is <b>usually not the right action</b> — use a service restart on <b>${c.workload}</b> instead. If you continue, Swarm recreates the task to reconcile the service.` : o === "Compose" ? `This restarts the container directly. <b>Compose / IaC may recreate it</b> later, but your declared definition is unchanged.` : `This restarts the container directly. Nothing will reconcile it back — it is standalone.`,
-            scope: "Runtime only — your declared IaC is not edited.",
+            body: o === "Swarm" ? `Swarm recreates the task to reconcile the service <b>${c.workload}</b>.` : o === "Compose" ? `This restarts the container directly. <b>Compose / IaC may recreate it</b> later, but your declared definition is unchanged.` : `This restarts the container directly. Nothing will reconcile it back — it is standalone.`,
+            note: o === "Swarm" ? `<b>Usually not the right action.</b> Restart the service <b>${c.workload}</b> instead — it rolls every task in order.` : undefined,
+            noteKind: "warn",
+            scope: SCOPE_RUNTIME,
             confirmLabel: "Restart container",
             onConfirm: () => {
               setConfirm(null);
@@ -3249,8 +3291,10 @@
             protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
             lastSeen: "running now",
             willHappen: o === "Swarm" ? "The task is stopped, then Swarm recreates it to keep the service at its desired replica count. Prefer a service-level action." : o === "Compose" ? "The container is stopped. Compose / IaC may recreate it on the next apply." : "The standalone container is stopped. It is not removed and can be started again.",
-            body: o === "Swarm" ? `Stopping a single Swarm task on <b>${c.workload}</b> is discouraged — Swarm will fight you and recreate it.` : `Stopping <b>${c.name || c.id}</b> halts the container.`,
-            scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+            body: o === "Swarm" ? `Stopping a task of <b>${c.workload}</b> halts this one container.` : `Stopping <b>${c.name || c.id}</b> halts the container.`,
+            note: o === "Swarm" ? `<b>Discouraged.</b> Swarm recreates the task immediately to keep <b>${c.workload}</b> at its desired replica count. Scale or stop the service instead.` : undefined,
+            noteKind: "warn",
+            scope: SCOPE_RUNTIME,
             confirmLabel: "Stop",
             confirmIcon: "square",
             onConfirm: () => {
@@ -3268,15 +3312,17 @@
           const o = ownerOf(c);
           setConfirm({
             kind: "danger",
-            icon: "alert-triangle",
+            icon: "trash-2",
             preflight: true,
             title: `Remove ${c.name || c.id}?`,
             usedBy: `${c.workload} · node ${c.node}`,
             protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
             lastSeen: c.state === "running" ? "running now" : c.finished || "stopped",
             willHappen: recreateLine(c),
-            body: o === "Swarm" ? `Removing a single task on <b>${c.workload}</b> is rarely useful — Swarm recreates it immediately. Remove the service from Workload Detail if you mean to stop it permanently.` : `Removing <b>${c.name || c.id}</b> deletes the container.`,
-            scope: "Runtime action — your declared IaC is the source of truth and is not edited.",
+            body: o === "Swarm" ? `Removing <b>${c.name || c.id}</b> deletes this task's container.` : `Removing <b>${c.name || c.id}</b> deletes the container.`,
+            note: o === "Swarm" ? `<b>Rarely useful.</b> Swarm recreates the task immediately. Remove the service from Workload Detail if you mean to stop it permanently.` : undefined,
+            noteKind: "warn",
+            scope: SCOPE_RUNTIME,
             confirmLabel: "Remove",
             confirmIcon: "trash-2",
             onConfirm: () => {
@@ -3535,7 +3581,8 @@
           onReducedMotion: setReducedMotion,
           density: density,
           onDensity: setDensity,
-          onRevokeAgent: doRevokeAgent
+          onRevokeAgent: doRevokeAgent,
+          onEndSession: doEndSession
         }))), panel && /*#__PURE__*/React.createElement(RuntimePanel, {
           panel: panel,
           data: data,
@@ -8109,6 +8156,23 @@
         useRef: _useRefOv
       } = React;
 
+      /* The two canonical scope lines (layout.md § Alert dialogs · Copy). Context
+   that is specific to one action goes in the body or note, never here. */
+      const SCOPE_RUNTIME = "Runtime action — Runhold won't change your Compose files or IaC.";
+      const SCOPE_RUNHOLD = "Runhold-side change — your Compose files, IaC and running workloads are not touched.";
+
+      /* ConfirmModal — the ONE alert dialog. Variant follows from the config
+   (components/layout.md § Alert dialogs):
+     confirm       kind:"primary"                        reversible runtime action
+     review        kind:"primary", preflight (+diff)      replaces runtime state, recommended path
+     destroy       kind:"danger"                         Runhold-side deletion, no runtime blast radius
+     preflight     kind:"danger", preflight              removes / replaces / halts runtime state
+     consequences  kind:"danger", steps + note, wide     withdraws trust or ends a session
+   States: blocked:{reason, remedy} (verdict = Yes, confirm unavailable) ·
+   override:{label, detail} (admin switch that lifts a protect-label block) ·
+   noteKind:"warn" (discouraged — steer to the better action).
+   `icon` is the verb glyph; the confirm button repeats it. Danger dialogs
+   take initial focus on Cancel so Enter never destroys. */
       function ConfirmModal({
                               config,
                               onCancel,
@@ -8116,12 +8180,20 @@
                             }) {
         if (!config) return null;
         const c = config;
+        const danger = c.kind === "danger";
+        const [overridden, setOverridden] = _useStateOv(false);
+        const blocked = !!c.blocked && !(c.override && overridden);
         _useEffectOv(() => {
+          /* Capture phase + stop: Esc belongs to the dialog only — the surface behind it
+       (runtime panel, App shortcuts) must not also close (keyboard-shortcuts.md). */
           const h = e => {
-            if (e.key === "Escape") onCancel();
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              onCancel();
+            }
           };
-          window.addEventListener("keydown", h);
-          return () => window.removeEventListener("keydown", h);
+          window.addEventListener("keydown", h, true);
+          return () => window.removeEventListener("keydown", h, true);
         }, []);
         return /*#__PURE__*/React.createElement("div", {
           className: "modal-wrap"
@@ -8130,7 +8202,7 @@
           onClick: onCancel
         }), /*#__PURE__*/React.createElement("div", {
           className: "modal" + (c.wide ? " wide" : ""),
-          role: c.kind === "danger" ? "alertdialog" : "dialog",
+          role: danger ? "alertdialog" : "dialog",
           "aria-modal": "true",
           "aria-label": c.title
         }, /*#__PURE__*/React.createElement("div", {
@@ -8202,13 +8274,29 @@
           className: "pf-k"
         }, "What will happen"), /*#__PURE__*/React.createElement("span", {
           className: "pf-v"
-        }, c.willHappen)), /*#__PURE__*/React.createElement("div", {
+        }, c.willHappen)), c.blocked ? /*#__PURE__*/React.createElement("div", {
+          className: "pf-row" + (blocked ? " is-blocked" : "")
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "pf-k"
+        }, "Blocked?"), /*#__PURE__*/React.createElement("span", {
+          className: "pf-v " + (blocked ? "bad" : "ok")
+        }, blocked ? "Yes — " + c.blocked.reason : "Overridden for this action — allowed with confirmation", blocked && c.blocked.remedy && /*#__PURE__*/React.createElement("span", {
+          className: "pf-remedy"
+        }, c.blocked.remedy))) : /*#__PURE__*/React.createElement("div", {
           className: "pf-row"
         }, /*#__PURE__*/React.createElement("span", {
           className: "pf-k"
         }, "Blocked?"), /*#__PURE__*/React.createElement("span", {
           className: "pf-v ok"
-        }, "No \u2014 allowed with confirmation"))), c.steps && /*#__PURE__*/React.createElement("div", {
+        }, "No \u2014 allowed with confirmation")), c.blocked && c.override && /*#__PURE__*/React.createElement("label", {
+          className: "pf-override"
+        }, /*#__PURE__*/React.createElement("input", {
+          type: "checkbox",
+          checked: overridden,
+          onChange: e => setOverridden(e.target.checked)
+        }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, c.override.label), /*#__PURE__*/React.createElement("span", {
+          className: "pf-audit"
+        }, c.override.detail || "Admin only · recorded in the audit log")))), c.steps && /*#__PURE__*/React.createElement("div", {
           className: "md-steps"
         }, /*#__PURE__*/React.createElement("div", {
           className: "md-steps-k"
@@ -8218,30 +8306,38 @@
             __html: s
           }
         })))), c.note && /*#__PURE__*/React.createElement("div", {
-          className: "md-note"
+          className: "md-note" + (c.noteKind === "warn" ? " warn" : "")
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "info",
+          name: c.noteKind === "warn" ? "triangle-alert" : "info",
           size: 14
         }), /*#__PURE__*/React.createElement("span", {
           dangerouslySetInnerHTML: {
             __html: c.note
           }
-        })), c.scope && /*#__PURE__*/React.createElement("div", {
+        })), /*#__PURE__*/React.createElement("div", {
           className: "scope"
         }, /*#__PURE__*/React.createElement("span", {
           className: "ico"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "shield-check",
           size: 14
-        })), c.scope), /*#__PURE__*/React.createElement("div", {
+        })), c.scope || SCOPE_RUNTIME), /*#__PURE__*/React.createElement("div", {
           className: "mf"
-        }, /*#__PURE__*/React.createElement("button", {
+        }, blocked && /*#__PURE__*/React.createElement("span", {
+          className: "mf-hint",
+          id: "mf-why"
+        }, c.override ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."), /*#__PURE__*/React.createElement("button", {
           className: "btn secondary",
-          onClick: onCancel
+          onClick: onCancel,
+          autoFocus: danger
         }, "Cancel"), /*#__PURE__*/React.createElement("button", {
-          className: "btn " + (c.kind === "danger" ? "danger-solid" : "primary"),
-          onClick: onConfirm,
-          autoFocus: true
+          className: "btn " + (danger ? "danger-solid" : "primary"),
+          autoFocus: !danger,
+          "aria-disabled": blocked || undefined,
+          "aria-describedby": blocked ? "mf-why" : undefined,
+          onClick: () => {
+            if (!blocked) onConfirm();
+          }
         }, /*#__PURE__*/React.createElement(Icon, {
           name: c.confirmIcon || c.icon,
           size: 14
@@ -8456,6 +8552,9 @@
         const [limit, setLimit] = _useStateOv("1000"); // line cap retrieved
         const [showTs, setShowTs] = _useStateOv(true); // display timestamps
         const [wrap, setWrap] = _useStateOv(false); // wrap long lines
+        // Sort order: "asc" = oldest first (terminal-style, live lines append at the
+        // bottom); "desc" = newest first (live lines arrive at the top).
+        const [order, setOrder] = _useStateOv("asc");
         // Time window retrieved — driven by the composed <RangePicker> DS component.
         // It owns its own draft/commit/validation; LogsView only stores the committed
         // result + a label for the stream header. Default = Last 15 minutes.
@@ -8523,6 +8622,22 @@
           }, service.logDriver || "non-default"), ", which doesn\u2019t expose container logs to the API. Historical logs may have been rotated or discarded. Switch the driver in your IaC to capture logs here."))));
         }
         const lines = data.logLines.filter(l => !q || l.msg.toLowerCase().includes(q.toLowerCase()));
+        const desc = order === "desc";
+        const shown = lines.slice().sort((a, b) => (desc ? -1 : 1) * String(a.t).localeCompare(String(b.t)));
+        const liveCaret = live && lines.length > 0 && /*#__PURE__*/React.createElement("div", {
+          className: "ln"
+        }, showTs && /*#__PURE__*/React.createElement("span", {
+          className: "ts"
+        }, " "), /*#__PURE__*/React.createElement("span", {
+          className: "lv"
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "mg"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "caret",
+          style: {
+            display: "inline-block"
+          }
+        })));
         return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
           className: "logs-bar"
         }, tasks.length > 1 && /*#__PURE__*/React.createElement("label", {
@@ -8556,7 +8671,15 @@
           title: "Stream new lines and stick to the bottom"
         }, /*#__PURE__*/React.createElement("span", {
           className: "led"
-        }), "Live tail"), /*#__PURE__*/React.createElement("div", {
+        }), "Live tail"), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm logs-ovf",
+          onClick: () => setOrder(o => o === "asc" ? "desc" : "asc"),
+          "aria-label": desc ? "Sorted newest first — switch to oldest first" : "Sorted oldest first — switch to newest first",
+          title: desc ? "Newest first — click for oldest first" : "Oldest first — click for newest first"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: desc ? "arrow-down-wide-narrow" : "arrow-down-narrow-wide",
+          size: 16
+        })), /*#__PURE__*/React.createElement("div", {
           className: "logs-range"
         }, /*#__PURE__*/React.createElement(RangePicker, {
           mode: "datetime",
@@ -8625,7 +8748,7 @@
           className: "ln"
         }, /*#__PURE__*/React.createElement("span", {
           className: "mg subtle"
-        }, "# streaming ", task, " on ", (tasks.find(t => t.slot === task) || {}).node || service.nodes[0], " \xB7 ", rangeLabel, " \xB7 ", limit === "all" ? "all lines" : limit + " line cap")), lines.map((l, i) => /*#__PURE__*/React.createElement("div", {
+        }, "# streaming ", task, " on ", (tasks.find(t => t.slot === task) || {}).node || service.nodes[0], " \xB7 ", rangeLabel, " \xB7 ", limit === "all" ? "all lines" : limit + " line cap", " \xB7 ", desc ? "newest first" : "oldest first")), desc && liveCaret, shown.map((l, i) => /*#__PURE__*/React.createElement("div", {
           className: "ln",
           key: i
         }, showTs && /*#__PURE__*/React.createElement("span", {
@@ -8634,20 +8757,7 @@
           className: "lv " + l.lvl
         }, l.lvl), /*#__PURE__*/React.createElement("span", {
           className: "mg"
-        }, highlight(l.msg, q))))), live && lines.length > 0 && /*#__PURE__*/React.createElement("div", {
-          className: "ln"
-        }, showTs && /*#__PURE__*/React.createElement("span", {
-          className: "ts"
-        }, " "), /*#__PURE__*/React.createElement("span", {
-          className: "lv"
-        }), /*#__PURE__*/React.createElement("span", {
-          className: "mg"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "caret",
-          style: {
-            display: "inline-block"
-          }
-        })))));
+        }, highlight(l.msg, q))))), !desc && liveCaret));
       }
 
       /* Shell attach is AUTOMATIC: the agent probes the image for the policy-defined
@@ -8683,6 +8793,9 @@
         const replicas = service.replicas[1];
         const [task, setTask] = _useStateOv(service.id + ".1");
         const [ended, setEnded] = _useStateOv(false);
+        /* End session goes through the SAME consequence-list confirm as Settings → Terminal
+     (activity-settings.md) — never a one-click end. */
+        const [confirmEnd, setConfirmEnd] = _useStateOv(false);
         const taskOpts = Array.from({
           length: replicas
         }, (_, i) => service.id + "." + (i + 1));
@@ -8780,10 +8893,10 @@
           }
         }, "session closed"), /*#__PURE__*/React.createElement("button", {
           className: "btn danger sm end-session",
-          onClick: () => setEnded(true),
+          onClick: () => setConfirmEnd(true),
           disabled: ended || !attached
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "square",
+          name: "log-out",
           size: 13
         }), "End session")), editing && attached && /*#__PURE__*/React.createElement("form", {
           className: "sess-override",
@@ -8809,7 +8922,25 @@
           onClick: () => setEditing(false)
         }, "Cancel"), /*#__PURE__*/React.createElement("span", {
           className: "hint"
-        }, "Starts a new session with this command instead of ", probe.found, ". A non-interactive command exits immediately.")), !attached ? /*#__PURE__*/React.createElement("div", {
+        }, "Starts a new session with this command instead of ", probe.found, ". A non-interactive command exits immediately.")), confirmEnd && /*#__PURE__*/React.createElement(ConfirmModal, {
+          onCancel: () => setConfirmEnd(false),
+          onConfirm: () => {
+            setConfirmEnd(false);
+            setEnded(true);
+          },
+          config: {
+            kind: "danger",
+            icon: "log-out",
+            wide: true,
+            title: "End this terminal session?",
+            body: `Runhold stops managing your session in <span class="mono">${task}</span> on <b>${service.nodes[0]}</b> and asks its node agent to detach.`,
+            steps: ["Ends the Runhold session and asks the node agent to detach. A shell exits on end-of-input; a program still running in the foreground may keep running.", "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.", "The end is recorded in the audit log."],
+            note: `<b>Session-scoped:</b> this ends your session on <span class="mono">${task}</span> only. Other sessions are unaffected.`,
+            scope: SCOPE_RUNHOLD,
+            confirmLabel: "End session",
+            confirmIcon: "log-out"
+          }
+        }), !attached ? /*#__PURE__*/React.createElement("div", {
           className: "term",
           style: {
             display: "flex",
@@ -9860,6 +9991,8 @@
       }
 
       Object.assign(window, {
+        SCOPE_RUNTIME,
+        SCOPE_RUNHOLD,
         ConfirmModal,
         CommandPalette,
         RuntimePanel,
@@ -10939,11 +11072,12 @@
         }, /*#__PURE__*/React.createElement(ResActions, {
           label: v.name,
           safety: v.safety,
-          removable: v.reclaim && !v.protected,
+          removable: v.reclaim || v.protectedRemovable,
           onOpen: open("volume", v),
           onRemove: () => onPreflight({
             kind: "volume",
-            name: v.name
+            name: v.name,
+            protected: v.protected
           })
         })))))), tab === "configs" && /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
@@ -11459,7 +11593,14 @@
         lastInput: "26m ago"
       }];
 
-      function TerminalSection() {
+      function TerminalSection({
+                                 onEndSession
+                               }) {
+        const [ended, setEnded] = React.useState({});
+        const end = t => onEndSession && onEndSession(t, () => setEnded(e => ({
+          ...e,
+          [t.id]: true
+        })));
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
           title: "Terminal policy",
           desc: "Governs in-browser shell access to containers. Admin-only."
@@ -11491,7 +11632,9 @@
           style: {
             fontFamily: "var(--font-mono)"
           }
-        }, s.shell)), /*#__PURE__*/React.createElement("td", null, s.state === "attached" ? /*#__PURE__*/React.createElement(Pill, {
+        }, s.shell)), /*#__PURE__*/React.createElement("td", null, ended[s.id] ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "danger"
+        }, "ended") : s.state === "attached" ? /*#__PURE__*/React.createElement(Pill, {
           variant: "ok"
         }, "attached") : /*#__PURE__*/React.createElement(Pill, {
           variant: "neutral"
@@ -11505,11 +11648,18 @@
           }
         }, s.lastInput), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
-        }, /*#__PURE__*/React.createElement("button", {
+        }, ended[s.id] ? /*#__PURE__*/React.createElement("span", {
+          style: {
+            color: "var(--fg-faint)",
+            fontSize: "var(--text-caption)"
+          }
+        }, "Session ended") : /*#__PURE__*/React.createElement("button", {
+          type: "button",
           className: "btn danger sm",
-          "aria-label": `End session on ${s.container}`
+          onClick: () => end(s),
+          "aria-label": "End session on " + s.container
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "square",
+          name: "log-out",
           size: 13
         }), "End session"))))))), /*#__PURE__*/React.createElement("div", {
           className: "card-b scope",
@@ -11601,9 +11751,7 @@
           className: "tbl"
         }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Hostname"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Status"), /*#__PURE__*/React.createElement("th", null, "Build"), /*#__PURE__*/React.createElement("th", null, "Enrolled"), /*#__PURE__*/React.createElement("th", null, "Last seen"), /*#__PURE__*/React.createElement("th", null, "Last error"), /*#__PURE__*/React.createElement("th", {
           className: "col-actions"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "sr-only"
-        }, "Actions")))), /*#__PURE__*/React.createElement("tbody", null, agents.map(a => /*#__PURE__*/React.createElement(React.Fragment, {
+        }, "Action"))), /*#__PURE__*/React.createElement("tbody", null, agents.map(a => /*#__PURE__*/React.createElement(React.Fragment, {
           key: a.id
         }, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
           scope: "row",
@@ -11732,7 +11880,8 @@
                           onReducedMotion,
                           density,
                           onDensity,
-                          onRevokeAgent
+                          onRevokeAgent,
+                          onEndSession
                         }) {
         const [section, setSection] = React.useState(initialSection || "appearance");
         const meta = SETTINGS_SECTIONS.find(s => s.id === section);
@@ -11756,7 +11905,9 @@
                 onRevokeAgent: onRevokeAgent
               });
             case "terminal":
-              return /*#__PURE__*/React.createElement(TerminalSection, null);
+              return /*#__PURE__*/React.createElement(TerminalSection, {
+                onEndSession: onEndSession
+              });
             case "notifications":
               return /*#__PURE__*/React.createElement(NotificationsSection, null);
             case "audit":
@@ -17156,7 +17307,14 @@
             mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data",
             lastUsed: "94d ago",
             protected: false
-          }],
+          }, /* Protected AND unused — Remove is offered, and the protect label blocks INSIDE the preflight (resources.md). */
+            {
+              name: "pg_backup_2025",
+              driver: "local",
+              mountpoint: "/var/lib/docker/volumes/pg_backup_2025/_data",
+              lastUsed: "212d ago",
+              protected: true
+            }],
           configs: [{
             name: "traefik_static",
             created: "12d ago",
@@ -18015,6 +18173,8 @@
           x.safety = decided ? n === 0 && !x.system && !x.protected ? "safe" : "in-use" : "unknown";
           if (kind === "volume") {
             x.reclaim = decided && n === 0 && !x.protected;
+            /* Unused but protect-labelled: removable only through the blocked preflight + admin override. */
+            x.protectedRemovable = decided && n === 0 && !!x.protected;
           } else if (kind !== "image") {
             x.removable = decided && n === 0 && !x.system && !x.protected;
           }

@@ -33,6 +33,69 @@
   "startingPoints": [],
   "cards": [
     {
+      "path": "preview/confirm-dialog.html",
+      "group": "Alert dialogs",
+      "viewport": "520x440",
+      "subtitle": "Primary · reversible runtime action — Restart, Run job now",
+      "name": "1 · Confirm"
+    },
+    {
+      "path": "preview/dangerous-action.html",
+      "group": "Alert dialogs",
+      "viewport": "520x640",
+      "subtitle": "Danger + preflight — removes, replaces or halts runtime state (Remove, Stop, Prune, Force refresh)",
+      "name": "4 · Destructive preflight"
+    },
+    {
+      "path": "preview/dialog-blocked.html",
+      "group": "Alert dialogs",
+      "viewport": "520x720",
+      "subtitle": "Preflight verdict = Yes — confirm unavailable with reason; admin override for protect labels",
+      "name": "4b · Blocked preflight + override"
+    },
+    {
+      "path": "preview/dialog-consequences.html",
+      "group": "Alert dialogs",
+      "viewport": "600x700",
+      "subtitle": "Danger, wide + steps + note — withdraws trust or ends a session (Revoke credential, End session)",
+      "name": "5 · Consequence list"
+    },
+    {
+      "path": "preview/dialog-destroy.html",
+      "group": "Alert dialogs",
+      "viewport": "520x420",
+      "subtitle": "Danger, no preflight — Runhold-side deletion with no runtime blast radius (Delete job)",
+      "name": "3 · Destructive confirm"
+    },
+    {
+      "path": "preview/dialog-discouraged.html",
+      "group": "Alert dialogs",
+      "viewport": "520x700",
+      "subtitle": "Warn note steers to the better action — Swarm task Restart / Stop / Remove",
+      "name": "Modifier · Discouraged"
+    },
+    {
+      "path": "preview/dialog-guide.html",
+      "group": "Alert dialogs",
+      "viewport": "980x760",
+      "subtitle": "Decision guide — which alert dialog for which consequence, slot order, and copy rules",
+      "name": "Choosing a variant"
+    },
+    {
+      "path": "preview/dialog-mobile.html",
+      "group": "Alert dialogs",
+      "viewport": "390x780",
+      "subtitle": "≤768px — full-width sheet, stacked preflight rows, footer pinned with full-width buttons",
+      "name": "Phone · bottom sheet"
+    },
+    {
+      "path": "preview/dialog-review.html",
+      "group": "Alert dialogs",
+      "viewport": "520x620",
+      "subtitle": "Primary + preflight — replaces runtime state on the recommended path (Refresh digest)",
+      "name": "2 · Review preflight"
+    },
+    {
       "path": "preview/logo-dark.html",
       "group": "Brand"
     },
@@ -78,17 +141,6 @@
     {
       "path": "preview/buttons.html",
       "group": "Components"
-    },
-    {
-      "path": "preview/confirm-dialog.html",
-      "group": "Components"
-    },
-    {
-      "path": "preview/dangerous-action.html",
-      "group": "Components",
-      "viewport": "520x620",
-      "subtitle": "Confirm modal with the blast-radius block — what it touches, named before anything runs",
-      "name": "Dangerous-action preflight"
     },
     {
       "path": "preview/detail-states.html",

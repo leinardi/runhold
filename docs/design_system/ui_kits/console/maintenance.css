@@ -655,7 +655,7 @@
         order: 4;
     }
 
-    /* console.css already anchors .modal to the bottom as a sheet on phones;
+    /* dialog.css already anchors .modal to the bottom as a sheet on phones;
        just relax the fixed width and keep the body scrollable. */
     .modal.dryrun, .modal.jobedit {
         width: 100%;

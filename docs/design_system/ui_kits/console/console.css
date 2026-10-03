@@ -650,24 +650,7 @@ button {
     font-size: var(--text-sm);
 }
 
-/* ---- Modal scrim (confirm, palette, sheets) ----------------------------- */
-/* The runtime panel below is a PUSH surface and deliberately has no scrim; this
-   one belongs to the modal overlays that do block the page. */
-.scrim {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: blur(2px);
-    z-index: calc(var(--z-overlay) - 2);
-    opacity: 0;
-    animation: fade var(--dur-base) var(--ease-out) forwards;
-}
-
-@keyframes fade {
-    to {
-        opacity: 1;
-    }
-}
+/* ---- Modal scrim — canonical definition lives in dialog.css ------------- */
 
 /* ---- Workspace + runtime panel ------------------------------------------
    The runtime panel (logs / terminal / inspect / consumers) docks at the BOTTOM
@@ -2793,14 +2776,6 @@ button {
     animation: pop var(--dur-base) var(--ease-out) forwards;
 }
 
-.modal-wrap {
-    align-items: flex-start;
-}
-
-.modal-wrap .modal {
-    align-self: center;
-}
-
 .pal-input {
     display: flex;
     align-items: center;
@@ -3765,17 +3740,7 @@ button {
         min-height: 100%;
     }
 
-    .modal-wrap {
-        align-items: flex-end;
-    }
-
-    .modal-wrap .modal {
-        align-self: stretch;
-        width: 100%;
-        max-width: 100%;
-        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    }
-
+    /* Dialogs become bottom sheets — canonical rule lives in dialog.css. */
     /* ---- Dense tables flip to stacked label:value cards (`.tbl.flip`) ------- */
     .tbl-wrap {
         overflow-x: visible;
