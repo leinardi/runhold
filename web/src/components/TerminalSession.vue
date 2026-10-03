@@ -26,7 +26,7 @@ import {
   Clock,
   Loader2,
   PowerOff,
-  Square,
+  LogOut,
   TriangleAlert,
 } from '@lucide/vue'
 import {
@@ -44,8 +44,7 @@ import { useToast } from '@/composables/useToast'
 import { useXterm } from '@/composables/useXterm'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { useTerminalEndConfirm } from '@/composables/useTerminalEndConfirm'
+import TerminalEndDialog from '@/components/confirm/TerminalEndDialog.vue'
 import TerminalNoShell from '@/components/runtime/TerminalNoShell.vue'
 import TerminalShellBar from '@/components/runtime/TerminalShellBar.vue'
 import { compactDuration } from '@/lib/duration'
@@ -229,8 +228,6 @@ const exitLabel = computed(() => {
 const canResume = computed(
   () => !FORGET_CODES.has(manualCode.value) && (remembered.value !== null || sessionId.value !== ''),
 )
-
-const endConfirm = useTerminalEndConfirm()
 
 /**
  * One connection's identity. The generation fences against a socket that has been replaced; the
@@ -757,7 +754,7 @@ onBeforeUnmount(() => {
         :disabled="endPending"
         @click="endDialogOpen = true"
       >
-        <Square
+        <LogOut
           :size="13"
           aria-hidden="true"
         />
@@ -1020,13 +1017,8 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <ConfirmDangerDialog
+  <TerminalEndDialog
     :open="endDialogOpen"
-    :title="t('drawer.terminal.endTitle')"
-    :description="t('drawer.terminal.endDescription')"
-    :confirm-label="t('drawer.terminal.endSession')"
-    :danger="true"
-    v-bind="endConfirm"
     @confirm="confirmEnd"
     @cancel="endDialogOpen = false"
   />

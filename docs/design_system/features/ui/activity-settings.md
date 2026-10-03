@@ -226,6 +226,11 @@ and asks the node agent to detach, which is not the same as terminating the cont
 identity that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and shows an empty state when
 nothing is running.
 
+The API lists only running sessions, so a session ended here would vanish on the refetch that follows. Instead its row stays, as it looked
+when End was pressed, with a danger `ended` pill and "Session ended" where the button was. The snapshot replaces any live row with the same
+session, so a refetch that still reports it as `ending` never shows it twice, and the table stays while only ended rows remain. Snapshots last
+while the section is open; they are the browser's own record, not something the controller remembers.
+
 ## Related
 
 - [Security model](../security.md)

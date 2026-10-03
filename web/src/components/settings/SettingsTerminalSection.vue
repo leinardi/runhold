@@ -18,17 +18,16 @@
   -->
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Square, SquareTerminal } from '@lucide/vue'
+import { LogOut, SquareTerminal } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import EmptyState from '@/components/EmptyState.vue'
 import { Button } from '@/components/ui/button'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import { useTerminalEndConfirm } from '@/composables/useTerminalEndConfirm'
+import TerminalEndDialog from '@/components/confirm/TerminalEndDialog.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import RelTime from '@/components/RelTime.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
@@ -61,9 +60,17 @@ const endTarget = ref<TerminalSession | null>(null)
 // button of every other row.
 const endingSessionId = ref<string | null>(null)
 
-// The consequences of ending a session do not depend on where it was ended from, so the account is
-// the runtime panel's (D9); only the title and description name this row's target.
-const endConfirm = useTerminalEndConfirm()
+// Sessions this section ended, as they looked when End was pressed. The API lists only running
+// sessions, so without these the row would vanish on the refetch that follows and the operator
+// would be left wondering whether End did anything. They live as long as the section is mounted.
+const endedSessions = ref(new Map<string, TerminalSession>())
+
+// A snapshot replaces any live row with the same ID, so a refetch that still reports the session
+// as ending never shows it twice.
+const rows = computed(() => [
+  ...(terminalSessions.value?.items ?? []).filter((session) => !endedSessions.value.has(session.sessionId)),
+  ...endedSessions.value.values(),
+])
 
 // What a row calls its container: the name, or the short ID when the container has none.
 function containerLabel(session: TerminalSession): string {
@@ -102,6 +109,7 @@ async function confirmEndTerminalSession() {
 
   try {
     await endTerminalSession(target.sessionId)
+    endedSessions.value.set(target.sessionId, target)
     toast.success(t('toast.terminalSessionEnded'), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
@@ -149,7 +157,7 @@ async function confirmEndTerminalSession() {
     >
       {{ t('settings.terminal.loadError') }}
     </div>
-    <TableScrollWrap v-else-if="terminalSessions?.items.length">
+    <TableScrollWrap v-else-if="rows.length">
       <table class="tbl flip">
         <thead>
           <tr>
@@ -167,7 +175,7 @@ async function confirmEndTerminalSession() {
         </thead>
         <tbody>
           <tr
-            v-for="session in terminalSessions.items"
+            v-for="session in rows"
             :key="session.sessionId"
           >
             <th
@@ -197,6 +205,17 @@ async function confirmEndTerminalSession() {
             </td>
             <td :data-label="t('settings.terminal.tableState')">
               <span
+                v-if="endedSessions.has(session.sessionId)"
+                class="pill danger"
+              >
+                <span
+                  class="d"
+                  aria-hidden="true"
+                />
+                {{ t('settings.terminal.stateEnded') }}
+              </span>
+              <span
+                v-else
                 class="pill"
                 :class="terminalStateTone(session.state)"
               >
@@ -219,7 +238,14 @@ async function confirmEndTerminalSession() {
             >
               <!-- No role check on the button: the whole table sits behind the admin
                    branch above, so a viewer never reaches this affordance. -->
+              <span
+                v-if="endedSessions.has(session.sessionId)"
+                class="term-ended"
+              >
+                {{ t('settings.terminal.sessionEnded') }}
+              </span>
               <div
+                v-else
                 class="qa"
                 role="toolbar"
                 :aria-label="t('settings.terminal.tableActions')"
@@ -232,7 +258,7 @@ async function confirmEndTerminalSession() {
                   :title="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
                   @click="endTarget = session"
                 >
-                  <Square
+                  <LogOut
                     :size="13"
                     aria-hidden="true"
                   />
@@ -258,28 +284,12 @@ async function confirmEndTerminalSession() {
     </EmptyState>
   </div>
 
-  <ConfirmDangerDialog
-    v-if="endTarget"
+  <TerminalEndDialog
     :open="!!endTarget"
-    :title="t('settings.terminal.endTitle')"
-    :description="t('settings.terminal.endDescription', { container: containerLabel(endTarget) })"
-    :confirm-label="t('settings.terminal.endAction')"
-    :danger="true"
-    v-bind="endConfirm"
+    :container="endTarget ? containerLabel(endTarget) : undefined"
     @confirm="confirmEndTerminalSession"
     @cancel="endTarget = null"
-  >
-    <template #description>
-      <i18n-t
-        keypath="settings.terminal.endDescription"
-        tag="span"
-      >
-        <template #container>
-          <strong>{{ containerLabel(endTarget) }}</strong>
-        </template>
-      </i18n-t>
-    </template>
-  </ConfirmDangerDialog>
+  />
 </template>
 
 <style scoped src="./settingsSection.css"></style>
@@ -290,5 +300,10 @@ async function confirmEndTerminalSession() {
 .term-policy-note {
   max-width: none;
   margin: 0 0 var(--space-3);
+}
+
+/* Stands where the End button was: the session is over, and there is nothing left to act on. */
+.term-ended {
+  color: var(--fg-muted);
 }
 </style>

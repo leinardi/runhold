@@ -122,10 +122,10 @@
       "stateAttached": "attached",
       "stateDetached": "detached",
       "stateEnding": "ending",
+      "stateEnded": "ended",
       "endAction": "End session",
       "endActionFor": "End the terminal session on {container}",
-      "endTitle": "End this terminal session?",
-      "endDescription": "Runhold stops managing the session on {container} and asks its node agent to detach.",
+      "sessionEnded": "Session ended",
       "adminOnly": "Terminal sessions are admin-only",
       "adminOnlyBody": "Opening a terminal, seeing which sessions are running, and ending one all require the admin role.",
       "loadError": "Failed to load terminal sessions."

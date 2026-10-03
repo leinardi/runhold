@@ -19,6 +19,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { LogOut } from '@lucide/vue'
 import TerminalSession from './TerminalSession.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { COMPACT_QUERY } from '@/composables/useMediaQuery'
@@ -608,8 +609,7 @@ describe('TerminalSession resume', () => {
     await endBtn!.trigger('click')
     await wrapper.vm.$nextTick()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    dialog.vm.$emit('confirm', false)
+    wrapper.findComponent({ name: 'TerminalEndDialog' }).vm.$emit('confirm')
     await vi.waitFor(() => expect(wrapper.text()).toContain('session ended by an operator'))
 
     streamMocks.useTerminalStream.mockClear()
@@ -624,19 +624,20 @@ describe('TerminalSession resume', () => {
     expect(wrapper.text()).not.toContain('session live')
   })
 
-  // The same account Settings → Terminal gives for the same action, laid out like the agent revoke.
-  it('confirms an end in the revoke layout, with the consequences as steps', async () => {
+  // The same account Settings → Terminal gives for the same action: consequences on the Runhold side.
+  it('confirms an end as consequences, with the steps and the Runhold scope line', async () => {
     const wrapper = mountSession()
     await running(wrapper)
 
     await wrapper.findAll('button').find((b) => b.text().includes('End session'))!.trigger('click')
     await wrapper.vm.$nextTick()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    const dialog = wrapper.findComponent({ name: 'ConfirmDialog' })
+    expect(dialog.props('kind')).toBe('danger')
     expect(dialog.props('wide')).toBe(true)
-    expect(dialog.props('icon')).toBeTruthy()
-    expect(dialog.props('confirmIcon')).toBe(dialog.props('icon'))
-    expect(dialog.props('whatWillHappen')).toBeNull()
+    expect(dialog.props('icon')).toBe(LogOut)
+    expect(dialog.props('scope')).toBe('runhold')
+    expect(dialog.props('preflight')).toBeNull()
 
     const steps = dialog.props('steps') as Array<{ lead?: string; text: string }>
     expect(steps.map((step) => step.lead)).toEqual([
@@ -670,8 +671,7 @@ describe('TerminalSession resume', () => {
     await endBtn!.trigger('click')
     await wrapper.vm.$nextTick()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    dialog.vm.$emit('confirm', false)
+    wrapper.findComponent({ name: 'TerminalEndDialog' }).vm.$emit('confirm')
 
     // Waited for the end to have settled the tab, not merely to have been requested: releasing the
     // revalidation before that would be testing a different race than the one this pins.
@@ -701,8 +701,7 @@ describe('TerminalSession resume', () => {
     await endBtn!.trigger('click')
     await wrapper.vm.$nextTick()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    dialog.vm.$emit('confirm', false)
+    wrapper.findComponent({ name: 'TerminalEndDialog' }).vm.$emit('confirm')
 
     await vi.waitFor(() => expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1'))
     await vi.advanceTimersByTimeAsync(0)
@@ -773,8 +772,7 @@ describe('TerminalSession resume', () => {
     await endBtn!.trigger('click')
     await wrapper.vm.$nextTick()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    dialog.vm.$emit('confirm', false)
+    wrapper.findComponent({ name: 'TerminalEndDialog' }).vm.$emit('confirm')
     await vi.waitFor(() => expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1'))
     await vi.waitFor(() => expect(toastMocks.success).toHaveBeenCalled())
   })

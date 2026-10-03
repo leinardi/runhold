@@ -21,7 +21,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import SettingsPage from './SettingsPage.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import TerminalEndDialog from '@/components/confirm/TerminalEndDialog.vue'
 import { mountWithQuery } from '@/test/mountQuery'
 import { routerLinkStub } from '@/test/stubs'
 import type { TerminalSession } from '@/api/terminal'
@@ -104,7 +104,7 @@ const detachedSession: TerminalSession = {
 }
 
 function mountPage() {
-  return mountWithQuery(SettingsPage, { stubs: { ConfirmDangerDialog: true, RouterLink: routerLinkStub } })
+  return mountWithQuery(SettingsPage, { stubs: { ConfirmDangerDialog: true, TerminalEndDialog: true, RouterLink: routerLinkStub } })
 }
 
 /** Opens the Terminal policy section, which is where the live-session table lives. */
@@ -186,7 +186,7 @@ describe('SettingsPage — terminal sessions', () => {
     await openTerminalSection(wrapper)
 
     // No dialog until a row asks for one.
-    expect(wrapper.findComponent(ConfirmDangerDialog).exists()).toBe(false)
+    expect(wrapper.findComponent(TerminalEndDialog).props('open')).toBe(false)
 
     const rows = wrapper.findAll('.tbl tbody tr')
     const button = rows[1].get(END_SESSION)
@@ -195,30 +195,18 @@ describe('SettingsPage — terminal sessions', () => {
     await button.trigger('click')
     await flushPromises()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    expect(dialog.exists()).toBe(true)
-    expect(dialog.props('description')).toContain('qbittorrent')
-    expect(dialog.props('danger')).toBe(true)
-
-    // Laid out like the agent revoke: wide, the container in bold, and the consequences as steps
-    // with what matters most set in bold — not the old coloured list.
-    expect(dialog.props('wide')).toBe(true)
-    expect(dialog.props('icon')).toBeTruthy()
-    expect(dialog.props('confirmIcon')).toBe(dialog.props('icon'))
-    const steps = dialog.props('steps') as Array<{ lead?: string; text: string }>
-    expect(steps.map((step) => step.lead)).toEqual([
-      'The Runhold session ends, and the node agent is asked to detach from it.',
-      'Declared configuration is untouched.',
-      undefined,
-    ])
-    expect(steps[2].text).toMatch(/audit log/)
+    // The dialog's own account is SettingsTerminalSection's to test; here, that it names this row.
+    const dialog = wrapper.findComponent(TerminalEndDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('container')).toBe('qbittorrent')
 
     dialog.vm.$emit('confirm')
     await flushPromises()
 
     expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-detached')
     expect(toastMocks.success).toHaveBeenCalled()
-    expect(wrapper.findComponent(ConfirmDangerDialog).exists()).toBe(false)
+    expect(dialog.props('open')).toBe(false)
+    expect(wrapper.findAll('.tbl tbody tr')[1].text()).toContain('Session ended')
   })
 
   it('reports a failed end with a toast and leaves the table in place', async () => {
@@ -229,7 +217,7 @@ describe('SettingsPage — terminal sessions', () => {
     await openTerminalSection(wrapper)
 
     await wrapper.find(END_SESSION).trigger('click')
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
+    wrapper.findComponent(TerminalEndDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(toastMocks.error).toHaveBeenCalled()

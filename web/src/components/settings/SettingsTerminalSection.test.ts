@@ -21,9 +21,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import SettingsTerminalSection from './SettingsTerminalSection.vue'
-import { mountWithQuery } from '@/test/mountQuery'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { routerLinkStub } from '@/test/stubs'
-import type { TerminalSession } from '@/api/terminal'
+import { terminalSessionKeys, type TerminalSession } from '@/api/terminal'
 
 const mocks = await vi.hoisted(async () => {
   const { toastSpies } = await import('@/test/mocks')
@@ -68,9 +68,9 @@ const session: TerminalSession = {
 
 const END_SESSION = 'button[aria-label^="End the terminal session on"]'
 
-async function mountSection(sessions: TerminalSession[]) {
+async function mountSection(sessions: TerminalSession[], queryClient = makeQueryClient()) {
   mocks.listTerminalSessions.mockResolvedValue({ items: sessions, total: sessions.length })
-  const wrapper = mountWithQuery(SettingsTerminalSection, { stubs: { RouterLink: routerLinkStub } })
+  const wrapper = mountWithQuery(SettingsTerminalSection, { stubs: { RouterLink: routerLinkStub }, queryClient })
   await flushPromises()
 
   return wrapper
@@ -108,14 +108,16 @@ describe('SettingsTerminalSection', () => {
     expect(wrapper.get(END_SESSION).attributes('aria-label')).toBe('End the terminal session on deadbeef1234')
   })
 
-  it('confirms in the revoke layout: the container in bold and the consequences as steps', async () => {
+  it('confirms as consequences on the Runhold side: the container in bold, the steps and the scope', async () => {
     const wrapper = await mountSection([session])
 
     await wrapper.get(END_SESSION).trigger('click')
     await flushPromises()
 
     const el = dialogEl()
-    expect(el.classList.contains('confirm--wide')).toBe(true)
+    expect(el.getAttribute('data-variant')).toBe('consequences')
+    expect(el.classList.contains('wide')).toBe(true)
+    expect(el.querySelector('.mt')?.textContent?.trim()).toBe('End this terminal session?')
     expect(el.querySelector('strong')?.textContent).toBe('qbittorrent')
     expect(el.textContent).toContain('and asks its node agent to detach')
 
@@ -126,8 +128,69 @@ describe('SettingsTerminalSection', () => {
       'Declared configuration is untouched.',
     ])
     expect(steps[2]!.textContent).toMatch(/audit log/)
+    expect(el.querySelector('.md-note')?.textContent).toContain('Session-scoped:')
+    expect(el.querySelector('.scope')?.textContent).toContain('Runhold')
+  })
 
-    // The old coloured consequence list is gone from this dialog.
-    expect(el.querySelector('.pf-consequences')).toBeNull()
+  // The API lists only running sessions, so the refetch after End no longer carries this one. The
+  // row stays, once, as ended, rather than vanishing as though End had done nothing.
+  it('keeps an ended session listed once, as ended, after the refetch drops it', async () => {
+    const other: TerminalSession = { ...session, sessionId: 'sess-2', containerName: 'sonarr' }
+    const wrapper = await mountSection([session, other])
+
+    mocks.listTerminalSessions.mockResolvedValue({ items: [other], total: 1 })
+    await wrapper.get(END_SESSION).trigger('click')
+    await flushPromises()
+    dialogEl().querySelectorAll<HTMLButtonElement>('.mf button')[1]!.click()
+    await flushPromises()
+
+    expect(mocks.endTerminalSession).toHaveBeenCalledWith('sess-1')
+    expect(mocks.listTerminalSessions.mock.calls.length).toBeGreaterThan(1)
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows.map((row) => row.get('th').text())).toEqual(['sonarr', 'qbittorrent'])
+    expect(rows[1]!.get('.pill').classes()).toContain('danger')
+    expect(rows[1]!.get('.pill').text()).toBe('ended')
+    expect(rows[1]!.text()).toContain('Session ended')
+    expect(rows[1]!.find(END_SESSION).exists()).toBe(false)
+    expect(rows[0]!.find(END_SESSION).exists()).toBe(true)
+  })
+
+  // A refetch that still reports the session as ending must not show it twice, and a section whose
+  // only rows are ended ones keeps its table rather than falling back to "nothing is running".
+  it('replaces a live row with its snapshot, and keeps the table while only ended rows remain', async () => {
+    const queryClient = makeQueryClient()
+    const wrapper = await mountSection([session], queryClient)
+
+    mocks.listTerminalSessions.mockResolvedValue({ items: [{ ...session, state: 'ending' }], total: 1 })
+    await wrapper.get(END_SESSION).trigger('click')
+    await flushPromises()
+    dialogEl().querySelectorAll<HTMLButtonElement>('.mf button')[1]!.click()
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.get('tbody .pill').text()).toBe('ended')
+
+    // The event stream's next invalidation, once the session is gone from the server too.
+    mocks.listTerminalSessions.mockResolvedValue({ items: [], total: 0 })
+    const calls = mocks.listTerminalSessions.mock.calls.length
+    await queryClient.invalidateQueries({ queryKey: terminalSessionKeys.all })
+    await flushPromises()
+    expect(mocks.listTerminalSessions.mock.calls.length).toBe(calls + 1)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('No terminal sessions are running')
+  })
+
+  it('lists nothing as ended when End fails', async () => {
+    mocks.endTerminalSession.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = await mountSection([session])
+
+    await wrapper.get(END_SESSION).trigger('click')
+    await flushPromises()
+    dialogEl().querySelectorAll<HTMLButtonElement>('.mf button')[1]!.click()
+    await flushPromises()
+
+    expect(wrapper.get('tbody .pill').text()).toBe('detached')
+    expect(wrapper.find(END_SESSION).exists()).toBe(true)
   })
 })
