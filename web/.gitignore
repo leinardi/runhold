@@ -5,3 +5,7 @@ dist/*
 dist-demo/
 *.local
 .env
+test-results/
+playwright-report/
+parity/.cache/
+parity/.run/

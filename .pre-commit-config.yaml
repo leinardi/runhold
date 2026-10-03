@@ -82,19 +82,19 @@ repos:
         entry: npm --prefix web run lint
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|eslint\.config\.ts|package(-lock)?\.json)$
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.config\.ts|eslint\.config\.ts|package(-lock)?\.json)$
       - id: frontend-typecheck
         name: frontend typecheck
         entry: npm --prefix web run typecheck
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.config\.ts|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
       - id: frontend-test
         name: frontend test
         entry: npm --prefix web run test
         language: system
         pass_filenames: false
-        files: ^web/src/.*\.(vue|ts|tsx)$
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts)$
       # The binary is the exact version pinned in web/package.json, resolved by npm from
       # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
       # machine-local binary would gate against baselines it never wrote. --no keeps npm from

@@ -1,0 +1,39 @@
+ifndef MK_LOCAL_PARITY_INCLUDED
+MK_LOCAL_PARITY_INCLUDED := 1
+
+# The demo parity harness: the console prototype and the Vue demo driven through the same scenarios
+# and compared (web/parity/, docs/engineering/demo-parity.md). The harness selects what runs itself,
+# from SCENARIO= (scenario ids or prefix/*, comma-separated) and MATRIX=full; Playwright's own
+# filters are refused, because the baseline is judged against what the selection says ran.
+PARITY_ENV = PARITY_MATRIX="$(MATRIX)" PARITY_SCENARIOS="$(SCENARIO)"
+
+# Installs the pinned Chromium only when it is missing: playwright install refuses to run on an OS
+# release it does not list yet, even with the browser already in the cache and working.
+.PHONY: demo-parity-browsers
+demo-parity-browsers: frontend-install
+	@cd "$(FRONTEND_DIR)" && \
+	  chrome="$$(node -e "import('@playwright/test').then((m) => process.stdout.write(m.chromium.executablePath()))")" && \
+	  if [ ! -x "$$chrome" ]; then npm exec --no -- playwright install chromium; fi
+
+.PHONY: demo-parity
+demo-parity: demo-parity-browsers ## Compare the console prototype with the Vue demo (SCENARIO=..., MATRIX=full)
+	cd "$(FRONTEND_DIR)" && $(PARITY_ENV) npm run parity
+
+.PHONY: demo-parity-full
+demo-parity-full: ## demo-parity over all eight theme x density x viewport projects
+	@$(MAKE) --no-print-directory demo-parity MATRIX=full SCENARIO="$(SCENARIO)"
+
+.PHONY: demo-parity-update
+demo-parity-update: demo-parity-browsers ## Drop .parity-baseline entries a complete run no longer finds
+	cd "$(FRONTEND_DIR)" && $(PARITY_ENV) PARITY_BASELINE=update npm run parity
+
+.PHONY: demo-parity-accept
+demo-parity-accept: demo-parity-browsers ## Accept a complete run's differences into .parity-baseline (REASON= required)
+	@if [ -z "$(strip $(REASON))" ]; then echo "demo-parity-accept: REASON= is required: say why these differences are accepted" >&2; exit 2; fi
+	cd "$(FRONTEND_DIR)" && $(PARITY_ENV) PARITY_BASELINE=accept PARITY_REASON="$(REASON)" npm run parity
+
+.PHONY: demo-parity-report
+demo-parity-report: ## Open the last demo-parity HTML report (screenshots, heatmaps, snapshots)
+	cd "$(FRONTEND_DIR)" && npm exec --no -- playwright show-report playwright-report
+
+endif  # MK_LOCAL_PARITY_INCLUDED

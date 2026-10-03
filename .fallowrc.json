@@ -5,6 +5,10 @@
       "web"
     ]
   },
+  "entry": [
+    "web/parity/*.parity.ts",
+    "web/parity/reporter.ts"
+  ],
   "ignorePatterns": [
     "docs/**",
     "scripts/**",

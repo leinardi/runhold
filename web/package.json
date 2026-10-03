@@ -9,13 +9,16 @@
     "build": "npm run typecheck && npm run build:vite",
     "build:vite": "NODE_OPTIONS='--disable-warning=DEP0205' vite build",
     "build:demo": "NODE_OPTIONS='--disable-warning=DEP0205' VITE_DEMO=1 vite build --outDir dist-demo",
-    "typecheck": "vue-tsc --noEmit --incremental --tsBuildInfoFile .cache/vue-tsc.tsbuildinfo",
-    "lint": "eslint src --max-warnings 0 --cache --cache-strategy content --cache-location .cache/eslint",
-    "lint:fix": "eslint src --fix --max-warnings 0 --cache --cache-strategy content --cache-location .cache/eslint",
+    "typecheck": "vue-tsc --noEmit --incremental --tsBuildInfoFile .cache/vue-tsc.tsbuildinfo && tsc -p tsconfig.parity.json",
+    "lint": "eslint src parity playwright.config.ts --max-warnings 0 --cache --cache-strategy content --cache-location .cache/eslint",
+    "lint:fix": "eslint src parity playwright.config.ts --fix --max-warnings 0 --cache --cache-strategy content --cache-location .cache/eslint",
     "preview": "NODE_OPTIONS='--disable-warning=DEP0205' vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage"
+    "test:cov": "vitest run --coverage",
+    "parity": "playwright test",
+    "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port 5180 --strictPort",
+    "parity:serve:prototype": "python3 -m http.server --directory ../docs/design_system --bind 127.0.0.1 5181"
   },
   "dependencies": {
     "@lucide/vue": "^1.48.0",
@@ -38,6 +41,8 @@
   "devDependencies": {
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@intlify/unplugin-vue-i18n": "^11.2.3",
+    "@playwright/test": "1.60.0",
+    "@types/node": "^24.19.1",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vitest/coverage-v8": "^5.0.2",
     "@vue/eslint-config-typescript": "^14.5.1",
