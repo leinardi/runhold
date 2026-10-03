@@ -572,6 +572,36 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
   })
 })
 
+// The remove preflight's protect verdict comes from the label the backend enforces. Reading any
+// other spelling would show a protected service as safe to remove, and its removal would then fail.
+describe('WorkloadDetailPage remove protect label', () => {
+  beforeEach(() => {
+    routeMocks.query = { confirm: 'remove' }
+    sessionMocks.isAdmin.value = true
+  })
+
+  async function removeDialogProtected(labels: Record<string, string>) {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValueOnce({ ...serviceFixture, labels })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    const remove = dialogs[dialogs.length - 1]!
+    expect(remove.props('open')).toBe(true)
+
+    return remove.props('protected')
+  }
+
+  it('marks the removal protected when the service carries runhold.prune.protect=true', async () => {
+    expect(await removeDialogProtected({ 'runhold.prune.protect': 'true' })).toBe(true)
+  })
+
+  it('does not treat the unenforced runhold.protect spelling as protection', async () => {
+    expect(await removeDialogProtected({ 'runhold.protect': 'true' })).toBe(false)
+  })
+})
+
 describe('WorkloadDetailPage event timeline', () => {
   beforeEach(() => {
     routeMocks.query = {}

@@ -233,7 +233,9 @@ export function useWorkloadDetailActions(
     await copyId(id.value, t('toast.workload.idCopied'))
   }
 
-  const isProtected = computed(() => service.value?.labels?.['runhold.protect'] === 'true')
+  // runhold.prune.protect is the label the backend enforces (internal/labels); any other spelling
+  // matches nothing, and the preflight would call a protected service unprotected.
+  const isProtected = computed(() => service.value?.labels?.['runhold.prune.protect'] === 'true')
 
   const removeDialogUsedBy = computed(() =>
     tasks.value
