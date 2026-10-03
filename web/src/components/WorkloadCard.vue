@@ -198,10 +198,10 @@ async function handleRestart(e: Event) {
   })
 }
 
-async function handleRemove() {
+async function handleRemove(override: boolean) {
   showConfirm.value = false
   await mutateWithFeedback({
-    run: () => deleteService(serviceId.value),
+    run: () => deleteService(serviceId.value, override),
     success: () => t('toast.workload.removeSuccess', { name: props.workload.name }),
     successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
     invalidate: () => [serviceKeys.all, containerKeys.all, taskKeys.all, auditKeys.all],
@@ -307,9 +307,8 @@ const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHin
   if (isProtected.value) return t('workloads.card.hint.protected')
   return null
 })
-const removeBlocked = computed(
-  () => !isSwarm.value || removeGateBlocked.value || isProtected.value,
-)
+// Not disabled when protected: Remove opens the blocked preflight, where an admin may override.
+const removeBlocked = computed(() => !isSwarm.value || removeGateBlocked.value)
 
 // Logs, Inspect and Terminal open the runtime panel with target type "service" and this card's
 // serviceId, which is empty for the two derived kinds. An empty service id is not a narrower
@@ -667,6 +666,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
     :nodes="workload.nodes"
     :in-stack="!!workload.project"
     :protected="isProtected"
+    :can-override="isAdmin"
     @confirm="handleRemove"
     @cancel="showConfirm = false"
   />

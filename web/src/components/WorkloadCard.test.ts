@@ -26,10 +26,12 @@ import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 
-const mocks = vi.hoisted(() => ({
+// isAdmin is a real ref, as useSession returns: the template unwraps it, where a plain { value }
+// object would reach a boolean prop as an object.
+const mocks = await vi.hoisted(async () => ({
   push: vi.fn(),
   invalidateQueries: vi.fn(),
-  isAdmin: { value: false },
+  isAdmin: (await import('vue')).ref(false),
   refreshDigest: vi.fn(),
   refreshWorkloadDigest: vi.fn(),
   openRuntimePanel: vi.fn(),
@@ -262,7 +264,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
     dialog.vm.$emit('confirm', false)
     await flushPromises()
 
-    expect(vi.mocked(deleteService)).toHaveBeenCalledWith(workload.id)
+    expect(vi.mocked(deleteService)).toHaveBeenCalledWith(workload.id, false)
     expect(wrapper.findComponent(ServiceRemoveDialog).props('open')).toBe(false)
   })
 })
@@ -456,17 +458,46 @@ describe('WorkloadCard node chips', () => {
   })
 })
 
-// runhold.prune.protect refuses removal server-side unless an admin sends an explicit override, so
-// the card must not present Remove as an ordinary action.
+// runhold.prune.protect refuses removal server-side unless an admin sends an explicit override. The
+// card names the label, and Remove opens the blocked preflight where an admin can override it —
+// disabling the item left a protected service removable from nowhere but its detail page.
 describe('WorkloadCard protected workloads', () => {
-  it('blocks Remove on a protected workload and names the label', () => {
+  it('opens the blocked preflight on a protected workload and names the label', async () => {
     mocks.isAdmin.value = true
 
     const wrapper = mountCard(withWorkload({ protected: true }))
 
     const item = removeItem(wrapper)
-    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.attributes('disabled')).toBeUndefined()
     expect(item.text()).toContain('runhold.prune.protect')
+
+    await item.trigger('click')
+    const dialog = wrapper.findComponent(ServiceRemoveDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('protected')).toBe(true)
+    expect(dialog.props('canOverride')).toBe(true)
+  })
+
+  it('removes with the override the admin ticked', async () => {
+    mocks.isAdmin.value = true
+    const { deleteService } = await import('@/api/mutations')
+    vi.mocked(deleteService).mockClear()
+    vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+
+    const wrapper = mountCard(withWorkload({ protected: true }))
+    await removeItem(wrapper).trigger('click')
+    wrapper.findComponent(ServiceRemoveDialog).vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(vi.mocked(deleteService)).toHaveBeenCalledWith(workload.id, true)
+  })
+
+  it('still disables Remove on a protected workload for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const item = removeItem(mountCard(withWorkload({ protected: true })))
+
+    expect(item.attributes('disabled')).toBeDefined()
   })
 })
 
