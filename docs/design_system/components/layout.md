@@ -55,6 +55,39 @@ content column. See [states.md — Agent offline](states.md#agent-offline).
 Page content scrolls inside `.content` with **24px padding** on all sides (→
 13px at ≤ 768 px).
 
+## Runtime panel (`.rpanel`)
+
+The logs / terminal / inspect / consumers surface is a **bottom dock inside the
+content column**, not a side drawer: `.ws-body` wraps `.content` + `.rpanel`,
+and with a panel open `.main` stops scrolling so the top bar and banners stay
+pinned while the page scrolls above the panel.
+
+```text
+┌─────────────────┬────────────────────────────────────────────────┐
+│ 236px sidebar   │ Top bar + banners (pinned)                     │
+│                 ├────────────────────────────────────────────────┤
+│                 │ .content — page, full width, scrolls, live     │
+│                 ├═══════ drag handle (row-resize) ═══════════════┤
+│                 │ .rpanel — header (tabs right) + tab body       │
+└─────────────────┴────────────────────────────────────────────────┘
+```
+
+| Property | Value |
+| --- | --- |
+| Surface / border | `--surface-1`, 1px `--border-default` top |
+| Default height | 380px (remembered per session) |
+| Min panel / min page above | 200px / 240px |
+| Auto full screen below | 440px of workspace height, always ≤ 768px |
+| Full screen | `position: fixed; inset: 0`, `--z-overlay` |
+| Scrim | none — it pushes, it does not cover |
+
+The handle is the 11px strip straddling the top edge: a 3px `--primary` rule on
+hover/drag, a 36px `--border-strong` grip at rest. `.drawer-h` is a
+`container-type: inline-size` header — title/sub-line ellipsize, and the reason
+chip, sub-line and lead icon drop out in that order as the panel narrows, so the
+controls cluster never leaves the edge. Behavioral spec:
+[panels-and-overlays.md](../../features/ui/panels-and-overlays.md#runtime-panel-bottom-dock).
+
 ## Named layout grids
 
 | Grid | Desktop columns | At ≤ 1024 px |
@@ -164,23 +197,56 @@ Sidebar reflow:
 - **Tablet (≤ 1024 px):** 60px icon rail; labels, wordmark, hint hidden; badge repositions to icon top-right.
 - **Mobile (≤ 768 px):** off-canvas (`translateX(-100%)`); hamburger in topbar; nav items 44px tall with labels.
 
-## Dangerous-action preflight
+## Alert dialogs
 
-Confirmation modal rendered by
-[`ui_kits/console/Overlays.jsx`](../ui_kits/console/Overlays.jsx) — `<ConfirmModal>`.
+Every confirmation is ONE component — `<ConfirmModal>` in
+[`ui_kits/console/Overlays.jsx`](../ui_kits/console/Overlays.jsx), styled by
+[`ui_kits/console/dialog.css`](../ui_kits/console/dialog.css). Pick the variant by consequence,
+never by where the button sits. Spec cards: Design System → **Alert dialogs**.
+
+| Variant | Config | Use when | Kit actions |
+| --- | --- | --- | --- |
+| 1 · Confirm | `kind:"primary"` | Recreates runtime state; nothing lost | Restart (workload, container), Run job now |
+| 2 · Review preflight | `kind:"primary", preflight` (+ `diff`) | Replaces running bits on the recommended path | Refresh digest |
+| 3 · Destructive confirm | `kind:"danger"` | Irreversible Runhold-side deletion, nothing running touched | Delete maintenance job |
+| 4 · Destructive preflight | `kind:"danger", preflight` | Removes, replaces or halts runtime state | Remove (workload, container, network, volume, config, secret), Stop, Run prune, Force refresh |
+| 5 · Consequence list | `kind:"danger", steps, note, wide` | Withdraws trust / ends a session — effect is several facts | Revoke agent credential, End terminal session (Settings, runtime panel) |
+| 4b · Blocked | + `blocked:{reason, remedy}` [+ `override:{label, detail}`] | Preflight verdict is Yes | Remove an unused protected volume (`pg_backup_2025`) |
+| Discouraged | + `note, noteKind:"warn"` | Allowed but rarely right | Swarm task Restart / Stop / Remove |
+
+Slot order (never reordered; all but header, scope and footer optional):
+header (`.mh`: verb icon · question title · body) → preflight (`Used by` / `Protected labels` /
+`Last seen used` / [diff] / `What will happen` / `Blocked?` / [override]) → steps → note →
+scope strip → footer ([hint] · Cancel · confirm).
 
 Visual contract:
 
-- Modal on desktop: centred, max-width 480px, `--surface-2` bg, `--shadow-pop`,
-  `--radius-xl` top corners.
-- Mobile: bottom sheet (full width, top corners rounded at `--radius-xl`).
-- Confirmation button stays pinned at the bottom of the sheet on mobile so it is
-  never truncated.
-- Contains: `Used by` / `Protected labels` / `Last seen used` / `What will
-  happen` / `Whether action is blocked`.
-- Destructive confirm button uses `--danger` token family.
-- Every preflight includes an IaC-safety reassurance line:
-  *"Runhold won't change your Compose files."*
+- Desktop: centred, 452px (`.wide` 540px), `--surface-2`, `--shadow-pop`, `--radius-xl`;
+  scrolls internally past `100vh − --space-8` with the footer sticky.
+- Phone (≤ 768 px): bottom sheet, full width, top corners `--radius-xl`, preflight rows stack,
+  footer pinned with full-width buttons so the confirm is never truncated.
+- Danger tone: `role="alertdialog"`, `--danger` icon tile, `danger-solid` confirm, **initial focus
+  on Cancel**. Primary tone: `role="dialog"`, focus on the confirm.
+- Blocked: verdict row in `--danger-bg` / `--danger-fg` with a remedy line; confirm stays focusable
+  (`aria-disabled`) and `.mf-hint` says why. An override is an explicit, audited checkbox inside
+  the preflight — ticking it flips the verdict to "Overridden". The override lifts a protect
+  label only: a hard block (removal unsupported, safety unknown) is never overridable, so a dialog
+  carrying one offers no override at all, protected or not. A decided "in use" never reaches the
+  dialog — it blocks at the button tooltip.
+- Dismissal: a scrim click cancels, for every variant, and Esc belongs to the dialog — it cancels
+  the dialog and reaches nothing behind it (the runtime panel, page shortcuts).
+
+Copy rules:
+
+- Title is a question — `Verb object?`. Never "Are you sure?".
+- Header icon is the verb glyph and the confirm button repeats it (Remove = `trash-2`, never a
+  generic alert triangle). Confirm label repeats the title's verb — never OK / Yes / Confirm.
+- Scope strip is always present and uses one of two canonical lines (`SCOPE_RUNTIME` /
+  `SCOPE_RUNHOLD` in Overlays.jsx):
+  *"Runtime action — Runhold won't change your Compose files or IaC."* ·
+  *"Runhold-side change — your Compose files, IaC and running workloads are not touched."*
+  Action-specific context (policy untouched, workloads skipped) goes in the note.
+- A "discouraged" steer lives in the warn note, not the body; the body stays factual.
 
 See [actions-and-edge-cases.md](../../features/ui/actions-and-edge-cases.md#dangerous-action-preflight)
 for the behavioral requirements.

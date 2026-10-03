@@ -8,7 +8,7 @@
 > `<RuntimePanel>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
 >
 > **Visual contracts:**
-> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight),
+> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs),
 > states → [`components/states.md`](../../design_system/components/states.md),
 > layout → [`components/layout.md`](../../design_system/components/layout.md).
 

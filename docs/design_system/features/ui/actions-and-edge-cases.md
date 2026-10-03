@@ -7,7 +7,7 @@
 > Preflight implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) — `<ConfirmModal>`.
 >
 > **Visual contracts:**
-> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight),
+> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs),
 > states → [`components/states.md`](../../design_system/components/states.md).
 
 ---
@@ -84,7 +84,7 @@ On mobile the preflight is rendered as a full-screen sheet — see
 [Viewports](viewports.md#dangerous-action-preflight).
 
 Visual contract (modal anatomy, IaC-safety reassurance line):
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight).
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).
 
 ## Ownership-Aware Actions
 
@@ -195,4 +195,4 @@ This separation makes the difference between an action Runhold can take and info
 - [Image update decision explanations](../images.md#96-update-decision-explanation)
 - [Swarm reconciliation](../edge-cases.md#1511-swarm-reconciliation)
 - [Security model](../security.md)
-- [Preflight visual contract](../../design_system/components/layout.md#dangerous-action-preflight)
+- [Preflight visual contract](../../design_system/components/layout.md#alert-dialogs)

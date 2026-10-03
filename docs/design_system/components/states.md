@@ -162,7 +162,7 @@ Blocked: 3 services still use this volume.
 Detach or remove those services before removing the volume.
 ```
 
-Preflight anatomy: see [layout.md — Dangerous-action preflight](layout.md#dangerous-action-preflight).
+Preflight anatomy: see [layout.md — Alert dialogs](layout.md#alert-dialogs).
 
 ---
 

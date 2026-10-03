@@ -1,0 +1,43 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Alert dialogs" name="5 · Consequence list" subtitle="Danger, wide + steps + note — withdraws trust or ends a session (Revoke credential, End session)" viewport="600x700" -->
+<!doctype html><html data-theme="dark"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../colors_and_type.css">
+<link rel="stylesheet" href="card.css">
+<!-- Canonical alert-dialog shell + preflight from dialog.css, .btn from buttons.css — no local component copies. -->
+<link rel="stylesheet" href="../ui_kits/console/buttons.css">
+<link rel="stylesheet" href="../ui_kits/console/dialog.css">
+<style>
+body{background:var(--bg-void)}
+.modal{position:relative;max-height:none}
+.mi svg{width:18px;height:18px}.scope svg,.md-note svg{width:14px;height:14px}.btn svg{width:14px;height:14px}
+.desc{font-size:var(--text-caption);color:var(--fg-subtle);line-height:1.55;max-width:452px;margin-top:var(--space-5);text-wrap:pretty}
+.desc b{color:var(--fg);font-weight:var(--weight-medium)}.desc .mono{font-family:var(--font-mono)}
+body{padding-right:0}</style>
+</head><body>
+<div class="lbl">Variant 5 · Consequence list · kind danger + steps + note · wide</div>
+<div class="modal wide mt-3" role="alertdialog" aria-modal="true" aria-label="Revoke this agent’s credential?"><div class="mh"><div class="mi danger"><i data-lucide="key-round"></i></div><div><div class="mt">Revoke this agent’s credential?</div><div class="md"><b>rhea</b> will no longer be able to connect to this controller.</div></div></div><div class="md-steps"><div class="md-steps-k">What will happen</div><ul><li>The agent's session ends immediately and its token stops working. Logs, terminals and node-local actions on that host become unavailable.</li><li>What the agent last reported stays listed but stops being updated.</li><li><b>Nothing on the host is changed.</b> Its containers and services keep running exactly as declared.</li><li>Enrolling the same hostname again reuses this agent and issues a new token.</li><li>The revocation is recorded in the audit log.</li></ul></div>
+  <div class="md-note"><i data-lucide="info"></i><span><b>Node-scoped:</b> this revokes the credential held by <span class="mono">rhea</span> only. Other nodes' agents are unaffected.</span></div><div class="scope"><i class="ico" data-lucide="shield-check"></i>Runhold-side change — your Compose files, IaC and running workloads are not touched.</div><div class="mf"><button class="btn secondary">Cancel</button><button class="btn danger-solid"><i data-lucide="key-round"></i>Revoke credential</button></div></div>
+<div class="desc">For actions whose effect is <b>several facts</b>, not one line — and often what does <em>not</em> change matters most. The list replaces the preflight; the info note states the <b>scope boundary</b> (node-, session-scoped). Uses <span class="mono">.modal.wide</span> (540px).</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({attrs:{'stroke-width':1.75}});</script>
+</body></html>

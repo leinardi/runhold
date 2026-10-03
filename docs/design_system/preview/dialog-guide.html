@@ -1,0 +1,72 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Alert dialogs" name="Choosing a variant" subtitle="Decision guide — which alert dialog for which consequence, slot order, and copy rules" viewport="980x760" -->
+<!doctype html><html data-theme="dark"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../colors_and_type.css">
+<link rel="stylesheet" href="card.css">
+<!-- Canonical alert-dialog shell + preflight from dialog.css, .btn from buttons.css — no local component copies. -->
+<link rel="stylesheet" href="../ui_kits/console/buttons.css">
+<link rel="stylesheet" href="../ui_kits/console/dialog.css">
+<style>
+body{background:var(--bg-void)}
+.modal{position:relative;max-height:none}
+.mi svg{width:18px;height:18px}.scope svg,.md-note svg{width:14px;height:14px}.btn svg{width:14px;height:14px}
+.desc{font-size:var(--text-caption);color:var(--fg-subtle);line-height:1.55;max-width:452px;margin-top:var(--space-5);text-wrap:pretty}
+.desc b{color:var(--fg);font-weight:var(--weight-medium)}.desc .mono{font-family:var(--font-mono)}
+.modal{display:none}
+table{width:100%;border-collapse:collapse;margin-top:var(--space-3);font-size:var(--text-sm)}
+th{font-family:var(--font-cond);font-weight:var(--weight-semibold);font-size:var(--text-micro);text-transform:uppercase;letter-spacing:var(--tracking-caps-tight);color:var(--fg-faint);text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border-default)}
+td{padding:var(--space-2-5) var(--space-3);border-bottom:1px solid var(--border-subtle);color:var(--fg-muted);vertical-align:top;line-height:1.45;text-wrap:pretty}
+td:first-child{color:var(--fg);font-weight:var(--weight-semibold);white-space:nowrap}
+td .mono,li .mono{font-family:var(--font-mono);font-size:var(--text-caption);color:var(--fg)}
+.t{display:inline-flex;align-items:center;gap:var(--space-1-5);padding:1px var(--space-2);border-radius:var(--radius-full);font-size:var(--text-caption);font-weight:var(--weight-medium);white-space:nowrap}
+.t.p{background:var(--primary-bg);border:1px solid var(--primary-border);color:var(--primary)}
+.t.d{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-fg)}
+.t.w{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-fg)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-6);margin-top:var(--space-6)}
+ol,ul{margin:var(--space-2) 0 0;padding-left:var(--space-5);display:flex;flex-direction:column;gap:var(--space-1-5);font-size:var(--text-sm);color:var(--fg-muted);line-height:1.5;text-wrap:pretty}
+li b{color:var(--fg);font-weight:var(--weight-medium)}
+.q{font-size:var(--text-sm);color:var(--fg-muted);margin-top:var(--space-2);max-width:760px;line-height:1.5}</style>
+</head><body>
+<div class="lbl">Alert dialogs · one shell, five variants — pick by consequence</div>
+<div class="q">Ask in order: does it touch running state? → is anything lost? → is the effect one line or several facts? The first "yes" that matches picks the row.</div>
+<table><thead><tr><th>Variant</th><th>Tone</th><th>Use when</th><th>Slots</th><th>In the kit</th></tr></thead><tbody>
+<tr><td>1 · Confirm</td><td><span class="t p">primary</span></td><td>Recreates runtime state; nothing is lost</td><td>header · scope</td><td>Restart workload · Restart container · Run job now (digest refresh)</td></tr>
+<tr><td>2 · Review preflight</td><td><span class="t p">primary</span></td><td>Replaces running bits, but it is the recommended path</td><td>header · preflight + diff · scope</td><td>Refresh digest</td></tr>
+<tr><td>3 · Destructive confirm</td><td><span class="t d">danger</span></td><td>Irreversible Runhold-side deletion; nothing running is touched</td><td>header · scope</td><td>Delete maintenance job</td></tr>
+<tr><td>4 · Destructive preflight</td><td><span class="t d">danger</span></td><td>Removes, replaces or halts runtime state</td><td>header · preflight · scope</td><td>Remove workload / container / network / volume / config / secret · Stop · Run prune (node, job) · Force refresh against policy</td></tr>
+<tr><td>5 · Consequence list</td><td><span class="t d">danger</span></td><td>Withdraws trust or ends a session — the effect is several facts</td><td>header · steps · note · scope · <span class="mono">wide</span></td><td>Revoke agent credential · End terminal session (Settings, runtime panel)</td></tr>
+<tr><td>4b · Blocked</td><td><span class="t d">danger</span></td><td>Preflight verdict is <b>Yes</b> (e.g. protect label)</td><td>verdict row danger · remedy · [override] · <span class="mono">.mf-hint</span></td><td>Remove an unused protected volume (<span class="mono">pg_backup_2025</span>)</td></tr>
+<tr><td>Discouraged</td><td><span class="t w">warn note</span></td><td>Allowed but rarely right — name the better action</td><td>+ <span class="mono">.md-note.warn</span></td><td>Swarm task Restart / Stop / Remove</td></tr>
+</tbody></table>
+<div class="cols"><div><div class="lbl">Slot order · never reordered</div><ol>
+<li><b>Header</b> — verb icon · question title · body</li><li><b>Preflight</b> — Used by · Protected labels · Last seen used · [diff] · What will happen · Blocked? · [override]</li><li><b>Steps</b> — ordered consequences, incl. what does <em>not</em> change</li><li><b>Note</b> — one aside: scope boundary (info) or steer (warn)</li><li><b>Scope strip</b> — always present, one of two canonical lines</li><li><b>Footer</b> — [hint] · Cancel · confirm (pinned; sheet on phones)</li></ol></div>
+<div><div class="lbl">Copy &amp; behaviour rules</div><ul>
+<li><b>Title</b> is a question: <span class="mono">Verb object?</span> — never "Are you sure?"</li>
+<li><b>Header icon = the verb glyph</b>; the confirm button repeats it. Remove is <span class="mono">trash-2</span>, never a generic alert triangle.</li>
+<li><b>Confirm label</b> repeats the title's verb — never OK / Yes / Confirm / Continue.</li>
+<li><b>Scope</b>: runtime actions → <span class="mono">Runtime action — Runhold won't change your Compose files or IaC.</span> · control-plane actions → <span class="mono">Runhold-side change — …</span>. Anything action-specific goes in the note.</li>
+<li><b>Danger</b> ⇒ <span class="mono">role="alertdialog"</span>, danger-solid confirm, initial focus on <b>Cancel</b>. Primary ⇒ focus on confirm.</li>
+<li><b>Blocked</b> confirm stays focusable (<span class="mono">aria-disabled</span>) and says why. Esc and scrim click always cancel.</li></ul></div></div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({attrs:{'stroke-width':1.75}});</script>
+</body></html>

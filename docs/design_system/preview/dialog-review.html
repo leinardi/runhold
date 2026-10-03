@@ -1,0 +1,45 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Alert dialogs" name="2 · Review preflight" subtitle="Primary + preflight — replaces runtime state on the recommended path (Refresh digest)" viewport="520x620" -->
+<!doctype html><html data-theme="dark"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../colors_and_type.css">
+<link rel="stylesheet" href="card.css">
+<!-- Canonical alert-dialog shell + preflight from dialog.css, .btn from buttons.css, .pf-diff from forensics.css — no local component copies. -->
+<link rel="stylesheet" href="../ui_kits/console/buttons.css">
+<link rel="stylesheet" href="../ui_kits/console/forensics.css">
+<link rel="stylesheet" href="../ui_kits/console/dialog.css">
+<style>
+body{background:var(--bg-void)}
+.modal{position:relative;max-height:none}
+.mi svg{width:18px;height:18px}.scope svg,.md-note svg{width:14px;height:14px}.btn svg{width:14px;height:14px}
+.desc{font-size:var(--text-caption);color:var(--fg-subtle);line-height:1.55;max-width:452px;margin-top:var(--space-5);text-wrap:pretty}
+.desc b{color:var(--fg);font-weight:var(--weight-medium)}.desc .mono{font-family:var(--font-mono)}
+</style>
+</head><body>
+<div class="lbl">Variant 2 · Review preflight · kind primary + preflight + diff</div>
+<div class="modal mt-3" role="dialog" aria-modal="true" aria-label="Refresh digest for api-gateway?"><div class="mh"><div class="mi primary"><i data-lucide="refresh-cw"></i></div><div><div class="mt">Refresh digest for api-gateway?</div><div class="md">The reference <b>nginx:1.27-alpine</b> resolves to a newer digest. This is a same-reference digest refresh, <b>not</b> a version upgrade.</div></div></div><div class="preflight" role="group" aria-label="Preflight — what this action touches"><div class="pf-row"><span class="pf-k">Used by</span><span class="pf-v">4 task(s) on swarm-01, swarm-02</span></div><div class="pf-row"><span class="pf-k">Protected labels</span><span class="pf-v mono">com.docker.stack.namespace</span></div><div class="pf-row"><span class="pf-k">Last seen used</span><span class="pf-v">running now</span></div>
+  <div class="pf-diff"><div class="digline"><span class="tag">Running</span><span class="hash declared">sha256:9f2a1c7b…e4a0</span></div><div class="digline"><span class="tag">Resolved<span class="arrow"><i data-lucide="arrow-right" style="width:14px;height:14px"></i></span></span><span class="hash diff">sha256:1b9c44d2…7f12</span></div><div class="pf-diff-ref">reference <span class="mono">nginx:1.27-alpine</span> — unchanged</div></div>
+  <div class="pf-row"><span class="pf-k">What will happen</span><span class="pf-v">Runhold pulls the new digest and performs a rolling restart of 4/4 task(s).</span></div><div class="pf-row"><span class="pf-k">Blocked?</span><span class="pf-v ok">No — allowed with confirmation</span></div></div><div class="scope"><i class="ico" data-lucide="shield-check"></i>Runtime action — Runhold won't change your Compose files or IaC.</div><div class="mf"><button class="btn secondary">Cancel</button><button class="btn primary"><i data-lucide="refresh-cw"></i>Refresh digest</button></div></div>
+<div class="desc">The one case where a preflight wears the <b>primary</b> tone: it replaces running bits, so the blast radius is named, but it is the action Runhold recommends. The compact <span class="mono">.pf-diff</span> sits between <span class="mono">Last seen used</span> and <span class="mono">What will happen</span>.</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({attrs:{'stroke-width':1.75}});</script>
+</body></html>

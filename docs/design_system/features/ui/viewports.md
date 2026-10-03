@@ -139,7 +139,7 @@ mobile so the `Used by / Protected labels / Last seen used / What will happen / 
 confirmation button stays pinned at the bottom of the sheet.
 
 Visual contract for the preflight modal:
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight).
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).
 
 ## Degradation Rule
 
