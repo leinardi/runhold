@@ -2,7 +2,6 @@ node_modules/
 .cache/
 dist/*
 !dist/.gitkeep
-dist-demo/*
-!dist-demo/.gitkeep
+dist-demo/
 *.local
 .env
