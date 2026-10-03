@@ -101,7 +101,6 @@
       "image": "Image",
       "willHappen": "Compose pulls the tag again and recreates the service at {count} instance(s). Dependencies and builds stay off, so only the resolved digest changes.",
       "commandLabel": "Command the node will run",
-      "scope": "Runtime action — the declared deployment is not changed.",
       "confirm": "Refresh digest"
     }
   }

@@ -10,10 +10,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
-import { passThrough } from '@/test/stubs'
 import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
 
 const runningDigest = `sha256:${'a'.repeat(64)}`
@@ -51,62 +51,86 @@ const workload = makeWorkload({
   createdAt: null,
 })
 
-function mountDialog(target: Workload | null = workload) {
-  return mountWithI18n(ComposeRefreshDialog, {
+// The dialog portals into the body, so the assertions read the document.
+async function mountDialog(target: Workload | null = workload): Promise<VueWrapper> {
+  const wrapper = mountWithI18n(ComposeRefreshDialog, {
     props: { open: true, workload: target },
-    stubs: {
-      AlertDialog: passThrough,
-      AlertDialogContent: passThrough,
-      AlertDialogHeader: passThrough,
-      AlertDialogTitle: passThrough,
-      AlertDialogDescription: passThrough,
-      AlertDialogFooter: passThrough,
-      AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
-      AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
-    },
+    attach: true,
   })
+  await flushPromises()
+
+  return wrapper
+}
+
+function text(): string {
+  return document.querySelector('.modal')?.textContent ?? ''
+}
+
+function commandEl(): HTMLElement {
+  return document.querySelector<HTMLElement>('[data-testid="compose-refresh-command"]')!
+}
+
+function button(label: string): HTMLButtonElement {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.modal .mf button'))
+    .find((b) => b.textContent?.trim() === label)!
 }
 
 describe('ComposeRefreshDialog', () => {
   // Per edge-cases §15.8 the preflight shows the command rather than describing it, and it must be
   // the one the node reported — an approximation would authorize one operation and run another.
-  it('shows the reported argv element for element, in order', () => {
-    const parts = mountDialog()
-      .get('[data-testid="compose-refresh-command"]')
-      .findAll('span')
-      .map((span) => span.text())
+  it('shows the reported argv element for element, in order', async () => {
+    await mountDialog()
+    const parts = Array.from(commandEl().querySelectorAll('span')).map((span) => span.textContent)
 
     expect(parts).toEqual(command)
   })
 
-  it('names the project, the instance count, the node and the running digest', () => {
-    const text = mountDialog().text()
+  // The command is what the confirm authorizes, so it is the last of the rows — directly above the
+  // verdict, which always closes the preflight.
+  it('is a primary review whose last row before the verdict is the command', async () => {
+    await mountDialog()
+    const rows = Array.from(document.querySelectorAll('.preflight > .pf-row'))
 
-    expect(text).toContain('Refresh digest for web?')
-    expect(text).toContain('media')
-    expect(text).toContain('2 running instance(s) on pollux')
-    expect(text).toContain('jellyfin/jellyfin:10.9')
-    expect(text).toContain('sha256:aaaaaaaaa…aaaa')
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('review')
+    expect(document.querySelector('.modal')?.getAttribute('role')).toBe('dialog')
+    expect(rows[rows.length - 2]!.contains(commandEl())).toBe(true)
+    expect(rows[rows.length - 1]!.querySelector('.pf-k')?.textContent).toBe('Blocked?')
+  })
+
+  it('names the project, the instance count, the node and the running digest', async () => {
+    await mountDialog()
+
+    expect(text()).toContain('Refresh digest for web?')
+    expect(text()).toContain('media')
+    expect(text()).toContain('2 running instance(s) on pollux')
+    expect(text()).toContain('jellyfin/jellyfin:10.9')
+    expect(text()).toContain('sha256:aaaaaaaaa…aaaa')
   })
 
   // The IaC invariant is the one claim this dialog must never get wrong: a refresh re-resolves a
   // tag through the operator's own files and edits none of them.
-  it('states that the declared deployment is not changed', () => {
-    expect(mountDialog().text()).toContain('the declared deployment is not changed')
+  it('states that the Compose files and IaC are not changed', async () => {
+    await mountDialog()
+
+    expect(document.querySelector('.scope')?.textContent)
+      .toContain("Runtime action — Runhold won't change your Compose files or IaC.")
   })
 
   it('emits confirm and cancel rather than acting itself', async () => {
-    const wrapper = mountDialog()
+    const wrapper = await mountDialog()
 
-    await wrapper.get('button.confirm').trigger('click')
-    await wrapper.get('button.cancel').trigger('click')
+    button('Refresh digest').click()
+    button('Cancel').click()
+    await flushPromises()
 
     expect(wrapper.emitted('confirm')).toHaveLength(1)
     expect(wrapper.emitted('cancel')).toHaveLength(1)
   })
 
   // The page renders this dialog before its query resolves; a null workload must not throw.
-  it('renders with no workload', () => {
-    expect(mountDialog(null).get('[data-testid="compose-refresh-command"]').text()).toBe('')
+  it('renders with no workload', async () => {
+    await mountDialog(null)
+
+    expect(commandEl().textContent).toBe('')
   })
 })
