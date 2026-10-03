@@ -53,18 +53,8 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import Section from './Section.vue'
 import NodeChip from '../NodeChip.vue'
 import StatusBadge from '../StatusBadge.vue'
-import ConfirmDangerDialog from '../ConfirmDangerDialog.vue'
+import InstanceActionDialog, { type InstanceAction, type InstanceRequest } from './InstanceActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
-
-type InstanceAction = 'restart' | 'stop' | 'remove'
-
-interface PendingAction {
-  action: InstanceAction
-  scope: 'one' | 'all'
-  /** What the confirmation names: one instance, or the workload. */
-  subject: string
-  targets: InstanceTarget[]
-}
 
 const props = defineProps<{
   workloadName: string
@@ -94,7 +84,7 @@ const toast = useToast()
 const queryClient = useQueryClient()
 const run = useInstanceRun()
 
-const pendingAction = ref<PendingAction | null>(null)
+const pendingAction = ref<InstanceRequest | null>(null)
 
 const PROTECT_LABEL = 'runhold.prune.protect'
 
@@ -218,7 +208,7 @@ const pendingBlockers = computed(() =>
 
 const dialogBlockedReason = computed(() =>
   pendingBlockers.value.length
-    ? t('workloads.instances.blocked', { reasons: pendingBlockers.value.join('; ') })
+    ? pendingBlockers.value.join('; ')
     : null,
 )
 
@@ -237,61 +227,6 @@ function actionLabel(action: InstanceAction, scope: 'one' | 'all'): string {
 
   return t('workloads.instances.action.remove')
 }
-
-const dialogTitle = computed(() => {
-  const request = pendingAction.value
-  if (!request) return ''
-
-  if (request.scope === 'one') {
-    return t('workloads.instances.confirm.titleOne', {
-      action: actionLabel(request.action, 'one'),
-      name: request.subject,
-    })
-  }
-
-  return t(
-    'workloads.instances.confirm.title',
-    {
-      action: actionLabel(request.action, 'all'),
-      count: request.targets.length,
-      name: request.subject,
-    },
-    request.targets.length,
-  )
-})
-
-const isRemoval = computed(() => pendingAction.value?.action === 'remove')
-
-const dialogWhatWillHappen = computed(() => {
-  const request = pendingAction.value
-  if (!request) return null
-
-  const names = request.targets.map((target) => target.name).join(', ')
-
-  const lines: { kind: 'info' | 'warning' | 'destructive'; text: string }[] = [
-    {
-      kind: request.action === 'remove' ? 'destructive' : 'warning',
-      text: t('workloads.instances.confirm.targets', { names }),
-    },
-  ]
-
-  if (request.scope === 'all') {
-    lines.push({ kind: 'info', text: t('workloads.instances.confirm.sequential') })
-    // Stated, not implied: this orchestration is a loop in the browser, and there is no
-    // server-side record of it to resume.
-    lines.push({ kind: 'warning', text: t('workloads.instances.confirm.transient') })
-    lines.push({ kind: 'info', text: t('workloads.instances.confirm.noRollback') })
-  }
-
-  // Removing a Compose container removes a container, not the declaration that produced it.
-  // Runhold never recreates it — the operator's Compose deployment does, on its next up. The same
-  // sentence the container's own ownership signal uses, so the two cannot drift.
-  if (props.isCompose && request.action === 'remove') {
-    lines.push({ kind: 'warning', text: t('containers.detail.ownership.compose.body') })
-  }
-
-  return lines
-})
 
 function execute(action: InstanceAction, containerId: string, override = false): Promise<unknown> {
   if (action === 'restart') return restartContainer(containerId)
@@ -652,22 +587,13 @@ const busy = computed(() => run.running.value)
     </div>
   </Section>
 
-  <!-- danger is unconditional: restarting or stopping a running container is a state change the
-       canonical action defs mark dangerous too. may-be-recreated is not — only a removal is
-       something a deployment would put back. -->
-  <ConfirmDangerDialog
-    :open="!!pendingAction"
-    :title="dialogTitle"
-    :description="pendingAction?.scope === 'all'
-      ? t('workloads.instances.confirm.description', { count: pendingAction.targets.length })
-      : t('workloads.instances.confirm.descriptionOne')"
-    :confirm-label="pendingAction ? actionLabel(pendingAction.action, pendingAction.scope) : ''"
+  <InstanceActionDialog
+    :request="pendingAction"
+    :is-compose="isCompose"
     :blocked-reason="dialogBlockedReason"
-    :what-will-happen="dialogWhatWillHappen"
-    :may-be-recreated="isRemoval"
     :protected="pendingProtected"
-    :opt-in-label="pendingProtected ? t('dialogs.confirm.removal.overrideLabel') : undefined"
-    :opt-in-description="pendingProtected ? t('dialogs.confirm.removal.overrideDescription') : undefined"
+    :can-override="isAdmin"
+    :confirm-label="pendingAction ? actionLabel(pendingAction.action, pendingAction.scope) : ''"
     @confirm="confirmRun"
     @cancel="pendingAction = null"
   />

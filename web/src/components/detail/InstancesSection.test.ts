@@ -20,13 +20,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import InstancesSection from './InstancesSection.vue'
-import ConfirmDangerDialog from '../ConfirmDangerDialog.vue'
+import InstanceActionDialog from './InstanceActionDialog.vue'
 import { makeContainer } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 import { ApiError } from '@/api/errors'
 import type { Container } from '@/api/containers'
 
-const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: true } }))
+// A real ref, as useSession returns: the template unwraps it, where a plain { value } object would
+// reach a boolean prop as an object.
+const sessionMocks = await vi.hoisted(async () => ({ isAdmin: (await import('vue')).ref(true) }))
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
@@ -76,7 +78,7 @@ function mountSection(
       blocked: false,
       refresh: refresh ?? (() => Promise.resolve(instances)),
     },
-    stubs: { ConfirmDangerDialog: true },
+    attach: true,
   })
 }
 
@@ -89,19 +91,23 @@ function rowAction(wrapper: ReturnType<typeof mountSection>, row: number, label:
     .find((b) => b.attributes('aria-label') === label)!
 }
 
+function dialog(wrapper: ReturnType<typeof mountSection>) {
+  return wrapper.findComponent(InstanceActionDialog)
+}
+
 async function confirmAll(wrapper: ReturnType<typeof mountSection>, label: string) {
   await allButton(wrapper, label).trigger('click')
-  wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', false)
+  dialog(wrapper).vm.$emit('confirm', false)
   await flushPromises()
 }
 
-function dialogLines(wrapper: ReturnType<typeof mountSection>): string {
-  return (wrapper.findComponent(ConfirmDangerDialog)
-    .props('whatWillHappen') as { text: string }[] ?? []).map((l) => l.text).join(' ')
+// The dialog portals into the body, so what it says is read from the document.
+function dialogText(): string {
+  return document.querySelector('.modal')?.textContent ?? ''
 }
 
 async function confirmDialog(wrapper: ReturnType<typeof mountSection>) {
-  wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', false)
+  dialog(wrapper).vm.$emit('confirm', false)
   await flushPromises()
 }
 
@@ -131,9 +137,9 @@ describe('InstancesSection instance-scoped actions', () => {
 
     expect(mutations.restartContainer, 'dispatched before the operator confirmed')
       .not.toHaveBeenCalled()
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
-    expect(dialogLines(wrapper)).toContain('media-web-2')
-    expect(dialogLines(wrapper)).not.toContain('media-web-1')
+    expect(dialog(wrapper).props('request')).not.toBeNull()
+    expect(dialogText()).toContain('media-web-2')
+    expect(dialogText()).not.toContain('media-web-1')
 
     await confirmDialog(wrapper)
 
@@ -145,8 +151,9 @@ describe('InstancesSection instance-scoped actions', () => {
     const wrapper = mountSection([container()])
 
     await rowAction(wrapper, 0, 'Remove this instance').trigger('click')
+    await flushPromises()
 
-    expect(dialogLines(wrapper)).toContain('Compose')
+    expect(dialogText()).toContain('Compose or your IaC may recreate it')
   })
 
   // A failure that reaches nobody is a failure nobody can act on: the row does not change until
@@ -196,7 +203,6 @@ describe('InstancesSection instance-scoped actions', () => {
         blockedReason: 'Node reachability unknown — action unavailable',
         refresh: () => Promise.resolve([]),
       },
-      stubs: { ConfirmDangerDialog: true },
     })
 
     const restart = rowAction(wrapper, 0, 'Restart this instance')
@@ -236,11 +242,22 @@ describe('InstancesSection instance-scoped actions', () => {
 
     await remove.trigger('click')
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    expect(dialog.props('protected')).toBe(true)
-    expect(dialog.props('optInLabel')).toBeTruthy()
+    await flushPromises()
 
-    dialog.vm.$emit('confirm', true)
+    // Driven through the rendered dialog: the protect block, the switch and the gate on the
+    // confirm are what this mapping adds, so emitting confirm directly would skip all three.
+    const buttons = document.querySelectorAll<HTMLButtonElement>('.modal .mf button')
+    const confirm = buttons[buttons.length - 1]!
+    expect(document.querySelector('.pf-v.bad')?.textContent).toContain('runhold.prune.protect')
+    expect(confirm.getAttribute('aria-disabled')).toBe('true')
+    confirm.click()
+    await flushPromises()
+    expect(mutations.deleteContainer).not.toHaveBeenCalled()
+
+    document.querySelector<HTMLInputElement>('.pf-override input')!.click()
+    await flushPromises()
+    expect(confirm.getAttribute('aria-disabled')).toBeNull()
+    confirm.click()
     await flushPromises()
 
     expect(mutations.deleteContainer).toHaveBeenCalledWith('ctr-1', true)
@@ -254,15 +271,21 @@ describe('InstancesSection instance-scoped actions', () => {
     expect(rowAction(wrapper, 0, 'Remove this instance').attributes('disabled')).toBeDefined()
   })
 
-  // Restarting or stopping a running container is a state change; the canonical action defs mark
-  // both dangerous, and this surface must not present them as routine.
-  it('confirms restart and stop as dangerous actions', async () => {
-    const wrapper = mountSection([container()])
+  // Worded as the same action on a container is: a restart recreates nothing an operator loses and
+  // is a primary confirm; a stop halts a running container and is a destructive preflight.
+  it('confirms a restart as a primary confirm and a stop as a destructive preflight', async () => {
+    const wrapper = mountSection([container({ status: 'running' })])
 
     await rowAction(wrapper, 0, 'Restart this instance').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('confirm')
+    dialog(wrapper).vm.$emit('cancel')
+    await flushPromises()
 
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('danger')).not.toBe(false)
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('mayBeRecreated')).toBe(false)
+    await rowAction(wrapper, 0, 'Stop this instance').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('preflight')
+    expect(document.querySelector('.modal')?.getAttribute('role')).toBe('alertdialog')
   })
 
   it('blocks every action for a viewer', () => {
@@ -304,10 +327,32 @@ describe('InstancesSection all-instances runs', () => {
     ])
 
     await allButton(wrapper, 'Restart all').trigger('click')
+    await flushPromises()
 
-    const reason = wrapper.findComponent(ConfirmDangerDialog).props('blockedReason') as string
+    const reason = document.querySelector('.pf-v.bad')?.textContent ?? ''
     expect(reason).toContain('media-web-2')
     expect(reason).toContain('Agent offline')
+    // The shell already leads with "Yes —"; the reasons follow it directly.
+    expect(reason).toMatch(/^\s*Yes — media-web-2/)
+    expect(document.querySelector('.pf-remedy')?.textContent).toContain('one at a time')
+    expect(document.querySelector('.pf-override')).toBeNull()
+  })
+
+  // For a whole-workload run a protected member is a hard block: no override is offered, because
+  // ticking one switch must never remove a set the operator did not review member by member.
+  it('blocks a whole-workload removal with a protected member, offering no override', async () => {
+    const wrapper = mountSection([
+      container(),
+      container({ containerId: 'ctr-2', name: '/media-web-2', labels: { 'runhold.prune.protect': 'true' } }),
+    ])
+
+    await allButton(wrapper, 'Remove all').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('.pf-v.bad')?.textContent).toContain('runhold.prune.protect')
+    expect(document.querySelector('.pf-override')).toBeNull()
+    const buttons = document.querySelectorAll<HTMLButtonElement>('.modal .mf button')
+    expect(buttons[buttons.length - 1]!.getAttribute('aria-disabled')).toBe('true')
   })
 
   // The confirmation has to say what this run is: a loop in the browser with no server-side record.
@@ -315,37 +360,33 @@ describe('InstancesSection all-instances runs', () => {
     const wrapper = mountSection([container()])
 
     await allButton(wrapper, 'Restart all').trigger('click')
+    await flushPromises()
 
-    const lines = (wrapper.findComponent(ConfirmDangerDialog)
-      .props('whatWillHappen') as { text: string }[]).map((l) => l.text).join(' ')
-
-    expect(lines).toContain('Closing or reloading this tab stops it')
-    expect(lines).toContain('Nothing is undone')
-    expect(lines).toContain('one at a time')
+    expect(dialogText()).toContain('Targets, in order: media-web-1')
+    expect(dialogText()).toContain('Closing or reloading this tab stops it')
+    expect(dialogText()).toContain('Nothing is undone')
+    expect(dialogText()).toContain('one at a time')
   })
 
   // Removing a Compose container removes a container, not the declaration that made it. Saying so
   // is the difference between "this is gone" and "this is gone until the next up".
-  it('warns that Compose containers are not recreated by Runhold', async () => {
+  it('says Compose may recreate removed Compose containers', async () => {
     const wrapper = mountSection([container()])
 
     await allButton(wrapper, 'Remove all').trigger('click')
+    await flushPromises()
 
-    const lines = (wrapper.findComponent(ConfirmDangerDialog)
-      .props('whatWillHappen') as { text: string }[]).map((l) => l.text).join(' ')
-
-    expect(lines).toContain('Compose deployment')
+    expect(dialogText()).toContain('Compose or your IaC may recreate it')
   })
 
   it('does not claim Compose recreation for a standalone workload', async () => {
     const wrapper = mountSection([container()], undefined, false)
 
     await allButton(wrapper, 'Remove all').trigger('click')
+    await flushPromises()
 
-    const lines = (wrapper.findComponent(ConfirmDangerDialog)
-      .props('whatWillHappen') as { text: string }[]).map((l) => l.text).join(' ')
-
-    expect(lines).not.toContain('Compose deployment')
+    expect(dialogText()).not.toContain('Compose or your IaC may recreate')
+    expect(dialogText()).toContain('Nothing reconciles a standalone container back.')
   })
 
   it('acts on every instance in the displayed order', async () => {
@@ -426,7 +467,7 @@ describe('InstancesSection all-instances runs', () => {
     ])
 
     await allButton(wrapper, 'Restart all').trigger('click')
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', false)
+    dialog(wrapper).vm.$emit('confirm', false)
     await flushPromises()
 
     const secondRow = wrapper.findAll('.runreport__tbl tbody tr')[1].text()
@@ -453,7 +494,7 @@ describe('InstancesSection all-instances runs', () => {
     ])
 
     await allButton(wrapper, 'Restart all').trigger('click')
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', false)
+    dialog(wrapper).vm.$emit('confirm', false)
     await flushPromises()
 
     expect(rowAction(wrapper, 1, 'Restart this instance').attributes('disabled')).toBeDefined()

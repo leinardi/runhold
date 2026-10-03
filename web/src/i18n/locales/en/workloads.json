@@ -267,7 +267,7 @@
       "abortedBy": "Stopped early: {reason}. The remaining instances were not touched.",
       "driftUnknown": "Could not re-read the instance list after this run, so whether membership changed is unknown.",
       "drift": "Instances that appeared during this run: {added}. Instances that disappeared: {removed}. Neither was acted on.",
-      "blocked": "Not every instance can take this action — {reasons}",
+      "blocked": "Not every instance can take this action. Act on the eligible instances one at a time instead.",
       "action": {
         "restart": "Restart all",
         "stop": "Stop all",
@@ -281,14 +281,18 @@
         "notRunning": "Container is not running"
       },
       "confirm": {
-        "title": "{action}: {count} instance of {name} | {action}: {count} instances of {name}",
-        "titleOne": "{action}: {name}",
         "description": "This acts on every instance of the workload, one at a time.",
         "descriptionOne": "This acts on this instance only. Other instances of the workload are untouched.",
-        "targets": "Targets, in order: {names}",
         "sequential": "Instances are acted on one at a time, in the order shown.",
         "transient": "This run happens in your browser. Closing or reloading this tab stops it where it is — instances already acted on stay as they are.",
-        "noRollback": "Nothing is undone if a later instance fails. Completed actions stay completed."
+        "noRollback": "Nothing is undone if a later instance fails. Completed actions stay completed.",
+        "titleAll": {
+          "restart": "Restart {count} instance of {name}? | Restart all {count} instances of {name}?",
+          "stop": "Stop {count} instance of {name}? | Stop all {count} instances of {name}?",
+          "remove": "Remove {count} instance of {name}? | Remove all {count} instances of {name}?"
+        },
+        "targetsLabel": "Targets, in order",
+        "targetsLead": "Targets, in order:"
       },
       "outcome": {
         "pending": "Waiting",

@@ -469,10 +469,13 @@ Instances interaction rules:
 Actions on a container-backed workload are **instance-scoped by default**. Each instance row carries
 Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container (`/api/containers/{id}/…`), with the runtime panel opening on
 that instance rather than the
-workload. Restart, Stop and Remove go through the **same dangerous-action preflight** as everywhere
-else — scope does not change the rule that state-changing actions are confirmed, and a single
-misclick must not be able to destroy a running container. Removing a Compose instance also states
-that Runhold does not recreate it.
+workload. Restart, Stop and Remove are **confirmed exactly as the same action on a container is**
+— scope does not change the rule that state-changing actions are confirmed, and a single misclick
+must not be able to destroy a running container. Restart, which loses nothing, is a primary
+confirm; Stop and Remove go through the
+[dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Stopping or
+removing a Compose instance states that Compose or the IaC may recreate it on the next apply; a
+standalone one, that nothing reconciles it back.
 
 Every action's outcome is reported: the row does not change until inventory catches up, so a success
 and a failure each surface as a toast, and a multi-instance run also keeps its per-instance table on
