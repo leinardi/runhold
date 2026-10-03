@@ -306,8 +306,9 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 ## ICONOGRAPHY
 
 - **Icon system: [Lucide](https://lucide.dev).** Clean ~1.75px stroke, rounded joins, geometric — calm
-  and technical, a natural match for the control-room language. Loaded from CDN (`https://unpkg.com/lucide@latest`); in the Vue stack use
-  `lucide-vue-next`.
+  and technical, a natural match for the control-room language. Loaded from CDN (`https://unpkg.com/lucide`); the console
+  prototype pins the version `web/` resolves for `@lucide/vue`, so both render the same glyphs. In the Vue stack use
+  `@lucide/vue`.
 - **Stroke, not fill.** Icons are outline glyphs at 16/18/20px, inheriting `currentColor`. Filled
   shapes are reserved for tiny status dots and the logo's runtime object.
 - **Common glyphs:** `server` / `boxes` (nodes & services), `box` (containers), `terminal-square`

@@ -137,7 +137,8 @@ Workload, Container, and Maintenance-job detail share one **single-scroll patter
   all three (states, formats, presets, inline/popover) lives in `preview/pickers.html`.
 - Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
   real ES modules / SFCs.
-- Icons are Lucide; in Vue use `lucide-vue-next` with `stroke-width="1.75"`.
+- Icons are Lucide; in Vue use `@lucide/vue` with `stroke-width="1.75"`. `index.html` pins the Lucide version `web/`
+  resolves for `@lucide/vue`; bump both together.
 - Components are intentionally cosmetic — wire real state to TanStack Query and the Runhold API.
 - All destructive actions route through `ConfirmModal` with an explicit blast-radius description and an
   IaC-safety reassurance line. Keep that pattern.
