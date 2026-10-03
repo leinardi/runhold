@@ -73,9 +73,9 @@ describe('usePrunePreflight', () => {
     await flushPromises()
 
     expect(api.prunePlanForNode).toHaveBeenCalledWith('node-1')
-    expect(preflight.pruneWhatWillHappen.value.map((line) => line.kind)).toEqual(['destructive', 'info', 'info', 'info'])
-    expect(preflight.pruneWhatWillHappen.value[0]!.text).toBe('3 containers, 1.2 GB')
-    expect(preflight.pruneWhatWillHappen.value[1]!.text).toContain('unused ≥ 24h')
+    expect(preflight.pruneWhatWillHappen.value).toHaveLength(4)
+    expect(preflight.pruneWhatWillHappen.value[0]).toBe('3 containers, 1.2 GB')
+    expect(preflight.pruneWhatWillHappen.value[1]).toContain('unused ≥ 24h')
   })
 
   // A failed preview's detail is an error string, not a deletion plan.
@@ -85,8 +85,8 @@ describe('usePrunePreflight', () => {
     const preflight = mountComposable()
     await flushPromises()
 
-    expect(preflight.pruneWhatWillHappen.value[0]!.text).toContain('No preview is available')
-    expect(preflight.pruneWhatWillHappen.value.some((line) => line.text.includes('agent offline'))).toBe(false)
+    expect(preflight.pruneWhatWillHappen.value[0]).toContain('No preview is available')
+    expect(preflight.pruneWhatWillHappen.value.some((line) => line.includes('agent offline'))).toBe(false)
   })
 
   // An absent preview disables nothing: the confirmation still describes the prune, without a plan.
@@ -98,6 +98,7 @@ describe('usePrunePreflight', () => {
 
     expect(preflight.prunePlanErrored.value).toBe(true)
     expect(preflight.pruneErrorMsg.value).toBe('boom')
-    expect(preflight.pruneWhatWillHappen.value.map((line) => line.kind)).toEqual(['destructive', 'info', 'info'])
+    expect(preflight.pruneWhatWillHappen.value).toHaveLength(3)
+    expect(preflight.pruneWhatWillHappen.value[0]).toContain('No preview is available')
   })
 })

@@ -212,6 +212,15 @@
   font-weight: var(--weight-medium);
 }
 
+/* Several facts in one value cell, each on its own line. */
+.pf-line {
+  display: block;
+}
+
+.pf-line + .pf-line {
+  margin-top: var(--space-1);
+}
+
 .pf-remedy {
   display: block;
   margin-top: var(--space-1);

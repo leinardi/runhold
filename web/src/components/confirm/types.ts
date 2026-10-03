@@ -62,7 +62,8 @@ export interface PreflightRows {
   protectedLabels?: string
   lastSeen?: string
   diff?: PreflightDiffData
-  willHappen?: string
+  /** One sentence, or several facts each on its own line (a prune's plan, policy and limits). */
+  willHappen?: string | string[]
 }
 
 export function confirmVariant(kind: ConfirmKind, hasPreflight: boolean, hasSteps: boolean): ConfirmVariant {

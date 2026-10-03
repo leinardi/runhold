@@ -22,7 +22,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft } from '@lucide/vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { Trash2 } from '@lucide/vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import NodeDetailHeader from '@/components/detail/NodeDetailHeader.vue'
 import NodeSummaryTiles from '@/components/detail/NodeSummaryTiles.vue'
 import NodeWorkloadsCard from '@/components/detail/NodeWorkloadsCard.vue'
@@ -165,18 +166,19 @@ function openRuntime(tab: RuntimeTab) {
   </div>
 
   <!-- The blast radius is this node's own dry-run plan, not a category list: what a prune deletes
-       here is knowable before it runs. The protect-label override is an explicit opt-in and only
-       offered to an admin, who is the only role that can reach the endpoint at all. -->
-  <ConfirmDangerDialog
+       here is knowable before it runs. The protect-label override is an opt-in under a No verdict,
+       offered only to an admin, who is the only role that can reach the endpoint at all. -->
+  <ConfirmDialog
     :open="showRunPruneConfirm"
+    kind="danger"
+    :icon="Trash2"
     :title="t('nodes.detail.prune.confirm.title', { name: node?.hostname ?? nodeId })"
     :description="t('nodes.detail.prune.confirm.description')"
     :confirm-label="t('nodes.detail.action.runPrune')"
-    scope="node"
-    :scope-node="node?.hostname ?? nodeId"
-    :what-will-happen="pruneWhatWillHappen"
-    :opt-in-label="isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
-    :opt-in-description="isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+    :preflight="{ willHappen: pruneWhatWillHappen }"
+    :override="isAdmin
+      ? { label: t('maintenance.dialog.protectOverrideOptInLabel'), detail: t('maintenance.dialog.protectOverrideOptInDescription') }
+      : null"
     @confirm="confirmRunPrune"
     @cancel="showRunPruneConfirm = false"
   />

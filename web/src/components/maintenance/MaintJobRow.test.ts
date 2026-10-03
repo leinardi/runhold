@@ -22,7 +22,7 @@ import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { GitCompare, ScanSearch } from '@lucide/vue'
 import MaintJobRow from './MaintJobRow.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import { makeJob } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
@@ -47,7 +47,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-const globalStubs = { ConfirmDangerDialog: true }
+const globalStubs = { ConfirmDialog: true }
 
 function digestJob(overrides: Partial<Job> = {}): Job {
   return makeJob({ nextRun: null, lastRun: null, ...overrides })
@@ -101,9 +101,11 @@ describe('MaintJobRow', () => {
 
     await wrapper.find('button.dl-btn-primary').trigger('click')
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     expect(dialog.props('open')).toBe(true)
-    expect(dialog.props('danger')).toBe(false)
+    expect(dialog.props('kind')).toBe('primary')
+    expect(dialog.props('preflight')).toBeNull()
+    expect(dialog.props('note')).toBe('Pinned and monitor-only workloads are skipped.')
 
     await dialog.vm.$emit('confirm', false)
     await flushPromises()
@@ -122,7 +124,7 @@ describe('MaintJobRow', () => {
     const wrapper = mountRow(job)
 
     await wrapper.find('button.dl-btn-primary').trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
 
     await dialog.vm.$emit('cancel')
 
@@ -136,13 +138,18 @@ describe('MaintJobRow', () => {
 
     await wrapper.find('button.dl-btn-primary').trigger('click')
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    expect(dialog.props('danger')).toBe(true)
-    expect(dialog.props('whatWillHappen')).toEqual([
-      { kind: 'destructive', text: "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed" },
-      { kind: 'info', text: 'Running containers, named volumes (unless enabled), and tagged images are never touched' },
-      { kind: 'info', text: 'Audit entry recorded with per-node results' },
-    ])
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('kind')).toBe('danger')
+    expect(dialog.props('preflight')).toEqual({
+      willHappen: [
+        "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed",
+        'Running containers, named volumes (unless enabled), and tagged images are never touched',
+        'Audit entry recorded with per-node results',
+      ],
+    })
+    // The opt-in sits under a No verdict: nothing blocks the prune itself.
+    expect(dialog.props('protectBlock')).toBeFalsy()
+    expect(dialog.props('blocked')).toBeFalsy()
 
     await dialog.vm.$emit('confirm', false)
     await flushPromises()
@@ -154,10 +161,10 @@ describe('MaintJobRow', () => {
     const wrapper = mountRow(job)
 
     await wrapper.find('button.dl-btn-primary').trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
 
-    expect(dialog.props('optInLabel')).toBe('Override protect label')
-    expect(dialog.props('optInDescription')).toBeTruthy()
+    expect(dialog.props('override')).toMatchObject({ label: 'Override protect label' })
+    expect((dialog.props('override') as { detail?: string }).detail).toBeTruthy()
 
     await dialog.vm.$emit('confirm', true)
     await flushPromises()
@@ -169,10 +176,9 @@ describe('MaintJobRow', () => {
     const wrapper = mountRow(job)
 
     await wrapper.find('button.dl-btn-primary').trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
 
-    expect(dialog.props('optInLabel')).toBeUndefined()
-    expect(dialog.props('optInDescription')).toBeUndefined()
+    expect(dialog.props('override')).toBeNull()
   })
 
   it('never exposes the protect-override opt-in to a non-admin, even for a prune job', async () => {
@@ -183,7 +189,7 @@ describe('MaintJobRow', () => {
     // Non-admins never see the primary Run now button (BlockedBtn stands in), so the dialog
     // never opens — this asserts the row renders no live path to the opt-in at all.
     expect(wrapper.find('button[aria-disabled="true"]').exists()).toBe(true)
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('optInLabel')).toBeUndefined()
+    expect(wrapper.findComponent(ConfirmDialog).props('override')).toBeNull()
   })
 
   it('shows an amber offline pill naming unreachable target hostnames when some, not all, targets are down', () => {

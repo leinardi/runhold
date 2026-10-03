@@ -23,7 +23,7 @@ import { flushPromises } from '@vue/test-utils'
 import MaintenanceJobDetailPage from './MaintenanceJobDetailPage.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import Signal from '@/components/detail/Signal.vue'
 import Pager from '@/components/Pager.vue'
@@ -249,9 +249,9 @@ describe('MaintenanceJobDetailPage', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     expect(dialog.props('open')).toBe(true)
-    expect(dialog.props('danger')).toBe(false)
+    expect(dialog.props('kind')).toBe('primary')
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
@@ -279,7 +279,7 @@ describe('MaintenanceJobDetailPage', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
   })
 
   it('?confirm=run is never honored when every target is unreachable, and never runs the job', async () => {
@@ -291,7 +291,7 @@ describe('MaintenanceJobDetailPage', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
     expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
   })
 
@@ -312,7 +312,7 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     await wrapper.findComponent(ActionBtn).trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     await dialog.vm.$emit('confirm', false)
     await flushPromises()
 
@@ -331,9 +331,9 @@ describe('MaintenanceJobDetailPage', () => {
     expect(wrapper.text()).toContain('all_images=false — dangling images only; tagged images are kept')
 
     await wrapper.findComponent(ActionBtn).trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    expect(dialog.props('danger')).toBe(true)
-    expect(dialog.props('whatWillHappen')).not.toBeNull()
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('kind')).toBe('danger')
+    expect(dialog.props('preflight')).toMatchObject({ willHappen: expect.any(Array) })
 
     await dialog.vm.$emit('confirm', false)
     await flushPromises()
@@ -347,8 +347,8 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     await wrapper.findComponent(ActionBtn).trigger('click')
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    expect(dialog.props('optInLabel')).toBe('Override protect label')
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('override')).toMatchObject({ label: 'Override protect label' })
 
     await dialog.vm.$emit('confirm', true)
     await flushPromises()
@@ -360,7 +360,7 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     await wrapper.findComponent(ActionBtn).trigger('click')
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('optInLabel')).toBeUndefined()
+    expect(wrapper.findComponent(ConfirmDialog).props('override')).toBeNull()
   })
 
   it("DryRunSheet's Run now routes through the same confirm dialog, not a direct run", async () => {
@@ -372,7 +372,7 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(true)
     expect(sheet.props('open')).toBe(false)
   })
 

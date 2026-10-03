@@ -31,9 +31,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Play, Trash2 } from '@lucide/vue'
 import type { Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import type { PreflightRows } from '@/components/confirm/types'
 
 const props = defineProps<{
   open: boolean
@@ -49,7 +51,6 @@ const { t } = useI18n()
 const { isAdmin } = useSession()
 
 const isPrune = computed(() => props.job.type === 'prune')
-const offersOverride = computed(() => isPrune.value && isAdmin.value)
 
 const description = computed(() => (
   isPrune.value
@@ -57,27 +58,41 @@ const description = computed(() => (
     : t('maintenance.dialog.runDescription', { name: props.job.name })
 ))
 
-const whatWillHappen = computed(() => (
+const preflight = computed<PreflightRows | null>(() => (
   isPrune.value
-    ? [
-        { kind: 'destructive' as const, text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
-        { kind: 'info' as const, text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
-        { kind: 'info' as const, text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
-      ]
+    ? {
+        willHappen: [
+          t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted'),
+          t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches'),
+          t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded'),
+        ],
+      }
     : null
 ))
+
+// An opt-in under a No verdict, not a block: nothing stops the prune, the switch only widens it.
+const override = computed(() => (isPrune.value && isAdmin.value
+  ? {
+      label: t('maintenance.dialog.protectOverrideOptInLabel'),
+      detail: t('maintenance.dialog.protectOverrideOptInDescription'),
+    }
+  : null))
+
+// A digest refresh rolls tasks but loses nothing, and says up front what it leaves alone.
+const note = computed(() => (props.job.type === 'digest_refresh' ? t('maintenance.dialog.digestRefreshNote') : undefined))
 </script>
 
 <template>
-  <ConfirmDangerDialog
+  <ConfirmDialog
     :open="open"
-    :danger="isPrune"
+    :kind="isPrune ? 'danger' : 'primary'"
+    :icon="isPrune ? Trash2 : Play"
     :title="t('maintenance.dialog.runTitle', { name: job.name })"
     :description="description"
     :confirm-label="t('maintenance.action.runNow')"
-    :what-will-happen="whatWillHappen"
-    :opt-in-label="offersOverride ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
-    :opt-in-description="offersOverride ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+    :preflight="preflight"
+    :override="override"
+    :note="note"
     @confirm="(override: boolean) => emit('confirm', override)"
     @cancel="emit('cancel')"
   />

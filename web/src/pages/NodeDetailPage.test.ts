@@ -22,7 +22,7 @@ import { toValue } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import { makeNode, makeService } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 
@@ -30,7 +30,7 @@ const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => 
   const { routerHandles } = await import('@/test/mocks')
   return routerHandles()
 })
-const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
+const sessionMocks = await vi.hoisted(async () => ({ isAdmin: (await import('vue')).ref(false) }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { nodeId: 'node-1' }, query: routeMocks.query }),
@@ -118,6 +118,11 @@ const globalStubs = {
 
 function mountPage() {
   return mountWithQuery(NodeDetailPage, { stubs: globalStubs })
+}
+
+// The prune confirmation's "What will happen" lines: the plan first, then the policy and limits.
+function willHappen(dialog: { props: (key: 'preflight') => unknown }): string[] {
+  return (dialog.props('preflight') as { willHappen: string[] }).willHappen
 }
 
 describe('NodeDetailPage command palette deep link', () => {
@@ -440,15 +445,16 @@ describe('NodeDetailPage run prune', () => {
   it('shows what the prune would delete here, and that nothing declared is touched', async () => {
     const wrapper = await openConfirm()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     expect(dialog.props('open')).toBe(true)
-    expect(dialog.props('scopeNode')).toBe('castor')
+    expect(dialog.props('kind')).toBe('danger')
+    expect(dialog.props('title')).toContain('castor')
+    expect(dialog.props('override')).toMatchObject({ label: 'Override protect label' })
 
-    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
-    expect(lines[0].kind).toBe('destructive')
-    expect(lines[0].text).toContain('would delete 3 containers')
-    expect(lines.some((line) => line.text.includes('Policy:'))).toBe(true)
-    expect(lines.some((line) => line.text.includes('Never touches service definitions'))).toBe(true)
+    const lines = willHappen(dialog)
+    expect(lines[0]).toContain('would delete 3 containers')
+    expect(lines.some((line) => line.includes('Policy:'))).toBe(true)
+    expect(lines.some((line) => line.includes('Never touches service definitions'))).toBe(true)
   })
 
   // A failed preview's detail is an error string; putting it where the deletion plan goes would
@@ -463,11 +469,10 @@ describe('NodeDetailPage run prune', () => {
 
     const wrapper = await openConfirm()
 
-    const lines = wrapper.findComponent(ConfirmDangerDialog)
-      .props('whatWillHappen') as Array<{ kind: string; text: string }>
+    const lines = willHappen(wrapper.findComponent(ConfirmDialog))
 
-    expect(lines[0].text).toContain('No preview is available')
-    expect(lines[0].text).not.toContain('agent offline')
+    expect(lines[0]).toContain('No preview is available')
+    expect(lines[0]).not.toContain('agent offline')
   })
 
   // The tooltip names the action being hovered and the reason that actually applies to it.
@@ -487,7 +492,7 @@ describe('NodeDetailPage run prune', () => {
     const { pruneNode } = await import('@/api/mutations')
     const wrapper = await openConfirm()
 
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', true)
+    wrapper.findComponent(ConfirmDialog).vm.$emit('confirm', true)
     await flushPromises()
 
     expect(pruneNode).toHaveBeenCalledWith('node-1', true)
@@ -533,15 +538,14 @@ describe('NodeDetailPage run prune plan freshness', () => {
     await flushPromises()
 
     expect(prunePlanForNode).toHaveBeenCalledTimes(1)
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
 
     resolvePlan({ result: 'would_prune', detail: 'would delete 1 image', prune: {}, prunePolicy: { volumes: false, allImages: false } })
     await flushPromises()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     expect(dialog.props('open')).toBe(true)
-    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
-    expect(lines[0].text).toContain('would delete 1 image')
+    expect(willHappen(dialog)[0]).toContain('would delete 1 image')
   })
 
   it('reuses a plan taken 4m59s ago and asks again once it is 5m00s old', async () => {
@@ -558,9 +562,9 @@ describe('NodeDetailPage run prune plan freshness', () => {
     await flushPromises()
 
     expect(prunePlanForNode).toHaveBeenCalledTimes(1)
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(true)
 
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('cancel')
+    wrapper.findComponent(ConfirmDialog).vm.$emit('cancel')
     await flushPromises()
 
     vi.setSystemTime(T0 + 5 * 60_000)
@@ -568,7 +572,7 @@ describe('NodeDetailPage run prune plan freshness', () => {
     await flushPromises()
 
     expect(prunePlanForNode).toHaveBeenCalledTimes(2)
-    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(true)
   })
 
   it('opens the confirmation on a failed plan, saying the plan is unknown', async () => {
@@ -581,10 +585,9 @@ describe('NodeDetailPage run prune plan freshness', () => {
     findActionBtn(wrapper, 'Run prune').vm.$emit('click')
     await flushPromises()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(ConfirmDialog)
     expect(dialog.props('open')).toBe(true)
-    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
-    expect(lines[0].text).toContain('No preview is available')
+    expect(willHappen(dialog)[0]).toContain('No preview is available')
   })
 })
 

@@ -30,12 +30,6 @@ import { usePruneCopy } from '@/composables/usePruneCopy'
 // moment it was taken, and a figure from an hour ago is not what the operator is about to delete.
 const PRUNE_PLAN_TTL_MS = 5 * 60_000
 
-/** One line of the run-prune confirmation's blast radius. */
-interface PruneWhatWillHappenLine {
-  kind: 'info' | 'warning' | 'destructive'
-  text: string
-}
-
 /**
  * A node's prune preflight: the node-scoped dry-run plan (the single-node sibling of the prune
  * job's own dry run, ui/maintenance.md "Node detail's Prune preview") and the confirmation lines a
@@ -89,29 +83,22 @@ export function usePrunePreflight(nodeId: MaybeRefOrGetter<string>, enabled: May
   // refusing to prune because a preview failed would leave the operator with no way to act on a
   // full disk (ui/nodes.md). The plan *is* the target result, with the policy alongside it — one
   // flattened shape, the same one the prune job's own dry run reports per node.
+  // The deletion plan always comes first, so it is the line the operator reads before the limits.
   const pruneWhatWillHappen = computed(() => {
-    const lines: PruneWhatWillHappenLine[] = []
     const target = prunePlan.value
 
     // A failed preview's detail is an error string, not a deletion plan; rendering it as the blast
     // radius would put "agent offline" where "what this will delete" belongs.
     const planned = target?.result !== 'failed' && !!target?.detail
 
-    lines.push({
-      kind: 'destructive',
-      text: planned
+    return [
+      planned
         ? t('nodes.detail.prune.confirm.plan', { detail: target.detail })
         : t('nodes.detail.prune.confirm.planUnknown'),
-    })
-
-    if (target?.prunePolicy) {
-      lines.push({ kind: 'info', text: prunePolicyNote(target.prunePolicy) })
-    }
-
-    lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.neverTouches') })
-    lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.auditRecorded') })
-
-    return lines
+      ...(target?.prunePolicy ? [prunePolicyNote(target.prunePolicy)] : []),
+      t('nodes.detail.prune.confirm.neverTouches'),
+      t('nodes.detail.prune.confirm.auditRecorded'),
+    ]
   })
 
   return {

@@ -22,7 +22,7 @@ import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import MaintenancePage from './MaintenancePage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import { makeJob, makeRun } from '@/test/fixtures'
@@ -70,7 +70,7 @@ vi.mock('@/api/maintenance', async (importOriginal) => ({
 }))
 
 function mountPage() {
-  return mountWithQuery(MaintenancePage, { stubs: { DryRunSheet: true, ConfirmDangerDialog: true } })
+  return mountWithQuery(MaintenancePage, { stubs: { DryRunSheet: true, ConfirmDialog: true } })
 }
 
 describe('MaintenancePage', () => {
@@ -151,10 +151,10 @@ describe('MaintenancePage', () => {
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
   })
 
-  // MaintJobRow renders its own (always-open-false) ConfirmDangerDialog per row; the page-level
+  // MaintJobRow renders its own (always-open-false) ConfirmDialog per row; the page-level
   // one for the DryRunSheet path is declared last in the template, so it's always the last match.
   function pageDialog(wrapper: ReturnType<typeof mountPage>) {
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    const dialogs = wrapper.findAllComponents(ConfirmDialog)
     return dialogs[dialogs.length - 1]!
   }
 
@@ -198,8 +198,8 @@ describe('MaintenancePage', () => {
     await flushPromises()
 
     const dialog = pageDialog(wrapper)
-    expect(dialog.props('optInLabel')).toBe('Override protect label')
-    expect(dialog.props('danger')).toBe(true)
+    expect(dialog.props('override')).toMatchObject({ label: 'Override protect label' })
+    expect(dialog.props('kind')).toBe('danger')
 
     await dialog.vm.$emit('confirm', true)
     await flushPromises()
@@ -215,7 +215,7 @@ describe('MaintenancePage', () => {
     await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', digestJob)
     await flushPromises()
 
-    expect(pageDialog(wrapper).props('optInLabel')).toBeUndefined()
+    expect(pageDialog(wrapper).props('override')).toBeNull()
   })
 
   it('cancelling the sheet-triggered confirmation never runs the job', async () => {

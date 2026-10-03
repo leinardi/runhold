@@ -73,10 +73,20 @@ const { t } = useI18n()
           :diff="rows.diff"
         />
         <PreflightRow
-          v-if="rows.willHappen"
+          v-if="rows.willHappen?.length"
           :label="t('dialogs.confirm.preflight.willHappen')"
-          :value="rows.willHappen"
-        />
+        >
+          <template v-if="Array.isArray(rows.willHappen)">
+            <span
+              v-for="(line, idx) in rows.willHappen"
+              :key="idx"
+              class="pf-line"
+            >{{ line }}</span>
+          </template>
+          <template v-else>
+            {{ rows.willHappen }}
+          </template>
+        </PreflightRow>
       </template>
     </slot>
 

@@ -185,6 +185,13 @@ describe('ConfirmDialog', () => {
       .toBe('No — allowed with confirmation')
   })
 
+  it('puts each of several "What will happen" facts on its own line', async () => {
+    await mountDialog({ preflight: { willHappen: ['deletes 3 containers', 'never touches volumes'] } })
+    const lines = document.querySelectorAll('.preflight .pf-line')
+
+    expect([...lines].map((line) => line.textContent)).toEqual(['deletes 3 containers', 'never touches volumes'])
+  })
+
   it('lifts a protect block when the override is ticked, emits confirm(true), and resets on reopen', async () => {
     const wrapper = await mountDialog({ protectBlock: PROTECT, override: OVERRIDE })
     const box = overrideBox()!
