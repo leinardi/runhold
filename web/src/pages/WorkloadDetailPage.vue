@@ -46,7 +46,7 @@ const {
 
 const actions = useWorkloadDetailActions(queries, workloadId)
 const {
-  actionStates, blockedReason, isProtected, removeDialogUsedBy, removeDialogLastSeen,
+  actionStates, blockedReason, isProtected, offersRemoveOverride, removeDialogUsedBy, removeDialogLastSeen,
   showRestartConfirm, showRemoveConfirm, showRefreshConfirm, showComposeRefresh,
   showForceRefreshConfirm, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
   handleRestart, confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh,
@@ -158,6 +158,8 @@ const {
     :description="t('workloads.dialog.removeDescription', { name: service?.name ?? '' })"
     :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
+    :opt-in-label="offersRemoveOverride ? t('dialogs.confirm.removal.overrideLabel') : undefined"
+    :opt-in-description="offersRemoveOverride ? t('dialogs.confirm.removal.overrideDescription') : undefined"
     :used-by="removeDialogUsedBy"
     :last-seen-used="removeDialogLastSeen"
     :what-will-happen="[

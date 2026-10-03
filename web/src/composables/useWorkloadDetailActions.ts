@@ -171,10 +171,10 @@ export function useWorkloadDetailActions(
     await handleRestart()
   }
 
-  async function handleRemove() {
+  async function handleRemove(override: boolean) {
     showRemoveConfirm.value = false
     await mutateWithFeedback({
-      run: () => deleteService(serviceId.value),
+      run: () => deleteService(serviceId.value, override),
       pending: actionPending,
       success: () => t('toast.workload.removeSuccess', serviceToastName()),
       invalidate: () => [serviceKeys.all],
@@ -236,6 +236,8 @@ export function useWorkloadDetailActions(
   // runhold.prune.protect is the label the backend enforces (internal/labels); any other spelling
   // matches nothing, and the preflight would call a protected service unprotected.
   const isProtected = computed(() => service.value?.labels?.['runhold.prune.protect'] === 'true')
+  // The override is admin-only server-side, so only an admin is offered the switch.
+  const offersRemoveOverride = computed(() => isProtected.value && isAdmin.value)
 
   const removeDialogUsedBy = computed(() =>
     tasks.value
@@ -341,6 +343,7 @@ export function useWorkloadDetailActions(
     showComposeRefresh,
     showForceRefreshConfirm,
     isProtected,
+    offersRemoveOverride,
     removeDialogUsedBy,
     removeDialogLastSeen,
     openRuntime,

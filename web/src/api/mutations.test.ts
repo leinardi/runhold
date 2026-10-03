@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { runJob } from './mutations'
+import { deleteService, runJob } from './mutations'
 
 describe('runJob', () => {
   beforeEach(() => {
@@ -52,5 +52,31 @@ describe('runJob', () => {
     const [, init] = vi.mocked(fetch).mock.calls[0]!
     expect((init?.headers as Record<string, string>)['X-Runhold-Override']).toBeUndefined()
     expect(JSON.parse(init?.body as string)).toEqual({ dryRun: true })
+  })
+})
+
+describe('deleteService', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ operationId: 'op-1', status: 'accepted' }),
+    }))
+  })
+
+  it('sends no X-Runhold-Override header by default', async () => {
+    await deleteService('svc-1')
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(url).toBe('/api/services/svc-1')
+    expect(init?.method).toBe('DELETE')
+    expect((init?.headers as Record<string, string>)['X-Runhold-Override']).toBeUndefined()
+  })
+
+  it('override:true sends X-Runhold-Override: true', async () => {
+    await deleteService('svc-1', true)
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
+    expect((init?.headers as Record<string, string>)['X-Runhold-Override']).toBe('true')
   })
 })

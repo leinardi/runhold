@@ -602,6 +602,55 @@ describe('WorkloadDetailPage remove protect label', () => {
   })
 })
 
+// The server lifts runhold.prune.protect for one removal when an admin sends X-Runhold-Override;
+// without the switch here, a protected service could not be removed from Runhold at all.
+describe('WorkloadDetailPage remove protect override', () => {
+  beforeEach(() => {
+    routeMocks.query = { confirm: 'remove' }
+    sessionMocks.isAdmin.value = true
+  })
+
+  async function openRemove(labels: Record<string, string>) {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValueOnce({ ...serviceFixture, labels })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+
+    return dialogs[dialogs.length - 1]!
+  }
+
+  it('offers an admin the override on a protected service, and sends it when ticked', async () => {
+    const { deleteService } = await import('@/api/mutations')
+    vi.mocked(deleteService).mockClear()
+    vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+
+    const remove = await openRemove({ 'runhold.prune.protect': 'true' })
+    expect(remove.props('optInLabel')).toBeTruthy()
+    expect(remove.props('optInDescription')).toBeTruthy()
+
+    remove.vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(vi.mocked(deleteService)).toHaveBeenCalledWith('svc-1', true)
+  })
+
+  it('removes without the override when the switch is left off', async () => {
+    const { deleteService } = await import('@/api/mutations')
+    vi.mocked(deleteService).mockClear()
+    vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+
+    const remove = await openRemove({})
+    expect(remove.props('optInLabel')).toBeUndefined()
+
+    remove.vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(vi.mocked(deleteService)).toHaveBeenCalledWith('svc-1', false)
+  })
+})
+
 describe('WorkloadDetailPage event timeline', () => {
   beforeEach(() => {
     routeMocks.query = {}

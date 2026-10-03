@@ -45,8 +45,12 @@ export function restartService(serviceId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/restart`, { method: 'POST' })
 }
 
-export function deleteService(serviceId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/services/${serviceId}`, { method: 'DELETE' })
+// override drops runhold.prune.protect for this removal, and is audited server-side.
+export function deleteService(serviceId: string, override = false): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/services/${serviceId}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
 export function restartContainer(containerId: string): Promise<ActionAccepted> {
