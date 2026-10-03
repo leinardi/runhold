@@ -432,8 +432,10 @@
   --panel-handle-hit: 11px;
   --panel-grip-w: 36px;
 
-  /* Wide confirmation modal; see tokens.md § Modal tokens. */
+  /* Confirmation modal widths and its header icon tile; see tokens.md § Modal tokens. */
+  --modal-w: 452px;
   --modal-w-wide: 540px;
+  --modal-icon: 36px;
 
   --radius-xs: 3px;
   --radius-sm: 5px;

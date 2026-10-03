@@ -539,10 +539,12 @@
     --panel-handle-hit: 11px;
     --panel-grip-w: 36px;
 
-    /* Wide confirmation modal — for a confirm whose body is an account (a
-       steps list and a note) rather than a sentence. The default modal is
-       452px in the kit and the dialog primitive's own width in the console. */
+    /* Confirmation modal. --modal-w is the default width; the wide one is
+       for a confirm whose body is an account (a steps list and a note)
+       rather than a sentence. --modal-icon is the header's verb icon tile. */
+    --modal-w: 452px;
     --modal-w-wide: 540px;
+    --modal-icon: 36px;
 
     /* Radii — precise, control-room moderate */
     --radius-xs: 3px;

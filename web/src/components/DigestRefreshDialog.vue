@@ -9,22 +9,16 @@
   - (at your option) any later version.
   -->
 
+<!-- A Swarm digest refresh: a review on the recommended path, or — forced against policy — a
+     destructive preflight whose note says the standing policy outlives this one run. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, RefreshCw, ShieldCheck } from '@lucide/vue'
+import { RefreshCw } from '@lucide/vue'
 import type { Service } from '@/api/services'
 import { formatDigest } from '@/lib/digest'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import type { PreflightRows } from '@/components/confirm/types'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -69,213 +63,39 @@ const protectedLabels = computed(() => {
 const willHappen = computed(() => props.force
   ? t('dialogs.digestRefresh.forceWillHappen', { count: taskCount.value })
   : t('dialogs.digestRefresh.willHappen', { count: taskCount.value }))
-const scope = computed(() => props.force
-  ? t('dialogs.digestRefresh.forceScope')
-  : t('dialogs.digestRefresh.scope'))
+
+// A service has no structured last-action timestamp, so Last seen is omitted rather than invented.
+const preflight = computed<PreflightRows>(() => ({
+  usedBy: usedBy.value,
+  protectedLabels: protectedLabels.value,
+  diff: {
+    from: formatDigest(props.service?.imageDigest),
+    to: formatDigest(resolvedDigest.value),
+    same: digestsMatch.value,
+    reference: props.service?.imageRef ?? '—',
+    note: resolvedCached.value ? undefined : t('dialogs.digestRefresh.resolvedAtExecution'),
+  },
+  willHappen: willHappen.value,
+}))
 </script>
 
 <template>
-  <AlertDialog
+  <ConfirmDialog
     :open="open"
-    @update:open="(value) => !value && emit('cancel')"
+    :kind="force ? 'danger' : 'primary'"
+    :icon="RefreshCw"
+    :title="title"
+    :description="description"
+    :confirm-label="confirmLabel"
+    :preflight="preflight"
+    @confirm="emit('confirm')"
+    @cancel="emit('cancel')"
   >
-    <AlertDialogContent class="digest-dialog">
-      <AlertDialogHeader class="dialog-header">
-        <div class="dialog-heading">
-          <span
-            class="dialog-icon"
-            :class="{ 'dialog-icon--force': force }"
-          >
-            <RefreshCw
-              :size="19"
-              :stroke-width="1.75"
-              aria-hidden="true"
-            />
-          </span>
-          <div>
-            <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-            <AlertDialogDescription>{{ description }}</AlertDialogDescription>
-          </div>
-        </div>
-      </AlertDialogHeader>
-
-      <div class="preflight">
-        <div class="pf-row">
-          <span class="pf-k">{{ t('dialogs.confirm.usedBy.title') }}</span>
-          <span class="pf-v">{{ usedBy }}</span>
-        </div>
-        <div class="pf-row">
-          <span class="pf-k">{{ t('dialogs.digestRefresh.protectedLabels') }}</span>
-          <code class="pf-v mono">{{ protectedLabels }}</code>
-        </div>
-
-        <!-- Service has no structured last-action timestamp; omit Last seen rather than inventing one. -->
-        <div class="pf-diff">
-          <div class="digline">
-            <span class="tag">{{ t('dialogs.digestRefresh.running') }}</span>
-            <code class="hash declared">{{ formatDigest(service?.imageDigest) }}</code>
-          </div>
-          <div class="digline">
-            <!-- The arrow lives inside the label, pointing from the label column at the digest the
-                 refresh resolved to. -->
-            <span class="tag">
-              {{ t('dialogs.digestRefresh.resolved') }}
-              <span
-                class="arrow"
-                aria-hidden="true"
-              >
-                <ArrowRight :size="14" />
-              </span>
-            </span>
-            <code :class="['hash', digestsMatch ? 'same' : 'diff']">
-              {{ formatDigest(resolvedDigest) }}
-            </code>
-          </div>
-          <p class="pf-diff-ref">
-            {{ t('dialogs.digestRefresh.reference') }}
-            <code>{{ service?.imageRef ?? '—' }}</code>
-            {{ t('dialogs.digestRefresh.unchanged') }}
-          </p>
-          <p
-            v-if="!resolvedCached"
-            class="pf-diff-ref"
-          >
-            {{ t('dialogs.digestRefresh.resolvedAtExecution') }}
-          </p>
-        </div>
-
-        <div class="pf-row">
-          <span class="pf-k">{{ t('dialogs.confirm.whatWillHappen.title') }}</span>
-          <span class="pf-v">{{ willHappen }}</span>
-        </div>
-        <div class="pf-row">
-          <span class="pf-k">{{ t('dialogs.digestRefresh.blocked') }}</span>
-          <span class="pf-v ok">{{ t('dialogs.digestRefresh.allowed') }}</span>
-        </div>
-      </div>
-
-      <div class="scope-note">
-        <ShieldCheck
-          :size="14"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        {{ scope }}
-      </div>
-
-      <AlertDialogFooter class="dialog-footer">
-        <AlertDialogCancel @click="emit('cancel')">
-          {{ t('dialogs.confirm.cancel') }}
-        </AlertDialogCancel>
-        <AlertDialogAction
-          :variant="force ? 'danger-solid' : 'default'"
-          @click="emit('confirm')"
-        >
-          <RefreshCw :size="14" />
-          {{ confirmLabel }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <template
+      v-if="force"
+      #note
+    >
+      <b>{{ t('dialogs.digestRefresh.forceNoteLead') }}</b>{{ ' ' }}{{ t('dialogs.digestRefresh.forceNote') }}
+    </template>
+  </ConfirmDialog>
 </template>
-
-<style scoped>
-/* AlertDialogContent portals its root outside this component's scope attribute. */
-:global(.digest-dialog) {
-  width: 452px;
-  max-width: 92vw;
-  max-height: calc(100vh - var(--space-8));
-  gap: 0;
-  padding: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  border-color: var(--border-default);
-  border-radius: var(--radius-xl);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-pop);
-}
-
-.dialog-header {
-  padding: var(--space-4-5) var(--space-5) var(--space-3-5);
-}
-
-.dialog-heading {
-  display: flex;
-  gap: var(--space-3-5);
-  text-align: left;
-}
-
-.dialog-icon {
-  display: flex;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--primary-border);
-  border-radius: var(--radius-md);
-  color: var(--primary);
-  background: var(--primary-bg);
-}
-
-.dialog-icon--force {
-  border-color: var(--danger-border);
-  color: var(--danger-fg);
-  background: var(--danger-bg);
-}
-
-.dialog-heading :deep(h2) {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-
-.dialog-heading :deep(p) {
-  margin-top: var(--space-1);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  line-height: 1.55;
-}
-
-.pf-diff-ref code {
-  color: var(--fg);
-}
-
-.scope-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-3-5) var(--space-5) 0;
-  padding: var(--space-2-5) var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  color: var(--fg-subtle);
-  background: var(--surface-1);
-  font-size: var(--text-caption);
-}
-
-.scope-note svg {
-  flex: none;
-  color: var(--ok);
-}
-
-.dialog-footer {
-  gap: var(--space-2-5);
-  margin-top: var(--space-3-5);
-  padding: var(--space-4) var(--space-5);
-}
-
-@media (max-width: 639px) {
-  :global(.digest-dialog) {
-    top: auto;
-    bottom: 0;
-    max-width: 100vw;
-    max-height: 92vh;
-    transform: translateX(-50%);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  }
-
-  :global(.digest-dialog .pf-row) {
-    grid-template-columns: 105px minmax(0, 1fr);
-  }
-}
-</style>

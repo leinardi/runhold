@@ -18,19 +18,144 @@
  */
 
 /* ============================================================================
-   Runhold — dangerous-action preflight block
+   Runhold — the alert dialog and its dangerous-action preflight
    ----------------------------------------------------------------------------
-   Canonical CSS for the blast-radius preflight grid (.preflight + .pf-row rows
-   that name Used by / Protected labels / Last seen / What will happen / Blocked
-   BEFORE anything runs). Mirrors docs/design_system/ui_kits/console/dialog.css.
+   Port of docs/design_system/ui_kits/console/dialog.css, on tokens only. One
+   shell (components/confirm/ConfirmDialog.vue) with a fixed slot order:
 
-   The confirm-dialog shell itself (.modal/.modal-wrap etc.) is intentionally
-   omitted — production uses the shadcn-vue AlertDialog primitive. Only the
-   preflight block is ported here; AlertDialogContent + ConfirmDangerDialog
-   compose around it.
+     .mh        header — .mi verb icon · .mt question title · .md body
+     .preflight blast radius (Used by / Protected labels / Last seen used /
+                [diff] / What will happen / Blocked?) + optional .pf-override
+     .md-steps  consequence list
+     .md-note   one scoped aside (info) or a steer-away warning (.warn)
+     .scope     IaC-safety reassurance strip — always present
+     .mf        sticky footer — [.mf-hint] · Cancel · confirm
+
+   The running → resolved diff (.pf-diff) stays in forensics.css with the
+   .digline vocabulary it shares with Forensics.
    ============================================================================ */
 
+/* ---- Overlay + scrim ---------------------------------------------------- */
+/* At the overlay layer, so a confirmation opens above the full-screen runtime panel. */
+.modal-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* pointer-events is restated because a modal dialog turns pointer events off on the body, and the
+   scrim's click is what cancels. */
+.modal-wrap > .scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+  animation: dialog-fade var(--dur-base) var(--ease-out);
+}
+
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Shell -------------------------------------------------------------- */
+.modal {
+  position: relative;
+  width: var(--modal-w);
+  max-width: 92vw;
+  max-height: calc(100vh - var(--space-8));
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+  color: var(--fg);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: dialog-pop var(--dur-base) var(--ease-out);
+}
+
+.modal:focus {
+  outline: none;
+}
+
+@keyframes dialog-pop {
+  from {
+    transform: translateY(var(--space-1-5)) scale(0.99);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-wrap > .scrim,
+  .modal {
+    animation: none;
+  }
+}
+
+.modal.wide {
+  width: var(--modal-w-wide);
+}
+
+/* ---- Header ------------------------------------------------------------- */
+.modal .mh {
+  display: flex;
+  gap: var(--space-3-5);
+  padding: var(--space-4-5) var(--space-5) var(--space-3-5);
+}
+
+/* The header icon is the action's verb glyph — the confirm button repeats it. */
+.modal .mi {
+  width: var(--modal-icon);
+  height: var(--modal-icon);
+  flex: none;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal .mi.danger {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-fg);
+}
+
+.modal .mi.primary {
+  background: var(--primary-bg);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+
+.modal .mt {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  text-wrap: pretty;
+}
+
+.modal .md {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  line-height: var(--lh-normal);
+  text-wrap: pretty;
+}
+
+.modal .md b {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-medium);
+}
+
 /* ---- Dangerous-action preflight block ----------------------------------- */
+/* Names the blast radius precisely, BEFORE anything runs. The Blocked? row closes it with the
+   verdict: .ok = permitted with confirmation, .bad = refused, with a remedy. */
 .preflight {
   margin: 0 var(--space-5);
   border: 1px solid var(--border-subtle);
@@ -50,9 +175,11 @@
   border-bottom: none;
 }
 
+/* minmax(0, 1fr): a long digest or reference wraps inside the value column instead of widening
+   the dialog past its own width. */
 .pf-row {
   display: grid;
-  grid-template-columns: 130px 1fr;
+  grid-template-columns: 130px minmax(0, 1fr);
   gap: var(--space-3);
   font-size: var(--text-sm);
 }
@@ -68,6 +195,7 @@
 
 .pf-v {
   color: var(--fg-muted);
+  text-wrap: pretty;
 }
 
 .pf-v.mono {
@@ -77,6 +205,56 @@
 
 .pf-v.ok {
   color: var(--ok-fg);
+}
+
+.pf-v.bad {
+  color: var(--danger-fg);
+  font-weight: var(--weight-medium);
+}
+
+.pf-remedy {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+
+.pf-row.is-blocked {
+  background: var(--danger-bg);
+}
+
+.pf-diff-ref code {
+  color: var(--fg);
+}
+
+/* The override: an explicit, audited switch INSIDE the preflight — the operator reads what they
+   override before unblocking it. */
+.pf-override {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  background: var(--surface-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  cursor: pointer;
+  line-height: var(--lh-normal);
+}
+
+.pf-override input {
+  margin-top: var(--space-0-5);
+  flex: none;
+  accent-color: var(--danger-solid);
+}
+
+.pf-override b {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+.pf-override .pf-audit {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
 }
 
 /* ---- Confirmation sections ---------------------------------------------- */
@@ -106,12 +284,20 @@
 
 /* ---- Steps and note (kit dialog.css .md-steps / .md-note) --------------- */
 /* An ordered account of what changes, and what does not, for an action whose effect is not one
-   line — credential revocation. The kit's side margins are dropped: the primitive already pads its
-   content, and the dialog grid spaces the sections. */
+   line — credential revocation. Inside the shell they take the kit's side margins; inside the
+   older AlertDialog primitive, which pads its own content, they do not. */
 .md-steps {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-2-5) var(--space-3);
+}
+
+.modal .md-steps {
+  margin: var(--space-3) var(--space-5) 0;
+}
+
+.modal .mh + .md-steps {
+  margin-top: 0;
 }
 
 .md-steps-k {
@@ -159,4 +345,113 @@
   flex: none;
   margin-top: var(--space-0-5);
   color: var(--info);
+}
+
+.modal .md-note {
+  margin: var(--space-3) var(--space-5) 0;
+  text-wrap: pretty;
+}
+
+.modal .mh + .md-note {
+  margin-top: 0;
+}
+
+/* Discouraged: allowed but rarely right. The steer lives here, never in the body. */
+.md-note.warn {
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--fg-muted);
+}
+
+.md-note.warn > svg {
+  color: var(--warn-fg);
+}
+
+/* ---- Scope strip (IaC reassurance — always present) --------------------- */
+.modal .scope {
+  margin: var(--space-3-5) var(--space-5) 0;
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  line-height: var(--lh-normal);
+}
+
+.modal .scope .ico {
+  color: var(--ok);
+  flex: none;
+  display: inline-flex;
+}
+
+/* ---- Footer ------------------------------------------------------------- */
+/* Sticky so the confirm button is never scrolled out of reach — a long preflight and the phone
+   sheet alike. .mf-hint states why the confirm is unavailable. */
+.modal .mf {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-5);
+  margin-top: var(--space-3-5);
+  background: var(--surface-2);
+}
+
+.modal .mf-hint {
+  margin-right: auto;
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  line-height: var(--lh-snug);
+}
+
+/* ---- Phone: bottom sheet ------------------------------------------------ */
+@media (max-width: 768px) {
+  .modal-wrap {
+    align-items: flex-end;
+  }
+
+  /* No align-self: stretch, which the kit has — on this row flex container it stretches the sheet's
+     height to its max-height and pins it to the top. width: 100% already fills the width. */
+  .modal-wrap .modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-bottom: none;
+  }
+
+  .modal-wrap .modal .mf {
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border-subtle);
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-wrap .modal .mf .dl-btn {
+    flex: 1;
+  }
+
+  .modal-wrap .modal .mf-hint {
+    flex-basis: 100%;
+  }
+
+  .modal-wrap .pf-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .modal-wrap .pf-diff .digline {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-wrap .pf-diff-ref {
+    padding-left: 0;
+  }
 }

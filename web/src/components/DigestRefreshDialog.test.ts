@@ -10,11 +10,12 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Service } from '@/api/services'
 import { makeService } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
-import { passThrough } from '@/test/stubs'
 import DigestRefreshDialog from './DigestRefreshDialog.vue'
+import ConfirmDialog from './confirm/ConfirmDialog.vue'
 
 const runningDigest = `sha256:${'a'.repeat(64)}`
 const remoteDigest = `sha256:${'b'.repeat(64)}`
@@ -32,55 +33,66 @@ const service = makeService({
   collectedAt: '2026-08-16T12:00:00Z',
 })
 
-function mountDialog(force = false, target: Service = service) {
-  return mountWithI18n(DigestRefreshDialog, {
+// The dialog portals into the body, so the assertions read the document.
+async function mountDialog(force = false, target: Service = service): Promise<VueWrapper> {
+  const wrapper = mountWithI18n(DigestRefreshDialog, {
     props: { open: true, service: target, force, nodeNames: ['pollux', 'castor'] },
-    stubs: {
-      AlertDialog: passThrough,
-      AlertDialogContent: passThrough,
-      AlertDialogHeader: passThrough,
-      AlertDialogTitle: passThrough,
-      AlertDialogDescription: passThrough,
-      AlertDialogFooter: passThrough,
-      AlertDialogCancel: { template: '<button class="cancel"><slot /></button>' },
-      AlertDialogAction: { template: '<button class="confirm"><slot /></button>' },
-    },
+    attach: true,
   })
+  await flushPromises()
+
+  return wrapper
+}
+
+function text(): string {
+  return document.querySelector('.modal')?.textContent ?? ''
+}
+
+function button(label: string): HTMLButtonElement {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.modal .mf button'))
+    .find((b) => b.textContent?.trim() === label)!
 }
 
 describe('DigestRefreshDialog', () => {
-  it('shows exact digest change, task impact, stack label, and IaC scope', () => {
-    const wrapper = mountDialog()
+  it('shows exact digest change, task impact, stack label, and IaC scope', async () => {
+    const wrapper = await mountDialog()
 
-    expect(wrapper.text()).toContain('Refresh digest for api?')
-    expect(wrapper.text()).toContain('sha256:aaaaaaaaa…aaaa')
-    expect(wrapper.text()).toContain('sha256:bbbbbbbbb…bbbb')
-    expect(wrapper.text()).toContain('registry.example/api:latest')
-    expect(wrapper.text()).toContain('3 task(s) on pollux, castor')
-    expect(wrapper.text()).toContain('com.docker.stack.namespace')
-    expect(wrapper.text()).toContain('No — allowed with confirmation')
-    expect(wrapper.text()).toContain('Infrastructure as Code will not be changed.')
+    expect(text()).toContain('Refresh digest for api?')
+    expect(text()).toContain('sha256:aaaaaaaaa…aaaa')
+    expect(text()).toContain('sha256:bbbbbbbbb…bbbb')
+    expect(text()).toContain('registry.example/api:latest')
+    expect(text()).toContain('3 task(s) on pollux, castor')
+    expect(text()).toContain('com.docker.stack.namespace')
+    expect(text()).toContain('No — allowed with confirmation')
+    expect(text()).toContain("Runtime action — Runhold won't change your Compose files or IaC.")
+    // The recommended path: a primary review, with no note.
+    expect(wrapper.findComponent(ConfirmDialog).props('kind')).toBe('primary')
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('review')
+    expect(document.querySelector('.md-note')).toBeNull()
   })
 
   it('uses running digest and one-run policy copy when force target is not cached', async () => {
-    const wrapper = mountDialog(true, {
+    const wrapper = await mountDialog(true, {
       ...service,
       imageRef: 'registry.example/api:1.2.3',
       remoteDigest: null,
       updateState: 'semver-pinned',
     })
 
-    expect(wrapper.text()).toContain('Force refresh digest for api?')
-    expect(wrapper.text()).toContain('policy: pinned tag')
-    expect(wrapper.text()).toContain('overriding the policy for this run only')
-    expect(wrapper.text()).toContain('standing policy are not changed')
-    expect(wrapper.text()).not.toContain('Resolved —')
-    expect(wrapper.text()).toContain('Latest target digest will be resolved from the registry at execution.')
-    expect(wrapper.find('.hash.diff').exists()).toBe(true)
-    expect(wrapper.find('.hash.same').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('running now')
-    await wrapper.find('button.confirm').trigger('click')
-    await wrapper.find('button.cancel').trigger('click')
+    expect(text()).toContain('Force refresh digest for api?')
+    expect(text()).toContain('policy: pinned tag')
+    expect(text()).toContain('overriding the policy for this run only')
+    expect(document.querySelector('.md-note')?.textContent).toContain('This run only:')
+    expect(document.querySelector('.md-note')?.textContent).toContain('the standing policy is not changed')
+    expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('preflight')
+    expect(text()).not.toContain('Resolved —')
+    expect(text()).toContain('Latest target digest will be resolved from the registry at execution.')
+    expect(document.querySelector('.hash.diff')).not.toBeNull()
+    expect(document.querySelector('.hash.same')).toBeNull()
+    expect(text()).not.toContain('running now')
+    button('Force refresh').click()
+    button('Cancel').click()
+    await flushPromises()
 
     expect(wrapper.emitted('confirm')).toHaveLength(1)
     expect(wrapper.emitted('cancel')).toHaveLength(1)
@@ -89,13 +101,13 @@ describe('DigestRefreshDialog', () => {
   it.each([
     ['monitor-only', 'monitor-only policy; showing status without updating', 'policy: monitor-only'],
     ['disabled', 'update checks disabled by runhold.update=disabled label', 'policy: do-not-auto-update'],
-  ])('identifies %s policy from its stable label marker', (_, reason, expected) => {
-    const wrapper = mountDialog(true, {
+  ])('identifies %s policy from its stable label marker', async (_, reason, expected) => {
+    await mountDialog(true, {
       ...service,
       updateState: 'monitor',
       reason,
     })
 
-    expect(wrapper.text()).toContain(expected)
+    expect(text()).toContain(expected)
   })
 })

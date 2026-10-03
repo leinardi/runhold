@@ -248,12 +248,18 @@ visible on that surface.
 
 ## Modal tokens
 
-The confirmation modal's widths. The default is the modal's own: 452px in the
-kit's `.modal`, the dialog primitive's width in the console.
+The confirmation modal's widths and its header icon tile.
 
 | Token | Value | Usage |
 | --- | --- | --- |
+| `--modal-w` | 452px | The default confirmation width (`.modal`) |
 | `--modal-w-wide` | 540px | A confirmation whose body is an account — a steps list and a note — rather than a sentence (`.modal.wide` in the kit, `.confirm--wide` in the console) |
+| `--modal-icon` | 36px | The verb icon tile in a confirmation's header (`.mi`), and the job icon tile of a maintenance row, which mirrors it |
+
+`--modal-w` and `--modal-icon` were added on the repository side, where the kit still writes 452px
+and 36px. They are listed in
+[`docs/engineering/design-system-upstream.md`](../engineering/design-system-upstream.md), so the
+next Claude Design export carries them rather than dropping them.
 
 ## Motion tokens
 

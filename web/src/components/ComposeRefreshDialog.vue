@@ -169,7 +169,7 @@ const command = computed(() => props.workload?.refreshCommand ?? [])
 <style scoped>
 /* AlertDialogContent portals its root outside this component's scope attribute. */
 :global(.compose-refresh-dialog) {
-  width: 452px;
+  width: var(--modal-w);
   max-width: 92vw;
   max-height: calc(100vh - var(--space-8));
   gap: 0;
@@ -194,8 +194,8 @@ const command = computed(() => props.workload?.refreshCommand ?? [])
 
 .dialog-icon {
   display: flex;
-  width: 36px;
-  height: 36px;
+  width: var(--modal-icon);
+  height: var(--modal-icon);
   flex: none;
   align-items: center;
   justify-content: center;

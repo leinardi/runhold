@@ -1,0 +1,13 @@
+# Design system changes to send upstream
+
+`docs/design_system/` mirrors the Claude Design export. A re-export overwrites it, so a change made
+on the repository side survives only once the design project carries it too. This is the list of
+those changes, kept outside the export tree so a re-export cannot overwrite it along with
+everything else. Remove an entry once an export arrives that carries it.
+
+| Change | Where in the repository | What the export does today |
+| --- | --- | --- |
+| A scrim click cancels every alert dialog variant, and Esc belongs to the dialog | `components/layout.md` § Alert dialogs, Dismissal | The kit's `ConfirmModal` already behaves this way; the contract never said so |
+| The override lifts a protect label only: a hard block (unsupported, safety unknown) offers no override, protected or not | `components/layout.md` § Alert dialogs, Blocked | The contract and the kit treat any `blocked` as overridable when an `override` is passed |
+| `--modal-w: 452px` and `--modal-icon: 36px` | `colors_and_type.css`, `tokens.md` § Modal tokens | The kit's `dialog.css` writes 452px and 36px |
+| The phone sheet drops `align-self: stretch` | `web/src/styles/dialog.css`, `@media (max-width: 768px)` | The kit's `dialog.css` keeps it, which stretches the sheet to its 92vh cap and pins it to the top of the screen instead of the bottom |

@@ -50,6 +50,27 @@
       "removal": {
         "overrideLabel": "Override the protect label",
         "overrideDescription": "Removes a resource its owner marked protected. Recorded as a prune.protect_override audit event."
+      },
+      "preflight": {
+        "usedBy": "Used by",
+        "protectedLabels": "Protected labels",
+        "lastSeen": "Last seen used",
+        "willHappen": "What will happen",
+        "blocked": "Blocked?",
+        "overrideDetail": "Admin only · recorded in the audit log"
+      },
+      "verdict": {
+        "ok": "No — allowed with confirmation",
+        "blocked": "Yes — {reason}",
+        "overridden": "Overridden for this action — allowed with confirmation"
+      },
+      "hint": {
+        "override": "Blocked — an admin can override above.",
+        "resolve": "Blocked — resolve the verdict above to continue."
+      },
+      "scopeLine": {
+        "runtime": "Runtime action — Runhold won't change your Compose files or IaC.",
+        "runhold": "Runhold-side change — your Compose files, IaC and running workloads are not touched."
       }
     },
     "digestRefresh": {
@@ -60,18 +81,15 @@
       "resolvedAtExecution": "Latest target digest will be resolved from the registry at execution.",
       "taskCount": "{count} task(s)",
       "taskCountOnNodes": "{count} task(s) on {nodes}",
-      "protectedLabels": "Protected labels",
       "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task(s).",
       "forceWillHappen": "Runhold resolves the latest digest and rolls {count}/{count} task(s), overriding the policy for this run only.",
-      "blocked": "Blocked?",
-      "allowed": "No — allowed with confirmation",
-      "scope": "Infrastructure as Code will not be changed.",
-      "forceScope": "Runtime action — your declared IaC and the standing policy are not changed.",
       "policy": {
         "pinned": "policy: pinned tag",
         "monitor": "policy: monitor-only",
         "disabled": "policy: do-not-auto-update"
-      }
+      },
+      "forceNoteLead": "This run only:",
+      "forceNote": "the standing policy is not changed — the next scheduled check behaves exactly as before."
     },
     "composeRefresh": {
       "title": "Refresh digest for {name}?",

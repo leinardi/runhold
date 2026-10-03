@@ -12,3 +12,4 @@ contract, and nothing here constrains the product.
 | [`workload-detail-component-map.md`](workload-detail-component-map.md) | Which file renders which part of the Workload Detail page, reconciled against the console prototype, and the divergences that are deliberate |
 | [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |
 | [`node-detail-component-map.md`](node-detail-component-map.md) | The same map for the Node Detail page |
+| [`design-system-upstream.md`](design-system-upstream.md) | The repository-side changes to `docs/design_system/` that the next Claude Design export must carry, or a re-sync drops them |

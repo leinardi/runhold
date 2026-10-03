@@ -275,8 +275,8 @@ async function confirmRun(optIn: boolean) {
 }
 
 .mic {
-  width: 36px;
-  height: 36px;
+  width: var(--modal-icon);
+  height: var(--modal-icon);
   flex: none;
   border-radius: var(--radius-md);
   background: var(--surface-3);
