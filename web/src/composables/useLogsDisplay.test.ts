@@ -1,0 +1,68 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+import { defineComponent } from 'vue'
+import { useLogsDisplay } from '@/composables/useLogsDisplay'
+import { mountWithI18n } from '@/test/mount'
+
+function mountComposable() {
+  let result!: ReturnType<typeof useLogsDisplay>
+  mountWithI18n(defineComponent({
+    setup() {
+      result = useLogsDisplay({ title: 'web' })
+      return () => null
+    },
+  }))
+  return result
+}
+
+describe('useLogsDisplay', () => {
+  // Two identical lines are still two lines, and each keeps its key whatever is around it.
+  it('numbers every line on arrival, identical ones included', () => {
+    const display = mountComposable()
+
+    display.appendLines([{ line: 'same', ts: 't' }, { line: 'same', ts: 't' }])
+    display.appendLines([{ line: 'next' }])
+
+    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([0, 1, 2])
+  })
+
+  it('keeps a line its number when the cap and the search change what is shown', () => {
+    const display = mountComposable()
+    display.lineCap.value = '100'
+    display.appendLines(Array.from({ length: 101 }, (_, idx) => ({ line: `line ${idx}` })))
+
+    expect(display.filteredLines.value[0]!.seq).toBe(1)
+    expect(display.truncated.value).toBe(true)
+
+    display.search.value = 'line 100'
+    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([100])
+  })
+
+  // A restarted stream's lines must never take the keys of the ones they replaced.
+  it('never reuses a number after the lines are cleared', () => {
+    const display = mountComposable()
+    display.appendLines([{ line: 'a' }])
+    display.clearLines()
+    display.appendLines([{ line: 'b' }])
+
+    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([1])
+  })
+})

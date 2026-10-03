@@ -18,16 +18,16 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, List, Loader2 } from '@lucide/vue'
+import { List } from '@lucide/vue'
 import type { LogLine } from '@/api/logs'
 import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
 import { plainLogText } from '@/composables/useLogLineFormat'
-import AnsiText from '@/components/runtime/AnsiText.vue'
+import type { ShownLogLine } from '@/composables/useLogsDisplay'
+import LogsBody from '@/components/runtime/LogsBody.vue'
 import LogsDisplayMenu from '@/components/runtime/LogsDisplayMenu.vue'
 import LogsSourceSelect from '@/components/runtime/LogsSourceSelect.vue'
 
@@ -47,7 +47,7 @@ const props = withDefaults(defineProps<{
   // What the truncation note says, which depends on where the lines come from.
   logsTruncatedNote: string
   logsCapLabel: string
-  filteredLogLines: LogLine[]
+  filteredLogLines: ShownLogLine[]
   // Task prefix, timestamp and stream: what a line shows before its own coloured text.
   formatLogLinePrefix: (line: LogLine) => string
   // What a download of the shown lines is saved as.
@@ -82,34 +82,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// A stream that ended on something other than running out of lines, and what to say about it. The
-// agent's own stream can also be refused (too many readers) or dropped for falling behind. An
-// unsupported stream is one of these too: a service's node can refuse its logging driver after
-// lines have already arrived, and those lines stay on screen above the reason.
-const endFailure = computed<string | null>(() => {
-  if (props.logsEndReason === 'unsupported') return unsupportedText()
-  if (props.logsEndReason === 'error') return props.logsEndMessage || t('drawer.logs.streamError')
-  if (props.logsEndCode === 'too_many_streams') return t('drawer.logs.tooManyStreams')
-  if (props.logsEndReason === 'overflow') return t('drawer.logs.overflow')
-  if (props.logsEndReason === 'expired') return t('drawer.logs.expired')
-  return null
-})
-
 // The lines as shown — search applied, prefix and timestamps as displayed, escapes removed — saved
 // as a text file. This is the same prefix and plain text formatLogLine joins for the search.
 function downloadLogs() {
-  const text = props.filteredLogLines.map((line) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
+  const text = props.filteredLogLines.map(({ line }) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const link = document.createElement('a')
   link.href = url
   link.download = props.downloadName
   link.click()
   URL.revokeObjectURL(url)
-}
-
-function unsupportedText(): string {
-  if (props.logsEndCode === 'service_logs_unsupported') return t('drawer.logs.serviceLogsUnsupported')
-  return props.logsEndMessage || t('drawer.logs.driverUnsupported')
 }
 </script>
 
@@ -202,82 +184,21 @@ function unsupportedText(): string {
       />
     </div>
 
-    <div
-      class="logs-view"
-      :class="{ wrap: logsWrap }"
-    >
-      <div class="ln">
-        <span class="mg subtle">
-          {{ logsStreamHeader }}
-        </span>
-      </div>
-      <div
-        v-if="logsTruncated"
-        class="ln"
-      >
-        <span class="mg subtle">{{ logsTruncatedNote }}</span>
-      </div>
-      <div
-        v-if="logsLoading"
-        class="runtime-state logs-empty"
-      >
-        <Loader2
-          :size="16"
-          class="spin"
-          aria-hidden="true"
-        />
-        {{ t('drawer.logs.starting') }}
-      </div>
-      <div
-        v-else-if="logsError"
-        class="runtime-state runtime-state--error logs-empty"
-      >
-        {{ logsError }}
-      </div>
-      <div
-        v-else-if="endFailure && !filteredLogLines.length"
-        class="runtime-state runtime-state--error logs-empty"
-      >
-        <AlertCircle
-          :size="15"
-          aria-hidden="true"
-        />
-        {{ endFailure }}
-      </div>
-      <template v-else-if="filteredLogLines.length">
-        <div
-          v-for="(line, index) in filteredLogLines"
-          :key="`${line.ts ?? ''}-${index}-${line.line}`"
-          class="ln"
-        >
-          {{ formatLogLinePrefix(line) }}<AnsiText :text="line.line" />
-        </div>
-        <div
-          v-if="logsEnded && endFailure"
-          class="ln"
-        >
-          <span class="mg runtime-state--error">{{ endFailure }}</span>
-        </div>
-        <div
-          v-else-if="logsEnded"
-          class="ln"
-        >
-          <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
-        </div>
-      </template>
-      <div
-        v-else-if="logsSearch.trim()"
-        class="runtime-state logs-empty"
-      >
-        {{ t('drawer.logs.noMatches') }}
-      </div>
-      <div
-        v-else
-        class="runtime-state logs-empty"
-      >
-        {{ t('drawer.logs.waiting') }}
-      </div>
-    </div>
+    <LogsBody
+      :lines="filteredLogLines"
+      :wrap="logsWrap"
+      :searching="!!logsSearch.trim()"
+      :stream-header="logsStreamHeader"
+      :truncated="logsTruncated"
+      :truncated-note="logsTruncatedNote"
+      :loading="logsLoading"
+      :error="logsError"
+      :ended="logsEnded"
+      :end-code="logsEndCode"
+      :end-message="logsEndMessage"
+      :end-reason="logsEndReason"
+      :format-log-line-prefix="formatLogLinePrefix"
+    />
   </section>
 </template>
 
@@ -328,36 +249,5 @@ function unsupportedText(): string {
   align-items: center;
   flex: none;
   gap: var(--space-1);
-}
-
-.logs-view {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-  padding: var(--space-3-5) var(--space-4);
-  color: var(--term-fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--lh-relaxed);
-  white-space: pre;
-}
-
-.logs-view.wrap {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.ln {
-  min-height: var(--space-5);
-}
-
-.mg.subtle {
-  color: var(--fg-faint);
-}
-
-.logs-empty {
-  max-width: 70ch;
-  margin-top: var(--space-3);
-  white-space: normal;
 }
 </style>

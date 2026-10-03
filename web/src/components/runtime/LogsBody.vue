@@ -1,0 +1,183 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!--
+  LogsBody — the Logs tab's scrolling view: the stream header, the lines, and whatever stands in for
+  them (starting, an error, no matches, waiting) or follows them (the stream's end).
+-->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { AlertCircle, Loader2 } from '@lucide/vue'
+import type { LogLine } from '@/api/logs'
+import type { ShownLogLine } from '@/composables/useLogsDisplay'
+import AnsiText from '@/components/runtime/AnsiText.vue'
+
+const props = defineProps<{
+  lines: ShownLogLine[]
+  wrap: boolean
+  // Whether a search is narrowing the lines, so an empty view says "no matches" instead of waiting.
+  searching: boolean
+  streamHeader: string
+  truncated: boolean
+  truncatedNote: string
+  loading: boolean
+  error: string | null
+  ended: boolean
+  endCode: string | null
+  endMessage: string | null
+  endReason: string | null
+  // Task prefix, timestamp and stream: what a line shows before its own coloured text.
+  formatLogLinePrefix: (line: LogLine) => string
+}>()
+
+const { t } = useI18n()
+
+// A stream that ended on something other than running out of lines, and what to say about it. The
+// agent's own stream can also be refused (too many readers) or dropped for falling behind. An
+// unsupported stream is one of these too: a service's node can refuse its logging driver after
+// lines have already arrived, and those lines stay on screen above the reason.
+const endFailure = computed<string | null>(() => {
+  if (props.endReason === 'unsupported') return unsupportedText()
+  if (props.endReason === 'error') return props.endMessage || t('drawer.logs.streamError')
+  if (props.endCode === 'too_many_streams') return t('drawer.logs.tooManyStreams')
+  if (props.endReason === 'overflow') return t('drawer.logs.overflow')
+  if (props.endReason === 'expired') return t('drawer.logs.expired')
+  return null
+})
+
+function unsupportedText(): string {
+  if (props.endCode === 'service_logs_unsupported') return t('drawer.logs.serviceLogsUnsupported')
+  return props.endMessage || t('drawer.logs.driverUnsupported')
+}
+</script>
+
+<template>
+  <div
+    class="logs-view"
+    :class="{ wrap }"
+  >
+    <div class="ln">
+      <span class="mg subtle">
+        {{ streamHeader }}
+      </span>
+    </div>
+    <div
+      v-if="truncated"
+      class="ln"
+    >
+      <span class="mg subtle">{{ truncatedNote }}</span>
+    </div>
+    <div
+      v-if="loading"
+      class="runtime-state logs-empty"
+    >
+      <Loader2
+        :size="16"
+        class="spin"
+        aria-hidden="true"
+      />
+      {{ t('drawer.logs.starting') }}
+    </div>
+    <div
+      v-else-if="error"
+      class="runtime-state runtime-state--error logs-empty"
+    >
+      {{ error }}
+    </div>
+    <div
+      v-else-if="endFailure && !lines.length"
+      class="runtime-state runtime-state--error logs-empty"
+    >
+      <AlertCircle
+        :size="15"
+        aria-hidden="true"
+      />
+      {{ endFailure }}
+    </div>
+    <template v-else-if="lines.length">
+      <div
+        v-for="shown in lines"
+        :key="shown.seq"
+        class="ln"
+      >
+        {{ formatLogLinePrefix(shown.line) }}<AnsiText :text="shown.line.line" />
+      </div>
+      <div
+        v-if="ended && endFailure"
+        class="ln"
+      >
+        <span class="mg runtime-state--error">{{ endFailure }}</span>
+      </div>
+      <div
+        v-else-if="ended"
+        class="ln"
+      >
+        <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
+      </div>
+    </template>
+    <div
+      v-else-if="searching"
+      class="runtime-state logs-empty"
+    >
+      {{ t('drawer.logs.noMatches') }}
+    </div>
+    <div
+      v-else
+      class="runtime-state logs-empty"
+    >
+      {{ t('drawer.logs.waiting') }}
+    </div>
+  </div>
+</template>
+
+<style scoped src="./runtimeTab.css"></style>
+
+<style scoped>
+.logs-view {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-3-5) var(--space-4);
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--lh-relaxed);
+  white-space: pre;
+}
+
+.logs-view.wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ln {
+  min-height: var(--space-5);
+}
+
+.mg.subtle {
+  color: var(--fg-faint);
+}
+
+.logs-empty {
+  max-width: 70ch;
+  margin-top: var(--space-3);
+  white-space: normal;
+}
+</style>

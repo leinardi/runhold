@@ -37,7 +37,6 @@ import {
   startContainerLogs,
   startServiceLogs,
   stopLogStream,
-  type LogLine,
   type LogsStartOptions,
 } from '@/api/logs'
 import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
@@ -50,7 +49,7 @@ import TerminalTab from '@/components/runtime/TerminalTab.vue'
 import RuntimePanelFrame from '@/components/runtime/RuntimePanelFrame.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 import { useRuntimeInspect } from '@/composables/useRuntimeInspect'
-import { useLogLineFormat } from '@/composables/useLogLineFormat'
+import { useLogsDisplay } from '@/composables/useLogsDisplay'
 import { ALL_LOG_SOURCES, useLogSources } from '@/composables/useLogSources'
 import { describeLogsRange, logsWindow } from '@/lib/logsRange'
 import type { RuntimePanelRuntimeTarget, RuntimeTab, RuntimeTargetType } from '@/lib/runtimePanelTarget'
@@ -85,12 +84,11 @@ const logsRange = ref<DateRangeValue | null>(null)
 // a custom window or all time. Every stream start re-resolves it, so a restart asks for a window
 // ending now rather than the one frozen when the preset was picked.
 const logsRangePreset = ref<string | null>('15m')
-const logsLineCap = ref('1000')
-const logsShowTimestamps = ref(true)
-const { formatLogLine, formatLogLinePrefix } = useLogLineFormat({ title: () => props.target.title, showTimestamps: logsShowTimestamps })
-const logsWrap = ref(false)
-const logsSearch = ref('')
-const logsLines = ref<LogLine[]>([])
+const {
+  lineCap: logsLineCap, showTimestamps: logsShowTimestamps, wrap: logsWrap, search: logsSearch,
+  filteredLines: filteredLogLines, capLabel: logsCapLabel, truncated: logsTruncated,
+  formatLogLinePrefix, appendLines: appendLogLines, clearLines: clearLogLines,
+} = useLogsDisplay({ title: () => props.target.title })
 const logsLoading = ref(false)
 const logsError = ref<string | null>(null)
 const logsEnded = ref(false)
@@ -140,24 +138,6 @@ const tabIcon = computed(() => {
   return FileJson
 })
 
-const visibleLogLines = computed(() => {
-  if (logsLineCap.value === 'all') return logsLines.value
-  const cap = Number(logsLineCap.value)
-  return Number.isFinite(cap) ? logsLines.value.slice(-cap) : logsLines.value
-})
-
-const filteredLogLines = computed(() => {
-  const query = logsSearch.value.trim().toLowerCase()
-  if (!query) return visibleLogLines.value
-  return visibleLogLines.value.filter((line) => formatLogLine(line).toLowerCase().includes(query))
-})
-
-const logsCapLabel = computed(() => (
-  logsLineCap.value === 'all'
-    ? t('drawer.logs.capAll')
-    : t('drawer.logs.capLines', { count: logsLineCap.value })
-))
-
 // A node's logs are its agent's own output: no time window to show, only how many lines were asked
 // for.
 const logsStreamHeader = computed(() => (
@@ -174,12 +154,6 @@ const logsTruncatedNote = computed(() => (
   isNodeTarget.value
     ? t('drawer.logs.agentTruncatedNote', { cap: logsCapLabel.value })
     : t('drawer.logs.truncatedNote', { cap: logsCapLabel.value })
-))
-
-// True when the engine may hold more history than the selected tail retrieved —
-// nudges the user toward "All" or a wider range instead of assuming a quiet container.
-const logsTruncated = computed(() => (
-  logsLineCap.value !== 'all' && logsLines.value.length >= Number(logsLineCap.value)
 ))
 
 const isNodeTarget = computed(() => targetType.value === 'node')
@@ -323,7 +297,7 @@ async function startLogs() {
   logsEndCode.value = null
   logsEndMessage.value = null
   logsEndReason.value = null
-  logsLines.value = []
+  clearLogLines()
   try {
     const started = isNodeTarget.value
       ? await startNodeAgentLogs()
@@ -338,7 +312,7 @@ async function startLogs() {
     if (isNodeTarget.value) renewAgentStream(started.streamId)
     unsubscribeLogs = subscribeLogStream(
       started.streamId,
-      (lines) => { logsLines.value = [...logsLines.value, ...lines] },
+      appendLogLines,
       (info: LogEndInfo) => {
         // An ended stream is no longer the controller's to renew.
         stopRenewing()
