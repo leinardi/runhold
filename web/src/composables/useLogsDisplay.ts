@@ -21,6 +21,7 @@ import { computed, ref, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LogLine } from '@/api/logs'
 import { useLogLineFormat } from '@/composables/useLogLineFormat'
+import { useLogsOrder } from '@/composables/useLogsOrder'
 
 /**
  * A received line and its arrival number. The number is the line's identity for rendering: two
@@ -35,7 +36,7 @@ export interface ShownLogLine {
 /**
  * The Logs tab's display state: the received lines, and how many of them are shown and how. The
  * stream that feeds them stays with the panel; this is what the operator sets about the view —
- * line cap, timestamps, wrap and search — and what follows from it.
+ * line cap, timestamps, wrap, search and order — and what follows from it.
  */
 export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
   const { t } = useI18n()
@@ -45,6 +46,7 @@ export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
   const wrap = ref(false)
   const search = ref('')
   const lines = ref<ShownLogLine[]>([])
+  const order = useLogsOrder()
 
   // Never reset, so a line from a restarted stream can never share a key with one it replaced.
   let nextSeq = 0
@@ -71,6 +73,16 @@ export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
     return visibleLines.value.filter(({ line }) => formatLogLine(line).toLowerCase().includes(query))
   })
 
+  // The order is display-only: the lines are received, capped and searched oldest first, and only
+  // turned around to be shown — so the cap keeps the newest lines whichever way they run.
+  const shownLines = computed(() => (
+    order.value === 'newest' ? [...filteredLines.value].reverse() : filteredLines.value
+  ))
+
+  const orderLabel = computed(() => (
+    order.value === 'newest' ? t('drawer.logs.orderNewest') : t('drawer.logs.orderOldest')
+  ))
+
   const capLabel = computed(() => (
     lineCap.value === 'all'
       ? t('drawer.logs.capAll')
@@ -88,7 +100,9 @@ export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
     showTimestamps,
     wrap,
     search,
-    filteredLines,
+    order,
+    shownLines,
+    orderLabel,
     capLabel,
     truncated,
     formatLogLinePrefix,

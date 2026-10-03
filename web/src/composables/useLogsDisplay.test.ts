@@ -41,7 +41,7 @@ describe('useLogsDisplay', () => {
     display.appendLines([{ line: 'same', ts: 't' }, { line: 'same', ts: 't' }])
     display.appendLines([{ line: 'next' }])
 
-    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([0, 1, 2])
+    expect(display.shownLines.value.map((shown) => shown.seq)).toEqual([0, 1, 2])
   })
 
   it('keeps a line its number when the cap and the search change what is shown', () => {
@@ -49,11 +49,11 @@ describe('useLogsDisplay', () => {
     display.lineCap.value = '100'
     display.appendLines(Array.from({ length: 101 }, (_, idx) => ({ line: `line ${idx}` })))
 
-    expect(display.filteredLines.value[0]!.seq).toBe(1)
+    expect(display.shownLines.value[0]!.seq).toBe(1)
     expect(display.truncated.value).toBe(true)
 
     display.search.value = 'line 100'
-    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([100])
+    expect(display.shownLines.value.map((shown) => shown.seq)).toEqual([100])
   })
 
   // A restarted stream's lines must never take the keys of the ones they replaced.
@@ -63,6 +63,6 @@ describe('useLogsDisplay', () => {
     display.clearLines()
     display.appendLines([{ line: 'b' }])
 
-    expect(display.filteredLines.value.map((shown) => shown.seq)).toEqual([1])
+    expect(display.shownLines.value.map((shown) => shown.seq)).toEqual([1])
   })
 })

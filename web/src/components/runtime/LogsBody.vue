@@ -31,7 +31,10 @@ import { useLogScrollPin } from '@/composables/useLogScrollPin'
 import AnsiText from '@/components/runtime/AnsiText.vue'
 
 const props = defineProps<{
+  // In the order they are shown.
   lines: ShownLogLine[]
+  // Newest first puts the live edge — the newest line, and the stream's end — at the top.
+  newestFirst: boolean
   live: boolean
   wrap: boolean
   // Whether a search is narrowing the lines, so an empty view says "no matches" instead of waiting.
@@ -57,14 +60,15 @@ const view = ref<HTMLElement | null>(null)
 // loading again.
 useLogScrollPin(view, {
   live: () => props.live,
-  newest: () => `${props.lines.at(-1)?.seq ?? ''}|${props.ended}`,
+  newest: () => `${(props.newestFirst ? props.lines[0] : props.lines.at(-1))?.seq ?? ''}|${props.ended}`,
   restart: () => props.loading,
+  edge: () => (props.newestFirst ? 'top' : 'bottom'),
 })
 
 // A stream that ended on something other than running out of lines, and what to say about it. The
 // agent's own stream can also be refused (too many readers) or dropped for falling behind. An
 // unsupported stream is one of these too: a service's node can refuse its logging driver after
-// lines have already arrived, and those lines stay on screen above the reason.
+// lines have already arrived, and those lines stay on screen with the reason at their live edge.
 const endFailure = computed<string | null>(() => {
   if (props.endReason === 'unsupported') return unsupportedText()
   if (props.endReason === 'error') return props.endMessage || t('drawer.logs.streamError')
@@ -72,6 +76,15 @@ const endFailure = computed<string | null>(() => {
   if (props.endReason === 'overflow') return t('drawer.logs.overflow')
   if (props.endReason === 'expired') return t('drawer.logs.expired')
   return null
+})
+
+// What stands at the live edge once the stream has ended: its failure, or that it simply ended.
+const endLine = computed(() => {
+  if (!props.ended) return null
+
+  return endFailure.value
+    ? { text: endFailure.value, tone: 'runtime-state--error' }
+    : { text: t('drawer.logs.ended'), tone: 'subtle' }
 })
 
 function unsupportedText(): string {
@@ -128,6 +141,15 @@ function unsupportedText(): string {
     </div>
     <template v-else-if="lines.length">
       <div
+        v-if="endLine && newestFirst"
+        class="ln"
+      >
+        <span
+          class="mg"
+          :class="endLine.tone"
+        >{{ endLine.text }}</span>
+      </div>
+      <div
         v-for="shown in lines"
         :key="shown.seq"
         class="ln"
@@ -135,16 +157,13 @@ function unsupportedText(): string {
         {{ formatLogLinePrefix(shown.line) }}<AnsiText :text="shown.line.line" />
       </div>
       <div
-        v-if="ended && endFailure"
+        v-if="endLine && !newestFirst"
         class="ln"
       >
-        <span class="mg runtime-state--error">{{ endFailure }}</span>
-      </div>
-      <div
-        v-else-if="ended"
-        class="ln"
-      >
-        <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
+        <span
+          class="mg"
+          :class="endLine.tone"
+        >{{ endLine.text }}</span>
       </div>
     </template>
     <div

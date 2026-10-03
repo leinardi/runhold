@@ -28,6 +28,7 @@ function mountBody() {
   const wrapper = mountWithI18n(LogsBody, {
     props: {
       lines: [{ line: { line: 'hello' }, seq: 0 }],
+      newestFirst: false,
       live: true,
       wrap: false,
       searching: false,

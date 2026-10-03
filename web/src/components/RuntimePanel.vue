@@ -86,7 +86,7 @@ const logsRange = ref<DateRangeValue | null>(null)
 const logsRangePreset = ref<string | null>('15m')
 const {
   lineCap: logsLineCap, showTimestamps: logsShowTimestamps, wrap: logsWrap, search: logsSearch,
-  filteredLines: filteredLogLines, capLabel: logsCapLabel, truncated: logsTruncated,
+  order: logsOrder, orderLabel: logsOrderLabel, shownLines: shownLogLines, capLabel: logsCapLabel, truncated: logsTruncated,
   formatLogLinePrefix, appendLines: appendLogLines, clearLines: clearLogLines,
 } = useLogsDisplay({ title: () => props.target.title })
 const logsLoading = ref(false)
@@ -140,15 +140,12 @@ const tabIcon = computed(() => {
 
 // A node's logs are its agent's own output: no time window to show, only how many lines were asked
 // for.
-const logsStreamHeader = computed(() => (
-  isNodeTarget.value
-    ? t('drawer.logs.agentStreamHeader', { targetId: props.target.title, cap: logsCapLabel.value })
-    : t('drawer.logs.streamHeader', {
-      targetId: logsTaskContainerId.value ? logsSourceLabel.value : targetId.value,
-      range: logsRangeLabel.value,
-      cap: logsCapLabel.value,
-    })
-))
+const logsStreamHeader = computed(() => {
+  const shared = { cap: logsCapLabel.value, order: logsOrderLabel.value }
+  return isNodeTarget.value
+    ? t('drawer.logs.agentStreamHeader', { ...shared, targetId: props.target.title })
+    : t('drawer.logs.streamHeader', { ...shared, range: logsRangeLabel.value, targetId: logsTaskContainerId.value ? logsSourceLabel.value : targetId.value })
+})
 
 const logsTruncatedNote = computed(() => (
   isNodeTarget.value
@@ -511,6 +508,7 @@ onUnmounted(() => {
       v-model:logs-wrap="logsWrap"
       v-model:logs-search="logsSearch"
       v-model:logs-source="logsSource"
+      v-model:logs-order="logsOrder"
       :logs-live="logsLive"
       :logs-loading="logsLoading"
       :logs-error="logsError"
@@ -523,7 +521,7 @@ onUnmounted(() => {
       :show-range="!isNodeTarget"
       :logs-truncated="logsTruncated"
       :logs-cap-label="logsCapLabel"
-      :filtered-log-lines="filteredLogLines"
+      :shown-log-lines="shownLogLines"
       :format-log-line-prefix="formatLogLinePrefix"
       :download-name="`${logsTaskContainerId ? 'container' : targetType}-${logsTaskContainerId ?? targetId}-logs.txt`"
       :sources="logsSources"

@@ -27,7 +27,9 @@ import type { DateRangeValue } from '@/lib/pickers'
 import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
 import { plainLogText } from '@/composables/useLogLineFormat'
 import type { ShownLogLine } from '@/composables/useLogsDisplay'
+import type { LogsOrder } from '@/composables/useLogsOrder'
 import LogsBody from '@/components/runtime/LogsBody.vue'
+import LogsOrderToggle from '@/components/runtime/LogsOrderToggle.vue'
 import LogsDisplayMenu from '@/components/runtime/LogsDisplayMenu.vue'
 import LogsSourceSelect from '@/components/runtime/LogsSourceSelect.vue'
 
@@ -47,7 +49,8 @@ const props = withDefaults(defineProps<{
   // What the truncation note says, which depends on where the lines come from.
   logsTruncatedNote: string
   logsCapLabel: string
-  filteredLogLines: ShownLogLine[]
+  // Capped, searched and in the order they are shown.
+  shownLogLines: ShownLogLine[]
   // Task prefix, timestamp and stream: what a line shows before its own coloured text.
   formatLogLinePrefix: (line: LogLine) => string
   // What a download of the shown lines is saved as.
@@ -73,6 +76,7 @@ const logsLineCap = defineModel<string>('logsLineCap', { required: true })
 const logsShowTimestamps = defineModel<boolean>('logsShowTimestamps', { required: true })
 const logsWrap = defineModel<boolean>('logsWrap', { required: true })
 const logsSearch = defineModel<string>('logsSearch', { required: true })
+const logsOrder = defineModel<LogsOrder>('logsOrder', { required: true })
 
 const emit = defineEmits<{
   toggleLive: []
@@ -82,10 +86,10 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// The lines as shown — search applied, prefix and timestamps as displayed, escapes removed — saved
-// as a text file. This is the same prefix and plain text formatLogLine joins for the search.
+// The lines as shown — search applied, in the shown order, prefix and timestamps as displayed,
+// escapes removed — saved as a text file. This is the same prefix and plain text formatLogLine joins for the search.
 function downloadLogs() {
-  const text = props.filteredLogLines.map(({ line }) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
+  const text = props.shownLogLines.map(({ line }) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const link = document.createElement('a')
   link.href = url
@@ -101,7 +105,7 @@ function downloadLogs() {
     role="tabpanel"
     :aria-label="t('drawer.logs.sectionAriaLabel')"
   >
-    <!-- The UI kit's order (Overlays.jsx LogsView): task, search, live tail, range, UTC, line cap,
+    <!-- The UI kit's order (Overlays.jsx LogsView): task, search, live tail, sort order, range, UTC, line cap,
          then the display options menu. -->
     <div class="runtime-toolbar logs-toolbar">
       <LogsSourceSelect
@@ -134,6 +138,8 @@ function downloadLogs() {
         />
         {{ t('drawer.logs.liveTail') }}
       </button>
+
+      <LogsOrderToggle v-model="logsOrder" />
 
       <!-- A stream with a time window is stamped by the engine, in UTC; an agent's own lines carry
            the agent's clock, so the badge goes with the range picker. -->
@@ -179,13 +185,14 @@ function downloadLogs() {
       <LogsDisplayMenu
         v-model:show-timestamps="logsShowTimestamps"
         v-model:wrap="logsWrap"
-        :can-download="filteredLogLines.length > 0"
+        :can-download="shownLogLines.length > 0"
         @download="downloadLogs"
       />
     </div>
 
     <LogsBody
-      :lines="filteredLogLines"
+      :lines="shownLogLines"
+      :newest-first="logsOrder === 'newest'"
       :live="logsLive"
       :wrap="logsWrap"
       :searching="!!logsSearch.trim()"

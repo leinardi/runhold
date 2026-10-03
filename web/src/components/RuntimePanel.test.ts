@@ -702,6 +702,107 @@ describe('RuntimePanel display options', () => {
   })
 })
 
+// Newest first is display-only and kept for the browser session (ui/panels-and-overlays.md § Logs Tab).
+describe('RuntimePanel log order', () => {
+  const ORDER_KEY = 'runhold.runtimePanel.logsOrder'
+  const lines: LogLine[] = [{ line: 'first', stream: 'stdout' }, { line: 'second', stream: 'stdout' }]
+
+  beforeEach(() => {
+    window.sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    window.sessionStorage.clear()
+  })
+
+  async function mountWithLines() {
+    resetMocks()
+    const wrapper = mountRuntimePanel({}, true)
+    await flushPromises()
+    ;(logMocks.onLines as unknown as (value: LogLine[]) => void)(lines)
+    await flushPromises()
+
+    return wrapper
+  }
+
+  function shownLines(wrapper: ReturnType<typeof mountRuntimePanel>): string[] {
+    return wrapper.findAll('.logs-view .ln').map((ln) => ln.text())
+  }
+
+  function orderToggle(wrapper: ReturnType<typeof mountRuntimePanel>) {
+    return wrapper.get('button[aria-label^="Sorted "]')
+  }
+
+  it('sits right after Live tail, runs oldest first by default, and says so in the header', async () => {
+    const wrapper = await mountWithLines()
+    const live = wrapper.get('.logs-live').element
+
+    expect(live.nextElementSibling).toBe(orderToggle(wrapper).element)
+    expect(orderToggle(wrapper).attributes('aria-label')).toBe('Sorted oldest first — switch to newest first')
+    expect(orderToggle(wrapper).attributes('title')).toBe('Oldest first — click for newest first')
+    expect(shownLines(wrapper).slice(1)).toEqual(['[stdout] first', '[stdout] second'])
+    expect(shownLines(wrapper)[0]).toMatch(/· oldest first$/)
+  })
+
+  it('reverses the loaded lines without restarting the stream', async () => {
+    const wrapper = await mountWithLines()
+
+    await orderToggle(wrapper).trigger('click')
+
+    expect(orderToggle(wrapper).attributes('aria-label')).toBe('Sorted newest first — switch to oldest first')
+    expect(shownLines(wrapper)[0]).toMatch(/· newest first$/)
+    expect(shownLines(wrapper).slice(1)).toEqual(['[stdout] second', '[stdout] first'])
+    expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(1)
+  })
+
+  // The panel is mounted fresh on every open; the order is the session's, not the panel's.
+  it('keeps newest first across closing and reopening the panel', async () => {
+    const first = await mountWithLines()
+    await orderToggle(first).trigger('click')
+    first.unmount()
+
+    const reopened = await mountWithLines()
+
+    expect(orderToggle(reopened).attributes('aria-label')).toBe('Sorted newest first — switch to oldest first')
+    expect(shownLines(reopened).slice(1)).toEqual(['[stdout] second', '[stdout] first'])
+  })
+
+  it('falls back to oldest first on a stored value it does not know', async () => {
+    window.sessionStorage.setItem(ORDER_KEY, 'sideways')
+    const wrapper = await mountWithLines()
+
+    expect(shownLines(wrapper).slice(1)).toEqual(['[stdout] first', '[stdout] second'])
+  })
+
+  // The end sits at the live edge: above the lines when they run newest first.
+  it('puts the end line above the lines when newest first', async () => {
+    window.sessionStorage.setItem(ORDER_KEY, 'newest')
+    const wrapper = await mountWithLines()
+    ;(logMocks.onEnd as unknown as (info: LogEndInfo) => void)({})
+    await flushPromises()
+
+    expect(shownLines(wrapper).slice(1)).toEqual(['# stream ended', '[stdout] second', '[stdout] first'])
+  })
+
+  it('downloads the lines in the order they are shown', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    window.sessionStorage.setItem(ORDER_KEY, 'newest')
+    const wrapper = await mountWithLines()
+
+    await openDisplayMenu(wrapper)
+    menuItem('Download logs')!.click()
+    await flushPromises()
+
+    const blobArg = createObjectURL.mock.calls[0][0] as Blob
+    await expect(blobArg.text()).resolves.toBe('[stdout] second\n[stdout] first')
+
+    clickSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('RuntimePanel terminal', () => {
   it('attaches directly to the container id for container targets', async () => {
     const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'ctr-1', targetType: 'container', title: 'api.1' })
