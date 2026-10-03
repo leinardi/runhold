@@ -18,13 +18,17 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2 } from '@lucide/vue'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import TerminalSession from '@/components/TerminalSession.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
+
+// xterm.js is the largest dependency the console has, and the panel this tab lives in is mounted by
+// the app shell, so a static import would put it in the entry chunk every page loads. Only an open
+// terminal needs it.
+const TerminalSession = defineAsyncComponent(() => import('@/components/TerminalSession.vue'))
 
 // The terminal tab renders what the panel body holds: the running-task list for a service target,
 // the chosen replica and whether the phone replica sheet is open all live in RuntimePanel, which
