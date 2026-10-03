@@ -212,6 +212,32 @@ describe('ContainerCard terminal action gating', () => {
   })
 })
 
+// The card's restart confirmation once listed a stop's consequence ("Container stopped"), so an
+// operator confirming a restart was told the container would stay down.
+describe('ContainerCard restart confirmation copy', () => {
+  it('describes a restart, not a stop', async () => {
+    mocks.isAdmin.value = true
+    const dialogStub = {
+      name: 'ConfirmDangerDialog',
+      props: ['open', 'whatWillHappen'],
+      template: '<div />',
+    }
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container },
+      stubs: { ...stubs, ConfirmDangerDialog: dialogStub },
+    })
+
+    const restartBtn = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')
+    await restartBtn!.trigger('click')
+
+    const dialog = wrapper.findComponent(dialogStub)
+    expect(dialog.props('open')).toBe(true)
+    const texts = (dialog.props('whatWillHappen') as Array<{ text: string }>).map((w) => w.text)
+    expect(texts).toContain('Container process is stopped and started again')
+    expect(texts).not.toContain('Container stopped (process receives SIGTERM/SIGKILL)')
+  })
+})
+
 // Restart dispatches to an admin-only endpoint (server.go's adminRouter group) — a viewer must
 // never see an enabled button whose click would just 403.
 describe('ContainerCard restart admin gating', () => {

@@ -401,8 +401,8 @@ const {
     :confirm-label="t('containers.dialog.restartConfirm')"
     :protected="false"
     :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerStop.processStopped') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerRestart.processRestarted') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRestart.auditRecorded') },
     ]"
     @confirm="handleRestart"
     @cancel="showRestartConfirm = false"
