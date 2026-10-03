@@ -104,7 +104,7 @@ const detachedSession: TerminalSession = {
 }
 
 function mountPage() {
-  return mountWithQuery(SettingsPage, { stubs: { ConfirmDangerDialog: true, TerminalEndDialog: true, RouterLink: routerLinkStub } })
+  return mountWithQuery(SettingsPage, { stubs: { AgentRevokeDialog: true, TerminalEndDialog: true, RouterLink: routerLinkStub } })
 }
 
 /** Opens the Terminal policy section, which is where the live-session table lives. */

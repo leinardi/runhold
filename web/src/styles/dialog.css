@@ -266,43 +266,14 @@
   color: var(--fg-subtle);
 }
 
-/* ---- Confirmation sections ---------------------------------------------- */
-/* A labelled section of a confirmation (Used by, Last seen, What will happen). Shared by
-   ConfirmDangerDialog and ConfirmConsequences, which render these sections on the same grid. */
-.pf-meta-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.pf-meta-title {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-}
-
-/* A confirmation whose body is an account rather than a sentence — the steps list and its note —
-   gets the kit's wide modal (.modal.wide). Unlayered, so it outranks the primitive's max-w-lg
-   utility. */
-.confirm--wide {
-  max-width: var(--modal-w-wide);
-}
-
 /* ---- Steps and note (kit dialog.css .md-steps / .md-note) --------------- */
 /* An ordered account of what changes, and what does not, for an action whose effect is not one
-   line — credential revocation. Inside the shell they take the kit's side margins; inside the
-   older AlertDialog primitive, which pads its own content, they do not. */
+   line — credential revocation, ending a terminal session. */
 .md-steps {
+  margin: var(--space-3) var(--space-5) 0;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-2-5) var(--space-3);
-}
-
-.modal .md-steps {
-  margin: var(--space-3) var(--space-5) 0;
 }
 
 .modal .mh + .md-steps {

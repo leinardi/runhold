@@ -238,12 +238,11 @@ describe('SettingsAgentsSection revocation', () => {
     await wrapper.get(REVOKE).trigger('click')
     await flushPromises()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    expect(dialog.props('open')).toBe(true)
-    expect(dialog.props('danger')).toBe(true)
-    expect(dialog.props('wide')).toBe(true)
+    expect(wrapper.findComponent({ name: 'AgentRevokeDialog' }).props('open')).toBe(true)
 
     const el = dialogEl()
+    expect(el.getAttribute('data-variant')).toBe('consequences')
+    expect(el.classList.contains('wide')).toBe(true)
     // The hostname is the subject of the sentence, set in bold without any v-html.
     expect(el.querySelector('strong')?.textContent).toBe('castor')
     expect(el.textContent).toContain('will no longer be able to connect to this controller')
@@ -260,30 +259,29 @@ describe('SettingsAgentsSection revocation', () => {
     expect(note.textContent).toContain('this revokes the credential held by castor only')
   })
 
-  // The dialog's generic scope line speaks of removing a resource; revoking removes nothing.
-  it('carries no resource-removal scope copy', async () => {
+  // Revoking removes nothing and changes no workload: the scope line is the Runhold-side one.
+  it('states the Runhold-side scope, never a runtime one', async () => {
     const wrapper = mountSection([agent({ hostname: 'castor' })])
 
     await wrapper.get(REVOKE).trigger('click')
     await flushPromises()
 
-    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
-    expect(dialog.props('scope')).toBeUndefined()
-    expect(dialogEl().textContent).not.toMatch(/removes the resource/)
-    expect(dialogEl().querySelector('.pf-scope')).toBeNull()
+    const scope = dialogEl().querySelector('.scope')?.textContent ?? ''
+    expect(scope).toContain('Runhold-side change')
+    expect(scope).not.toContain('Runtime action')
   })
 
   it('revokes on confirm, reports it and refetches the list', async () => {
     const wrapper = mountSection([agent({ agentId: 'a-1', hostname: 'castor' })])
 
     await wrapper.get(REVOKE).trigger('click')
-    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
+    wrapper.findComponent({ name: 'AgentRevokeDialog' }).vm.$emit('confirm')
     await flushPromises()
 
     expect(mocks.revokeAgent).toHaveBeenCalledWith('a-1')
     expect(mocks.success).toHaveBeenCalled()
     expect(mocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AgentRevokeDialog' }).props('open')).toBe(false)
   })
 
   it('reports a refused revocation and still refetches, because the list is what says why', async () => {
@@ -291,7 +289,7 @@ describe('SettingsAgentsSection revocation', () => {
     const wrapper = mountSection([agent({ agentId: 'a-1' })])
 
     await wrapper.get(REVOKE).trigger('click')
-    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm')
+    wrapper.findComponent({ name: 'AgentRevokeDialog' }).vm.$emit('confirm')
     await flushPromises()
 
     expect(mocks.error).toHaveBeenCalled()
@@ -303,10 +301,10 @@ describe('SettingsAgentsSection revocation', () => {
     const wrapper = mountSection([agent()])
 
     await wrapper.get(REVOKE).trigger('click')
-    wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('cancel')
+    wrapper.findComponent({ name: 'AgentRevokeDialog' }).vm.$emit('cancel')
     await flushPromises()
 
     expect(mocks.revokeAgent).not.toHaveBeenCalled()
-    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AgentRevokeDialog' }).props('open')).toBe(false)
   })
 })

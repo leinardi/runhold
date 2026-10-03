@@ -79,7 +79,7 @@ ImageDigestPanel.vue
 PruneReportPanel.vue
 TerminalSession.vue
 LogViewer.vue
-ConfirmDangerDialog.vue
+confirm/ConfirmDialog.vue
 RawInspectJsonViewer.vue
 ```
 

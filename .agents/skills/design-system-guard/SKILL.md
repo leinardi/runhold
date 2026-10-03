@@ -45,7 +45,7 @@ Read the relevant files from this list before writing any code or docs change.
 | Durable product contract | `docs/features/ui/*.md` | States, edge cases, copy, blast-radius UX, keyboard shortcuts |
 | Frontend token bridge | `web/src/styles/tokens.css` | Maps runhold tokens to shadcn-vue CSS var names (section 7 of the file) |
 | shadcn-vue primitives | `web/src/components/ui/` | Generated; treat as vendored — extend by composition only |
-| Custom components | `web/src/components/*.vue` | `ls web/src/components/*.vue` for the full set; key ones: `StatusBadge`, `StaleMarker`, `EmptyState`, `ErrorBanner`, `ConfirmDangerDialog` |
+| Custom components | `web/src/components/*.vue` | `ls web/src/components/*.vue` for the full set; key ones: `StatusBadge`, `StaleMarker`, `EmptyState`, `ErrorBanner`, `confirm/ConfirmDialog` |
 | Theme / density toggles | `web/src/composables/useTheme.ts`, `useDensity.ts` | Drive `[data-theme]` / `[data-density]` cascades in `tokens.css` |
 | `cn()` helper | `web/src/lib/utils.ts` | `twMerge(clsx(…))` — use everywhere for conditional classes |
 

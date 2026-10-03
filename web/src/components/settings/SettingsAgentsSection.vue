@@ -23,7 +23,7 @@ import { ChevronDown, ChevronUp, CircleAlert, Info, KeyRound, Radio, ShieldOff }
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import AgentPill from '@/components/AgentPill.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import AgentRevokeDialog from '@/components/settings/AgentRevokeDialog.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import RelTime from '@/components/RelTime.vue'
@@ -299,46 +299,13 @@ function toggleError(agentId: string) {
     </EmptyState>
   </div>
 
-  <ConfirmDangerDialog
-    v-if="revokeTarget"
+  <AgentRevokeDialog
     :open="!!revokeTarget"
-    :title="t('settings.agents.revokeTitle')"
-    :description="t('settings.agents.revokeDescription', { hostname: revokeTarget.hostname })"
-    :confirm-label="t('settings.agents.revokeConfirm')"
-    :danger="true"
-    wide
-    :icon="KeyRound"
-    :confirm-icon="KeyRound"
+    :hostname="revokeTarget?.hostname ?? ''"
     :steps="revokeSteps"
     @confirm="confirmRevoke"
     @cancel="revokeTarget = null"
-  >
-    <template #description>
-      <i18n-t
-        keypath="settings.agents.revokeDescription"
-        tag="span"
-      >
-        <template #hostname>
-          <strong>{{ revokeTarget.hostname }}</strong>
-        </template>
-      </i18n-t>
-    </template>
-    <!-- Scope is stated here rather than through the dialog's scope line, which speaks of removing a
-         resource: nothing is removed, one host's credential is withdrawn. -->
-    <template #note>
-      <i18n-t
-        keypath="settings.agents.revokeNodeScoped"
-        tag="span"
-      >
-        <template #lead>
-          <b>{{ t('settings.agents.revokeNodeScopedLead') }}</b>
-        </template>
-        <template #hostname>
-          <span class="mono">{{ revokeTarget.hostname }}</span>
-        </template>
-      </i18n-t>
-    </template>
-  </ConfirmDangerDialog>
+  />
 </template>
 
 <style scoped src="./settingsSection.css"></style>

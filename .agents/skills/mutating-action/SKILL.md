@@ -87,8 +87,9 @@ Spec first — follow the `api-contract` skill:
 
 ## 5. Blast-radius UX
 
-Destructive flows use `ConfirmDangerDialog` (`web/src/components/`) and must name the blast
-radius and state that IaC is untouched. Copy and edge cases:
+Confirmations use the one alert dialog shell, `ConfirmDialog` (`web/src/components/confirm/`),
+usually through a per-action wrapper beside it; destructive flows must name the blast radius in its
+preflight or steps and state that IaC is untouched (its scope line). Copy and edge cases:
 `docs/features/ui/actions-and-edge-cases.md`. Empty/error states must never imply IaC authoring.
 
 ## 6. Tests

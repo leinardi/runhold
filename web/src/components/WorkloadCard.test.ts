@@ -72,8 +72,8 @@ vi.mock('@/api/mutations', () => ({
 }))
 
 // Partially mocked: the card's own dropdown is replaced with pass-through elements so the overflow
-// menu's items are assertable without a portal, while everything else — the AlertDialog primitives
-// the Compose refresh confirmation is built from — stays real. Replacing the whole module made the
+// menu's items are assertable without a portal, while everything else — the Dialog primitives
+// the card's confirmations are built from — stays real. Replacing the whole module made the
 // card unmountable the moment it gained a dialog.
 vi.mock('reka-ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('reka-ui')>()
