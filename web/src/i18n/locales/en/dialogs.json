@@ -13,15 +13,6 @@
       },
       "whatWillHappen": {
         "title": "What will happen",
-        "serviceRestart": {
-          "tasksRecreated": "All running tasks are recreated on their current nodes",
-          "auditRecorded": "Audit entry recorded"
-        },
-        "serviceRemove": {
-          "specRemoved": "Service spec removed from Swarm",
-          "tasksTerminated": "All tasks terminated on all nodes",
-          "auditRecorded": "Audit entry recorded"
-        },
         "jobRunPrune": {
           "objectsDeleted": "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed",
           "neverTouches": "Running containers, named volumes (unless enabled), and tagged images are never touched",

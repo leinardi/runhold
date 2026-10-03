@@ -25,7 +25,7 @@ web/src/components/ResourcePanel.vue	467
 web/src/components/RuntimePanel.vue	589
 web/src/components/TerminalSession.vue	1232
 web/src/components/TimePicker.vue	502
-web/src/components/WorkloadCard.vue	882
+web/src/components/WorkloadCard.vue	879
 web/src/components/detail/ContainerWorkloadDetail.vue	566
 web/src/components/detail/InstancesSection.vue	897
 web/src/components/resources/ImagesTable.vue	605

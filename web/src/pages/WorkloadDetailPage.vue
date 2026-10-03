@@ -26,7 +26,9 @@ import { useWorkloadDetailActions } from '@/composables/useWorkloadDetailActions
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import SwarmWorkloadDetail from '@/components/detail/SwarmWorkloadDetail.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { RotateCw } from '@lucide/vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import ServiceRemoveDialog from '@/components/confirm/ServiceRemoveDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
 
@@ -46,7 +48,7 @@ const {
 
 const actions = useWorkloadDetailActions(queries, workloadId)
 const {
-  actionStates, blockedReason, isProtected, offersRemoveOverride, removeDialogUsedBy, removeDialogLastSeen,
+  actionStates, blockedReason, isProtected, offersRemoveOverride, removeTaskCount, removeLastSeen,
   showRestartConfirm, showRemoveConfirm, showRefreshConfirm, showComposeRefresh,
   showForceRefreshConfirm, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
   handleRestart, confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh,
@@ -115,15 +117,13 @@ const {
     />
   </div>
 
-  <ConfirmDangerDialog
+  <ConfirmDialog
     :open="showRestartConfirm"
-    :title="t('workloads.dialog.restartTitle')"
-    :description="t('workloads.dialog.restartDescription', { name: service?.name ?? '' })"
-    :confirm-label="t('workloads.dialog.restartConfirm')"
-    :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.serviceRestart.tasksRecreated') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRestart.auditRecorded') },
-    ]"
+    kind="primary"
+    :icon="RotateCw"
+    :title="t('workloads.dialog.restart.title', { name: service?.name ?? '' })"
+    :description="t('workloads.dialog.restart.body')"
+    :confirm-label="t('workloads.dialog.restart.confirm')"
     @confirm="confirmRestart"
     @cancel="showRestartConfirm = false"
   />
@@ -152,21 +152,15 @@ const {
     @cancel="showForceRefreshConfirm = false"
   />
 
-  <ConfirmDangerDialog
+  <ServiceRemoveDialog
     :open="showRemoveConfirm"
-    :title="t('workloads.dialog.removeTitle')"
-    :description="t('workloads.dialog.removeDescription', { name: service?.name ?? '' })"
-    :confirm-label="t('workloads.dialog.removeConfirm')"
+    :name="service?.name ?? ''"
+    :task-count="removeTaskCount"
+    :nodes="workload?.nodes ?? []"
+    :last-seen="removeLastSeen"
+    :in-stack="!!service?.stackName"
     :protected="isProtected"
-    :opt-in-label="offersRemoveOverride ? t('dialogs.confirm.removal.overrideLabel') : undefined"
-    :opt-in-description="offersRemoveOverride ? t('dialogs.confirm.removal.overrideDescription') : undefined"
-    :used-by="removeDialogUsedBy"
-    :last-seen-used="removeDialogLastSeen"
-    :what-will-happen="[
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.specRemoved') },
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.tasksTerminated') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
-    ]"
+    :can-override="offersRemoveOverride"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
   />

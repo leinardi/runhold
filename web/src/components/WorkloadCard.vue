@@ -53,7 +53,7 @@ import UpdateBadge from './UpdateBadge.vue'
 import ReleaseBadge from './ReleaseBadge.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
-import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
+import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
 import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
@@ -199,6 +199,7 @@ async function handleRestart(e: Event) {
 }
 
 async function handleRemove() {
+  showConfirm.value = false
   await mutateWithFeedback({
     run: () => deleteService(serviceId.value),
     success: () => t('toast.workload.removeSuccess', { name: props.workload.name }),
@@ -659,17 +660,13 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
     </div>
   </article>
 
-  <ConfirmDangerDialog
+  <ServiceRemoveDialog
     :open="showConfirm"
-    :title="t('workloads.dialog.removeTitle')"
-    :description="t('workloads.dialog.removeDescription', { name: workload.name })"
-    :confirm-label="t('workloads.dialog.removeConfirm')"
+    :name="workload.name"
+    :task-count="workload.replicasRunning ?? 0"
+    :nodes="workload.nodes"
+    :in-stack="!!workload.project"
     :protected="isProtected"
-    :what-will-happen="[
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.specRemoved') },
-      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.tasksTerminated') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
-    ]"
     @confirm="handleRemove"
     @cancel="showConfirm = false"
   />

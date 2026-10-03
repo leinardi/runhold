@@ -18,9 +18,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import WorkloadDetailPage from './WorkloadDetailPage.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import ServiceRemoveDialog from '@/components/confirm/ServiceRemoveDialog.vue'
+import { RotateCw } from '@lucide/vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
@@ -169,6 +171,20 @@ function mountPage(attach = false) {
   return mountWithQuery(WorkloadDetailPage, { stubs: globalStubs, attach })
 }
 
+// The page's own restart confirmation. The Compose refresh dialog composes a ConfirmDialog too, so
+// the restart one is picked by its title rather than by position.
+function restartDialog(wrapper: VueWrapper) {
+  return wrapper.findAllComponents(ConfirmDialog).find((d) => String(d.props('title')).startsWith('Restart'))!
+}
+
+function removeDialog(wrapper: VueWrapper) {
+  return wrapper.findComponent(ServiceRemoveDialog)
+}
+
+function confirmOpenStates(wrapper: VueWrapper): unknown[] {
+  return [restartDialog(wrapper).props('open'), removeDialog(wrapper).props('open')]
+}
+
 describe('WorkloadDetailPage terminal action gating', () => {
   beforeEach(() => {
     routeMocks.query = {}
@@ -311,8 +327,7 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    expect(dialogs[0]!.props('open')).toBe(true)
+    expect(restartDialog(wrapper).props('open')).toBe(true)
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
@@ -322,8 +337,7 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    expect(dialogs[dialogs.length - 1]!.props('open')).toBe(true)
+    expect(removeDialog(wrapper).props('open')).toBe(true)
   })
 
   // The projection and the service are two queries and they race. A watcher that fired on the
@@ -347,8 +361,8 @@ describe('WorkloadDetailPage command palette deep links', () => {
 
     // The projection has resolved and the service has not: nothing may open, and nothing may be
     // consumed either.
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
-      expect(dialog.props('open')).toBe(false)
+    for (const open of confirmOpenStates(wrapper)) {
+      expect(open).toBe(false)
     }
 
     expect(routerMocks.replace).not.toHaveBeenCalled()
@@ -356,7 +370,7 @@ describe('WorkloadDetailPage command palette deep links', () => {
     releaseService(serviceFixture)
     await flushPromises()
 
-    expect(wrapper.findAllComponents(ConfirmDangerDialog)[0]!.props('open')).toBe(true)
+    expect(restartDialog(wrapper).props('open')).toBe(true)
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 
@@ -409,8 +423,8 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
-      expect(dialog.props('open')).toBe(false)
+    for (const open of confirmOpenStates(wrapper)) {
+      expect(open).toBe(false)
     }
     for (const dialog of wrapper.findAllComponents(DigestRefreshDialog)) {
       expect(dialog.props('open')).toBe(false)
@@ -425,8 +439,8 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
-      expect(dialog.props('open')).toBe(false)
+    for (const open of confirmOpenStates(wrapper)) {
+      expect(open).toBe(false)
     }
     expect(routerMocks.replace).not.toHaveBeenCalled()
   })
@@ -437,8 +451,8 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
-      expect(dialog.props('open')).toBe(false)
+    for (const open of confirmOpenStates(wrapper)) {
+      expect(open).toBe(false)
     }
   })
 })
@@ -572,6 +586,49 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
   })
 })
 
+// The preflight's task count is the blast radius, beside the current node list: tasks retention
+// keeps after a restart or an update are not part of it.
+describe('WorkloadDetailPage remove task count', () => {
+  afterEach(async () => {
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({ items: [], total: 0 })
+  })
+
+  it('counts only the tasks desired running', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'remove' }
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({
+      items: [
+        { taskId: 'task-old', nodeId: 'node-1', containerId: 'c-old', desiredState: 'shutdown', currentState: 'shutdown' },
+        { taskId: 'task-current', nodeId: 'node-1', containerId: 'c-new', desiredState: 'running', currentState: 'running' },
+      ],
+      total: 2,
+    } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(removeDialog(wrapper).props('taskCount')).toBe(1)
+  })
+})
+
+// A restart recreates tasks from the definition and loses nothing: a primary confirm, not a
+// destructive one.
+describe('WorkloadDetailPage restart confirmation', () => {
+  it('is a primary confirm with the restart glyph', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const restart = restartDialog(wrapper)
+    expect(restart.props('open')).toBe(true)
+    expect(restart.props('kind')).toBe('primary')
+    expect(restart.props('icon')).toBe(RotateCw)
+  })
+})
+
 // The remove preflight's protect verdict comes from the label the backend enforces. Reading any
 // other spelling would show a protected service as safe to remove, and its removal would then fail.
 describe('WorkloadDetailPage remove protect label', () => {
@@ -586,8 +643,7 @@ describe('WorkloadDetailPage remove protect label', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    const remove = dialogs[dialogs.length - 1]!
+    const remove = removeDialog(wrapper)
     expect(remove.props('open')).toBe(true)
 
     return remove.props('protected')
@@ -616,9 +672,7 @@ describe('WorkloadDetailPage remove protect override', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-
-    return dialogs[dialogs.length - 1]!
+    return removeDialog(wrapper)
   }
 
   it('offers an admin the override on a protected service, and sends it when ticked', async () => {
@@ -627,8 +681,7 @@ describe('WorkloadDetailPage remove protect override', () => {
     vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
 
     const remove = await openRemove({ 'runhold.prune.protect': 'true' })
-    expect(remove.props('optInLabel')).toBeTruthy()
-    expect(remove.props('optInDescription')).toBeTruthy()
+    expect(remove.props('canOverride')).toBe(true)
 
     remove.vm.$emit('confirm', true)
     await flushPromises()
@@ -642,7 +695,7 @@ describe('WorkloadDetailPage remove protect override', () => {
     vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
 
     const remove = await openRemove({})
-    expect(remove.props('optInLabel')).toBeUndefined()
+    expect(remove.props('canOverride')).toBe(false)
 
     remove.vm.$emit('confirm', false)
     await flushPromises()
@@ -1384,8 +1437,7 @@ describe('WorkloadDetailPage keyboard actions', () => {
     expect(runAction('X')).toBe(true)
     await flushPromises()
 
-    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
-    expect(dialogs[dialogs.length - 1]!.props('open')).toBe(true)
+    expect(removeDialog(wrapper).props('open')).toBe(true)
 
     const { deleteService } = await import('@/api/mutations')
     expect(vi.mocked(deleteService)).not.toHaveBeenCalled()
@@ -1399,7 +1451,7 @@ describe('WorkloadDetailPage keyboard actions', () => {
     expect(useShortcutContext().runAction('R')).toBe(true)
     await flushPromises()
 
-    expect(wrapper.findAllComponents(ConfirmDangerDialog)[0]!.props('open')).toBe(true)
+    expect(restartDialog(wrapper).props('open')).toBe(true)
 
     const { restartService } = await import('@/api/mutations')
     expect(vi.mocked(restartService)).not.toHaveBeenCalled()

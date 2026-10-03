@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
+import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
 import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
@@ -105,7 +106,7 @@ function withWorkload(overrides: Partial<Workload> = {}): Workload {
 
 const stubs = {
   Button: { template: '<button><slot /></button>' },
-  ConfirmDangerDialog: true,
+  ServiceRemoveDialog: true,
   ConditionBadge: true,
   NodeChip: true,
   StatusBadge: true,
@@ -242,6 +243,27 @@ describe('WorkloadCard restart/remove admin gating', () => {
 
     const item = removeItem(wrapper)
     expect(item.attributes('disabled')).toBeUndefined()
+  })
+
+  // The shell does not close itself on confirm, so the card must: a confirmed removal that left the
+  // dialog open would invite a second click on a service already being removed.
+  it('removes through the service dialog and closes it on confirm', async () => {
+    mocks.isAdmin.value = true
+    const { deleteService } = await import('@/api/mutations')
+    vi.mocked(deleteService).mockClear()
+    vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+
+    const wrapper = mountCard()
+    await removeItem(wrapper).trigger('click')
+    const dialog = wrapper.findComponent(ServiceRemoveDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('name')).toBe(workload.name)
+
+    dialog.vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(vi.mocked(deleteService)).toHaveBeenCalledWith(workload.id)
+    expect(wrapper.findComponent(ServiceRemoveDialog).props('open')).toBe(false)
   })
 })
 

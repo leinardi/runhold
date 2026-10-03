@@ -239,23 +239,19 @@ export function useWorkloadDetailActions(
   // The override is admin-only server-side, so only an admin is offered the switch.
   const offersRemoveOverride = computed(() => isProtected.value && isAdmin.value)
 
-  const removeDialogUsedBy = computed(() =>
-    tasks.value
-      .filter(tk => tk.containerId)
-      .map(tk => ({
-        id: tk.containerId!,
-        label: tk.containerId!.slice(0, 12),
-        href: `/containers/${tk.containerId}`,
-      })),
-  )
+  // What the remove preflight names: the tasks desired running with a container, and when the most
+  // recent task started. Retention keeps shutdown and replaced tasks for seven days, and counting
+  // those would overstate the blast radius beside a node list that names the current ones only.
+  const removeTaskCount = computed(() =>
+    tasks.value.filter(tk => tk.desiredState === 'running' && tk.containerId).length)
 
-  const removeDialogLastSeen = computed<{ timestamp: string; relative: string } | null>(() => {
+  const removeLastSeen = computed<string | null>(() => {
     const ts = tasks.value.reduce<string | null>(
       (best, tk) => (tk.startedAt && (!best || tk.startedAt > best) ? tk.startedAt : best),
       null,
     )
 
-    return ts ? { timestamp: ts, relative: formatRelative(ts) } : null
+    return ts ? formatRelative(ts) : null
   })
 
   // Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as the
@@ -344,8 +340,8 @@ export function useWorkloadDetailActions(
     showForceRefreshConfirm,
     isProtected,
     offersRemoveOverride,
-    removeDialogUsedBy,
-    removeDialogLastSeen,
+    removeTaskCount,
+    removeLastSeen,
     openRuntime,
     openInstanceRuntime,
     openRefreshConfirm,

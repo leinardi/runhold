@@ -306,18 +306,26 @@
       }
     },
     "dialog": {
-      "restartTitle": "Restart service",
-      "restartDescription": "Restart {name}? All running replicas are recreated.",
-      "restartConfirm": "Restart",
-      "removeTitle": "Remove service",
-      "removeDescription": "Remove {name}? The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
-      "removeConfirm": "Remove",
       "refreshTitle": "Refresh digest for {name}?",
       "refreshDescription": "This resolves the latest digest for the declared tag and applies it. The declared reference is unchanged.",
       "refreshConfirm": "Refresh digest",
       "forceRefreshTitle": "Force refresh digest for {name}?",
       "forceRefreshDescription": "This service is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy for this run only.",
-      "forceRefreshConfirm": "Force refresh"
+      "forceRefreshConfirm": "Force refresh",
+      "restart": {
+        "title": "Restart {name}?",
+        "body": "This forces a rolling task recreation using the existing service definition. It does not change the declared image, replicas, mounts, labels or networks.",
+        "confirm": "Restart"
+      },
+      "remove": {
+        "title": "Remove {name}?",
+        "body": "Removing {name} affects running state. Review what depends on it before continuing.",
+        "usedBy": "{tasks} task(s) on {nodes}",
+        "usedByNoNodes": "{tasks} task(s)",
+        "lastSeen": "last task started {relative}",
+        "willHappen": "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
+        "confirm": "Remove"
+      }
     },
     "refreshHistory": {
       "sectionTitle": "Refresh history",

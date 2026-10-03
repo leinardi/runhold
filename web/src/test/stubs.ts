@@ -59,6 +59,8 @@ export const dropdownStubs = {
 /** The heavy children every detail page mounts beside its own content. */
 export const baseStubs = {
   ConfirmDangerDialog: true,
+  ConfirmDialog: true,
   ContainerActionDialog: true,
+  ServiceRemoveDialog: true,
   LogsSupport: true,
 }
