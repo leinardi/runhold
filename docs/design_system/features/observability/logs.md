@@ -17,6 +17,9 @@ Required features:
   through its container's stream (`POST /api/containers/{id}/logs`), so they carry no prefix.
 - Preserve timestamps where available.
 - Download logs if practical.
+- Show the lines oldest first or newest first. The order is display-only and never restarts the
+  stream; the toggle, the live edge it moves and the header suffix are specified in
+  [Panels and overlays — Logs Tab](../ui/panels-and-overlays.md#logs-tab).
 
 Current browser streaming flow:
 
@@ -43,7 +46,8 @@ Current browser streaming flow:
   every line stamped after it, and a followed stream ends by itself shortly after `until` passes.
 - Two unsupported states end a stream with `reason: "unsupported"`, and the tab shows both the same
   way. With no lines, the reason replaces the empty viewer. After lines have arrived, it appears
-  below them, and the received lines are never hidden.
+  at the live edge (below them, or above them when the tab shows newest first), and the received
+  lines are never hidden.
     - `log_driver_unsupported`: the logging driver cannot be read back. For a service with no
       explicit driver this can arrive mid-stream, once the stream reaches a task on a node whose
       default driver cannot be read. The daemon's own text is shown.

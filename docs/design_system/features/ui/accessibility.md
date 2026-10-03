@@ -24,6 +24,9 @@ The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverab
 - Opening a panel moves focus to the panel; closing returns focus to the originating element. The runtime panel does not trap focus — it pushes the
   page, which stays reachable by Tab.
 - Modal/sheet content traps focus until dismissed.
+- An alert dialog places initial focus by its tone. A danger dialog focuses **Cancel**, so a stray `Enter` never confirms a destructive action; a
+  primary dialog focuses its confirm button. A blocked confirm stays focusable with `aria-disabled` and points at the reason with
+  `aria-describedby`. Closing a dialog returns focus to the control that opened it.
 - Skip-to-content link on every page for screen readers and keyboard users.
 
 Focus ring visual spec (2px teal outline, ~55% alpha):
@@ -40,6 +43,8 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 | Action bar | `toolbar` with descriptive `aria-label` |
 | Runtime panel (logs / terminal / inspect) | `complementary` with an `aria-label` — it pushes the page instead of covering it, so it is never `aria-modal`. Its top edge is a focusable `separator` with `aria-valuenow` / `aria-valuemin` / `aria-valuemax` in px |
 | Command palette | `combobox` + listbox pattern (W3C combobox practice) |
+| Alert dialog, danger tone | `alertdialog`, `aria-modal`, labelled by its title and described by its body — see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs) |
+| Alert dialog, primary tone | `dialog`, `aria-modal`, labelled by its title and described by its body |
 | Toasts / banners | `status` (polite) or `alert` (assertive) per severity |
 
 ## Status Colours and Badges

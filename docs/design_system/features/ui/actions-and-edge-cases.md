@@ -80,8 +80,30 @@ Targets that require preflight:
   stops (the session, and every node-local action that depends on it), what does not (everything the host is actually running), and what undoes it
   (enrolling the same hostname again, which keeps the agent's identity).
 
-On mobile the preflight is rendered as a full-screen sheet — see
-[Viewports](viewports.md#dangerous-action-preflight).
+### Blocked verdict
+
+The preflight's last row answers **Blocked?**. When the answer is yes it states the reason and a remedy, the line that says what would unblock
+the action. The confirm button stays on screen and focusable but unavailable (`aria-disabled`), and the footer says why, so an operator never
+meets a button that silently does nothing. Two kinds of block are kept apart:
+
+- **Hard block** — removal is not supported for the kind, the resource is in use, or Runhold cannot tell whether it is safe. Nothing in the dialog
+  clears it: a hard-blocked dialog offers no override at all, whether or not the resource is also protected. A decided "in use" does not reach the
+  dialog; the Remove button carries the reason in its tooltip instead.
+- **Protect label** — the target carries `runhold.prune.protect`. An admin may override it with an explicit checkbox inside the preflight. Ticking
+  it flips the verdict to "Overridden" and enables the confirm, and the override is recorded in the audit event. The checkbox starts unticked
+  every time the dialog opens.
+
+Where nothing is blocked, the same checkbox can serve as an opt-in for a wider effect, such as including protected objects in a manual prune.
+
+### Discouraged actions
+
+An action that is allowed but rarely right, such as restarting, stopping or removing a Swarm task's container, keeps a factual body and carries
+the steer in a warn note above the scope line: what the operator probably wants instead, and why. The action stays available.
+
+On mobile the preflight is rendered as a bottom sheet — see [Viewports](viewports.md#dangerous-action-preflight).
+
+Anatomy, variants, copy rules and dismissal:
+[`components/layout.md` — Alert dialogs](../../design_system/components/layout.md#alert-dialogs).
 
 Visual contract (modal anatomy, IaC-safety reassurance line):
 [`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).

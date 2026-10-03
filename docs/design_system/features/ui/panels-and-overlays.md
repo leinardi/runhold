@@ -135,9 +135,14 @@ Toolbar contents:
   has no logs to read and is not listed. While the list loads the selector holds only "All tasks", disabled; when it cannot be loaded, the
   selector's slot says "Task list unavailable" with a Retry, and the aggregated stream keeps running.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
-- **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls
-  away. Under a relative preset the stream keeps following past the moment it started: it reads from that long ago and has no end. A bounded
+- **Live tail toggle** — when enabled, add incoming lines at the live edge and keep the viewport pinned to that edge unless the operator
+  intentionally scrolls away. The live edge is the bottom when the lines run oldest first, and the top when they run newest first. Scrolling
+  back to the edge pins it again. Under a relative preset the stream keeps following past the moment it started: it reads from that long ago and has no end. A bounded
   window — a custom range with a fixed end, or any range with Live tail off — ends by itself once it has delivered that window.
+- **Sort order toggle** — directly after Live tail, a ghost icon button that flips the lines between oldest first (the default) and newest
+  first. Its icon and label name the current order and the one a click switches to. The order is display-only: flipping it reverses the lines
+  already loaded and does not restart the stream, so the line cap still keeps the newest N lines whichever way they are shown. Flipping the order
+  jumps the viewport to the new live edge. The order is kept for the browser session and survives closing and reopening the panel.
 - **Time range selector** — the Runhold `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel
   validation, custom ranges, and the committed label shown in the stream header. A preset stays relative: every stream start (a restart from
   the line cap, the Live tail toggle or the source selector included) resolves it again against the current time, so it never asks for a
@@ -158,8 +163,11 @@ Function contract:
   global service's) is named by the first 12 characters of its task ID instead. Search and download use exactly this text.
 - `<text>` is the line with its escape sequences removed. Its ANSI colour and style are shown (see
   [Logs](../observability/logs.md)), and search and download use that text.
+- The stream header ends with the order the lines are shown in: `· oldest first` or `· newest first`.
 - When the Docker logging driver does not support readable logs, or a service has no container to read, the tab must render a clear unsupported
-  state instead of an empty viewer. When lines arrived before the stream was refused, they stay, and the reason appears below them.
+  state instead of an empty viewer. When lines arrived before the stream was refused, they stay, and the reason appears at the live edge: below
+  them when oldest first, above them when newest first. The line that says a stream has ended sits at the live edge in the same way.
+- Download writes the lines in the order they are shown.
 - Historical retrieval controls must not imply the backend can always return the full history; rotation and driver limits still apply.
 
 ### Terminal Tab

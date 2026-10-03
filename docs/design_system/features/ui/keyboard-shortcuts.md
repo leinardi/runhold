@@ -29,6 +29,9 @@ Two further cases follow from the same principle — a shortcut may not take a k
 - **`Enter` belongs to whatever is focused.** With a button, link, tab or menu item focused, `Enter` activates it; only when focus is on the row
   itself (or nowhere in particular) does `Enter` open the focused row.
 
+- **`Esc` in an alert dialog belongs to the dialog.** It cancels the dialog and reaches nothing behind it: the dialog takes the key before any
+  other handler sees it, so one press never also steps the runtime panel down or gives up row focus.
+
 The `?` overlay is sampled the moment before it opens, so it lists what a key would have reached: with a drawer or a confirmation already on screen
 it shows that surface's keys, not the page's.
 

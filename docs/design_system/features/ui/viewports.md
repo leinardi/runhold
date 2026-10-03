@@ -105,7 +105,8 @@ Surfaces that cannot trivially reflow need explicit mobile design:
 - **Resources tab strip:** `overflow-x: auto` with `flex-wrap: nowrap` at ≤ 768 px so all tabs scroll horizontally.
 - **Runtime panel:** always full screen at ≤ 768 px (resize and the full-screen toggle are disabled, with the reason in the header). The command
   palette becomes a full-height sheet (100vw, no border-radius on sides).
-- **Modals:** anchor to the bottom of the screen (bottom sheet pattern, top corners rounded) at ≤ 768 px.
+- **Modals:** anchor to the bottom of the screen (bottom sheet pattern, top corners rounded) at ≤ 768 px. Alert dialogs follow the rule in
+  [Dangerous-Action Preflight](#dangerous-action-preflight) below.
 - **Multi-replica terminal selector:** desktop dropdown becomes a full-screen list on mobile; user picks the replica, then enters terminal.
 - **xterm.js terminal:** full-screen sheet on mobile; on-screen toolbar exposes `Esc`, `Tab`, `Ctrl`, arrow keys; pinch-to-zoom for font sizing.
 - **Log viewer:** full-height sheet on mobile; filter chips pin to top; `Follow tail` toggle stays visible.
@@ -134,9 +135,11 @@ replica picker as a full-screen list, and the always-full-screen rule). All four
 
 ## Dangerous-Action Preflight
 
-The preflight panel defined in [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) renders as a full-screen sheet on
-mobile so the `Used by / Protected labels / Last seen used / What will happen / Whether action is blocked` content is never truncated. The
-confirmation button stays pinned at the bottom of the sheet.
+Every alert dialog, the preflight panel defined in [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) included,
+becomes a bottom sheet at ≤ 768 px: full width, anchored to the bottom of the screen, top corners rounded. The preflight rows stack (label above
+value) so the `Used by / Protected labels / Last seen used / What will happen / Blocked?` content is never truncated. A sheet taller than the
+screen scrolls inside itself, and its footer stays pinned at the bottom with full-width buttons, so the confirm label is never cut and the reason
+a blocked confirm gives stays visible above the buttons.
 
 Visual contract for the preflight modal:
 [`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).
