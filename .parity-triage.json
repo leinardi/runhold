@@ -1,1 +1,1905 @@
-{"version":1,"clusters":[]}
+{
+  "version": 1,
+  "clusters": [
+    {
+      "id": "card-action-icon-box",
+      "title": "Card quick-action icon buttons: padding, gap and weight differ inside an identical 36x36 box",
+      "match": {
+        "scenarios": [
+          "containers",
+          "nodes",
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(Logs|Restart|Inspect|Terminal|Prune)\"( #\\d+)?$",
+        "kind": "^(padding-(left|right)|column-gap|font-weight)$",
+        "detail": "^(6px → 0px|normal → 8px|400 → 600)$"
+      },
+      "type": "harness",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/badges.css:593",
+          "says": ".cardact { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; } (no padding, gap or weight: the UA button defaults 6px / normal / 400 apply)"
+        },
+        "vue": {
+          "ref": "web/src/components/ui/button/Button.vue:50",
+          "says": ".dl-btn sets gap: var(--space-2); font-weight: semibold; .dl-btn-card-action { width: 36px; height: 36px; padding: 0 }"
+        },
+        "notes": "Icon-only buttons with no text; width and height match on every project, so none of the four properties can render. Only these four properties differ on these buttons."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "Icon-only buttons in an identical fixed box with no text: padding, gap and weight cannot render, so the difference is harness noise.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "containers": {
+          "00ffd15f7dc4": "*",
+          "01fe9369b162": "*",
+          "026f3a0bbc84": "*",
+          "02aa547b5674": "*",
+          "02e24c1fefda": "*",
+          "032b9d1d2cd8": "*",
+          "05ab2231d54f": "*",
+          "06385f8677f2": "*",
+          "06c5020294b1": "*",
+          "08bd68816e57": "*",
+          "08c82e05c1ef": "*",
+          "08cfc0caa0c2": "*",
+          "09dbc1b9efa0": "*",
+          "0a1caf6a7d9b": "*",
+          "0b78d41d8d20": "*",
+          "0cfdc4aa1bdf": "*",
+          "0def552f172e": "*",
+          "0f0010f29ce3": "*",
+          "106521cf381a": "*",
+          "11016f998949": "*",
+          "1106d2104cd0": "*",
+          "121c0c67db29": "*",
+          "131d178d4c5c": "*",
+          "141934c608d7": "*",
+          "15028af4a932": "*",
+          "1528d5e2c939": "*",
+          "164bce223ce0": "*",
+          "165296814cfd": "*",
+          "185f7a013d6e": "*",
+          "1912e30fce32": "*",
+          "1a45125de600": "*",
+          "1beed5a678bd": "*",
+          "1cbf1b97f1f1": "*",
+          "1d133174af64": "*",
+          "1db833bd0ee1": "*",
+          "1fd3573d5ddc": "*",
+          "1ffe5ffaabe0": "*",
+          "21d9340a5c13": "*",
+          "2649abfc9157": "*",
+          "26a40faf9516": "*",
+          "26b356cb2982": "*",
+          "287ffb6dc7c4": "*",
+          "293b4672e0d1": "*",
+          "2b2fa3614adb": "*",
+          "2bbee0d37e48": "*",
+          "2be0db8c449d": "*",
+          "2bebee1d694e": "*",
+          "2c4ccdc05743": "*",
+          "2c66e6b0120a": "*",
+          "2c8e6176bca1": "*",
+          "2d825029859b": "*",
+          "2f497dfca54b": "*",
+          "305d70fe0a40": "*",
+          "30ca71ce0698": "*",
+          "3362857284da": "*",
+          "34cb226c4fcb": "*",
+          "350931ea8939": "*",
+          "35b3f06e8ad4": "*",
+          "36cf14b19fb2": "*",
+          "379db08de9c6": "*",
+          "384919d8d83f": "*",
+          "3a1170c5b4a8": "*",
+          "3ab6c6b4ce07": "*",
+          "3bcfa113cbc3": "*",
+          "3dbab272bb22": "*",
+          "3eb5877db676": "*",
+          "408287faa578": "*",
+          "40985eced547": "*",
+          "40fefe5e06f6": "*",
+          "41c4cd7671e9": "*",
+          "42257409dd34": "*",
+          "433b78cd9f3c": "*",
+          "43a0ff835c0c": "*",
+          "43a5b90fab7f": "*",
+          "451101bc085c": "*",
+          "454f642bfb22": "*",
+          "456455422db9": "*",
+          "4a008b569997": "*",
+          "4bb0d8a20065": "*",
+          "4d619a354bd6": "*",
+          "4e22de08a50e": "*",
+          "4f2c52eb3e32": "*",
+          "4f7d1fc3a73e": "*",
+          "509893f25ecc": "*",
+          "51adaa55c7ca": "*",
+          "5207d2e2b76a": "*",
+          "53acf5751586": "*",
+          "53fe11910dd1": "*",
+          "54fc7dadf31f": "*",
+          "557855542952": "*",
+          "55ebb728ad69": "*",
+          "5904a14cff59": "*",
+          "5906ed959b3c": "*",
+          "593d9afd8fa4": "*",
+          "5a094c54fd11": "*",
+          "5b2ce0a68808": "*",
+          "5beb7421f32f": "*",
+          "5cfad0abc07b": "*",
+          "5d30753323c1": "*",
+          "5d85d5b83043": "*",
+          "60715caf8a95": "*",
+          "6142f9e3c164": "*",
+          "6203af4d1cdb": "*",
+          "62ba07750359": "*",
+          "62e4ef289837": "*",
+          "630a7e0f430b": "*",
+          "636d759892df": "*",
+          "63ad2991ef9f": "*",
+          "643ebec1f533": "*",
+          "64a0edf944c1": "*",
+          "64b8e3cfbc29": "*",
+          "69cdc0334584": "*",
+          "6a6bd9afb6af": "*",
+          "6b79d614e418": "*",
+          "6ba22c37e695": "*",
+          "6ec6f12f0b36": "*",
+          "718fafdac2c7": "*",
+          "74d659b2a930": "*",
+          "7521d0f6b3f8": "*",
+          "7653e07f028a": "*",
+          "76a7a81c59be": "*",
+          "76f81a2ef289": "*",
+          "774b9c25fcd2": "*",
+          "79f11665b6a0": "*",
+          "7cdf3cd43b18": "*",
+          "7d3459803c00": "*",
+          "7d90a3329b48": "*",
+          "7da90a440124": "*",
+          "7e97b596b6ac": "*",
+          "7fd5e68e30ca": "*",
+          "8033c7c3440c": "*",
+          "816605827b76": "*",
+          "81992fdbbbd2": "*",
+          "81b68397e443": "*",
+          "82b3aaef9eea": "*",
+          "843fd3db796b": "*",
+          "84782041251a": "*",
+          "84c84c3452d8": "*",
+          "85195b8b84c9": "*",
+          "85ae1eee5083": "*",
+          "85cb70d1fd98": "*",
+          "8657ea1b6d16": "*",
+          "86a2a5bf13cf": "*",
+          "86ed11deaafc": "*",
+          "87b340fa946e": "*",
+          "88d1a34a4750": "*",
+          "894b1fb552d6": "*",
+          "8d3c7f4997a8": "*",
+          "8e005bae0c77": "*",
+          "8e6dc9a6b42d": "*",
+          "936e3881d048": "*",
+          "94d06a293a9d": "*",
+          "94f31b5ca4da": "*",
+          "99f933aa1a91": "*",
+          "9a72c04e4e93": "*",
+          "9cf1af060ced": "*",
+          "9d384438cc34": "*",
+          "9dabde3c9871": "*",
+          "9db77536c494": "*",
+          "9e94ac506d36": "*",
+          "a11438dd1272": "*",
+          "a119788e23fc": "*",
+          "a2bdf902964a": "*",
+          "a32ed4f6373d": "*",
+          "a43192c22bde": "*",
+          "a549da9e1dd4": "*",
+          "a64bdc08e967": "*",
+          "a68d7c89e8b6": "*",
+          "a7f1d1c427fd": "*",
+          "a8b6e02c7c7b": "*",
+          "a8c012ca7a05": "*",
+          "a8ddbeb8545d": "*",
+          "a91b2e0daa88": "*",
+          "aa3c042fcd2e": "*",
+          "aaa239feb5a6": "*",
+          "adba61c54f74": "*",
+          "ae07fc745faf": "*",
+          "af0ebe63a1d6": "*",
+          "af957541f9ca": "*",
+          "b0bbe2fa85a1": "*",
+          "b1be9dfd73f0": "*",
+          "b2d0e01883a6": "*",
+          "b38dc2cd5d54": "*",
+          "b5d88d0d85f4": "*",
+          "b6bb6640983f": "*",
+          "b80bffcede94": "*",
+          "b8e459d914f4": "*",
+          "ba6bcc673621": "*",
+          "bab5b15b1051": "*",
+          "bb4d4d0e2420": "*",
+          "c18d3b738c41": "*",
+          "c268cd727a1c": "*",
+          "c647ae694692": "*",
+          "c6577e276a8b": "*",
+          "c885e10a2b0b": "*",
+          "c91e06a441e9": "*",
+          "c9366d300bdc": "*",
+          "cafac5634caa": "*",
+          "cbeb36bc5e90": "*",
+          "cda836c52e1e": "*",
+          "ce095e2354c3": "*",
+          "ce127084b8ed": "*",
+          "cf76267397c5": "*",
+          "cfdd28cfd8bb": "*",
+          "d0b08a6f0d67": "*",
+          "d2c7b22a5e67": "*",
+          "d320f52bcd96": "*",
+          "d3735ad34d99": "*",
+          "d398cb4305e0": "*",
+          "d3e6984c7fc1": "*",
+          "d46e1f9fe043": "*",
+          "d62de4d6661a": "*",
+          "d72984c7d440": "*",
+          "d79bc321c1c4": "*",
+          "d8699a7fc854": "*",
+          "d9348b5c57db": "*",
+          "dac6bf28a3f8": "*",
+          "db6c1a289277": "*",
+          "dbbafa2ac65e": "*",
+          "dc4da29e3b5c": "*",
+          "dcf7b05824b7": "*",
+          "de96225ef029": "*",
+          "e0b47dfa893f": "*",
+          "e17dbc82d5e7": "*",
+          "e1b2841d4b58": "*",
+          "e1b429571f94": "*",
+          "e38e1dc01f96": "*",
+          "e59492d5a32a": "*",
+          "e6818e211391": "*",
+          "e74f91e9f32a": "*",
+          "e85eaf41c639": "*",
+          "e954a5a6a661": "*",
+          "e9aa742cf158": "*",
+          "e9c4d7d2ccc7": "*",
+          "eae486927550": "*",
+          "ebeaf4527654": "*",
+          "ee8856ef9469": "*",
+          "ef9e90eafe30": "*",
+          "f004a187b69c": "*",
+          "f0ff87a07960": "*",
+          "f16853fe4bbd": "*",
+          "f2b6a19f39bc": "*",
+          "f4424a7b484b": "*",
+          "f60527cb9588": "*",
+          "f6615d24080c": "*",
+          "f7816c789e38": "*",
+          "f855f599bc92": "*",
+          "f95fe78da9f9": "*",
+          "fa8a022686c0": "*",
+          "faab04f2cc8b": "*",
+          "fb6e541a4d0f": "*",
+          "fc7a67d3ae77": "*",
+          "fd8753d52a29": "*",
+          "fe8e9f705da8": "*",
+          "fe90ac2b0044": "*",
+          "feac4f8447d1": "*"
+        },
+        "nodes": {
+          "0654c1b79a3f": "*",
+          "3446d5bc3128": "*",
+          "3effa0bd845c": "*",
+          "535f388a7a7a": "*",
+          "54bf3b4ab2ea": "*",
+          "6abf37c9ab6e": "*",
+          "75ba282267bc": "*",
+          "78551fda576a": "*",
+          "7faee5c610a5": "*",
+          "8030dabb6e7c": "*",
+          "8d4c9e1d6b5d": "*",
+          "9a46bae9b832": "*",
+          "ac93909e0a6a": "*",
+          "bf5af676f7e2": "*",
+          "c15ee7004a63": "*",
+          "d642e150a295": "*"
+        },
+        "workloads": {
+          "01fe9369b162": "*",
+          "02aa547b5674": "*",
+          "06385f8677f2": "*",
+          "06c5020294b1": "*",
+          "08c82e05c1ef": "*",
+          "08cfc0caa0c2": "*",
+          "0a1caf6a7d9b": "*",
+          "11016f998949": "*",
+          "1106d2104cd0": "*",
+          "121c0c67db29": "*",
+          "141934c608d7": "*",
+          "1528d5e2c939": "*",
+          "165296814cfd": "*",
+          "185f7a013d6e": "*",
+          "1a45125de600": "*",
+          "1beed5a678bd": "*",
+          "1d133174af64": "*",
+          "1db833bd0ee1": "*",
+          "1ffe5ffaabe0": "*",
+          "21d9340a5c13": "*",
+          "26a40faf9516": "*",
+          "26b356cb2982": "*",
+          "293b4672e0d1": "*",
+          "2d825029859b": "*",
+          "2f497dfca54b": "*",
+          "305d70fe0a40": "*",
+          "30ca71ce0698": "*",
+          "34cb226c4fcb": "*",
+          "350931ea8939": "*",
+          "379db08de9c6": "*",
+          "384919d8d83f": "*",
+          "3dbab272bb22": "*",
+          "40985eced547": "*",
+          "41c4cd7671e9": "*",
+          "42257409dd34": "*",
+          "451101bc085c": "*",
+          "454f642bfb22": "*",
+          "4d619a354bd6": "*",
+          "509893f25ecc": "*",
+          "51adaa55c7ca": "*",
+          "53acf5751586": "*",
+          "5904a14cff59": "*",
+          "5a094c54fd11": "*",
+          "5b2ce0a68808": "*",
+          "5cfad0abc07b": "*",
+          "5d85d5b83043": "*",
+          "6142f9e3c164": "*",
+          "636d759892df": "*",
+          "63ad2991ef9f": "*",
+          "64b8e3cfbc29": "*",
+          "69cdc0334584": "*",
+          "6a6bd9afb6af": "*",
+          "6b79d614e418": "*",
+          "6ba22c37e695": "*",
+          "7653e07f028a": "*",
+          "76f81a2ef289": "*",
+          "79f11665b6a0": "*",
+          "7d90a3329b48": "*",
+          "7e97b596b6ac": "*",
+          "8033c7c3440c": "*",
+          "816605827b76": "*",
+          "843fd3db796b": "*",
+          "84782041251a": "*",
+          "85195b8b84c9": "*",
+          "85ae1eee5083": "*",
+          "8657ea1b6d16": "*",
+          "86a2a5bf13cf": "*",
+          "87b340fa946e": "*",
+          "8d3c7f4997a8": "*",
+          "8e005bae0c77": "*",
+          "936e3881d048": "*",
+          "94f31b5ca4da": "*",
+          "9a72c04e4e93": "*",
+          "9cf1af060ced": "*",
+          "9d384438cc34": "*",
+          "9dabde3c9871": "*",
+          "9db77536c494": "*",
+          "a119788e23fc": "*",
+          "a43192c22bde": "*",
+          "a64bdc08e967": "*",
+          "ae07fc745faf": "*",
+          "b0bbe2fa85a1": "*",
+          "b1be9dfd73f0": "*",
+          "b2d0e01883a6": "*",
+          "b6bb6640983f": "*",
+          "b80bffcede94": "*",
+          "b8e459d914f4": "*",
+          "bab5b15b1051": "*",
+          "bb4d4d0e2420": "*",
+          "c647ae694692": "*",
+          "c91e06a441e9": "*",
+          "cafac5634caa": "*",
+          "cda836c52e1e": "*",
+          "d2c7b22a5e67": "*",
+          "d320f52bcd96": "*",
+          "d3e6984c7fc1": "*",
+          "d46e1f9fe043": "*",
+          "d72984c7d440": "*",
+          "d8699a7fc854": "*",
+          "d9348b5c57db": "*",
+          "de96225ef029": "*",
+          "e1b429571f94": "*",
+          "e6818e211391": "*",
+          "e74f91e9f32a": "*",
+          "e85eaf41c639": "*",
+          "f004a187b69c": "*",
+          "f2b6a19f39bc": "*",
+          "f60527cb9588": "*",
+          "faab04f2cc8b": "*",
+          "fc7a67d3ae77": "*",
+          "fe8e9f705da8": "*",
+          "fe90ac2b0044": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "harness",
+          "what": "Style layer stops comparing padding, column-gap and font-weight on icon-only buttons whose box is fixed (no text node), with the reason recorded in web/parity/normalize.ts",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "detail-action-button-size",
+      "title": "Detail and page action-bar buttons: kit 34px / 14px padding / 8px gap, Vue 30px / 12px / 6px",
+      "match": {
+        "scenarios": [
+          "activity",
+          "container/*",
+          "job/*",
+          "node/*",
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(?!jellyfin\")",
+        "kind": "^(height|padding-(left|right)|column-gap)$",
+        "detail": "^(34\\.0px → 30\\.0px|14px → 12px|8px → 6px)$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/actions-and-edge-cases.md:18",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:52, buttons.css:31",
+          "says": "ActionBtn renders className=\"btn secondary|primary|danger\"; .btn { height: 34px; padding: 0 var(--space-3-5); gap: var(--space-2) } (no action-bar override)"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ActionBtn.vue",
+          "says": ".act-btn.act-btn { height: 30px; padding: 0 var(--space-3); gap: var(--space-1-5) } — \"the detail bars own 30px row\""
+        },
+        "notes": "Also Activity Export and the job detail bar (ActionBtn). The width differences of the same buttons follow from padding and are not in the rule."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit is the visual reference and the spec is silent; Vue's own Button default already matches 34px, so the ActionBtn override is the outlier.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "activity": {
+          "67d8b15e1c3a": "*",
+          "6ac6d37da29a": "*",
+          "6b09be022cd6": "*",
+          "b2dc9295efab": "*"
+        },
+        "container/media-jellyfin-1": {
+          "00a13a34926b": "*",
+          "1d4bf3c89a3f": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "531ba128c4cf": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*",
+          "f5a035c3bf51": "*"
+        },
+        "container/open-speed-test": {
+          "00a13a34926b": "*",
+          "1d4bf3c89a3f": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "531ba128c4cf": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*",
+          "f5a035c3bf51": "*"
+        },
+        "job/image-check": {
+          "038abb7141f1": "*",
+          "046d747a9207": "*",
+          "190fdd0b4fb0": "*",
+          "2b71719ecb21": "*",
+          "62fe1e4c591e": "*",
+          "7b26591ed1a7": "*",
+          "7b426d52aa71": "*",
+          "86478e7ac7fb": "*",
+          "a232bb0b7172": "*",
+          "b18ac54957a7": "*",
+          "bb2eb40d9a69": "*",
+          "c0605a1fd155": "*",
+          "ccef2c48e0cf": "*",
+          "d228983cb3e8": "*",
+          "e14374805579": "*",
+          "f8de53ebcf65": "*"
+        },
+        "node/castor": {
+          "1441b9d8cc4e": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "258065737191": "*",
+          "2a4f6713df31": "*",
+          "30306c339e39": "*",
+          "311046e5b8c2": "*",
+          "3bc938c6d118": "*",
+          "3e3a858e1513": "*",
+          "4dd8784d898a": "*",
+          "746e1c6c6814": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "88d8aef4a87b": "*",
+          "8c5d52842e12": "*",
+          "9defd590bc7f": "*",
+          "ae82dd6322c3": "*",
+          "cb5f2a11aec5": "*",
+          "d1e021754acf": "*",
+          "d964cc32ba82": "*",
+          "e4da3fe393df": "*",
+          "e7777abe3b6c": "*",
+          "fbc3e0c63c0e": "*",
+          "fcdfead55306": "*"
+        },
+        "node/helios": {
+          "1441b9d8cc4e": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "258065737191": "*",
+          "2a4f6713df31": "*",
+          "30306c339e39": "*",
+          "311046e5b8c2": "*",
+          "3bc938c6d118": "*",
+          "3e3a858e1513": "*",
+          "4dd8784d898a": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "88d8aef4a87b": "*",
+          "8c5d52842e12": "*",
+          "ae82dd6322c3": "*",
+          "cb5f2a11aec5": "*",
+          "d1e021754acf": "*",
+          "d964cc32ba82": "*",
+          "e4da3fe393df": "*",
+          "fbc3e0c63c0e": "*"
+        },
+        "workload/jellyfin": {
+          "1611a98d5475": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "2565dc4f16a2": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "7e23f0b5e137": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "db40aa283d69": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*"
+        },
+        "workload/rabbitmq": {
+          "1611a98d5475": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "2565dc4f16a2": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "7e23f0b5e137": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "db40aa283d69": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*"
+        },
+        "workload/speedtest": {
+          "1611a98d5475": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "2565dc4f16a2": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "7e23f0b5e137": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "db40aa283d69": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*"
+        },
+        "workload/traefik": {
+          "1611a98d5475": "*",
+          "1e67e9af6d77": "*",
+          "1f1f5f0fa662": "*",
+          "2565dc4f16a2": "*",
+          "37e83cc912b3": "*",
+          "42d57c40a515": "*",
+          "4954781250ba": "*",
+          "65b996d32748": "*",
+          "71eb16c8e343": "*",
+          "78fcee87d25e": "*",
+          "7bfd654ed5c8": "*",
+          "7e23f0b5e137": "*",
+          "9c3d3d7469ec": "*",
+          "a22f1969ffeb": "*",
+          "a2b54dfb43f2": "*",
+          "a7f262f41434": "*",
+          "d1d745ff164c": "*",
+          "db40aa283d69": "*",
+          "e8162dd58c63": "*",
+          "ec25207b3ea4": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ActionBtn (web/src/components/detail/ActionBtn.vue) default size goes to the .btn contract: 34px height, var(--space-3-5) padding, var(--space-2) gap",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "resource-inspect-label",
+      "title": "Resource row Inspect icon button: kit names it \"Inspect JSON\", Vue \"Inspect\"",
+      "match": {
+        "scenarios": [
+          "resources/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^button \"Inspect JSON\" → \"Inspect\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:26",
+          "says": "The shared Actions column for each row contains: Inspect + Show consumers icon buttons"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:72",
+          "says": "<button className=\"iconact\" title=\"Inspect JSON\" aria-label=\"Inspect JSON\">"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ResourceTable.vue:269, i18n en/resources.json",
+          "says": ":aria-label=\"t('resources.action.inspect')\" → \"Inspect\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "resources.md names the action Inspect; Vue already follows it.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "resources/configs": {
+          "a5bc46b81d9d": "*",
+          "aa548922e68a": "*",
+          "e93204b2dcd0": "*"
+        },
+        "resources/images": {
+          "1dfa057f6511": "*",
+          "5c3b30839d16": "*",
+          "70b45deee8c1": "*",
+          "9b0b50b71751": "*",
+          "f2cbc74c94f4": "*"
+        },
+        "resources/networks": {
+          "3333eee1759c": "*",
+          "49189c8322b0": "*",
+          "7dd3e59889c2": "*",
+          "b2f958e998b6": "*",
+          "b3d3a9f4ec3a": "*"
+        },
+        "resources/secrets": {
+          "0f8ec4f4714e": "*",
+          "1dc2b2cda9ef": "*",
+          "9979dc0f5f46": "*",
+          "b37e3f2638a5": "*",
+          "d48f3b1b3790": "*",
+          "d680ed638841": "*"
+        },
+        "resources/volumes": {
+          "16d9150b0b97": "*",
+          "2cbc582cfb07": "*",
+          "98f9c1e57d82": "*",
+          "c11032e2968d": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Resources.jsx Inspect icon buttons: title and aria-label \"Inspect\" instead of \"Inspect JSON\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Resources.jsx Inspect label change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "sidebar-rail-item-padding",
+      "title": "Tablet icon rail: kit nav items 43px wide with no padding, Vue 51px with 10px padding",
+      "match": {
+        "scenarios": null,
+        "projects": [
+          "dark-comfortable-narrow",
+          "dark-compact-narrow",
+          "light-comfortable-narrow",
+          "light-compact-narrow"
+        ],
+        "layer": "style",
+        "path": "^sidebar > button \"(?!Demo state\")",
+        "kind": "^(width|padding-(top|right|bottom|left))$",
+        "detail": "^(43\\.0px → 51\\.0px|0px → 10px)$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/viewports.md:24",
+          "says": "Tablet ≤ 1024 px: Sidebar collapses to 60px icon rail (silent on item size and padding)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:3447",
+          "says": "@media (max-width: 1024px) { .sidebar { padding: var(--space-3-5) var(--space-2) } .nav-item { justify-content: center; padding: 0 } }"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Sidebar.vue:423",
+          "says": "@media (max-width: 1024px) { .sidebar { width: 60px; padding: var(--space-3-5) var(--space-1) } .sidebar__link { justify-content: center; padding: var(--space-2-5) } }"
+        },
+        "notes": "Both rails are 60px; the item box is 43px in the kit (8px sidebar inset) and 51px in Vue (4px inset). Demo state is excluded (demo-only control)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The spec only fixes the 60px rail width; the kit is the visual reference for the item box.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "activity": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "containers": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "dashboard": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "maintenance": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "nodes": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "state/controller-lost": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "workloads": {
+          "01473e48d295": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "06f914a952d6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "11e052417738": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "12e1ab4f5949": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2e4bbd7f8e9f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48c1f8f60a24": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4d7f8124f7b4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "50b6bccf332e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59fdd688448b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5d63bb3670ea": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "674d54720c62": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "71d01ab1fcf4": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "76a02c84060f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a179769d9154": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a5681cbed6a5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "abddd385f9fb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae6c844c5fd2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb4b4efcf826": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bf96be0964f2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c3c56d081867": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cd4ef1bef01d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d0718f66f597": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e36132bdb7fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e8b5f4b8fde5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fd397f1787d5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Tablet rail in web/src/layouts/Sidebar.vue: sidebar inset var(--space-2) and nav items padding 0, as console.css (max-width: 1024px)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    }
+  ]
+}
