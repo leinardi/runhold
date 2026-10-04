@@ -22,8 +22,8 @@
 
 import { defineConfig } from '@playwright/test'
 
-import { PROTO_ORIGIN, VUE_ORIGIN } from './parity/drivers'
-import { assertNoPlaywrightFilters, selectionFromEnv, type ParityProject } from './parity/selection'
+import { PROTO_ORIGIN, VUE_ORIGIN } from './parity/drivers.ts'
+import { assertNoPlaywrightFilters, selectionFromEnv, type ParityProject } from './parity/selection.ts'
 
 assertNoPlaywrightFilters(process.argv)
 const selection = selectionFromEnv(process.env)

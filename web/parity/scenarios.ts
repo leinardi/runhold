@@ -21,7 +21,7 @@
 // rendered pages are compared. Steps name fixtures from data.js, never selectors: how each side
 // reaches a fixture lives in drivers.ts, so a markup change on one side is one driver edit.
 
-import { REGIONS, type Region } from './compare/content'
+import { REGIONS, type Region } from './compare/content.ts'
 
 export type View =
   | 'dashboard'

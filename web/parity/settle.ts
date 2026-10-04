@@ -22,10 +22,10 @@
 
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 
-import { FIXTURE_NOW } from '../src/demo/time'
-import { routeThroughCdnCache } from './cdnCache'
-import type { SideDriver } from './drivers'
-import { VIEWPORTS, type ParityProject } from './selection'
+import { FIXTURE_NOW } from '../src/demo/time.ts'
+import { routeThroughCdnCache } from './cdnCache.ts'
+import type { SideDriver } from './drivers.ts'
+import { VIEWPORTS, type ParityProject } from './selection.ts'
 
 // Loading placeholders on either side; while one is in the page the page has not rendered yet.
 const SKELETONS = '.skel, .skel-row, .skeleton, .skeleton-card, .inv-skeleton'

@@ -24,9 +24,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import type { Finding } from './findings'
-import { writeFileAtomically } from './records'
-import { ALL_PROJECTS, pairKey, type Pair } from './selection'
+import type { Finding } from './findings.ts'
+import { writeFileAtomically } from './records.ts'
+import { ALL_PROJECTS, pairKey, type Pair } from './selection.ts'
 
 const BASELINE_FILE = fileURLToPath(new URL('../../.parity-baseline', import.meta.url))
 

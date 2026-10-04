@@ -23,8 +23,8 @@
 
 import type { Locator, Page } from '@playwright/test'
 
-import type { Region } from './compare/content'
-import type { Job, ResourceTab, SettingsSection, View } from './scenarios'
+import type { Region } from './compare/content.ts'
+import type { Job, ResourceTab, SettingsSection, View } from './scenarios.ts'
 
 export type Side = 'proto' | 'vue'
 

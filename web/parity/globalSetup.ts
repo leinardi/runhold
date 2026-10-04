@@ -23,8 +23,8 @@
 
 import { randomUUID } from 'node:crypto'
 
-import { startRun } from './records'
-import { expectedPairs, selectionFromEnv } from './selection'
+import { startRun } from './records.ts'
+import { expectedPairs, selectionFromEnv } from './selection.ts'
 
 export default function globalSetup(): void {
   const selection = selectionFromEnv(process.env)

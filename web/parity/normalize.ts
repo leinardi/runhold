@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { AriaNode } from './compare/ariaTree'
+import type { AriaNode } from './compare/ariaTree.ts'
 
 // What the comparison deliberately treats as equal. Every rule here hides a class of difference from
 // the harness for good, so each one says why that difference is not one a person would see.

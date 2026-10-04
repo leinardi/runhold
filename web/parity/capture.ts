@@ -22,11 +22,11 @@
 
 import type { Locator, Page } from '@playwright/test'
 
-import { parseAriaSnapshot, type AriaNode } from './compare/ariaTree'
-import type { Region, RegionTrees } from './compare/content'
-import { collectStyles, type StyledElement } from './compare/style'
-import type { SideDriver } from './drivers'
-import { normalizeTree } from './normalize'
+import { parseAriaSnapshot, type AriaNode } from './compare/ariaTree.ts'
+import type { Region, RegionTrees } from './compare/content.ts'
+import { collectStyles, type StyledElement } from './compare/style.ts'
+import type { SideDriver } from './drivers.ts'
+import { normalizeTree } from './normalize.ts'
 
 // Landmarks a shell alert sits outside of: anything inside them belongs to that region already.
 const REGION_ROOTS = 'main, header, nav, aside, [role=dialog], [role=alertdialog]'

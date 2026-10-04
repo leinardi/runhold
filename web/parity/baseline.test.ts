@@ -24,9 +24,9 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { formatBaseline, judgePair, loadBaseline, mergeBaseline, parseBaseline, writeBaseline, type BaselineEntry } from './baseline'
-import type { Finding } from './findings'
-import { ALL_PROJECTS, pairKey, type Pair } from './selection'
+import { formatBaseline, judgePair, loadBaseline, mergeBaseline, parseBaseline, writeBaseline, type BaselineEntry } from './baseline.ts'
+import type { Finding } from './findings.ts'
+import { ALL_PROJECTS, pairKey, type Pair } from './selection.ts'
 
 const finding = (detail: string): Finding => ({ layer: 'content', path: 'main', kind: 'missing', detail })
 const entry = (pair: Pair, detail: string, reason = 'known'): BaselineEntry => ({ ...pair, ...finding(detail), reason })

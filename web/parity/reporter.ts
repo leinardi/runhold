@@ -23,11 +23,11 @@
 
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter'
 
-import { identity, isOrphan, loadBaseline, mergeBaseline, writeBaseline, type BaselineEntry } from './baseline'
-import { computeCoverage, writeRefusals } from './judge'
-import { readExpected, readRecords } from './records'
-import { SCENARIOS } from './scenarios'
-import { ALL_PROJECTS, pairKey, selectionFromEnv, type Pair } from './selection'
+import { identity, isOrphan, loadBaseline, mergeBaseline, writeBaseline, type BaselineEntry } from './baseline.ts'
+import { computeCoverage, writeRefusals } from './judge.ts'
+import { readExpected, readRecords } from './records.ts'
+import { SCENARIOS } from './scenarios.ts'
+import { ALL_PROJECTS, pairKey, selectionFromEnv, type Pair } from './selection.ts'
 
 function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`

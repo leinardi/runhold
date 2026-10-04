@@ -21,7 +21,7 @@
 // coverage check and the baseline merge) reads the selection from here, so the set a run was asked to
 // cover and the set it is judged against cannot drift apart.
 
-import { SCENARIOS, type Scenario } from './scenarios'
+import { SCENARIOS, type Scenario } from './scenarios.ts'
 
 export type Theme = 'light' | 'dark'
 export type Density = 'comfortable' | 'compact'

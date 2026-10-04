@@ -20,8 +20,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { Scenario } from './scenarios'
-import { assertNoPlaywrightFilters, expectedPairs, filterScenarios, selectionFromEnv } from './selection'
+import type { Scenario } from './scenarios.ts'
+import { assertNoPlaywrightFilters, expectedPairs, filterScenarios, selectionFromEnv } from './selection.ts'
 
 const scenarios: Scenario[] = [
   { id: 'dashboard', steps: [], regions: ['main'] },

@@ -23,17 +23,17 @@
 
 import { test as base, type Browser, type Page } from '@playwright/test'
 
-import { judgePair, loadBaseline, type BaselineEntry } from './baseline'
-import { capture } from './capture'
-import { compareContent } from './compare/content'
-import { compareStyles } from './compare/style'
-import { attachVisual } from './compare/visual'
-import * as drivers from './drivers'
-import { numberDuplicates, type Finding } from './findings'
-import { writeRecord, type RecordStatus } from './records'
-import type { Scenario, Step } from './scenarios'
-import { ALL_PROJECTS, DEFAULT_PROJECT, selectionFromEnv, type ParityProject } from './selection'
-import { openSide, waitForSettled } from './settle'
+import { judgePair, loadBaseline, type BaselineEntry } from './baseline.ts'
+import { capture } from './capture.ts'
+import { compareContent } from './compare/content.ts'
+import { compareStyles } from './compare/style.ts'
+import { attachVisual } from './compare/visual.ts'
+import * as drivers from './drivers.ts'
+import { numberDuplicates, type Finding } from './findings.ts'
+import { writeRecord, type RecordStatus } from './records.ts'
+import type { Scenario, Step } from './scenarios.ts'
+import { ALL_PROJECTS, DEFAULT_PROJECT, selectionFromEnv, type ParityProject } from './selection.ts'
+import { openSide, waitForSettled } from './settle.ts'
 
 const test = base.extend<{ project: ParityProject }>({
   // Overridden per project by playwright.config.ts.

@@ -20,9 +20,9 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { computeCoverage, writeRefusals } from './judge'
-import type { RunRecord } from './records'
-import { pairKey, type Pair } from './selection'
+import { computeCoverage, writeRefusals } from './judge.ts'
+import type { RunRecord } from './records.ts'
+import { pairKey, type Pair } from './selection.ts'
 
 const pairs: Pair[] = [
   { project: 'p', scenario: 'one' },

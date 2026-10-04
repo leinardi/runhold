@@ -20,9 +20,9 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { normalizeTree } from '../normalize'
-import { parseAriaSnapshot } from './ariaTree'
-import { compareContent, textChange, type RegionTrees } from './content'
+import { normalizeTree } from '../normalize.ts'
+import { parseAriaSnapshot } from './ariaTree.ts'
+import { compareContent, textChange, type RegionTrees } from './content.ts'
 
 function trees(main: string): RegionTrees {
   return { sidebar: [], banner: [], 'shell-alerts': [], main: normalizeTree(parseAriaSnapshot(main)), dialogs: [] }

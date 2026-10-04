@@ -25,8 +25,8 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { Finding } from './findings'
-import type { BaselineMode, Matrix, Pair } from './selection'
+import type { Finding } from './findings.ts'
+import type { BaselineMode, Matrix, Pair } from './selection.ts'
 
 const RUN_DIR = fileURLToPath(new URL('./.run/', import.meta.url))
 const EXPECTED_FILE = path.join(RUN_DIR, 'expected.json')

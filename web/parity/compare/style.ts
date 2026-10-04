@@ -24,9 +24,9 @@
 
 import type { Page } from '@playwright/test'
 
-import { finding, type Finding } from '../findings'
-import { roleClass } from '../normalize'
-import type { Region } from './content'
+import { finding, type Finding } from '../findings.ts'
+import { roleClass } from '../normalize.ts'
+import type { Region } from './content.ts'
 
 export interface StyledElement {
   region: Region

@@ -20,9 +20,9 @@
 // The rules the reporter applies to a finished run, kept free of Playwright so they can be tested on
 // their own: which expected pairs count as compared, and why a run may not write the baseline.
 
-import type { Finding } from './findings'
-import type { RunRecord } from './records'
-import { pairKey, type Pair } from './selection'
+import type { Finding } from './findings.ts'
+import type { RunRecord } from './records.ts'
+import { pairKey, type Pair } from './selection.ts'
 
 // Test outcomes that mean the test did not run to its end, whatever its record says.
 const UNFINISHED: ReadonlySet<string> = new Set(['skipped', 'interrupted', 'timedOut'])

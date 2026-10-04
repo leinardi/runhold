@@ -21,9 +21,9 @@
 // by role and name with a longest common subsequence, so one missing row is one finding rather than a
 // cascade of "changed" for every row after it.
 
-import { finding, type Finding } from '../findings'
-import { comparableAttrs, normalizeText, roleClass } from '../normalize'
-import type { AriaNode } from './ariaTree'
+import { finding, type Finding } from '../findings.ts'
+import { comparableAttrs, normalizeText, roleClass } from '../normalize.ts'
+import type { AriaNode } from './ariaTree.ts'
 
 // The regions a page is read in. A region the page does not render at all is an empty list, so a
 // region one side has and the other lacks shows up as findings rather than as an error.

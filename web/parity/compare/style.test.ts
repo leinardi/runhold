@@ -20,7 +20,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { compareStyles, type StyledElement } from './style'
+import { compareStyles, type StyledElement } from './style.ts'
 
 const base = {
   'font-size': '13px',
