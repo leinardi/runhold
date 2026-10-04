@@ -2,17 +2,80 @@
   "version": 1,
   "clusters": [
     {
-      "id": "card-action-icon-box",
-      "title": "Card quick-action icon buttons: padding, gap and weight differ inside an identical 36x36 box",
+      "id": "activity-fixture-times",
+      "title": "Activity timestamps: data.js t and rel disagree with the fixture anchor, so Vue shows them 25 minutes older",
       "match": {
         "scenarios": [
+          "activity",
+          "dashboard"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > region \"Recent activity\")? > time$",
+        "kind": "^changed$",
+        "detail": "^text \"\\d+[mh] ago\" → \"\\d+[mh] ago\"$"
+      },
+      "type": "fixture",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1767",
+          "says": "t: \"2026-06-03 14:01\", rel: \"4m ago\" — rel implies now = 14:05; the kit renders rel"
+        },
+        "vue": {
+          "ref": "web/src/demo/time.ts:23, web/src/demo/adapter/audit.ts:75",
+          "says": "FIXTURE_NOW = 2026-06-03T14:30Z; the adapter converts t, so 14:01 renders as 29m ago"
+        },
+        "notes": "Every data.js activity row has t = 14:05 - rel, 25 minutes off the 14:30 anchor the rest of the fixture uses."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "data.js activity t and rel disagree with the 14:30 fixture anchor; fixing t keeps one source of truth and leaves the adapter alone.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "activity": {
+          "09aa9d7e411c": "*",
+          "9f4074fc2246": "*",
+          "b3b20fdb86be": "*",
+          "d35299058022": "*",
+          "e2934683050c": "*"
+        },
+        "dashboard": {
+          "57280a50bea9": "*",
+          "9f4984478220": "*",
+          "ad83bc1d9330": "*",
+          "d98abdfc4bef": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "fixture",
+          "what": "Shift every data.js activity t by +25 minutes so t = FIXTURE_NOW (2026-06-03 14:30) - rel",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "card-action-icon-box",
+      "title": "Icon-only buttons (card actions, row icon actions, jump and pager arrows): padding, gap and weight differ inside an identical fixed box",
+      "match": {
+        "scenarios": [
+          "activity",
           "containers",
+          "job/*",
           "nodes",
+          "resources/*",
           "workloads"
         ],
         "projects": null,
         "layer": "style",
-        "path": "^main > button \"(Logs|Restart|Inspect|Terminal|Prune)\"( #\\d+)?$",
+        "path": "^main > button \"(Logs|Restart|Inspect|Terminal|Prune|Remove|Show consumers|Re-check for updates|Next page|Previous page|Open (container|node|workload) [^\"]+)\"( #\\d+)?$",
         "kind": "^(padding-(left|right)|column-gap|font-weight)$",
         "detail": "^(6px → 0px|normal → 8px|400 → 600)$"
       },
@@ -27,7 +90,7 @@
           "ref": "web/src/components/ui/button/Button.vue:50",
           "says": ".dl-btn sets gap: var(--space-2); font-weight: semibold; .dl-btn-card-action { width: 36px; height: 36px; padding: 0 }"
         },
-        "notes": "Icon-only buttons with no text; width and height match on every project, so none of the four properties can render. Only these four properties differ on these buttons."
+        "notes": "Icon-only buttons with no text; width and height match on every project, so none of the four properties can render. Only these four properties differ on these buttons. Extended 2026-10-04 to the .iconact and .act-jump icon-only buttons (resource rows, Activity jump arrows, job pager), where only the UA 6px padding differs."
       },
       "decision": {
         "kind": "confirmation",
@@ -38,6 +101,20 @@
         "on": "2026-10-04"
       },
       "owned": {
+        "activity": {
+          "25d48ad6c5a9": "*",
+          "5737bc6a499d": "*",
+          "626a496cc341": "*",
+          "644334792273": "*",
+          "75e5aa3805ff": "*",
+          "9817e28b21fe": "*",
+          "b12f97285399": "*",
+          "b5576c47721f": "*",
+          "c170e623fc8e": "*",
+          "cb64d36cf52a": "*",
+          "db5232513793": "*",
+          "e8e2035f6d43": "*"
+        },
         "containers": {
           "00ffd15f7dc4": "*",
           "01fe9369b162": "*",
@@ -296,6 +373,12 @@
           "fe90ac2b0044": "*",
           "feac4f8447d1": "*"
         },
+        "job/image-check": {
+          "24f4b08a3261": "*",
+          "4409527dd333": "*",
+          "b43eb9d36e0d": "*",
+          "e429717c0189": "*"
+        },
         "nodes": {
           "0654c1b79a3f": "*",
           "3446d5bc3128": "*",
@@ -313,6 +396,108 @@
           "bf5af676f7e2": "*",
           "c15ee7004a63": "*",
           "d642e150a295": "*"
+        },
+        "resources/configs": {
+          "1b3d4f8ead22": "*",
+          "1d49d72e462b": "*",
+          "2d2d7395c0e8": "*",
+          "522e9b7f0aaf": "*",
+          "5d7031968256": "*",
+          "750d2be25f01": "*",
+          "76e80c973d56": "*",
+          "979efe185af1": "*",
+          "a29280ad2ffc": "*",
+          "aa7fdeb1cd7e": "*",
+          "cdbaae2f30f9": "*",
+          "dc03d6e4ae76": "*"
+        },
+        "resources/images": {
+          "083e0bcd5721": "*",
+          "2d2d7395c0e8": "*",
+          "31471711d174": "*",
+          "3a6617cc3aeb": "*",
+          "43fb21c360b1": "*",
+          "4a03cd07478e": "*",
+          "4a84fd9d38b0": "*",
+          "5d7031968256": "*",
+          "65ccaab1eb74": "*",
+          "660289abc655": "*",
+          "69feffb11b76": "*",
+          "750d2be25f01": "*",
+          "76e80c973d56": "*",
+          "85c2b6b13145": "*",
+          "9efa1db2ed6a": "*",
+          "b8c8fc74fc43": "*",
+          "cdbaae2f30f9": "*",
+          "dc03d6e4ae76": "*",
+          "ef29dab09a09": "*",
+          "f923fc96446e": "*"
+        },
+        "resources/networks": {
+          "083e0bcd5721": "*",
+          "1b3d4f8ead22": "*",
+          "1d49d72e462b": "*",
+          "2d2d7395c0e8": "*",
+          "2e6f50d3eebc": "*",
+          "3a6617cc3aeb": "*",
+          "522e9b7f0aaf": "*",
+          "5d7031968256": "*",
+          "65ccaab1eb74": "*",
+          "6fed7ee5a1aa": "*",
+          "750d2be25f01": "*",
+          "76e80c973d56": "*",
+          "979efe185af1": "*",
+          "9efa1db2ed6a": "*",
+          "a29280ad2ffc": "*",
+          "a621d3fd6721": "*",
+          "aa7fdeb1cd7e": "*",
+          "cdbaae2f30f9": "*",
+          "dc03d6e4ae76": "*",
+          "fe6aa56b5fd6": "*"
+        },
+        "resources/secrets": {
+          "083e0bcd5721": "*",
+          "094c4452c696": "*",
+          "1b3d4f8ead22": "*",
+          "1d49d72e462b": "*",
+          "27402d7fff62": "*",
+          "2d2d7395c0e8": "*",
+          "2e6f50d3eebc": "*",
+          "3a6617cc3aeb": "*",
+          "522e9b7f0aaf": "*",
+          "5d7031968256": "*",
+          "65ccaab1eb74": "*",
+          "6fed7ee5a1aa": "*",
+          "750d2be25f01": "*",
+          "76e80c973d56": "*",
+          "86e00dffbb74": "*",
+          "979efe185af1": "*",
+          "9efa1db2ed6a": "*",
+          "a29280ad2ffc": "*",
+          "a621d3fd6721": "*",
+          "aa7fdeb1cd7e": "*",
+          "c2debfc98118": "*",
+          "cdbaae2f30f9": "*",
+          "dc03d6e4ae76": "*",
+          "fe6aa56b5fd6": "*"
+        },
+        "resources/volumes": {
+          "1b3d4f8ead22": "*",
+          "1d49d72e462b": "*",
+          "2d2d7395c0e8": "*",
+          "522e9b7f0aaf": "*",
+          "5d7031968256": "*",
+          "65ccaab1eb74": "*",
+          "750d2be25f01": "*",
+          "76e80c973d56": "*",
+          "979efe185af1": "*",
+          "9efa1db2ed6a": "*",
+          "a29280ad2ffc": "*",
+          "a621d3fd6721": "*",
+          "aa7fdeb1cd7e": "*",
+          "cdbaae2f30f9": "*",
+          "dc03d6e4ae76": "*",
+          "fe6aa56b5fd6": "*"
         },
         "workloads": {
           "01fe9369b162": "*",
@@ -691,6 +876,301 @@
         {
           "target": "vue",
           "what": "ActionBtn (web/src/components/detail/ActionBtn.vue) default size goes to the .btn contract: 34px height, var(--space-3-5) padding, var(--space-2) gap",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "detail-back-button",
+      "title": "Detail-page back button: kit ghost sm button, Vue plain text link",
+      "match": {
+        "scenarios": [
+          "container/*",
+          "job/*",
+          "node/*",
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(Workloads|Nodes|Containers|Maintenance)\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:101",
+          "says": "Back button, H1 with node name + agent pill ... (silent on its styling; maintenance.md:72 calls it a back link)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:108",
+          "says": "<button className=\"btn ghost sm\" style={{ marginBottom: var(--space-2-5), paddingLeft: var(--space-1-5) }}><Icon chevron-left 15 />Nodes</button> → 28px, radius 7px, weight 600, gap 8px, ghost hover fill"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/WorkloadDetailHeader.vue:231, NodeDetailPage.vue:97",
+          "says": ".back-btn { gap: var(--space-1); color: var(--fg-muted); background: none; border: none; padding: 0 0 var(--space-2) } → weight 400, no radius or hover fill; on node and container detail the button stretches the full row (1156px desktop)"
+        },
+        "notes": "Same back control on workload, container, node and job detail."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit's ghost sm button is the visual reference; the spec only names a back button. Following it also sizes the hit area to its content instead of the full row.",
+        "revisit": null,
+        "on": "2026-10-04"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "190c4171bc80": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "20dd4c984b34": "*",
+          "39aaff96a031": "*",
+          "4e0c347b6f20": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "63848f9b910e": "*",
+          "70f4f9b4e3bb": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "86e6b1fa9abf": "*",
+          "96e80c7c532b": "*",
+          "a0454e255734": "*",
+          "b145b602fed7": "*",
+          "c47b8874633c": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "d9db0063d8a9": "*"
+        },
+        "container/open-speed-test": {
+          "190c4171bc80": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "20dd4c984b34": "*",
+          "39aaff96a031": "*",
+          "4e0c347b6f20": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "63848f9b910e": "*",
+          "70f4f9b4e3bb": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "86e6b1fa9abf": "*",
+          "96e80c7c532b": "*",
+          "a0454e255734": "*",
+          "b145b602fed7": "*",
+          "c47b8874633c": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "d9db0063d8a9": "*"
+        },
+        "job/image-check": {
+          "1d127c54e153": "*",
+          "2552db98a79b": "*",
+          "28ba96c2d02f": "*",
+          "40bc5fbeba91": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "43048a4116b0": "*",
+          "645cfcaa618f": "*",
+          "b7aba345669f": "*",
+          "ca0830eb366b": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d0e54141a4dd": "*",
+          "e132dbf6ab4e": "*"
+        },
+        "node/castor": {
+          "1efc64b88722": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "3b13b8feaccc": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "58a37cc4e01e": "*",
+          "62db3f86c11b": "*",
+          "7682600e0930": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "771ce70960a7": "*",
+          "9bbdbd00a913": "*",
+          "a25ac2157327": "*",
+          "b4df1f4f9eb1": "*",
+          "f835921c73b2": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "node/helios": {
+          "1efc64b88722": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "3b13b8feaccc": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "58a37cc4e01e": "*",
+          "62db3f86c11b": "*",
+          "7682600e0930": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "771ce70960a7": "*",
+          "9bbdbd00a913": "*",
+          "a25ac2157327": "*",
+          "b4df1f4f9eb1": "*",
+          "f835921c73b2": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "workload/jellyfin": {
+          "348211707f12": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3e520c455d97": "*",
+          "527a276b6e1d": "*",
+          "5c72497884de": "*",
+          "5fcdcf2454ec": "*",
+          "791da0a7aab6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "9cffd933f759": "*",
+          "b9a9f919a62e": "*",
+          "faa852efe052": "*",
+          "fda1c565d2ba": "*"
+        },
+        "workload/rabbitmq": {
+          "348211707f12": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3e520c455d97": "*",
+          "527a276b6e1d": "*",
+          "5c72497884de": "*",
+          "5fcdcf2454ec": "*",
+          "791da0a7aab6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "9cffd933f759": "*",
+          "b9a9f919a62e": "*",
+          "faa852efe052": "*",
+          "fda1c565d2ba": "*"
+        },
+        "workload/speedtest": {
+          "348211707f12": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3e520c455d97": "*",
+          "527a276b6e1d": "*",
+          "5c72497884de": "*",
+          "5fcdcf2454ec": "*",
+          "791da0a7aab6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "9cffd933f759": "*",
+          "b9a9f919a62e": "*",
+          "faa852efe052": "*",
+          "fda1c565d2ba": "*"
+        },
+        "workload/traefik": {
+          "348211707f12": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3e520c455d97": "*",
+          "527a276b6e1d": "*",
+          "5c72497884de": "*",
+          "5fcdcf2454ec": "*",
+          "791da0a7aab6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "9cffd933f759": "*",
+          "b9a9f919a62e": "*",
+          "faa852efe052": "*",
+          "fda1c565d2ba": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Detail back control (WorkloadDetailHeader, ContainerDetailHeader, NodeDetailPage, MaintenanceJobDetailPage) uses the ghost sm Button with var(--space-1-5) left padding, sized to its content",
           "done": false
         }
       ],
