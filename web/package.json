@@ -18,7 +18,7 @@
     "test:cov": "vitest run --coverage",
     "parity": "playwright test",
     "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port 5180 --strictPort",
-    "parity:serve:prototype": "python3 -m http.server --directory ../docs/design_system --bind 127.0.0.1 5181"
+    "parity:serve:prototype": "python3 -m http.server --directory ../docs/design_system --bind 127.0.0.1 5181 2>/dev/null"
   },
   "dependencies": {
     "@lucide/vue": "^1.48.0",
