@@ -106,6 +106,13 @@ One cluster per commit.
    `make demo-parity-update MATRIX=full SCENARIO=<required scenarios>`: every scenario the cluster
    owns an entry in, plus every scenario its rule names.
 4. `close <id>`; it refuses until no owned entry is present and nothing new matches.
+
+   A fix can change text that undecided baselined differences carry (a fixture clock, a label), so
+   they come back as new under a new identity. Carry them over only when the cluster has an action
+   that says so, and only when every new difference in a full run pairs with a gone one of the same
+   scenario, layer, path and kind, its detail differing only in that text. Then run
+   `make demo-parity-accept MATRIX=full REASON="..."` in place of the update in step 3, with a
+   reason naming the cluster. Anything else new stops the fix.
 5. Commit the code, `.parity-baseline` and `.parity-triage.json` together:
    - `fix(web)` for Vue;
    - `test(demo)` for the adapter;
@@ -122,6 +129,7 @@ Delete the `open` clusters that have no decision, keep every other cluster, then
 ## Never
 
 - Hand-edit `owned`, `resolution` or `.parity-baseline`: only the helper writes them.
-- Accept in bulk, or accept anything the user did not decide.
+- Accept in bulk, or accept anything the user did not decide. The one exception is the
+  re-identification carry-over in § Fix, which adds no difference.
 - Close or admit from anything but a complete full-matrix run. The helper refuses, and the answer is
   to run one, never to work around it.

@@ -3,11 +3,12 @@
   "clusters": [
     {
       "id": "activity-fixture-times",
-      "title": "Activity timestamps: data.js t and rel disagree with the fixture anchor, so Vue shows them 25 minutes older",
+      "title": "Activity timestamps: the demo anchors data.js at 14:30, but the dataset's own clock is 14:05",
       "match": {
         "scenarios": [
           "activity",
-          "dashboard"
+          "dashboard",
+          "state/controller-lost"
         ],
         "projects": null,
         "layer": "content",
@@ -20,19 +21,19 @@
       "evidence": {
         "kit": {
           "ref": "docs/design_system/ui_kits/console/data.js:1767",
-          "says": "t: \"2026-06-03 14:01\", rel: \"4m ago\" — rel implies now = 14:05; the kit renders rel"
+          "says": "Every activity row has rel = 14:05 - t (t \"2026-06-03 14:01\", rel \"4m ago\"), and the t values line up with the rest of the dataset: the jellyfin refresh at 14:00 with its workload's lastStart 14:00:31, payments at 13:56 with the 13:55 events. Four rel strings round where the console floors: 11:20 \"3h ago\", 08:31 \"6h ago\", 07:12 \"7h ago\", 03:30 \"11h ago\"."
         },
         "vue": {
-          "ref": "web/src/demo/time.ts:23, web/src/demo/adapter/audit.ts:75",
-          "says": "FIXTURE_NOW = 2026-06-03T14:30Z; the adapter converts t, so 14:01 renders as 29m ago"
+          "ref": "web/src/demo/time.ts:23, web/src/composables/useTimeFormat.ts:64",
+          "says": "FIXTURE_NOW = 2026-06-03T14:30Z, picked when demo mode was added (b4ded8ec); formatRelative floors, so 14:01 renders 29m ago and 08:31 renders 5h ago"
         },
-        "notes": "Every data.js activity row has t = 14:05 - rel, 25 minutes off the 14:30 anchor the rest of the fixture uses."
+        "notes": "Measured on a full-matrix run with FIXTURE_NOW 14:05 and the four rel strings floored: every owned difference and the same four in state/controller-lost are gone, nothing genuinely new appears, and 20 baselined differences (160 entries) are re-identified because their Vue text carries the anchor's clock: maintenance (2), resources/images (5), settings/agents (10), workload/traefik (3). Shifting t by +25 minutes instead would break the chronology above."
       },
       "decision": {
         "kind": "confirmation",
         "winner": null,
         "text": null,
-        "rationale": "data.js activity t and rel disagree with the 14:30 fixture anchor; fixing t keeps one source of truth and leaves the adapter alone.",
+        "rationale": "The dataset's clock is 14:05, so the demo anchor moves to it rather than every t moving to the anchor; t keeps its chronology with the rest of data.js. The rel strings follow the console's floor rule. Revised from the original +25 minute shift under the user's delegation.",
         "revisit": null,
         "on": "2026-10-04"
       },
@@ -49,12 +50,33 @@
           "9f4984478220": "*",
           "ad83bc1d9330": "*",
           "d98abdfc4bef": "*"
+        },
+        "state/controller-lost": {
+          "57280a50bea9": "*",
+          "9f4984478220": "*",
+          "ad83bc1d9330": "*",
+          "d98abdfc4bef": "*"
         }
       },
       "actions": [
         {
+          "target": "adapter",
+          "what": "web/src/demo/time.ts: FIXTURE_NOW = '2026-06-03T14:05:00.000Z', and update the expected values in src/demo/time.test.ts and src/demo/adapter.test.ts (three tests, each 25 minutes later)",
+          "done": false
+        },
+        {
           "target": "fixture",
-          "what": "Shift every data.js activity t by +25 minutes so t = FIXTURE_NOW (2026-06-03 14:30) - rel",
+          "what": "data.js activity rel floored against 14:05: 11:20 \"2h ago\", 08:31 \"5h ago\", 07:12 \"6h ago\", 03:30 \"10h ago\"; t unchanged",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js rel change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the 20 re-identified baselined differences (160 entries): run make demo-parity MATRIX=full and check that every new difference pairs with a gone one of the same scenario, layer, path and kind whose detail differs only in a clock time (2:30 PM to 2:05 PM, 12:30 to 12:05, 10h ago to 9h ago); if anything else is new, stop. Then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)\". This is the one sanctioned bulk accept: it adds no difference, it renames undecided ones.",
           "done": false
         }
       ],
@@ -90,7 +112,7 @@
           "ref": "web/src/components/ui/button/Button.vue:50",
           "says": ".dl-btn sets gap: var(--space-2); font-weight: semibold; .dl-btn-card-action { width: 36px; height: 36px; padding: 0 }"
         },
-        "notes": "Icon-only buttons with no text; width and height match on every project, so none of the four properties can render. Only these four properties differ on these buttons. Extended 2026-10-04 to the .iconact and .act-jump icon-only buttons (resource rows, Activity jump arrows, job pager), where only the UA 6px padding differs."
+        "notes": "Icon-only buttons with no text; width and height match on every project, so none of the four properties can render. Only these four properties differ on these buttons. Extended 2026-10-04 to the .iconact and .act-jump icon-only buttons (resource rows, Activity jump arrows, job pager), where only the UA 6px padding differs. Every owned button is centred inline-flex on both sides (.cardact, .iconact, .act-jump; Vue .dl-btn)."
       },
       "decision": {
         "kind": "confirmation",
@@ -617,7 +639,7 @@
       "actions": [
         {
           "target": "harness",
-          "what": "Style layer stops comparing padding, column-gap and font-weight on icon-only buttons whose box is fixed (no text node), with the reason recorded in web/parity/normalize.ts",
+          "what": "Decide it by what the element is, never by name. compare/style.ts collect() also records, as uncompared helpers like display: whether the element has any non-whitespace text (innerText), its child element count, justify-content and align-items. applies() returns false for padding-*, column-gap and font-weight when, on both sides, the element has no text, at most one child element, is flex, inline-flex or grid with justify-content and align-items center, has left padding equal to right and top equal to bottom; and the two widths and the two heights agree within the 1px tolerance. width, height, colours, radius and border stay compared, so a real size or colour change still reports. Unit tests in compare/style.test.ts for the hidden case and each condition failing; one line with the reason in the docs/engineering/demo-parity.md list of what is treated as equal",
           "done": false
         }
       ],
@@ -656,7 +678,7 @@
           "ref": "web/src/components/detail/ActionBtn.vue",
           "says": ".act-btn.act-btn { height: 30px; padding: 0 var(--space-3); gap: var(--space-1-5) } — \"the detail bars own 30px row\""
         },
-        "notes": "Also Activity Export and the job detail bar (ActionBtn). The width differences of the same buttons follow from padding and are not in the rule."
+        "notes": "Also Activity Export and the job detail bar (ActionBtn). The width differences of the same buttons follow from padding and are not in the rule. The overflow button beside them (DetailMoreBtn, 30x30) is not in the rule only because its name differs (\"More actions for X\" vs \"More actions\"), so style pairing never meets it; the kit's is btn secondary icon, 34x34 (buttons.css:148)."
       },
       "decision": {
         "kind": "verdict",
@@ -875,7 +897,12 @@
       "actions": [
         {
           "target": "vue",
-          "what": "ActionBtn (web/src/components/detail/ActionBtn.vue) default size goes to the .btn contract: 34px height, var(--space-3-5) padding, var(--space-2) gap",
+          "what": "ActionBtn (web/src/components/detail/ActionBtn.vue) default size goes to the .btn contract: 34px height, var(--space-3-5) padding, var(--space-2) gap; rewrite its 'detail bars' own 30px row' comment, which names a contract the kit does not have",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "DetailMoreBtn (web/src/components/detail/DetailMoreBtn.vue) goes to 34x34 with it, so the bar stays one height (kit: btn secondary icon, buttons.css:148). It is also used by runtime/LogsDisplayMenu.vue: check that toolbar against the kit before letting it grow, and give it its own size if the kit keeps it smaller",
           "done": false
         }
       ],
