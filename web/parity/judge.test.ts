@@ -20,8 +20,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { computeCoverage, writeRefusals } from './judge.ts'
-import type { RunRecord } from './records.ts'
+import { completionRecord, computeCoverage, writeRefusals } from './judge.ts'
+import type { Expected, RunRecord } from './records.ts'
 import { pairKey, type Pair } from './selection.ts'
 
 const pairs: Pair[] = [
@@ -69,5 +69,49 @@ describe('writeRefusals', () => {
 
     const complete = computeCoverage('run', pairs, pairs.map((p) => record(p)), outcomes())
     expect(writeRefusals('interrupted', complete)).toEqual(['the run was interrupted'])
+  })
+})
+
+describe('completionRecord', () => {
+  const expected: Expected = { runId: 'run', matrix: 'full', scenarioFilter: null, mode: 'update', pairs }
+  const finishedAt = '2026-10-04T10:00:00.000Z'
+
+  it('marks a run that compared every pair complete, with every covered pair listed', () => {
+    const coverage = computeCoverage('run', pairs, pairs.map((p) => record(p)), outcomes())
+    expect(completionRecord(expected, coverage, 'passed', finishedAt)).toEqual({
+      runId: 'run',
+      finishedAt,
+      matrix: 'full',
+      scenarioFilter: null,
+      mode: 'update',
+      runStatus: 'passed',
+      projects: ['p'],
+      scenarios: ['one', 'two'],
+      covered: pairs,
+      refusals: [],
+      complete: true,
+    })
+  })
+
+  it('marks a run incomplete when a test timed out, even with every record compared', () => {
+    const coverage = computeCoverage('run', pairs, pairs.map((p) => record(p)), outcomes('passed', 'timedOut'))
+    const completion = completionRecord(expected, coverage, 'failed', finishedAt)
+    expect(completion.complete).toBe(false)
+    expect(completion.refusals).toEqual(['1 test did not finish'])
+    expect(completion.covered).toEqual([pairs[0]])
+  })
+
+  it('marks an interrupted run incomplete', () => {
+    const coverage = computeCoverage('run', pairs, pairs.map((p) => record(p)), outcomes())
+    const completion = completionRecord(expected, coverage, 'interrupted', finishedAt)
+    expect(completion.complete).toBe(false)
+    expect(completion.refusals).toEqual(['the run was interrupted'])
+  })
+
+  it('keeps a run with parity failures complete: the failures are its result', () => {
+    const coverage = computeCoverage('run', pairs, pairs.map((p) => record(p)), outcomes('failed', 'failed'))
+    const completion = completionRecord(expected, coverage, 'failed', finishedAt)
+    expect(completion.complete).toBe(true)
+    expect(completion.covered).toEqual(pairs)
   })
 })
