@@ -199,6 +199,40 @@ and `release` do above. `--json` works on every command. `PARITY_TRIAGE_LEDGER` 
 `PARITY_BASELINE_FILE` point the helper at scratch copies of the ledger and the baseline; a relative
 path is taken from the repository root, and a named baseline must exist.
 
+## When a feature changes
+
+The harness gates what it already visits. A change to anything a scenario compares fails
+`make demo-parity`:
+
+- **Stale differences** are fixes: drop them with `make demo-parity-update`.
+- **New differences** stay pending until a triage decision covers them (§ Triage). Which of the
+  spec, the prototype and Vue is right is the user's call, so a feature that moves Vue away from
+  the prototype is a decision to update the prototype and the spec, to rework the change, or to keep
+  the difference.
+- **A renamed heading, card or label** gives every difference under it a new identity, because the
+  path is part of it. The old ones go stale, the same differences come back pending, and a decided
+  cluster reports scope growth; `snapshot --extend` once the user confirms it is the same decision.
+
+What no scenario visits is invisible to it. `web/parity/coverage.test.ts`, run by
+`make verify-web`, closes the part of that gap that can be enumerated. It fails when:
+
+- a Vue route or a prototype view has no row in its page table, or a row names one that is gone;
+- the two consoles list different Settings sections or Resources tabs, or a section or tab has no
+  scenario;
+- a scenario names a `data.js` fixture that no longer exists.
+
+A Vue route the prototype has no page for goes in its `VUE_ONLY_ROUTES`, with the reason. Dialogs,
+menus, empty and error states cannot be enumerated, so for every new or changed feature:
+
+1. **Fixtures first.** Put the data the feature shows in `data.js`, and map every new API field in
+   the adapter. Otherwise the demo shows an empty state, and an empty state on both sides compares
+   as equal.
+2. **A scenario for every new screen, tab, dialog or state**, with a driver method when the step is
+   new (§ Extending it).
+3. **Run `make demo-parity`**, and `make demo-parity-full` after a token, theme, density or layout
+   change.
+4. **Triage what is new** with the `parity-triage` skill. Never accept it in bulk.
+
 ## Extending it
 
 - **A new scenario**: an entry in `scenarios.ts`, and a driver method when the step is new. Explore
@@ -207,4 +241,6 @@ path is taken from the repository root, and a named baseline must exist.
 - **A new step that cannot reach its target on one side** is a harness error, by design. Keep only
   targets both sides have; the content layer still reports what one side lacks.
 - **The unit tests** (`web/parity/**/*.test.ts`, run by `make verify-web`) cover the parser, the
-  comparisons, the selection and the baseline rules. They need no browser.
+  comparisons, the selection, the baseline rules and the scenario coverage. They need no browser.
+- **A new page** fails the coverage test until it has a scenario and a row in that test's page
+  table.

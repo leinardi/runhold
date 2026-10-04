@@ -26,7 +26,7 @@ Its shape, in this order:
    reason). "No findings" is a legitimate table, written as such.
 3. **Audit reports** — the three reports from step 2, in full. They are long; that is what makes a
    later "this was healthy three audits running" worth anything.
-4. **Metrics** — the four readings from step 3, each beside the previous milestone's number.
+4. **Metrics** — the five readings from step 3, each beside the previous milestone's number.
 5. **Actions** — what this audit changed or scheduled, and what was deliberately left.
 
 ---
@@ -114,7 +114,7 @@ signal worth having, and only the committed reports can show it.
 
 ## 3. Compare the metrics with the previous run
 
-Record these four in the audit file, each beside the previous milestone's number. The direction is
+Record these five in the audit file, each beside the previous milestone's number. The direction is
 the finding; the absolute value rarely is.
 
 Three of the commands need the previous milestone's tag. Releases are tagged `vX.Y.Z`
@@ -143,6 +143,11 @@ git diff "$PREVIOUS"..HEAD -- .file-budgets
 # Fix-per-file hotspots: which files keep needing repair.
 git log "$PREVIOUS"..HEAD --format='%H' --grep='^fix' --name-only \
   | grep -vE '^([0-9a-f]{40})?$' | sort | uniq -c | sort -rn | head -20
+
+# Demo parity: the full matrix, then the triage summary (differences and entries in the baseline,
+# pending, clusters by status, flags).
+make demo-parity-full
+make demo-parity-triage
 ```
 
 The frontend filter is the ceiling's own scope (AGENTS.md, "Frontend files have a line ceiling"):
@@ -159,6 +164,10 @@ What each one is for:
   no long file got shorter.
 - **Fix-per-file hotspots** — a file that takes several `fix` commits per milestone is not
   unlucky. It is the file whose design is wrong, and it is worth more than its line count says.
+- **Demo parity** — an ordinary page edit runs only the default project, so drift in the other
+  seven, and in pages nobody ran it after, collects here. The baseline should shrink milestone over
+  milestone. Pending differences, a regression or a harness error go under Actions; record them,
+  never accept them to make the numbers clean.
 
 ---
 

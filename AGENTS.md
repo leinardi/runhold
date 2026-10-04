@@ -222,7 +222,7 @@ Run before considering an edit done:
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
-| `docs/design_system/ui_kits/console/**`, `web/src/demo/**` | `make demo-parity` (network on the first run; `demo-parity` skill) |
+| `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
 | `web/parity/**`, `web/playwright.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
 | `web/parity/triage/**`, `.parity-triage.json` | `make verify-web`, then `make demo-parity-triage` |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |

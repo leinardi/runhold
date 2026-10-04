@@ -6,8 +6,8 @@ description: >
   findings, reproduce one on both sides with playwright-cli, decide whether it belongs to the demo
   adapter, the Vue console or the prototype, then fix it or accept it with a reason. Use when the
   user asks to find or fix differences between the prototype and the demo, when editing
-  docs/design_system/ui_kits/console/**, web/src/demo/** or web/parity/**, or when a demo-parity
-  run fails.
+  docs/design_system/ui_kits/console/**, web/src/demo/** or web/parity/**, when adding or changing
+  a console feature, or when a demo-parity run or web/parity/coverage.test.ts fails.
 ---
 
 # Demo parity: prototype vs Vue demo
@@ -91,5 +91,21 @@ make demo-parity-accept SCENARIO=... REASON="why this difference is right"
   only.
 - **New normalization rule** (`web/parity/normalize.ts`): hides a class of difference for good, so
   say why a person could not see it.
+- **New page**: `web/parity/coverage.test.ts` fails until it has a scenario and a row in the test's
+  page table. A Vue route the prototype has no page for goes in `VUE_ONLY_ROUTES`, with the reason.
 - After editing `web/parity/**`, run `make verify-web` (unit tests, lint, typecheck), then
   `make demo-parity`. If the change could alter findings, run `make demo-parity-full` too.
+
+## 6. When a feature changes
+
+The harness sees only what a scenario visits. For every new or changed feature:
+
+1. Put the data it shows in `data.js`, and map every new API field in `web/src/demo/adapter/`. An
+   empty state on both sides compares as equal.
+2. Add a scenario for every new screen, tab, dialog or state (§5). The coverage test catches pages,
+   Settings sections and Resources tabs, never dialogs or states.
+3. Run `make demo-parity`, and `make demo-parity-full` after a token, theme, density or layout
+   change.
+4. Triage what is new with `parity-triage`. A renamed label brings its differences back as pending
+   under new identities: confirm with the user that it is the same decision before
+   `snapshot --extend`.
