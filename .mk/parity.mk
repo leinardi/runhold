@@ -36,6 +36,14 @@ demo-parity-accept: demo-parity-browsers ## Accept a complete run's differences 
 demo-parity-report: ## Open the last demo-parity HTML report (screenshots, heatmaps, snapshots)
 	cd "$(FRONTEND_DIR)" && npm exec --no -- playwright show-report playwright-report
 
+# The triage helper over .parity-triage.json and the last run (web/parity/triage/cli.ts):
+# CMD="drafts", CMD="show <id>", CMD="snapshot <id>" and so on; status when CMD is unset.
+# PARITY_TRIAGE_LEDGER and PARITY_BASELINE_FILE point it at scratch copies instead; a relative path
+# is taken from the repository root, not from web/ where the helper runs.
+.PHONY: demo-parity-triage
+demo-parity-triage: frontend-install ## Triage the parity differences: status, drafts, snapshot, admit, close (CMD=...)
+	cd "$(FRONTEND_DIR)" && node parity/triage/cli.ts $(or $(CMD),status)
+
 # Both sides on the harness's own ports, in the foreground, for interactive triage with
 # playwright-cli (npm --prefix web exec --no -- playwright-cli). Ctrl+C stops both.
 .PHONY: demo-parity-servers
