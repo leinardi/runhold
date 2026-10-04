@@ -29,8 +29,8 @@ import type { Finding } from './findings.ts'
 import type { BaselineMode, Matrix, Pair } from './selection.ts'
 
 const RUN_DIR = fileURLToPath(new URL('./.run/', import.meta.url))
-const EXPECTED_FILE = path.join(RUN_DIR, 'expected.json')
-const RECORDS_DIR = path.join(RUN_DIR, 'records')
+const EXPECTED_FILE = 'expected.json'
+const RECORDS_DIR = 'records'
 
 export interface Expected {
   runId: string
@@ -74,13 +74,15 @@ export function writeFileAtomically(file: string, data: string): void {
 
 export function startRun(expected: Expected): void {
   rmSync(RUN_DIR, { recursive: true, force: true })
-  mkdirSync(RECORDS_DIR, { recursive: true })
-  writeFileAtomically(EXPECTED_FILE, JSON.stringify(expected, null, 2))
+  mkdirSync(path.join(RUN_DIR, RECORDS_DIR), { recursive: true })
+  writeFileAtomically(path.join(RUN_DIR, EXPECTED_FILE), JSON.stringify(expected, null, 2))
 }
 
-export function readExpected(): Expected | null {
+// Everything the triage helper reads from a run takes the run directory as a parameter, so its tests
+// can point it at a scratch run.
+export function readExpected(runDir = RUN_DIR): Expected | null {
   try {
-    return JSON.parse(readFileSync(EXPECTED_FILE, 'utf8')) as Expected
+    return JSON.parse(readFileSync(path.join(runDir, EXPECTED_FILE), 'utf8')) as Expected
   } catch {
     return null
   }
@@ -88,24 +90,24 @@ export function readExpected(): Expected | null {
 
 function recordFile(pair: Pair): string {
   const safe = `${pair.project}__${pair.scenario}`.replace(/[^A-Za-z0-9._-]/g, '_')
-  return path.join(RECORDS_DIR, `${safe}.json`)
+  return path.join(RUN_DIR, RECORDS_DIR, `${safe}.json`)
 }
 
 export function writeRecord(record: RunRecord): void {
   writeFileAtomically(recordFile(record), JSON.stringify(record, null, 2))
 }
 
-export function readRecords(): RunRecord[] {
+export function readRecords(runDir = RUN_DIR): RunRecord[] {
+  const dir = path.join(runDir, RECORDS_DIR)
   let files: string[]
   try {
-    files = readdirSync(RECORDS_DIR).filter((file) => file.endsWith('.json'))
+    files = readdirSync(dir).filter((file) => file.endsWith('.json'))
   } catch {
     return []
   }
-  return files.map((file) => JSON.parse(readFileSync(path.join(RECORDS_DIR, file), 'utf8')) as RunRecord)
+  return files.map((file) => JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as RunRecord)
 }
 
-// The directory is a parameter so the triage helper's tests can point it at a scratch run.
 export function writeCompletion(completion: Completion, runDir = RUN_DIR): void {
   writeFileAtomically(path.join(runDir, 'completion.json'), `${JSON.stringify(completion, null, 2)}\n`)
 }
