@@ -19,6 +19,7 @@ make demo-parity-report                   # the HTML report of the last run
 make demo-parity-update                   # drop baseline entries a complete run no longer finds
 make demo-parity-accept REASON="..."      # accept a complete run's new differences, with a reason
 make demo-parity-servers                  # both sites on the harness ports, for playwright-cli
+make demo-parity-triage CMD="..."         # the triage helper over the ledger and the last run (§ Triage)
 ```
 
 `MATRIX=full` works on every target. Playwright's own filters (`--grep`, `--project`, a file
@@ -75,6 +76,14 @@ A failed test is one of two different things:
   its target or a page never settled, so nothing was compared. Fix the driver or the scenario.
   Never accept your way past one; update and accept refuse to write while any exist.
 
+Every run, in every mode and however it ended, also leaves `web/parity/.run/completion.json`: the
+run's selection (matrix, scenario filter, mode, projects, scenarios), the pairs it really compared,
+and the refusals that would stop it writing the baseline. `complete` is true exactly when there are
+none. Parity failures leave a run complete, because comparing is what it was for; an interruption,
+a timeout, a missing record, an unfinished test or a harness error does not. The triage helper
+trusts a completion only when its `runId` matches `expected.json` beside it and every pair it
+claims has that run's compared record.
+
 The HTML report (`make demo-parity-report`) holds, per test:
 
 - both screenshots and the heatmap;
@@ -99,7 +108,7 @@ The harness writes the file; never edit it by hand.
 The baseline was adopted with the full matrix, so `make demo-parity-full` passes from the start.
 Run it after changing tokens, theme, density or layout, and before accepting anything style-related.
 
-## Triage
+## Classifying a difference
 
 For each new difference, decide where it belongs, in this order:
 
@@ -122,6 +131,73 @@ npm --prefix web exec --no -- playwright-cli -s=vue snapshot
 
 The prototype has no URLs, so it is navigated with the g-chords. Send both keys in one `run-code`:
 two separate CLI calls outlast the chord's timeout. Close everything with `playwright-cli close-all`.
+
+## Triage
+
+Thousands of differences need different fixes, and the spec (`docs/features/`), the prototype and
+Vue do not always agree on which side is right. Triage works through them as clusters, recorded in
+the committed ledger `.parity-triage.json`, so a session resumes or restarts from committed state
+alone. The working loop is the `parity-triage` skill.
+
+### The ledger
+
+One cluster per group of differences that one decision covers:
+
+- `match`: a rule (scenarios, projects, layer, and regular expressions on path, kind and detail)
+  that finds candidates;
+- `type`: `conflict`, `adapter`, `fixture` or `harness`, and for a conflict an `aspect`;
+- `evidence`: what the spec, the kit and Vue each say, with a ref;
+- `decision`: a `verdict` (spec, kit, vue, new or keep), a `confirmation` for a non-conflict, or a
+  `deferral`, with its rationale and date;
+- `actions`, `status` (`open`, `decided`, `in-progress`, `accepted`, `deferred`, `done`);
+- `owned` and `resolution`, which only the helper writes.
+
+The helper validates the whole ledger on every command and reports what is wrong instead of
+failing: the invariants per status, unique ids, rules that compile and select something.
+
+### Ownership
+
+A rule only discovers. What the user decided about is the cluster's `owned` snapshot: per
+scenario, a 12-character hash of each difference (layer, path, kind, detail; never the reason)
+with the projects it covers, `*` for all eight. Owned entries are found again by identity alone,
+so narrowing or widening a rule never moves a decided entry. A rule's matches that no cluster owns
+are new candidates on an open cluster and scope growth on a decided one. One entry is never owned
+by two clusters; two rules may overlap only on entries one of them owns.
+
+`status` fails (exit 1) on a regression (a `done` cluster whose owned entries are back, or with new
+matches), on scope growth, and on problems: validation problems, rule overlaps on unowned entries,
+hash collisions.
+
+### One acceptance policy
+
+Nothing enters the baseline without a decision. A difference the baseline does not list stays
+pending, and keeps failing `make demo-parity`, until a cluster that owns it is `accepted` and the
+helper admits it with `triage <id>: <rationale>` as its reason. To work through many differences,
+or accept any during triage, use the helper rather than `make demo-parity-accept`: it admits only
+what the user decided, per cluster, from a complete full-matrix run.
+
+Every mutation needs a valid completion record from a complete, full-matrix run whose scenarios
+cover the cluster's required scenarios: those it owns an entry in, and those its rule names. A
+refused command lists every reason and writes nothing. A `done` cluster keeps the run it was
+closed under in `resolution.run`, so it validates without `.run/`, which the next run wipes.
+
+### Commands
+
+```bash
+make demo-parity-triage                        # status: coverage, problems, clusters, flags, next work
+make demo-parity-triage CMD="drafts --limit 10" # suggested clusters for what nothing owns or matches
+make demo-parity-triage CMD="show <id>"        # owned present, owned gone, unowned matches
+cd web && node parity/triage/cli.ts try '<match JSON>'          # what a rule would match
+make demo-parity-triage CMD="snapshot <id>"    # own the rule's matches (--extend adds new ones)
+make demo-parity-triage CMD="admit <id>"       # an accepted cluster's owned entries into the baseline
+make demo-parity-triage CMD="close <id>"       # a fixed cluster done (--note "...")
+cd web && node parity/triage/cli.ts release <id> --match '<match JSON>' # give up what a rule matches
+```
+
+Make expands `$`, so a rule with an anchored regular expression goes to node directly, as `try`
+and `release` do above. `--json` works on every command. `PARITY_TRIAGE_LEDGER` and
+`PARITY_BASELINE_FILE` point the helper at scratch copies of the ledger and the baseline; a relative
+path is taken from the repository root, and a named baseline must exist.
 
 ## Extending it
 

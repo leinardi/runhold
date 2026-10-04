@@ -68,6 +68,10 @@ snapshots and `findings.json`.
 
 ## 4. Accepting
 
+To work through many differences, or accept any during triage, use `parity-triage`. It admits only
+what the user decided, per cluster, from a complete full-matrix run. Pending findings stay failing
+until then.
+
 ```bash
 make demo-parity-accept SCENARIO=... REASON="why this difference is right"
 ```
