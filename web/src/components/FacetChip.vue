@@ -62,8 +62,14 @@ const model = defineModel<string>({ required: true })
 
 const active = computed(() => model.value !== '')
 
-const selectedLabel = computed(
-  () => props.options.find((o) => o.value === model.value)?.label ?? props.allLabel,
+// A value the menu does not offer is still the filter in force — the page reached it from a URL
+// naming a project that is gone or a node that is offline, and menus omit values with no rows.
+// The chip names it as it stands rather than claiming "All", which would hide why the list is
+// empty.
+const selectedLabel = computed(() =>
+  model.value === ''
+    ? props.allLabel
+    : (props.options.find((o) => o.value === model.value)?.label ?? model.value),
 )
 </script>
 

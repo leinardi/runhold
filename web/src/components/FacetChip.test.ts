@@ -54,8 +54,13 @@ describe('FacetChip', () => {
     expect(mountChip('castor').get('.facet-chip').attributes('aria-label')).toBe('Node: castor')
   })
 
-  // A value the caller no longer offers must not leave the chip claiming a filter that is gone.
-  it('falls back to the all-label when the model names an unknown value', () => {
-    expect(mountChip('vanished').get('.facet-chip').text()).toContain('All nodes')
+  // A value the menu no longer offers (a deleted project, an offline node, restored from a URL) is
+  // still narrowing the list, so the chip has to say so rather than claim "All".
+  it('names a value the menu does not offer and stays selected', () => {
+    const chip = mountChip('vanished').get('.facet-chip')
+    expect(chip.text()).toContain('vanished')
+    expect(chip.text()).not.toContain('All nodes')
+    expect(chip.classes()).toContain('facet-chip--active')
+    expect(chip.attributes('aria-label')).toBe('Node: vanished')
   })
 })

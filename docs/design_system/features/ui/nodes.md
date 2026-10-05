@@ -66,7 +66,8 @@ roles in their fixed order (see the **Filter bar** spec card):
       the [Agent Status](#agent-status) matrix).
 - **Role** (role 3) — single-select facet menu over the Swarm role (manager / worker), AND-ed with
   the quick filter. Counts are computed against the other active filters, and a value with no rows
-  is omitted — a menu never offers a filter that returns nothing.
+  is omitted — a menu never offers a filter that returns nothing. A selected value the menu no
+  longer offers is shown as itself, and the chip stays selected.
 - **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Disk used high–low / Reclaimable
   high–low / Containers high–low. Presentation order, not narrowing: it renders in the tail, takes
   no active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).

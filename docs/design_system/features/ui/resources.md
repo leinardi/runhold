@@ -60,6 +60,8 @@ independent boolean toggles — because its tabs already carry the axis a quick-
   chip is how an operator finds those rows across a
   long list. These two stay loose toggles rather than a segmented group precisely because they are
   independent narrowings, not one axis.
+- **No facet menus** — so the rule the other list views follow, that a selected value the menu no
+  longer offers is shown as itself, has nothing to apply to here.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when a filter narrows the tab to nothing, show a "Clear filters" link; with no filter set, show

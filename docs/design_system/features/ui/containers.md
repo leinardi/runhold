@@ -90,7 +90,9 @@ roles in their fixed order (see the **Filter bar** spec card):
   Running, Not running.
 - **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
   this is also what the **View containers on this node** jump from Node Detail selects. Counts are
-  computed against the other active filters, and a node with no rows is omitted.
+  computed against the other active filters, and a node with no rows is omitted. A selected value
+  the menu no longer offers — a node with no rows, reached through a link — is shown as itself, and
+  the chip stays selected.
 - **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Workload / Node / Restarts
   high–low / Newest first. Presentation order, not narrowing: it renders in the tail, takes no
   active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).

@@ -129,7 +129,8 @@ card:
   `GET /api/workloads`) over the whole matching set with every other active filter applied but the
   menu's own — what the list would show if that value were chosen. The browser cannot count them: it
   holds only the loaded page. A value no workload would match is left out, except the chosen one, so
-  the chip keeps naming the filter it applies.
+  the chip keeps naming the filter it applies. A selected value the menu no longer offers at all — a
+  project that is gone, reached through a link — is shown as itself, and the chip stays selected.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts, sorting
   and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a
