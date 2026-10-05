@@ -92,7 +92,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	changed	button "b1d7e9f4c0a8" → "b1d7e9f4c0a8…"	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	text "Identity Name media-jellyfin-1 Short ID" → "Identity Short ID b1d7e9f4c0a8 Full ID b1d7e9f4c0a891fe7d10ba22c91fe7d10ba22c9f2a1c7b4e8d3c1a77de9c2a1b8e44a8…	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
@@ -158,7 +157,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Source"	width	223.0px → 208.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > columnheader "Type"	width	76.6px → 80.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Type"	width	98.8px → 103.4px	present when the harness was adopted
-*	container/open-speed-test	content	main	changed	button "1c0ab771177d" → "1c0ab771177d…"	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
 *	container/open-speed-test	content	main	changed	text "Exposed ports 3000/tcp Published bindings" → "Published"	present when the harness was adopted
 *	container/open-speed-test	content	main	changed	text "Identity Name open-speed-test Short ID" → "Identity Short ID 1c0ab771177d Full ID 1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c O…	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
 *	container/open-speed-test	content	main	changed	text "Sibling instances 1" → "Sibling instances(0) No sibling instances. Metadata Labels No labels. Environment variables · values redacted No environment vari…	present when the harness was adopted
@@ -1371,7 +1369,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/palette	content	dialogs	missing	combobox	present when the harness was adopted
 *	state/restart-confirm	content	dialogs	missing	dialog "Restart traefik?"	present when the harness was adopted
 *	workload/jellyfin	content	main	changed	button "Open logs" → "Restart all"	present when the harness was adopted
-*	workload/jellyfin	content	main	changed	button "Refresh digest" → "b1d7e9f4c0a8…"	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
+*	workload/jellyfin	content	main	changed	button "Refresh digest" → "b1d7e9f4c0a8"	present when the harness was adopted; re-identified by dropping the short-ID ellipsis (container-short-id-ellipsis)
 *	workload/jellyfin	content	main	changed	text "Configuration metadata Labels com.docker.compose.project media com.docker.compose.service jellyfin Environment variables · values redacted JELLYFIN_Publi…	present when the harness was adopted
 *	workload/jellyfin	content	main	changed	text "Identity & ownership Service name jellyfin Compose service" → "Placement pollux Runtime resources From instance media-jellyfin-1. Other instances of this…	present when the harness was adopted
 *	workload/jellyfin	content	main	changed	text "Instances 1 open an instance for full runtime detail →" → "com.docker.compose.project : media com.docker.compose.service : jellyfin"	present when the harness was adopted
@@ -1447,7 +1445,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-comfortable-narrow,light-comfortable-desktop,light-comfortable-narrow	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	height	47.0px → 42.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	172.6px → 175.1px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	217.9px → 221.1px	present when the harness was adopted
-*	workload/rabbitmq	content	main	changed	button "rabbitmq" → "5af0c2e70b8d…"	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
+*	workload/rabbitmq	content	main	changed	button "rabbitmq" → "5af0c2e70b8d"	present when the harness was adopted; re-identified by dropping the short-ID ellipsis (container-short-id-ellipsis)
 *	workload/rabbitmq	content	main	changed	text "Compose project messaging Source Compose service Created 2026-02-28 Placement Mode Replicated Nodes" → "Placement helios Runtime resources From instance …	present when the harness was adopted
 *	workload/rabbitmq	content	main	changed	text "Configuration metadata Labels com.docker.compose.project messaging com.docker.compose.service rabbitmq Environment variables · values redacted RABBITMQ_D…	present when the harness was adopted
 *	workload/rabbitmq	content	main	changed	text "Image & update Current Declared rabbitmq:3.13-management Running sha256:2cc9f5e70…b8d4 Current Running digest matches the declared reference. Minor 4.1 U…	present when the harness was adopted
@@ -1532,7 +1530,7 @@ dark-comfortable-narrow,light-comfortable-narrow	workload/rabbitmq	style	main > 
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "messaging-rabbitmq-1"	width	215.5px → 97.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "messaging-rabbitmq-1"	width	272.1px → 167.0px	present when the harness was adopted
 *	workload/speedtest	content	main	changed	button "Open logs" → "Restart all"	present when the harness was adopted
-*	workload/speedtest	content	main	changed	button "castor" → "1c0ab771177d…"	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
+*	workload/speedtest	content	main	changed	button "castor" → "1c0ab771177d"	present when the harness was adopted; re-identified by dropping the short-ID ellipsis (container-short-id-ellipsis)
 *	workload/speedtest	content	main	changed	heading "speedtest Standalone" → "open-speed-test Standalone"	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Instances 1 open an instance for full runtime detail →" → "No labels."	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Mounts No mounts. Configuration metadata Labels No labels. Environment variables · values redacted No environment variables. Logs support Logging driver …	present when the harness was adopted

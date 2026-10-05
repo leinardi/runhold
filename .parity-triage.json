@@ -923,12 +923,75 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/detail/CopyableId.vue: the short form is value.slice(0, 12) with no ellipsis; update its tests",
-          "done": false
+          "what": "web/src/components/detail/CopyableId.vue: the short form is value.slice(0, 12) with no ellipsis; tests in CopyableId.test.ts (it had none)",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Approved by the user 2026-10-05: with the names matching, the style layer paired the header ID chips and found them narrower in Vue. CopyableId gets its own scoped .mono (with two root nodes it inherited no parent's, so no ID it shows was ever monospace), and .wl-substatus moves into main.css, since the container header used the class without any definition (only the workload and job headers had scoped copies)",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the undecided baselined differences whose detail loses the trailing ellipsis after a 12-character ID (workload/jellyfin, workload/rabbitmq, workload/speedtest): each pairs with a gone one differing only in that ellipsis",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "ba950646-5a24-44d3-b773-14864cae3458",
+          "finishedAt": "2026-10-05T14:31:36.053Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "demo-container-id",
