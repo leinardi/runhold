@@ -77,11 +77,6 @@
 *	activity	content	main	extra	time (#9)	present when the harness was adopted
 *	activity	content	main > button "Export"	attrs	[] → [disabled]	present when the harness was adopted
 *	activity	content	main > group "Filter activity"	changed	text "13 of 13 events" → "22 of 22 events"	present when the harness was adopted
-*	activity	content	main > time	changed	text "19m ago" → "44m ago"	present when the harness was adopted
-*	activity	content	main > time	changed	text "4m ago" → "29m ago"	present when the harness was adopted
-*	activity	content	main > time	changed	text "5m ago" → "30m ago"	present when the harness was adopted
-*	activity	content	main > time	changed	text "6h ago" → "5h ago"	present when the harness was adopted
-*	activity	content	main > time	changed	text "9m ago" → "34m ago"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	content	sidebar	changed	button "Demo state" → "Demo state — demo build only"	present when the harness was adopted
 *	activity	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
@@ -464,10 +459,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#2)	present when the harness was adopted
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity" > time	changed	text "19m ago" → "44m ago"	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity" > time	changed	text "4m ago" → "29m ago"	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity" > time	changed	text "5m ago" → "30m ago"	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity" > time	changed	text "9m ago" → "34m ago"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	content	sidebar	changed	button "Demo state" → "Demo state — demo build only"	present when the harness was adopted
 *	dashboard	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
@@ -684,8 +675,8 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > button "Open job Weekly prune"	changed	text "Weekly prune 30 4 * * 0 · Weekly · Sun 04:30 UTC · All nodes Enabled 1 target offline Failed last run 2026-06-03 04:30 · Docker daemon returned an I/O er…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	toolbar "Actions for Weekly prune" → "Actions for prune"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	extra	time	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Nightly image digest refresh" → "10h ago prune Failed 1 failed 18s View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup	changed	button "Open job Nightly image digest refresh" → "1d ago image-scan Succeeded 42 skipped 11s View in activity"	present when the harness was adopted
+*	maintenance	content	main > table > rowgroup	changed	button "Open job Nightly image digest refresh" → "9h ago prune Failed 1 failed 18s View in activity"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	maintenance	content	main > table > rowgroup	changed	button "Open job Scan images (monitor-only)" → "12h ago digest-refresh Failed 2 refreshed · 1 failed 47s View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup	changed	button "Open job Scan images (monitor-only)" → "5h ago image-scan Partial 2 refreshed 12s View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup	changed	button "Open job Weekly prune" → "1d ago digest-refresh Succeeded 1 refreshed 42s View in activity"	present when the harness was adopted
@@ -698,7 +689,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "1 refreshed · 2 skipped: pinned tag, monitor-only" → "42 skipped"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2 refreshed · 1 failed: registry auth (internal-api)" → "1 failed"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2026-06-02 02:00" → "1d ago"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2026-06-03 02:00" → "10h ago"	present when the harness was adopted
+*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2026-06-03 02:00" → "9h ago"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "Nightly image digest refresh" → "image-scan"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "Nightly image digest refresh" → "prune"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
@@ -1068,7 +1059,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Running digest"	extra	button "Running digest"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Update state"	extra	button "Update state"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Used by"	missing	button "Used by"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "1" → "6/3/2026, 2:30:00 PM Last successful check: 6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "4m ago" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "Current" → "No newer release"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "config" → "—"	present when the harness was adopted
@@ -1078,7 +1069,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	extra	cell "0"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	missing	cell "184 MB"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…" > cell "Actions for dhi.io/traefik:3" > toolbar "Actions for dhi.io/traefik:3"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "1" → "6/3/2026, 2:30:00 PM Last successful check: never"	present when the harness was adopted
+*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: never"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "96 MB" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "Check failed" → "Release check failed"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "default" → "label"	present when the harness was adopted
@@ -1088,7 +1079,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	extra	cell "0"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	missing	cell "sha256:6612da09f…0c5e"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…" > cell "Actions for ghcr.io/acme/internal-api:2.4" > toolbar "Actions for ghcr.io/acme/internal-api:2.4"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Current Maj…"	changed	cell "1" → "6/3/2026, 2:30:00 PM Last successful check: 6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Current Maj…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Current Maj…"	changed	cell "4m ago" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Current Maj…"	changed	cell "Current" → "Major available"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Current Maj…"	changed	cell "Major available · 17.0" → "Major available"	present when the harness was adopted
@@ -1104,13 +1095,13 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	cell "not checked" → "label"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	rowheader "qbittorrent:5.1.4 linux/amd64" → "qbittorrent:5.1.4"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "6/3/2026, 2:30:00 PM Last successful check: 6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "122 MB"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "default"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "sha256:9f2a1c7b4…e4a0"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …" > cell "Actions for qbittorrent:5.1.4" > toolbar "Actions for qbittorrent:5.1.4"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "1" → "6/3/2026, 2:30:00 PM Last successful check: 6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "4m ago" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "Major available · 7.4" → "Major available"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "Major available — 7.2 → 7.4" → "Major available"	present when the harness was adopted
@@ -1352,21 +1343,21 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/volumes	style	main > columnheader "pg_data"	width	136.8px → 134.0px	present when the harness was adopted
 *	settings/agents	content	main	changed	text "Agents Enrolment and lifecycle for the node agents. 6 enrolled · target build 0.9.0. Agent health is read on Nodes — this page is the fleet: who is enrol…	present when the harness was adopted
 *	settings/agents	content	main	changed	text "Errors are reported verbatim as the agent received them — Runhold does not rewrit…" → "Errors are shown verbatim as the agent received them. Runhold does…	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup	changed	row "castor castor Online 0.9.0 2025-11-04 now — Revoke credential for castor" → "castor 8b2870c3-d2a Online 0.9.0 11/4/2025 6/3/2026, 2:30:00 PM — Actions"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup	changed	row "castor castor Online 0.9.0 2025-11-04 now — Revoke credential for castor" → "castor 8b2870c3-d2a Online 0.9.0 11/4/2025 6/3/2026, 2:05:00 PM — Actions"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup	changed	row "helios helios Offline 0.9.0 2026-02-08 6m ago Show last error for helios Revoke credential for helios" → "helios 5bc41e47-bbb Offline 0.9.0 2/8/2026 6/3/2…	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup	changed	row "pollux pollux Online 0.9.0 2025-11-04 now — Revoke credential for pollux" → "pollux 9a1df54d-e92 Online 0.9.0 11/4/2025 6/3/2026, 2:30:00 PM — Actions"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup	changed	row "pollux pollux Online 0.9.0 2025-11-04 now — Revoke credential for pollux" → "pollux 9a1df54d-e92 Online 0.9.0 11/4/2025 6/3/2026, 2:05:00 PM — Actions"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup	changed	row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s ago Show last error for rhea Revoke credential for rhea" → "rhea f84c8dd5-b48 Degraded 0.8.1differs 1/19/2…	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup	changed	row "…nd Offline revoked 0.8.1outdated 2025-12-02 9d ago — Revoked 9d ago" → "…nd Offline revoked 0.8.1differs 12/2/2025 5/25/2026, 2:30:00 PM — Actions"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup	changed	row "…ot bound Degraded 0.9.0 2026-05-29 2h ago Show last error for tethys Revoke credential for tethys" → "…ot bound Degraded 0.9.0 5/29/2026 6/3/2026, 12:30:…	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup	changed	row "…nd Offline revoked 0.8.1outdated 2025-12-02 9d ago — Revoked 9d ago" → "…nd Offline revoked 0.8.1differs 12/2/2025 5/25/2026, 2:05:00 PM — Actions"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
+*	settings/agents	content	main > table > rowgroup	changed	row "…ot bound Degraded 0.9.0 2026-05-29 2h ago Show last error for tethys Revoke credential for tethys" → "…ot bound Degraded 0.9.0 5/29/2026 6/3/2026, 12:05:…	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "2025-11-04" → "11/4/2025"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "Revoke credential for castor" → "Actions"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "now" → "6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "now" → "6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	extra	cell "8b2870c3-d2a"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…"	missing	rowheader "castor"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…" > cell "Revoke credential for castor"	extra	toolbar "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "castor castor Online 0.9.0 2025-11-04 now — Rev…" > cell "Revoke credential for castor"	missing	button "Revoke credential for castor"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	changed	cell "2026-02-08" → "2/8/2026"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	changed	cell "6m ago" → "6/3/2026, 2:24:00 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	changed	cell "6m ago" → "6/3/2026, 1:59:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	changed	cell "Revoke credential for helios" → "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	extra	cell "5bc41e47-bbb"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…"	missing	rowheader "helios"	present when the harness was adopted
@@ -1374,28 +1365,28 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	settings/agents	content	main > table > rowgroup > row "helios helios Offline 0.9.0 2026-02-08 6m ago S…" > cell "Revoke credential for helios"	missing	button "Revoke credential for helios"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	changed	cell "0.8.1outdated" → "0.8.1differs"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	changed	cell "2025-12-02" → "12/2/2025"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	changed	cell "9d ago" → "5/25/2026, 2:30:00 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	changed	cell "9d ago" → "5/25/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	changed	cell "Revoked 9d ago" → "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	extra	cell "iapetus"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…"	missing	rowheader "iapetus"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "iapetus not bound Offline revoked 0.8.1outdated…" > cell "Revoked 9d ago"	extra	toolbar "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "2025-11-04" → "11/4/2025"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "Revoke credential for pollux" → "Actions"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "now" → "6/3/2026, 2:30:00 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	changed	cell "now" → "6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	extra	cell "9a1df54d-e92"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…"	missing	rowheader "pollux"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…" > cell "Revoke credential for pollux"	extra	toolbar "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "pollux pollux Online 0.9.0 2025-11-04 now — Rev…" > cell "Revoke credential for pollux"	missing	button "Revoke credential for pollux"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	changed	cell "0.8.1outdated" → "0.8.1differs"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	changed	cell "2026-01-19" → "1/19/2026"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	changed	cell "40s ago" → "6/3/2026, 2:29:20 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	changed	cell "40s ago" → "6/3/2026, 2:04:20 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	changed	cell "Revoke credential for rhea" → "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	extra	cell "f84c8dd5-b48"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…"	missing	rowheader "rhea"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…" > cell "Revoke credential for rhea"	extra	toolbar "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "rhea rhea Degraded 0.8.1outdated 2026-01-19 40s…" > cell "Revoke credential for rhea"	missing	button "Revoke credential for rhea"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	changed	cell "2026-05-29" → "5/29/2026"	present when the harness was adopted
-*	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	changed	cell "2h ago" → "6/3/2026, 12:30:00 PM"	present when the harness was adopted
+*	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	changed	cell "2h ago" → "6/3/2026, 12:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	changed	cell "Revoke credential for tethys" → "Actions"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	extra	cell "tethys"	present when the harness was adopted
 *	settings/agents	content	main > table > rowgroup > row "tethys not bound Degraded 0.9.0 2026-05-29 2h a…"	missing	rowheader "tethys"	present when the harness was adopted
@@ -1692,10 +1683,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#2)	present when the harness was adopted
 *	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
 *	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity" > time	changed	text "19m ago" → "44m ago"	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity" > time	changed	text "4m ago" → "29m ago"	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity" > time	changed	text "5m ago" → "30m ago"	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity" > time	changed	text "9m ago" → "34m ago"	present when the harness was adopted
 *	state/controller-lost	content	shell-alerts > alert	changed	text "…ntroller. Reconnecting… retry in <n>s · attempt <n> cached data shown · muta…" → "…ntroller. Reconnecting… cached data shown · muta…"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	content	sidebar	changed	button "Demo state" → "Demo state — demo build only"	present when the harness was adopted
 *	state/controller-lost	content	sidebar	missing	img "Runhold"	present when the harness was adopted
@@ -2121,14 +2108,14 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/traefik	content	main	missing	text "Stack edge Source Swarm service Created 2026-04-02 Update & rollback forensics Rollback detected rollback completed Requested ref dhi.io/traefik:3 Resolv…	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup	changed	button "Open container detail for traefik.1" → "traefik.1 castor — 14m sha256:e21097bb4…44a8"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup	changed	button "Open container detail for traefik.2" → "traefik.2 pollux — 14m sha256:e21097bb4…44a8"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup	extra	row "6/3/2026, 11:30:00 AM failed admin — — dial tcp: connect: connection refused"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "443" → "6/3/2026, 12:30:00 PM"	present when the harness was adopted
+*	workload/traefik	content	main > table > rowgroup	extra	row "6/3/2026, 11:05:00 AM failed admin — — dial tcp: connect: connection refused"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
+*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "443" → "6/3/2026, 12:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "443" → "skipped"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "tcp" → "scheduler"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—" (#2)	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—" (#3)	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "80" → "6/3/2026, 1:30:00 PM"	present when the harness was adopted
+*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "80" → "6/3/2026, 1:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
 *	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "80" → "applied"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "tcp" → "admin"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	extra	cell "sha256:aaaa1111"	present when the harness was adopted

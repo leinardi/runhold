@@ -62,26 +62,79 @@
         {
           "target": "adapter",
           "what": "web/src/demo/time.ts: FIXTURE_NOW = '2026-06-03T14:05:00.000Z', and update the expected values in src/demo/time.test.ts and src/demo/adapter.test.ts (three tests, each 25 minutes later)",
-          "done": false
+          "done": true
         },
         {
           "target": "fixture",
           "what": "data.js activity rel floored against 14:05: 11:20 \"2h ago\", 08:31 \"5h ago\", 07:12 \"6h ago\", 03:30 \"10h ago\"; t unchanged",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the data.js rel change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the 20 re-identified baselined differences (160 entries): run make demo-parity MATRIX=full and check that every new difference pairs with a gone one of the same scenario, layer, path and kind whose detail differs only in a clock time (2:30 PM to 2:05 PM, 12:30 to 12:05, 10h ago to 9h ago); if anything else is new, stop. Then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)\". This is the one sanctioned bulk accept: it adds no difference, it renames undecided ones.",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "905880f7-a035-45a2-8e4e-6763511cfc67",
+          "finishedAt": "2026-10-05T07:30:31.956Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "card-action-icon-box",
