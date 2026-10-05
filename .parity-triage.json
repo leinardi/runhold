@@ -780,6 +780,7 @@
           "bb9652675d87": "*",
           "c87674b69dca": "*",
           "ddcc5c6b91b2": "*",
+          "e3572e41814f": "*",
           "f105ca920195": "*"
         },
         "container/open-speed-test": {
@@ -793,6 +794,7 @@
           "bb9652675d87": "*",
           "c87674b69dca": "*",
           "d6371e8e26a4": "*",
+          "dcd6bdb3833e": "*",
           "f2a1cb161357": "*"
         }
       },
@@ -918,16 +920,69 @@
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/mappers.ts containerId(slug) returns the data.js container's fullId (falling back to the slug-derived id only for a container without one), so the header chip, the Identity rows and the routes carry Docker-shaped IDs; update the adapter tests that pin the UUID form",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over undecided baselined differences whose detail carries the old UUID (container routes or IDs in text): same pairing check as demo-container-name-slash, differing only in the container ID, then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)\". If anything else is new, stop",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "a9234968-6ea0-4a1a-96c7-9d66278abdbf",
+          "finishedAt": "2026-10-05T14:12:17.095Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "demo-container-name-slash",
