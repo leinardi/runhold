@@ -144,7 +144,9 @@ function ContainerDetail({
                 <React.Fragment>
                   <span className="crumb-sep">/</span>
                   <button className="btn ghost sm crumb-parent" onClick={() => onOpenWorkload(c.workload)}>
-                    <Icon name="boxes" size={14} />{c.workload}
+                    <Icon name="boxes" size={14} />
+                    {c.composeProject && <span className="crumb-project">{c.composeProject} <span className="crumb-project-sep">/</span></span>}
+                    {c.workload}
                   </button>
                 </React.Fragment>
             )}

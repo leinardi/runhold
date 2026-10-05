@@ -132,7 +132,8 @@ Workload Detail. The V0.1 implementation uses the same three-layer layout as Wor
 
 #### Sticky Band
 
-Left side: back breadcrumb → `/containers`, parent workload button (visible when `serviceId` is present), container name (heading), short ID,
+Left side: back breadcrumb → `/containers`, parent workload button (visible when the container has a parent workload: its Swarm service, or its Compose service — prefixed with the
+project, as the workloads list breadcrumbs it — but never for a `docker compose run` one-off), container name (heading), short ID,
 `StatusBadge`, node chip, agent pill.
 
 Right side action bar (`role="toolbar"`), in render order:

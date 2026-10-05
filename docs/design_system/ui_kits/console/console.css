@@ -3960,6 +3960,16 @@ button {
     color: var(--fg-muted);
 }
 
+/* A Compose parent's project, prefixed as the workload card does: recessive, with a faint slash. */
+.crumb-project {
+    color: var(--fg-subtle);
+    font-weight: var(--weight-regular);
+}
+
+.crumb-project-sep {
+    color: var(--fg-faint);
+}
+
 .health-pill {
     display: inline-flex;
     align-items: center;
