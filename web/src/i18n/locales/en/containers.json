@@ -142,6 +142,7 @@
         "moreActions": "More actions",
         "copyId": "Copy container ID",
         "openWorkload": "Open parent workload",
+        "openNamedWorkload": "Open {name}",
         "openNode": "Open node"
       },
       "actionReason": {

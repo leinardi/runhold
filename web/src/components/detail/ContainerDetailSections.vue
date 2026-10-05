@@ -56,7 +56,7 @@ const props = defineProps<{
   /** The Swarm service that owns this container, if any. */
   parentService: Service | null
   agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
-  /** The workload page this container's parent resolves to, for the ownership signal's link. */
+  /** The workload page this container's parent resolves to, for the Ownership card and the Swarm signal. */
   parentWorkloadId: string | null
   parentWorkloadName: string | null
 }>()
@@ -190,7 +190,7 @@ const hasDigestDrift = computed(() => {
 
 const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useContainerDetailRows({
   container: computed(() => props.container),
-  parentService: computed(() => props.parentService),
+  hasParentWorkload: computed(() => !!(props.parentWorkloadId && props.parentWorkloadName)),
   agentStatus: computed(() => props.agentStatus),
   swarmTask,
   containerAgent,
@@ -221,7 +221,9 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
       :node-rows="nodeRows"
       :node-label="containerNode?.hostname ?? container.nodeId ?? '?'"
       :agent-status="agentStatus"
+      :parent-workload-name="parentWorkloadName"
       @open-node="emit('openNode')"
+      @open-parent-workload="emit('openParentWorkload')"
     />
 
     <!-- Runtime status (col-6) -->

@@ -20,7 +20,7 @@
 <!--
   The three cards that say what a container is and where it runs: Identity, Ownership / source and
   Node context. Their values are controls where the design system makes them so (ContainerDetail.jsx):
-  copyable IDs, a link to the node, the agent's pill.
+  copyable IDs, links to the parent workload and the node, the agent's pill.
 -->
 
 <script setup lang="ts">
@@ -41,9 +41,11 @@ defineProps<{
   nodeRows: KVRow[]
   nodeLabel: string
   agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
+  /** Named in the Parent workload row, which the rows include only when there is one. */
+  parentWorkloadName: string | null
 }>()
 
-const emit = defineEmits<{ openNode: [] }>()
+const emit = defineEmits<{ openNode: [], openParentWorkload: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -88,7 +90,17 @@ function idCopied() {
       <template #icon>
         <GitBranch :size="16" />
       </template>
-      <KV :rows="ownershipRows" />
+      <KV :rows="ownershipRows">
+        <template #parentWorkload>
+          <button
+            class="link-btn"
+            @click="emit('openParentWorkload')"
+          >
+            {{ parentWorkloadName }}
+            <ArrowUpRight :size="13" />
+          </button>
+        </template>
+      </KV>
     </Section>
   </div>
 

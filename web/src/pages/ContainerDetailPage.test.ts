@@ -22,13 +22,13 @@ import { flushPromises } from '@vue/test-utils'
 import ContainerDetailPage from './ContainerDetailPage.vue'
 import ContainerActionDialog from '@/components/confirm/ContainerActionDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
-import { makeContainer } from '@/test/fixtures'
+import { makeContainer, makeService } from '@/test/fixtures'
 import { mountWithQuery, type QueryMountOptions } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
-import { composeWorkloadId } from '@/lib/workloadId'
+import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
 import { agentReadKeys } from '@/api/agentReads'
@@ -173,7 +173,9 @@ describe('ContainerDetailPage context cards', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    await wrapper.find('.kv .link-btn').trigger('click')
+    const nodeLink = wrapper.findAll('.kv .link-btn').find(b => b.text() === 'node-1')
+    expect(nodeLink, 'the Node context card must link to the node').toBeTruthy()
+    await nodeLink!.trigger('click')
     await wrapper.find('button.node-chip').trigger('click')
 
     expect(routerMocks.push).toHaveBeenCalledTimes(2)
@@ -438,17 +440,19 @@ describe('ContainerDetailPage parent workload link', () => {
     routerMocks.push.mockClear()
   })
 
-  it('links a Compose container to its parent workload by encoded identity', async () => {
+  // The link lives with the ownership facts, for every owner; only Swarm's signal carries one too,
+  // as its nudge toward the service-level action.
+  it('links a Compose container to its parent workload from the Ownership card', async () => {
     const { getContainer } = await import('@/api/containers')
     vi.mocked(getContainer).mockResolvedValue(composeContainer)
 
     const wrapper = mountPage()
     await flushPromises()
 
-    const link = wrapper.findAllComponents(ActionBtn).find((b) => b.props('label') === 'web')
-    expect(link, 'the ownership signal must offer a way to the parent workload').toBeTruthy()
+    expect(kvValue(wrapper, 'Parent workload')).toBe('web')
+    expect(wrapper.findAllComponents(ActionBtn).some((b) => b.props('label').includes('web'))).toBe(false)
 
-    await link!.find('button').trigger('click')
+    await wrapper.findAll('.kv .link-btn').find(b => b.text() === 'web')!.trigger('click')
 
     expect(routerMocks.push).toHaveBeenCalledWith({
       name: 'workload-detail',
@@ -456,6 +460,39 @@ describe('ContainerDetailPage parent workload link', () => {
     })
 
     vi.mocked(getContainer).mockResolvedValue(containerFixture)
+  })
+
+  it('keeps an Open <workload> action on the Swarm signal', async () => {
+    const { getContainer } = await import('@/api/containers')
+    const { getService } = await import('@/api/services')
+    vi.mocked(getContainer).mockResolvedValue({ ...containerFixture, serviceId: 'svc-1' })
+    vi.mocked(getService).mockResolvedValue(makeService({ serviceId: 'svc-1', name: 'api' }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const open = wrapper.findAllComponents(ActionBtn).find((b) => b.props('label') === 'Open api')
+    expect(open, 'the Swarm signal must offer the service-level way out').toBeTruthy()
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+    vi.mocked(getService).mockResolvedValue(null as never)
+  })
+
+  // A standalone container is a workload of its own in the projection, whose page carries its
+  // update state and policy.
+  it('links a standalone container to its own workload', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(kvValue(wrapper, 'Parent workload')).toBe(containerFixture.name)
+    expect(wrapper.find('.crumb-parent').text()).toBe(containerFixture.name)
+
+    await wrapper.find('.crumb-parent').trigger('click')
+
+    expect(routerMocks.push).toHaveBeenCalledWith({
+      name: 'workload-detail',
+      params: { workloadId: standaloneWorkloadId('agent-1', containerFixture.containerId) },
+    })
   })
 
   it('breadcrumbs a Compose container to its parent workload, prefixed with the project', async () => {

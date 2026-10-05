@@ -37,7 +37,7 @@ const props = defineProps<{
   logDriver: string | null
   /** What to call the node in the reachability signals. */
   nodeLabel: string
-  /** The workload page this container's parent resolves to, for the ownership signal's link. */
+  /** The workload page this container's parent resolves to, for the Swarm signal's link. */
   parentWorkloadId: string | null
   parentWorkloadName: string | null
 }>()
@@ -104,13 +104,15 @@ const signals = computed(() => {
       :title="ownerSignal.title"
     >
       {{ ownerSignal.body }}
+      <!-- Only Swarm's signal carries the way to the parent: it is the nudge toward the
+           service-level action. Every owner's link lives in the Ownership card. -->
       <template
-        v-if="parentWorkloadId && parentWorkloadName"
+        v-if="owner === 'Swarm' && parentWorkloadId && parentWorkloadName"
         #action
       >
         <ActionBtn
           :icon="Boxes"
-          :label="parentWorkloadName"
+          :label="t('containers.detail.action.openNamedWorkload', { name: parentWorkloadName })"
           @click="emit('openParentWorkload')"
         />
       </template>

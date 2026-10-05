@@ -22,7 +22,6 @@ import { useI18n } from 'vue-i18n'
 import type { Agent } from '@/api/agents'
 import type { Container } from '@/api/containers'
 import type { Node } from '@/api/nodes'
-import type { Service } from '@/api/services'
 import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import type { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
@@ -47,7 +46,8 @@ export interface KVRow {
  */
 export function useContainerDetailRows(input: {
   container: Ref<Container>
-  parentService: Ref<Service | null>
+  /** Whether the container has a workload page to link to: Swarm, Compose or standalone. */
+  hasParentWorkload: Ref<boolean>
   agentStatus: Ref<'online' | 'degraded' | 'offline' | 'unknown'>
   swarmTask: Ref<Task | undefined>
   containerAgent: Ref<Agent | undefined>
@@ -66,10 +66,9 @@ export function useContainerDetailRows(input: {
   // fallow-ignore-next-line complexity
   const ownershipRows = computed((): KVRow[] => {
     const rows: KVRow[] = [{ k: t('containers.detail.fields.owner'), v: owner.value }]
-    const parent = input.parentService.value
     const task = input.swarmTask.value
     const cont = input.container.value
-    if (owner.value === 'Swarm' && parent) rows.push({ k: t('containers.detail.fields.parentWorkload'), v: parent.name })
+    if (input.hasParentWorkload.value) rows.push({ k: t('containers.detail.fields.parentWorkload'), slot: 'parentWorkload' })
     if (owner.value === 'Swarm' && task?.taskId) rows.push({ k: t('containers.detail.fields.taskId'), v: task.taskId, mono: true })
     if (owner.value === 'Swarm' && task?.slot != null) rows.push({ k: t('containers.detail.fields.slot'), v: String(task.slot), mono: true })
     if (owner.value === 'Compose' && cont.composeProject) rows.push({ k: t('containers.detail.fields.composeProject'), v: cont.composeProject, mono: true })

@@ -22,7 +22,8 @@ import { useQuery } from '@tanstack/vue-query'
 import { containerKeys, getContainer } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
 import { getService, serviceKeys } from '@/api/services'
-import { composeWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
+import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
+import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 
 /**
@@ -94,32 +95,37 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
     container.value?.labels?.['com.docker.compose.oneoff']?.toLowerCase() === 'true',
   )
 
-  // The parent of a Compose container is a Compose service workload, whose identity is
-  // (agent, project, service) — the same tuple the workloads projection groups on. Without this the
-  // ownership signal named the parent and offered no way to reach it, and only Swarm containers had
-  // a link back at all.
+  // The workload a container belongs to. A Compose container's is the Compose service workload,
+  // whose identity is (agent, project, service) — the same tuple the workloads projection groups
+  // on. A standalone container is a workload of its own (derive.go standaloneWorkload), so its
+  // link leads to the page that container's update state and policy live on.
   const parentWorkloadId = computed(() => {
     const cont = container.value
     if (!cont) return null
-
     if (cont.serviceId) return swarmWorkloadId(cont.serviceId)
+    // A task container whose service is gone, and a one-off: the projection lists neither.
+    if (cont.taskId || isComposeOneOff.value || !cont.agentId) return null
+    if (cont.composeProject && cont.composeService) return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
 
-    if (cont.agentId && cont.composeProject && cont.composeService && !isComposeOneOff.value) {
-      return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
-    }
-
-    return null
+    return standaloneWorkloadId(cont.agentId, cont.containerId)
   })
 
-  const parentWorkloadName = computed(() =>
-    parentService.value?.name ?? container.value?.composeService ?? null,
-  )
+  const parentWorkloadName = computed(() => {
+    const cont = container.value
+    if (!cont) return null
+    if (cont.serviceId) return parentService.value?.name ?? null
+    if (ownerType(cont) === 'Compose') return cont.composeService ?? null
+
+    return cont.name
+  })
 
   // The project a Compose parent belongs to, which the breadcrumb prefixes as the workloads list
   // does: two projects can each have a service called `web`.
-  const parentWorkloadProject = computed(() =>
-    !container.value?.serviceId && parentWorkloadId.value ? container.value?.composeProject ?? null : null,
-  )
+  const parentWorkloadProject = computed(() => {
+    const cont = container.value
+
+    return cont && parentWorkloadId.value && ownerType(cont) === 'Compose' ? cont.composeProject ?? null : null
+  })
 
   return {
     container,
