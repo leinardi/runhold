@@ -262,8 +262,9 @@ function createRegistry(router: Router): ListQueryRegistry {
     report()
   }
 
-  router.beforeEach(() => {
-    if (owner && entryCurrent()) {
+  router.beforeEach((to) => {
+    const onOwnEntry = owner !== undefined && entryCurrent()
+    if (onOwnEntry) {
       if (idleTimer !== undefined) {
         clearTimeout(idleTimer)
         idleTimer = undefined
@@ -275,6 +276,18 @@ function createRegistry(router: Router): ListQueryRegistry {
       }
     }
     suspended = true
+
+    // A link naming exactly what the address bar already shows — the bare list after its filters
+    // were cleared — is not a duplicate to the router, whose route still holds the arrival query.
+    // Pushed, it would add an entry identical to the current one, and the next Back would seem to
+    // do nothing; replacing the entry still resets the page through the reconcile in afterEach.
+    // Back and Forward never match, as popstate has already moved the entry, and the redirected
+    // navigation is let through, or this would redirect it again.
+    if (onOwnEntry && !to.redirectedFrom && to.fullPath === history.location) {
+      return { path: to.path, query: to.query, hash: to.hash, replace: true }
+    }
+
+    return undefined
   })
 
   router.afterEach((to, _from, failure?: NavigationFailure | void) => {

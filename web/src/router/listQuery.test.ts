@@ -428,6 +428,53 @@ describe('list query registry: a link to the page already showing', () => {
     expect(address()).toBe('/workloads')
   })
 
+  // The router still holds the arrival query, so after the filter was cleared a link to the bare
+  // list is a real navigation rather than a duplicate. It must not add an entry identical to the
+  // current one, which would make the next Back seem to do nothing.
+  it('adds no history entry for a link naming the URL already showing', async () => {
+    await boot('/workloads?type=swarm')
+    const { state } = mountList(workloadsList)
+    await ticks()
+
+    state.type.value = ''
+    state.search.value = 'pending'
+    state.search.value = ''
+    await ticks()
+    expect(address()).toBe('/workloads')
+    const entries = window.history.length
+    const position = router.options.history.state.position
+
+    const failure = await router.push('/workloads')
+    await ticks()
+
+    expect(failure).toBeUndefined()
+    expect(window.history.length).toBe(entries)
+    expect(router.options.history.state.position).toBe(position)
+    expect(router.currentRoute.value.fullPath).toBe('/workloads')
+    expect(address()).toBe('/workloads')
+    expect(state.type.value).toBe('')
+  })
+
+  it('still adds an entry for a link that resets a list the router does not hold', async () => {
+    await boot('/workloads?filter=needsAttention')
+    const { state } = mountList(workloadsList)
+    await ticks()
+
+    state.type.value = 'swarm'
+    await ticks()
+    expect(address()).toBe('/workloads?filter=needsAttention&type=swarm')
+    const position = router.options.history.state.position as number
+
+    await router.push('/workloads')
+    await ticks()
+
+    // A new entry, so Back returns to the filtered view the link reset.
+    expect(router.options.history.state.position).toBe(position + 1)
+    expect(router.options.history.state.back).toBe('/workloads?filter=needsAttention&type=swarm')
+    expect(state.type.value).toBe('')
+    expect(state.chip.value).toBe('all')
+  })
+
   it('re-scopes Activity to the run a toast names after the scope was cleared', async () => {
     await boot('/activity?runId=r1')
     const { state } = mountList(() => {

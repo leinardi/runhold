@@ -89,7 +89,8 @@ stays part of the path, and switching tabs starts the new tab unfiltered.
 A link to a list — the sidebar, a keyboard shortcut, the inventory strip, the command palette, a
 toast's action — opens it as the link names it, even when it is the page already showing: the sidebar
 link resets the list to its defaults, and a toast's **View in activity** re-scopes an Activity page
-that is already open. A link to the page already showing keeps the scroll position.
+that is already open. A link to the page already showing keeps the scroll position, and when it
+names exactly the URL already showing it adds no history entry, so the next Back leaves the list.
 
 A detail page's **Back** — on Workload, Container and Node Detail — and the redirect after removing
 the workload or container it showed return to the list as it was left, search, filters, sort and
