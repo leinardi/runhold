@@ -145,7 +145,7 @@ export const vue: SideDriver = {
       .getByRole('main')
       .getByRole('list', { name: 'Containers', exact: true })
       .getByRole('button')
-      .filter({ has: page.getByRole('toolbar', { name: `Actions for /${name}`, exact: true }) }),
+      .filter({ has: page.getByRole('toolbar', { name: `Actions for ${name}`, exact: true }) }),
   jobLabel: (job) => ({ 'image-check': 'Open digest-refresh' })[job],
   settingsSectionLabel: (section) => SETTINGS_LABELS[section],
 }

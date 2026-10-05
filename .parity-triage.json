@@ -740,8 +740,8 @@
         "projects": null,
         "layer": "content",
         "path": "^main$",
-        "kind": "^missing$",
-        "detail": "^(button \"[0-9a-f]{12}\"|button \"[0-9a-f]{24}…\"|button \"(pollux|castor)\"( \\(#2\\))?|status|text \"(Full ID|Online|Identity Name [^\"]*|Agent Online Last contact now Docker engine [^\"]*|Node context Node|Compose project media Compose service jellyfin Node context Node)\")$"
+        "kind": "^(missing|changed)$",
+        "detail": "^text \"Identity Name [^\"]*\" → \"Identity |^(button \"[0-9a-f]{12}\"|button \"[0-9a-f]{24}…\"|button \"(pollux|castor)\"( \\(#2\\))?|status|text \"(Full ID|Online|Identity Name [^\"]*|Agent Online Last contact now Docker engine [^\"]*|Node context Node|Compose project media Compose service jellyfin Node context Node)\")$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -758,7 +758,7 @@
           "ref": "web/src/components/detail/ContainerDetailSections.vue:221-262",
           "says": "KV rows of plain text: Short ID and Full ID without copy, no Name row, Node \"pollux\" text, Agent \"online\" text, Last contact an absolute timestamp, Runtime status \"Status running\""
         },
-        "notes": "Spec and kit agree; Vue is behind both. The header copies the ID already; these are the card's own controls."
+        "notes": "Spec and kit agree; Vue is behind both. The header copies the ID already; these are the card's own controls. Widened 2026-10-05 to the changed \"Identity Name … Short ID\" differences: dropping the demo's slash re-aligned the text diff, and the two missing Identity texts merged into them."
       },
       "decision": {
         "kind": "verdict",
@@ -774,6 +774,7 @@
           "3fad9fd30c05": "*",
           "517da8694e23": "*",
           "91295e405191": "*",
+          "9229ffecd630": "*",
           "9c82f6f1b80e": "*",
           "b59aae596b53": "*",
           "bb9652675d87": "*",
@@ -786,6 +787,7 @@
           "1b9556b04b7a": "*",
           "3fad9fd30c05": "*",
           "465fbe93a658": "*",
+          "50af6f4c6d23": "*",
           "7b8dd0eb58d4": "*",
           "8a5e4bcafbf5": "*",
           "bb9652675d87": "*",
@@ -988,17 +990,75 @@
       "actions": [
         {
           "target": "adapter",
-          "what": "web/src/demo/adapter/mappers.ts getContainerName returns c.name ?? c.id without the leading '/'. The inspect document keeps Docker's own '/name', which is what docker inspect returns; update the adapter tests that expect the slash",
-          "done": false
+          "what": "web/src/demo/adapter/mappers.ts getContainerName returns c.name ?? c.id without the leading '/'. The inspect document keeps Docker's own '/name', which is what docker inspect returns; update the adapter tests that expect the slash. The parity Vue driver (web/parity/drivers.ts containerCard) finds a card by its unslashed toolbar name too",
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the undecided baselined differences the fix re-identifies (containers list cards and toolbars, container siblings, settings/terminal rows): run make demo-parity MATRIX=full and check every new difference pairs with a gone one of the same scenario, layer, path and kind whose detail differs only by the removed '/' before a container name; then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by dropping the demo's leading slash (demo-container-name-slash)\". If anything else is new, stop",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Approved by the user 2026-10-05 beyond the slash-only pairing: also carry over the 24 undecided differences (164 entries) the fix re-identifies in other ways, each with the same scenario, layer, path and kind as a gone one: containers list texts whose shared prefix is now elided (8), settings/terminal column widths shifted under 6px by the narrower Container column and its two rows (10), and container detail text diffs that line up differently now the headings match (6). container-card-values' rule widens to own the realigned \"Identity … Short ID\" changed differences",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "4a8de226-1ea7-4a30-aaac-0973cec51dfa",
+          "finishedAt": "2026-10-05T13:55:19.611Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "detail-action-button-size",
