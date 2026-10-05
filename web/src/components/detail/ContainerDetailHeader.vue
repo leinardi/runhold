@@ -32,7 +32,6 @@ import {
   Trash2,
 } from '@lucide/vue'
 import type { Container } from '@/api/containers'
-import type { Service } from '@/api/services'
 import type { ContainerActionStates } from '@/composables/useContainerDetailActions'
 import { toStatus } from '@/lib/statusMap'
 import { ownerType } from '@/components/detail/ownerType'
@@ -53,8 +52,11 @@ import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSep
 
 const props = defineProps<{
   container: Container | null
-  /** The Swarm service that owns this container, for the breadcrumb and the overflow entry. */
-  parentService: Service | null
+  /**
+   * The workload that owns this container — a Swarm service or a Compose service — for the
+   * breadcrumb and the overflow entry. `project` is set for a Compose parent only.
+   */
+  parentWorkload: { name: string, project: string | null } | null
   /** The container has not arrived yet, so the title is a skeleton rather than absent. */
   pending: boolean
   agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
@@ -92,7 +94,7 @@ function handleIdCopied() {
         :label="t('containers.detail.back')"
         @click="emit('back')"
       />
-      <template v-if="parentService">
+      <template v-if="parentWorkload">
         <span class="crumb-sep">/</span>
         <Button
           variant="ghost"
@@ -101,7 +103,12 @@ function handleIdCopied() {
           @click="emit('openParent')"
         >
           <Boxes :size="14" />
-          {{ parentService.name }}
+          <!-- The project as the workloads list prefixes it: recessive, with a faint slash. -->
+          <span
+            v-if="parentWorkload.project"
+            class="crumb-project"
+          >{{ parentWorkload.project }} <span class="crumb-project-sep">/</span></span>
+          {{ parentWorkload.name }}
         </Button>
       </template>
     </div>
@@ -195,7 +202,7 @@ function handleIdCopied() {
               {{ t('containers.detail.action.copyId') }}
             </DropdownMenuItem>
             <DropdownMenuItem
-              v-if="parentService"
+              v-if="parentWorkload"
               @click="emit('openParent')"
             >
               <Boxes :size="15" />
@@ -230,6 +237,15 @@ function handleIdCopied() {
 </template>
 
 <style scoped>
+.crumb-project {
+  color: var(--fg-subtle);
+  font-weight: var(--weight-regular);
+}
+
+.crumb-project-sep {
+  color: var(--fg-faint);
+}
+
 .title-skel {
   height: 32px;
   width: 240px;

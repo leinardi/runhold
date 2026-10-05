@@ -414,6 +414,46 @@ describe('ContainerDetailPage parent workload link', () => {
     vi.mocked(getContainer).mockResolvedValue(containerFixture)
   })
 
+  it('breadcrumbs a Compose container to its parent workload, prefixed with the project', async () => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(composeContainer)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const crumb = wrapper.find('.crumb-parent')
+    expect(crumb.exists(), 'a Compose container must have a way back in its breadcrumb').toBe(true)
+    expect(crumb.text().replace(/\s+/g, ' ')).toBe('media / web')
+
+    await crumb.trigger('click')
+
+    expect(routerMocks.push).toHaveBeenCalledWith({
+      name: 'workload-detail',
+      params: { workloadId: composeWorkloadId('agent-1', 'media', 'web') },
+    })
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+  })
+
+  // `docker compose run` labels its container with the service it borrowed, but the workloads
+  // projection leaves one-offs out: a link would open a workload the container is not part of, or a
+  // missing one when the project was never brought up.
+  it('gives a Compose one-off no parent workload', async () => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue({
+      ...composeContainer,
+      labels: { 'com.docker.compose.oneoff': 'True' },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('.crumb-parent').exists()).toBe(false)
+    expect(wrapper.findAllComponents(ActionBtn).some((b) => b.props('label') === 'web')).toBe(false)
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+  })
+
   // The sibling list is the other half of the same relationship: from one instance to the rest of
   // the workload's. A Compose container's siblings are its project's, not the whole node's.
   it('asks for Compose siblings by the whole project identity', async () => {

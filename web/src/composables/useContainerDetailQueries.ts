@@ -86,6 +86,14 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
   // the operator only learned otherwise from a 409.
   const isProtected = computed(() => container.value?.labels?.['runhold.prune.protect'] === 'true')
 
+  // A `docker compose run` container carries its service's project and service labels, but it is a
+  // command invocation, not an instance of that deployment, and the workloads projection leaves it
+  // out (internal/api/workloads/derive.go). Linking it to the service would open a workload it is
+  // not part of, or a missing one when the project was never brought up.
+  const isComposeOneOff = computed(() =>
+    container.value?.labels?.['com.docker.compose.oneoff']?.toLowerCase() === 'true',
+  )
+
   // The parent of a Compose container is a Compose service workload, whose identity is
   // (agent, project, service) — the same tuple the workloads projection groups on. Without this the
   // ownership signal named the parent and offered no way to reach it, and only Swarm containers had
@@ -96,7 +104,7 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
 
     if (cont.serviceId) return swarmWorkloadId(cont.serviceId)
 
-    if (cont.agentId && cont.composeProject && cont.composeService) {
+    if (cont.agentId && cont.composeProject && cont.composeService && !isComposeOneOff.value) {
       return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
     }
 
@@ -107,12 +115,19 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
     parentService.value?.name ?? container.value?.composeService ?? null,
   )
 
+  // The project a Compose parent belongs to, which the breadcrumb prefixes as the workloads list
+  // does: two projects can each have a service called `web`.
+  const parentWorkloadProject = computed(() =>
+    !container.value?.serviceId && parentWorkloadId.value ? container.value?.composeProject ?? null : null,
+  )
+
   return {
     container,
     isPending,
     parentService,
     parentWorkloadId,
     parentWorkloadName,
+    parentWorkloadProject,
     agentStatus,
     nodeName,
     isOffline,

@@ -37,7 +37,7 @@ const containerId = computed(() => route.params['containerId'] as string)
 // to it and what that does (actions), and the header and grid that render both.
 const queries = useContainerDetailQueries(containerId)
 const {
-  container, isPending, parentService, parentWorkloadId, parentWorkloadName,
+  container, isPending, parentService, parentWorkloadId, parentWorkloadName, parentWorkloadProject,
   agentStatus, nodeName, isProtected,
 } = queries
 
@@ -53,12 +53,13 @@ function openParentWorkload() {
   router.push({ name: 'workload-detail', params: { workloadId: parentWorkloadId.value } })
 }
 
-// The breadcrumb and the overflow entry both name the Swarm service, which is reached by its own id
-// rather than through the workload identity the ownership signal links to.
-function openParentService() {
-  if (!parentService.value) return
-  router.push({ name: 'workload-detail', params: { workloadId: parentService.value.serviceId } })
-}
+// The breadcrumb and the overflow entry reach the same workload the ownership signal links to, so a
+// Compose container has a way back as a Swarm task does.
+const parentWorkload = computed(() =>
+  parentWorkloadId.value && parentWorkloadName.value
+    ? { name: parentWorkloadName.value, project: parentWorkloadProject.value }
+    : null,
+)
 
 function openNode() {
   if (!container.value?.nodeId) return
@@ -91,12 +92,12 @@ async function onConfirm(overridden: boolean) {
     <!-- Sticky identity + action band -->
     <ContainerDetailHeader
       :container="container ?? null"
-      :parent-service="parentService ?? null"
+      :parent-workload="parentWorkload"
       :pending="isPending"
       :agent-status="agentStatus"
       :actions="actionStates"
       @back="router.push('/containers')"
-      @open-parent="openParentService"
+      @open-parent="openParentWorkload"
       @open-node="openNode"
       @logs="openRuntime('logs')"
       @terminal="openRuntime('terminal')"
