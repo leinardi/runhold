@@ -20,7 +20,7 @@
 <!--
   The ⋯ trigger of a detail action bar's overflow menu. Written once because the three detail
   pages that have one need it to look like the ActionBtn row it ends — same secondary variant,
-  same 30px height — and an icon-only button needs a name a pointer user can read.
+  same 34px height — and an icon-only button needs a name a pointer user can read.
 
   Rendered inside a <DropdownMenu>: the trigger reaches its root through Reka's context, so the
   page keeps writing the menu itself and only the button lives here.
@@ -66,7 +66,7 @@ defineProps<{
  * `.dl-btn-icon.dl-btn-sm`, which is (0,3,0) in Button.vue's own scope, so this needs three.
  */
 .detail-more-btn.detail-more-btn.detail-more-btn {
-  height: 30px;
-  width: 30px;
+  height: 34px;
+  width: 34px;
 }
 </style>

@@ -36,7 +36,7 @@ withDefaults(defineProps<{
   /** Why the action is refused. Shown as a tooltip, and only while it is refused. */
   reason?: string
   /**
-   * How much room the button takes. `default` is the detail bars' own 30px row; `sm` is the 28px
+   * How much room the button takes. `default` is the design system's 34px `.btn`; `sm` is the 28px
    * caption-sized row a page head uses, where the button sits beside a heading rather than in a row
    * of its peers. Named as the design system and the Button primitive name it (buttons.css `.sm`),
    * and deliberately not "compact", which everywhere else in this family — `useIsCompact`,
@@ -94,17 +94,19 @@ const emit = defineEmits<{ click: [] }>()
  * cascade at all.
  */
 .act-btn.act-btn {
-  height: 30px;
-  padding: 0 var(--space-3);
+  height: 34px;
+  padding: 0 var(--space-3-5);
   font-size: var(--text-sm);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
   white-space: nowrap;
 }
 
 .act-btn--sm.act-btn--sm {
   height: 28px;
+  padding: 0 var(--space-3);
   font-size: var(--text-caption);
+  gap: var(--space-1-5);
 }
 </style>
