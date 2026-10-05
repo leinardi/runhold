@@ -48,9 +48,9 @@ export const CONTAINER_BY_ID = new Map(ALL_CONTAINERS.map(c => [c.containerId, c
 
 // Which fixture workload a container backs, by the container's own API id.
 //
-// Built from the dataset's explicit `workload` field rather than matched on names: a standalone
-// container's name and the workload it backs are routinely different (`open-speed-test` backs
-// `speedtest`), and a name match would silently drop that workload's image-policy state.
+// Built from the dataset's explicit `workload` field rather than matched on names: a container's name
+// and the workload it backs are routinely different (`media-jellyfin-1` backs `jellyfin`), and a name
+// match would silently drop that workload's image-policy state.
 export const DL_WORKLOAD_BY_CONTAINER_ID = new Map(
   DL.containers.map(c => [containerId(c.id), DL.workloads.find(w => w.id === c.workload)]),
 )
