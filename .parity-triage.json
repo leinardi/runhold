@@ -802,7 +802,27 @@
         {
           "target": "vue",
           "what": "ContainerDetailSections.vue cards follow ContainerDetail.jsx:211-250: Identity gets a Name row and CopyableId for Short ID and Full ID; Node context's Node is a link-style button with arrow-up-right to the node, Agent an AgentPill, Last contact relative; Runtime status shows State as a status badge; the header node chip is a button to the node",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Decided by the user 2026-10-05 when the cards paired with the kit's: KV.vue mono values at var(--text-sm), as console.css .kv .v.mono (kit wins; it reaches every mono KV value)",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Decided 2026-10-05: relative time under a minute reads \"now\". The user asked for the industry standard; CLDR, which Intl.RelativeTimeFormat implements, words a zero offset \"now\", as the kit does. formatRelative changes everywhere it is used",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Decided by the user 2026-10-05: the card title reads \"Ownership / source\", as the kit (kit wins; the spec says \"Ownership\")",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Approved by the user 2026-10-05: carry over the undecided differences the new cards and the \"now\" wording re-identify (container detail texts that line up differently, \"just now\" to \"now\" on the dashboard, controller-lost and settings/terminal with its column widths). The two text fragments around the kit's Parent workload link that this cluster still owns clear with container-parent-workload-link; close both together",
+          "done": true
         }
       ],
       "status": "decided",
@@ -818,8 +838,8 @@
         "projects": null,
         "layer": "content",
         "path": "^main( > status)?$",
-        "kind": "^(missing|extra)$",
-        "detail": "^(text \"Ownership / source Owner \\w+ Parent workload\"|button \"(jellyfin|speedtest)\"( \\(#2\\))?|text \"/\")$"
+        "kind": "^(missing|extra|changed)$",
+        "detail": "^(text \"Ownership / source Owner \\w+ Parent workload\"|button \"(jellyfin|speedtest)\"( \\(#2\\))?|text \"/\")$|^text \"[^\"]*source Owner \\w+ Parent workload\" → "
       },
       "type": "conflict",
       "aspect": "content",
@@ -836,7 +856,7 @@
           "ref": "web/src/components/detail/ContainerSignals.vue:111, ContainerDetailSections.vue:231",
           "says": "Ownership card has Owner, Compose project, Compose service, no parent row; the ownership signal carries a \"<service>\" ActionBtn for Swarm and Compose; no crumb or link for a standalone container"
         },
-        "notes": "A standalone container is a workload of its own in the projection (internal/api/workloads/derive.go standaloneWorkload), so a standalone parent link leads to a page for the same container's workload. The 9 carried-over style differences on main > button \"jellyfin\" are this mispairing seen from the style layer."
+        "notes": "A standalone container is a workload of its own in the projection (internal/api/workloads/derive.go standaloneWorkload), so a standalone parent link leads to a page for the same container's workload. The 9 carried-over style differences on main > button \"jellyfin\" are this mispairing seen from the style layer. Widened 2026-10-05 to the changed \"… source Owner X Parent workload\" texts the new context cards re-aligned."
       },
       "decision": {
         "kind": "verdict",
@@ -848,6 +868,7 @@
       },
       "owned": {
         "container/media-jellyfin-1": {
+          "3b0ae463dafd": "*",
           "548ea7433c2f": "*",
           "c446bd0e810b": "*",
           "fb63104347ef": "*"
@@ -855,6 +876,7 @@
         "container/open-speed-test": {
           "04c92fa55678": "*",
           "0a8c3d796053": "*",
+          "1762d26cd188": "*",
           "2284e4b3dc75": "*",
           "48c283b71413": "*"
         }

@@ -94,25 +94,15 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	changed	text "Identity Name media-jellyfin-1 Short ID" → "Identity Short ID b1d7e9f4c0a8 Full ID b1d7e9f4c0a891fe7d10ba22c91fe7d10ba22c9f2a1c7b4e8d3c1a77de9c2a1b8e44a8…	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
+*	container/media-jellyfin-1	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d Image Reference jellyfin/jellyfin:10.9 Image ID s…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	container/media-jellyfin-1	content	main	changed	text "Sibling instances 1" → "Sibling instances(1)"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	changed	text "·" → "· pollux Online"	present when the harness was adopted
+*	container/media-jellyfin-1	content	main	changed	text "… / source Owner Compose Parent workload" → "… / source Owner Compose Compose project media Compose service jellyfin Node context Node"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	container/media-jellyfin-1	content	main	changed	text "….docker.compose.project media com.docker.compose.service jellyfin Environment variables · values redacted JELLYFIN_PublishedServerUrl •••• Recent activi…	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	text "…e limits CPU limit — Memory limit 2 GiB CPU reservation — Mem reservation — Logs support Logging driver json-file Docker API log reads Supported" → "…e …	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	extra	img "Succeeded"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	extra	text "03:30 AM terminal.start"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	button "b1d7e9f4c0a8"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	button "b1d7e9f4c0a891fe7d10ba22…"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	missing	button "jellyfin"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	button "pollux"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	button "pollux" (#2)	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	status	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	text "Agent Online Last contact now Docker engine 27.3 Runtime status State"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	missing	text "Compose project media Compose service jellyfin Node context Node"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	text "Full ID"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	text "Health healthy Restart count 0 Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d Image Reference jellyfin/jellyfin:10.9 Image ID s…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	container/media-jellyfin-1	content	main	missing	text "Online"	present when the harness was adopted
-*	container/media-jellyfin-1	content	main	missing	text "Ownership / source Owner Compose Parent workload"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main > button "media-jellyfin-1 pollux this instance"	missing	status	present when the harness was adopted
 *	container/media-jellyfin-1	content	main > button "media-jellyfin-1 pollux this instance"	missing	text "media-jellyfin-1 pollux this instance"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main > status	changed	text "Compose-managed container. Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared d…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
@@ -158,26 +148,16 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > columnheader "Type"	width	76.6px → 80.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Type"	width	98.8px → 103.4px	present when the harness was adopted
 *	container/open-speed-test	content	main	changed	text "Exposed ports 3000/tcp Published bindings" → "Published"	present when the harness was adopted
-*	container/open-speed-test	content	main	changed	text "Identity Name open-speed-test Short ID" → "Identity Short ID 1c0ab771177d Full ID 1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c O…	present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)
+*	container/open-speed-test	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-05-31 08:00:00 Started 2026-05-31 08:00:02 Uptime 9d Image Reference openspeedtest/latest Image ID sha…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	container/open-speed-test	content	main	changed	text "Sibling instances 1" → "Sibling instances(0) No sibling instances. Metadata Labels No labels. Environment variables · values redacted No environment vari…	present when the harness was adopted
-*	container/open-speed-test	content	main	changed	text "·" → "· castor Online"	present when the harness was adopted
 *	container/open-speed-test	content	main	changed	text "…e limits CPU limit — Memory limit — CPU reservation — Mem reservation — Logs support Logging driver json-file Docker API log reads Supported" → "…e limi…	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	button "1c0ab771177d"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	button "1c0ab771177de9c2a1b8e44a…"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	button "castor"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	button "castor" (#2)	present when the harness was adopted
+*	container/open-speed-test	content	main	changed	text "…source Owner Standalone Parent workload" → "…source Owner Standalone Node context Node"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	container/open-speed-test	content	main	missing	button "open-speed-test castor this instance"	present when the harness was adopted
 *	container/open-speed-test	content	main	missing	button "speedtest"	present when the harness was adopted
 *	container/open-speed-test	content	main	missing	button "speedtest" (#2)	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	status	present when the harness was adopted
 *	container/open-speed-test	content	main	missing	text "/"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	text "Agent Online Last contact now Docker engine 27.3 Runtime status State"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	text "Full ID"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	text "Health healthy Restart count 0 Timing Created 2026-05-31 08:00:00 Started 2026-05-31 08:00:02 Uptime 9d Image Reference openspeedtest/latest Image ID sha…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/open-speed-test	content	main	missing	text "Metadata Labels No labels. Environment variables · values redacted No environment variables. Recent activity No container/task events or Runhold actions …	present when the harness was adopted
 *	container/open-speed-test	content	main	missing	text "Node context Node"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	text "Online"	present when the harness was adopted
-*	container/open-speed-test	content	main	missing	text "Ownership / source Owner Standalone Parent workload"	present when the harness was adopted
 *	container/open-speed-test	content	main > status	changed	text "Standalone container. No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back." → "Standalone co…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/open-speed-test	content	main > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
@@ -282,7 +262,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	dashboard	content	banner	extra	status	present when the harness was adopted
 *	dashboard	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	dashboard	content	main	changed	button "Workloads: 14 · View all workloads" → "Workloads: 9 · View all workloads"	present when the harness was adopted
-*	dashboard	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked just now"	present when the harness was adopted
+*	dashboard	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	dashboard	content	main > button "Workloads: 14 · View all workloads"	changed	text "Workloads 14" → "Workloads 9"	present when the harness was adopted
 *	dashboard	content	main > region "Available maintenance"	changed	text "prune · Prune preview available Review configured targets and protected resources before running prune." → "postgres · New major available — 16.2 → 17.0 …	present when the harness was adopted
 *	dashboard	content	main > region "Available maintenance"	extra	button "How to adopt"	present when the harness was adopted
@@ -340,7 +320,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	dashboard	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	dashboard	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	main > button "tethysdocker daemon unreachable: docker info: C…"	height	79.0px → 64.0px	present when the harness was adopted
-*	dashboard	style	main > heading "Dashboard"	width	284.0px → 289.0px	present when the harness was adopted
+*	dashboard	style	main > heading "Dashboard"	width	284.0px → 265.0px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
@@ -1240,10 +1220,10 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/registries	style	main > button "Terminal policy"	width	143.0px → 232.0px	present when the harness was adopted
 *	settings/terminal	content	main	changed	text "…l access to containers. Admin-only. Session policy — shell c…" → "…l access to containers. Session policy — shell c…"	present when the harness was adopted
 *	settings/terminal	content	main	missing	text "Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the …	present when the harness was adopted
-*	settings/terminal	content	main > table > rowgroup	changed	row "jellyfin castor roberto /bin/bash attached 18m ago 40s ago End session on jellyfin" → "traefik.1.x8d4f2 castor roberto /bin/bash attached just now just no…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	settings/terminal	content	main > table > rowgroup	changed	row "qbittorrent pollux roberto /bin/sh detached 2h ago 26m ago End session on qbittorrent" → "traefik.2.k1m9c7 pollux roberto /bin/sh detached just now just n…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	cell "18m ago" → "just now"	present when the harness was adopted
-*	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	cell "40s ago" → "just now"	present when the harness was adopted
+*	settings/terminal	content	main > table > rowgroup	changed	row "jellyfin castor roberto /bin/bash attached 18m ago 40s ago End session on jellyfin" → "traefik.1.x8d4f2 castor roberto /bin/bash attached now now Actions"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
+*	settings/terminal	content	main > table > rowgroup	changed	row "qbittorrent pollux roberto /bin/sh detached 2h ago 26m ago End session on qbittorrent" → "traefik.2.k1m9c7 pollux roberto /bin/sh detached now now Actions"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
+*	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	cell "18m ago" → "now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
+*	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	cell "40s ago" → "now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	cell "End session on jellyfin" → "Actions"	present when the harness was adopted
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …"	changed	rowheader "jellyfin" → "traefik.1.x8d4f2"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …" > cell "18m ago"	extra	time	present when the harness was adopted
@@ -1251,8 +1231,8 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …" > cell "End session on jellyfin"	extra	toolbar "Actions"	present when the harness was adopted
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …" > cell "End session on jellyfin"	missing	button "End session on jellyfin"	present when the harness was adopted
 *	settings/terminal	content	main > table > rowgroup > row "jellyfin castor roberto /bin/bash attached 18m …" > rowheader "jellyfin"	extra	link "traefik.1.x8d4f2"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	cell "26m ago" → "just now"	present when the harness was adopted
-*	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	cell "2h ago" → "just now"	present when the harness was adopted
+*	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	cell "26m ago" → "now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
+*	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	cell "2h ago" → "now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	cell "End session on qbittorrent" → "Actions"	present when the harness was adopted
 *	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …"	changed	rowheader "qbittorrent" → "traefik.2.k1m9c7"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	settings/terminal	content	main > table > rowgroup > row "qbittorrent pollux roberto /bin/sh detached 2h …" > cell "26m ago"	extra	time	present when the harness was adopted
@@ -1276,7 +1256,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Container"	width	110.0px → 144.8px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Container"	width	111.3px → 133.0px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Last input"	height	34.5px → 48.5px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Last input"	width	103.7px → 97.4px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Last input"	width	103.7px → 97.5px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Last input"	width	104.8px → 60.8px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Node"	height	34.5px → 48.5px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Node"	width	75.3px → 91.5px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
@@ -1288,10 +1268,10 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Shell"	width	115.8px → 99.1px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Shell"	width	117.1px → 91.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Started"	height	34.5px → 48.5px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Started"	width	91.5px → 82.7px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "Started"	width	91.5px → 82.6px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "Started"	width	92.5px → 75.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "State"	height	34.5px → 48.5px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "State"	width	133.7px → 125.6px	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "State"	width	133.7px → 125.7px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "State"	width	135.2px → 115.4px	present when the harness was adopted
 *	state/controller-lost	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
 *	state/controller-lost	content	banner	changed	button "Controller unreachable" → "Controller status: Controller unreachable. Open details."	present when the harness was adopted
@@ -1300,7 +1280,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	state/controller-lost	content	banner > button "Controller unreachable"	extra	text "Controller unreachable"	present when the harness was adopted
 *	state/controller-lost	content	main	changed	button "Workloads: 14 · View all workloads" → "Workloads: 9 · View all workloads"	present when the harness was adopted
-*	state/controller-lost	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked just now"	present when the harness was adopted
+*	state/controller-lost	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	state/controller-lost	content	main > button "Workloads: 14 · View all workloads"	changed	text "Workloads 14" → "Workloads 9"	present when the harness was adopted
 *	state/controller-lost	content	main > region "Available maintenance"	changed	text "prune · Prune preview available Review configured targets and protected resources before running prune." → "postgres · New major available — 16.2 → 17.0 …	present when the harness was adopted
 *	state/controller-lost	content	main > region "Available maintenance"	extra	button "How to adopt"	present when the harness was adopted
@@ -1361,7 +1341,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	height	79.0px → 64.0px	present when the harness was adopted
-*	state/controller-lost	style	main > heading "Dashboard"	width	284.0px → 289.0px	present when the harness was adopted
+*	state/controller-lost	style	main > heading "Dashboard"	width	284.0px → 265.0px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
