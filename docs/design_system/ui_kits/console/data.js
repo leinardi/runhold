@@ -1852,7 +1852,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 11:20",
-      rel: "3h ago",
+      rel: "2h ago",
       actor: "scheduler",
       action: "node.prune",
       target: "pollux",
@@ -1884,7 +1884,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:31",
-      rel: "6h ago",
+      rel: "5h ago",
       actor: "scheduler",
       action: "refresh.skipped",
       target: "redis-cache",
@@ -1918,7 +1918,7 @@ window.DL = (function() {
       /* The failure case: an action the agent ran and answered for, carrying the error code it
          reported. The container was gone by the time the restart reached the node. */
       t: "2026-06-03 07:12",
-      rel: "7h ago",
+      rel: "6h ago",
       actor: "ada",
       action: "container.restart",
       target: "api-gateway.1.g1a7e3",
@@ -1934,7 +1934,7 @@ window.DL = (function() {
          anything is dispatched, so it cannot say a shell was opened — an agent that refuses the
          start would still have produced this row. */
       t: "2026-06-03 03:30",
-      rel: "11h ago",
+      rel: "10h ago",
       actor: "roberto",
       action: "terminal.start",
       target: "jellyfin.1",
