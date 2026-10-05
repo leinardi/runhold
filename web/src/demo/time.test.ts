@@ -29,14 +29,14 @@ describe('relativeToISO', () => {
   })
 
   it('preserves fixture offsets for time-only values', () => {
-    expect(relativeToISO('13:46:02', BASE_TIME)).toBe('2026-08-17T09:16:02.000Z')
+    expect(relativeToISO('13:46:02', BASE_TIME)).toBe('2026-08-17T09:41:02.000Z')
   })
 
   it('preserves fixture offsets for absolute values', () => {
-    expect(relativeToISO('2026-05-31 02:00', BASE_TIME)).toBe('2026-08-13T21:30:00.000Z')
-    expect(relativeToISO('2026-06-04 02:00', BASE_TIME)).toBe('2026-08-17T21:30:00.000Z')
-    expect(relativeToISO('2026-05-08 12:00:00', BASE_TIME)).toBe('2026-07-22T07:30:00.000Z')
-    expect(relativeToISO('2026-05-08 12:00:00 UTC', BASE_TIME)).toBe('2026-07-22T07:30:00.000Z')
+    expect(relativeToISO('2026-05-31 02:00', BASE_TIME)).toBe('2026-08-13T21:55:00.000Z')
+    expect(relativeToISO('2026-06-04 02:00', BASE_TIME)).toBe('2026-08-17T21:55:00.000Z')
+    expect(relativeToISO('2026-05-08 12:00:00', BASE_TIME)).toBe('2026-07-22T07:55:00.000Z')
+    expect(relativeToISO('2026-05-08 12:00:00 UTC', BASE_TIME)).toBe('2026-07-22T07:55:00.000Z')
   })
 
   it('uses the supplied time for now and unknown values', () => {

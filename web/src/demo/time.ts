@@ -20,7 +20,7 @@
 // Keep fixture chronology stable while anchoring it to the time the demo loads. Exported for the
 // demo parity harness (web/parity/), which freezes the browser clock here so DEMO_NOW lands on the
 // anchor and the demo prints the same relative times as data.js.
-export const FIXTURE_NOW = '2026-06-03T14:30:00.000Z'
+export const FIXTURE_NOW = '2026-06-03T14:05:00.000Z'
 const FIXTURE_NOW_MS = new Date(FIXTURE_NOW).getTime()
 const FIXTURE_DAY = FIXTURE_NOW.slice(0, 10)
 export const DEMO_NOW = new Date().toISOString()

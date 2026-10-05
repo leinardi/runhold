@@ -57,8 +57,8 @@ describe('demo adapter timestamps', () => {
       service => service.name === 'traefik',
     ) as DemoService | undefined
 
-    expect(traefik?.forensics?.lastStart).toBe('2026-08-14 09:16:02 UTC')
-    expect(traefik?.forensics?.lastEnd).toBe('2026-08-14 09:17:51 UTC')
+    expect(traefik?.forensics?.lastStart).toBe('2026-08-14 09:41:02 UTC')
+    expect(traefik?.forensics?.lastEnd).toBe('2026-08-14 09:42:51 UTC')
   })
 })
 
