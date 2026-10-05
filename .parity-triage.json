@@ -1452,16 +1452,42 @@
         {
           "target": "kit",
           "what": "Resources.jsx Inspect icon buttons: title and aria-label \"Inspect\" instead of \"Inspect JSON\"",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Resources.jsx Inspect label change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "1578765f-84b4-4a7f-a339-d65a8d16bff7",
+          "finishedAt": "2026-10-05T07:52:11.800Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "sidebar-rail-item-padding",
