@@ -39,6 +39,7 @@ import ResourceTable from '@/components/resources/ResourceTable.vue'
 import { useListRowFocus } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import ResourceRemovalDialog from '@/components/resources/ResourceRemovalDialog.vue'
 import PageHead from '@/components/PageHead.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
@@ -52,6 +53,7 @@ import {
   matchesSearch,
   NETWORKS,
   REMOVABLE_KINDS,
+  RESOURCE_SORT_KEYS,
   SECRETS,
   VOLUMES,
   type RemovableKind,
@@ -87,8 +89,9 @@ const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 // The tab's own icon heads its empty state when nothing is filtered: a filter icon there would
 // promise a Clear filters that has nothing to clear.
 const activeTabIcon = computed(() => RES_TABS.find((tab) => tab.id === activeTab.value)?.icon ?? Layers)
-// Command palette deep link (?q=) prefills the search box so a resource found in the palette lands
-// pre-filtered on this page (command-search.md), and a later ?q= link re-scopes it.
+// The search box is kept under ?q=, which is also the command palette's deep link: a resource found
+// in the palette lands pre-filtered on this page (command-search.md), and a later ?q= link
+// re-scopes it.
 // safe: the safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
 // removability there from Used by and Policy instead (resources.md).
 // failed: the check-failed filter, Images only: a failed check is the row an operator is looking
@@ -98,31 +101,24 @@ const {
   facets: { safe: safeOnly, failed: failedOnly },
   hasFilters,
   clearFilters,
-  syncSearchFromRoute,
-} = useResourceFilters({
-  facets: { safe: false, failed: false },
-  searchRouteKey: 'q',
-  followRoute: true,
-  trimSearch: true,
-})
-const sortKey = ref<string | null>(null)
-const sortDir = ref<SortDir>(null)
+} = useResourceFilters({ facets: { safe: false, failed: false }, trimSearch: true })
 
-watch(
-  () => route.params['type'],
-  (value) => {
-    activeTab.value = tabFromRouteParam(value)
-    syncSearchFromRoute()
-    safeOnly.value = false
-    failedOnly.value = false
-    sortKey.value = null
-    sortDir.value = null
-  },
+// The column sort, kept as two keys. Either half missing, or a key the showing tab has no column
+// for, leaves the table unsorted rather than half-applied.
+const sortParam = useQueryParam('sort', '')
+const dirParam = useQueryParam('dir', '', { parse: oneOf(['asc', 'desc']) })
+const sortKey = computed(() =>
+  dirParam.value && RESOURCE_SORT_KEYS[activeTab.value].includes(sortParam.value) ? sortParam.value : null,
 )
+const sortDir = computed<SortDir>(() => (sortKey.value ? dirParam.value as SortDir : null))
+
+// Only the tab follows the path: arriving on a new tab path reconciles every query key to what the
+// link names (router/listQuery.ts), which resets the search, the chips and the sort.
+watch(() => route.params['type'], (value) => { activeTab.value = tabFromRouteParam(value) })
 
 function handleSort(key: string, dir: SortDir) {
-  sortKey.value = dir ? key : null
-  sortDir.value = dir
+  sortParam.value = dir ? key : ''
+  dirParam.value = dir ?? ''
 }
 
 const expandedImageRefs = ref<Set<string>>(new Set())
@@ -373,10 +369,6 @@ const currentRows = computed(() => TAB_ROWS[activeTab.value].filtered().length)
 const totalRows = computed(() => tabCounts.value[activeTab.value])
 
 function changeTab(id: ResTab) {
-  activeTab.value = id
-  searchQuery.value = ''
-  safeOnly.value = false
-  failedOnly.value = false
   void router.push(`/resources/${id}`)
 }
 

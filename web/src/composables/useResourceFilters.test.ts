@@ -17,31 +17,91 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick, reactive, ref } from 'vue'
-import { useResourceFilters } from './useResourceFilters'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, effectScope, ref, type EffectScope } from 'vue'
+import type { Router } from 'vue-router'
+import { routerAt, urlOf } from '@/test/router'
+import { useResourceFilters, type ResourceFilterOptions } from './useResourceFilters'
 
-const route = reactive({ query: {} as Record<string, unknown> })
+type Facets = Record<string, string | boolean>
 
-vi.mock('vue-router', () => ({ useRoute: () => route }))
+const scopes: EffectScope[] = []
+let router: Router
+
+afterEach(() => {
+  for (const scope of scopes.splice(0)) scope.stop()
+})
+
+// Each call stands for one list page: its own scope, run in an app the router is installed in.
+async function filtersAt<F extends Facets>(url: string, options: ResourceFilterOptions<F>) {
+  router = await routerAt(url)
+  const app = createApp(defineComponent({ render: () => null }))
+  app.use(router)
+  const scope = effectScope()
+  scopes.push(scope)
+
+  return app.runWithContext(() => scope.run(() => useResourceFilters(options)))!
+}
+
+async function settled() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
 
 describe('useResourceFilters', () => {
-  it('starts cleared unless a facet is seeded, and says so', () => {
-    const cleared = useResourceFilters({ facets: { status: 'all', node: '' } })
+  it('starts cleared unless the URL narrows it, and says so', async () => {
+    const cleared = await filtersAt('/containers', { facets: { status: 'all', node: '' } })
     expect(cleared.hasFilters.value).toBe(false)
 
-    const seeded = useResourceFilters({ facets: { status: 'all', node: '' }, initial: { node: 'n1' } })
+    const seeded = await filtersAt('/containers?node=n1', { facets: { status: 'all', node: '' } })
     expect(seeded.facets.node.value).toBe('n1')
     expect(seeded.hasFilters.value).toBe(true)
   })
 
-  it('counts search, facets and page-owned narrowing, and trims only when asked', () => {
+  it('reads a facet under its query key, through its parser', async () => {
+    const filters = await filtersAt('/workloads?filter=attention&type=bogus', {
+      facets: { chip: 'all', type: '' },
+      queryKeys: { chip: 'filter' },
+      parsers: {
+        chip: (raw) => (raw === 'attention' ? 'needsAttention' : undefined),
+        type: (raw) => (raw === 'swarm' ? raw : undefined),
+      },
+    })
+
+    expect(filters.facets.chip.value).toBe('needsAttention')
+    // A value the parser rejects leaves the facet cleared.
+    expect(filters.facets.type.value).toBe('')
+
+    await settled()
+    expect(urlOf(router)).toBe('/workloads?filter=needsAttention')
+  })
+
+  it('seeds the search box from q, or from the key the page names', async () => {
+    const plain = await filtersAt('/resources/networks?q=redis', { facets: {} })
+    expect(plain.searchQuery.value).toBe('redis')
+
+    const named = await filtersAt('/activity?search=bob', { facets: {}, searchKey: 'search' })
+    expect(named.searchQuery.value).toBe('bob')
+  })
+
+  it('keeps a boolean facet as key=1, absent while off', async () => {
+    const filters = await filtersAt('/resources/volumes?safe=1', { facets: { safe: false, failed: false } })
+    expect(filters.facets.safe.value).toBe(true)
+    expect(filters.facets.failed.value).toBe(false)
+
+    filters.facets.safe.value = false
+    filters.facets.failed.value = true
+    await settled()
+
+    expect(urlOf(router)).toBe('/resources/volumes?failed=1')
+  })
+
+  it('counts search, facets and page-owned narrowing, and trims only when asked', async () => {
     const extra = ref(false)
-    const filters = useResourceFilters({ facets: { safe: false }, extraActive: () => extra.value })
+    const filters = await filtersAt('/resources/volumes', { facets: { safe: false }, extraActive: () => extra.value })
 
     filters.searchQuery.value = ' '
     expect(filters.hasFilters.value).toBe(true)
-    const trimmed = useResourceFilters({ facets: { safe: false }, trimSearch: true })
+    const trimmed = await filtersAt('/resources/volumes', { facets: { safe: false }, trimSearch: true })
     trimmed.searchQuery.value = ' '
     expect(trimmed.hasFilters.value).toBe(false)
 
@@ -54,33 +114,20 @@ describe('useResourceFilters', () => {
     expect(filters.hasFilters.value).toBe(true)
   })
 
-  it('restores every cleared value, including seeded ones, then runs onClear', () => {
+  it('restores every cleared value, including ones the URL set, then runs onClear', async () => {
     const onClear = vi.fn()
-    const filters = useResourceFilters({ facets: { chip: 'all', type: '' }, initial: { chip: 'failing' }, onClear })
+    const filters = await filtersAt('/workloads?chip=failing&sort=name', { facets: { chip: 'all', type: '' }, onClear })
     filters.searchQuery.value = 'api'
     filters.facets.type.value = 'swarm'
 
     filters.clearFilters()
+    await settled()
 
     expect(filters.searchQuery.value).toBe('')
     expect(filters.facets.chip.value).toBe('all')
     expect(filters.facets.type.value).toBe('')
     expect(onClear).toHaveBeenCalledOnce()
-  })
-
-  it('seeds search from the route key, and follows it only with followRoute', async () => {
-    route.query = { q: 'first' }
-    const seeded = useResourceFilters({ facets: {}, searchRouteKey: 'q' })
-    const following = useResourceFilters({ facets: {}, searchRouteKey: 'q', followRoute: true })
-    expect(seeded.searchQuery.value).toBe('first')
-
-    route.query = { q: 'second' }
-    await nextTick()
-
-    expect(seeded.searchQuery.value).toBe('first')
-    expect(following.searchQuery.value).toBe('second')
-
-    seeded.syncSearchFromRoute()
-    expect(seeded.searchQuery.value).toBe('second')
+    // A key the filters do not own — the sort — survives the clear.
+    expect(urlOf(router)).toBe('/workloads?sort=name')
   })
 })

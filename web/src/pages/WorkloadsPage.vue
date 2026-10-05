@@ -27,7 +27,6 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
 import {
@@ -51,10 +50,10 @@ import PageHead from '@/components/PageHead.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { countedOptions } from '@/lib/facets'
 
 const { t } = useI18n()
-const route = useRoute()
 
 // The chip vocabulary is the server's. The page used to compute these itself over the first 200
 // services it happened to fetch, which made every tally a statement about a page rather than about
@@ -68,13 +67,8 @@ const CHIP_ALIASES: Record<string, WorkloadChip> = {
   updates: 'updatesAvailable',
 }
 
-function routeChip(): WorkloadChip {
-  const raw = route.query.filter
-  const value = Array.isArray(raw) ? raw[0] : raw
-  if (!value) return 'all'
-  if (VALID_CHIPS.has(value as WorkloadChip)) return value as WorkloadChip
-
-  return CHIP_ALIASES[value] ?? 'all'
+function parseChip(raw: string): WorkloadChip | undefined {
+  return VALID_CHIPS.has(raw as WorkloadChip) ? raw as WorkloadChip : CHIP_ALIASES[raw]
 }
 
 type TypeFilter = '' | Workload['type']
@@ -85,7 +79,6 @@ type TypeFilter = '' | Workload['type']
 // this page exists to remove, moved to a larger number.
 const PAGE_SIZE = 60
 
-const debouncedSearch = ref('')
 const {
   searchQuery,
   facets: { chip: activeChip, type: typeFilter, project: projectFilter, group: groupFilter },
@@ -93,7 +86,8 @@ const {
   clearFilters,
 } = useResourceFilters({
   facets: { chip: 'all' as WorkloadChip, type: '' as TypeFilter, project: '', group: '' },
-  initial: { chip: routeChip() },
+  queryKeys: { chip: 'filter' },
+  parsers: { chip: parseChip, type: oneOf(['swarm', 'compose', 'standalone']) },
   trimSearch: true,
   onClear: () => {
     debouncedSearch.value = ''
@@ -103,7 +97,9 @@ const {
 // Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
 // leaves it alone. Server-side, because the list is paginated — ordering one page would describe
 // that page, not the cluster.
-const sort = ref<string>('attention')
+const sort = useQueryParam('sort', 'attention', {
+  parse: oneOf(['attention', 'name', 'project', 'lastAction']),
+})
 
 const sortOptions = computed(() => [
   { value: 'attention', label: t('workloads.page.sort.attention') },
@@ -112,7 +108,9 @@ const sortOptions = computed(() => [
   { value: 'lastAction', label: t('workloads.page.sort.lastAction') },
 ])
 
-// Server-side search means one request per keystroke without this.
+// Server-side search means one request per keystroke without this. It starts at the search the URL
+// restored, so a restored search does not fetch the unfiltered list first.
+const debouncedSearch = ref(searchQuery.value.trim())
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(searchQuery, (value) => {
@@ -310,15 +308,16 @@ function loadMore() {
           :options="typeOptions"
         />
         <FacetChip
-          v-if="projects.length"
+          v-if="projects.length || projectFilter"
           v-model="projectFilter"
           :label="t('workloads.page.projectFilterAriaLabel')"
           :all-label="t('workloads.page.project.all')"
           :options="projectOptions"
         />
-        <!-- Absent when nothing declares a group: an empty picker filters nothing. -->
+        <!-- Absent when nothing declares a group: an empty picker filters nothing. A value set from a
+             URL keeps its chip, so the narrowing it applies is never invisible. -->
         <FacetChip
-          v-if="groups.length"
+          v-if="groups.length || groupFilter"
           v-model="groupFilter"
           :label="t('workloads.page.groupFilterAriaLabel')"
           :all-label="t('workloads.page.group.all')"

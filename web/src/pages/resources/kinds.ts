@@ -286,6 +286,22 @@ export const SECRETS: RemovableKind<SwarmSecret> = {
   }),
 }
 
+/** The Images table's sortable columns, in the order it shows them; ImagesTable draws its headers from it. */
+export const IMAGE_SORT_KEYS = [
+  'imageRef',
+  'registry',
+  'updateState',
+  'releaseStatus',
+  'sizeBytes',
+  'failureClass',
+  'policySource',
+  'runningDigest',
+  'remoteDigest',
+  'lastCheckAt',
+] as const
+
+export type ImageSortKey = (typeof IMAGE_SORT_KEYS)[number]
+
 // Images have no consumer-safety verdict and are never removed from this view, so they answer only
 // what every tab does: their row id and what the search box matches.
 export const IMAGES: ResourceKindBase<Image> = {
@@ -301,4 +317,20 @@ export const REMOVABLE_KINDS: Record<ResourceKind, Pick<RemovableKind<RemovableR
   volume: VOLUMES,
   config: CONFIGS,
   secret: SECRETS,
+}
+
+function columnSortKeys<Row>(columns: readonly ResourceColumn<Row>[]): string[] {
+  return columns.flatMap((column) => ('sortKey' in column && column.sortKey ? [column.sortKey] : []))
+}
+
+/**
+ * The keys each tab's table can sort by. A sort restored from the URL is honoured only when the
+ * showing tab has that column — a key from another tab, or a hand-edited one, leaves it unsorted.
+ */
+export const RESOURCE_SORT_KEYS: Record<ResTab, readonly string[]> = {
+  networks: columnSortKeys(NETWORKS.columns),
+  volumes: columnSortKeys(VOLUMES.columns),
+  configs: columnSortKeys(CONFIGS.columns),
+  secrets: columnSortKeys(SECRETS.columns),
+  images: IMAGE_SORT_KEYS,
 }

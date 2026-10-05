@@ -78,6 +78,23 @@ The topbar spans the full content column. Page content scrolls inside `.content`
 
 Inside pages, avoid excessive tabs. Prefer cards, sections, drawers, and split panes.
 
+## List State in the URL
+
+The list pages — Workloads, Containers, Nodes, Resources and Activity — keep their search, filters and
+sort in the URL query, with every control at its default omitted. Browser Back, a reload and a shared
+link therefore restore the list as it was. A filter edit replaces the current history entry rather
+than adding one, so Back leaves the list instead of stepping through its edits. On Resources the tab
+stays part of the path, and switching tabs starts the new tab unfiltered.
+
+A link to a list — the sidebar, a keyboard shortcut, the inventory strip, the command palette, a
+toast's action — opens it as the link names it, even when it is the page already showing: the sidebar
+link resets the list to its defaults, and a toast's **View in activity** re-scopes an Activity page
+that is already open. A link to the page already showing keeps the scroll position.
+
+**Stated exception.** Browsers rate-limit history writes. A search typed in the last ~0.4 s before
+leaving with the **browser's** Back button, or edits made past ~40 in 30 s, may be missing from the
+URL the list is restored from. Leaving through a link or a card is not affected.
+
 ## Viewports
 
 The layout described above is the desktop default. On smaller screens the sidebar collapses to an icon rail (≤ 1024 px) or hides behind a hamburger

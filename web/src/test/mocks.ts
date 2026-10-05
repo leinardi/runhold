@@ -30,9 +30,9 @@
 // the destructured form as a use of the export.
 //
 // Only handles whose behaviour every caller wants belong here. A mock with behaviour of its own --
-// ActivityPage's replace writing the new query back into a reactive route, SettingsPage's reactive
-// route, Topbar's and Sidebar's routes that answer with a fixed name -- stays in its own file,
-// where the reason it differs is next to the test that depends on it.
+// SettingsPage's reactive route, Topbar's and Sidebar's routes that answer with a fixed name -- stays
+// in its own file, where the reason it differs is next to the test that depends on it. The list
+// pages mount with a real router instead (test/router.ts): they keep their state in the URL.
 //
 // A factory that wants a handle per call rather than one shared handle imports these the same way,
 // from inside the vi.mock factory itself:

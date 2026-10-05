@@ -25,6 +25,7 @@
 -->
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Eye, FileJson, RefreshCw, Loader, Check, Share2 } from '@lucide/vue'
 import type { Image } from '@/api/images'
@@ -37,6 +38,7 @@ import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseStatusLabelKey } from '@/lib/releaseStatus'
+import { IMAGE_SORT_KEYS, type ImageSortKey } from '@/pages/resources/kinds'
 
 /** An image row as the page sorts it: the nested release status lifted to a top-level value. */
 type ImageRow = Image & { releaseStatus: string }
@@ -61,6 +63,21 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// One label per sortable column, spelled out so the i18n linter sees every key; the order and the
+// keys themselves are IMAGE_SORT_KEYS, which the page validates a restored sort against.
+const sortLabels = computed<Record<ImageSortKey, string>>(() => ({
+  imageRef: t('resources.images.col.imageRef'),
+  registry: t('resources.images.col.registry'),
+  updateState: t('resources.images.col.updateState'),
+  releaseStatus: t('resources.images.col.release'),
+  sizeBytes: t('resources.images.col.size'),
+  failureClass: t('resources.images.col.failureClass'),
+  policySource: t('resources.images.col.policySource'),
+  runningDigest: t('resources.images.col.runningDigest'),
+  remoteDigest: t('resources.images.col.remoteDigest'),
+  lastCheckAt: t('resources.images.col.lastCheckAt'),
+}))
 
 // An image's consumers are recorded as ids, which is all /api/images carries — no safety verdict
 // either, because an image is never removed from this view. The drawer shows what is known rather
@@ -141,84 +158,14 @@ function releasePillClass(status: string): string {
         <thead>
           <tr>
             <SortTh
-              sort-key="imageRef"
+              v-for="key in IMAGE_SORT_KEYS"
+              :key="key"
+              :sort-key="key"
               :active-key="sortKey"
               :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
+              @sort="(sorted, dir) => emit('sort', sorted, dir)"
             >
-              {{ t('resources.images.col.imageRef') }}
-            </SortTh>
-            <SortTh
-              sort-key="registry"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.registry') }}
-            </SortTh>
-            <SortTh
-              sort-key="updateState"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.updateState') }}
-            </SortTh>
-            <SortTh
-              sort-key="releaseStatus"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.release') }}
-            </SortTh>
-            <SortTh
-              sort-key="sizeBytes"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.size') }}
-            </SortTh>
-            <SortTh
-              sort-key="failureClass"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.failureClass') }}
-            </SortTh>
-            <SortTh
-              sort-key="policySource"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.policySource') }}
-            </SortTh>
-            <SortTh
-              sort-key="runningDigest"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.runningDigest') }}
-            </SortTh>
-            <SortTh
-              sort-key="remoteDigest"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.remoteDigest') }}
-            </SortTh>
-            <SortTh
-              sort-key="lastCheckAt"
-              :active-key="sortKey"
-              :dir="sortDir"
-              @sort="(key, dir) => emit('sort', key, dir)"
-            >
-              {{ t('resources.images.col.lastCheckAt') }}
+              {{ sortLabels[key] }}
             </SortTh>
             <th class="num">
               {{ t('resources.images.col.usedBy') }}

@@ -35,6 +35,8 @@ export interface MountOptions {
    * exercise either need it.
    */
   attach?: boolean
+  /** Further plugins to install, such as the real router from test/router.ts. */
+  plugins?: PluginEntry[]
 }
 
 /** A plugin as `global.plugins` takes it: the plugin alone, or the plugin with its options. */
@@ -69,7 +71,7 @@ export function mountTracked(
     attachTo: options.attach ? document.body : undefined,
     global: {
       stubs: options.stubs,
-      plugins: [makeTestI18n(), ...extraPlugins] as never,
+      plugins: [makeTestI18n(), ...extraPlugins, ...(options.plugins ?? [])] as never,
     },
   }) as VueWrapper
 

@@ -19,7 +19,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useInfiniteQuery } from '@tanstack/vue-query'
 import { Download, FilterX, History } from '@lucide/vue'
@@ -37,6 +36,7 @@ import { useNodeNames } from '@/composables/useNodeNames'
 import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { countedOptions } from '@/lib/facets'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -45,8 +45,6 @@ import ActionBtn from '@/components/detail/ActionBtn.vue'
 import PageHead from '@/components/PageHead.vue'
 
 const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
 const { namedNodes } = useNodeNames()
 const auditResultLabel = useAuditResultLabel()
 const detailText = useAuditDetailText()
@@ -55,15 +53,15 @@ const PAGE_SIZE = 100
 
 const RANGE_MINUTES: Record<string, number> = { '1h': 60, '24h': 24 * 60, '7d': 7 * 24 * 60 }
 
-function routeParam(key: string): string {
-  const raw = route.query[key]
-  return typeof raw === 'string' ? raw : ''
-}
-
 // Time direction. Presentation order rather than narrowing, so it is kept outside
 // useResourceFilters and Clear filters leaves it alone; it is part of the query key, so changing it
 // starts again from the first page.
-const order = ref<string>('newest')
+const order = useQueryParam('order', 'newest', { parse: oneOf(['newest', 'oldest']) })
+
+// ?runId= is a first-class filter (deep-linked from a run's "View in activity" jump), applied
+// server-side rather than folded into the free-text search — see maintenance.md §10.7. A link to
+// another run while the page is open re-scopes it: the registry reconciles every key to the link.
+const runIdFilter = useQueryParam('runId', '')
 
 const orderOptions = computed(() => [
   { value: 'newest', label: t('activity.page.order.newest') },
@@ -72,7 +70,7 @@ const orderOptions = computed(() => [
 
 // Every facet narrows server-side. The log is unbounded and paginated, so a filter applied to the
 // loaded page would describe the page rather than the log — an operator looking for last week's
-// failure would be told there is none. The search box is seeded from ?q= once, on arrival.
+// failure would be told there is none.
 const {
   searchQuery,
   facets: {
@@ -87,9 +85,13 @@ const {
   clearFilters,
 } = useResourceFilters({
   facets: { targetType: '', node: '', action: '', result: '', trigger: '', range: '' },
-  searchRouteKey: 'q',
+  parsers: {
+    result: oneOf(['success', 'failure', 'partial', 'indeterminate']),
+    range: oneOf(Object.keys(RANGE_MINUTES)),
+  },
   trimSearch: true,
   extraActive: () => runIdFilter.value !== '',
+  // Part of the same tick as the facets, so clearing everything is one URL write.
   onClear: clearRunIdFilter,
 })
 
@@ -97,16 +99,15 @@ const {
 // slides with the clock would change the query key continuously and refetch the list forever.
 const sinceIso = ref('')
 
+function clearRunIdFilter() {
+  runIdFilter.value = ''
+}
+
+// Immediate, so a range restored from the URL sets the cutoff before the first fetch.
 watch(rangeFilter, (range) => {
   const minutes = RANGE_MINUTES[range]
   sinceIso.value = minutes === undefined ? '' : new Date(Date.now() - minutes * 60_000).toISOString()
-})
-
-// ?runId= is a first-class filter (deep-linked from a run's "View in activity" jump), applied
-// server-side rather than folded into the free-text search — see maintenance.md §10.7. Derived
-// straight from the route (not a seeded ref) so navigating between two ?runId= links re-scopes
-// the query instead of getting stuck on the first one.
-const runIdFilter = computed(() => routeParam('runId'))
+}, { immediate: true })
 
 const queryParams = computed<ListAuditParams>(() => ({
   limit: PAGE_SIZE,
@@ -147,11 +148,6 @@ const hasMore = computed(() => hasNextPage.value)
 
 function loadMore() {
   void fetchNextPage()
-}
-
-function clearRunIdFilter() {
-  const { runId: _drop, ...rest } = route.query
-  void router.replace({ query: rest })
 }
 
 // fallow-ignore-next-line complexity

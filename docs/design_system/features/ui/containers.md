@@ -79,7 +79,7 @@ Action behavior:
 ### Filter Bar
 
 A shared filter bar sits above the grid — the same bar every list view uses, with the four control
-roles in their fixed order (see the **Filter bar** spec card):
+roles in their fixed order (see the **Filter bar** spec card). The bar's search, filters and sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83

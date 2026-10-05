@@ -17,10 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref, reactive, computed, nextTick } from 'vue'
+import { ref, computed, nextTick } from 'vue'
+import type { Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountWithI18n } from '@/test/mount'
+import { routerAt, urlOf } from '@/test/router'
 import { makeConfig, makeNetwork, makeSecret, makeVolume } from '@/test/fixtures'
 import ResourcesPage from './ResourcesPage.vue'
 import type { RuntimePanelTarget } from '@/lib/runtimePanelTarget'
@@ -29,25 +31,21 @@ import SearchInput from '@/components/SearchInput.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
-const push = vi.fn()
 const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
 
 vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/composables/useRuntimePanel')>()),
   openRuntimePanel: panelMocks.openRuntimePanel,
 }))
-const route = reactive({ params: { type: 'volumes' as string | undefined } })
+// The tab the next mountPage opens the page on, and the router it opened it with.
+let startTab = 'volumes'
+let router: Router
 const queryItems = vi.hoisted(() => ({
   networks: [] as Record<string, unknown>[],
   volumes: [] as Record<string, unknown>[],
   configs: [] as Record<string, unknown>[],
   secrets: [] as Record<string, unknown>[],
   images: [] as Record<string, unknown>[],
-}))
-
-vi.mock('vue-router', () => ({
-  useRoute: () => route,
-  useRouter: () => ({ push }),
 }))
 
 vi.mock('@tanstack/vue-query', () => ({
@@ -132,8 +130,10 @@ const resourceFixtures = {
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys. Only the keyboard tests need it.
-function mountPage(attach = false) {
-  return mountWithI18n(ResourcesPage, { stubs, attach })
+async function mountPage(attach = false, url = `/resources/${startTab}`) {
+  router = await routerAt(url)
+
+  return mountWithI18n(ResourcesPage, { stubs, attach, plugins: [router] })
 }
 
 // The removal preflight portals into the body, so what it says is read from the document.
@@ -160,10 +160,9 @@ beforeEach(() => {
     observe() {}
     disconnect() {}
   })
-  route.params.type = 'volumes'
+  startTab = 'volumes'
   sessionState.admin = true
   __resetShortcutContext()
-  push.mockClear()
   for (const key of Object.keys(queryItems) as (keyof typeof queryItems)[]) queryItems[key] = []
 })
 
@@ -172,34 +171,36 @@ afterEach(() => {
 })
 
 describe('ResourcesPage routing', () => {
-  it('uses the route type param as the active tab', () => {
-    const wrapper = mountPage()
+  it('uses the route type param as the active tab', async () => {
+    const wrapper = await mountPage()
     expect(wrapper.get('button.active').text()).toContain('Volumes')
   })
 
   it('pushes a resource route when clicking the Configs tab', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const configsTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Configs'))
     await configsTab!.trigger('click')
-    expect(push).toHaveBeenCalledWith('/resources/configs')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/resources/configs')
   })
 
   it('pushes a resource route when clicking the Networks tab', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const networksTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Networks'))
     await networksTab!.trigger('click')
-    expect(push).toHaveBeenCalledWith('/resources/networks')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/resources/networks')
   })
 })
 
 describe('ResourcesPage tables', () => {
   it.each(['networks', 'volumes', 'configs', 'secrets', 'images'] as const)(
     'uses the shared table shell for %s',
-    (tab) => {
-      route.params.type = tab
+    async (tab) => {
+      startTab = tab
       queryItems[tab] = resourceFixtures[tab]
 
-      const wrapper = mountPage()
+      const wrapper = await mountPage()
 
       expect(wrapper.get('.resource-table-card > .tbl-wrap > table').classes()).toEqual(
         expect.arrayContaining(['tbl', 'flip']),
@@ -212,24 +213,24 @@ describe('ResourcesPage tables', () => {
     ['volumes', ['Name', 'Used by']],
     ['configs', ['Name', 'Used by services']],
     ['secrets', ['Name', 'Used by services']],
-  ] as const)('matches canonical sortable columns for %s', (tab, expected) => {
-    route.params.type = tab
+  ] as const)('matches canonical sortable columns for %s', async (tab, expected) => {
+    startTab = tab
     queryItems[tab] = resourceFixtures[tab]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
 
     expect(wrapper.findAll('thead th.sortable').map((header) => header.text())).toEqual(expected)
   })
 
   it('shows available network metadata and uses the canonical sort cycle', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [
       { networkId: 'net-c', name: 'charlie', driver: 'overlay', scope: 'swarm', attachable: false, internal: false, ...safeConsumerBlock },
       { networkId: 'net-a', name: 'alpha', driver: 'bridge', scope: 'local', attachable: true, internal: false, ...safeConsumerBlock },
       { networkId: 'net-b', name: 'bravo', driver: 'bridge', scope: 'local', attachable: true, internal: true, ...safeConsumerBlock },
     ]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const headers = wrapper.findAll('thead th').map((header) => header.text())
     const rowNames = () => wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text())
     const nameHeader = wrapper.get('thead th.sortable')
@@ -286,21 +287,21 @@ const mixedNetworks = [
 ]
 
 describe('ResourcesPage consumer safety', () => {
-  it('renders each safety state distinctly, with unknown never reading as safe', () => {
-    route.params.type = 'networks'
+  it('renders each safety state distinctly, with unknown never reading as safe', async () => {
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const cells = wrapper.findAll('tbody td[data-label="Safe to remove?"]').map((c) => c.text())
 
     expect(cells).toEqual(['Safe to remove', 'In use', 'Unknown'])
   })
 
   it('filters to genuinely safe rows only, excluding unknown', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const chip = wrapper.get('button.filter-chip')
 
     // The count is the tab's safe rows, so it must not include the unknown one either.
@@ -315,11 +316,11 @@ describe('ResourcesPage consumer safety', () => {
 
   // Images has no consumer-safety verdict, so it gets no safe-to-remove chip. It gets the one chip
   // only it can answer instead: the rows whose last check failed.
-  it('swaps the safe-to-remove chip for Check failed on the Images tab', () => {
-    route.params.type = 'images'
+  it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {
+    startTab = 'images'
     queryItems.images = resourceFixtures.images
 
-    const chips = mountPage().findAll('button.filter-chip')
+    const chips = (await mountPage()).findAll('button.filter-chip')
 
     expect(chips).toHaveLength(1)
     expect(chips[0]!.text()).toContain('Check failed')
@@ -329,11 +330,11 @@ describe('ResourcesPage consumer safety', () => {
   // could only say no has nothing to review (layout.md § Alert dialogs). Any other reason belongs in
   // the preflight, where the operator reads the server's own words.
   it('blocks an in-use resource at the button and states other reasons in the preflight', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
     sessionState.admin = true
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     const cells = wrapper.findAll('tbody td.col-actions')
 
     expect(cells[0].find('button.iconact--danger').exists()).toBe(true)
@@ -355,12 +356,12 @@ describe('ResourcesPage consumer safety', () => {
 
   // Every removal endpoint is admin-only, so a viewer is told that up front rather than after
   // walking a whole preflight into a 403.
-  it('withholds the action from a viewer, naming the role as the reason', () => {
-    route.params.type = 'networks'
+  it('withholds the action from a viewer, naming the role as the reason', async () => {
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
     sessionState.admin = false
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const cells = wrapper.findAll('tbody td.col-actions')
 
     expect(cells.some((cell) => cell.find('button.iconact--danger').exists())).toBe(false)
@@ -368,8 +369,8 @@ describe('ResourcesPage consumer safety', () => {
       .toBe('Requires the admin role')
   })
 
-  it('prefers the backend removal-blocked reason over the consumer answer', () => {
-    route.params.type = 'networks'
+  it('prefers the backend removal-blocked reason over the consumer answer', async () => {
+    startTab = 'networks'
     queryItems.networks = [{
       networkId: 'net-plugin',
       name: 'weave0',
@@ -382,7 +383,7 @@ describe('ResourcesPage consumer safety', () => {
       removalBlockedReason: 'network driver "weaveworks/net-plugin" is not one Runhold supports removing',
     }]
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
 
     expect(wrapper.get('tbody td.col-actions')
       .findComponent({ name: 'BlockedBtn' }).exists()).toBe(false)
@@ -394,11 +395,11 @@ describe('ResourcesPage consumer safety', () => {
     })
   })
 
-  it('matches the canonical volume column order and reclaim rendering', () => {
-    route.params.type = 'volumes'
+  it('matches the canonical volume column order and reclaim rendering', async () => {
+    startTab = 'volumes'
     queryItems.volumes = resourceFixtures.volumes
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const headers = wrapper.findAll('thead th').map((header) => header.text())
 
     // Volumes carry their own safety surface — Protected? and Reclaim candidate? — so the generic
@@ -413,39 +414,39 @@ describe('ResourcesPage consumer safety', () => {
     expect(wrapper.get('tbody td[data-label="Protected?"]').text()).toBe('—')
   })
 
-  it('renders the Protected chip with the globally-defined safety classes', () => {
-    route.params.type = 'volumes'
+  it('renders the Protected chip with the globally-defined safety classes', async () => {
+    startTab = 'volumes'
     queryItems.volumes = [{ ...resourceFixtures.volumes[0], protected: true }]
 
     // .safe/.safe.no live in web/src/styles/badges.css, not in a scoped block: a scoped style
     // cannot reach markup another component renders, so a chip relying on one would ship
     // unstyled. Asserting the class here is what keeps that wiring honest, since textContent
     // cannot see it.
-    const chip = mountPage().get('tbody td[data-label="Protected?"] span')
+    const chip = (await mountPage()).get('tbody td[data-label="Protected?"] span')
     expect(chip.classes()).toContain('safe')
     expect(chip.classes()).toContain('no')
     expect(chip.text()).toBe('Protected')
   })
 
-  it('shows an explicit Unknown state on volumes, which have no safety column', () => {
-    route.params.type = 'volumes'
+  it('shows an explicit Unknown state on volumes, which have no safety column', async () => {
+    startTab = 'volumes'
     queryItems.volumes = [{
       ...resourceFixtures.volumes[0],
       safeToRemove: 'unknown',
       unknownReason: 'the owning agent has no fresh, complete volume and container inventory',
     }]
 
-    const cell = mountPage().get('tbody td[data-label="Used by"]')
+    const cell = (await mountPage()).get('tbody td[data-label="Used by"]')
     expect(cell.text()).toContain('Unknown')
     expect(cell.get('.safe').classes()).toContain('unknown')
   })
 
-  it('puts Used by before Labels on configs and secrets, as the prototype specifies', () => {
+  it('puts Used by before Labels on configs and secrets, as the prototype specifies', async () => {
     for (const tab of ['configs', 'secrets'] as const) {
-      route.params.type = tab
+      startTab = tab
       queryItems[tab] = resourceFixtures[tab]
 
-      const headers = mountPage().findAll('thead th').map((header) => header.text())
+      const headers = (await mountPage()).findAll('thead th').map((header) => header.text())
       expect(headers).toEqual([
         'Name', 'Created', 'Used by services', 'Labels', 'Safe to remove?', 'Actions',
       ])
@@ -458,7 +459,7 @@ describe('ResourcesPage consumer safety', () => {
   // branch — the explicit branch is what keeps the contract true if usedBy ever stringifies
   // differently.
   it('orders the Used by column by consumer count, both ways', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [2, 10, 1].map((count) => ({
       networkId: `net-${count}`,
       name: `net-${count}`,
@@ -473,7 +474,7 @@ describe('ResourcesPage consumer safety', () => {
       safeToRemove: 'in-use',
     }))
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const usedByHeader = wrapper.findAll('thead th.sortable')
       .find((th) => th.text().includes('Used by'))!
 
@@ -486,11 +487,11 @@ describe('ResourcesPage consumer safety', () => {
     expect(counts()).toEqual(['10', '2', '1'])
   })
 
-  it('does not print a settled Used by count when the evidence is incomplete', () => {
-    route.params.type = 'networks'
+  it('does not print a settled Used by count when the evidence is incomplete', async () => {
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const counts = wrapper.findAll('tbody td[data-label="Used by"]').map((c) => c.text())
 
     // safe → 0, in-use → 1, unknown → em dash rather than a zero that reads as decided.
@@ -498,7 +499,7 @@ describe('ResourcesPage consumer safety', () => {
   })
 
   it('names the actual consumers of an in-use resource at the button, and opens no preflight', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [{
       networkId: 'net-busy',
       name: 'busy-net',
@@ -517,7 +518,7 @@ describe('ResourcesPage consumer safety', () => {
       removalBlockedReason: null,
     }]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const cell = wrapper.get('tbody td.col-actions')
 
     expect(cell.find('button.iconact--danger').exists()).toBe(false)
@@ -569,10 +570,10 @@ describe('ResourcesPage resource panel', () => {
     ['Inspect', 'inspect'],
     ['Show consumers', 'consumers'],
   ])('opens the panel from %s on its own tab', async (label, mode) => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [usedNetwork]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await actionButton(wrapper, label).trigger('click')
 
     const opened = openedResource()
@@ -587,7 +588,7 @@ describe('ResourcesPage resource panel', () => {
   })
 
   it('carries the node a volume lives on, which its name alone does not identify', async () => {
-    route.params.type = 'volumes'
+    startTab = 'volumes'
     queryItems.volumes = [{
       volumeName: 'data',
       agentId: 'agent-1',
@@ -599,17 +600,17 @@ describe('ResourcesPage resource panel', () => {
       removalBlockedReason: null,
     }]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await actionButton(wrapper, 'Inspect').trigger('click')
 
     expect(openedResource()?.resource.agentId).toBe('agent-1')
   })
 
-  it('opens nothing until an action asks for it', () => {
-    route.params.type = 'networks'
+  it('opens nothing until an action asks for it', async () => {
+    startTab = 'networks'
     queryItems.networks = [usedNetwork]
 
-    mountPage()
+    await mountPage()
 
     expect(panelMocks.openRuntimePanel).not.toHaveBeenCalled()
   })
@@ -617,10 +618,10 @@ describe('ResourcesPage resource panel', () => {
 
 describe('ResourcesPage removal preflight', () => {
   it('opens the destructive preflight, and removes nothing on open', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = mixedNetworks
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await wrapper.findAll('tbody td.col-actions')[0]
       .get('button.iconact--danger').trigger('click')
     await flushPromises()
@@ -635,19 +636,19 @@ describe('ResourcesPage removal preflight', () => {
   // A local network exists on one node and an overlay exists on all of them. The operator cannot
   // tell those apart from the name, so the preflight says which it is.
   it('distinguishes cluster-scoped from node-scoped removal', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [
       { ...mixedNetworks[0], networkId: 'net-overlay', name: 'overlay-net', driver: 'overlay', scope: 'swarm' },
     ]
 
-    let wrapper = mountPage(true)
+    let wrapper = await mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
     await flushPromises()
     expect(document.querySelector('.md-note')?.textContent).toContain('Cluster-scoped')
     wrapper.unmount()
 
     queryItems.networks = [mixedNetworks[0]]
-    wrapper = mountPage(true)
+    wrapper = await mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
     await flushPromises()
     expect(document.querySelector('.md-note')?.textContent).toContain('Node-scoped')
@@ -656,7 +657,7 @@ describe('ResourcesPage removal preflight', () => {
   // The protect label does not hide the action: it blocks inside the preflight, where an admin can
   // read what they would be overriding before deciding.
   it('offers the audited override for a protected resource, to admins only', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = [{
       ...mixedNetworks[0],
       networkId: 'net-protected',
@@ -666,7 +667,7 @@ describe('ResourcesPage removal preflight', () => {
 
     sessionState.admin = true
 
-    let wrapper = mountPage(true)
+    let wrapper = await mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
     await flushPromises()
 
@@ -680,20 +681,20 @@ describe('ResourcesPage removal preflight', () => {
     // A viewer cannot remove anything, so there is no preflight to offer an override in.
     sessionState.admin = false
 
-    wrapper = mountPage()
+    wrapper = await mountPage()
 
     expect(wrapper.find('tbody td.col-actions button.iconact--danger').exists()).toBe(false)
   })
 
   it('removes only on confirm, passing the override the operator chose', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     // Protected: the only kind of row whose preflight can produce an override at all.
     queryItems.networks = [{
       ...mixedNetworks[0],
       labels: { 'runhold.prune.protect': 'true' },
     }]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
 
     await removalDialog(wrapper).vm.$emit('confirm', true)
@@ -710,7 +711,7 @@ describe('ResourcesPage removal preflight', () => {
     ['unsupported', { removalEligible: false, removalBlockedReason: 'network driver "weave" is not one Runhold supports removing' }],
   ])('offers no override on a protected resource whose safety is %s', async (_, block) => {
     vi.mocked(deleteNetwork).mockClear()
-    route.params.type = 'networks'
+    startTab = 'networks'
     sessionState.admin = true
     queryItems.networks = [{
       ...mixedNetworks[0],
@@ -718,7 +719,7 @@ describe('ResourcesPage removal preflight', () => {
       ...block,
     }]
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
     await flushPromises()
 
@@ -729,12 +730,12 @@ describe('ResourcesPage removal preflight', () => {
     expect(deleteNetwork).not.toHaveBeenCalled()
   })
 
-  it('offers no removal at all on a protected resource that is in use', () => {
-    route.params.type = 'networks'
+  it('offers no removal at all on a protected resource that is in use', async () => {
+    startTab = 'networks'
     sessionState.admin = true
     queryItems.networks = [{ ...mixedNetworks[1], labels: { 'runhold.prune.protect': 'true' } }]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const cell = wrapper.get('tbody td.col-actions')
 
     expect(cell.find('button.iconact--danger').exists()).toBe(false)
@@ -743,7 +744,7 @@ describe('ResourcesPage removal preflight', () => {
 
   // A volume name means nothing without its node, so the removal call has to carry the agent.
   it('sends the owning agent when removing a volume', async () => {
-    route.params.type = 'volumes'
+    startTab = 'volumes'
     queryItems.volumes = [{
       volumeName: 'data',
       agentId: 'agent-1',
@@ -757,7 +758,7 @@ describe('ResourcesPage removal preflight', () => {
       ...safeConsumerBlock,
     }]
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
     await flushPromises()
 
@@ -797,20 +798,20 @@ describe('ResourcesPage image release and size columns', () => {
   ]
 
   beforeEach(() => {
-    route.params.type = 'images'
+    startTab = 'images'
     queryItems.images = imageRows
   })
 
-  it('places Release after Update state and Size beside it', () => {
-    const headers = mountPage().findAll('thead th').map((header) => header.text())
+  it('places Release after Update state and Size beside it', async () => {
+    const headers = (await mountPage()).findAll('thead th').map((header) => header.text())
 
     expect(headers.slice(0, 5)).toEqual([
       'Image reference', 'Registry', 'Update state', 'Release', 'Size',
     ])
   })
 
-  it('names the release state in a violet pill only when a newer version exists', () => {
-    const wrapper = mountPage()
+  it('names the release state in a violet pill only when a newer version exists', async () => {
+    const wrapper = await mountPage()
     const cells = wrapper.findAll('tbody td[data-label="Release"]')
 
     expect(cells[0]!.get('span.pill').classes()).toContain('release')
@@ -822,8 +823,8 @@ describe('ResourcesPage image release and size columns', () => {
   })
 
   // Absent is "nothing has sized this", which a 0 B would misreport as an empty image.
-  it('formats a known size and leaves an unknown one blank', () => {
-    const sizes = mountPage().findAll('tbody td[data-label="Size"]').map((cell) => cell.text())
+  it('formats a known size and leaves an unknown one blank', async () => {
+    const sizes = (await mountPage()).findAll('tbody td[data-label="Size"]').map((cell) => cell.text())
 
     expect(sizes).toEqual(['42.0 MB', '—'])
   })
@@ -836,7 +837,7 @@ describe('ResourcesPage image release and size columns', () => {
       { ...imageRows[0], imageRef: 'b:1', sizeBytes: 900_000_000 },
     ]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const sizeHeader = wrapper.findAll('thead th.sortable')
       .find((header) => header.text() === 'Size')!
 
@@ -850,7 +851,7 @@ describe('ResourcesPage image release and size columns', () => {
     // Reversed on purpose: an unsorted list that already reads sorted proves nothing.
     queryItems.images = [imageRows[1]!, imageRows[0]!]
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const releaseHeader = wrapper.findAll('thead th.sortable')
       .find((header) => header.text() === 'Release')!
 
@@ -917,13 +918,13 @@ describe('ResourcesPage image check evidence', () => {
   ]
 
   beforeEach(() => {
-    route.params.type = 'images'
+    startTab = 'images'
     queryItems.images = imageRows
     checked.mockReset()
   })
 
-  it('reads a matching remote digest as same and a differing one as a digest', () => {
-    const cells = mountPage().findAll('tbody td[data-label="Remote digest"] span')
+  it('reads a matching remote digest as same and a differing one as a digest', async () => {
+    const cells = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')
 
     expect(cells[0]!.text()).toBe('same')
     expect(cells[0]!.classes()).not.toContain('diff')
@@ -932,23 +933,23 @@ describe('ResourcesPage image check evidence', () => {
   })
 
   // An absent answer must never read as "same": nobody knows what the registry holds.
-  it('reads an absent remote digest as absent, with the reason', () => {
-    const cell = mountPage().findAll('tbody td[data-label="Remote digest"] span')[2]!
+  it('reads an absent remote digest as absent, with the reason', async () => {
+    const cell = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')[2]!
 
     expect(cell.text()).toBe('—')
     expect(cell.classes()).toContain('none')
     expect(cell.attributes('title')).toContain('registry authentication failed')
   })
 
-  it('tones the last-checked time by the last check outcome, not by whether one ever succeeded', () => {
-    const cells = mountPage().findAll('tbody td[data-label="Last checked"] .lc')
+  it('tones the last-checked time by the last check outcome, not by whether one ever succeeded', async () => {
+    const cells = (await mountPage()).findAll('tbody td[data-label="Last checked"] .lc')
 
     expect(cells[0]!.classes()).not.toContain('fail')
     expect(cells[2]!.classes()).toContain('fail')
   })
 
   it('narrows to the rows whose check failed', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const chip = wrapper.findAll('button.filter-chip')[0]!
 
     expect(chip.text()).toContain('1')
@@ -965,7 +966,7 @@ describe('ResourcesPage image check evidence', () => {
     let finish: (results: unknown[]) => void = () => {}
     checked.mockReturnValue(new Promise((resolve) => { finish = resolve as typeof finish }))
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
 
     await wrapper.findAll('td.col-actions button')[0]!.trigger('click')
     await nextTick()
@@ -983,7 +984,7 @@ describe('ResourcesPage image check evidence', () => {
   it('returns the button to idle when the check fails', async () => {
     checked.mockResolvedValue([checkResult('registry.example/blind:1.0.0', 'auth')])
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     const button = wrapper.findAll('td.col-actions button')[2]!
 
     await button.trigger('click')
@@ -998,10 +999,10 @@ describe('ResourcesPage image check evidence', () => {
 
 describe('ResourcesPage keyboard list navigation', () => {
   it('walks the rows of the tab that is showing', async () => {
-    route.params.type = 'volumes'
+    startTab = 'volumes'
     queryItems.volumes = resourceFixtures.volumes
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -1018,29 +1019,39 @@ describe('ResourcesPage keyboard list navigation', () => {
   // A tab switch replaces the rows entirely: a focus carried across would name a row from the table
   // the operator has left.
   it('drops the focused row when the tab changes', async () => {
-    route.params.type = 'volumes'
-    queryItems.volumes = resourceFixtures.volumes
-    queryItems.networks = resourceFixtures.networks
+    startTab = 'volumes'
+    // The second row of each tab shares an id, so a focus carried across would land on it.
+    queryItems.volumes = [
+      makeVolume({ volumeName: 'vol-a', ...safeConsumerBlock, lastSeenUsedAt: null, reclaimCandidate: true }),
+      makeVolume({ volumeName: 'shared', ...safeConsumerBlock, lastSeenUsedAt: null, reclaimCandidate: true }),
+    ]
+    queryItems.networks = [
+      makeNetwork({ networkId: 'net-a', name: 'net-a', ...safeConsumerBlock }),
+      makeNetwork({ networkId: 'shared', name: 'shared-net', ...safeConsumerBlock }),
+    ]
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await flushPromises()
 
     useShortcutContext().moveFocus(1)
+    useShortcutContext().moveFocus(1)
     await nextTick()
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('tabindex'))).toEqual(['-1', '0'])
 
-    route.params.type = 'networks'
+    await router.push('/resources/networks')
     await flushPromises()
 
-    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('tabindex'))).toEqual(['0'])
+    expect(wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text())).toEqual(['net-a', 'shared-net'])
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('tabindex'))).toEqual(['0', '-1'])
 
     wrapper.unmount()
   })
 
   it('declines Enter on a tab whose rows open nothing, and expands an image row', async () => {
-    route.params.type = 'volumes'
+    startTab = 'volumes'
     queryItems.volumes = resourceFixtures.volumes
 
-    const volumesPage = mountPage(true)
+    const volumesPage = await mountPage(true)
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
@@ -1052,13 +1063,13 @@ describe('ResourcesPage keyboard list navigation', () => {
     volumesPage.unmount()
     __resetShortcutContext()
 
-    route.params.type = 'images'
+    startTab = 'images'
     queryItems.images = [{
       imageRef: 'registry.example/app:latest',
       nodes: [{ nodeId: 'n1' }, { nodeId: 'n2' }],
     }]
 
-    const imagesPage = mountPage(true)
+    const imagesPage = await mountPage(true)
     await flushPromises()
 
     const images = useShortcutContext()
@@ -1077,20 +1088,20 @@ describe('ResourcesPage keyboard list navigation', () => {
 // An empty tab is only "filtered to nothing" when something narrows it. With no filter set there is
 // nothing to clear, so the Clear filters CTA would be a button that does nothing.
 describe('ResourcesPage empty state', () => {
-  it('says the tab has nothing reported, with no Clear filters, when nothing is filtered', () => {
-    route.params.type = 'networks'
+  it('says the tab has nothing reported, with no Clear filters, when nothing is filtered', async () => {
+    startTab = 'networks'
 
-    const empty = mountPage().getComponent(EmptyState)
+    const empty = (await mountPage()).getComponent(EmptyState)
 
     expect(empty.props('heading')).toBe('No networks reported.')
     expect(empty.props('ctaLabel')).toBeUndefined()
   })
 
   it('offers Clear filters once a filter narrows the tab to nothing', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
     queryItems.networks = resourceFixtures.networks
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', 'no-such-network')
     await nextTick()
 
@@ -1101,9 +1112,9 @@ describe('ResourcesPage empty state', () => {
 
   // The search matches on the trimmed query, so whitespace alone narrows nothing.
   it('treats a whitespace-only search as no filter', async () => {
-    route.params.type = 'networks'
+    startTab = 'networks'
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', '   ')
     await nextTick()
 
@@ -1116,10 +1127,10 @@ describe('ResourcesPage empty state', () => {
   // with no failed check it empties the tab on its own. That must read as filtered, not as a table
   // with no rows, and Clear filters must bring the rows back.
   it('offers Clear filters when Check failed alone empties the Images tab', async () => {
-    route.params.type = 'images'
+    startTab = 'images'
     queryItems.images = resourceFixtures.images
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await wrapper.get('button.filter-chip').trigger('click')
 
     const empty = wrapper.getComponent(EmptyState)
@@ -1132,5 +1143,74 @@ describe('ResourcesPage empty state', () => {
     expect(wrapper.findComponent(EmptyState).exists()).toBe(false)
     expect(wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text()))
       .toEqual(['registry.example/app:latest'])
+  })
+})
+
+// Search, the chips and the column sort live in the URL (navigation.md); the tab stays the path.
+describe('ResourcesPage URL state', () => {
+  const networks = [
+    { networkId: 'net-c', name: 'charlie', driver: 'overlay', scope: 'swarm', attachable: false, internal: false, ...safeConsumerBlock },
+    { networkId: 'net-a', name: 'alpha', driver: 'bridge', scope: 'local', attachable: true, internal: false, ...safeConsumerBlock },
+    { networkId: 'net-b', name: 'bravo', driver: 'bridge', scope: 'local', attachable: true, internal: false, ...safeConsumerBlock, safeToRemove: 'in-use' },
+  ]
+
+  function rowNames(wrapper: VueWrapper) {
+    return wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text())
+  }
+
+  beforeEach(() => {
+    queryItems.networks = networks
+    queryItems.volumes = resourceFixtures.volumes
+  })
+
+  it('restores the search, a chip and the sort from the URL', async () => {
+    const wrapper = await mountPage(false, '/resources/networks?q=a&safe=1&sort=name&dir=desc')
+    await flushPromises()
+
+    expect(wrapper.getComponent(SearchInput).props('modelValue')).toBe('a')
+    expect(rowNames(wrapper)).toEqual(['charlie', 'alpha'])
+    expect(wrapper.get('thead th.sortable').attributes('aria-sort')).toBe('descending')
+  })
+
+  it.each([
+    ['a key this tab has no column for', '/resources/networks?sort=sizeBytes&dir=asc'],
+    ['a direction it does not know', '/resources/networks?sort=name&dir=up'],
+    ['only one half of the pair', '/resources/networks?sort=name'],
+  ])('leaves the table unsorted for %s', async (_case, url) => {
+    const wrapper = await mountPage(false, url)
+    await flushPromises()
+
+    expect(rowNames(wrapper)).toEqual(['charlie', 'alpha', 'bravo'])
+    expect(wrapper.findAll('thead th.sortable').map((th) => th.attributes('aria-sort')))
+      .toEqual(['none', 'none', 'none'])
+  })
+
+  it('writes a column sort back to the URL as one pair', async () => {
+    startTab = 'networks'
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    await wrapper.get('thead th.sortable button').trigger('click')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/resources/networks?sort=name&dir=asc')
+
+    await wrapper.get('thead th.sortable button').trigger('click')
+    await wrapper.get('thead th.sortable button').trigger('click')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/resources/networks')
+  })
+
+  it('resets the search, the chips and the sort on a tab switch', async () => {
+    const wrapper = await mountPage(false, '/resources/networks?q=a&safe=1&sort=name&dir=desc')
+    await flushPromises()
+
+    await wrapper.findAll('button.tab').find((b) => b.text().includes('Volumes'))!.trigger('click')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/resources/volumes')
+    expect(wrapper.get('button.active').text()).toContain('Volumes')
+    expect(wrapper.getComponent(SearchInput).props('modelValue')).toBe('')
+    expect(wrapper.findAll('thead th.sortable').map((th) => th.attributes('aria-sort')))
+      .toEqual(['none', 'none'])
   })
 })

@@ -45,7 +45,9 @@ removed on one node — and another node may hold a different resource of the sa
 
 Each resource tab has its own filter bar, built from the same four control roles every list view
 uses (see the **Filter bar** spec card). Resources needs only two of them — a search and
-independent boolean toggles — because its tabs already carry the axis a quick-filter group would:
+independent boolean toggles — because its tabs already carry the axis a quick-filter group would.
+The search, the toggles and the column sort live in the URL, the tab in its path
+([List state in the URL](navigation.md#list-state-in-the-url)):
 
 ```text
 [ 🔍 Search name… ✕ ]  [✓ Safe to remove 6]  [🔒 Check failed 1]     ✕ Clear filters   3 of 12

@@ -17,8 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, type ComputedRef, type Ref } from 'vue'
+import { useQueryFlag, useQueryParam, useQueryReset } from '@/composables/useQueryParam'
 
 type FacetValue = string | boolean
 
@@ -30,14 +30,12 @@ type FacetRefs<F extends Record<string, FacetValue>> = { [K in keyof F]: Ref<Wid
 export interface ResourceFilterOptions<F extends Record<string, FacetValue>> {
   /** Each facet's cleared value — what clearFilters restores and what hasFilters compares against. */
   facets: F
-  /** Starting values for facets that open narrowed, e.g. seeded from a deep link. */
-  initial?: { [K in keyof F]?: Widen<F[K]> }
-  /**
-   * Route query key the search box is seeded from. With followRoute the box also follows that key
-   * while the page stays mounted, so a second deep link to the same page re-scopes it.
-   */
-  searchRouteKey?: string
-  followRoute?: boolean
+  /** The URL query key a facet is kept under, where it is not the facet's own name. */
+  queryKeys?: { [K in keyof F]?: string }
+  /** Canonicalises a string facet's URL value; undefined rejects it and the facet stays cleared. */
+  parsers?: { [K in keyof F]?: (raw: string) => string | undefined }
+  /** The URL query key the search box is kept under; q unless the page says otherwise. */
+  searchKey?: string
   /** Ignore surrounding whitespace when deciding whether the search narrows the list. */
   trimSearch?: boolean
   /** A narrowing the page owns outside these facets, such as a filter derived from the route. */
@@ -51,38 +49,30 @@ export interface ResourceFilters<F extends Record<string, FacetValue>> {
   facets: FacetRefs<F>
   hasFilters: ComputedRef<boolean>
   clearFilters: () => void
-  /** Re-reads the search box from the route key, for a page that resets on its own navigation. */
-  syncSearchFromRoute: () => void
 }
+
+// The search box is written once typing pauses: a typed word is one history write, not one per
+// letter, which keeps a long search inside the browser's history-write rate limit.
+const SEARCH_IDLE_MS = 400
 
 /**
  * The search-plus-facets state every list page keeps: the search box, one value per facet, whether
- * anything narrows the list, and the reset behind "Clear filters". Chrome stays in FilterBar.
+ * anything narrows the list, and the reset behind "Clear filters". Each lives in the URL
+ * (useQueryParam), so Back, reload and a shared link restore the view. Chrome stays in FilterBar.
  */
 export function useResourceFilters<F extends Record<string, FacetValue>>(
   options: ResourceFilterOptions<F>,
 ): ResourceFilters<F> {
-  const route = options.searchRouteKey ? useRoute() : undefined
-
-  function searchFromRoute(): string {
-    const raw = route?.query?.[options.searchRouteKey as string]
-    return typeof raw === 'string' ? raw : ''
-  }
-
-  const searchQuery = ref(searchFromRoute())
-  const keys = Object.keys(options.facets) as (keyof F)[]
+  const searchQuery = useQueryParam(options.searchKey ?? 'q', '', { idleMs: SEARCH_IDLE_MS })
+  const reset = useQueryReset()
+  const keys = Object.keys(options.facets) as (keyof F & string)[]
   const facets = {} as FacetRefs<F>
   for (const key of keys) {
-    facets[key] = ref(options.initial?.[key] ?? options.facets[key]) as FacetRefs<F>[typeof key]
-  }
-
-  if (route && options.followRoute) {
-    watch(
-      () => route.query?.[options.searchRouteKey as string],
-      () => {
-        searchQuery.value = searchFromRoute()
-      },
-    )
+    const cleared = options.facets[key]
+    const queryKey = options.queryKeys?.[key] ?? key
+    facets[key] = (typeof cleared === 'boolean'
+      ? useQueryFlag(queryKey)
+      : useQueryParam(queryKey, cleared as string, { parse: options.parsers?.[key] })) as FacetRefs<F>[typeof key]
   }
 
   const hasFilters = computed(() => {
@@ -92,19 +82,14 @@ export function useResourceFilters<F extends Record<string, FacetValue>>(
       || (options.extraActive?.() ?? false)
   })
 
+  // One URL write for the whole reset, the page's own onClear state included.
   function clearFilters() {
-    searchQuery.value = ''
-    for (const key of keys) facets[key].value = options.facets[key] as Widen<F[typeof key]>
-    options.onClear?.()
+    reset(() => {
+      searchQuery.value = ''
+      for (const key of keys) facets[key].value = options.facets[key] as Widen<F[typeof key]>
+      options.onClear?.()
+    })
   }
 
-  return {
-    searchQuery,
-    facets,
-    hasFilters,
-    clearFilters,
-    syncSearchFromRoute: () => {
-      searchQuery.value = searchFromRoute()
-    },
-  }
+  return { searchQuery, facets, hasFilters, clearFilters }
 }

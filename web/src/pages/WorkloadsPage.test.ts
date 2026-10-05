@@ -26,16 +26,10 @@ import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
+import { routerAt, urlOf } from '@/test/router'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { stubViewport } from '@/test/viewport'
 import type { ListWorkloadsParams, Workload } from '@/api/workloads'
-
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string>, push: vi.fn() }))
-
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: routeMocks.query }),
-  useRouter: () => ({ push: routeMocks.push }),
-}))
 
 const response = vi.hoisted(() => ({
   items: [] as Workload[],
@@ -60,9 +54,10 @@ vi.mock('@/api/workloads', async (importOriginal) => ({
 // attach: the shortcut registrations are located by where they sit in the document, so a page that
 // is never inserted into one answers no keys. Only the keyboard tests need it; the rest mount
 // detached as they always have.
-function mountPage(attach = false) {
+async function mountPage(attach = false, url = '/workloads') {
   return mountWithQuery(WorkloadsPage, {
     attach,
+    plugins: [await routerAt(url)],
     // QuickFilters and FacetChip stay real: the filter bar is the page's whole filtering surface,
     // and a stub would let a control that never re-queries pass.
     stubs: {
@@ -79,7 +74,7 @@ function lastParams(): ListWorkloadsParams {
 }
 
 // The quick-filter axis is plain DOM: one radio per value.
-function chipByText(wrapper: ReturnType<typeof mountPage>, text: string) {
+function chipByText(wrapper: Awaited<ReturnType<typeof mountPage>>, text: string) {
   return wrapper.findAll('[role="radio"]').find((b) => b.text().startsWith(text))!
 }
 
@@ -87,7 +82,7 @@ function chipByText(wrapper: ReturnType<typeof mountPage>, text: string) {
 // opening, keyboard handling and dismissal. What matters here is the page's half of the contract:
 // choosing a value re-queries the server with it. So the choice is made through the component's
 // model rather than by driving a menu this suite is not about.
-function selectFacet(wrapper: ReturnType<typeof mountPage>, label: string, value: string) {
+function selectFacet(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string, value: string) {
   const chip = wrapper.findAllComponents(FacetChip)
     .find((c) => (c.props() as { label: string }).label === label)
 
@@ -99,12 +94,12 @@ const TYPE_FACET = 'Filter workloads by type'
 const PROJECT_FACET = 'Filter workloads by Compose project or Swarm stack'
 const GROUP_FACET = 'Filter workloads by runhold.group label'
 
-function facetShown(wrapper: ReturnType<typeof mountPage>, label: string): boolean {
+function facetShown(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string): boolean {
   return wrapper.findAllComponents(FacetChip)
     .some((c) => (c.props() as { label: string }).label === label)
 }
 
-function facetOptionCounts(wrapper: ReturnType<typeof mountPage>, label: string) {
+function facetOptionCounts(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string) {
   const chip = wrapper.findAllComponents(FacetChip)
     .find((c) => (c.props() as { label: string }).label === label)
   const { options } = chip!.props() as { options: readonly { value: string; count?: number }[] }
@@ -113,8 +108,6 @@ function facetOptionCounts(wrapper: ReturnType<typeof mountPage>, label: string)
 }
 
 beforeEach(() => {
-  routeMocks.query = {}
-  routeMocks.push.mockReset()
   __resetShortcutContext()
   response.items = []
   response.total = 0
@@ -131,9 +124,7 @@ beforeEach(() => {
 // rather than narrowing a page it already holds.
 describe('WorkloadsPage server-side filtering', () => {
   it('asks the server for the chip the URL names, including the pre-v0.6 spelling', async () => {
-    routeMocks.query = { filter: 'attention' }
-
-    mountPage()
+    await mountPage(false, '/workloads?filter=attention')
     await flushPromises()
 
     expect(lastParams().chip).toBe('needsAttention')
@@ -144,7 +135,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(lastParams().project).toBeUndefined()
@@ -163,7 +154,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.items = [makeWorkload({ group: 'edge' })]
     response.total = 1
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(lastParams().group).toBeUndefined()
@@ -186,14 +177,14 @@ describe('WorkloadsPage server-side filtering', () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(facetShown(wrapper, GROUP_FACET)).toBe(false)
   })
 
   it('re-queries with the type when a type chip is selected', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     selectFacet(wrapper, TYPE_FACET, 'compose')
@@ -209,7 +200,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.total = 57
     response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(chipByText(wrapper, 'Needs attention').text()).toContain('4')
@@ -228,7 +219,7 @@ describe('WorkloadsPage server-side filtering', () => {
       groups: [{ value: 'edge', count: 1 }],
     }
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(facetOptionCounts(wrapper, TYPE_FACET)).toEqual([
@@ -246,7 +237,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.total = 57
     response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(chipByText(wrapper, 'New releases').text()).toContain('6')
@@ -260,7 +251,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.total = 1
     response.projects = ['shop']
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const bar = wrapper.get('.filterbar').element
@@ -279,7 +270,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // server's too — a client-side narrowing of the loaded page would show fewer cards than the chip
   // it was reached from claims.
   it('re-queries the server when the New releases chip is selected', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(lastParams().chip).toBe('all')
@@ -291,9 +282,7 @@ describe('WorkloadsPage server-side filtering', () => {
   })
 
   it('asks the server for the New releases chip a URL names', async () => {
-    routeMocks.query = { filter: 'newRelease' }
-
-    mountPage()
+    await mountPage(false, '/workloads?filter=newRelease')
     await flushPromises()
 
     expect(lastParams().chip).toBe('newRelease')
@@ -306,7 +295,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.items = [makeWorkload()]
     response.total = 200
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const first = lastParams()
@@ -329,7 +318,7 @@ describe('WorkloadsPage server-side filtering', () => {
       }),
     )
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await wrapper.find('.loadmore__btn').trigger('click')
@@ -353,7 +342,7 @@ describe('WorkloadsPage server-side filtering', () => {
       })
     })
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await wrapper.find('.loadmore__btn').trigger('click')
@@ -366,7 +355,7 @@ describe('WorkloadsPage server-side filtering', () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.find('.loadmore__btn').exists()).toBe(false)
@@ -377,14 +366,14 @@ describe('WorkloadsPage server-side filtering', () => {
 // narrowing: it never makes the bar dirty and Clear filters leaves it where the operator put it.
 describe('WorkloadsPage sort', () => {
   it('asks for attention first by default', async () => {
-    mountPage()
+    await mountPage()
     await flushPromises()
 
     expect(lastParams().sort).toBe('attention')
   })
 
   it('offers the four server orders', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const { options } = wrapper.getComponent(SortChip).props() as { options: readonly { value: string }[] }
@@ -392,7 +381,7 @@ describe('WorkloadsPage sort', () => {
   })
 
   it('re-queries with the chosen order', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'lastAction')
@@ -407,7 +396,7 @@ describe('WorkloadsPage sort', () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'project')
@@ -433,7 +422,7 @@ describe('WorkloadsPage card grid', () => {
     response.total = 3
     response.projects = ['media']
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('.cardgrid')).toHaveLength(1)
@@ -453,7 +442,7 @@ describe('WorkloadsPage keyboard list navigation', () => {
     ]
     response.total = 2
 
-    mountPage(true)
+    await mountPage(true)
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -475,21 +464,22 @@ describe('WorkloadsPage keyboard list navigation', () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    mountPage(true)
+    const wrapper = await mountPage(true)
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
     moveFocus(1)
 
     expect(openFocused()).toBe(false)
-    expect(routeMocks.push).not.toHaveBeenCalled()
+    await flushPromises()
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads')
   })
 
   it('stops answering once the page is gone', async () => {
     response.items = [makeWorkload()]
     response.total = 1
 
-    const wrapper = mountPage(true)
+    const wrapper = await mountPage(true)
     await flushPromises()
 
     wrapper.unmount()
@@ -508,7 +498,7 @@ describe('WorkloadsPage filter sheet', () => {
   it('leaves the chips in the filter bar on a wide viewport', async () => {
     stubViewport(false)
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
@@ -518,9 +508,7 @@ describe('WorkloadsPage filter sheet', () => {
 
   it('counts every filter it holds, and only those', async () => {
     stubViewport(true)
-    routeMocks.query = { filter: 'needsAttention' }
-
-    const wrapper = mountPage()
+    const wrapper = await mountPage(false, '/workloads?filter=needsAttention')
     await flushPromises()
 
     // The status chip the URL named. Search is not counted: it stays visible beside the button.
@@ -534,5 +522,60 @@ describe('WorkloadsPage filter sheet', () => {
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')
+  })
+})
+
+// Search, chip, facets and sort live in the URL (navigation.md), so Back, reload and a shared link
+// restore the view.
+describe('WorkloadsPage URL state', () => {
+  it('restores every control from the URL, searching from the very first request', async () => {
+    response.projects = ['media']
+    response.groups = ['edge']
+
+    const wrapper = await mountPage(
+      false,
+      '/workloads?q=api&filter=updatesAvailable&type=compose&project=media&group=edge&sort=name',
+    )
+    await flushPromises()
+
+    // No unfiltered request first: the debounced search starts at what the URL restored.
+    expect(listWorkloads.mock.calls[0]![0]).toMatchObject({
+      search: 'api',
+      chip: 'updatesAvailable',
+      type: 'compose',
+      project: 'media',
+      group: 'edge',
+      sort: 'name',
+    })
+    expect(wrapper.find('.fb-clear').exists()).toBe(true)
+  })
+
+  it('writes the chip, a facet and the sort back to the URL, omitting defaults', async () => {
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    await chipByText(wrapper, 'Needs attention').trigger('click')
+    selectFacet(wrapper, TYPE_FACET, 'swarm')
+    wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'name')
+    await flushPromises()
+
+    expect(urlOf(wrapper.vm.$router)).toBe('/workloads?filter=needsAttention&type=swarm&sort=name')
+
+    await wrapper.get('.fb-clear').trigger('click')
+    await flushPromises()
+
+    expect(urlOf(wrapper.vm.$router)).toBe('/workloads?sort=name')
+  })
+
+  // A project that is gone, or a URL naming one this inventory never had: the chip keeps naming it,
+  // even with no project left to offer, so the list is never narrowed for a reason it does not show.
+  it('shows a project the menu no longer offers as itself', async () => {
+    const wrapper = await mountPage(false, '/workloads?project=gone')
+    await flushPromises()
+
+    expect(lastParams().project).toBe('gone')
+    const chip = wrapper.findAllComponents(FacetChip)
+      .find((c) => (c.props() as { label: string }).label === PROJECT_FACET)
+    expect(chip?.get('.facet-chip').text()).toContain('gone')
   })
 })

@@ -24,6 +24,8 @@ import NodesPage from './NodesPage.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { mountWithI18n } from '@/test/mount'
+import { routerAt, urlOf } from '@/test/router'
+import FacetChip from '@/components/FacetChip.vue'
 import { makeNode } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
@@ -55,10 +57,11 @@ function node(nodeId: string, hostname: string) {
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys.
-function mountPage() {
+async function mountPage(url = '/nodes') {
   return mountWithI18n(NodesPage, {
     attach: true,
     stubs: { NodeCard: true, SkeletonCard: true, EmptyState: true, SearchInput: true },
+    plugins: [await routerAt(url)],
   })
 }
 
@@ -71,7 +74,7 @@ describe('NodesPage keyboard list navigation', () => {
   })
 
   it('walks the rendered cards', async () => {
-    mountPage()
+    await mountPage()
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -91,7 +94,7 @@ describe('NodesPage keyboard list navigation', () => {
   // already focusable controls, and taking that away would leave a keyboard-only operator unable to
   // reach cards 2..N at all.
   it('leaves every card in the tab order until a row is focused', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('tabindex')))
@@ -105,7 +108,7 @@ describe('NodesPage keyboard list navigation', () => {
   })
 
   it('leaves Enter to the focused card', async () => {
-    mountPage()
+    await mountPage()
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
@@ -145,12 +148,12 @@ describe('NodesPage sort', () => {
     ]
   })
 
-  function order(wrapper: ReturnType<typeof mountPage>) {
+  function order(wrapper: Awaited<ReturnType<typeof mountPage>>) {
     return wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('data-shortcut-row'))
   }
 
   it('puts offline, then degraded, then disk pressure first by default', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(order(wrapper)).toEqual(['n-off', 'n-deg', 'n-press', 'n-ok'])
@@ -164,7 +167,7 @@ describe('NodesPage sort', () => {
     // An uncounted node sorts after every counted one, including a counted zero.
     ['containers', ['n-press', 'n-ok', 'n-off', 'n-deg']],
   ])('orders by %s', async (value, expected) => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', value)
@@ -183,7 +186,7 @@ describe('NodesPage empty state', () => {
   })
 
   it('says there are no nodes yet, with no Clear filters, when nothing is filtered', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const empty = wrapper.getComponent(EmptyState)
@@ -193,7 +196,7 @@ describe('NodesPage empty state', () => {
 
   // The search matches on the trimmed query, so whitespace alone narrows nothing.
   it('treats a whitespace-only search as no filter', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', '   ')
@@ -205,7 +208,7 @@ describe('NodesPage empty state', () => {
   })
 
   it('offers Clear filters once a filter narrows the list to nothing', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.getComponent(SearchInput).vm.$emit('update:modelValue', 'alpha')
@@ -214,5 +217,47 @@ describe('NodesPage empty state', () => {
     const empty = wrapper.getComponent(EmptyState)
     expect(empty.props('heading')).toBe('No nodes match these filters.')
     expect(empty.props('ctaLabel')).toBe('Clear filters')
+  })
+})
+
+// Search, quick filter, role and sort live in the URL (navigation.md), so Back, reload and a shared
+// link restore the view.
+describe('NodesPage URL state', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    nodes.items = [
+      makeNode({ nodeId: 'n-a', hostname: 'alpha', agentStatus: 'online', role: 'manager' }),
+      makeNode({ nodeId: 'n-b', hostname: 'bravo', agentStatus: 'offline', role: 'worker' }),
+      makeNode({ nodeId: 'n-c', hostname: 'charlie', agentStatus: 'online', role: 'worker' }),
+    ]
+  })
+
+  function shown(wrapper: Awaited<ReturnType<typeof mountPage>>) {
+    return wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('data-shortcut-row'))
+  }
+
+  it('restores search, quick filter, role and sort from the URL', async () => {
+    const wrapper = await mountPage('/nodes?q=a&agent=online&role=worker&sort=name')
+    await flushPromises()
+
+    expect(wrapper.getComponent(SearchInput).props('modelValue')).toBe('a')
+    expect(shown(wrapper)).toEqual(['n-c'])
+
+    const sorted = await mountPage('/nodes?sort=name')
+    await flushPromises()
+    expect(shown(sorted)).toEqual(['n-a', 'n-b', 'n-c'])
+  })
+
+  it('writes the controls back to the URL, and drops one it does not know', async () => {
+    const wrapper = await mountPage('/nodes?agent=sideways')
+    await flushPromises()
+    expect(urlOf(wrapper.vm.$router)).toBe('/nodes')
+
+    await wrapper.findAll('[role="radio"]').find((radio) => radio.text().startsWith('Offline'))!.trigger('click')
+    wrapper.getComponent(FacetChip).vm.$emit('update:modelValue', 'worker')
+    wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', 'disk')
+    await flushPromises()
+
+    expect(urlOf(wrapper.vm.$router)).toBe('/nodes?agent=offline&role=worker&sort=disk')
   })
 })

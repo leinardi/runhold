@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Server } from '@lucide/vue'
@@ -38,6 +38,7 @@ import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocu
 import { useNodeDiskPressure } from '@/composables/useProblems'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 
 const { t } = useI18n()
 
@@ -49,7 +50,11 @@ const {
   facets: { agent: agentFilter, role: roleFilter },
   hasFilters: isFiltered,
   clearFilters,
-} = useResourceFilters({ facets: { agent: 'all' as AgentFilter, role: '' }, trimSearch: true })
+} = useResourceFilters({
+  facets: { agent: 'all' as AgentFilter, role: '' },
+  parsers: { agent: oneOf(['online', 'offline']) },
+  trimSearch: true,
+})
 
 // One projection answers for the whole grid: the cards render the verdict, the page fetches it.
 const { severityFor: diskPressureFor } = useNodeDiskPressure()
@@ -88,10 +93,6 @@ function matchesRole(n: Node): boolean {
   return roleFilter.value === '' || n.role === roleFilter.value
 }
 
-// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
-// leaves it alone (lib/sortCards.ts).
-const sort = ref('attention')
-
 // An offline agent never sits below a healthy node. The pressure tier reads the same verdict the
 // card's pressure tag renders, so a card's position always agrees with the badge it shows.
 function attentionTier(n: Node): number {
@@ -114,6 +115,10 @@ const NODE_SORTS: Record<string, SortSpec<Node>> = {
   // null is an uncounted node, not an empty one — it sorts last.
   containers: { key: (n) => n.containerCount ?? null, dir: -1 },
 }
+
+// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
+// leaves it alone (lib/sortCards.ts).
+const sort = useQueryParam('sort', 'attention', { parse: oneOf(Object.keys(NODE_SORTS)) })
 
 const sortOptions = computed(() => [
   { value: 'attention', label: t('nodes.page.sort.attention') },

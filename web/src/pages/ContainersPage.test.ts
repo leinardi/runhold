@@ -23,6 +23,7 @@ import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { mountWithI18n } from '@/test/mount'
+import { routerAt, urlOf } from '@/test/router'
 import { makeContainer } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { stubViewport } from '@/test/viewport'
@@ -35,11 +36,6 @@ const queryData = vi.hoisted(() => ({
   agents: [] as Record<string, unknown>[],
   apiFetch: vi.fn(),
 }))
-
-// The page seeds its node facet from ?node=, which is where "View containers on this node" lands.
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
-
-vi.mock('vue-router', () => ({ useRoute: () => routeMocks }))
 
 // The page reads four queries with different shapes: containers and services answer {items}, agents
 // and nodes answer bare arrays.
@@ -100,10 +96,11 @@ function container(containerId: string, name: string) {
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
 // never inserted into one answers no keys.
-function mountPage() {
+async function mountPage(url = '/containers') {
   return mountWithI18n(ContainersPage, {
     attach: true,
     stubs: { ContainerCard: true, SkeletonCard: true, EmptyState: true },
+    plugins: [await routerAt(url)],
   })
 }
 
@@ -117,7 +114,7 @@ describe('ContainersPage keyboard list navigation', () => {
   })
 
   it('walks the rendered cards', async () => {
-    mountPage()
+    await mountPage()
     await flushPromises()
 
     const { moveFocus } = useShortcutContext()
@@ -135,7 +132,7 @@ describe('ContainersPage keyboard list navigation', () => {
 
   // The rows are what the filter left on screen, not everything the page fetched.
   it('walks only the rows the filter left', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await wrapper.find('input[type="search"]').setValue('beta')
@@ -153,7 +150,7 @@ describe('ContainersPage keyboard list navigation', () => {
   // root element. A getter that stops resolving fails silently — focusSearch returns false and the
   // key falls through to the command palette — so the page asserts that it resolves.
   it('lands the search key in its own filter box', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const { activeContext, focusSearch } = useShortcutContext()
@@ -164,7 +161,7 @@ describe('ContainersPage keyboard list navigation', () => {
   })
 
   it('leaves Enter to the focused card', async () => {
-    mountPage()
+    await mountPage()
     await flushPromises()
 
     const { moveFocus, openFocused } = useShortcutContext()
@@ -184,7 +181,7 @@ describe('ContainersPage filter sheet', () => {
   it('leaves the controls in the filter bar on a wide viewport', async () => {
     stubViewport(false)
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
@@ -195,7 +192,7 @@ describe('ContainersPage filter sheet', () => {
   it('collapses them behind the button on a phone, keeping search visible', async () => {
     stubViewport(true)
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('[role="radio"]')).toHaveLength(0)
@@ -212,7 +209,7 @@ describe('ContainersPage filter sheet', () => {
   it('counts the control that is narrowing the list', async () => {
     stubViewport(true)
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters')
@@ -259,12 +256,12 @@ describe('ContainersPage inventory and sort', () => {
     queryData.runContainersQuery = false
   })
 
-  function renderedIds(wrapper: ReturnType<typeof mountPage>) {
+  function renderedIds(wrapper: Awaited<ReturnType<typeof mountPage>>) {
     return wrapper.findAll('[data-shortcut-row]').map((card) => card.attributes('data-shortcut-row'))
   }
 
   it('pages through the whole inventory', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(queryData.apiFetch).toHaveBeenCalledTimes(2)
@@ -274,14 +271,14 @@ describe('ContainersPage inventory and sort', () => {
   })
 
   it('leads with an exited container from the second page', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(renderedIds(wrapper)[0]).toBe('ctr-650')
   })
 
   it('offers the kit orders and applies newest first', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.get('.sort-chip').text()).toContain('Attention first')
@@ -297,7 +294,7 @@ describe('ContainersPage inventory and sort', () => {
 
   // Sort is order, not narrowing: it must not make the bar dirty, and Clear filters keeps it.
   it('keeps the chosen order through Clear filters', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', 'restarts')
@@ -335,7 +332,7 @@ describe('ContainersPage attention tiers', () => {
       ],
     }
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAll('[data-shortcut-row]').map((c) => c.attributes('data-shortcut-row')))
@@ -352,7 +349,7 @@ describe('ContainersPage empty state', () => {
   })
 
   it('says there are no containers yet, with no Clear filters, when nothing is filtered', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const empty = wrapper.getComponent(EmptyState)
@@ -362,7 +359,7 @@ describe('ContainersPage empty state', () => {
 
   // The search matches on the trimmed query, so whitespace alone narrows nothing.
   it('treats a whitespace-only search as no filter', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await wrapper.find('input[type="search"]').setValue('   ')
@@ -373,7 +370,7 @@ describe('ContainersPage empty state', () => {
   })
 
   it('offers Clear filters once a filter narrows the list to nothing', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await wrapper.find('input[type="search"]').setValue('app')
@@ -381,5 +378,55 @@ describe('ContainersPage empty state', () => {
     const empty = wrapper.getComponent(EmptyState)
     expect(empty.props('heading')).toBe('No containers match these filters.')
     expect(empty.props('ctaLabel')).toBe('Clear filters')
+  })
+})
+
+// Search, quick filter, node and sort live in the URL (navigation.md), so Back, reload and a shared
+// link restore the view.
+describe('ContainersPage URL state', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    queryData.containers = {
+      items: [
+        makeContainer({ containerId: 'ctr-a', name: 'alpha', nodeId: 'node-1', imageRef: 'reg/x:1' }),
+        makeContainer({ containerId: 'ctr-b', name: 'banana', nodeId: 'node-2', imageRef: 'reg/x:1', status: 'exited' }),
+        makeContainer({ containerId: 'ctr-c', name: 'cherry', nodeId: 'node-2', imageRef: 'reg/x:1' }),
+        makeContainer({ containerId: 'ctr-d', name: 'date', nodeId: 'node-2', imageRef: 'reg/x:1' }),
+      ],
+    }
+  })
+
+  function shown(wrapper: Awaited<ReturnType<typeof mountPage>>) {
+    return wrapper.findAll('[data-shortcut-row]').map((card) => card.attributes('data-shortcut-row'))
+  }
+
+  it('restores search, quick filter, node and sort from the URL', async () => {
+    const wrapper = await mountPage('/containers?q=a&status=running&node=node-2&sort=name')
+    await flushPromises()
+
+    expect((wrapper.get('input[type="search"]').element as HTMLInputElement).value).toBe('a')
+    expect(shown(wrapper)).toEqual(['ctr-d'])
+  })
+
+  it('writes the controls back to the URL', async () => {
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    await wrapper.findAll('[role="radio"]').find((radio) => radio.text().startsWith('Not running'))!.trigger('click')
+    wrapper.findComponent({ name: 'SortChip' }).vm.$emit('update:modelValue', 'name')
+    await flushPromises()
+
+    expect(urlOf(wrapper.vm.$router)).toBe('/containers?status=not-running&sort=name')
+  })
+
+  // The jump from a node that has since gone offline, or lost its containers: its menu entry is
+  // gone, but the chip still says which node the grid is narrowed to.
+  it('shows a node the menu no longer offers as itself', async () => {
+    const wrapper = await mountPage('/containers?node=node-gone')
+    await flushPromises()
+
+    expect(shown(wrapper)).toEqual([])
+    expect(wrapper.get('.facet-chip').text()).toContain('node-gone')
+    expect(wrapper.get('.facet-chip').classes()).toContain('facet-chip--active')
   })
 })

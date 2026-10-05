@@ -95,7 +95,7 @@ underlying signals, the following placeholders are used:
 
 A shared filter bar sits above the grid. Every list view in the console uses the
 same bar, with four control roles in a fixed order — see the **Filter bar** spec
-card:
+card. The bar's search, filters and sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ⇅ Attention first ▾   ✕ Clear filters   7 of 14

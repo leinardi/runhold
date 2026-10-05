@@ -80,7 +80,7 @@ const VUE_ONLY_ROUTES: Record<string, string> = {
   'not-found': 'the prototype has no URLs, so it has no page for an unknown one',
 }
 
-const vueRoutes = captures(source('../src/router/index.ts'), /name: '([^']+)'/g, 'the Vue route names')
+const vueRoutes = captures(source('../src/router/routes.ts'), /name: '([^']+)'/g, 'the Vue route names')
 const kitViews = captures(source(`${KIT}App.jsx`), /view === "([a-z-]+)"/g, 'the prototype views')
 
 describe('pages', () => {

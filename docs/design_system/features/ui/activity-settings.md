@@ -20,7 +20,8 @@ The page header includes an **Export** button.
 
 A filter bar sits above the results — the same bar every list view uses (see the **Filter bar**
 spec card). The audit log has no single exclusive axis, so it uses the search and six facet menus
-rather than a quick-filter group:
+rather than a quick-filter group. The search, the facets, the run scope and the order live in the
+URL ([List state in the URL](navigation.md#list-state-in-the-url)):
 
 ```text
 [ 🔍 Search… ✕ ]  │  [All resources ▾] [All nodes ▾] [All action types ▾] [All results ▾] [All triggers ▾] [Any time ▾]     ✕ Clear filters   40 of 312 events

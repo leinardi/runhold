@@ -18,35 +18,16 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { reactive } from 'vue'
+import type { Router } from 'vue-router'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import ActivityPage from './ActivityPage.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import FacetChip from '@/components/FacetChip.vue'
 import SortChip from '@/components/SortChip.vue'
 import { mountWithQuery } from '@/test/mountQuery'
+import { routerAt, urlOf } from '@/test/router'
 import { stubViewport } from '@/test/viewport'
 import type { AuditEvent, AuditFacets } from '@/api/audit'
-
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
-const routerMocks = vi.hoisted(() => ({
-  push: vi.fn(),
-  replace: vi.fn((to: { query?: Record<string, unknown> }) => {
-    for (const key of Object.keys(routeMocks.query)) delete routeMocks.query[key]
-    Object.assign(routeMocks.query, to.query ?? {})
-  }),
-}))
-
-// route.query must be reactive, like the real vue-router route object, so that
-// router.replace() mutating it actually re-triggers ActivityPage's runIdFilter computed — a
-// plain object would silently no-op that reactivity and mask the bug it's meant to catch. This
-// must run after `reactive` is imported, so it can't live inside the vi.hoisted() call above.
-routeMocks.query = reactive(routeMocks.query)
-
-vi.mock('vue-router', () => ({
-  useRoute: () => routeMocks,
-  useRouter: () => routerMocks,
-}))
 
 let eventsFixture: AuditEvent[] = []
 let facetsFixture: AuditFacets | undefined
@@ -78,11 +59,17 @@ function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
   } as AuditEvent
 }
 
-// Mutates the shared reactive query object in place rather than reassigning routeMocks.query,
-// so later mutations (e.g. via routerMocks.replace) stay reactive to ActivityPage's computed.
-function setRouteQuery(query: Record<string, unknown>) {
-  for (const key of Object.keys(routeMocks.query)) delete routeMocks.query[key]
-  Object.assign(routeMocks.query, query)
+// The URL the next mountPage opens the page on, and the router it opened it with.
+let startUrl = '/activity'
+let router: Router
+
+beforeEach(() => {
+  startUrl = '/activity'
+})
+
+function setRouteQuery(query: Record<string, string>) {
+  const search = new URLSearchParams(query).toString()
+  startUrl = search ? `/activity?${search}` : '/activity'
 }
 
 // A facet's menu is rendered into a portal by the shared FacetChip, which has its own test for
@@ -101,8 +88,10 @@ function lastParams(): Record<string, unknown> {
   return listAuditEventsMock.mock.calls.at(-1)![0] as Record<string, unknown>
 }
 
-function mountPage() {
-  return mountWithQuery(ActivityPage, { attach: true })
+async function mountPage() {
+  router = await routerAt(startUrl)
+
+  return mountWithQuery(ActivityPage, { attach: true, plugins: [router] })
 }
 
 describe('ActivityPage', () => {
@@ -115,7 +104,7 @@ describe('ActivityPage', () => {
 
   it('seeds the search box from ?q=', async () => {
     setRouteQuery({ q: 'bob' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const input = wrapper.find('input')
@@ -146,7 +135,7 @@ describe('ActivityPage', () => {
 
     setRouteQuery({ q: 'rolling restart' })
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const rows = wrapper.findAllComponents(ActivityRow)
@@ -164,7 +153,7 @@ describe('ActivityPage', () => {
 
     setRouteQuery({ q: 'no such container' })
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const rows = wrapper.findAllComponents(ActivityRow)
@@ -174,7 +163,7 @@ describe('ActivityPage', () => {
 
   it('?runId= filters server-side and shows a dismissible chip', async () => {
     setRouteQuery({ runId: 'run-12345678' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ runId: 'run-12345678' }))
@@ -184,25 +173,25 @@ describe('ActivityPage', () => {
 
   it('clicking the run-id chip clears the filter and re-queries without it', async () => {
     setRouteQuery({ runId: 'run-12345678' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
     listAuditEventsMock.mockClear()
 
     await wrapper.find('.filter-chip').trigger('click')
     await flushPromises()
 
-    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+    expect(urlOf(router)).toBe('/activity')
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ runId: undefined }))
   })
 
   it('navigating from one ?runId= to another on the same page instance re-scopes the query', async () => {
     setRouteQuery({ runId: 'run-a' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ runId: 'run-a' }))
 
     // Router reusing this component instance across two ?runId= deep links, not a remount.
-    setRouteQuery({ runId: 'run-b' })
+    await router.push('/activity?runId=run-b')
     await flushPromises()
 
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ runId: 'run-b' }))
@@ -210,7 +199,7 @@ describe('ActivityPage', () => {
   })
 
   it('with no ?runId= in the URL, no chip renders and the query is unscoped', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.find('.filter-chip').exists()).toBe(false)
@@ -231,7 +220,7 @@ describe('ActivityPage filter sheet', () => {
     stubViewport(true)
     setRouteQuery({})
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
@@ -241,7 +230,7 @@ describe('ActivityPage filter sheet', () => {
     stubViewport(true)
     setRouteQuery({ runId: 'run-4f2a1234' })
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
@@ -256,7 +245,7 @@ describe('ActivityPage filter sheet', () => {
     chip!.click()
     await flushPromises()
 
-    expect(routeMocks.query.runId).toBeUndefined()
+    expect(urlOf(router)).toBe('/activity')
     expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
   })
 
@@ -264,7 +253,7 @@ describe('ActivityPage filter sheet', () => {
     stubViewport(true)
     setRouteQuery({})
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     // The facets live inside the sheet, so they exist only once it is open on a phone.
@@ -297,7 +286,7 @@ describe('ActivityPage facets', () => {
     ['Result', 'failure', 'result'],
     ['Trigger', 'schedule', 'trigger'],
   ])('re-queries with the %s facet', async (label, value, param) => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
     listAuditEventsMock.mockClear()
 
@@ -321,7 +310,7 @@ describe('ActivityPage facets', () => {
       triggers: [],
     }
 
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(lastParams().facets).toBe(true)
@@ -346,7 +335,7 @@ describe('ActivityPage facets', () => {
   // The cutoff is captured once, not recomputed per render: a `since` that slid with the clock
   // would change the query key on every tick and refetch forever.
   it('turns a time range into a fixed since, and drops it when set back to any time', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     selectFacet(wrapper, 'Time range', '24h')
@@ -365,7 +354,7 @@ describe('ActivityPage facets', () => {
   })
 
   it('clears every facet at once', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     selectFacet(wrapper, 'Resource', 'container')
@@ -412,7 +401,7 @@ describe('ActivityPage paging and order', () => {
 
   it('pages 501 events to the end, one offset at a time', async () => {
     pagedLog(501)
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(lastParams()).toMatchObject({ limit: 100, order: 'desc' })
@@ -430,7 +419,7 @@ describe('ActivityPage paging and order', () => {
 
   it('shows the end state at once when exactly one page matches', async () => {
     pagedLog(100)
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
@@ -440,7 +429,7 @@ describe('ActivityPage paging and order', () => {
 
   it('reads oldest first as asc, and extends the log newer-wards', async () => {
     pagedLog(150)
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'oldest')
@@ -458,7 +447,7 @@ describe('ActivityPage paging and order', () => {
 
   it('starts again from the first page when a facet changes', async () => {
     pagedLog(250)
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     await loadButton(wrapper)!.trigger('click')
@@ -484,7 +473,7 @@ describe('ActivityPage empty state', () => {
   })
 
   it('says there is no activity yet, with no Clear filters, when nothing is filtered', async () => {
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const empty = wrapper.get('.empty-state')
@@ -495,7 +484,7 @@ describe('ActivityPage empty state', () => {
   // The search matches on the trimmed query, so whitespace alone narrows nothing.
   it('treats a whitespace-only search as no filter', async () => {
     setRouteQuery({ q: '   ' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const empty = wrapper.get('.empty-state')
@@ -505,11 +494,85 @@ describe('ActivityPage empty state', () => {
 
   it('offers Clear filters once a filter narrows the log to nothing', async () => {
     setRouteQuery({ q: 'bob' })
-    const wrapper = mountPage()
+    const wrapper = await mountPage()
     await flushPromises()
 
     const empty = wrapper.get('.empty-state')
     expect(empty.text()).toContain('No activity matches these filters.')
     expect(empty.get('button').text()).toBe('Clear filters')
+  })
+})
+
+// Search, facets, the run scope and the order live in the URL (navigation.md), so Back, reload and
+// a shared link restore the view.
+describe('ActivityPage URL state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    eventsFixture = [event({ operationId: 'op-1' })]
+    facetsFixture = undefined
+  })
+
+  it('restores every facet and the order from the URL, the time range included', async () => {
+    setRouteQuery({
+      targetType: 'container',
+      node: 'node-a',
+      action: 'container.restart',
+      result: 'failure',
+      trigger: 'schedule',
+      range: '24h',
+      order: 'oldest',
+    })
+    await mountPage()
+    await flushPromises()
+
+    // The first request already carries the cutoff: a restored range is not applied a fetch late.
+    const first = listAuditEventsMock.mock.calls[0]![0] as Record<string, unknown>
+    expect(first).toMatchObject({
+      targetType: 'container',
+      nodeId: 'node-a',
+      action: 'container.restart',
+      result: 'failure',
+      trigger: 'schedule',
+      order: 'asc',
+    })
+    expect(Date.parse(first.since as string)).toBeLessThanOrEqual(Date.now() - 23 * 60 * 60 * 1000)
+  })
+
+  it('drops a value outside a closed vocabulary', async () => {
+    setRouteQuery({ result: 'sideways', range: '3w', order: 'sideways' })
+    await mountPage()
+    await flushPromises()
+
+    expect(lastParams()).toMatchObject({ result: undefined, since: undefined, order: 'desc' })
+    expect(urlOf(router)).toBe('/activity')
+  })
+
+  it('writes a chosen facet and the order back to the URL', async () => {
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    selectFacet(wrapper, 'Result', 'failure')
+    wrapper.getComponent(SortChip).vm.$emit('update:modelValue', 'oldest')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/activity?order=oldest&result=failure')
+  })
+
+  // A run's "View in activity" toast names the run even when the page is already open on it with the
+  // scope cleared: the link re-scopes the page rather than being dropped as a duplicate.
+  it('re-scopes to the run a link names, even after the scope was cleared', async () => {
+    setRouteQuery({ runId: 'run-12345678' })
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    await wrapper.find('.filter-chip').trigger('click')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/activity')
+
+    await router.push('/activity?runId=run-12345678')
+    await flushPromises()
+
+    expect(lastParams().runId).toBe('run-12345678')
+    expect(urlOf(router)).toBe('/activity?runId=run-12345678')
   })
 })

@@ -18,9 +18,8 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Container as ContainerIcon, FilterX } from '@lucide/vue'
 import { containerKeys, listAllContainers } from '@/api/containers'
@@ -46,14 +45,14 @@ import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 
 const { t } = useI18n()
-const route = useRoute()
 const { nameOf } = useNodeNames()
 
 type Filter = 'all' | 'running' | 'not-running'
 
-// The node facet is seeded from ?node=, which is what "View containers on this node" links to from
+// The node facet is kept under ?node=, which is what "View containers on this node" links to from
 // Node Detail: the jump and the facet are the same filter, so arriving by link leaves the bar
 // showing why the list is narrowed rather than silently hiding most of it.
 const {
@@ -63,7 +62,7 @@ const {
   clearFilters,
 } = useResourceFilters({
   facets: { status: 'all' as Filter, node: '' },
-  initial: { node: typeof route.query.node === 'string' ? route.query.node : '' },
+  parsers: { status: oneOf(['running', 'not-running']) },
   trimSearch: true,
 })
 
@@ -142,10 +141,6 @@ function matchesNode(c: Container): boolean {
   return nodeFilter.value === '' || c.nodeId === nodeFilter.value
 }
 
-// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
-// leaves it alone (lib/sortCards.ts).
-const sort = ref('attention')
-
 function isStale(c: Container): boolean {
   return c.nodeId ? offlineNodeIds.value.has(c.nodeId) : false
 }
@@ -178,6 +173,10 @@ const CONTAINER_SORTS: Record<string, SortSpec<Container>> = {
   restarts: { key: (c) => c.restartCount ?? 0, dir: -1 },
   newest: { key: createdAtMs, dir: -1 },
 }
+
+// Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
+// leaves it alone (lib/sortCards.ts).
+const sort = useQueryParam('sort', 'attention', { parse: oneOf(Object.keys(CONTAINER_SORTS)) })
 
 const sortOptions = computed(() => [
   { value: 'attention', label: t('containers.page.sort.attention') },
