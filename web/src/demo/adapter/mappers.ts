@@ -67,7 +67,10 @@ export type NodePrunePlan = components['schemas']['NodePrunePlan']
 export function nodeId(slug: string) { return slugToId('node:' + slug) }
 function agentId(slug: string) { return slugToId('agent:' + slug) }
 export function serviceId(slug: string) { return slugToId('service:' + slug) }
-export function containerId(slug: string) { return slugToId('container:' + slug) }
+// A container is addressed by the Docker ID the agent reports (internal/inventorystore), which
+// data.js carries as fullId; a slug data.js holds no container for still gets a stable id.
+const CONTAINER_FULL_IDS = new Map(DL.containers.map(c => [c.id, c.fullId]))
+export function containerId(slug: string) { return CONTAINER_FULL_IDS.get(slug) ?? slugToId('container:' + slug) }
 function taskId(slot: string) { return slugToId('task:' + slot) }
 function networkId(name: string) { return slugToId('network:' + name) }
 function configId(name: string) { return slugToId('config:' + name) }
