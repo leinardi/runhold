@@ -107,7 +107,12 @@ function collect({ props, regionRoots, nameMax }: { props: readonly string[]; re
       else if (prop.endsWith('color')) values[prop] = toRgba(style.getPropertyValue(prop))
       else values[prop] = style.getPropertyValue(prop)
     }
+    // Uncompared helpers: what decides whether a property can render at all.
     values['display'] = style.getPropertyValue('display')
+    values['has-text'] = String(/\S/.test(el instanceof HTMLElement ? el.innerText : (el.textContent ?? '')))
+    values['child-count'] = String(el.childElementCount)
+    values['justify-content'] = style.getPropertyValue('justify-content')
+    values['align-items'] = style.getPropertyValue('align-items')
     out.push({ region, role, name, occurrence, props: values })
   }
   return out
@@ -134,9 +139,34 @@ function sameValue(a: string, b: string): boolean {
   return pa !== null && pb !== null && Math.abs(pa - pb) <= LENGTH_TOLERANCE_PX
 }
 
+// An icon-only button: no text, at most one child, centred in a symmetric flex or grid box.
+function isCentredIconBox(side: Record<string, string>): boolean {
+  return (
+    side['has-text'] === 'false' &&
+    Number(side['child-count']) <= 1 &&
+    /^(inline-)?(flex|grid)$/.test(side['display'] ?? '') &&
+    side['justify-content'] === 'center' &&
+    side['align-items'] === 'center' &&
+    side['padding-left'] === side['padding-right'] &&
+    side['padding-top'] === side['padding-bottom']
+  )
+}
+
+const ICON_BOX_UNRENDERED = new Set(['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'column-gap', 'font-weight'])
+
 // Properties that only show under a condition: a border colour with no border width, or a gap on
-// an element that is neither flex nor grid, draws nothing however it differs.
+// an element that is neither flex nor grid, draws nothing however it differs. Neither does the
+// padding, gap or weight of an icon-only button whose box is the same size on both sides: the icon
+// sits centred whatever the padding, there is no second child to space and no text to weigh.
 function applies(prop: string, a: Record<string, string>, b: Record<string, string>): boolean {
+  if (
+    ICON_BOX_UNRENDERED.has(prop) &&
+    isCentredIconBox(a) &&
+    isCentredIconBox(b) &&
+    sameValue(a['width'] ?? '', b['width'] ?? '') &&
+    sameValue(a['height'] ?? '', b['height'] ?? '')
+  )
+    return false
   if (prop === 'border-top-color') return (px(a['border-top-width'] ?? '') ?? 0) > 0 || (px(b['border-top-width'] ?? '') ?? 0) > 0
   if (prop === 'column-gap') return [a, b].some((side) => /flex|grid/.test(side['display'] ?? ''))
   return true

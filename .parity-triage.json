@@ -640,11 +640,42 @@
         {
           "target": "harness",
           "what": "Decide it by what the element is, never by name. compare/style.ts collect() also records, as uncompared helpers like display: whether the element has any non-whitespace text (innerText), its child element count, justify-content and align-items. applies() returns false for padding-*, column-gap and font-weight when, on both sides, the element has no text, at most one child element, is flex, inline-flex or grid with justify-content and align-items center, has left padding equal to right and top equal to bottom; and the two widths and the two heights agree within the 1px tolerance. width, height, colours, radius and border stay compared, so a real size or colour change still reports. Unit tests in compare/style.test.ts for the hidden case and each condition failing; one line with the reason in the docs/engineering/demo-parity.md list of what is treated as equal",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "9bf2894b-6724-4bea-b7d1-7b130e7d4661",
+          "finishedAt": "2026-10-05T07:16:34.935Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "workloads",
+            "containers",
+            "nodes",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "detail-action-button-size",

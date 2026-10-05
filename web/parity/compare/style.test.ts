@@ -39,6 +39,10 @@ const base = {
   width: '80.0px',
   height: '28.0px',
   display: 'inline-block',
+  'has-text': 'true',
+  'child-count': '0',
+  'justify-content': 'normal',
+  'align-items': 'normal',
 }
 
 const el = (props: Partial<typeof base>, extra: Partial<StyledElement> = {}): StyledElement => ({
@@ -68,6 +72,44 @@ describe('compareStyles', () => {
     expect(compareStyles([el({ display: 'inline-flex' })], [{ ...vue, props: { ...vue.props, display: 'inline-flex' } }], ['main'])).toEqual([
       { layer: 'style', path: 'main > button "Restart"', kind: 'column-gap', detail: 'normal → 8px' },
     ])
+  })
+
+  describe('an icon-only button in the same centred box', () => {
+    const iconBox = {
+      display: 'inline-flex',
+      'has-text': 'false',
+      'child-count': '1',
+      'justify-content': 'center',
+      'align-items': 'center',
+      width: '36.0px',
+      height: '36.0px',
+    }
+    const proto = el({ ...iconBox, 'padding-left': '6px', 'padding-right': '6px', 'font-weight': '400' })
+    const vue = el({ ...iconBox, 'padding-top': '0px', 'padding-right': '0px', 'padding-bottom': '0px', 'padding-left': '0px', 'column-gap': '8px', 'font-weight': '600' })
+
+    it('ignores padding, gap and weight', () => {
+      expect(compareStyles([proto], [vue], ['main'])).toEqual([])
+    })
+
+    it.each([
+      ['has text', { 'has-text': 'true' }],
+      ['has two children', { 'child-count': '2' }],
+      ['is not flex or grid', { display: 'inline-block' }],
+      ['is not centred along the main axis', { 'justify-content': 'flex-start' }],
+      ['is not centred across', { 'align-items': 'stretch' }],
+      ['has uneven side padding', { 'padding-right': '2px' }],
+      ['has uneven top and bottom padding', { 'padding-top': '2px' }],
+      ['is wider', { width: '40.0px' }],
+      ['is taller', { height: '40.0px' }],
+    ])('compares them when the Vue side %s', (_, change) => {
+      const kinds = compareStyles([proto], [{ ...vue, props: { ...vue.props, ...change } }], ['main']).map((f) => f.kind)
+      expect(kinds).toEqual(expect.arrayContaining(['padding-left', 'font-weight']))
+    })
+
+    it('still compares size and colour', () => {
+      const kinds = compareStyles([proto], [{ ...vue, props: { ...vue.props, color: 'rgba(200, 0, 0, 255)' } }], ['main']).map((f) => f.kind)
+      expect(kinds).toEqual(['color'])
+    })
   })
 
   it('pairs a link with a button and leaves unpaired elements to the content layer', () => {

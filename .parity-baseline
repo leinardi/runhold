@@ -99,18 +99,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	activity	style	main > button "Export"	padding-left	14px → 12px	present when the harness was adopted
 *	activity	style	main > button "Export"	padding-right	14px → 12px	present when the harness was adopted
 *	activity	style	main > button "Export"	width	93.0px → 88.0px	present when the harness was adopted
-*	activity	style	main > button "Open container redis-cache.1.b3f0aa"	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open container redis-cache.1.b3f0aa"	padding-right	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open node pollux"	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open node pollux"	padding-right	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload payments"	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload payments"	padding-right	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload redis-cache"	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload redis-cache"	padding-right	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload traefik"	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload traefik"	padding-right	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload traefik" #2	padding-left	6px → 0px	present when the harness was adopted
-*	activity	style	main > button "Open workload traefik" #2	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
@@ -415,262 +403,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
 *	containers	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
 *	containers	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
-*	containers	style	main > button "Inspect"	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect"	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect"	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect"	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #10	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #10	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #10	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #10	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #11	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #11	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #11	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #11	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #12	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #12	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #12	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #12	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #13	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #13	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #13	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #13	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #14	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #14	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #14	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #14	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #15	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #15	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #15	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #15	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #16	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #16	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #16	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #16	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #2	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #2	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #2	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #2	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #3	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #3	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #3	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #3	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #4	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #4	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #4	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #4	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #5	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #5	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #5	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #5	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #6	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #6	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #6	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #6	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #7	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #7	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #7	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #7	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #8	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #8	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #8	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #8	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #9	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #9	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Inspect" #9	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Inspect" #9	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs"	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs"	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs"	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs"	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #10	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #10	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #10	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #10	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #11	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #11	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #11	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #11	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #12	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #12	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #12	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #12	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #13	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #13	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #13	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #13	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #14	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #14	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #14	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #14	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #15	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #15	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #15	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #15	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #16	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #16	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #16	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #16	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #2	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #2	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #2	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #2	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #3	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #3	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #3	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #3	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #4	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #4	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #4	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #4	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #5	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #5	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #5	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #5	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #6	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #6	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #6	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #6	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #7	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #7	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #7	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #7	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #8	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #8	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #8	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #8	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #9	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Logs" #9	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Logs" #9	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Logs" #9	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart"	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart"	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart"	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart"	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #10	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #10	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #10	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #10	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #11	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #11	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #11	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #11	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #12	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #12	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #12	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #12	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #13	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #13	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #13	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #13	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #14	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #14	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #14	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #14	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #15	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #15	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #15	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #15	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #16	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #16	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #16	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #16	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #2	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #2	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #2	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #2	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #3	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #3	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #3	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #3	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #4	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #4	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #4	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #4	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #5	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #5	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #5	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #5	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #6	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #6	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #6	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #6	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #7	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #7	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #7	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #7	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #8	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #8	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #8	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #8	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #9	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Restart" #9	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Restart" #9	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Restart" #9	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal"	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal"	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal"	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal"	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #10	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #10	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #10	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #10	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #11	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #11	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #11	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #11	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #12	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #12	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #12	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #12	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #13	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #13	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #13	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #13	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #14	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #14	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #14	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #14	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #15	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #15	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #15	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #15	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #16	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #16	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #16	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #16	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #2	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #2	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #2	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #2	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #3	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #3	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #3	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #3	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #4	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #4	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #4	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #4	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #5	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #5	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #5	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #5	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #6	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #6	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #6	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #6	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #7	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #7	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #7	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #7	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #8	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #8	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #8	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #8	padding-right	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #9	column-gap	normal → 8px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #9	font-weight	400 → 600	present when the harness was adopted
-*	containers	style	main > button "Terminal" #9	padding-left	6px → 0px	present when the harness was adopted
-*	containers	style	main > button "Terminal" #9	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
@@ -871,10 +603,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	job/image-check	style	main > button "Maintenance"	padding-left	6px → 0px	present when the harness was adopted
 *	job/image-check	style	main > button "Maintenance"	padding-right	10px → 0px	present when the harness was adopted
 *	job/image-check	style	main > button "Maintenance"	width	113.0px → 94.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Next page"	padding-left	6px → 0px	present when the harness was adopted
-*	job/image-check	style	main > button "Next page"	padding-right	6px → 0px	present when the harness was adopted
-*	job/image-check	style	main > button "Previous page"	padding-left	6px → 0px	present when the harness was adopted
-*	job/image-check	style	main > button "Previous page"	padding-right	6px → 0px	present when the harness was adopted
 *	job/image-check	style	main > button "Run now"	column-gap	8px → 6px	present when the harness was adopted
 *	job/image-check	style	main > button "Run now"	height	34.0px → 30.0px	present when the harness was adopted
 *	job/image-check	style	main > button "Run now"	padding-left	14px → 12px	present when the harness was adopted
@@ -1263,22 +991,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node pollux"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node rhea"	height	249.0px → 242.0px	present when the harness was adopted
-*	nodes	style	main > button "Prune"	column-gap	normal → 8px	present when the harness was adopted
-*	nodes	style	main > button "Prune"	font-weight	400 → 600	present when the harness was adopted
-*	nodes	style	main > button "Prune"	padding-left	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune"	padding-right	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #2	column-gap	normal → 8px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #2	font-weight	400 → 600	present when the harness was adopted
-*	nodes	style	main > button "Prune" #2	padding-left	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #2	padding-right	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #3	column-gap	normal → 8px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #3	font-weight	400 → 600	present when the harness was adopted
-*	nodes	style	main > button "Prune" #3	padding-left	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #3	padding-right	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #4	column-gap	normal → 8px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #4	font-weight	400 → 600	present when the harness was adopted
-*	nodes	style	main > button "Prune" #4	padding-left	6px → 0px	present when the harness was adopted
-*	nodes	style	main > button "Prune" #4	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
@@ -1327,18 +1039,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	resources/configs	content	main > table > rowgroup > row "traefik_static 12d ago 1 com.docker.stack.names…" > cell "Actions for traefik_static" > toolbar "Actions for traefik_static"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
 *	resources/configs	content	main > table > rowgroup > row "traefik_static 12d ago 1 com.docker.stack.names…" > cell "Actions for traefik_static" > toolbar "Actions for traefik_static"	missing	tooltip "In use — removal blocked"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > button "Name"	width	166.8px → 160.0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Remove" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/configs	style	main > button "Show consumers" #3	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/configs	style	main > button "Used by services"	width	168.3px → 167.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > button "Used by services"	width	219.9px → 210.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/configs	style	main > columnheader "Actions"	width	132.0px → 127.7px	present when the harness was adopted
@@ -1423,27 +1123,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…" > cell "Actions for redis:7.2" > toolbar "Actions for redis:7.2"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
 *	resources/images	style	main > button "Last checked"	height	48.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Re-check for updates" #5	padding-right	6px → 0px	present when the harness was adopted
 *	resources/images	style	main > button "Registry"	width	112.0px → 97.4px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/images	style	main > button "Show consumers" #5	padding-right	6px → 0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Failure"	padding-bottom	10px → 0px	present when the harness was adopted
@@ -1517,26 +1197,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/networks	style	main > button "Driver"	width	98.4px → 96.8px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/networks	style	main > button "Name"	width	135.4px → 133.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/networks	style	main > button "Name"	width	176.9px → 168.1px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Remove" #5	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/networks	style	main > button "Show consumers" #5	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/networks	style	main > button "Used by"	width	113.0px → 111.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/networks	style	main > button "Used by"	width	147.7px → 140.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/networks	style	main > columnheader "Actions"	width	132.0px → 144.7px	present when the harness was adopted
@@ -1603,30 +1263,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/secrets	content	main > table > rowgroup > row "vault_unseal_key 150d ago 1 — In use Actions fo…" > cell "Actions for vault_unseal_key" > toolbar "Actions for vault_unseal_key"	missing	tooltip "In use — removal blocked"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/secrets	style	main > button "Name"	width	200.0px → 192.6px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/secrets	style	main > button "Name"	width	261.4px → 243.2px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #5	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #6	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Remove" #6	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #5	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #5	padding-right	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #6	padding-left	6px → 0px	present when the harness was adopted
-*	resources/secrets	style	main > button "Show consumers" #6	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/secrets	style	main > button "Used by services"	width	215.5px → 207.5px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/secrets	style	main > button "Used by services"	width	281.6px → 261.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	resources/secrets	style	main > columnheader "Actions"	width	132.0px → 158.6px	present when the harness was adopted
@@ -1683,22 +1319,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/volumes	content	main > table > rowgroup > row "pg_data local /var/lib/docker/volumes/pg_data/_…" > cell "Actions for pg_data" > toolbar "Actions for pg_data"	changed	button "Inspect JSON" → "Inspect"	present when the harness was adopted
 *	resources/volumes	content	main > table > rowgroup > row "pg_data local /var/lib/docker/volumes/pg_data/_…" > cell "Actions for pg_data" > toolbar "Actions for pg_data"	missing	tooltip "In use — removal blocked"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/volumes	style	main > button "Name"	width	136.8px → 134.0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Remove" #4	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers"	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers"	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #2	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #2	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #3	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #3	padding-right	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #4	padding-left	6px → 0px	present when the harness was adopted
-*	resources/volumes	style	main > button "Show consumers" #4	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/volumes	style	main > button "Used by"	height	39.0px → 58.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/volumes	style	main > button "Used by"	width	98.9px → 83.9px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/volumes	style	main > columnheader "Actions"	height	39.5px → 58.5px	present when the harness was adopted
@@ -2672,62 +2292,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
 *	workloads	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
 *	workloads	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
-*	workloads	style	main > button "Logs"	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs"	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs"	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs"	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #10	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #10	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #10	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #10	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #11	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #11	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #11	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #11	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #12	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #12	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #12	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #12	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #13	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #13	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #13	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #13	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #14	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #14	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #14	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #14	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #2	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #2	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #2	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #2	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #3	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #3	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #3	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #3	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #4	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #4	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #4	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #4	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #5	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #5	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #5	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #5	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #6	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #6	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #6	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #6	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #7	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #7	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #7	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #7	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #8	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #8	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #8	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #8	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #9	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #9	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Logs" #9	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Logs" #9	padding-right	6px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open api-gateway"	height	241.0px → 238.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open backup-runner"	height	241.0px → 239.0px	present when the harness was adopted
@@ -2746,62 +2310,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	style	main > button "Refresh digest"	width	125.0px → 127.0px	present when the harness was adopted
 *	workloads	style	main > button "Refresh digest" #2	width	125.0px → 127.0px	present when the harness was adopted
 *	workloads	style	main > button "Refresh digest" #3	width	125.0px → 127.0px	present when the harness was adopted
-*	workloads	style	main > button "Restart"	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart"	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart"	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart"	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #10	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #10	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #10	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #10	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #11	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #11	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #11	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #11	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #12	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #12	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #12	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #12	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #13	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #13	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #13	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #13	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #14	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #14	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #14	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #14	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #2	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #2	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #2	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #2	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #3	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #3	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #3	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #3	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #4	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #4	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #4	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #4	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #5	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #5	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #5	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #5	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #6	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #6	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #6	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #6	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #7	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #7	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #7	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #7	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #8	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #8	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #8	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #8	padding-right	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #9	column-gap	normal → 8px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #9	font-weight	400 → 600	present when the harness was adopted
-*	workloads	style	main > button "Restart" #9	padding-left	6px → 0px	present when the harness was adopted
-*	workloads	style	main > button "Restart" #9	padding-right	6px → 0px	present when the harness was adopted
 *	workloads	style	main > heading "Workloads"	width	681.0px → 599.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted

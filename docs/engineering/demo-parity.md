@@ -56,6 +56,9 @@ accessibility tree on one side and not on the other.
 - the prototype's ticking reconnect countdown.
 
 Anything added there hides a class of difference for good, so it needs the same justification.
+`web/parity/compare/style.ts` skips a property only where it cannot render: a border colour with no
+border, a gap outside flex and grid, and the padding, gap and weight of an icon-only button centred
+in a box of the same size on both sides, where the icon sits in the same place whatever they are.
 
 ## Reading a run
 
