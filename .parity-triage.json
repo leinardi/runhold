@@ -731,6 +731,276 @@
       }
     },
     {
+      "id": "container-card-values",
+      "title": "Container detail cards: kit and spec have copyable IDs, a Name row, a node link and agent and state pills; Vue shows plain text",
+      "match": {
+        "scenarios": [
+          "container/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^missing$",
+        "detail": "^(button \"[0-9a-f]{12}\"|button \"[0-9a-f]{24}…\"|button \"(pollux|castor)\"( \\(#2\\))?|status|text \"(Full ID|Online|Identity Name [^\"]*|Agent Online Last contact now Docker engine [^\"]*|Node context Node|Compose project media Compose service jellyfin Node context Node)\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:184-187",
+          "says": "Identity: container name, short ID (copyable), full ID (copyable). Node context: node name + link, agent pill, last contact, Docker engine version. Runtime status: state badge, health badge, restart count"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:211-250",
+          "says": "Identity rows Name, Short ID and Full ID with CopyableId; Node row a link-btn with ↗; Agent an AgentPill; Last contact \"now\"; Runtime status State as a status badge; header node chip a button"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerDetailSections.vue:221-262",
+          "says": "KV rows of plain text: Short ID and Full ID without copy, no Name row, Node \"pollux\" text, Agent \"online\" text, Last contact an absolute timestamp, Runtime status \"Status running\""
+        },
+        "notes": "Spec and kit agree; Vue is behind both. The header copies the ID already; these are the card's own controls."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit is the visual reference for the card values; the spec already says the same.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "0dfe4a616520": "*",
+          "3fad9fd30c05": "*",
+          "517da8694e23": "*",
+          "91295e405191": "*",
+          "9c82f6f1b80e": "*",
+          "b59aae596b53": "*",
+          "bb9652675d87": "*",
+          "c87674b69dca": "*",
+          "ddcc5c6b91b2": "*",
+          "f105ca920195": "*"
+        },
+        "container/open-speed-test": {
+          "0dfe4a616520": "*",
+          "1b9556b04b7a": "*",
+          "3fad9fd30c05": "*",
+          "465fbe93a658": "*",
+          "7b8dd0eb58d4": "*",
+          "8a5e4bcafbf5": "*",
+          "bb9652675d87": "*",
+          "c87674b69dca": "*",
+          "d6371e8e26a4": "*",
+          "f2a1cb161357": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ContainerDetailSections.vue cards follow ContainerDetail.jsx:211-250: Identity gets a Name row and CopyableId for Short ID and Full ID; Node context's Node is a link-style button with arrow-up-right to the node, Agent an AgentPill, Last contact relative; Runtime status shows State as a status badge; the header node chip is a button to the node",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "container-parent-workload-link",
+      "title": "Container detail parent workload link: kit in the Ownership card (and a crumb for standalone), Vue on the Compose ownership signal",
+      "match": {
+        "scenarios": [
+          "container/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > status)?$",
+        "kind": "^(missing|extra)$",
+        "detail": "^(text \"Ownership / source Owner \\w+ Parent workload\"|button \"(jellyfin|speedtest)\"( \\(#2\\))?|text \"/\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:161,182",
+          "says": "Ownership card: \"parent service link, task ID, slot (Swarm); compose project/service (Compose)\". Only the Swarm ownership signal \"Carries an 'Open <workload>' action\"; the Compose and Standalone signals carry none. The crumb (line 135) shows for a Swarm or Compose parent."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:227,79,140",
+          "says": "Ownership card row \"Parent workload\" as a link-btn with ↗ for every owner (Swarm, Compose, standalone); the Swarm signal carries \"Open <workload>\"; the crumb shows for every parent, standalone included (open-speed-test → speedtest)"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerSignals.vue:111, ContainerDetailSections.vue:231",
+          "says": "Ownership card has Owner, Compose project, Compose service, no parent row; the ownership signal carries a \"<service>\" ActionBtn for Swarm and Compose; no crumb or link for a standalone container"
+        },
+        "notes": "A standalone container is a workload of its own in the projection (internal/api/workloads/derive.go standaloneWorkload), so a standalone parent link leads to a page for the same container's workload. The 9 carried-over style differences on main > button \"jellyfin\" are this mispairing seen from the style layer."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Keep the parent link with the ownership facts, for every owner: a standalone container is its own workload. The ownership signal's action stays the Swarm-only nudge toward the service-level action.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "548ea7433c2f": "*",
+          "c446bd0e810b": "*",
+          "fb63104347ef": "*"
+        },
+        "container/open-speed-test": {
+          "04c92fa55678": "*",
+          "0a8c3d796053": "*",
+          "2284e4b3dc75": "*",
+          "48c283b71413": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Container detail Ownership card (ContainerDetailSections.vue) gets a \"Parent workload\" row for Swarm, Compose and standalone containers: a link-style button with the arrow-up-right icon to the parent workload (swarmWorkloadId, composeWorkloadId, standaloneWorkloadId; never for a Compose one-off). The ownership signal (ContainerSignals.vue) keeps an \"Open <workload>\" action for Swarm only; the Compose signal loses its button. The breadcrumb and the overflow entry show for a standalone container too, naming the container's own workload",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/containers.md: Ownership card lists the parent workload link for Swarm, Compose and standalone; the crumb (Sticky Band) and the overflow entry show for a standalone container too; the Swarm signal's action is labelled \"Open <workload>\"",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "demo-container-id",
+      "title": "Demo container IDs are invented UUIDs; the real API returns Docker's hex container ID",
+      "match": {
+        "scenarios": [
+          "container/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^button \"[0-9a-f]{12}\" → \"[0-9a-f]{8}-"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "vue": {
+          "ref": "web/src/demo/adapter/mappers.ts:70",
+          "says": "containerId(slug) = slugToId('container:' + slug), a UUID"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:950",
+          "says": "shortId: \"b1d7e9f4c0a8\", fullId: \"b1d7e9f4c0a891fe…\""
+        },
+        "notes": "Container.containerId is the Docker container ID the agent reports (internal/inventorystore/container.go), 64 hex characters. The header chip shows its short form."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "Container.containerId is Docker's hex container ID; data.js already holds it as fullId.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "108074a9e7bd": "*"
+        },
+        "container/open-speed-test": {
+          "89cad9f3270c": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts containerId(slug) returns the data.js container's fullId (falling back to the slug-derived id only for a container without one), so the header chip, the Identity rows and the routes carry Docker-shaped IDs; update the adapter tests that pin the UUID form",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over undecided baselined differences whose detail carries the old UUID (container routes or IDs in text): same pairing check as demo-container-name-slash, differing only in the container ID, then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by Docker-shaped demo container IDs (demo-container-id)\". If anything else is new, stop",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "demo-container-name-slash",
+      "title": "Demo container names carry Docker's leading slash, which the real agent strips",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^toolbar \"Actions for ([^\"]*)\" → \"Actions for /\\1\"$|^heading \"([^\"]*)\" → \"/\\2\"$"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "vue": {
+          "ref": "web/src/demo/adapter/mappers.ts:323",
+          "says": "getContainerName(c) returns '/' + (c.name ?? c.id)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:948",
+          "says": "name: \"media-jellyfin-1\" (no slash)"
+        },
+        "notes": "The real agent strips it: internal/dockerclient/containers.go:253 name = strings.TrimPrefix(summary.Names[0], \"/\"), so the API never returns one. The rule holds only the differences the slash alone causes (heading and action toolbar names); 20 more on the containers list, container siblings and settings/terminal mix the slash with other differences and will be re-identified by the fix."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The real agent strips Docker's leading slash, so the demo must not add one.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "2a96f5f71ad5": "*",
+          "f8f688a57bad": "*"
+        },
+        "container/open-speed-test": {
+          "25a9bcead249": "*",
+          "5e7ee9ce58f8": "*"
+        },
+        "containers": {
+          "0efcb4c1fd50": "*",
+          "20c35c397689": "*",
+          "3d6d37abded9": "*",
+          "5744a91a7191": "*",
+          "5871171ffbc9": "*",
+          "6353e717055d": "*",
+          "87136702a25b": "*",
+          "87766084a538": "*",
+          "958c0617a024": "*",
+          "d46fe2140fdc": "*",
+          "d6334309b3cc": "*",
+          "e8ca3e42b538": "*",
+          "ee679cdf1692": "*",
+          "fae15ea09198": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts getContainerName returns c.name ?? c.id without the leading '/'. The inspect document keeps Docker's own '/name', which is what docker inspect returns; update the adapter tests that expect the slash",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the undecided baselined differences the fix re-identifies (containers list cards and toolbars, container siblings, settings/terminal rows): run make demo-parity MATRIX=full and check every new difference pairs with a gone one of the same scenario, layer, path and kind whose detail differs only by the removed '/' before a container name; then make demo-parity-accept MATRIX=full REASON=\"present when the harness was adopted; re-identified by dropping the demo's leading slash (demo-container-name-slash)\". If anything else is new, stop",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "detail-action-button-size",
       "title": "Detail and page action-bar buttons: kit 34px / 14px padding / 8px gap, Vue 30px / 12px / 6px",
       "match": {
