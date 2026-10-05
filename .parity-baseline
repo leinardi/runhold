@@ -89,11 +89,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
 *	activity	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
 *	activity	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
-*	activity	style	main > button "Export"	column-gap	8px → 6px	present when the harness was adopted
-*	activity	style	main > button "Export"	height	34.0px → 30.0px	present when the harness was adopted
-*	activity	style	main > button "Export"	padding-left	14px → 12px	present when the harness was adopted
-*	activity	style	main > button "Export"	padding-right	14px → 12px	present when the harness was adopted
-*	activity	style	main > button "Export"	width	93.0px → 88.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
@@ -166,16 +161,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	container/media-jellyfin-1	style	main > button "Containers"	padding-left	6px → 0px	present when the harness was adopted
 *	container/media-jellyfin-1	style	main > button "Containers"	padding-right	10px → 0px	present when the harness was adopted
 *	container/media-jellyfin-1	style	main > button "Containers"	width	102.0px → 69.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -190,32 +175,16 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	container/media-jellyfin-1	style	main > button "Open logs"	padding-right	14px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > button "Open logs"	width	112.0px → 340.7px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	width	112.0px → 416.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Stop"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Stop"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Stop"	padding-left	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Stop"	padding-right	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Stop"	width	81.0px → 76.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	background-color	rgba(0, 0, 0, 0) → rgba(241, 243, 245, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	background-color	rgba(0, 0, 0, 0) → rgba(35, 41, 48, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	border-top-color	rgba(0, 0, 0, 0) → rgba(204, 208, 213, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	border-top-color	rgba(0, 0, 0, 0) → rgba(52, 58, 65, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	color	rgba(178, 182, 188, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "jellyfin"	color	rgba(81, 86, 94, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "jellyfin"	column-gap	8px → 6px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "jellyfin"	height	28.0px → 30.0px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "jellyfin"	padding-left	10px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "jellyfin"	padding-right	10px → 12px	present when the harness was adopted
-*	container/media-jellyfin-1	style	main > button "jellyfin"	width	82.0px → 90.0px	present when the harness was adopted
+*	container/media-jellyfin-1	style	main > button "jellyfin"	height	28.0px → 34.0px	present when the harness was adopted; the kit's Compose breadcrumb mispaired with Vue's Signal-card ActionBtn, re-identified by the 34px resize (detail-action-button-size)
+*	container/media-jellyfin-1	style	main > button "jellyfin"	padding-left	10px → 14px	present when the harness was adopted; the kit's Compose breadcrumb mispaired with Vue's Signal-card ActionBtn, re-identified by the 34px resize (detail-action-button-size)
+*	container/media-jellyfin-1	style	main > button "jellyfin"	padding-right	10px → 14px	present when the harness was adopted; the kit's Compose breadcrumb mispaired with Vue's Signal-card ActionBtn, re-identified by the 34px resize (detail-action-button-size)
+*	container/media-jellyfin-1	style	main > button "jellyfin"	width	82.0px → 96.0px	present when the harness was adopted; the kit's Compose breadcrumb mispaired with Vue's Signal-card ActionBtn, re-identified by the 34px resize (detail-action-button-size)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > columnheader "Destination"	width	104.5px → 109.3px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Destination"	width	134.6px → 140.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > columnheader "IP"	width	185.7px → 193.0px	present when the harness was adopted
@@ -266,16 +235,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	container/open-speed-test	style	main > button "Containers"	padding-left	6px → 0px	present when the harness was adopted
 *	container/open-speed-test	style	main > button "Containers"	padding-right	10px → 0px	present when the harness was adopted
 *	container/open-speed-test	style	main > button "Containers"	width	102.0px → 69.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/open-speed-test	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -290,21 +249,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	container/open-speed-test	style	main > button "Open logs"	padding-right	14px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/open-speed-test	style	main > button "Open logs"	width	112.0px → 340.7px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	width	112.0px → 416.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Stop"	column-gap	8px → 6px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Stop"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Stop"	padding-left	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Stop"	padding-right	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Stop"	width	81.0px → 76.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	container/open-speed-test	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > columnheader "IP"	width	247.6px → 237.7px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/open-speed-test	style	main > columnheader "IP"	width	319.1px → 306.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > columnheader "Network"	width	168.4px → 178.3px	present when the harness was adopted
@@ -569,21 +513,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh"	changed	button "More actions for Nightly image digest refresh" → "More actions"	present when the harness was adopted
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh" > button "Disable"	attrs	[] → [disabled]	present when the harness was adopted
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh" > button "Edit schedule"	attrs	[] → [disabled]	present when the harness was adopted
-*	job/image-check	style	main > button "Disable"	column-gap	8px → 6px	present when the harness was adopted
-*	job/image-check	style	main > button "Disable"	height	34.0px → 30.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Disable"	padding-left	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Disable"	padding-right	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Disable"	width	98.0px → 93.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Dry run"	column-gap	8px → 6px	present when the harness was adopted
-*	job/image-check	style	main > button "Dry run"	height	34.0px → 30.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Dry run"	padding-left	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Dry run"	padding-right	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Dry run"	width	98.0px → 93.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Edit schedule"	column-gap	8px → 6px	present when the harness was adopted
-*	job/image-check	style	main > button "Edit schedule"	height	34.0px → 30.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Edit schedule"	padding-left	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Edit schedule"	padding-right	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Edit schedule"	width	136.0px → 131.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > button "Maintenance"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > button "Maintenance"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	job/image-check	style	main > button "Maintenance"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -594,11 +523,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	job/image-check	style	main > button "Maintenance"	padding-left	6px → 0px	present when the harness was adopted
 *	job/image-check	style	main > button "Maintenance"	padding-right	10px → 0px	present when the harness was adopted
 *	job/image-check	style	main > button "Maintenance"	width	113.0px → 94.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Run now"	column-gap	8px → 6px	present when the harness was adopted
-*	job/image-check	style	main > button "Run now"	height	34.0px → 30.0px	present when the harness was adopted
-*	job/image-check	style	main > button "Run now"	padding-left	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Run now"	padding-right	14px → 12px	present when the harness was adopted
-*	job/image-check	style	main > button "Run now"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
@@ -852,11 +776,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	node/castor	content	main > table > rowgroup > button "Open workload api-gateway" > cell > status	changed	text "Updating" → "Failed"	present when the harness was adopted
 *	node/castor	content	main > table > rowgroup > button "Open workload backup-runner" > cell > status	changed	text "Complete" → "Failed"	present when the harness was adopted
 *	node/castor	content	main > table > rowgroup > button "Open workload payments" > cell > status	changed	text "Update paused" → "Failed"	present when the harness was adopted
-*	node/castor	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	node/castor	style	main > button "Nodes"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	node/castor	style	main > button "Nodes"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	node/castor	style	main > button "Nodes"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -867,31 +786,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	node/castor	style	main > button "Nodes"	padding-right	10px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > button "Nodes"	width	77.0px → 1156.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > button "Nodes"	width	77.0px → 916.0px	present when the harness was adopted
-*	node/castor	style	main > button "Prune preview"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "Prune preview"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "Prune preview"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Prune preview"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Prune preview"	width	141.0px → 136.0px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune preview"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune preview"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune preview"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune preview"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune preview"	width	169.0px → 164.0px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "Run prune"	width	117.0px → 112.0px	present when the harness was adopted
-*	node/castor	style	main > button "View agent logs"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "View agent logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "View agent logs"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "View agent logs"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "View agent logs"	width	147.0px → 142.0px	present when the harness was adopted
-*	node/castor	style	main > button "View containers"	column-gap	8px → 6px	present when the harness was adopted
-*	node/castor	style	main > button "View containers"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/castor	style	main > button "View containers"	padding-left	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "View containers"	padding-right	14px → 12px	present when the harness was adopted
-*	node/castor	style	main > button "View containers"	width	150.0px → 145.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Image"	width	337.1px → 347.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Image"	width	376.6px → 388.8px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Replicas"	width	118.3px → 128.2px	present when the harness was adopted
@@ -909,11 +803,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	node/helios	content	main > table > rowgroup	missing	button "Open workload rabbitmq"	present when the harness was adopted
 *	node/helios	content	main > table > rowgroup > button "Open workload redis-cache"	changed	cell "stale" → ""	present when the harness was adopted
 *	node/helios	content	main > table > rowgroup > button "Open workload redis-cache" > cell "stale"	missing	text "stale"	present when the harness was adopted
-*	node/helios	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	node/helios	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/helios	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	node/helios	style	main > button "Nodes"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	node/helios	style	main > button "Nodes"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	node/helios	style	main > button "Nodes"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -924,26 +813,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	node/helios	style	main > button "Nodes"	padding-right	10px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/helios	style	main > button "Nodes"	width	77.0px → 1156.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/helios	style	main > button "Nodes"	width	77.0px → 916.0px	present when the harness was adopted
-*	node/helios	style	main > button "Prune preview"	column-gap	8px → 6px	present when the harness was adopted
-*	node/helios	style	main > button "Prune preview"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/helios	style	main > button "Prune preview"	padding-left	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Prune preview"	padding-right	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Prune preview"	width	141.0px → 136.0px	present when the harness was adopted
-*	node/helios	style	main > button "Run prune"	column-gap	8px → 6px	present when the harness was adopted
-*	node/helios	style	main > button "Run prune"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/helios	style	main > button "Run prune"	padding-left	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Run prune"	padding-right	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "Run prune"	width	117.0px → 112.0px	present when the harness was adopted
-*	node/helios	style	main > button "View agent logs"	column-gap	8px → 6px	present when the harness was adopted
-*	node/helios	style	main > button "View agent logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/helios	style	main > button "View agent logs"	padding-left	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "View agent logs"	padding-right	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "View agent logs"	width	147.0px → 142.0px	present when the harness was adopted
-*	node/helios	style	main > button "View containers"	column-gap	8px → 6px	present when the harness was adopted
-*	node/helios	style	main > button "View containers"	height	34.0px → 30.0px	present when the harness was adopted
-*	node/helios	style	main > button "View containers"	padding-left	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "View containers"	padding-right	14px → 12px	present when the harness was adopted
-*	node/helios	style	main > button "View containers"	width	150.0px → 145.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/helios	style	main > columnheader "Image"	width	281.4px → 194.5px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/helios	style	main > columnheader "Image"	width	314.4px → 217.3px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/helios	style	main > columnheader "Replicas"	width	126.9px → 189.0px	present when the harness was adopted
@@ -1781,31 +1650,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	workload/jellyfin	content	main > table > rowgroup > row "media_default"	extra	cell "172.19.0.3"	present when the harness was adopted
 *	workload/jellyfin	content	main > toolbar "Actions for jellyfin"	changed	button "More actions for jellyfin" → "More actions"	present when the harness was adopted
 *	workload/jellyfin	content	main > toolbar "Actions for jellyfin" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Refresh digest"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Refresh digest"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Refresh digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Refresh digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Refresh digest"	width	140.0px → 135.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/jellyfin	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/jellyfin	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	workload/jellyfin	style	main > button "Workloads"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -1897,31 +1741,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — runtime actions disabled"	present when the harness was adopted
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — runtime actions disabled" (#2)	present when the harness was adopted
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — terminal unavailable"	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Refresh digest"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Refresh digest"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Refresh digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Refresh digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Refresh digest"	width	140.0px → 135.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/rabbitmq	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/rabbitmq	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	workload/rabbitmq	style	main > button "Workloads"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -2010,31 +1829,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/speedtest	content	main > toolbar "Actions for speedtest"	changed	button "More actions for speedtest" → "More actions"	present when the harness was adopted
 *	workload/speedtest	content	main > toolbar "Actions for speedtest"	missing	tooltip "Monitor-only — Runhold will not act on this workload."	present when the harness was adopted
 *	workload/speedtest	content	main > toolbar "Actions for speedtest" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workload/speedtest	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Refresh digest"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Refresh digest"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Refresh digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Refresh digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Refresh digest"	width	140.0px → 135.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/speedtest	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/speedtest	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	workload/speedtest	style	main > button "Workloads"	border-top-left-radius	7px → 0px	present when the harness was adopted
@@ -2151,16 +1945,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "/acme"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "rw"	present when the harness was adopted
 *	workload/traefik	content	main > toolbar "Actions for traefik"	changed	button "More actions for traefik" → "More actions"	present when the harness was adopted
-*	workload/traefik	style	main > button "Inspect"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/traefik	style	main > button "Inspect"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Inspect"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Inspect"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Inspect"	width	100.0px → 95.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Logs"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/traefik	style	main > button "Logs"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Logs"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Logs"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Logs"	width	80.0px → 75.0px	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -2175,21 +1959,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	workload/traefik	style	main > button "Open logs"	padding-right	14px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/traefik	style	main > button "Open logs"	width	112.0px → 416.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/traefik	style	main > button "Open logs"	width	112.0px → 536.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Refresh digest"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/traefik	style	main > button "Refresh digest"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Refresh digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Refresh digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Refresh digest"	width	140.0px → 135.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Restart"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/traefik	style	main > button "Restart"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Restart"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Restart"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Restart"	width	97.0px → 92.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Terminal"	column-gap	8px → 6px	present when the harness was adopted
-*	workload/traefik	style	main > button "Terminal"	height	34.0px → 30.0px	present when the harness was adopted
-*	workload/traefik	style	main > button "Terminal"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Terminal"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/traefik	style	main > button "Terminal"	width	107.0px → 102.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/traefik	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(178, 182, 188, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Workloads"	border-top-color	rgba(0, 0, 0, 0) → rgba(81, 86, 94, 255)	present when the harness was adopted
 *	workload/traefik	style	main > button "Workloads"	border-top-left-radius	7px → 0px	present when the harness was adopted

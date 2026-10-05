@@ -982,16 +982,74 @@
         {
           "target": "vue",
           "what": "ActionBtn (web/src/components/detail/ActionBtn.vue) default size goes to the .btn contract: 34px height, var(--space-3-5) padding, var(--space-2) gap; rewrite its 'detail bars' own 30px row' comment, which names a contract the kit does not have",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
-          "what": "DetailMoreBtn (web/src/components/detail/DetailMoreBtn.vue) goes to 34x34 with it, so the bar stays one height (kit: btn secondary icon, buttons.css:148). It is also used by runtime/LogsDisplayMenu.vue: check that toolbar against the kit before letting it grow, and give it its own size if the kit keeps it smaller",
-          "done": false
+          "what": "DetailMoreBtn (web/src/components/detail/DetailMoreBtn.vue) goes to 34x34 with it, so the bar stays one height (kit: btn secondary icon, buttons.css:148). It is also used by runtime/LogsDisplayMenu.vue: check that toolbar against the kit before letting it grow, and give it its own size if the kit keeps it smaller. Checked: LogsDisplayMenu only follows DetailMoreBtn's title pattern and renders its own trigger, so it does not grow",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the 4 baselined, unclustered differences (32 entries) on container/media-jellyfin-1 main > button \"jellyfin\", which the resize re-identifies: the kit's 28px ghost-sm breadcrumb pairs with Vue's Signal-card ActionBtn because Vue shows no breadcrumb for a Compose container, so only the Vue numbers moved (30px/12px to 34px/14px). Approved by the user 2026-10-05; the mispairing stays unclustered for a later triage of the missing Compose breadcrumb",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "6fc8c8d1-5627-47b1-9b51-53a96362e38f",
+          "finishedAt": "2026-10-05T07:39:15.630Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "detail-back-button",
