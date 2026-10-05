@@ -433,7 +433,7 @@ window.DL = (function() {
       labels: { "com.docker.compose.project": "messaging", "com.docker.compose.service": "rabbitmq" }
     }),
     wl({
-      id: "speedtest",
+      id: "open-speed-test",
       release: { status: "scheme-not-understood", runningTag: "latest", candidates: [], policySource: "default" },
       type: "Standalone",
       status: "running",
@@ -1075,7 +1075,7 @@ window.DL = (function() {
       name: "open-speed-test",
       shortId: "1c0ab771177d",
       fullId: "1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c",
-      workload: "speedtest",
+      workload: "open-speed-test",
       owner: "Standalone container",
       node: "castor",
       state: "running",
@@ -1541,7 +1541,7 @@ window.DL = (function() {
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" },
             { target: "payments", node: "pollux", result: "ok", detail: "refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01" },
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" },
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" },
             { target: "internal-api", node: "castor", result: "fail", detail: "401 Unauthorized · registry token expired" },
             { target: "redis-cache", node: "helios", result: "warn", detail: "skipped: agent offline at run time" }
           ],
@@ -1554,7 +1554,7 @@ window.DL = (function() {
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:31f09ca12…77b0 → sha256:8be4471aa…d9c2" },
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" }
           ],
           more: "39 more targets · digest current · no change"
         },
@@ -1563,7 +1563,7 @@ window.DL = (function() {
           summary: "42 checked · 0 refreshed · 2 skipped · 40 current", detail: "no change",
           targets: [
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" }
           ],
           more: "40 more targets · digest current · no change"
         },
@@ -1582,7 +1582,7 @@ window.DL = (function() {
           { target: "traefik", node: "castor", result: "would", detail: "sha256:e21097bb4…44a8 → sha256:7af3320dd…11ac" },
           { target: "payments", node: "pollux", result: "would", detail: "sha256:c2218bd55…8a01 → sha256:e90fa1c77…22bd" },
           { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4) — policy" },
-          { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only — policy" },
+          { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only — policy" },
           { target: "internal-api", node: "castor", result: "fail", detail: "can’t check: 401 Unauthorized · registry token expired" },
           { target: "redis-cache", node: "helios", result: "warn", detail: "unreachable: agent offline · would be skipped" }
         ],

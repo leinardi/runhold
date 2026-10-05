@@ -117,12 +117,6 @@ export const proto: SideDriver = {
   settingsSectionLabel: (section) => SETTINGS_LABELS[section],
 }
 
-// Where the demo names a fixture differently from data.js, the step still has to reach it; the
-// content layer reports the difference in the name itself.
-const VUE_WORKLOAD_NAMES: Record<string, string> = {
-  speedtest: 'open-speed-test',
-}
-
 export const vue: SideDriver = {
   side: 'vue',
   startUrl: `${VUE_ORIGIN}/`,
@@ -137,7 +131,7 @@ export const vue: SideDriver = {
     ['main', 'main'],
     ['shell-alerts', '[role=alert]'],
   ],
-  workloadLabel: (name) => `Open ${VUE_WORKLOAD_NAMES[name] ?? name}`,
+  workloadLabel: (name) => `Open ${name}`,
   // A demo container card is labelled with its workload, so the card is found through the action
   // toolbar that carries the container's own name.
   containerCard: (page, name) =>

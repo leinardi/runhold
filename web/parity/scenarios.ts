@@ -97,10 +97,16 @@ const settingsSections: Scenario[] = SETTINGS_SECTIONS.map((section) => ({
   regions: PAGE,
 }))
 
-// traefik is a Swarm service with rollback forensics, jellyfin a Compose service, speedtest a
-// standalone container and rabbitmq a workload on the offline node.
-const workloadDetails: Scenario[] = ['traefik', 'jellyfin', 'speedtest', 'rabbitmq'].map((name) => ({
-  id: `workload/${name}`,
+// traefik is a Swarm service with rollback forensics, jellyfin a Compose service, open-speed-test
+// a standalone container and rabbitmq a workload on the offline node. The standalone one keeps the
+// scenario id it had while data.js named it speedtest: the id is part of every baseline entry.
+const workloadDetails: Scenario[] = [
+  ['traefik', 'traefik'],
+  ['jellyfin', 'jellyfin'],
+  ['speedtest', 'open-speed-test'],
+  ['rabbitmq', 'rabbitmq'],
+].map(([id, name]) => ({
+  id: `workload/${id}`,
   steps: [{ goto: 'workloads' }, { openWorkload: name }],
   regions: PAGE,
 }))
