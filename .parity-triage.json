@@ -2068,21 +2068,79 @@
         {
           "target": "fixture",
           "what": "data.js: the standalone workload takes its container's name, \"open-speed-test\" (its id, the container's workload reference, and every place that names it), so the console shows what Runhold would",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
-          "what": "web/parity: the workload/speedtest scenario and the driver's workload names follow the rename (scenario id, VUE_WORKLOAD_NAMES)",
-          "done": false
+          "what": "web/parity: the workload/speedtest scenario keeps its id, the id every baseline entry carries, and opens the workload by its new name; the driver's VUE_WORKLOAD_NAMES mapping goes",
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the data.js standalone workload rename in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Approved by the user 2026-10-05: carry over what the rename re-identifies: paths and texts naming the workload, prototype column widths widened by the longer name (node/castor, job/image-check), and differences newly paired on the open-speed-test workload card and container crumb that the baseline already lists for every other workload card",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "95a7c59a-549e-41f6-9a05-d6e810ead881",
+          "finishedAt": "2026-10-05T15:36:58.765Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "resource-inspect-label",

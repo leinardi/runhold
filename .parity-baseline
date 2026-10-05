@@ -130,8 +130,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Source"	width	223.0px → 208.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/media-jellyfin-1	style	main > columnheader "Type"	width	76.6px → 80.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/media-jellyfin-1	style	main > columnheader "Type"	width	98.8px → 103.4px	present when the harness was adopted
-*	container/open-speed-test	content	main	changed	button "speedtest" → "open-speed-test"	present when the harness was adopted; the standalone parent link re-identifies the data.js standalone workload naming gap (container-parent-workload-link, fixture-standalone-workload-name)
-*	container/open-speed-test	content	main	changed	button "speedtest" → "open-speed-test" (#2)	present when the harness was adopted; the standalone parent link re-identifies the data.js standalone workload naming gap (container-parent-workload-link, fixture-standalone-workload-name)
 *	container/open-speed-test	content	main	changed	text "Exposed ports 3000/tcp Published bindings" → "Published"	present when the harness was adopted
 *	container/open-speed-test	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-05-31 08:00:00 Started 2026-05-31 08:00:02 Uptime 9d Image Reference openspeedtest/latest Image ID sha…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	container/open-speed-test	content	main	changed	text "Sibling instances 1" → "Sibling instances(0) No sibling instances. Metadata Labels No labels. Environment variables · values redacted No environment vari…	present when the harness was adopted
@@ -154,6 +152,7 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	container/open-speed-test	style	main > button "Open logs"	padding-right	14px → 0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/open-speed-test	style	main > button "Open logs"	width	112.0px → 340.7px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	width	112.0px → 416.0px	present when the harness was adopted
+*	container/open-speed-test	style	main > button "open-speed-test"	width	137.0px → 139.0px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > columnheader "IP"	width	247.6px → 237.7px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/open-speed-test	style	main > columnheader "IP"	width	319.1px → 306.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > columnheader "Network"	width	168.4px → 178.3px	present when the harness was adopted
@@ -205,7 +204,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	containers	content	main > list "Containers" > button "Open container detail for messaging-rabbitmq-1" > toolbar "Actions for messaging-rabbitmq-1" > button "Inspect"	attrs	[] → [disabled]	present when the harness was adopted
 *	containers	content	main > list "Containers" > button "Open container detail for monitoring-prometheus…"	changed	text "monitoring-prometheus-1 prometheus · Uptime 3h Compose" → "monitoring-prometheus-1 monitoring/prometheus Uptime 3h Compose"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	containers	content	main > list "Containers" > button "Open container detail for monitoring-prometheus…"	changed	text "…om/prometheus:v3 Update Current Node pollux" → "…om/prometheus:v3 Update — Node pollux"	present when the harness was adopted
-*	containers	content	main > list "Containers" > button "Open container detail for open-speed-test"	changed	text "open-speed-test speedtest · Uptime 9d Standalone" → "open-speed-test open-speed-test Uptime 9d Standalone"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
+*	containers	content	main > list "Containers" > button "Open container detail for open-speed-test"	changed	text "…ed-test open-speed-test · Uptime 9d Standalone" → "…ed-test open-speed-test Uptime 9d Standalone"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	containers	content	main > list "Containers" > button "Open container detail for open-speed-test"	changed	text "…speedtest/latest Update Monitor only Node castor" → "…speedtest/latest Update — Node castor"	present when the harness was adopted
 *	containers	content	main > list "Containers" > button "Open container detail for payments.1.p1d2e3"	changed	text "…ments.1.p1d2e3 payments · Uptime 5m Swarm" → "…ments.1.p1d2e3 payments Uptime 5m Swarm"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	containers	content	main > list "Containers" > button "Open container detail for payments.2.p2f4a6"	changed	text "…ments.2.p2f4a6 payments · Uptime — Swarm" → "…ments.2.p2f4a6 payments Uptime 0m Swarm"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
@@ -361,8 +360,8 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Detail"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Detail"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Detail"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	width	520.0px → 496.0px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Detail"	width	661.9px → 630.9px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	width	504.7px → 481.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Detail"	width	642.3px → 612.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Duration"	width	108.2px → 258.6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Duration"	width	88.4px → 199.7px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Node"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -374,8 +373,8 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Node"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Node"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Node"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Node"	width	101.8px → 107.4px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Node"	width	129.6px → 136.6px	present when the harness was adopted
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Node"	width	125.8px → 132.5px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Node"	width	98.8px → 104.2px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
@@ -385,8 +384,8 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Result"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Result"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Result"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Result"	width	120.7px → 135.5px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Result"	width	153.6px → 172.4px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Result"	width	117.2px → 131.5px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Result"	width	149.1px → 167.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Result" #2	width	103.2px → 310.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Result" #2	width	84.3px → 239.4px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Target"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -398,8 +397,8 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Target"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Target"	width	137.4px → 143.2px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Target"	width	174.9px → 182.1px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Target"	width	159.3px → 165.0px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Target"	width	202.8px → 209.9px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Trigger"	width	108.9px → 266.1px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Trigger"	width	89.0px → 205.5px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "When"	width	135.2px → 169.4px	present when the harness was adopted
@@ -575,18 +574,18 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted
 *	node/castor	content	main	changed	text "…manager · Docker 27.3 · 8.2 GB reclaimable · heartbeat now" → "…manager · Docker 27.3 · heartbeat 0s ago"	present when the harness was adopted
 *	node/castor	content	main	changed	text "…yet. Runhold asks castor’s agent for a dry run of…" → "…yet. Runhold asks castor's agent for a dry run of…"	present when the harness was adopted
-*	node/castor	content	main > table > rowgroup	missing	button "Open workload speedtest"	present when the harness was adopted
+*	node/castor	content	main > table > rowgroup	missing	button "Open workload open-speed-test"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	node/castor	content	main > table > rowgroup > button "Open workload api-gateway" > cell > status	changed	text "Updating" → "Failed"	present when the harness was adopted
 *	node/castor	content	main > table > rowgroup > button "Open workload backup-runner" > cell > status	changed	text "Complete" → "Failed"	present when the harness was adopted
 *	node/castor	content	main > table > rowgroup > button "Open workload payments" > cell > status	changed	text "Update paused" → "Failed"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Image"	width	337.1px → 347.9px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Image"	width	376.6px → 388.8px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Replicas"	width	118.3px → 128.2px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Replicas"	width	132.2px → 143.2px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "State"	width	203.5px → 169.4px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "State"	width	227.4px → 189.3px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Workload"	width	159.2px → 172.5px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Workload"	width	177.8px → 192.8px	present when the harness was adopted
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Image"	width	332.7px → 347.9px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Image"	width	371.8px → 388.8px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Replicas"	width	116.8px → 128.2px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Replicas"	width	130.5px → 143.2px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "State"	width	200.9px → 169.4px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "State"	width	224.5px → 189.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/castor	style	main > columnheader "Workload"	width	167.7px → 172.5px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/castor	style	main > columnheader "Workload"	width	187.3px → 192.8px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	node/helios	content	main	changed	text "… worker · Docker 27.3 · — reclaimable · heartbeat 6m ago This node’s agent is unreachable. …" → "… worker · Docker 27.3 · heartbeat 6m ago This node's a…	present when the harness was adopted
 *	node/helios	content	main	changed	text "…active Capacity 4 vCPU 16 GiB RAM Disk reclaimable — unknown · stale Workloads on this node 2 workloads · 5 container…" → "…active Capacity 4 vCPU 17.2 …	present when the harness was adopted
 *	node/helios	content	main	changed	text "…unavailable while helios ’s agent is offline. Rece…" → "…unavailable while helios's agent is offline. Rece…"	present when the harness was adopted
@@ -1491,13 +1490,11 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "messaging-rabbitmq-1"	width	272.1px → 167.0px	present when the harness was adopted
 *	workload/speedtest	content	main	changed	button "Open logs" → "Restart all"	present when the harness was adopted
 *	workload/speedtest	content	main	changed	button "castor" → "1c0ab771177d"	present when the harness was adopted; re-identified by dropping the short-ID ellipsis (container-short-id-ellipsis)
-*	workload/speedtest	content	main	changed	heading "speedtest Standalone" → "open-speed-test Standalone"	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Instances 1 open an instance for full runtime detail →" → "No labels."	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Mounts No mounts. Configuration metadata Labels No labels. Environment variables · values redacted No environment variables. Logs support Logging driver …	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Recent activity Last action No Runhold actions recorded. No Runhold actions or audit entries for this workload yet. Event timeline No Docker events, task…	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "Replicas 1 / 1 Platform linux/amd64 Runtime resources CPU 0.4% Memory 32 MiB Ports 1 Mounts — Published ports" → "Placement castor Runtime resources From…	present when the harness was adopted
 *	workload/speedtest	content	main	changed	text "…e & update Monitor only Declared — (no declared reference) Running sha256:1c0ab7711…77de Monitor only Runhold observes this workload but will not act on…	present when the harness was adopted
-*	workload/speedtest	content	main	changed	toolbar "Actions for speedtest" → "Actions for open-speed-test"	present when the harness was adopted
 *	workload/speedtest	content	main	extra	button "Remove all"	present when the harness was adopted
 *	workload/speedtest	content	main	extra	button "Stop all"	present when the harness was adopted
 *	workload/speedtest	content	main	extra	heading "Environment variables · values redacted"	present when the harness was adopted
@@ -1514,9 +1511,9 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/speedtest	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	extra	columnheader "Actions"	present when the harness was adopted
 *	workload/speedtest	content	main > table > rowgroup > row "Network"	extra	columnheader "IP"	present when the harness was adopted
 *	workload/speedtest	content	main > table > rowgroup > row "bridge"	extra	cell "172.17.0.6"	present when the harness was adopted
-*	workload/speedtest	content	main > toolbar "Actions for speedtest"	changed	button "More actions for speedtest" → "More actions"	present when the harness was adopted
-*	workload/speedtest	content	main > toolbar "Actions for speedtest"	missing	tooltip "Monitor-only — Runhold will not act on this workload."	present when the harness was adopted
-*	workload/speedtest	content	main > toolbar "Actions for speedtest" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
+*	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+*	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	missing	tooltip "Monitor-only — Runhold will not act on this workload."	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+*	workload/speedtest	content	main > toolbar "Actions for open-speed-test" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workload/speedtest	style	main > columnheader "Digest"	height	39.5px → 36.5px	present when the harness was adopted
 *	workload/speedtest	style	main > columnheader "Digest"	padding-bottom	10px → 8px	present when the harness was adopted
 *	workload/speedtest	style	main > columnheader "Digest"	padding-left	14px → 12px	present when the harness was adopted
@@ -1669,11 +1666,9 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	content	main > group "Filter workloads"	changed	button "Project: All projects" → "Filter workloads by Compose project or Swarm stack: All projects"	present when the harness was adopted
 *	workloads	content	main > group "Filter workloads"	changed	button "Type: All types" → "Filter workloads by type: All types"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	extra	button "Open backup-runner"	present when the harness was adopted
-*	workloads	content	main > list "Workloads"	extra	button "Open open-speed-test"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	extra	button "Open payments"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	missing	button "Open backup-runner"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	missing	button "Open payments"	present when the harness was adopted
-*	workloads	content	main > list "Workloads"	missing	button "Open speedtest"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway"	changed	text "…acme/gateway:1.8 Update Current Minor 1.9 Node(s) castor…" → "…acme/gateway:1.8 Update Minor 1.9 Node(s) castor…"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway" > status	changed	text "Updating" → "Pending"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway" > toolbar "Actions for api-gateway"	changed	button "More actions for api-gateway" → "More actions"	present when the harness was adopted
@@ -1686,6 +1681,9 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin"	changed	button "More actions for jellyfin" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
+*	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+*	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
+*	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workloads	content	main > list "Workloads" > button "Open postgres"	changed	text "…ge postgres:16.2 Update Current Major 17.0 Node(s) castor" → "…ge postgres:16.2 Update Major available Node(s) castor"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open postgres" > toolbar "Actions for postgres"	changed	button "More actions for postgres" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open prometheus"	changed	text "Image prom/prometheus:v3 Update Current Patch v3.0.4 Node(s) po…" → "observability Image prom/prometheus:v3 Update Patch v3.0.4 Node(s) po…"	present when the harness was adopted
@@ -1723,6 +1721,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open coredns"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open internal-api"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open jellyfin"	height	241.0px → 239.0px	present when the harness was adopted
+*	workloads	style	main > button "Open open-speed-test"	height	241.0px → 239.0px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workloads	style	main > button "Open payments"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open postgres"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open prometheus"	height	241.0px → 239.0px	present when the harness was adopted
