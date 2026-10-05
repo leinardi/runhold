@@ -423,7 +423,7 @@ kbd {
 @media (max-width: 1024px) {
   .sidebar {
     width: 60px;
-    padding: var(--space-3-5) var(--space-1);
+    padding: var(--space-3-5) var(--space-2);
   }
 
   .sidebar__logo,
@@ -438,7 +438,7 @@ kbd {
 
   .sidebar__link {
     justify-content: center;
-    padding: var(--space-2-5);
+    padding: 0;
     margin: 0;
   }
 }
