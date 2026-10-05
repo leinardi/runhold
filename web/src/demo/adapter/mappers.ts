@@ -320,8 +320,10 @@ function getServiceId(c: (typeof DL.containers)[number]): string | null {
   return c.owner === 'Swarm service' ? serviceId(c.workload) : null
 }
 
+// Without Docker's leading slash: the agent strips it (internal/dockerclient/containers.go), so the
+// API never returns one. Only the inspect document keeps it, as docker inspect does.
 export function getContainerName(c: (typeof DL.containers)[number]): string {
-  return '/' + (c.name ?? c.id)
+  return c.name ?? c.id
 }
 
 function getContainerStatus(state: string): string {
