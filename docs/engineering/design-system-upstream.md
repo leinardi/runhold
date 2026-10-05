@@ -12,3 +12,4 @@ everything else. Remove an entry once an export arrives that carries it.
 | `--modal-w: 452px` and `--modal-icon: 36px` | `colors_and_type.css`, `tokens.md` § Modal tokens | The kit's `dialog.css` writes 452px and 36px |
 | The phone sheet drops `align-self: stretch` | `web/src/styles/dialog.css`, `@media (max-width: 768px)` | The kit's `dialog.css` keeps it, which stretches the sheet to its 92vh cap and pins it to the top of the screen instead of the bottom |
 | Activity `rel` strings floor against the dataset's 14:05 clock, as the console does: 11:20 "2h ago", 08:31 "5h ago", 07:12 "6h ago", 03:30 "10h ago" | `ui_kits/console/data.js`, the activity rows | Those four round instead: "3h ago", "6h ago", "7h ago", "11h ago" |
+| The resource rows' Inspect icon button is named "Inspect", as `resources.md` names the action | `ui_kits/console/Resources.jsx`, the row actions and the images table | Its title and aria-label read "Inspect JSON" |

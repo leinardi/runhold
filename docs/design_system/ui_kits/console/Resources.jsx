@@ -69,7 +69,7 @@ function ResActions({ removable, onRemove, onOpen, label, safety }) {
       : "In use — removal blocked";
   return (
       <div className="qa" role="toolbar" aria-label={"Actions for " + label}>
-        <button className="iconact" title="Inspect JSON" aria-label="Inspect JSON" onClick={() => onOpen("inspect")}><Icon name="file-json"
+        <button className="iconact" title="Inspect" aria-label="Inspect" onClick={() => onOpen("inspect")}><Icon name="file-json"
                                                                                                                            size={15} /></button>
         <button className="iconact" title="Show consumers" aria-label="Show consumers" onClick={() => onOpen("consumers")}><Icon name="share-2"
                                                                                                                                  size={15} /></button>
@@ -436,7 +436,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                                 <div className="qa" role="toolbar" aria-label={"Actions for " + im.ref}>
                                   <CheckBtn state={checks[im.ref]} onClick={() => runCheck(im)}
                                             title={im.update === "pinned" ? "Re-check for updates — policy skips this tag; a check still reports what it resolves to" : "Re-check for updates"} />
-                                  <button className="iconact" title="Inspect JSON" aria-label="Inspect JSON"
+                                  <button className="iconact" title="Inspect" aria-label="Inspect"
                                           onClick={() => open("image", im)("inspect")}><Icon name="file-json" size={15} /></button>
                                   <button className="iconact" title="Show consumers" aria-label="Show consumers"
                                           onClick={() => open("image", im)("consumers")}><Icon name="share-2" size={15} /></button>
