@@ -57,6 +57,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => routerMocks,
 }))
 
+// The return itself is listReturn's, tested over a real router there; here only which list the page
+// asks to return to.
+const listReturnMocks = vi.hoisted(() => ({ returnToList: vi.fn(() => Promise.resolve()) }))
+
+vi.mock('@/router/listReturn', () => listReturnMocks)
+
 vi.mock('@/composables/useToast', async () => {
   const { toastSpies } = await import('@/test/mocks')
   return { useToast: () => toastSpies() }
@@ -677,6 +683,7 @@ describe('WorkloadDetailPage remove protect override', () => {
 
   it('offers an admin the override on a protected service, and sends it when ticked', async () => {
     const { deleteService } = await import('@/api/mutations')
+    listReturnMocks.returnToList.mockClear()
     vi.mocked(deleteService).mockClear()
     vi.mocked(deleteService).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
 
@@ -687,6 +694,8 @@ describe('WorkloadDetailPage remove protect override', () => {
     await flushPromises()
 
     expect(vi.mocked(deleteService)).toHaveBeenCalledWith('svc-1', true)
+    // The removed workload's row is gone; the list the operator came from is not.
+    expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'workloads', '/workloads')
   })
 
   it('removes without the override when the switch is left off', async () => {
@@ -1469,5 +1478,19 @@ describe('WorkloadDetailPage keyboard actions', () => {
     expect(runAction('X')).toBe(false)
     expect(runAction('R')).toBe(false)
     expect(activeContext().actionKeys).not.toContain('X')
+  })
+})
+
+// Back returns to the workloads list as the operator left it — search, filters and sort included.
+describe('WorkloadDetailPage back', () => {
+  it('returns to the workloads list as it was left', async () => {
+    listReturnMocks.returnToList.mockClear()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'WorkloadDetailHeader' }).vm.$emit('back')
+
+    expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'workloads', '/workloads')
+    expect(routerMocks.push).not.toHaveBeenCalledWith('/workloads')
   })
 })

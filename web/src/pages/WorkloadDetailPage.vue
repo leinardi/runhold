@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { returnToList } from '@/router/listReturn'
 import { useI18n } from 'vue-i18n'
 import { useWorkloadDetailQueries } from '@/composables/useWorkloadDetailQueries'
 import { useWorkloadDetailActions } from '@/composables/useWorkloadDetailActions'
@@ -65,7 +66,7 @@ const {
       :pending="workloadPending"
       :blocked="isBlocked"
       :actions="actionStates"
-      @back="router.push('/workloads')"
+      @back="returnToList(router, 'workloads', '/workloads')"
       @logs="openRuntime('logs')"
       @terminal="openRuntime('terminal')"
       @restart="handleRestart"

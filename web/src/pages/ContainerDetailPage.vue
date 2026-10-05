@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { returnToList } from '@/router/listReturn'
 import { useSession } from '@/composables/useSession'
 import { useContainerDetailQueries } from '@/composables/useContainerDetailQueries'
 import { useContainerDetailActions } from '@/composables/useContainerDetailActions'
@@ -96,7 +97,7 @@ async function onConfirm(overridden: boolean) {
       :pending="isPending"
       :agent-status="agentStatus"
       :actions="actionStates"
-      @back="router.push('/containers')"
+      @back="returnToList(router, 'containers', '/containers')"
       @open-parent="openParentWorkload"
       @open-node="openNode"
       @logs="openRuntime('logs')"

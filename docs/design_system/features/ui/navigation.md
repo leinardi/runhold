@@ -91,6 +91,13 @@ toast's action — opens it as the link names it, even when it is the page alrea
 link resets the list to its defaults, and a toast's **View in activity** re-scopes an Activity page
 that is already open. A link to the page already showing keeps the scroll position.
 
+A detail page's **Back** — on Workload, Container and Node Detail — and the redirect after removing
+the workload or container it showed return to the list as it was left, search, filters, sort and
+scroll position included, also after the detail page was reloaded. When the detail page was not
+opened from that list (a shared link, another detail page), Back opens the list as it was last left
+in this session, or the bare list when it was not visited. **View containers on this node** is a link
+that names its list, not a Back: it opens Containers scoped to the node.
+
 **Stated exception.** Browsers rate-limit history writes. A search typed in the last ~0.4 s before
 leaving with the **browser's** Back button, or edits made past ~40 in 30 s, may be missing from the
 URL the list is restored from. Leaving through a link or a card is not affected.

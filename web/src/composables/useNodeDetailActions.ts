@@ -20,6 +20,7 @@
 import { computed, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { returnToList } from '@/router/listReturn'
 import type { Node } from '@/api/nodes'
 import { nodeKeys } from '@/api/nodes'
 import { auditKeys } from '@/api/audit'
@@ -128,12 +129,13 @@ export function useNodeDetailActions(input: {
     router.push(`/workloads/${serviceId}`)
   }
 
+  // A fresh list scoped to this node, not the containers list as it was last left.
   function viewContainers() {
     router.push({ path: '/containers', query: { node: id.value } })
   }
 
   function back() {
-    router.push('/nodes')
+    void returnToList(router, 'nodes', '/nodes')
   }
 
   return {

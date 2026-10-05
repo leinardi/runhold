@@ -19,6 +19,7 @@
 
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from '@/router/routes'
+import { rememberListReturns } from '@/router/listReturn'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -40,3 +41,6 @@ router.beforeEach((to) => {
   const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : ''
   document.title = formattedName ? `Runhold - ${formattedName}` : 'Runhold'
 })
+
+// From the start, so a list visited before the first detail page is still the one Back returns to.
+rememberListReturns(router)

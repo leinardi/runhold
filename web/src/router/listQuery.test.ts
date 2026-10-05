@@ -18,22 +18,18 @@
  */
 
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { createApp, defineComponent, effectScope, type App, type EffectScope } from 'vue'
-import {
-  createRouter,
-  createWebHistory,
-  isNavigationFailure,
-  NavigationFailureType,
-  type RouteRecordRaw,
-  type Router,
-} from 'vue-router'
-import { routes } from '@/router/routes'
+import type { App } from 'vue'
+import { isNavigationFailure, NavigationFailureType, type Router } from 'vue-router'
 import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { useResourceFilters } from '@/composables/useResourceFilters'
-
-// Web history over jsdom rather than memory history: the registry binds every write to the
-// history entry's position, and only web history keeps one in its state.
-const Blank = defineComponent({ name: 'BlankRoute', render: () => null })
+import {
+  address,
+  bootWebRouter,
+  deferred,
+  mountList as mountListIn,
+  shutDown,
+  ticks,
+} from '@/test/webRouter'
 
 let router: Router
 let app: App
@@ -41,17 +37,11 @@ let writes: MockInstance
 let navigationReplace: MockInstance
 // When each history write happened, by the (possibly fake) clock.
 let writeTimes: number[] = []
-const scopes: EffectScope[] = []
 
 async function boot(url: string) {
-  window.history.replaceState(null, '', url)
-  router = createRouter({
-    history: createWebHistory(),
-    routes: routes.map((route) => ({ ...route, component: Blank }) as RouteRecordRaw),
-  })
-  app = createApp(Blank)
-  app.use(router)
-  await router.isReady()
+  const booted = await bootWebRouter(url)
+  router = booted.router
+  app = booted.app
 
   const history = router.options.history
   const replace = history.replace.bind(history)
@@ -63,32 +53,8 @@ async function boot(url: string) {
   navigationReplace = vi.spyOn(router, 'replace')
 }
 
-// A list page's setup, run in the app's context as a page component's would be; leave() is its
-// unmount.
-function mountList<T>(setup: () => T): { state: T; leave: () => void } {
-  const scope = effectScope()
-  scopes.push(scope)
-  const state = app.runWithContext(() => scope.run(setup)) as T
-
-  return { state, leave: () => scope.stop() }
-}
-
-/** What the address bar shows. */
-function address(): string {
-  return window.location.pathname + window.location.search
-}
-
-// The registry's writes are coalesced into one microtask; a few turns let it and the router's own
-// promise chains settle without touching timers, which a test may have faked.
-async function ticks() {
-  for (let i = 0; i < 50; i++) await Promise.resolve()
-}
-
-function deferred<T = void>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => { resolve = r })
-
-  return { promise, resolve }
+function mountList<T>(setup: () => T) {
+  return mountListIn(app, setup)
 }
 
 const CHIP_ALIASES: Record<string, string> = { attention: 'needsAttention' }
@@ -107,9 +73,7 @@ function workloadsList() {
 afterEach(() => {
   // Not one write in any test goes through a router navigation.
   expect(navigationReplace).not.toHaveBeenCalled()
-  for (const scope of scopes.splice(0)) scope.stop()
-  router.options.history.destroy()
-  app.unmount()
+  shutDown(router, app)
   vi.useRealTimers()
 })
 

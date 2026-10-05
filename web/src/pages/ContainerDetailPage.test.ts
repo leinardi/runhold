@@ -48,6 +48,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => routerMocks,
 }))
 
+// The return itself is listReturn's, tested over a real router there; here only which list the page
+// asks to return to.
+const listReturnMocks = vi.hoisted(() => ({ returnToList: vi.fn(() => Promise.resolve()) }))
+
+vi.mock('@/router/listReturn', () => listReturnMocks)
+
 vi.mock('@/composables/useToast', async () => {
   const { toastSpies } = await import('@/test/mocks')
   return { useToast: () => toastSpies() }
@@ -283,6 +289,7 @@ describe('ContainerDetailPage confirm routing', () => {
     const { deleteContainer } = await import('@/api/mutations')
     vi.mocked(deleteContainer).mockClear()
     vi.mocked(deleteContainer).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+    listReturnMocks.returnToList.mockClear()
     const wrapper = mountPage()
     await flushPromises()
 
@@ -292,6 +299,7 @@ describe('ContainerDetailPage confirm routing', () => {
     await flushPromises()
 
     expect(vi.mocked(deleteContainer)).toHaveBeenCalledWith(containerFixture.containerId, true)
+    expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'containers', '/containers')
   })
 })
 
@@ -562,5 +570,18 @@ describe('ContainerDetailPage keyboard actions', () => {
     expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L'])
     expect(runAction('X')).toBe(false)
     expect(runAction('T')).toBe(false)
+  })
+})
+
+// Back returns to the containers list as the operator left it — search, filters and sort included.
+describe('ContainerDetailPage back', () => {
+  it('returns to the containers list as it was left', async () => {
+    listReturnMocks.returnToList.mockClear()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'ContainerDetailHeader' }).vm.$emit('back')
+
+    expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'containers', '/containers')
   })
 })

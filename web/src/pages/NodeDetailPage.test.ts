@@ -37,6 +37,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => routerMocks,
 }))
 
+// The return itself is listReturn's, tested over a real router there; here only which list the page
+// asks to return to.
+const listReturnMocks = vi.hoisted(() => ({ returnToList: vi.fn(() => Promise.resolve()) }))
+
+vi.mock('@/router/listReturn', () => listReturnMocks)
+
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
 }))
@@ -658,7 +664,18 @@ describe('NodeDetailPage navigation and capacity', () => {
     expect(viewContainers).toBeDefined()
     await viewContainers!.trigger('click')
 
+    // A fresh list scoped to this node, not the containers list as it was last left.
     expect(routerMocks.push).toHaveBeenCalledWith({ path: '/containers', query: { node: 'node-1' } })
+    expect(listReturnMocks.returnToList).not.toHaveBeenCalled()
+  })
+
+  it('returns to the nodes list as it was left', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.getComponent({ name: 'DetailBackBtn' }).trigger('click')
+
+    expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'nodes', '/nodes')
   })
 })
 

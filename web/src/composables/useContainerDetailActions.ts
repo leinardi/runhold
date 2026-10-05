@@ -19,6 +19,7 @@
 
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useRouter } from 'vue-router'
+import { returnToList } from '@/router/listReturn'
 import { useI18n } from 'vue-i18n'
 import { containerKeys } from '@/api/containers'
 import { deleteContainer, restartContainer, stopContainer } from '@/api/mutations'
@@ -187,7 +188,8 @@ export function useContainerDetailActions(
       pending: actionPending,
       success: () => t('toast.container.removeSuccess', toastName()),
       invalidate: () => [containerKeys.all],
-      after: () => router.push('/containers'),
+      // Back to the list as it was left, not a reset one.
+      after: () => returnToList(router, 'containers', '/containers'),
       errorFallback: () => t('toast.container.removeError', toastName()),
     })
   }

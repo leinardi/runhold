@@ -19,6 +19,7 @@
 
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useRouter } from 'vue-router'
+import { returnToList } from '@/router/listReturn'
 import { useI18n } from 'vue-i18n'
 import { agentReadKeys } from '@/api/agentReads'
 import { auditKeys } from '@/api/audit'
@@ -178,7 +179,9 @@ export function useWorkloadDetailActions(
       pending: actionPending,
       success: () => t('toast.workload.removeSuccess', serviceToastName()),
       invalidate: () => [serviceKeys.all],
-      after: () => router.push('/workloads'),
+      // Back to the list as it was left: the removed workload's row is gone from it, and the
+      // operator's search and filters are not.
+      after: () => returnToList(router, 'workloads', '/workloads'),
       errorFallback: () => t('toast.workload.removeError', serviceToastName()),
     })
   }
