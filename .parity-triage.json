@@ -875,6 +875,62 @@
       "resolution": null
     },
     {
+      "id": "container-short-id-ellipsis",
+      "title": "Container short ID: kit shows Docker's 12-character short ID as is, Vue appends an ellipsis",
+      "match": {
+        "scenarios": [
+          "container/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^button \"([0-9a-f]{12})\" → \"\\1…\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:184",
+          "says": "Identity: short ID (copyable), full ID (copyable); silent on how the short ID is written"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:117, ContainerDetail.jsx:213",
+          "says": "CopyableId renders short as given: the header chip and Short ID row show c.shortId \"b1d7e9f4c0a8\"; only the Full ID row truncates, fullId.slice(0, 24) + \"…\""
+        },
+        "vue": {
+          "ref": "web/src/components/detail/CopyableId.vue:44",
+          "says": "short: value.length > 12 ? value.slice(0, 12) + '…' : value, so the header chip reads \"b1d7e9f4c0a8…\"; used short by ContainerDetailHeader and ContainerWorkloadDetail"
+        },
+        "notes": "Docker's short ID is the first 12 characters, the form docker ps prints; it is a complete identifier, not a cut-off. Surfaced once demo-container-id gave the demo Docker-shaped IDs."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Docker's short ID is the first 12 characters, as docker ps prints it: a complete identifier, not a cut-off, so it carries no ellipsis.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "6341ec5432df": "*"
+        },
+        "container/open-speed-test": {
+          "68a9c8ee3bd8": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/CopyableId.vue: the short form is value.slice(0, 12) with no ellipsis; update its tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "demo-container-id",
       "title": "Demo container IDs are invented UUIDs; the real API returns Docker's hex container ID",
       "match": {
