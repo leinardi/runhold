@@ -663,16 +663,6 @@ function goBack() {
   vertical-align: middle;
 }
 
-.wl-substatus {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex-wrap: wrap;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin-top: var(--space-1);
-}
-
 .sep {
   color: var(--fg-faint);
 }

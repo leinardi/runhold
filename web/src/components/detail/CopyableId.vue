@@ -40,9 +40,10 @@ const { t } = useI18n()
 const copied = ref(false)
 let resetTimer: ReturnType<typeof setTimeout> | null = null
 
-const display = computed(() =>
-  props.short && props.value.length > 12 ? props.value.slice(0, 12) + '…' : props.value,
-)
+// Docker's short ID is the first 12 characters, the form docker ps prints: a complete identifier,
+// not a cut-off, so it carries no ellipsis.
+const SHORT_ID_LENGTH = 12
+const display = computed(() => (props.short ? props.value.slice(0, SHORT_ID_LENGTH) : props.value))
 
 async function copy() {
   await navigator.clipboard.writeText(props.value)
@@ -81,3 +82,10 @@ async function copy() {
     :aria-label="copied ? t('detail.copied', { what: props.what }) : undefined"
   />
 </template>
+
+<!-- Its own rule: with two root nodes the component inherits no parent's scoped .mono. -->
+<style scoped>
+.mono {
+  font-family: var(--font-mono);
+}
+</style>

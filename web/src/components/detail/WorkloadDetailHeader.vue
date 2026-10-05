@@ -238,16 +238,6 @@ const imageLabel = computed(() =>
   border-radius: var(--radius-md);
 }
 
-.wl-substatus {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex-wrap: wrap;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin-top: var(--space-1);
-}
-
 .wl-description {
   margin-top: var(--space-1);
   font-size: var(--text-sm);

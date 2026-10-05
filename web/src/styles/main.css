@@ -249,6 +249,18 @@ html {
   flex-wrap: wrap;
 }
 
+/* The status line under a detail page's title, shared by the workload, container and job headers:
+   held in two scoped copies, it left the container header's line unstyled. */
+.wl-substatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
+}
+
 .wl-substatus .img {
   overflow: hidden;
   text-overflow: ellipsis;
