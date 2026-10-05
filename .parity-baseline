@@ -89,35 +89,9 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
 *	activity	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
 *	activity	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "b1d7e9f4c0a8" → "ae7081ce-6a1…"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "/media-jellyfin-1 Current"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	heading "media-jellyfin-1 Compose…" → "/media-jellyfin-1 Compose…"	present when the harness was adopted
@@ -342,35 +316,9 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
 *	containers	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
 *	containers	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	dashboard	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
 *	dashboard	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	dashboard	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
@@ -436,35 +384,9 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	dashboard	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	main > button "tethysdocker daemon unreachable: docker info: C…"	height	79.0px → 64.0px	present when the harness was adopted
 *	dashboard	style	main > heading "Dashboard"	width	284.0px → 289.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	job/image-check	content	main	changed	button "castor" → "View audit entries →"	present when the harness was adopted
 *	job/image-check	content	main	changed	heading "Nightly image digest refresh Digest refresh" → "digest-refresh Digest refresh"	present when the harness was adopted
 *	job/image-check	content	main	changed	text "36 more targets · digest current · no change Every run writes audit entries with actor, target, and result." → "Run history(4)"	present when the harness was adopted
@@ -738,35 +660,9 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "Result"	width	126.6px → 218.2px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "When"	width	142.0px → 122.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "When"	width	179.3px → 156.4px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	node/castor	content	main	changed	heading "castor Online leader Disk pressure" → "castor Online leader"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Agent Online last seen now Docker engine 27.3 10.0.1.11 Swarm role Manager · leader availability active Capacity 8 vCPU 32 GiB RAM Disk reclaimable 8.2 G…	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted
@@ -851,35 +747,9 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node pollux"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node rhea"	height	249.0px → 242.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	resources/configs	content	main	changed	button "Images 5" → "Images 0"	present when the harness was adopted
 *	resources/configs	content	main > table > rowgroup	changed	row "gateway_routes 34d ago 1 com.docker.stack.namespace=edge In use Actions for gateway_routes" → "gateway_routes 4/30/2026 1 com.docker.stack.namespace=edge …	present when the harness was adopted
 *	resources/configs	content	main > table > rowgroup	changed	row "promtail_legacy 210d ago 0 — Safe to remove Actions for promtail_legacy" → "promtail_legacy 11/5/2025 0 — Safe to remove Resource actions"	present when the harness was adopted
@@ -1588,35 +1458,9 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	height	79.0px → 64.0px	present when the harness was adopted
 *	state/controller-lost	style	main > heading "Dashboard"	width	284.0px → 289.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
 *	state/palette	content	dialogs	extra	dialog "Command palette"	present when the harness was adopted
 *	state/palette	content	dialogs	missing	combobox	present when the harness was adopted
 *	state/restart-confirm	content	dialogs	missing	dialog "Restart traefik?"	present when the harness was adopted
@@ -2067,32 +1911,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	style	main > button "Refresh digest" #2	width	125.0px → 127.0px	present when the harness was adopted
 *	workloads	style	main > button "Refresh digest" #3	width	125.0px → 127.0px	present when the harness was adopted
 *	workloads	style	main > heading "Workloads"	width	681.0px → 599.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Activity"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Containers"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Containers"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Containers"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Containers"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Containers"	width	43.0px → 51.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Demo state"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Nodes"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Nodes"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Nodes"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Nodes"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Nodes"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Resources"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Resources"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Resources"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Resources"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Resources"	width	43.0px → 51.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Settings"	padding-bottom	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Settings"	padding-left	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Settings"	padding-right	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Settings"	padding-top	0px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	sidebar > button "Settings"	width	43.0px → 51.0px	present when the harness was adopted
