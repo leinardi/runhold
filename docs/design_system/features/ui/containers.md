@@ -134,8 +134,8 @@ Workload Detail. The V0.1 implementation uses the same three-layer layout as Wor
 
 #### Sticky Band
 
-Left side: back breadcrumb → `/containers`, parent workload button (visible when the container has a parent workload: its Swarm service, or its Compose service — prefixed with the
-project, as the workloads list breadcrumbs it — but never for a `docker compose run` one-off), container name (heading), short ID,
+Left side: back breadcrumb → `/containers`, parent workload button (visible when the container has a parent workload: its Swarm service, its Compose service — prefixed with the
+project, as the workloads list breadcrumbs it — or, for a standalone container, its own workload; never for a `docker compose run` one-off), container name (heading), short ID,
 `StatusBadge`, node chip, agent pill.
 
 Right side action bar (`role="toolbar"`), in render order:
@@ -181,7 +181,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
 | Identity | col-4 | Container name, short ID (copyable), full ID (copyable) | — |
-| Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent service link, task ID, slot (Swarm); compose project/service (Compose) | — |
+| Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent workload link for every owner (the standalone container's own workload; none for a one-off); task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
 | Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
 | Timing | col-6 | Created, started, finished times; uptime / finished age | — |
