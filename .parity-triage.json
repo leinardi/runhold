@@ -1340,11 +1340,41 @@
         {
           "target": "vue",
           "what": "Detail back control (WorkloadDetailHeader, ContainerDetailHeader, NodeDetailPage, MaintenanceJobDetailPage) uses the ghost sm Button with var(--space-1-5) left padding, sized to its content",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "d9a7bde2-1da7-4ded-aee0-c10e207d3558",
+          "finishedAt": "2026-10-05T07:48:42.074Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "resource-inspect-label",
