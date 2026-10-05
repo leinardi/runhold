@@ -42,6 +42,7 @@ import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
+import { Button } from '@/components/ui/button'
 import StatusBadge from '@/components/StatusBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import AgentPill from '@/components/AgentPill.vue'
@@ -93,13 +94,15 @@ function handleIdCopied() {
       />
       <template v-if="parentService">
         <span class="crumb-sep">/</span>
-        <button
-          class="btn ghost sm crumb-parent"
+        <Button
+          variant="ghost"
+          size="sm"
+          class="crumb-parent"
           @click="emit('openParent')"
         >
           <Boxes :size="14" />
           {{ parentService.name }}
-        </button>
+        </Button>
       </template>
     </div>
 
