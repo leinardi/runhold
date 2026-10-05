@@ -319,14 +319,24 @@ export const REMOVABLE_KINDS: Record<ResourceKind, Pick<RemovableKind<RemovableR
   secret: SECRETS,
 }
 
+// Each tab's own answer, the one the page reads to show the Safe to remove chip.
+const SAFE_FILTER_BY_TAB: Record<ResTab, boolean> = {
+  networks: NETWORKS.supportsSafeFilter,
+  volumes: VOLUMES.supportsSafeFilter,
+  configs: CONFIGS.supportsSafeFilter,
+  secrets: SECRETS.supportsSafeFilter,
+  images: IMAGES.supportsSafeFilter,
+}
+
 /**
- * Drops a chip from a URL naming a tab that never shows it — Safe to remove is off on Images, Check
- * failed only on it — so a hand-edited URL does not set a filter that narrows nothing and still
- * offers Clear filters. Read through the route, which a reconcile has already moved to the new tab.
+ * Drops a chip from a URL naming a tab that never shows it — Safe to remove only where the kind
+ * supports it, Check failed only on Images — so a hand-edited URL does not set a filter that
+ * narrows nothing and still offers Clear filters. Read through the route, which a reconcile has
+ * already moved to the new tab.
  */
 export function tabChipParsers(tab: () => ResTab): Record<'safe' | 'failed', (raw: string) => string | undefined> {
   return {
-    safe: (raw) => (tab() === 'images' ? undefined : raw),
+    safe: (raw) => (SAFE_FILTER_BY_TAB[tab()] ? raw : undefined),
     failed: (raw) => (tab() === 'images' ? raw : undefined),
   }
 }

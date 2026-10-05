@@ -32,7 +32,10 @@ export interface ResourceFilterOptions<F extends Record<string, FacetValue>> {
   facets: F
   /** The URL query key a facet is kept under, where it is not the facet's own name. */
   queryKeys?: { [K in keyof F]?: string }
-  /** Canonicalises a facet's URL value; undefined rejects it and the facet stays cleared. */
+  /**
+   * Canonicalises a string facet's URL value, or vets a boolean one; undefined rejects it and the
+   * facet stays cleared.
+   */
   parsers?: { [K in keyof F]?: (raw: string) => string | undefined }
   /** The URL query key the search box is kept under; q unless the page says otherwise. */
   searchKey?: string

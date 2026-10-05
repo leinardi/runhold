@@ -1199,6 +1199,23 @@ describe('ResourcesPage URL state', () => {
     expect(wrapper.find('.fb-clear').exists()).toBe(false)
   })
 
+  // A reconcile runs before the page's own tab watcher, so the chips are vetted against the tab the
+  // link names, not the one the page was showing.
+  it('vets the chips against the tab a link moves to', async () => {
+    queryItems.images = resourceFixtures.images
+    await mountPage(false, '/resources/networks?safe=1')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/resources/networks?safe=1')
+
+    await router.push('/resources/images?safe=1&failed=1')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/resources/images?failed=1')
+
+    await router.push('/resources/volumes?safe=1&failed=1')
+    await flushPromises()
+    expect(urlOf(router)).toBe('/resources/volumes?safe=1')
+  })
+
   it('keeps a chip on the tab that shows it', async () => {
     queryItems.images = resourceFixtures.images
     await mountPage(false, '/resources/images?failed=1')
