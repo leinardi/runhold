@@ -47,7 +47,8 @@ Each resource tab has its own filter bar, built from the same four control roles
 uses (see the **Filter bar** spec card). Resources needs only two of them — a search and
 independent boolean toggles — because its tabs already carry the axis a quick-filter group would.
 The search, the toggles and the column sort live in the URL, the tab in its path
-([List state in the URL](navigation.md#list-state-in-the-url)):
+([List state in the URL](navigation.md#list-state-in-the-url)); a toggle the tab never shows is
+dropped from a URL that names it:
 
 ```text
 [ 🔍 Search name… ✕ ]  [✓ Safe to remove 6]  [🔒 Check failed 1]     ✕ Clear filters   3 of 12

@@ -95,6 +95,18 @@ describe('useResourceFilters', () => {
     expect(urlOf(router)).toBe('/resources/volumes?failed=1')
   })
 
+  it('turns a boolean facet off when its parser rejects it', async () => {
+    const filters = await filtersAt('/resources/images?safe=1&failed=1', {
+      facets: { safe: false, failed: false },
+      parsers: { safe: () => undefined },
+    })
+
+    expect(filters.facets.safe.value).toBe(false)
+    expect(filters.facets.failed.value).toBe(true)
+    await settled()
+    expect(urlOf(router)).toBe('/resources/images?failed=1')
+  })
+
   it('counts search, facets and page-owned narrowing, and trims only when asked', async () => {
     const extra = ref(false)
     const filters = await filtersAt('/resources/volumes', { facets: { safe: false }, extraActive: () => extra.value })

@@ -67,9 +67,14 @@ export function useQueryReset(): (run: () => void) => void {
   return (run) => registry.clearing(run)
 }
 
-/** A boolean toggle kept in the URL as key=1, absent while off. */
-export function useQueryFlag(key: string): Ref<boolean> {
-  const raw = useQueryParam(key, '', { parse: (value) => (value === '1' ? '1' : undefined) })
+/**
+ * A boolean toggle kept in the URL as key=1, absent while off. A parse returning undefined turns a
+ * 1 the URL carries off, for a toggle that does not apply where the URL points.
+ */
+export function useQueryFlag(key: string, parse?: (raw: string) => string | undefined): Ref<boolean> {
+  const raw = useQueryParam(key, '', {
+    parse: (value) => (value === '1' && (!parse || parse(value) !== undefined) ? '1' : undefined),
+  })
 
   return computed({
     get: () => raw.value === '1',

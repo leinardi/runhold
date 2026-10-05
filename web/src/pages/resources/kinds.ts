@@ -319,6 +319,18 @@ export const REMOVABLE_KINDS: Record<ResourceKind, Pick<RemovableKind<RemovableR
   secret: SECRETS,
 }
 
+/**
+ * Drops a chip from a URL naming a tab that never shows it — Safe to remove is off on Images, Check
+ * failed only on it — so a hand-edited URL does not set a filter that narrows nothing and still
+ * offers Clear filters. Read through the route, which a reconcile has already moved to the new tab.
+ */
+export function tabChipParsers(tab: () => ResTab): Record<'safe' | 'failed', (raw: string) => string | undefined> {
+  return {
+    safe: (raw) => (tab() === 'images' ? undefined : raw),
+    failed: (raw) => (tab() === 'images' ? raw : undefined),
+  }
+}
+
 function columnSortKeys<Row>(columns: readonly ResourceColumn<Row>[]): string[] {
   return columns.flatMap((column) => ('sortKey' in column && column.sortKey ? [column.sortKey] : []))
 }

@@ -1185,6 +1185,28 @@ describe('ResourcesPage URL state', () => {
       .toEqual(['none', 'none', 'none'])
   })
 
+  // The app never writes these — a tab switch resets every key — but a hand-edited URL can. A chip
+  // the tab never shows must not leave a filter that narrows nothing and still offers Clear filters.
+  it.each([
+    ['Safe to remove on Images', '/resources/images?safe=1', 'images'],
+    ['Check failed on Networks', '/resources/networks?failed=1', 'networks'],
+  ])('drops %s from the URL it arrived with', async (_case, url, tab) => {
+    queryItems.images = resourceFixtures.images
+    const wrapper = await mountPage(false, url)
+    await flushPromises()
+
+    expect(urlOf(router)).toBe(`/resources/${tab}`)
+    expect(wrapper.find('.fb-clear').exists()).toBe(false)
+  })
+
+  it('keeps a chip on the tab that shows it', async () => {
+    queryItems.images = resourceFixtures.images
+    await mountPage(false, '/resources/images?failed=1')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/resources/images?failed=1')
+  })
+
   it('writes a column sort back to the URL as one pair', async () => {
     startTab = 'networks'
     const wrapper = await mountPage()

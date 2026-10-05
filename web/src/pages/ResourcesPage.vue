@@ -55,6 +55,7 @@ import {
   REMOVABLE_KINDS,
   RESOURCE_SORT_KEYS,
   SECRETS,
+  tabChipParsers,
   VOLUMES,
   type RemovableKind,
   type RemovableRow,
@@ -96,12 +97,13 @@ const activeTabIcon = computed(() => RES_TABS.find((tab) => tab.id === activeTab
 // removability there from Used by and Policy instead (resources.md).
 // failed: the check-failed filter, Images only: a failed check is the row an operator is looking
 // for on a tab long enough that scanning the Failure column for one is not a plan.
+const chipParsers = tabChipParsers(() => tabFromRouteParam(route.params['type']))
 const {
   searchQuery,
   facets: { safe: safeOnly, failed: failedOnly },
   hasFilters,
   clearFilters,
-} = useResourceFilters({ facets: { safe: false, failed: false }, trimSearch: true })
+} = useResourceFilters({ facets: { safe: false, failed: false }, parsers: chipParsers, trimSearch: true })
 
 // The column sort, kept as two keys. Either half missing, or a key the showing tab has no column
 // for, leaves the table unsorted rather than half-applied.
@@ -266,8 +268,6 @@ const safeCounts = computed(() => ({
   configs: configs.value.filter(isSafe).length,
   secrets: secrets.value.filter(isSafe).length,
 }))
-
-
 
 const filteredNetworks = computed(() =>
   bySafety(networks.value).filter((row) => matchesSearch(row, NETWORKS.searchFields, ql.value)),
