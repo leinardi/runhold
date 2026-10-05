@@ -23,7 +23,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import {
-  ChevronLeft,
   GitCompare,
   ScanSearch,
   Trash2,
@@ -51,6 +50,7 @@ import {
 } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
@@ -312,12 +312,11 @@ function goBack() {
 <template>
   <div class="detail-page">
     <div class="detail-band">
-      <button
+      <DetailBackBtn
         class="back-btn"
+        :label="t('maintenance.detail.back')"
         @click="goBack"
-      >
-        <ChevronLeft :size="15" /> {{ t('maintenance.detail.back') }}
-      </button>
+      />
       <div class="detail-head">
         <div
           v-if="job"
@@ -633,19 +632,7 @@ function goBack() {
 
 <style scoped>
 .back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  background: none;
-  border: none;
-  padding: 0 0 var(--space-2);
-  cursor: pointer;
-}
-
-.back-btn:hover {
-  color: var(--fg);
+  margin-bottom: var(--space-2);
 }
 
 .title-skel {

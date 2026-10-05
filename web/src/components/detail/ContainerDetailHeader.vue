@@ -22,7 +22,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Boxes,
-  ChevronLeft,
   Copy,
   FileJson,
   RotateCcw,
@@ -40,6 +39,7 @@ import { ownerType } from '@/components/detail/ownerType'
 import { useToast } from '@/composables/useToast'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -87,13 +87,10 @@ function handleIdCopied() {
 <template>
   <div class="detail-band">
     <div class="crumbs">
-      <button
-        class="btn ghost sm"
+      <DetailBackBtn
+        :label="t('containers.detail.back')"
         @click="emit('back')"
-      >
-        <ChevronLeft :size="15" />
-        {{ t('containers.detail.back') }}
-      </button>
+      />
       <template v-if="parentService">
         <span class="crumb-sep">/</span>
         <button

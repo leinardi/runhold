@@ -21,9 +21,9 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft } from '@lucide/vue'
 import { Trash2 } from '@lucide/vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import NodeDetailHeader from '@/components/detail/NodeDetailHeader.vue'
 import NodeSummaryTiles from '@/components/detail/NodeSummaryTiles.vue'
 import NodeWorkloadsCard from '@/components/detail/NodeWorkloadsCard.vue'
@@ -93,16 +93,10 @@ function openRuntime(tab: RuntimeTab) {
 
 <template>
   <div class="detail">
-    <button
-      class="back-btn"
+    <DetailBackBtn
+      :label="t('nodes.detail.back')"
       @click="back"
-    >
-      <ChevronLeft
-        :size="15"
-        :stroke-width="1.75"
-      />
-      {{ t('nodes.detail.back') }}
-    </button>
+    />
 
     <template v-if="isPending">
       <div class="title-skel" />
@@ -189,22 +183,6 @@ function openRuntime(tab: RuntimeTab) {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-.back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--fg-muted);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-
-.back-btn:hover {
-  color: var(--fg);
 }
 
 .title-skel {

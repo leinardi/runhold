@@ -21,7 +21,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  ChevronLeft,
   Copy,
   FileJson,
   RefreshCw,
@@ -35,6 +34,7 @@ import type { Workload } from '@/api/workloads'
 import type { WorkloadActionStates } from '@/composables/useWorkloadActionReasons'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ConditionBadge from '@/components/ConditionBadge.vue'
@@ -87,12 +87,11 @@ const imageLabel = computed(() =>
 
 <template>
   <div class="detail-band">
-    <button
+    <DetailBackBtn
       class="back-btn"
+      :label="t('workloads.detail.back')"
       @click="emit('back')"
-    >
-      <ChevronLeft :size="15" /> {{ t('workloads.detail.back') }}
-    </button>
+    />
     <div class="detail-head">
       <!-- The header reads the projection, which answers for all three kinds. The Swarm sections
            below still read the service, which only a Swarm workload has. -->
@@ -229,19 +228,7 @@ const imageLabel = computed(() =>
 
 <style scoped>
 .back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  background: none;
-  border: none;
-  padding: 0 0 var(--space-2);
-  cursor: pointer;
-}
-
-.back-btn:hover {
-  color: var(--fg);
+  margin-bottom: var(--space-2);
 }
 
 .title-skel {
