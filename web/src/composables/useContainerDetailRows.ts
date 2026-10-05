@@ -26,15 +26,16 @@ import type { Service } from '@/api/services'
 import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import type { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
+import { useRelativeTime } from '@/composables/useTimeFormat'
 
 /** One label/value pair as KV.vue renders it. */
-interface KVRow {
+export interface KVRow {
   k: string
   v?: string | null
   mono?: boolean
+  /** Filled by the card through KV's named slot: the copyable IDs, the node link, the agent pill. */
+  slot?: string
 }
-
-const SHORT_ID_LENGTH = 12
 
 /**
  * The container detail grid's label/value sections, as rows.
@@ -57,8 +58,9 @@ export function useContainerDetailRows(input: {
   const owner = computed(() => ownerType(input.container.value))
 
   const identityRows = computed((): KVRow[] => [
-    { k: t('containers.detail.fields.shortId'), v: input.container.value.containerId.slice(0, SHORT_ID_LENGTH), mono: true },
-    { k: t('containers.detail.fields.fullId'), v: input.container.value.containerId, mono: true },
+    { k: t('containers.detail.fields.name'), v: input.container.value.name, mono: true },
+    { k: t('containers.detail.fields.shortId'), slot: 'shortId', mono: true },
+    { k: t('containers.detail.fields.fullId'), slot: 'fullId', mono: true },
   ])
 
   // fallow-ignore-next-line complexity
@@ -76,10 +78,14 @@ export function useContainerDetailRows(input: {
     return rows
   })
 
+  const lastContact = useRelativeTime(() => input.containerAgent.value?.lastSeenAt)
+
   const nodeRows = computed((): KVRow[] => [
-    { k: t('containers.detail.fields.node'), v: input.containerNode.value?.hostname ?? input.container.value.nodeId ?? '—' },
-    { k: t('containers.detail.fields.agent'), v: input.agentStatus.value },
-    { k: t('containers.detail.fields.lastContact'), v: input.containerAgent.value?.lastSeenAt ? new Date(input.containerAgent.value.lastSeenAt).toLocaleString() : '—', mono: true },
+    input.container.value.nodeId
+      ? { k: t('containers.detail.fields.node'), slot: 'node' }
+      : { k: t('containers.detail.fields.node'), v: null },
+    { k: t('containers.detail.fields.agent'), slot: 'agent' },
+    { k: t('containers.detail.fields.lastContact'), v: lastContact.value, mono: true },
     { k: t('containers.detail.fields.engine'), v: input.containerNode.value?.engineVersion ?? input.containerAgent.value?.engineVersion ?? null, mono: true },
   ])
 

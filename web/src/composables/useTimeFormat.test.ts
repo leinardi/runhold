@@ -49,9 +49,9 @@ describe('useTimeFormat utility and composables', () => {
   })
 
   describe('formatRelative', () => {
-    it('returns "just now" for current time', () => {
+    it('returns "now" for current time', () => {
       const now = new Date('2026-06-07T12:00:00Z').getTime()
-      expect(formatRelative(now, now)).toBe('just now')
+      expect(formatRelative(now, now)).toBe('now')
     })
 
     it('returns minutes ago', () => {
@@ -99,7 +99,7 @@ describe('useTimeFormat utility and composables', () => {
       const baseTime = new Date('2026-06-07T12:00:00Z').getTime()
       const formatted = useRelativeTime(baseTime)
 
-      expect(formatted.value).toBe('just now')
+      expect(formatted.value).toBe('now')
 
       // Fast-forward 1 minute
       vi.advanceTimersByTime(60 * 1000)
@@ -123,7 +123,7 @@ describe('useTimeFormat utility and composables', () => {
       const baseTime = ref<number | null>(new Date('2026-06-07T12:00:00Z').getTime())
       const formatted = useRelativeTime(() => baseTime.value)
 
-      expect(formatted.value).toBe('just now')
+      expect(formatted.value).toBe('now')
 
       baseTime.value = null
       expect(formatted.value).toBeNull()
@@ -183,10 +183,10 @@ describe('time format contracts reproduce the former local copies', () => {
     expect(formatDateTime('')).toBe('—')
   })
 
-  // The default relative age, unchanged: under a minute, and ahead of the base time, is "just now".
-  it('keeps "just now" for the default relative age', () => {
-    expect(formatRelative('2026-06-07T11:59:15Z')).toBe('just now')
-    expect(formatRelative('2026-06-07T12:00:30Z')).toBe('just now')
+  // The default relative age, unchanged: under a minute, and ahead of the base time, is "now".
+  it('keeps "now" for the default relative age', () => {
+    expect(formatRelative('2026-06-07T11:59:15Z')).toBe('now')
+    expect(formatRelative('2026-06-07T12:00:30Z')).toBe('now')
     expect(formatRelative('not-a-date')).toBe('NaNd ago')
     expect(formatRelative(null)).toBe('—')
   })

@@ -57,7 +57,7 @@ export function formatDateTimeWithZone(dateVal: string | number | Date): string 
 
 /**
  * Relative age contract: how long before baseTime the timestamp was, in the largest whole unit.
- * Under a minute it reads "just now" by default; with seconds it counts them instead ("45s ago"),
+ * Under a minute it reads "now" by default, as CLDR (Intl.RelativeTimeFormat) words a zero offset; with seconds it counts them instead ("45s ago"),
  * and a timestamp after baseTime then reads as a negative count. A missing timestamp renders as an
  * em dash.
  */
@@ -75,7 +75,7 @@ export function formatRelative(
   if (options.seconds) {
     if (secs < 60) return `${secs}s ago`
   } else if (mins < 1) {
-    return 'just now'
+    return 'now'
   }
   if (mins < 60) return `${mins}m ago`
   if (hours < 24) return `${hours}h ago`

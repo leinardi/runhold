@@ -60,7 +60,7 @@
       "noActivity": "No activity recorded for this container.",
       "sections": {
         "identity": "Identity",
-        "ownership": "Ownership & source",
+        "ownership": "Ownership / source",
         "node": "Node context",
         "runtime": "Runtime status",
         "timing": "Timing",
@@ -89,8 +89,9 @@
         }
       },
       "fields": {
-        "status": "Status",
+        "status": "State",
         "health": "Health",
+        "name": "Name",
         "shortId": "Short ID",
         "fullId": "Full ID",
         "image": "Image",

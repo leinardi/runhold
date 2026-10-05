@@ -146,6 +146,42 @@ function kvValue(wrapper: ReturnType<typeof mountPage>, label: string): string {
   return values[idx].text()
 }
 
+// The Identity and Node context cards carry controls where the design system does
+// (ContainerDetail.jsx): the IDs copy themselves, and the node is a way to its page, from the card
+// and from the header chip alike.
+describe('ContainerDetailPage context cards', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routerMocks.push.mockClear()
+  })
+
+  it('names the container and makes both IDs copyable', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(kvValue(wrapper, 'Name')).toBe(containerFixture.name)
+    const idButtons = wrapper.findAll('.kv button.idline')
+    expect(idButtons.map(b => b.text())).toEqual([
+      containerFixture.containerId.slice(0, 12),
+      containerFixture.containerId.length > 24
+        ? `${containerFixture.containerId.slice(0, 24)}…`
+        : containerFixture.containerId,
+    ])
+  })
+
+  it('opens the node from the Node context card and from the header chip', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.find('.kv .link-btn').trigger('click')
+    await wrapper.find('button.node-chip').trigger('click')
+
+    expect(routerMocks.push).toHaveBeenCalledTimes(2)
+    expect(routerMocks.push).toHaveBeenNthCalledWith(1, { name: 'node-detail', params: { nodeId: 'node-1' } })
+    expect(routerMocks.push).toHaveBeenNthCalledWith(2, { name: 'node-detail', params: { nodeId: 'node-1' } })
+  })
+})
+
 describe('ContainerDetailPage terminal action gating', () => {
   beforeEach(() => {
     routeMocks.query = {}

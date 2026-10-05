@@ -29,6 +29,8 @@ import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
 import { ownerType } from '@/components/detail/ownerType'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { toStatus } from '@/lib/statusMap'
 
 const props = defineProps<{
   container: Container
@@ -75,8 +77,8 @@ const statsNote = computed(() =>
 const rows = computed(() => {
   const cont = props.container
   const task = props.swarmTask
-  const result: { k: string; v?: string | null; mono?: boolean }[] = [
-    { k: t('containers.detail.fields.status'), v: cont.status },
+  const result: { k: string; v?: string | null; mono?: boolean; slot?: string }[] = [
+    { k: t('containers.detail.fields.status'), slot: 'state' },
     { k: t('containers.detail.fields.health'), v: cont.healthStatus ?? null },
     { k: t('containers.detail.fields.restarts'), v: String(cont.restartCount), mono: true },
   ]
@@ -97,7 +99,11 @@ const rows = computed(() => {
     <template #icon>
       <Activity :size="16" />
     </template>
-    <KV :rows="rows" />
+    <KV :rows="rows">
+      <template #state>
+        <StatusBadge :status="toStatus(container.status)" />
+      </template>
+    </KV>
     <div
       v-if="statsNote"
       class="spec-note"

@@ -25,12 +25,15 @@ import { Check, Copy } from '@lucide/vue'
 const props = withDefaults(defineProps<{
   value: string
   short?: boolean
+  /** Show only the first this-many characters, then an ellipsis: a long ID in a narrow card. */
+  chars?: number
   what?: string
   // Only the copy icon, for a value already shown beside it (a <pre> block, say): the button then
   // names what it copies instead of repeating the value.
   iconOnly?: boolean
 }>(), {
   what: 'ID',
+  chars: undefined,
 })
 
 const emit = defineEmits<{ copied: [] }>()
@@ -43,7 +46,12 @@ let resetTimer: ReturnType<typeof setTimeout> | null = null
 // Docker's short ID is the first 12 characters, the form docker ps prints: a complete identifier,
 // not a cut-off, so it carries no ellipsis.
 const SHORT_ID_LENGTH = 12
-const display = computed(() => (props.short ? props.value.slice(0, SHORT_ID_LENGTH) : props.value))
+const display = computed(() => {
+  if (props.short) return props.value.slice(0, SHORT_ID_LENGTH)
+  if (props.chars && props.value.length > props.chars) return props.value.slice(0, props.chars) + '…'
+
+  return props.value
+})
 
 async function copy() {
   await navigator.clipboard.writeText(props.value)

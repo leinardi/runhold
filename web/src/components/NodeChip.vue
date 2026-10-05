@@ -23,7 +23,11 @@ import { useNodeHostname } from '@/composables/useNodeHostname'
 const props = defineProps<{
   nodeId?: string | null
   fallback?: string
+  /** A button to the node, as a detail header's chip is; a plain label everywhere else. */
+  clickable?: boolean
 }>()
+
+const emit = defineEmits<{ click: [] }>()
 
 const { hostname } = useNodeHostname(
   () => props.nodeId,
@@ -32,8 +36,15 @@ const { hostname } = useNodeHostname(
 </script>
 
 <template>
+  <button
+    v-if="hostname && clickable"
+    class="node-chip node-chip--clickable"
+    @click="emit('click')"
+  >
+    {{ hostname }}
+  </button>
   <span
-    v-if="hostname"
+    v-else-if="hostname"
     class="node-chip"
   >{{ hostname }}</span>
 </template>
@@ -52,5 +63,15 @@ const { hostname } = useNodeHostname(
   max-width: 160px;
   display: inline-block;
   vertical-align: middle;
+}
+.node-chip--clickable {
+  background: var(--surface-1);
+  cursor: pointer;
+}
+
+.node-chip--clickable:hover {
+  color: var(--fg);
+  border-color: var(--border-default);
+  background: var(--surface-3);
 }
 </style>

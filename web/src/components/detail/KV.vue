@@ -23,6 +23,8 @@ interface KVRow {
   v?: string | null
   mono?: boolean
   muted?: boolean
+  /** A value that is a control (a copyable ID, a link, a pill): the caller fills the named slot. */
+  slot?: string
 }
 
 defineProps<{ rows: KVRow[] }>()
@@ -39,7 +41,11 @@ defineProps<{ rows: KVRow[] }>()
         class="v"
         :class="{ mono: row.mono, muted: row.muted }"
       >
-        <template v-if="row.v">{{ row.v }}</template>
+        <slot
+          v-if="row.slot"
+          :name="row.slot"
+        />
+        <template v-else-if="row.v">{{ row.v }}</template>
         <span
           v-else
           class="faint"
@@ -53,7 +59,7 @@ defineProps<{ rows: KVRow[] }>()
 .kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2-5) var(--space-4); align-items: baseline; }
 .k { font-family: var(--font-cond); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps-tight); color: var(--fg-faint); white-space: nowrap; }
 .v { font-size: var(--text-sm); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v.mono { font-family: var(--font-mono); font-size: var(--text-caption); }
+.v.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
 .v.muted { color: var(--fg-muted); }
 .faint { color: var(--fg-faint); }
 </style>

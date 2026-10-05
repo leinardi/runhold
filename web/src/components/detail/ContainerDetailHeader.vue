@@ -141,6 +141,8 @@ function handleIdCopied() {
           <NodeChip
             v-if="container.nodeId"
             :node-id="container.nodeId"
+            clickable
+            @click="emit('openNode')"
           />
           <AgentPill :status="agentStatus" />
         </div>

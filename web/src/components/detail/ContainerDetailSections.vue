@@ -24,11 +24,8 @@ import { useQuery } from '@tanstack/vue-query'
 import {
   Copy,
   Gauge,
-  GitBranch,
   HardDrive,
-  IdCard,
   ScrollText,
-  Server,
   Terminal,
 } from '@lucide/vue'
 import { containerKeys, listContainers, type Container } from '@/api/containers'
@@ -42,6 +39,7 @@ import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
+import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
 import ContainerRuntimeSection from '@/components/detail/ContainerRuntimeSection.vue'
 import ContainerTimingSection from '@/components/detail/ContainerTimingSection.vue'
 import ContainerImageSection from '@/components/detail/ContainerImageSection.vue'
@@ -216,35 +214,15 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
 
   <!-- 12-column section grid -->
   <div class="wd-grid">
-    <!-- Identity (col-4) -->
-    <div class="col-4">
-      <Section :title="t('containers.detail.sections.identity')">
-        <template #icon>
-          <IdCard :size="16" />
-        </template>
-        <KV :rows="identityRows" />
-      </Section>
-    </div>
-
-    <!-- Ownership / source (col-4) -->
-    <div class="col-4">
-      <Section :title="t('containers.detail.sections.ownership')">
-        <template #icon>
-          <GitBranch :size="16" />
-        </template>
-        <KV :rows="ownershipRows" />
-      </Section>
-    </div>
-
-    <!-- Node context (col-4) -->
-    <div class="col-4">
-      <Section :title="t('containers.detail.sections.node')">
-        <template #icon>
-          <Server :size="16" />
-        </template>
-        <KV :rows="nodeRows" />
-      </Section>
-    </div>
+    <ContainerContextCards
+      :container="container"
+      :identity-rows="identityRows"
+      :ownership-rows="ownershipRows"
+      :node-rows="nodeRows"
+      :node-label="containerNode?.hostname ?? container.nodeId ?? '?'"
+      :agent-status="agentStatus"
+      @open-node="emit('openNode')"
+    />
 
     <!-- Runtime status (col-6) -->
     <div class="col-6">
