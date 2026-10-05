@@ -825,8 +825,61 @@
           "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "6cfd6454-8319-4a1b-9fdd-56a7782cb12a",
+          "finishedAt": "2026-10-05T15:26:53.703Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-parent-workload-link",
@@ -885,16 +938,74 @@
         {
           "target": "vue",
           "what": "Container detail Ownership card (ContainerDetailSections.vue) gets a \"Parent workload\" row for Swarm, Compose and standalone containers: a link-style button with the arrow-up-right icon to the parent workload (swarmWorkloadId, composeWorkloadId, standaloneWorkloadId; never for a Compose one-off). The ownership signal (ContainerSignals.vue) keeps an \"Open <workload>\" action for Swarm only; the Compose signal loses its button. The breadcrumb and the overflow entry show for a standalone container too, naming the container's own workload",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/containers.md: Ownership card lists the parent workload link for Swarm, Compose and standalone; the crumb (Sticky Band) and the overflow entry show for a standalone container too; the Swarm signal's action is labelled \"Open <workload>\"",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Confirmed by the user 2026-10-05: the two \"speedtest\" entries the link turned into \"speedtest\" → \"open-speed-test\" are the data.js standalone workload naming gap, not the link; they are carried over and owned by fixture-standalone-workload-name",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-05",
+        "run": {
+          "runId": "6cfd6454-8319-4a1b-9fdd-56a7782cb12a",
+          "finishedAt": "2026-10-05T15:26:53.703Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-short-id-ellipsis",
@@ -1901,6 +2012,77 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "fixture-standalone-workload-name",
+      "title": "data.js names its standalone workload \"speedtest\"; Runhold names a standalone workload after its container (\"open-speed-test\")",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": "^(?!.*Actions for speedtest)",
+        "kind": "^(changed|missing)$",
+        "detail": "\\bspeedtest\\b(?!/)"
+      },
+      "type": "fixture",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js",
+          "says": "workload id \"speedtest\" (owner Standalone) for the container named \"open-speed-test\"; the console shows the workload id as its name"
+        },
+        "vue": {
+          "ref": "internal/api/workloads/derive.go standaloneWorkload",
+          "says": "Name: cont.Name, so the standalone workload of open-speed-test is \"open-speed-test\"; the demo adapter and Vue show that"
+        },
+        "notes": "No real Runhold can name a standalone workload apart from its container. Surfaced with container-parent-workload-link, whose crumb and Parent workload row now read \"open-speed-test\" where the kit reads \"speedtest\"."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "A standalone workload is named after its container in Runhold, so the fixture's separate name is something the product cannot show.",
+        "revisit": null,
+        "on": "2026-10-05"
+      },
+      "owned": {
+        "container/open-speed-test": {
+          "275eb646dad4": "*",
+          "4b6ded838cff": "*"
+        },
+        "containers": {
+          "24192003bdac": "*"
+        },
+        "node/castor": {
+          "1f24fb36da3b": "*"
+        },
+        "workload/speedtest": {
+          "09601eb4b1cc": "*",
+          "3d3d6e0cf274": "*"
+        },
+        "workloads": {
+          "72696bebb52f": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "fixture",
+          "what": "data.js: the standalone workload takes its container's name, \"open-speed-test\" (its id, the container's workload reference, and every place that names it), so the console shows what Runhold would",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "web/parity: the workload/speedtest scenario and the driver's workload names follow the rename (scenario id, VUE_WORKLOAD_NAMES)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js standalone workload rename in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "resource-inspect-label",
