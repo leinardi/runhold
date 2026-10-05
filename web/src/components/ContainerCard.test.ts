@@ -85,30 +85,36 @@ const stubs = {
 }
 
 describe('ContainerCard', () => {
-  it('routes swarm containers to workload detail by service id, not display name', async () => {
+  // docs/features/ui/containers.md: the card opens Container Detail, whatever owns the container.
+  // A Swarm task used to open its service instead, which left a task's own detail unreachable from
+  // the list.
+  it.each([
+    ['swarm', { id: 'api', type: 'swarm' as const }],
+    ['compose', { id: 'media/web', type: 'compose' as const }],
+    ['standalone', undefined],
+  ])('opens container detail for a %s container', async (_owner, workload) => {
     mocks.push.mockClear()
 
     const wrapper = mountWithI18n(ContainerCard, {
-      props: {
-        container,
-        workload: { id: 'api-display-name', routeId: 'service-123', type: 'swarm' },
-      },
+      props: { container, workload },
       stubs,
     })
 
-    await wrapper.get('[role="button"]').trigger('click')
-    expect(mocks.push).toHaveBeenCalledWith('/workloads/service-123')
+    const card = wrapper.get('[role="button"]')
+    expect(card.attributes('aria-label')).toBe('Open container detail for api.1.abcdef')
+    await card.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
   })
 
-  it('routes standalone containers to container detail page', async () => {
+  it('opens container detail on Enter', async () => {
     mocks.push.mockClear()
 
     const wrapper = mountWithI18n(ContainerCard, {
-      props: { container },
+      props: { container, workload: { id: 'api', type: 'swarm' } },
       stubs,
     })
 
-    await wrapper.get('[role="button"]').trigger('click')
+    await wrapper.get('[role="button"]').trigger('keydown', { key: 'Enter' })
     expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
   })
 

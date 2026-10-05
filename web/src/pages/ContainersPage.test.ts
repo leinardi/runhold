@@ -105,8 +105,7 @@ async function mountPage(url = '/containers') {
 }
 
 // The page is a list, so it answers j/k (docs/features/ui/keyboard-shortcuts.md). Enter is not
-// registered: a container card is a role="button" and opens itself — including its own rule about
-// whether the destination is the owning Swarm workload or the container.
+// registered: a container card is a role="button" and opens itself.
 describe('ContainersPage keyboard list navigation', () => {
   beforeEach(() => {
     __resetShortcutContext()

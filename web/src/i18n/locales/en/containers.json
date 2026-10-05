@@ -37,7 +37,7 @@
       }
     },
     "card": {
-      "openAriaLabel": "Open {name}",
+      "openAriaLabel": "Open container detail for {name}",
       "actionsAriaLabel": "Actions for {name}",
       "action": {
         "logs": "Logs",

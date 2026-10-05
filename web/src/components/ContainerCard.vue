@@ -45,7 +45,6 @@ import { containerStatus as statusOf } from '@/lib/containerStatus'
 
 export interface CardWorkload {
   id: string
-  routeId?: string
   type: 'swarm' | 'compose' | 'standalone'
   updateStatus?: string
   decision?: string
@@ -102,22 +101,14 @@ function shortContainerName(name: string): string {
 const displayName = computed(() => shortContainerName(props.container.name))
 const uptime = computed(() => formatUptime(props.container.startedAt, { future: 'minutes' }))
 
-function navigateToWorkload() {
-  // Swarm only, for now. `id` is a display label ("media/web") and pushing it produced a URL that
-  // matched no route; the encoded Compose id does address a real workload, but the detail page is
-  // still typed on services and would render an empty shell while polling a 404. Until it handles
-  // Compose (4.5), opening the container itself is the honest destination.
-  if (props.workload?.type === 'swarm' && props.workload.routeId) {
-    void router.push(`/workloads/${props.workload.routeId}`)
-  } else {
-    void router.push(`/containers/${props.container.containerId}`)
-  }
+function openContainer() {
+  void router.push(`/containers/${props.container.containerId}`)
 }
 
 function onCardKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
-    navigateToWorkload()
+    openContainer()
   }
 }
 
@@ -197,9 +188,9 @@ const {
     class="ccard"
     role="button"
     tabindex="0"
-    :aria-label="t('containers.card.openAriaLabel', { name: workload?.id ?? container.name })"
+    :aria-label="t('containers.card.openAriaLabel', { name: displayName })"
     v-bind="$attrs"
-    @click="navigateToWorkload"
+    @click="openContainer"
     @keydown="onCardKeydown"
   >
     <!-- Card header: instance id + uptime in subtitle; type chip on the right -->

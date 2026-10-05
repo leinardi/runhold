@@ -41,7 +41,6 @@ import { facetOptions } from '@/lib/facets'
 import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { containerStatus } from '@/lib/containerStatus'
 import { useNodeNames } from '@/composables/useNodeNames'
-import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
@@ -196,8 +195,8 @@ const filtered = computed(() =>
 )
 
 // No `open`: a card is a role="button" and owns Enter itself, so Enter on a focused card runs the
-// card's own handler — including its rule about whether the destination is the owning Swarm workload
-// or the container. Repeating that rule here would be a second answer that can disagree with it.
+// card's own handler. Repeating its destination here would be a second answer that can disagree
+// with it.
 const { rowTabIndex } = useListRowFocus({
   rows: () => filtered.value.map((container) => container.containerId),
 })
@@ -256,7 +255,6 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
 
     return {
       id: svc?.name ?? container.serviceId,
-      routeId: container.serviceId,
       type: 'swarm',
       updateStatus: svc?.updateState ?? undefined,
       decision: svc?.decision ?? undefined,
@@ -268,16 +266,7 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   // project-label-only container under Compose would promise a service that has no entry to
   // reconcile it.
   if (container.composeProject && container.composeService) {
-    // routeId is the encoded identity, not the display label: a Compose service is
-    // (node, project, service), and "media/web" is neither addressable nor unambiguous — two nodes
-    // can each run a project called media. Linking with the label produced a URL that went nowhere.
-    return {
-      id: `${container.composeProject}/${container.composeService}`,
-      routeId: container.agentId
-        ? composeWorkloadId(container.agentId, container.composeProject, container.composeService)
-        : undefined,
-      type: 'compose',
-    }
+    return { id: `${container.composeProject}/${container.composeService}`, type: 'compose' }
   }
   return { id: baseWorkloadName(container.name), type: 'standalone' }
 }

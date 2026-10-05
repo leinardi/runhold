@@ -16,7 +16,7 @@
 #
 # Regenerate with: scripts/check-file-budgets.sh --update
 # ceiling 400
-web/src/components/ContainerCard.vue	528
+web/src/components/ContainerCard.vue	519
 web/src/components/DatePicker.vue	715
 web/src/components/NodeCard.vue	434
 web/src/components/RangePicker.vue	709
@@ -35,7 +35,7 @@ web/src/layouts/Sidebar.vue	480
 web/src/layouts/Topbar.vue	585
 web/src/lib/auditOutcome.ts	440
 web/src/pages/ActivityPage.vue	423
-web/src/pages/ContainersPage.vue	414
+web/src/pages/ContainersPage.vue	403
 web/src/pages/DashboardPage.vue	661
 web/src/pages/MaintenanceJobDetailPage.vue	722
 web/src/pages/ResourcesPage.vue	593
