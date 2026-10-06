@@ -101,9 +101,7 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
       role="navigation"
       :aria-label="t('shell.sidebar.mainNav')"
     >
-      <ul
-        class="sidebar__nav"
-      >
+      <ul class="sidebar__nav">
         <li
           v-for="item in navItems"
           :key="item.routeName"
@@ -242,7 +240,6 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   height: 36px;
   padding: 0 var(--space-2-5);
   border-radius: var(--radius-md);
-  margin: 0;
   color: var(--fg-muted);
   text-decoration: none;
   font-size: var(--text-base);
@@ -288,11 +285,13 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: opacity var(--dur-fast) var(--ease-out);
+  /* Visibility steps at the end of the fade, so the hidden label leaves the accessibility tree. */
+  transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-fast) var(--ease-out);
 }
 
 .sidebar--collapsed .sidebar__label {
   opacity: 0;
+  visibility: hidden;
   width: 0;
   pointer-events: none;
 }
@@ -369,6 +368,7 @@ kbd {
   .sidebar__label,
   .sidebar__hint {
     opacity: 0;
+    visibility: hidden;
     width: 0;
     overflow: hidden;
     pointer-events: none;
@@ -377,7 +377,6 @@ kbd {
   .sidebar__link {
     justify-content: center;
     padding: 0;
-    margin: 0;
   }
 
   /* Out of the flex flow, or the hidden label and the gap beside it push the icon off centre. */
@@ -414,6 +413,7 @@ kbd {
   .sidebar__label,
   .sidebar__hint {
     opacity: 1 !important;
+    visibility: visible !important;
     width: auto !important;
     overflow: visible !important;
     pointer-events: auto !important;

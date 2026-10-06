@@ -96,7 +96,7 @@ describe('Sidebar attention badges', () => {
     await flushPromises()
 
     expect(wrapper.findAll('.sidebar__count')).toHaveLength(0)
-    expect(link(wrapper, 'Dashboard').attributes('aria-label')).toBeUndefined()
+    expect(link(wrapper, 'Dashboard').attributes('aria-label')).toBe('Dashboard')
   })
 
   it('badges the three exception surfaces and puts the count in the accessible name', async () => {
@@ -125,7 +125,7 @@ describe('Sidebar attention badges', () => {
     // Inventories and logs never carry one: the badge counts problems, not rows.
     for (const name of ['Containers', 'Resources', 'Nodes', 'Activity', 'Settings']) {
       expect(link(wrapper, name).findAll('.sidebar__count')).toHaveLength(0)
-      expect(link(wrapper, name).attributes('aria-label')).toBeUndefined()
+      expect(link(wrapper, name).attributes('aria-label')).toBe(name)
     }
   })
 

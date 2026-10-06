@@ -80,9 +80,10 @@ export function useSidebarAttention() {
 
   // The count belongs in the accessible name, or a screen reader reads the badge as a bare number
   // next to the destination and the operator has to guess what it counts.
-  function linkLabel(item: { name: string; routeName: string }): string | undefined {
+  function linkLabel(item: { name: string; routeName: string }): string {
     const badge = badgeFor(item.routeName)
-    if (!badge) return undefined
+    // Still a name of its own: the rail hides the label from assistive technology with the text.
+    if (!badge) return item.name
 
     // Pluralized: a screen reader reading "Workloads, 1 items need attention" is the kind of detail
     // that makes assistive output sound like a machine reading a template.
