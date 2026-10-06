@@ -23,11 +23,9 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Container as ContainerIcon, FilterX } from '@lucide/vue'
 import { containerKeys, listAllContainers } from '@/api/containers'
-import { serviceKeys, listServices, type Service } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import ContainerCard from '@/components/ContainerCard.vue'
-import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
@@ -41,6 +39,7 @@ import { facetOptions } from '@/lib/facets'
 import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { containerStatus } from '@/lib/containerStatus'
 import { useNodeNames } from '@/composables/useNodeNames'
+import { useContainerWorkloads } from '@/composables/useContainerWorkloads'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
@@ -72,10 +71,7 @@ const { data, isPending, isError } = useQuery({
   queryFn: ({ signal }) => listAllContainers({}, signal),
 })
 
-const { data: servicesData } = useQuery({
-  queryKey: serviceKeys.list(),
-  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
-})
+const { serviceById, workloadFor } = useContainerWorkloads()
 
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
@@ -96,18 +92,6 @@ const offlineNodeIds = computed<Set<string>>(() => {
     }
   }
   return ids
-})
-
-// One map, keyed by service id. It was four — name, update state, decision, reason — each walking
-// the same list to answer about the same services, and every card asked all four the same question
-// four times. The service itself is the answer to all of them.
-const serviceById = computed(() => {
-  const byId = new Map<string, Service>()
-  for (const svc of servicesData.value?.items ?? []) {
-    byId.set(svc.serviceId, svc)
-  }
-
-  return byId
 })
 
 const containers = computed(() => data.value?.items ?? [])
@@ -239,37 +223,6 @@ const nodeOptions = computed(() =>
 const activeSheetFilters = computed(
   () => (activeFilter.value !== 'all' ? 1 : 0) + (nodeFilter.value !== '' ? 1 : 0),
 )
-
-// Strip Swarm-task suffix: "service.slot.taskid" → "service"
-const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
-
-function baseWorkloadName(name: string): string {
-  const m = TASK_NAME_RE.exec(name)
-  return m ? m[1]! : name
-}
-
-// fallow-ignore-next-line complexity
-function workloadFor(container: typeof containers.value[number]): CardWorkload | undefined {
-  if (container.serviceId) {
-    const svc = serviceById.value.get(container.serviceId)
-
-    return {
-      id: svc?.name ?? container.serviceId,
-      type: 'swarm',
-      updateStatus: svc?.updateState ?? undefined,
-      decision: svc?.decision ?? undefined,
-      reason: svc?.reason ?? undefined,
-    }
-  }
-  // Both labels or neither: com.docker.compose.project alone says a container was once associated
-  // with a project, not that Compose owns it now — anything can set that label. Grouping a
-  // project-label-only container under Compose would promise a service that has no entry to
-  // reconcile it.
-  if (container.composeProject && container.composeService) {
-    return { id: `${container.composeProject}/${container.composeService}`, type: 'compose' }
-  }
-  return { id: baseWorkloadName(container.name), type: 'standalone' }
-}
 </script>
 
 <template>

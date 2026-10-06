@@ -899,11 +899,69 @@
         {
           "target": "vue",
           "what": "web/src/pages/ContainersPage.vue workloadFor: give a Compose container its owning workload's updateState (and decision/reason) from the workloads projection, so ContainerCard renders the UpdateBadge; standalone keeps \"—\" as containers.md:48 says",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the narrow-project container card heights the restored badges move (user answer 2026-10-06): infra-coredns-1, messaging-rabbitmq-1, monitoring-prometheus, media-jellyfin-1 and open-speed-test (grid row-mates stretch with the row) 241.5px → 220.2px become 241.5px → 226.2px, the value desktop already carries; same scenario, layer, path and kind. They stay undecided card-height differences",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "8315a0cd-d794-4379-9016-e8d62b5f9daf",
+          "finishedAt": "2026-10-06T14:57:48.717Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-values",

@@ -22,6 +22,8 @@ import { flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ContainerCard from '@/components/ContainerCard.vue'
+import { composeWorkloadId } from '@/lib/workloadId'
 import { mountWithI18n } from '@/test/mount'
 import { routerAt, urlOf } from '@/test/router'
 import { makeContainer } from '@/test/fixtures'
@@ -34,11 +36,12 @@ const queryData = vi.hoisted(() => ({
   // instead of answering with the fixture above.
   runContainersQuery: false,
   agents: [] as Record<string, unknown>[],
+  workloads: { items: [] as Record<string, unknown>[] },
   apiFetch: vi.fn(),
 }))
 
-// The page reads four queries with different shapes: containers and services answer {items}, agents
-// and nodes answer bare arrays.
+// The page reads five queries with different shapes: containers, services and workloads answer
+// {items}, agents and nodes answer bare arrays.
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: ({ queryKey, queryFn }: {
     queryKey: readonly unknown[]
@@ -53,7 +56,9 @@ vi.mock('@tanstack/vue-query', () => ({
     }
     const data = kind === 'containers'
       ? queryData.containers
-      : kind === 'services' ? { items: [] } : kind === 'agents' ? queryData.agents : []
+      : kind === 'services' ? { items: [] }
+        : kind === 'workloads' ? queryData.workloads
+          : kind === 'agents' ? queryData.agents : []
 
     return { data: ref(data), isPending: ref(false), isError: ref(false) }
   },
@@ -69,6 +74,11 @@ vi.mock('@/api/client', async (importOriginal) => ({
 vi.mock('@/api/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/services')>()),
   listServices: vi.fn(),
+}))
+
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
+  listWorkloads: vi.fn(),
 }))
 
 vi.mock('@/api/agents', async (importOriginal) => ({
@@ -427,5 +437,46 @@ describe('ContainersPage URL state', () => {
     expect(shown(wrapper)).toEqual([])
     expect(wrapper.get('.facet-chip').text()).toContain('node-gone')
     expect(wrapper.get('.facet-chip').classes()).toContain('facet-chip--active')
+  })
+})
+
+// The Update field shows the owning workload's answer. A Compose workload has carried its own
+// update state since v0.6 Phase 6, so its containers show it rather than the standalone dash.
+describe('ContainersPage update state', () => {
+  afterEach(() => {
+    queryData.workloads = { items: [] }
+  })
+
+  it('gives a Compose container its workload\u2019s update state', async () => {
+    const member = { ...container('ctr-c', 'infra-coredns-1'), agentId: 'agent-1', composeProject: 'infra', composeService: 'coredns' }
+    queryData.containers = { items: [member] }
+    queryData.workloads = {
+      items: [{
+        id: composeWorkloadId('agent-1', 'infra', 'coredns'),
+        updateState: 'current',
+        updateDecision: 'skipped',
+        updateReason: 'running digest matches remote digest',
+      }],
+    }
+
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ContainerCard).props('workload')).toEqual({
+      id: 'infra/coredns',
+      type: 'compose',
+      updateStatus: 'current',
+      decision: 'skipped',
+      reason: 'running digest matches remote digest',
+    })
+  })
+
+  it('leaves a standalone container without one', async () => {
+    queryData.containers = { items: [container('ctr-s', 'open-speed-test')] }
+
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ContainerCard).props('workload')).toEqual({ id: 'open-speed-test', type: 'standalone' })
   })
 })
