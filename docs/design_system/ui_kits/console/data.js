@@ -2056,5 +2056,37 @@ window.DL = (function() {
         }
       }));
 
+  /* One job.run audit event per maintenance run, carrying the run's id, as the controller records
+     it (internal/maintenance/runner_audit.go): the job's name is the target, and the jump opens the
+     run report. The event has no outcome, so its detail is the console's fallback, target type and
+     trigger. rel is floored against the dataset's 14:05 clock, as the console floors it. */
+  const JOB_TARGET = { "image-check": "digest-refresh", "image-scan": "image-scan", prune: "prune" };
+  const DATA_NOW = Date.parse("2026-06-03T14:05:00Z");
+  const relOf = (t) => {
+    const mins = Math.floor((DATA_NOW - Date.parse(t.replace(" ", "T") + ":00Z")) / 60000);
+    if (mins < 1) return "now";
+    if (mins < 60) return mins + "m ago";
+    if (mins < 1440) return Math.floor(mins / 60) + "h ago";
+    return Math.floor(mins / 1440) + "d ago";
+  };
+  const RUN_RESULT = { fail: "failure", warn: "partial" };
+  maintenance.forEach((job) => job.history.forEach((run, i) => {
+    const manual = run.trigger.startsWith("manual");
+    activity.push({
+      t: run.at,
+      rel: relOf(run.at),
+      actor: manual ? run.trigger.replace(/^manual\s*\S+\s*/i, "").trim() || "admin" : "scheduler",
+      action: "job.run",
+      target: JOB_TARGET[job.id],
+      targetType: "job",
+      trigger: manual ? "manual" : "schedule",
+      result: RUN_RESULT[run.outcome] || "success",
+      runId: job.id + ":" + i,
+      detail: "job · " + (manual ? "manual" : "schedule")
+    });
+  }));
+  // Newest first; a stable sort keeps a hand-written row ahead of a run row of the same minute.
+  activity.sort((a, b) => b.t.localeCompare(a.t));
+
   return { nodes, agents, workloads, tasks, containers, resources, consumersOf, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
 })();

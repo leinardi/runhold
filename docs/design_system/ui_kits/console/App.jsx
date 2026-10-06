@@ -847,7 +847,8 @@ function App() {
                                            onCopy={doCopy} onNav={nav} onOpenNode={openNode} />
                     )}
                     {view === "activity" &&
-                        <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
+                        <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer}
+                                  onOpenJob={openJob} />}
                     {view === "settings" &&
                         <Settings key={settingsSection} data={data} initialSection={settingsSection} theme={theme} onTheme={setTheme}
                                   reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}

@@ -243,7 +243,7 @@ const prettyAction = (a) => a.replace(/_/g, " ");
    something filtering cannot. */
 const ACT_DIR = { newest: { label: "Newest first" }, oldest: { label: "Oldest first" } };
 
-function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
+function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob }) {
   const PAGE = 8;
   const [q, setQ] = React.useState("");
   const [dir, setDir] = React.useState("newest");
@@ -256,6 +256,8 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
   /* Row → its subject's detail route. Targets are workload ids, container slots,
      or node ids; anything else (a maintenance job, a registry) has no route. */
   const resolveTarget = (a) => {
+    // A job event carrying a run opens that run's report; a job with no run has no page.
+    if (a.targetType === "job") return a.runId ? { kind: "run", id: a.runId.split(":")[0], label: "View run report" } : null;
     const w = (data.workloads || []).find((x) => x.id === a.target);
     if (w) return { kind: "workload", id: w.id, label: "Open workload " + w.id };
     const c = (data.containers || []).find((x) => x.slot === a.target || x.name === a.target || x.id === a.target);
@@ -268,6 +270,7 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
     if (d.kind === "workload") onOpenWorkload && onOpenWorkload(d.id);
     else if (d.kind === "container") onOpenContainer && onOpenContainer(d.id);
     else if (d.kind === "node") onOpenNode && onOpenNode(d.id);
+    else if (d.kind === "run") onOpenJob && onOpenJob(d.id);
   };
   const facet = (key, label) => {
     const seen = [];
