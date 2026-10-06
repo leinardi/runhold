@@ -241,6 +241,7 @@ function Topbar({
   const closeHealth = React.useCallback(() => setHealthOpen(false), []);
   usePopoverDismiss(healthOpen, closeHealth, React.useMemo(() => [healthBtnRef, healthPopRef], []));
   const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
+  const healthLabel = connLost ? "Controller unreachable" : "Connected";
   return (
       <header className="topbar" role="banner">
         {/* Hamburger — only shown on the mobile breakpoint (off-canvas nav). */}
@@ -259,12 +260,15 @@ function Topbar({
               aria-haspopup="dialog"
               aria-expanded={healthOpen}
               title="Controller connectivity — click for diagnostics"
-              aria-label={connLost ? "Controller unreachable" : "Controller connected"}
+              aria-label={"Controller status: " + healthLabel + ". Open details."}
           >
             <span className="dot" />
-            {connLost ? "Controller unreachable" : "Connected"}
+            {healthLabel}
             <Icon name="chevron-down" size={13} className="faint" />
           </button>
+          {/* The live region cannot live on the trigger (role="status" is not a button's
+            job); it announces a state change that has no banner of its own. */}
+          <span className="sr-only" role="status" aria-live="polite">{healthLabel}</span>
           {healthOpen && (
               <div ref={healthPopRef}>
                 <HealthMenu connLost={connLost} freshness={freshness} agentSummary={agentSummary} />

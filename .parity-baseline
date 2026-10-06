@@ -5,9 +5,7 @@
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
 *	activity	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	activity	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	activity	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	activity	content	banner	extra	status	present when the harness was adopted
 *	activity	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	activity	content	main	changed	button "Load older" → "View run report"	present when the harness was adopted
 *	activity	content	main	changed	text "1–8 of 13" → "scheduler job.run image-scan job · schedule"	present when the harness was adopted
@@ -150,9 +148,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	container/open-speed-test	style	main > columnheader "Network"	width	168.4px → 178.3px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	container/open-speed-test	style	main > columnheader "Network"	width	216.9px → 229.7px	present when the harness was adopted
 *	containers	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	containers	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	containers	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	containers	content	banner	extra	status	present when the harness was adopted
 *	containers	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	containers	content	main > list "Containers"	extra	button "Open container detail for api-gateway.1.g1a7e3"	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
 *	containers	content	main > list "Containers"	missing	button "Open container detail for api-gateway.1.g1a7e3"	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
@@ -222,9 +218,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
 *	dashboard	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	dashboard	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	dashboard	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	dashboard	content	banner	extra	status	present when the harness was adopted
 *	dashboard	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	dashboard	content	main	changed	button "Workloads: 14 · View all workloads" → "Workloads: 9 · View all workloads"	present when the harness was adopted
 *	dashboard	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
@@ -382,9 +376,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "When"	width	135.2px → 169.4px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "When"	width	171.4px → 219.3px	present when the harness was adopted
 *	maintenance	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	maintenance	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	maintenance	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	maintenance	content	banner	extra	status	present when the harness was adopted
 *	maintenance	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	maintenance	content	main	changed	button "Open job Nightly image digest refresh" → "Open digest-refresh"	present when the harness was adopted
 *	maintenance	content	main	changed	button "Open job Scan images (monitor-only)" → "Open image-scan"	present when the harness was adopted
@@ -569,9 +561,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	node/helios	style	main > columnheader "Workload"	width	142.1px → 211.6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	node/helios	style	main > columnheader "Workload"	width	158.8px → 236.4px	present when the harness was adopted
 *	nodes	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	nodes	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	nodes	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	nodes	content	banner	extra	status	present when the harness was adopted
 *	nodes	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node castor"	changed	text "…11 · manager Online Diskpressure 64 / 120 GB reclaimable 8.2 GB 4 services 9 containers 8 vCPU 32 GiB RAM" → "…11 · manager Online Disk 53% used reclaim…	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node castor" > toolbar "Actions for castor"	changed	button "Inspect castor" → "Inspect"	present when the harness was adopted
@@ -1185,11 +1175,8 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	settings/terminal	style	main > columnheader "State"	width	133.7px → 125.7px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/terminal	style	main > columnheader "State"	width	135.2px → 115.4px	present when the harness was adopted
 *	state/controller-lost	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	state/controller-lost	content	banner	changed	button "Controller unreachable" → "Controller status: Controller unreachable. Open details."	present when the harness was adopted
 *	state/controller-lost	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	state/controller-lost	content	banner	extra	status	present when the harness was adopted
 *	state/controller-lost	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
-*	state/controller-lost	content	banner > button "Controller unreachable"	extra	text "Controller unreachable"	present when the harness was adopted
 *	state/controller-lost	content	main	changed	button "Workloads: 14 · View all workloads" → "Workloads: 9 · View all workloads"	present when the harness was adopted
 *	state/controller-lost	content	main	changed	text "…ttention · last checked 4m ago" → "…ttention · last checked now"	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	state/controller-lost	content	main > button "Workloads: 14 · View all workloads"	changed	text "Workloads 14" → "Workloads 9"	present when the harness was adopted
@@ -1519,9 +1506,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/traefik	style	main > columnheader "traefik.2"	width	118.0px → 122.9px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/traefik	style	main > columnheader "traefik.2"	width	148.9px → 155.2px	present when the harness was adopted
 *	workloads	content	banner	changed	button "Account: roberto, Operator" → "Account: roberto, admin"	present when the harness was adopted
-*	workloads	content	banner	changed	button "Controller connected" → "Controller status: Connected. Open details."	present when the harness was adopted
 *	workloads	content	banner	changed	button "Theme: System. Click to switch theme." → "Theme: System · click to switch."	present when the harness was adopted
-*	workloads	content	banner	extra	status	present when the harness was adopted
 *	workloads	content	banner > button "Account: roberto, Operator"	changed	text "ro roberto Operator" → "roberto admin"	present when the harness was adopted
 *	workloads	content	main	changed	text "…ng across the cluster · grouped from Swarm services, Compose …" → "…ng across the cluster · Swarm services, Compose …"	present when the harness was adopted
 *	workloads	content	main > group "Filter workloads"	changed	button "Group: All groups" → "Filter workloads by runhold.group label: All groups"	present when the harness was adopted
