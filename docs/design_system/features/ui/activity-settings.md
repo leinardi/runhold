@@ -36,7 +36,8 @@ on `GET /api/audit`) over the whole matching log with every other filter applied
 value with no matching events is left out. A selected value the menu no longer offers is shown as
 itself, and the chip stays selected. The free-text search narrows the loaded page only, so
 the counts do not reflect it. **Clear filters** appears the moment any control leaves its default, followed by the
-"X of Y events" tally. On a phone the facets collapse into the filter bottom sheet ([Viewports](viewports.md)).
+"X of Y events" tally: the events loaded against every event the filters match, as a paged list
+counts (the search narrows X only). On a phone the facets collapse into the filter bottom sheet ([Viewports](viewports.md)).
 
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 

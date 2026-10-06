@@ -330,7 +330,7 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob
             <button className="btn secondary"><Icon name="download" size={15} />Export</button>
           </div>
         </div>
-        <FilterBar label="Filter activity" shown={all.length} total={data.activity.length} unit="events" dirty={dirty} onClear={clearAll}
+        <FilterBar label="Filter activity" shown={rows.length} total={all.length} unit="events" dirty={dirty} onClear={clearAll}
                    sort={<SortChip label="Time direction" value={dir} onChange={(v) => {
                      setDir(v);
                      setShown(PAGE);
