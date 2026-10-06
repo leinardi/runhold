@@ -88,10 +88,27 @@
         },
         "notes": "No export endpoint exists (api/openapi.yaml has only /api/audit and /api/audit/{operationId}); STATUS.md does not list an audit export. External audit sinks (webhook/syslog) shipped instead."
       },
-      "decision": null,
-      "owned": {},
-      "actions": [],
-      "status": "open",
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The Activity header's Export button is specified, and the console should deliver it rather than carry a disabled placeholder with a stale reason.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "2fc5f9689eb1": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Build audit export: an export endpoint over the same filters as GET /api/audit (api/openapi.yaml first, format to be agreed when it is built; metadata only, no secret values) and wire the Activity Export button to it; drop the \"Export available in v0.4\" reason; docs/STATUS.md row",
+          "done": false
+        }
+      ],
+      "status": "decided",
       "resolution": null
     },
     {
@@ -1213,6 +1230,170 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "compose-detail-sections",
+      "title": "Container-backed workload detail sections: kit renders the Swarm sections, spec v0.6 and Vue the container-backed ones",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^(text \"(Identity & ownership|Compose project|Configuration metadata|Instances \\d|Replicas \\d|Mounts No mounts|com\\.docker\\.compose|JELLYFIN_|RABBITMQ_|No environment variables)|button \"(jellyfin|pollux|helios)\"$|button \"(rabbitmq|castor)\" → \"[0-9a-f]{12}\"$|button \"Open logs\" → \"Restart all\"$)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:343 (Per-type section rendering)",
+          "says": "Identity & ownership: Compose project and service, or the container name; ownership; a copyable container ID. Placement: the nodes its instances run on. Runtime resources: ports, networks and mounts from one instance, named in the section; CPU and memory are sampled per container by Container Detail. Logs support: the instance's log driver. Placement constraints are absent, not empty."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:236, 340, 356, 376",
+          "says": "Compose and Standalone render the Swarm grid: Service name (a link button) / Source / Created; Placement Mode Replicated, node buttons, Replicas, Platform; Runtime resources CPU 8.7% Memory 164 MiB Ports 1 Mounts 2; labels as key value; Logs support with an Open logs button"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:248-375",
+          "says": "Compose project / Compose service / Instances / Ownership / Container ID (copyable); Placement <node>; Runtime resources \"From instance media-jellyfin-1. Other instances of this workload may differ.\"; labels as \"key : value\"; Logs support Log driver json-file, \"Logs for this workload are read from an instance — open them from a row in the Instances section.\""
+        },
+        "notes": "Covers jellyfin and rabbitmq (Compose) and open-speed-test (standalone). Section subheadings, the network IP column, the Image & update card, Recent activity and the instance actions are separate clusters."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Per-type section rendering (v0.6) is the specified layout for container-backed workloads; the kit still shows Swarm-only fields that do not exist for them.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "13a85424ceaf": "*",
+          "462fc0b1cdf5": "*",
+          "46d70ed9af8b": "*",
+          "65042c651c4a": "*",
+          "7dd43914b116": "*",
+          "80c0752307e3": "*",
+          "9c82f6f1b80e": "*",
+          "c446bd0e810b": "*",
+          "dacc5607b322": "*"
+        },
+        "workload/rabbitmq": {
+          "4810afd49635": "*",
+          "6f5cb794b7d8": "*",
+          "89f1e45f12b1": "*",
+          "9aac6d1119c6": "*",
+          "a32e3e910454": "*",
+          "b940572f8298": "*",
+          "e1571f26efc8": "*"
+        },
+        "workload/speedtest": {
+          "3c1c419567a3": "*",
+          "65042c651c4a": "*",
+          "6a14021291b3": "*",
+          "81b0eae63e1c": "*",
+          "8b21254b0d24": "*",
+          "d276c2369497": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx: Compose and standalone workloads render the container-backed sections — Identity (Compose project, Compose service, Instances, Ownership, copyable Container ID; or Container name), Placement as the node list only, Runtime resources from one named instance with no CPU/Mem, labels as \"key : value\", Logs support with the log driver and no Open logs button",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "compose-instance-actions",
+      "title": "Container-backed workload instances: Vue has per-row actions and the All instances bar, the kit's row only opens Container Detail",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > table > rowgroup( > row \"Instance Node State Health / error Age Digest\")?)?$",
+        "kind": "^(extra|missing)$",
+        "detail": "^(button \"(Restart|Stop|Remove) all\"|columnheader \"Actions\"|row \"[^\"]+ Logs Terminal Restart this instance Stop this instance Remove this instance\"|button \"Open container detail for [^\"]+\")$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:468 (Instance Actions v0.6)",
+          "says": "Each instance row carries Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container. \"All instances\" is a separate, confirmed action, never the default. Instances: a row opens Container Detail."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:443-488",
+          "says": "Instances header \"open an instance for full runtime detail →\"; each row is a button \"Open container detail for <name>\" with six data columns and no actions"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/InstancesSection.vue",
+          "says": "\"Instances(1) All instances\" with Restart all / Stop all / Remove all; an Actions column with Logs, Terminal, Restart/Stop/Remove this instance; the instance name is a rowheader button that opens Container Detail"
+        },
+        "notes": "STATUS.md: Compose instance actions shipped in v0.6. Restart all appears only on rabbitmq here because jellyfin and speedtest pair it positionally with the kit's Open logs (owned by compose-detail-sections)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Instance-scoped actions and the separate, confirmed All instances action are the specified v0.6 behaviour for container-backed workloads.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "52ebb61f6c9b": "*",
+          "587f066f77b5": "*",
+          "6c747c58d234": "*",
+          "8715f1372224": "*",
+          "bbe8beca72d3": "*"
+        },
+        "workload/rabbitmq": {
+          "18ba4bc6a60e": "*",
+          "3c37eee053cb": "*",
+          "52ebb61f6c9b": "*",
+          "587f066f77b5": "*",
+          "6c747c58d234": "*",
+          "9f01429e3823": "*"
+        },
+        "workload/speedtest": {
+          "52ebb61f6c9b": "*",
+          "587f066f77b5": "*",
+          "6c747c58d234": "*",
+          "979d215c323b": "*",
+          "e68a67e7f71e": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx container-backed Instances: an \"All instances\" bar with Restart all / Stop all / Remove all, an Actions column with Logs, Terminal, Restart/Stop/Remove this instance, and the instance name as the button that opens Container Detail",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "container-card-compose-update",
@@ -3155,6 +3336,109 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "disabled-reason-tooltip",
+      "title": "Disabled-with-reason controls: kit keeps the reason in the DOM as role=tooltip tied by aria-describedby, Vue mounts it only on hover or focus",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^missing$",
+        "detail": "^tooltip \""
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md:28",
+          "says": "A blocked confirm stays focusable with aria-disabled and points at the reason with aria-describedby (stated for dialogs; silent on toolbar and row actions)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:583",
+          "says": "BlockedBtn: aria-disabled button with aria-describedby=<id>, followed by <span className=\"tip\" role=\"tooltip\" id=<id>>{reason}</span>, always rendered and shown on hover and :focus-within — \"Use for every disabled-with-reason control\""
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ActionBtn.vue (and the row/card action buttons)",
+          "says": "Reka Tooltip: TooltipContent v-if=\"disabled && reason\" is mounted only while the tooltip is open (hover/focus, 300 ms delay), so a screen reader that lands on the aria-disabled button hears no reason until the tooltip opens"
+        },
+        "notes": "33 differences across 13 scenarios: workload toolbars, card and row actions on Workloads and Containers, resource removal (\"In use — removal blocked\"), node and maintenance actions."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The reason for a disabled control has to reach assistive tech without a hover: the kit's always-present tooltip referenced by aria-describedby does that, Vue's open-only tooltip does not.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "0e3807c74340": "*",
+          "7f59416215f9": "*",
+          "8267b904e796": "*",
+          "b1c57cca1b0e": "*",
+          "d42137923b8a": "*",
+          "f8f2774a5aa4": "*"
+        },
+        "maintenance": {
+          "991609bd1ee0": "*"
+        },
+        "node/helios": {
+          "8f992699bde9": "*",
+          "b9abd34c321f": "*",
+          "d859f47effef": "*"
+        },
+        "nodes": {
+          "dc1f7c8de020": "*"
+        },
+        "resources/configs": {
+          "2a86fb0900ef": "*",
+          "ea944a149129": "*"
+        },
+        "resources/networks": {
+          "2237379a5bc7": "*",
+          "274f3e80a7ff": "*",
+          "2938b5404e4b": "*",
+          "7185de1ad598": "*"
+        },
+        "resources/secrets": {
+          "2cce11b7aecc": "*",
+          "6cfe3bfa2ec3": "*",
+          "9141ace25b44": "*",
+          "c31a0f39b3d4": "*",
+          "effede755888": "*"
+        },
+        "resources/volumes": {
+          "165f2ab3d147": "*",
+          "ea899fc233d0": "*"
+        },
+        "workload/rabbitmq": {
+          "613ee0f023e7": "*",
+          "6cf735c6ba90": "*",
+          "ab6f0ffc5662": "*",
+          "c33eecca9e39": "*"
+        },
+        "workload/speedtest": {
+          "db644a571454": "*"
+        },
+        "workloads": {
+          "3a13899df915": "*",
+          "3a64c92e70cf": "*",
+          "e57d85491aa4": "*",
+          "eeb1913d2174": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Every disabled-with-reason control (detail ActionBtn, card and row action buttons, resource removal, node and maintenance actions) keeps its reason in the DOM as role=\"tooltip\" referenced by aria-describedby, shown visually on hover and focus-within as the kit's BlockedBtn does; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "fixture-standalone-workload-name",
