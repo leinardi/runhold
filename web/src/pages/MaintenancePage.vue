@@ -111,7 +111,6 @@ function openJob(jobName: string) {
           :icon="Plus"
           :label="t('maintenance.action.newJob')"
           :reason="t('maintenance.page.newJobBlocked')"
-          size="sm"
           disabled
         />
       </template>
