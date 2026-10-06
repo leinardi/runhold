@@ -1488,6 +1488,241 @@
       }
     },
     {
+      "id": "demo-state-rail",
+      "title": "Demo state switch in the icon rail: kit keeps the full-width labelled button, Vue collapses it to flask and dot",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^sidebar",
+        "kind": "^(changed|padding-left|padding-right|column-gap)$",
+        "detail": "Demo state|^(1[02]px|6px) → "
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/",
+          "says": "silent: a demo-only control, not part of the product"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:4872-4892,3446-3486",
+          "says": ".demo-btn gap 12px, padding 0 10px; the ≤1024px rail rules hide .nav-item .lbl and .side-hint but have no .demo-btn rule, so the label stays in a 44px button"
+        },
+        "vue": {
+          "ref": "web/src/demo/DemoStateSwitch.vue:191-199",
+          "says": ".demo-btn--collapsed { justify-content:center; gap:6px; padding:0 } and the label display:none, so the name falls back to the title \"Demo state — demo build only\""
+        },
+        "notes": "Narrow projects only (1024px = rail). 28 differences / 112 entries."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "In the icon rail the switch shows flask and dot only, centred like the nav links.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "containers": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "dashboard": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "maintenance": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "nodes": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "state/controller-lost": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "workloads": {
+          "750c80a46c74": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "86324cc88e4d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d31e648d03f6": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "fb69c9bad0be": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "console.css ≤1024px rail: .demo-btn centred with gap var(--space-1-5), padding 0 and .lbl hidden; Shell.jsx demo-btn title \"Demo state — demo build only\" so the rail name matches Vue's",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the console.css demo-btn rail rule change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "detail-action-button-size",
       "title": "Detail and page action-bar buttons: kit 34px / 14px padding / 8px gap, Vue 30px / 12px / 6px",
       "match": {
@@ -2648,6 +2883,489 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "sidebar-attention-badges",
+      "title": "Sidebar attention badges: kit counts Dashboard only, Vue badges Dashboard, Workloads and Maintenance with a counted accessible name",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^sidebar > list",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/navigation.md:30-62",
+          "says": "Eligible items: Dashboard, Workloads, Maintenance. Hidden at zero; accessible name includes the count (\"Dashboard, 4 items need attention\"); the badge element itself is aria-hidden."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:150-154",
+          "says": "{n.id === \"dashboard\" && problemCount > 0 && <span className=\"warn-count\" title=...>{problemCount}</span>} — Dashboard only, badge text read into the name (\"Dashboard 8\"; \"8\" in the rail)"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Sidebar.vue:69-108",
+          "says": "attention = { dashboard, workloads, maintenance }; aria-label \"<name>, N items need attention\", badge aria-hidden — matches the spec"
+        },
+        "notes": "Dashboard count 8 vs 9 follows the dashboard Problems projection, which differs separately (dashboard scenario); it is not this cluster's decision. 56 differences / 336 entries, all eight projects, seven scenarios."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "navigation.md defines the eligible items and the counted accessible name; Vue already follows it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "containers": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "dashboard": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "maintenance": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "nodes": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "state/controller-lost": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "workloads": {
+          "0dce0ddafb3b": "*",
+          "5d1079884d0f": "*",
+          "7c609b0d0e67": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bd60a55b5f4": "*",
+          "a3a61e8b6361": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bde37e3c96d8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e0b976246bde": "*",
+          "f49158136d01": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Shell.jsx Sidebar: attention badges on Dashboard (problems), Workloads (workloads needing attention: failed or rolling back) and Maintenance (jobs whose last run failed or was partial), hidden at zero, warn by default and error when a counted item is; the badge aria-hidden and the button aria-label \"<label>, N item(s) need attention\", as Sidebar.vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Shell.jsx sidebar attention badge change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "sidebar-brand-a11y",
+      "title": "Sidebar brand: kit exposes the logo (alt \"Runhold\") and wordmark text, Vue hides both from assistive technology",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^sidebar$",
+        "kind": "^missing$",
+        "detail": "^(img \"Runhold\"|text \"Runhold\")$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/navigation.md:73",
+          "says": "\"Logo and wordmark.\" (silent on a11y)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:129-131",
+          "says": "<img src=logomark.svg alt=\"Runhold\" /> <span className=\"wm\">Run<b>hold</b></span>"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Sidebar.vue:138-151",
+          "says": "<div class=\"sidebar__logo\" aria-hidden=\"true\"><img alt=\"\" …> wordmark</div>"
+        },
+        "notes": "img on all eight projects, text on the four desktop ones (the rail hides the wordmark). 14 differences / 84 entries."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The brand repeats the document title and adds noise before the navigation.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "containers": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "dashboard": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "maintenance": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "nodes": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "state/controller-lost": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "workloads": {
+          "7400e474090c": "*",
+          "cf98de7c260b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Shell.jsx brand: logomark alt=\"\" and the logomark and wordmark aria-hidden, leaving the nav-close button exposed",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Shell.jsx brand a11y change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "sidebar-hint-a11y",
+      "title": "Sidebar shortcut hint: kit exposes \"Press ? for shortcuts · g then a key to navigate\", Vue marks it aria-hidden",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^sidebar$",
+        "kind": "^missing$",
+        "detail": "^text \"Press \\? for shortcuts"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/navigation.md:75",
+          "says": "\"Keyboard shortcut hint pinned at the bottom.\" (silent on a11y)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:168-170",
+          "says": "<div className=\"side-hint\">Press <kbd>?</kbd> for shortcuts · …</div> — readable"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Sidebar.vue:214-231",
+          "says": "<div class=\"sidebar__hint\" aria-hidden=\"true\"> same text"
+        },
+        "notes": "Desktop only (the rail hides the hint on both sides). 7 differences / 28 entries."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The hint is the only on-screen pointer to the shortcuts, and screen-reader users drive the keyboard too.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "containers": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "dashboard": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "maintenance": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "nodes": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "state/controller-lost": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "workloads": {
+          "32f4f3df88a9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Sidebar.vue: drop aria-hidden from .sidebar__hint",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "sidebar-rail-item-padding",
@@ -3818,6 +4536,238 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "topbar-health-name",
+      "title": "Topbar health indicator: kit name \"Controller connected\", Vue \"Controller status: Connected. Open details.\" plus an sr-only status live region",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^banner",
+        "kind": "^(changed|extra)$",
+        "detail": "Controller (connected|unreachable)|^status$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/navigation.md:115-121 · docs/features/ui/accessibility.md:70-76",
+          "says": "silent on the trigger's accessible name; it is a dialog trigger (aria-haspopup=dialog). Connection-lost banners use alert."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:236-247",
+          "says": "aria-label={connLost ? \"Controller unreachable\" : \"Controller connected\"}; no live region"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Topbar.vue:172,189-196 · web/src/i18n/locales/en/shell.json:10",
+          "says": "aria-label \"Controller status: {state}. Open details.\" and a separate sr-only role=status aria-live=polite span, so a degraded state with no banner is still announced"
+        },
+        "notes": "15 differences / 120 entries (seven scenarios plus state/controller-lost)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The longer name says what the control is and that it opens details, and the polite status region announces a degraded state that has no banner.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        },
+        "containers": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        },
+        "dashboard": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        },
+        "maintenance": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        },
+        "nodes": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        },
+        "state/controller-lost": {
+          "6ec63c0afb02": "*",
+          "b6510bc8eb18": "*",
+          "f62890d1d131": "*"
+        },
+        "workloads": {
+          "6ec63c0afb02": "*",
+          "e9f2166614e3": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Shell.jsx health indicator: aria-label \"Controller status: Connected. Open details.\" (\"Controller status: Controller unreachable. Open details.\" when lost), and a sibling sr-only role=\"status\" aria-live=\"polite\" span holding the same state label, as Topbar.vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Shell.jsx health indicator name change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "topbar-theme-name",
+      "title": "Topbar theme toggle: kit name \"Theme: System. Click to switch theme.\", Vue \"Theme: System · click to switch.\"",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^banner$",
+        "kind": "^changed$",
+        "detail": "^button \"Theme: "
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/navigation.md:134-135",
+          "says": "silent on the name: quick theme cycle System → Light → Dark."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:293-297",
+          "says": "title \"Theme: System · click to switch\", aria-label \"Theme: System. Click to switch theme.\" — tooltip and name differ"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Topbar.vue:245-249 · shell.json:53",
+          "says": "aria-label = title + \".\" → \"Theme: System · click to switch.\""
+        },
+        "notes": "7 differences / 56 entries."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "\"Theme: System. Click to switch theme.\" reads as a sentence; the tooltip keeps its short form.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "182a65bfc013": "*"
+        },
+        "containers": {
+          "182a65bfc013": "*"
+        },
+        "dashboard": {
+          "182a65bfc013": "*"
+        },
+        "maintenance": {
+          "182a65bfc013": "*"
+        },
+        "nodes": {
+          "182a65bfc013": "*"
+        },
+        "state/controller-lost": {
+          "182a65bfc013": "*"
+        },
+        "workloads": {
+          "182a65bfc013": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Topbar.vue theme toggle: aria-label \"Theme: {label}. Click to switch theme.\" from its own shell.json key, title unchanged",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "topbar-user-chip-role",
+      "title": "Topbar user chip: kit shows role \"Operator\" with an exposed \"ro\" avatar, Vue the raw role \"admin\" with the avatar aria-hidden",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": null,
+        "path": "^banner",
+        "kind": "^changed$",
+        "detail": "Account: roberto|^text \"ro roberto Operator\""
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/security.md:106 · docs/features/ui/navigation.md:136",
+          "says": "\"Runhold uses a 2-role model: viewer and admin.\" User chip: \"current user name, role, and session controls\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Shell.jsx:302-308",
+          "says": "aria-label=\"Account: roberto, Operator\"; <span className=\"avatar\">ro</span> … <span className=\"ro\">Operator</span> — Operator is not a role the spec defines"
+        },
+        "vue": {
+          "ref": "web/src/layouts/Topbar.vue:258-270",
+          "says": "aria-label=`Account: ${displayName}, ${role}` with role from /api/me (enum viewer|admin), rendered lowercase \"admin\"; avatar initials aria-hidden"
+        },
+        "notes": "14 differences / 112 entries. Open sub-question: whether the role is shown capitalized (\"Admin\") or as the raw enum."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Runhold has two roles, viewer and admin; \"Operator\" is not one. The avatar initials repeat the name read right after them, so they stay aria-hidden as in Vue (follow-up answer).",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "containers": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "dashboard": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "maintenance": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "nodes": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "state/controller-lost": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        },
+        "workloads": {
+          "35bf211afe6a": "*",
+          "d9e34a9f40b3": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Shell.jsx user chip: role \"admin\" as /api/me returns it (aria-label \"Account: roberto, admin\", title \"roberto · admin\"), and the avatar initials aria-hidden",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Shell.jsx user chip role change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "workload-instances-header-padding",
