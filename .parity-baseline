@@ -4,63 +4,7 @@
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
-*	activity	content	main	changed	button "Load older" → "View run report"	present when the harness was adopted
-*	activity	content	main	extra	img "Failed"	present when the harness was adopted
-*	activity	content	main	extra	img "Failed" (#2)	present when the harness was adopted
-*	activity	content	main	extra	img "Failed" (#3)	present when the harness was adopted
-*	activity	content	main	extra	img "Partially applied"	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded"	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#10)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#2)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#3)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#4)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#5)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#6)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#7)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#8)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#9)	present when the harness was adopted
-*	activity	content	main	extra	link "Open container api-gateway.1.g1a7e3"	present when the harness was adopted
-*	activity	content	main	extra	link "Open container jellyfin.1"	present when the harness was adopted
-*	activity	content	main	extra	link "Open workload internal-api"	present when the harness was adopted
 *	activity	content	main	extra	link "Open workload media/jellyfin"	present when the harness was adopted
-*	activity	content	main	extra	link "Open workload postgres"	present when the harness was adopted
-*	activity	content	main	extra	link "Open workload qbittorrent"	present when the harness was adopted
-*	activity	content	main	extra	link "View run report"	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#2)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#3)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#4)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#5)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#6)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#7)	present when the harness was adopted
-*	activity	content	main	extra	link "View run report" (#8)	present when the harness was adopted
-*	activity	content	main	extra	text "Beginning of log"	present when the harness was adopted
-*	activity	content	main	extra	text "ada container.restart api-gateway.1.g1a7e3 failed: not_found"	present when the harness was adopted
-*	activity	content	main	extra	text "roberto job.run digest-refresh job · manual"	present when the harness was adopted
-*	activity	content	main	extra	text "roberto terminal.start jellyfin.1 session accepted on pollux"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run digest-refresh job · schedule"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run digest-refresh job · schedule" (#2)	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run digest-refresh job · schedule" (#3)	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run image-scan job · schedule"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run prune job · schedule"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run prune job · schedule" (#2)	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler job.run prune job · schedule" (#3)	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler refresh.skipped internal-api Refused before anything ran: registry authentication failed"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler refresh.skipped qbittorrent Skipped by policy: semver-pinned"	present when the harness was adopted
-*	activity	content	main	extra	text "scheduler service.image_digest_refresh postgres no change · digest current"	present when the harness was adopted
-*	activity	content	main	extra	time	present when the harness was adopted
-*	activity	content	main	extra	time (#10)	present when the harness was adopted
-*	activity	content	main	extra	time (#11)	present when the harness was adopted
-*	activity	content	main	extra	time (#12)	present when the harness was adopted
-*	activity	content	main	extra	time (#13)	present when the harness was adopted
-*	activity	content	main	extra	time (#14)	present when the harness was adopted
-*	activity	content	main	extra	time (#2)	present when the harness was adopted
-*	activity	content	main	extra	time (#3)	present when the harness was adopted
-*	activity	content	main	extra	time (#4)	present when the harness was adopted
-*	activity	content	main	extra	time (#5)	present when the harness was adopted
-*	activity	content	main	extra	time (#6)	present when the harness was adopted
-*	activity	content	main	extra	time (#7)	present when the harness was adopted
-*	activity	content	main	extra	time (#8)	present when the harness was adopted
-*	activity	content	main	extra	time (#9)	present when the harness was adopted
 *	activity	content	main > button "Export"	attrs	[] → [disabled]	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted

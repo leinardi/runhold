@@ -244,7 +244,7 @@ const prettyAction = (a) => a.replace(/_/g, " ");
 const ACT_DIR = { newest: { label: "Newest first" }, oldest: { label: "Oldest first" } };
 
 function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob }) {
-  const PAGE = 8;
+  const PAGE = 20;
   const [q, setQ] = React.useState("");
   const [dir, setDir] = React.useState("newest");
   const [f, setF] = React.useState({ target: "all", node: "all", action: "all", result: "all", trigger: "all", range: "all" });
@@ -364,9 +364,8 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob
                       <span className="pg-range">1–{rows.length} of {all.length}</span>
                       {atEnd
                           ? <span className="pg-end"><Icon name="flag" size={12} />
-                            {oldestFirst
-                                ? "End of log · latest entry " + all[all.length - 1].t + " UTC"
-                                : "Beginning of log · first entry " + all[all.length - 1].t + " UTC"}
+                            {(oldestFirst ? "End of log · latest entry " : "Beginning of log · first entry ")
+                                + new Date(all[all.length - 1].t.replace(" ", "T") + "Z").toLocaleString()}
                     </span>
                           : <button className="btn ghost sm" disabled={loadingOlder} onClick={loadOlder}>
                             <Icon name="history" size={14} />{loadingOlder ? "Loading…" : oldestFirst ? "Load newer" : "Load older"}

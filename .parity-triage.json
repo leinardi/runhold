@@ -324,11 +324,64 @@
         {
           "target": "harness",
           "what": "Close with activity-stream-pager: the entries left are Vue's rows past the kit's 8-row page",
-          "done": false
+          "done": true
         }
       ],
-      "status": "in-progress",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "data.js carries the per-run job.run events; the adapter maps their runId",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "403e20ca-7a1f-4063-9228-e0ce358b8997",
+          "finishedAt": "2026-10-06T19:53:18.423Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "activity-outcome-icon-label",
@@ -506,16 +559,137 @@
         {
           "target": "vue",
           "what": "web/src/pages/ActivityPage.vue PAGE_SIZE = 20; web/src/components/Pager.vue stream mode gains the pg-range \"1–N of M\" from the query's total, the history icon on Load older/newer, and the flag icon plus the first/last entry time in the end state (formatted by the console's absolute time rule); tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Load older is the ghost small Button with its 14px history icon, as the kit's btn ghost sm; it was a raw button whose dl-btn classes are scoped to the primitive and never applied",
+          "done": true
         },
         {
           "target": "kit",
           "what": "MiscViews.jsx Activity PAGE = 20",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/activity-settings.md Ordering: state the 20-event page, the \"1–N of M\" range and the end-state wording with the first/latest entry time",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": true
+        }
+      ],
+      "status": "done",
+      "resolution": {
+        "note": "20-event pages on both sides; Vue pager gained the kit range, icons and edge time",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "403e20ca-7a1f-4063-9228-e0ce358b8997",
+          "finishedAt": "2026-10-06T19:53:18.423Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "activity-tally",
+      "title": "Activity filter tally: kit counts matching of the whole log (22 of 22), Vue loaded of matching (20 of 22)",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > group \"Filter activity\"$",
+        "kind": "^changed$",
+        "detail": "^text \"22 of 22 events\" → \"20 of 22 events\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:135, activity-settings.md:39",
+          "says": "Workloads: \"X of Y\": loaded cards of total matches; Activity: the \"X of Y events\" tally, meaning unstated"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx Activity FilterBar",
+          "says": "shown={all.length} (every matching event) total={data.activity.length} (the whole log)"
+        },
+        "vue": {
+          "ref": "web/src/pages/ActivityPage.vue:278",
+          "says": "shown=filtered.length (loaded) total=matchingTotal (the server's total for the filters)"
+        },
+        "notes": "Revealed by the 20-event page (activity-stream-pager): with 8 the kit's rows sat on a different pairing."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A paged list counts what is loaded against what matches, as the spec writes for Workloads.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "c428fc57c645": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "MiscViews.jsx Activity FilterBar: shown = the rows loaded, total = every matching event",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md: the tally is loaded events of the matching log",
           "done": false
         },
         {
@@ -3839,6 +4013,60 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "fixture-terminal-start-target",
+      "title": "terminal.start fixture targets the task slot jellyfin.1, but the container is the Compose container media-jellyfin-1",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^button \"Open container media-jellyfin-1\" → \"Open container jellyfin\\.1\"$"
+      },
+      "type": "fixture",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js (activity terminal.start)",
+          "says": "target \"jellyfin.1\"; the kit resolves it through the container's slot and names the jump by the container's name, media-jellyfin-1, and Container Detail filters by name, so it never lists the row"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/audit.ts toAudit",
+          "says": "targetName \"jellyfin.1\" names the jump \"Open container jellyfin.1\""
+        },
+        "notes": "A Compose container has no task slot; the controller records the container's name."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The event names the container as the controller would: media-jellyfin-1.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "a521b2f3de28": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "fixture",
+          "what": "data.js: the terminal.start activity row targets media-jellyfin-1",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "kit-button-ua-color",
@@ -8440,13 +8668,14 @@
       "title": "Workload Recent activity: kit has a Last action line and rows of time, action and detail; Vue has rows of time, action and actor and no Last action",
       "match": {
         "scenarios": [
-          "workload/*"
+          "workload/*",
+          "container/*"
         ],
         "projects": null,
         "layer": "content",
         "path": "^main$",
         "kind": null,
-        "detail": "^text \"(Recent activity |\\d\\d:\\d\\d [AP]M )"
+        "detail": "^text \"(Recent activity |\\d\\d:\\d\\d( [AP]M)? [a-z_]+\\.[a-z_.]+)"
       },
       "type": "conflict",
       "aspect": "content",
@@ -8462,7 +8691,8 @@
         "vue": {
           "ref": "web/src/components/detail/ActivitySection.vue",
           "says": "rows: localized time (\"02:01 PM\"), action, actor (\"roberto\"); no Last action line"
-        }
+        },
+        "notes": "Widened 2026-10-06, confirmed by the user, to traefik's rows re-paired once the kit's dots were labelled and to Container Detail's Recent activity, which ActivitySection also renders."
       },
       "decision": {
         "kind": "verdict",
@@ -8473,6 +8703,9 @@
         "on": "2026-10-06"
       },
       "owned": {
+        "container/media-jellyfin-1": {
+          "4d8cb9054792": "*"
+        },
         "workload/jellyfin": {
           "59b92868410e": "*"
         },
@@ -8485,13 +8718,16 @@
         "workload/traefik": {
           "255dd8a0c236": "*",
           "55596870438e": "*",
+          "a4decc0ac13c": "*",
+          "a6340f1a486d": "*",
+          "a81384d3f9ee": "*",
           "c3ef97a98098": "*"
         }
       },
       "actions": [
         {
           "target": "vue",
-          "what": "ActivitySection.vue on workload detail: a Last action line (most recent Runhold action and result, \"No Runhold actions recorded.\" when none), and rows of result dot, time, action and the outcome detail (the same auditOutcome formatter Activity uses) instead of the actor; tests",
+          "what": "ActivitySection.vue on workload and container detail: a Last action line (most recent Runhold action and result, \"No Runhold actions recorded.\" when none), and rows of result dot, time, action and the outcome detail (the same auditOutcome formatter Activity uses) instead of the actor; tests",
           "done": false
         }
       ],

@@ -127,6 +127,12 @@ backward out of it. The "load" button and end-of-list state follow the direction
 "Beginning of log" vs "Load newer" / "End of log"), because a pager that says *older* while showing
 oldest-first is lying about which way the window grows.
 
+The log loads 20 events at a time. The tail reads "1–N of M" — the events loaded against the whole
+matching log — beside a **Load older** (or **Load newer**) button with the history icon. Once the
+last page is in, the button gives way to a flag and "Beginning of log · first entry <time>" ("End of
+log · latest entry <time>" oldest-first), the time of the last row loaded in the browser's local date
+and time.
+
 Activity deliberately does **not** get the per-column sorting that [Resources](resources.md) has.
 Three reasons, and they are about the kind of surface this is:
 
