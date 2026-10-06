@@ -308,11 +308,13 @@ function Topbar({
                   aria-label={"Theme: " + themeLabel + ". Click to switch theme."}>
             <Icon name={themeIcon} size={16} />
           </button>
-          <button className="user-chip" aria-label="Account: roberto, Operator" title="roberto · Operator">
-            <span className="avatar">ro</span>
+          {/* The role is the /api/me enum (viewer | admin), shown as returned. The
+            initials repeat the name read right after them, so they stay hidden. */}
+          <button className="user-chip" aria-label="Account: roberto, admin" title="roberto · admin">
+            <span className="avatar" aria-hidden="true">ro</span>
             <span className="who">
             <span className="nm">roberto</span>
-            <span className="ro">Operator</span>
+            <span className="ro">admin</span>
           </span>
             <Icon name="chevron-down" size={14} className="faint" />
           </button>
