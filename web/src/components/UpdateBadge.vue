@@ -23,6 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLongPress } from '@/composables/useLongPress'
+import type { ReleaseInfo } from '@/lib/releaseStatus'
 
 type UpdateStatus =
   | 'current'
@@ -39,7 +40,7 @@ type UpdateStatus =
   | 'manifest-mismatch'
   | 'no-credential'
 
-const props = defineProps<{
+export interface UpdateBadgeProps {
   updateStatus?: string
   stale?: boolean
   decision?: string
@@ -48,11 +49,12 @@ const props = defineProps<{
   // necessarily generic across every instance of that state, so the host can only come from
   // the caller's data. Shown in the tooltip only; the visible label stays state-generic.
   reason?: string
-  // The running and newest versions, for major-available only: "Major available — 5.1.4 → 6.0.0".
-  // Both or neither — a range with one end missing says less than the plain label does.
-  from?: string
-  to?: string
-}>()
+  // Names the running and newest versions, for major-available only: "Major available — 5.1.4 →
+  // 6.0.0". Both or neither — a range with one end missing says less than the plain label does.
+  release?: ReleaseInfo
+}
+
+const props = defineProps<UpdateBadgeProps>()
 
 const { t } = useI18n()
 
@@ -96,14 +98,11 @@ const config = computed(() => {
 const label = computed(() => {
   if (!config.value) return ''
 
-  const showRange = props.updateStatus === 'major-available' && props.from && props.to
-  if (!showRange) return config.value.label
+  const from = props.release?.runningTag
+  const to = props.release?.latestMajor
+  if (props.updateStatus !== 'major-available' || !from || !to) return config.value.label
 
-  return t('badges.update.majorAvailable.range', {
-    label: config.value.label,
-    from: props.from,
-    to: props.to,
-  })
+  return t('badges.update.majorAvailable.range', { label: config.value.label, from, to })
 })
 
 const decisionLabels: Record<string, string> = {

@@ -402,9 +402,9 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
           :decision="workload.updateDecision ?? undefined"
           :reason="workload.updateReason ?? undefined"
           :stale="stale"
+          :release="workload.release"
         />
-        <!-- Suppressed beside a major-available update badge, which already names the newer
-             version: two badges saying the same thing is noise, not emphasis. -->
+        <!-- Suppressed beside a major-available update badge, which already names the version. -->
         <ReleaseBadge
           v-if="workload.updateState !== 'major-available'"
           :release="workload.release"

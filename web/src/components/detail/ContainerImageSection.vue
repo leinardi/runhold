@@ -58,8 +58,7 @@ const repoDigests = computed(() => props.container.repoDigests ?? [])
         :update-status="workloadUpdateState"
         :decision="workloadDecision"
         :reason="workloadReason"
-        :from="workloadRelease?.runningTag"
-        :to="workloadRelease?.latestMajor"
+        :release="workloadRelease"
       />
       <span
         v-if="hasDigestDrift"

@@ -69,8 +69,7 @@ const releaseStateLabel = computed(() => {
         :update-status="service.updateState ?? undefined"
         :decision="service.decision ?? undefined"
         :reason="service.reason ?? undefined"
-        :from="service.release?.runningTag"
-        :to="service.release?.latestMajor"
+        :release="service.release"
       />
       <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
            declared reference, the other only what upstream published. Suppressed for

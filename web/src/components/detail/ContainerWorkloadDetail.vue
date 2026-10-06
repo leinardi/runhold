@@ -224,8 +224,7 @@ function openInstance(containerId: string) {
             :update-status="workload.updateState ?? undefined"
             :decision="workload.updateDecision ?? undefined"
             :reason="workload.updateReason ?? undefined"
-            :from="workload.release?.runningTag"
-            :to="workload.release?.latestMajor"
+            :release="workload.release"
           />
           <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
                declared reference, the other only what upstream published. Suppressed for

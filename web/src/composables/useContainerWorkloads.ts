@@ -23,6 +23,8 @@ import { serviceKeys, listServices, type Service } from '@/api/services'
 import { workloadKeys, listWorkloads, type Workload } from '@/api/workloads'
 import type { Container } from '@/api/containers'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
+import type { UpdateBadgeProps } from '@/components/UpdateBadge.vue'
+import type { ReleaseInfo } from '@/lib/releaseStatus'
 import { composeWorkloadId } from '@/lib/workloadId'
 
 // Strip Swarm-task suffix: "service.slot.taskid" → "service"
@@ -31,6 +33,18 @@ const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
 function baseWorkloadName(name: string): string {
   const m = TASK_NAME_RE.exec(name)
   return m ? m[1]! : name
+}
+
+// The card shows no badge at all until a check has answered: an absent state is not "current".
+function cardUpdate(
+  state: string | null | undefined,
+  decision: string | null | undefined,
+  reason: string | null | undefined,
+  release: ReleaseInfo | undefined,
+): UpdateBadgeProps | undefined {
+  if (!state) return undefined
+
+  return { updateStatus: state, decision: decision ?? undefined, reason: reason ?? undefined, release }
 }
 
 // useContainerWorkloads answers, for each container on a list, which workload it belongs to and
@@ -76,9 +90,7 @@ export function useContainerWorkloads() {
     return {
       id: svc?.name ?? serviceId,
       type: 'swarm',
-      updateStatus: svc?.updateState ?? undefined,
-      decision: svc?.decision ?? undefined,
-      reason: svc?.reason ?? undefined,
+      update: cardUpdate(svc?.updateState, svc?.decision, svc?.reason, svc?.release),
     }
   }
 
@@ -88,9 +100,7 @@ export function useContainerWorkloads() {
     return {
       id: `${project}/${service}`,
       type: 'compose',
-      updateStatus: workload?.updateState ?? undefined,
-      decision: workload?.updateDecision ?? undefined,
-      reason: workload?.updateReason ?? undefined,
+      update: cardUpdate(workload?.updateState, workload?.updateDecision, workload?.updateReason, workload?.release),
     }
   }
 

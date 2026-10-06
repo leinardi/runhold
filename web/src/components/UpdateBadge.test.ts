@@ -22,6 +22,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import UpdateBadge from './UpdateBadge.vue'
 import { makeTestI18n } from '@/test/i18n'
+import type { ReleaseInfo } from '@/lib/releaseStatus'
 
 // WorkloadCard.vue and ContainerCard.vue wrap their whole card in role="button" with @click and
 // @keydown handlers that navigate to the detail page on click, Enter, or Space. UpdateBadge is a
@@ -56,6 +57,11 @@ function mountBadgeInsideCard() {
   return { wrapper, navigate }
 }
 
+// A major-available release, as the API reports it; each case sets the versions it is about.
+function release(over: Partial<ReleaseInfo>): ReleaseInfo {
+  return { status: 'major-available', candidates: [], policySource: 'default', ...over } as ReleaseInfo
+}
+
 function mountBadge(props: Record<string, unknown>) {
   return mount(UpdateBadge, { props, global: { plugins: [makeTestI18n()] } })
 }
@@ -70,13 +76,13 @@ describe('UpdateBadge major-available', () => {
   // The two versions are what makes this badge worth reading: "a newer major exists" is only
   // actionable once an operator can see which one they are on and which one to move to.
   it('names both versions when the caller has them', () => {
-    const wrapper = mountBadge({ updateStatus: 'major-available', from: '5.1.4', to: '6.0.0' })
+    const wrapper = mountBadge({ updateStatus: 'major-available', release: release({ runningTag: '5.1.4', latestMajor: '6.0.0' }) })
 
     expect(wrapper.find('.update-badge').text()).toBe('Major available — 5.1.4 → 6.0.0')
   })
 
   it('keeps the plain label when only one end of the range is known', () => {
-    const wrapper = mountBadge({ updateStatus: 'major-available', from: '5.1.4' })
+    const wrapper = mountBadge({ updateStatus: 'major-available', release: release({ runningTag: '5.1.4' }) })
 
     expect(wrapper.find('.update-badge').text()).toBe('Major available')
   })

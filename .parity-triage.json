@@ -3330,7 +3330,7 @@
         "layer": "content",
         "path": "postgres",
         "kind": "^changed$",
-        "detail": "^(?:text \"…ge postgres:16\\.2 Update Current(?: Major 17\\.0)? Node(?:\\(s\\))? castor\" → \"…ge postgres:16\\.2 Update Major available Node|cell \"Current\" → \"Major available\"$)"
+        "detail": "^(?:text \"…ge postgres:16\\.2 Update Current(?: Major 17\\.0)? Node(?:\\(s\\))? castor\" → \"…ge postgres:16\\.2 Update Major available(?: — 16\\.2 → 17\\.0)? Node|cell \"Current\" → \"Major available(?: — 16\\.2 → 17\\.0)?\"$)"
       },
       "type": "conflict",
       "aspect": "content",
@@ -3347,7 +3347,7 @@
           "ref": "web/src/demo/adapter/mappers.ts:205",
           "says": "The D1 overlay, as the controller applies it (internal/imagestate/imagestate.go:136 MajorAvailableOverlay): a workload settled on its own reference with a newer major reads as major-available"
         },
-        "notes": "3 differences: postgres workload card, postgres container card, the postgres:16.2 Update state cell. If the kit fixture becomes update \"major\" with a range, the postgres cards then differ only by the range major-update-range decides."
+        "notes": "3 differences: postgres workload card, postgres container card, the postgres:16.2 Update state cell. If the kit fixture becomes update \"major\" with a range, the postgres cards then differ only by the range major-update-range decides. On 2026-10-06 major-update-range gave Vue's cards and Images table the range, so the three differences re-identified as → \"Major available — 16.2 → 17.0\"; the rule was widened and the cluster extended (user answer: same decision)."
       },
       "decision": {
         "kind": "verdict",
@@ -3359,13 +3359,16 @@
       },
       "owned": {
         "containers": {
-          "3f01d2ab6a9c": "*"
+          "3f01d2ab6a9c": "*",
+          "d1578f1efc97": "*"
         },
         "resources/images": {
-          "1a34dfda2e3c": "*"
+          "1a34dfda2e3c": "*",
+          "399f478cd983": "*"
         },
         "workloads": {
-          "7a7b3acfbd2e": "*"
+          "7a7b3acfbd2e": "*",
+          "7d0d7d663c8b": "*"
         }
       },
       "actions": [
@@ -3553,16 +3556,74 @@
         {
           "target": "vue",
           "what": "Pass :from=\"release?.runningTag\" :to=\"release?.latestMajor\" to UpdateBadge in WorkloadCard.vue:400, ContainerCard.vue:231 (via the card workload) and resources/ImagesTable.vue:225, as the detail sections do",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the undecided resources/images row-level differences (row \"redis:7.2 …\", row \"postgres:16.2 …\") whose detail changes only in the update-state text this fix changes: same scenario, layer, path and kind, then make demo-parity-accept MATRIX=full REASON naming this cluster. If anything else is new, stop",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over (user answers 2026-10-06) the resources/images columnheader \"Update state\" width, 225.9px → 192.0px becoming 225.9px → 240.0px now that a range shows, which stays an undecided table-width difference; and the three postgres differences kit-postgres-major-overlay owns, whose Vue side now carries the range (\"Major available — 16.2 → 17.0\"): same decision, so that cluster's rule is widened to the new detail and extended",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "baf28ad6-a165-45a3-b8df-e3143299f258",
+          "finishedAt": "2026-10-06T15:14:26.070Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "more-actions-name",

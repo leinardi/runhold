@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
+import type { ReleaseInfo } from '@/lib/releaseStatus'
 import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
 import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
@@ -347,6 +348,14 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const wrapper = mountCard(withWorkload({ type: 'compose', updateState }))
 
     expect(wrapper.findComponent(UpdateBadge).props('updateStatus')).toBe(expected)
+  })
+
+  // The Major available badge names the range it found, which only the release carries.
+  it('hands the update badge the release it names the range from', () => {
+    const release: ReleaseInfo = { status: 'major-available', runningTag: '7.2', latestMajor: '7.4', candidates: [], policySource: 'default' }
+    const wrapper = mountCard(withWorkload({ updateState: 'major-available', release }))
+
+    expect(wrapper.findComponent(UpdateBadge).props('release')).toEqual(release)
   })
 
   // The prefixed id is what every link and every future endpoint takes; copying the empty service

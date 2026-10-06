@@ -38,7 +38,7 @@ import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
-import UpdateBadge from './UpdateBadge.vue'
+import UpdateBadge, { type UpdateBadgeProps } from './UpdateBadge.vue'
 import ContainerActionDialog from './confirm/ContainerActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
 import { containerStatus as statusOf } from '@/lib/containerStatus'
@@ -46,9 +46,7 @@ import { containerStatus as statusOf } from '@/lib/containerStatus'
 export interface CardWorkload {
   id: string
   type: 'swarm' | 'compose' | 'standalone'
-  updateStatus?: string
-  decision?: string
-  reason?: string
+  update?: UpdateBadgeProps
 }
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
@@ -229,10 +227,8 @@ const {
       <span class="fk">{{ t('common.field.update') }}</span>
       <span class="fv">
         <UpdateBadge
-          v-if="workload?.updateStatus"
-          :update-status="workload.updateStatus"
-          :decision="workload.decision"
-          :reason="workload.reason"
+          v-if="workload?.update"
+          v-bind="workload.update"
           :stale="stale"
         />
         <span

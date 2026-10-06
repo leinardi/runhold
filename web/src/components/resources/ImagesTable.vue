@@ -226,6 +226,7 @@ function releasePillClass(status: string): string {
                   :update-status="img.updateState ?? undefined"
                   :decision="img.decision ?? undefined"
                   :reason="img.reason ?? undefined"
+                  :release="img.release"
                 />
               </td>
               <td :data-label="t('resources.images.col.release')">
@@ -245,8 +246,7 @@ function releasePillClass(status: string): string {
                 :data-label="t('resources.images.col.size')"
                 class="num faint"
               >
-                <!-- Absent is not zero: nothing has sized this reference, and a 0 B here would
-                     claim an empty image. -->
+                <!-- Absent is not zero: a 0 B here would claim an empty image. -->
                 {{ img.sizeBytes == null ? '—' : formatBytes(img.sizeBytes) }}
               </td>
               <td :data-label="t('resources.images.col.failureClass')">
