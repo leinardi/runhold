@@ -47,22 +47,14 @@ export async function openSide(browser: Browser, driver: SideDriver, project: Pa
   // Fixed, not installed: Date reads the fixture anchor, while timers still run, so the prototype's
   // loading delay and the demo's queries resolve on their own.
   await context.clock.setFixedTime(new Date(FIXTURE_NOW))
-  if (driver.side === 'vue') {
-    // The demo restores density from storage at startup; theme is left on System, like the
-    // prototype, and both follow the emulated colour scheme.
-    await context.addInitScript((density) => {
-      localStorage.setItem('runhold.density', density)
-    }, project.density)
-  }
+  // Both sides restore density from storage at startup, so the Density control and the page agree;
+  // theme is left on System, and both follow the emulated colour scheme.
+  await context.addInitScript((density) => {
+    localStorage.setItem('runhold.density', density)
+  }, project.density)
   const page = await context.newPage()
   await page.goto(driver.startUrl)
   await waitForSettled(page)
-  if (driver.side === 'proto' && project.density === 'compact') {
-    // The prototype keeps density in React state only. It writes the attribute when density
-    // changes and never otherwise, so setting it once after mount holds for the whole scenario.
-    await page.evaluate(() => document.documentElement.setAttribute('data-density', 'compact'))
-    await waitForSettled(page)
-  }
   return { context, page }
 }
 

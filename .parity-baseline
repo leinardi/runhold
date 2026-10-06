@@ -1086,8 +1086,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	settings/agents	style	main > columnheader "Status"	padding-top	10px → 6px	present when the harness was adopted
 *	settings/agents	style	main > columnheader "Status"	width	193.7px → 113.8px	present when the harness was adopted
 *	settings/appearance	content	main	changed	switch "Reduce motion" → ""	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow,light-compact-desktop,light-compact-narrow	settings/appearance	content	main > radiogroup "Density" > radio "Comfortable"	attrs	[checked] → []	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow,light-compact-desktop,light-compact-narrow	settings/appearance	content	main > radiogroup "Density" > radio "Compact"	attrs	[] → [checked]	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Agents"	width	94.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Appearance"	width	125.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Audit sinks"	width	118.0px → 232.0px	present when the harness was adopted
@@ -1097,17 +1095,9 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "RBAC"	width	87.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Registries"	width	110.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Terminal policy"	width	143.0px → 232.0px	present when the harness was adopted
-light-compact-desktop,light-compact-narrow	settings/appearance	style	main > radio "Comfortable"	background-color	rgba(0, 147, 167, 26) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow	settings/appearance	style	main > radio "Comfortable"	background-color	rgba(58, 206, 214, 31) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-compact-desktop,light-compact-narrow	settings/appearance	style	main > radio "Comfortable"	color	rgba(0, 153, 167, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow	settings/appearance	style	main > radio "Comfortable"	color	rgba(58, 207, 210, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
 *	settings/appearance	style	main > radio "Comfortable"	padding-left	14px → 12px	present when the harness was adopted
 *	settings/appearance	style	main > radio "Comfortable"	padding-right	14px → 12px	present when the harness was adopted
 *	settings/appearance	style	main > radio "Comfortable"	width	104.0px → 96.0px	present when the harness was adopted
-light-compact-desktop,light-compact-narrow	settings/appearance	style	main > radio "Compact"	background-color	rgba(0, 0, 0, 0) → rgba(0, 147, 167, 26)	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow	settings/appearance	style	main > radio "Compact"	background-color	rgba(0, 0, 0, 0) → rgba(58, 206, 214, 31)	present when the harness was adopted
-dark-compact-desktop,dark-compact-narrow	settings/appearance	style	main > radio "Compact"	color	rgba(178, 182, 188, 255) → rgba(58, 207, 210, 255)	present when the harness was adopted
-light-compact-desktop,light-compact-narrow	settings/appearance	style	main > radio "Compact"	color	rgba(81, 86, 94, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
 *	settings/appearance	style	main > radio "Compact"	padding-left	14px → 12px	present when the harness was adopted
 *	settings/appearance	style	main > radio "Compact"	padding-right	14px → 12px	present when the harness was adopted
 *	settings/appearance	style	main > radio "Compact"	width	82.0px → 74.0px	present when the harness was adopted
