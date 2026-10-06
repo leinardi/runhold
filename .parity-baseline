@@ -9,17 +9,9 @@
 *	activity	content	main	extra	img "Failed"	present when the harness was adopted
 *	activity	content	main	extra	img "Failed" (#2)	present when the harness was adopted
 *	activity	content	main	extra	img "Failed" (#3)	present when the harness was adopted
-*	activity	content	main	extra	img "Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged"	present when the harness was adopted
 *	activity	content	main	extra	img "Partially applied"	present when the harness was adopted
 *	activity	content	main	extra	img "Succeeded"	present when the harness was adopted
 *	activity	content	main	extra	img "Succeeded" (#10)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#11)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#12)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#13)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#14)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#15)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#16)	present when the harness was adopted
-*	activity	content	main	extra	img "Succeeded" (#17)	present when the harness was adopted
 *	activity	content	main	extra	img "Succeeded" (#2)	present when the harness was adopted
 *	activity	content	main	extra	img "Succeeded" (#3)	present when the harness was adopted
 *	activity	content	main	extra	img "Succeeded" (#4)	present when the harness was adopted
@@ -207,11 +199,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	dashboard	content	main > region "Problems"	changed	button "…d · health check failed task failed" → "…d · health check failed Failed tasks"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
 *	dashboard	content	main > region "Problems"	changed	button "…task exited · OOMKilled replica deficit" → "…task exited · OOMKilled Replica deficit"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
 *	dashboard	content	main > region "Problems"	changed	button "…y authentication failed registry auth failed" → "…y authentication failed Registry auth"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
-*	dashboard	content	main > region "Recent activity"	extra	img "Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged"	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity"	extra	img "Succeeded"	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#2)	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
-*	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
 *	dashboard	style	main > button "View all"	height	17.0px → 15.0px	present when the harness was adopted
 *	dashboard	style	main > button "View all"	padding-left	6px → 0px	present when the harness was adopted
 *	dashboard	style	main > button "View all"	padding-right	6px → 0px	present when the harness was adopted
@@ -1115,11 +1102,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	content	main > region "Problems"	changed	button "…d · health check failed task failed" → "…d · health check failed Failed tasks"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
 *	state/controller-lost	content	main > region "Problems"	changed	button "…task exited · OOMKilled replica deficit" → "…task exited · OOMKilled Replica deficit"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
 *	state/controller-lost	content	main > region "Problems"	changed	button "…y authentication failed registry auth failed" → "…y authentication failed Registry auth"	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
-*	state/controller-lost	content	main > region "Recent activity"	extra	img "Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged"	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded"	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#2)	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
-*	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
 *	state/controller-lost	content	shell-alerts > alert	changed	text "…ntroller. Reconnecting… retry in <n>s · attempt <n> cached data shown · muta…" → "…ntroller. Reconnecting… cached data shown · muta…"	present when the harness was adopted
 *	state/controller-lost	style	main > button "View all"	height	17.0px → 15.0px	present when the harness was adopted
 *	state/controller-lost	style	main > button "View all"	padding-left	6px → 0px	present when the harness was adopted
@@ -1297,13 +1279,8 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "open-speed-test"	width	173.7px → 171.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "open-speed-test"	width	219.3px → 216.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 *	workload/traefik	content	main	changed	text "Instances 2 open an instance for full runtime detail →" → "Instances(2)"	present when the harness was adopted
-*	workload/traefik	content	main	changed	text "Recent activity Last action restarted 14m ago 14:01 service.image_digest_refresh updated sha256:8be4d1b1a…bbaa → sha256:e2109b0d3…3d4e 13:46 service.rest…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "…date available Declared dhi.io/traefik:3 Running sha256:e21097bb4…44a8 Remote sha256:7af3320dd…11ac Update available Digest refresh available · same ref…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "…ilable Rollback detected" → "…ilable Rollback detected Public entrypoint — TLS termination and routing"	present when the harness was adopted
-*	workload/traefik	content	main	extra	img "Succeeded"	present when the harness was adopted
-*	workload/traefik	content	main	extra	img "Succeeded" (#2)	present when the harness was adopted
-*	workload/traefik	content	main	extra	text "01:46 PM service.restart roberto Event timeline 01:47 PM Rollback completed · 2 tasks healthy on previous spec task 01:47 PM Rollback started event 01:47…	present when the harness was adopted
-*	workload/traefik	content	main	extra	text "02:01 PM service.image_digest_refresh roberto"	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "Refresh digest"	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "castor"	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "pollux"	present when the harness was adopted

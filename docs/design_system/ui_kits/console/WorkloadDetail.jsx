@@ -563,8 +563,8 @@ function WorkloadDetail({
                   <div className="act-mini">
                     {acts.map((a, i) => (
                         <div key={i} className="am-row">
-                          <span
-                              className={"am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")} />
+                          <span className={"am-dot " + auditResultKind(a.result)} role="img"
+                              title={auditResultLabel(a.result)} aria-label={auditResultLabel(a.result)} />
                           <span className="am-t mono">{a.t.slice(11)}</span>
                           <span className="am-action mono">{a.action}</span>
                           <span className="am-detail subtle">{a.detail}</span>

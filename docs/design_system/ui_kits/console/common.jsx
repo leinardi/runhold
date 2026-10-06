@@ -209,6 +209,28 @@ function typeLabel(t) {
               : t;
 }
 
+/* An audit result's name and colour, as the console words and paints it (auditResultLabel,
+   eventKind). The name is the icon's accessible name, so the colour is never the only signal;
+   indeterminate is neutral, not amber, because it is an absence of knowledge, not a degraded
+   outcome. */
+const AUDIT_RESULT_LABEL = {
+  success: "Succeeded",
+  failure: "Failed",
+  partial: "Partially applied",
+  indeterminate: "Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged"
+};
+
+function auditResultLabel(result) {
+  return AUDIT_RESULT_LABEL[result] || result;
+}
+
+function auditResultKind(result) {
+  if (result === "success") return "ok";
+  if (result === "failure") return "danger";
+  if (result === "indeterminate") return "unknown";
+  return "warn";
+}
+
 /* Canonical digest display — one truncation rule everywhere (cross-cutting 12.1):
    always sha256:<first 9>…<last 4>. Inputs may arrive pre-truncated or full. */
 function fmtDigest(d) {
@@ -762,7 +784,7 @@ function SearchInput({ value, onChange, placeholder, width = 240 }) {
   );
 }
 
-Object.assign(window, { ReleaseBadge, ReleasePill, hasNewRelease, releaseLatest, projectOf, QuickFilters, FilterBar, facetOptions });
+Object.assign(window, { auditResultLabel, auditResultKind, ReleaseBadge, ReleasePill, hasNewRelease, releaseLatest, projectOf, QuickFilters, FilterBar, facetOptions });
 Object.assign(window, {
   Pill,
   StatusPill,

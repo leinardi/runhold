@@ -199,7 +199,8 @@ function ActivityRows({ rows, compact, onNav, onOpenTarget, resolveTarget }) {
           return (
               <div key={i} className="act-row">
                 <RelTime className="act-t" rel={a.rel} abs={a.t + " UTC"} dateTime={a.t.replace(" ", "T") + "Z"} />
-                <span className={"act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")}>
+                <span className={"act-ic " + auditResultKind(a.result)} role="img"
+                      title={auditResultLabel(a.result)} aria-label={auditResultLabel(a.result)}>
             <Icon name={ACT_ICON[a.action] || "dot"} size={14} />
           </span>
                 <span className="act-actor">{a.actor}</span>

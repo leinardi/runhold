@@ -2223,6 +2223,17 @@ button {
     background: var(--surface-3);
 }
 
+.act-ic.danger {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
+/* indeterminate: neutral, an absence of knowledge rather than a degraded outcome. */
+.act-ic.unknown {
+    color: var(--fg-subtle);
+    background: var(--surface-2);
+}
+
 .act-actor {
     color: var(--fg-muted);
     font-weight: var(--weight-semibold);
@@ -4654,6 +4665,10 @@ button {
 
 .am-dot.info {
     background: var(--info);
+}
+
+.am-dot.unknown {
+    background: var(--fg-subtle);
 }
 
 .am-t {
