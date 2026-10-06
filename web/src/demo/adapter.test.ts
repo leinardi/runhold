@@ -234,6 +234,16 @@ describe('demo release fixtures', () => {
     expect(qbittorrent?.updateState).not.toBe('major-available')
   })
 
+  // The controller reports a checked, up-to-date image as 'current', and the console shows that
+  // as a pill; null would mean no check has answered, which is a different claim.
+  it('reports a current workload as current, on the service and on the workload projection', () => {
+    const services = adapter.listServicesData(new URLSearchParams({ limit: '500' })).items
+    const workloads = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+
+    expect(services.find(service => service.name === 'api-gateway')?.updateState).toBe('current')
+    expect(workloads.find(item => item.name === 'coredns')?.updateState).toBe('current')
+  })
+
   // Absent and 'none' are different claims, so a workload the fixtures say nothing about carries no
   // release object at all rather than one asserting the repository publishes nothing newer.
   it('carries the release onto the workload projection and the chip count', () => {

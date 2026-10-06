@@ -851,6 +851,38 @@
       }
     },
     {
+      "id": "container-card-compose-update",
+      "title": "Container cards: a Compose container shows \"—\" for Update; the kit shows its workload's update pill",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\" > button \"Open container detail for (?:infra-coredns-1|messaging-rabbitmq-1|monitoring-prometheus…)\"$",
+        "kind": "^changed$",
+        "detail": "Update Current Node .* → .*Update — Node "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "vue": {
+          "ref": "web/src/pages/ContainersPage.vue:268",
+          "says": "workloadFor: a Compose container gets { id, type: 'compose' } with no updateStatus, so ContainerCard.vue:232 renders \"—\"; only a Swarm task container takes svc.updateState"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:347",
+          "says": "the container card shows its workload's update value, \"Current\" for coredns, rabbitmq and prometheus"
+        },
+        "notes": "Found while fixing demo-update-current-null. Workload.updateState is populated for Compose workloads since v0.6 Phase 6 (api/openapi.yaml:961). Spec evidence still to gather before deciding."
+      },
+      "decision": null,
+      "owned": {},
+      "actions": [],
+      "status": "open",
+      "resolution": null
+    },
+    {
       "id": "container-card-values",
       "title": "Container detail cards: kit and spec have copyable IDs, a Name row, a node link and agent and state pills; Vue shows plain text",
       "match": {
@@ -1924,7 +1956,7 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > list \"(?:Workloads|Containers)\" > button \"Open (?!prometheus\")",
+        "path": "^main > list (?:\"Workloads\" > button \"Open (?!prometheus\")|\"Containers\" > button \"Open container detail for (?:api-gateway|backup-runner)\\.)",
         "kind": "^changed$",
         "detail": "Update Current (?:(?:Minor|Patch) \\S+ )?Node.* → .*Update (?:—|Minor|Patch) "
       },
@@ -1943,7 +1975,7 @@
           "ref": "docs/features/ui/workloads.md:72",
           "says": "Update pill: Defaults to `Current` when `updateState` is absent"
         },
-        "notes": "The controller returns updateState \"current\" for a checked, up-to-date workload (internal/imagestate/imagestate.go:270; api/openapi.yaml:397 enum), and UpdateBadge.vue renders it as \"Current\". 8 differences: api-gateway, coredns, rabbitmq cards; 5 container cards. Excluded: postgres (major-available overlay, a separate question) and the prometheus card, whose text also carries the group tag — after the fix it re-identifies, differing only in \"Current\"."
+        "notes": "The controller returns updateState \"current\" for a checked, up-to-date workload (internal/imagestate/imagestate.go:270; api/openapi.yaml:397 enum), and UpdateBadge.vue renders it as \"Current\". 8 differences: api-gateway, coredns, rabbitmq cards; 5 container cards. Excluded: postgres (major-available overlay, a separate question) and the prometheus card, whose text also carries the group tag — after the fix it re-identifies, differing only in \"Current\". The Compose container cards (infra-coredns-1, messaging-rabbitmq-1, monitoring-prometheus) were released on 2026-10-06 into container-card-compose-update: ContainersPage.vue never gives a Compose container an update state, which the adapter cannot change. The release took the whole containers scenario, so the two Swarm container cards this fix removed (api-gateway.2, backup-runner.1) are no longer recorded as owned."
       },
       "decision": {
         "kind": "confirmation",
@@ -1954,13 +1986,6 @@
         "on": "2026-10-06"
       },
       "owned": {
-        "containers": {
-          "1f7d7e91d752": "*",
-          "4760edd5c777": "*",
-          "55b6378650c9": "*",
-          "5705639174ad": "*",
-          "b3833c0b75bc": "*"
-        },
         "workloads": {
           "55ef7150b1a0": "*",
           "b81a50134aaf": "*",
@@ -1971,16 +1996,74 @@
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/mappers.ts getServiceUpdateState: return 'current' for update 'current' (null only when the fixture has no update); keep overlayRelease raising settled workloads; update the adapter tests that pin null",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over undecided baselined differences re-identified only by the restored \"Current\" text (the prometheus workload card, which also carries the group tag, and any other card or detail text): same scenario, layer, path and kind, detail differing only in \"Current\", then make demo-parity-accept MATRIX=full REASON=\"re-identified by the demo's current update state (demo-update-current-null)\". If anything else is new, stop",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the narrow-project card heights the restored pill moves (user answer 2026-10-06): api-gateway and coredns workload cards 241.0px → 238.0px become 241.0px → 239.0px, and the api-gateway.1, api-gateway.2, backup-runner.1 and infra-coredns-1 container cards 241.5px → 220.2px become 241.5px → 226.2px, the values desktop already carries; same scenario, layer, path and kind. They stay undecided card-height differences",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "2613dd27-ad31-42db-bff7-895a0a44f8e2",
+          "finishedAt": "2026-10-06T13:55:06.807Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "detail-action-button-size",

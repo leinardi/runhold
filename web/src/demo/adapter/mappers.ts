@@ -192,8 +192,9 @@ const validUpdateStates: ReadonlySet<string> = new Set([
 
 export function getServiceUpdateState(_status: string, update: string): UpdateState {
   // Transient Docker service update states (updating/paused/complete) are not image
-  // intelligence states — omit them until a dedicated service-update-status field exists.
-  if (!update || update === 'current') return null
+  // intelligence states — omit them until a dedicated service-update-status field exists. A
+  // current workload stays 'current', as the controller reports a checked, up-to-date image.
+  if (!update) return null
   if (update === 'available') return 'update-available'
   // The prototype's own word for the state release detection produces (D1): the workload is
   // current on its own reference and a newer major exists behind another one.
@@ -210,8 +211,8 @@ const OVERLAY_ELIGIBLE: ReadonlySet<string> = new Set([
 ])
 
 // `update` is the fixture's own word, because a null state is two different things here: a workload
-// that is genuinely current, and one whose transient Docker state getServiceUpdateState omits. Only
-// the first is settled on its reference, and only a settled workload is raised.
+// whose fixture names no update at all, and one whose transient Docker state getServiceUpdateState
+// omits. Only the first is settled on its reference, and only a settled workload is raised.
 export function overlayRelease(
   state: UpdateState,
   release: DLRelease | undefined,
@@ -221,7 +222,7 @@ export function overlayRelease(
 
   const known = state ?? null
   const settled = known === null
-    ? (update === '' || update === 'current')
+    ? update === ''
     : OVERLAY_ELIGIBLE.has(known)
 
   return settled ? 'major-available' : state
