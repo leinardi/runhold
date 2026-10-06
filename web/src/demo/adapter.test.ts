@@ -193,7 +193,7 @@ describe('demo release fixtures', () => {
     expect(postgres?.release?.runningTag).toBe('16.2')
     expect(postgres?.release?.latestMajor).toBe('17.0')
     expect(postgres?.replicasRunning).toBe(postgres?.replicasDesired)
-    // The D1 overlay: a workload settled on its own reference is raised to major-available.
+    // Current on its own reference with a newer major elsewhere reads major-available (D1).
     expect(postgres?.updateState).toBe('major-available')
   })
 
