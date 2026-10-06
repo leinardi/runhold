@@ -650,32 +650,6 @@ const busy = computed(() => run.running.value)
   outline-offset: 2px;
 }
 
-.tbl-wrap {
-  overflow-x: auto;
-}
-
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.tbl th,
-.tbl td {
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tbl thead th {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.tbl .num,
 .acts-h {
   text-align: right;
 }

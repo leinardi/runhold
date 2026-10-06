@@ -1351,51 +1351,30 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	workload/jellyfin	content	main > toolbar "Actions for jellyfin" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Destination"	width	183.6px → 192.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Destination"	width	221.5px → 231.8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Digest"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Digest"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Digest"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Digest"	width	239.8px → 94.4px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Digest"	width	302.7px → 119.1px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Instance"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Instance"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Instance"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Instance"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Instance"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Instance"	width	172.6px → 175.1px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Instance"	width	217.9px → 221.1px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Digest"	width	239.8px → 90.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Digest"	width	302.7px → 114.8px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Instance"	width	172.6px → 170.2px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Instance"	width	217.9px → 214.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Mode"	width	108.7px → 113.9px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Mode"	width	131.1px → 137.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Network"	width	357.7px → 392.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Network"	width	433.0px → 472.8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Node"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Node"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Node"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Node"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "Node"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Node"	width	115.1px → 111.2px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Node"	width	145.3px → 140.4px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Node"	width	115.1px → 113.5px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Node"	width	145.3px → 143.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Proto"	width	101.8px → 208.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Proto"	width	123.2px → 251.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Published"	width	147.2px → 301.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Published"	width	178.2px → 363.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Source"	width	304.3px → 284.6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Source"	width	367.0px → 342.9px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "State"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "State"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "State"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "State"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/jellyfin	style	main > columnheader "State"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "State"	width	160.1px → 156.9px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "State"	width	202.1px → 198.1px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "State"	width	160.1px → 157.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "State"	width	202.1px → 199.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Target"	width	108.7px → 222.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Target"	width	131.6px → 268.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Type"	width	134.7px → 141.2px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Type"	width	162.5px → 170.1px	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,light-comfortable-desktop,light-comfortable-narrow	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	height	47.0px → 42.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	172.6px → 175.1px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	217.9px → 221.1px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	172.6px → 170.2px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "media-jellyfin-1"	width	217.9px → 214.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 *	workload/rabbitmq	content	main	changed	button "rabbitmq" → "5af0c2e70b8d"	present when the harness was adopted; re-identified by dropping the short-ID ellipsis (container-short-id-ellipsis)
 *	workload/rabbitmq	content	main	changed	text "Compose project messaging Source Compose service Created 2026-02-28 Placement Mode Replicated Nodes" → "Placement helios Runtime resources From instance …	present when the harness was adopted
 *	workload/rabbitmq	content	main	changed	text "Configuration metadata Labels com.docker.compose.project messaging com.docker.compose.service rabbitmq Environment variables · values redacted RABBITMQ_D…	present when the harness was adopted
@@ -1432,44 +1411,24 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — terminal unavailable"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Destination"	width	303.4px → 292.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Destination"	width	365.9px → 352.3px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Digest"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Digest"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Digest"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Digest"	width	225.9px → 67.9px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Digest"	width	285.2px → 72.5px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Instance"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Instance"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Instance"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Instance"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Instance"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Instance"	width	215.5px → 575.9px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Instance"	width	272.1px → 732.9px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Digest"	width	225.9px → 67.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Digest"	width	285.2px → 69.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Instance"	width	215.5px → 599.9px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Instance"	width	272.1px → 737.8px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Mode"	width	117.3px → 126.8px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Mode"	width	97.3px → 105.2px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Network"	width	357.7px → 432.5px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Network"	width	433.0px → 521.2px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Node"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Node"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Node"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Node"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "Node"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Node"	width	108.4px → 56.9px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Node"	width	136.9px → 60.8px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Node"	width	108.4px → 57.2px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Node"	width	136.9px → 59.4px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Proto"	width	119.9px → 251.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Proto"	width	99.0px → 208.3px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Published"	width	143.3px → 301.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Published"	width	173.4px → 363.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Source"	width	210.0px → 204.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Source"	width	253.3px → 245.8px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "State"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "State"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "State"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "State"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/rabbitmq	style	main > columnheader "State"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "State"	width	150.8px → 57.4px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "State"	width	190.4px → 61.3px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "State"	width	150.8px → 59.8px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "State"	width	190.4px → 62.0px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Target"	width	115.4px → 222.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/rabbitmq	style	main > columnheader "Target"	width	139.7px → 268.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/rabbitmq	style	main > columnheader "Type"	width	120.6px → 130.4px	present when the harness was adopted
@@ -1506,45 +1465,24 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	missing	tooltip "Monitor-only — Runhold will not act on this workload."	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workload/speedtest	content	main > toolbar "Actions for open-speed-test" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-*	workload/speedtest	style	main > columnheader "Digest"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Digest"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Digest"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Digest"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Digest"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Digest"	width	239.4px → 94.2px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Digest"	width	302.3px → 119.0px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Instance"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Instance"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Instance"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Instance"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Instance"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Instance"	width	173.7px → 176.3px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Instance"	width	219.3px → 222.5px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Digest"	width	239.4px → 90.8px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Digest"	width	302.3px → 114.7px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Instance"	width	173.7px → 171.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Instance"	width	219.3px → 216.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Network"	width	357.7px → 313.7px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Network"	width	433.0px → 378.0px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Node"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Node"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Node"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Node"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "Node"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Node"	width	114.9px → 111.0px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Node"	width	145.1px → 140.2px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Node"	width	114.9px → 113.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Node"	width	145.1px → 143.1px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Proto"	width	101.8px → 208.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Proto"	width	123.2px → 251.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Published"	width	147.2px → 301.3px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Published"	width	178.2px → 363.0px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "State"	height	39.5px → 36.5px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "State"	padding-bottom	10px → 8px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "State"	padding-left	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "State"	padding-right	14px → 12px	present when the harness was adopted
-*	workload/speedtest	style	main > columnheader "State"	padding-top	10px → 8px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "State"	width	159.8px → 156.6px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "State"	width	201.8px → 197.8px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "State"	width	159.8px → 157.6px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "State"	width	201.8px → 199.0px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "Target"	width	108.7px → 222.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Target"	width	131.6px → 268.0px	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,light-comfortable-desktop,light-comfortable-narrow	workload/speedtest	style	main > columnheader "open-speed-test"	height	47.0px → 42.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "open-speed-test"	width	173.7px → 176.3px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "open-speed-test"	width	219.3px → 222.5px	present when the harness was adopted
+dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "open-speed-test"	width	173.7px → 171.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
+dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "open-speed-test"	width	219.3px → 216.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 *	workload/traefik	content	main	changed	text "Configuration metadata Labels com.docker.stack.namespace edge traefik.enable true runhold.group edge runhold.description Public entrypoint — TLS terminat…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "Instances 2 open an instance for full runtime detail →" → "Instances(2)"	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "Mounts" → "Network"	present when the harness was adopted
