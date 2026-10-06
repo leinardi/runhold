@@ -258,8 +258,10 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob
   const resolveTarget = (a) => {
     // A job event carrying a run opens that run's report; a job with no run has no page.
     if (a.targetType === "job") return a.runId ? { kind: "run", id: a.runId.split(":")[0], label: "View run report" } : null;
-    const w = (data.workloads || []).find((x) => x.id === a.target);
-    if (w) return { kind: "workload", id: w.id, label: "Open workload " + w.id };
+    // A Compose service is recorded as "<project>/<service>", the name the console shows for it.
+    const w = (data.workloads || []).find((x) => x.id === a.target
+        || (x.compose && x.compose + "/" + (x.composeService || x.id) === a.target));
+    if (w) return { kind: "workload", id: w.id, label: "Open workload " + a.target };
     const c = (data.containers || []).find((x) => x.slot === a.target || x.name === a.target || x.id === a.target);
     if (c) return { kind: "container", id: c.id, label: "Open container " + (c.name || c.id) };
     const n = (data.nodes || []).find((x) => x.id === a.target);

@@ -4,7 +4,6 @@
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
-*	activity	content	main	extra	link "Open workload media/jellyfin"	present when the harness was adopted
 *	activity	content	main > button "Export"	attrs	[] → [disabled]	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted
