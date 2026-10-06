@@ -181,8 +181,14 @@ function outcomeHint(outcome: string): string | undefined {
   color: var(--fg-subtle);
 }
 
+/* No global .mono exists, so the class needs a rule in scope. */
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* As the Instances Digest cell writes a digest. */
 .dig {
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--fg-muted);
 }
 </style>
