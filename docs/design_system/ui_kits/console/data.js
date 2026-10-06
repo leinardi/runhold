@@ -286,7 +286,11 @@ window.DL = (function() {
         ro: true
       }],
       envNames: ["TZ"],
-      labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+      // The runhold.* labels its container declares, lifted onto the workload as the server does.
+      labels: {
+        "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus",
+        "runhold.group": "observability", "runhold.description": "Metrics store for the cluster dashboards"
+      }
     }),
     wl({
       id: "qbittorrent",

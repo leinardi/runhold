@@ -6602,17 +6602,39 @@
       "actions": [
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Workloads.jsx card status row: render the runhold.group label as a quiet tag after the StatusBadge when present, with a console.css rule matching Vue's .wcard-group (WorkloadCard.vue:795)",
-          "done": false
+          "what": "docs/design_system/ui_kits/console/Workloads.jsx card status row: render the runhold.group label as a quiet tag after the StatusBadge when present, with a console.css rule matching Vue's .wcard-group (WorkloadCard.vue:795); and lift prometheus's runhold.group and runhold.description from its container onto the data.js workload's labels, as the server lifts them, so the card has the label to show",
+          "done": true
         },
         {
           "target": "upstream",
-          "what": "Record the Workloads.jsx group tag and its console.css rule in docs/engineering/design-system-upstream.md",
-          "done": false
+          "what": "Record the Workloads.jsx group tag, its console.css rule and the prometheus label lift in docs/engineering/design-system-upstream.md",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "f259446e-975b-43b0-bf6c-99a4b9713d57",
+          "finishedAt": "2026-10-06T15:41:55.154Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "workloads"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "workload-instances-header-padding",

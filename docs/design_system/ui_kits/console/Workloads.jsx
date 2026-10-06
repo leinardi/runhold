@@ -130,6 +130,8 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
 
         <div className="wcard-status">
           <StatusBadge status={w.status} pulse />
+          {/* The runhold.group label (workloads.md § Status row), quieter than the badges beside it. */}
+          {w.labels && w.labels["runhold.group"] && <span className="wcard-group">{w.labels["runhold.group"]}</span>}
           {w.stale && !(w.flags || []).includes("agent-offline") && <ConditionBadge kind="agent-offline" />}
           {(w.flags || []).map((b) => <ConditionBadge key={b} kind={b} />)}
         </div>
