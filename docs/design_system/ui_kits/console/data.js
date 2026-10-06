@@ -1957,7 +1957,7 @@ window.DL = (function() {
       rel: "10h ago",
       actor: "roberto",
       action: "terminal.start",
-      target: "jellyfin.1",
+      target: "media-jellyfin-1",
       targetType: "container",
       node: "pollux",
       trigger: "manual",
