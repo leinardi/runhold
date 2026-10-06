@@ -86,7 +86,7 @@ function DemoStatePanel({ connLost, onToggleConn, shellMode, onSetShellMode }) {
   return (
       <div className="demo-wrap">
         <button ref={btnRef} className={"demo-btn" + (open ? " open" : "")} onClick={() => setOpen((o) => !o)}
-                aria-haspopup="menu" aria-expanded={open} title="Demo state — UI-kit only">
+                aria-haspopup="menu" aria-expanded={open} title="Demo state — demo build only">
           <Icon name="flask-conical" size={16} />
           <span className="lbl">Demo state</span>
           <span className={"demo-dot" + (connLost ? " bad" : "")} />

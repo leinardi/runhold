@@ -4902,6 +4902,33 @@ html {
     color: var(--fg-muted);
 }
 
+/* Tablet icon rail: flask and dot only, centred like the nav items. Mobile
+   off-canvas restores the labelled button. Kept after the base rule so the
+   cascade lets it win. */
+@media (max-width: 1024px) {
+    .demo-btn {
+        justify-content: center;
+        gap: var(--space-1-5);
+        padding: 0;
+    }
+
+    .demo-btn .lbl {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .demo-btn {
+        justify-content: flex-start;
+        gap: var(--space-3);
+        padding: 0 var(--space-2-5);
+    }
+
+    .demo-btn .lbl {
+        display: inline;
+    }
+}
+
 .demo-dot {
     width: 7px;
     height: 7px;
