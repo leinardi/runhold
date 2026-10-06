@@ -126,9 +126,10 @@ function Sidebar({ view, onNav, attention, navOpen, onClose, connLost, onToggleC
   const parent = VIEW_PARENT[view] || view;
   return (
       <nav className={"sidebar" + (navOpen ? " open" : "")} role="navigation" aria-label="Main">
+        {/* The brand repeats the document title, so only the close button is exposed. */}
         <div className="brand">
-          <img src="../../assets/logomark.svg" alt="Runhold" />
-          <span className="wm">Run<b>hold</b></span>
+          <img src="../../assets/logomark.svg" alt="" aria-hidden="true" />
+          <span className="wm" aria-hidden="true">Run<b>hold</b></span>
           <button className="nav-close" aria-label="Close navigation" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
 

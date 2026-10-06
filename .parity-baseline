@@ -73,9 +73,7 @@
 *	activity	content	main	extra	time (#9)	present when the harness was adopted
 *	activity	content	main > button "Export"	attrs	[] → [disabled]	present when the harness was adopted
 *	activity	content	main > group "Filter activity"	changed	text "13 of 13 events" → "22 of 22 events"	present when the harness was adopted
-*	activity	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d Image Reference jellyfin/jellyfin:10.9 Image ID s…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
@@ -181,9 +179,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	containers	content	main > list "Containers" > button "Open container detail for traefik.1.x8d4f2"	changed	text "…raefik.1.x8d4f2 traefik · Uptime 14m Swarm" → "…raefik.1.x8d4f2 traefik Uptime 14m Swarm"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	containers	content	main > list "Containers" > button "Open container detail for traefik.2.k1m9c7"	changed	text "…raefik.2.k1m9c7 traefik · Uptime 14m Swarm" → "…raefik.2.k1m9c7 traefik Uptime 14m Swarm"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	containers	content	main > list "Containers" > button "Open container detail for vault.1.v1a2u3"	changed	text "vault.1.v1a2u3 vault · Uptime 21d Swarm" → "vault.1.v1a2u3 vault Uptime 21d Swarm"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	containers	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	main > button "Open container detail for api-gateway.1.g1a7e3"	height	241.5px → 220.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	style	main > button "Open container detail for api-gateway.1.g1a7e3"	height	241.5px → 226.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	main > button "Open container detail for api-gateway.2.g2b8f4"	height	241.5px → 220.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
@@ -233,9 +229,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#2)	present when the harness was adopted
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
 *	dashboard	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
-*	dashboard	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	dashboard	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	dashboard	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	dashboard	style	main > button "Containers: 12 / 16 · View all containers"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -421,9 +415,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "2026-05-31 04:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "View audit entries for this run of Weekly prune"	changed	button "View audit entries for this run of Weekly prune" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > row "When Job Result Detail Duration Links"	missing	columnheader "Links"	present when the harness was adopted
-*	maintenance	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
@@ -546,9 +538,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	nodes	content	main > list "Nodes" > button "Open node pollux" > toolbar "Actions for pollux"	changed	button "Inspect pollux" → "Inspect"	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node rhea"	changed	text "… · worker Degraded Disk 51 / 120 GB reclaimable 3.4 GB 1 services 3 containers 4 vCPU 16 GiB RAM" → "… · worker Degraded Disk 43% used reclaimable 3.4 G…	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node rhea" > toolbar "Actions for rhea"	changed	button "Inspect rhea" → "Inspect"	present when the harness was adopted
-*	nodes	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 *	nodes	style	main > button "Open node castor"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node pollux"	height	249.0px → 242.0px	present when the harness was adopted
@@ -1173,9 +1163,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#3)	present when the harness was adopted
 *	state/controller-lost	content	main > region "Recent activity"	extra	img "Succeeded" (#4)	present when the harness was adopted
 *	state/controller-lost	content	shell-alerts > alert	changed	text "…ntroller. Reconnecting… retry in <n>s · attempt <n> cached data shown · muta…" → "…ntroller. Reconnecting… cached data shown · muta…"	present when the harness was adopted
-*	state/controller-lost	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	state/controller-lost	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	state/controller-lost	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	state/controller-lost	style	main > button "Containers: 12 / 16 · View all containers"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -1511,9 +1499,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	content	main > list "Workloads" > button "Open traefik"	changed	text "Rollback detected Image …" → "edge Rollback detected Image …"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open traefik" > toolbar "Actions for traefik"	changed	button "More actions for traefik" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open vault" > toolbar "Actions for vault"	changed	button "More actions for vault" → "More actions"	present when the harness was adopted
-*	workloads	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar	missing	text "Runhold"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open api-gateway"	height	241.0px → 238.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open backup-runner"	height	241.0px → 239.0px	present when the harness was adopted
