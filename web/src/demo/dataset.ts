@@ -279,6 +279,8 @@ export interface DLActivity {
   // AuditEvent.outcome; left unknown here because the union is defined by the generated types and
   // the fixtures are plain data.
   outcome?: unknown
+  /** A job.run event's run, "<maintenance fixture id>:<history index>". */
+  runId?: string
 }
 
 // DLTimelineEntry is one row of a workload's event timeline. text is what the design-system kit

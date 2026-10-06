@@ -126,3 +126,19 @@ describe('demo audit adapter', () => {
     expect(drifted).toEqual([])
   })
 })
+
+// data.js carries the job.run event the controller records for each maintenance run, and its run
+// id has to be the one the maintenance adapter serves, or the run-report jump opens nothing.
+describe('demo job.run events', () => {
+  it('records one job.run per maintenance run, linked to that run', async () => {
+    const { listMaintenanceRunsData } = await import('@/demo/adapter/maintenance')
+    const runs = listMaintenanceRunsData(new URLSearchParams({ limit: '200' })).items
+    const jobRuns = events().filter(e => e.action === 'job.run' && e.runId)
+
+    expect(jobRuns.map(e => e.runId).sort()).toEqual(runs.map(r => r.runId).sort())
+    for (const event of jobRuns) {
+      const run = runs.find(r => r.runId === event.runId)
+      expect(event).toMatchObject({ targetType: 'job', targetId: run?.jobName, actor: run?.actor, trigger: run?.trigger })
+    }
+  })
+})

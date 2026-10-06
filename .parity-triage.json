@@ -309,20 +309,25 @@
         {
           "target": "kit",
           "what": "data.js: one job.run (job.dry_run for a dry run) event per maintenanceRuns entry, with its runId, actor, trigger and the result its status maps to, and the detail Vue renders for an event with no outcome (\"job · schedule\" / \"job · manual\"); MiscViews.jsx resolveTarget/openTarget open the run report for a job event with a runId, labelled \"View run report\"",
-          "done": false
+          "done": true
         },
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/audit.ts: once data.js carries the per-run events, map their runId in toAudit and drop the toJobRunAudit merge, so each run appears once",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Close with activity-stream-pager: the entries left are Vue's rows past the kit's 8-row page",
           "done": false
         }
       ],
-      "status": "decided",
+      "status": "in-progress",
       "resolution": null
     },
     {

@@ -17,12 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { slugToId } from '../ids'
 import { relativeToISO } from '../time'
 import { DL } from '../dataset'
-import { countFacet, nodeId, serviceId, containerId, auditId, type AuditEvent, type AuditFacets, type PaginationMeta, type MaintenanceRun } from './mappers'
+import { countFacet, nodeId, serviceId, containerId, auditId, maintRunId, type AuditEvent, type AuditFacets, type PaginationMeta } from './mappers'
 import { NODE_SLUGS } from './indexes'
-import { ALL_MAINT_RUNS } from './maintenance'
 
 // The fixture states its own target type. It used to be guessed from the action name's prefix,
 // which only worked while the fixtures spelled actions with underscores: the real vocabulary is
@@ -72,44 +70,17 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
     result: resolveAuditResult(a.result),
     errorDetails: null,
     outcome: a.outcome as AuditEvent['outcome'],
+    ...(a.runId ? { runId: maintRunId(a.runId) } : {}),
     startedAt: relativeToISO(a.t),
     endedAt: relativeToISO(a.t),
   }
 }
 
-function runStatusToAuditResult(status: MaintenanceRun['status']): AuditEvent['result'] {
-  if (status === 'failed') return 'failure'
-  if (status === 'partial') return 'partial'
-  return 'success'
-}
-
-// One job.run/job.dry_run audit event per maintenance run, carrying its runId — mirrors
-// internal/maintenance/runner.go's recordRunAudit so Activity ↔ run-report linking has
-// something to demo (maintenance.md §10.7).
-function toJobRunAudit(run: MaintenanceRun): AuditEvent {
-  return {
-    operationId: slugToId('audit:job-run:' + run.runId),
-    runId: run.runId,
-    trigger: run.trigger,
-    actor: run.actor ?? 'scheduler',
-    targetType: 'job',
-    targetId: run.jobName,
-    targetName: run.jobName,
-    nodeId: null,
-    action: run.dryRun ? 'job.dry_run' : 'job.run',
-    result: runStatusToAuditResult(run.status),
-    errorDetails: null,
-    startedAt: run.startedAt,
-    endedAt: run.endedAt ?? null,
-  }
-}
-
-// Merge free-form activity fixtures with one synthetic job.run event per maintenance run so
-// Activity ↔ run-report deep links (?runId=) have real data on both sides in demo mode.
-const ALL_AUDIT: AuditEvent[] = [
-  ...DL.activity.map((a, i) => toAudit(a, i)),
-  ...ALL_MAINT_RUNS.map(toJobRunAudit),
-].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+// data.js carries one job.run event per maintenance run, with the run's fixture key, so Activity ↔
+// run-report deep links (?runId=) resolve to the run the maintenance adapter serves.
+const ALL_AUDIT: AuditEvent[] = DL.activity
+  .map((a, i) => toAudit(a, i))
+  .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
 const AUDIT_BY_ID = new Map(ALL_AUDIT.map(e => [e.operationId, e]))
 

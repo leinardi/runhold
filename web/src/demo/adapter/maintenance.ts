@@ -251,7 +251,7 @@ const RUNS_BY_FIXTURE_ID = new Map(
 )
 
 const ALL_JOBS: Job[] = MAINTENANCE_JOBS_FX.map(fx => toJob(fx, RUNS_BY_FIXTURE_ID.get(fx.id) ?? []))
-export const ALL_MAINT_RUNS: MaintenanceRun[] = MAINTENANCE_JOBS_FX.flatMap(fx => RUNS_BY_FIXTURE_ID.get(fx.id) ?? [])
+const ALL_MAINT_RUNS: MaintenanceRun[] = MAINTENANCE_JOBS_FX.flatMap(fx => RUNS_BY_FIXTURE_ID.get(fx.id) ?? [])
 
 const JOB_BY_NAME = new Map(ALL_JOBS.map(j => [j.name, j]))
 export const JOB_FIXTURE_BY_NAME = new Map(MAINTENANCE_JOBS_FX.map(fx => [JOB_NAME_BY_FIXTURE_ID[fx.id]!, fx]))

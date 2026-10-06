@@ -5,7 +5,6 @@
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
 *	activity	content	main	changed	button "Load older" → "View run report"	present when the harness was adopted
-*	activity	content	main	changed	text "1–8 of 13" → "scheduler job.run image-scan job · schedule"	present when the harness was adopted
 *	activity	content	main	extra	img "Failed"	present when the harness was adopted
 *	activity	content	main	extra	img "Failed" (#2)	present when the harness was adopted
 *	activity	content	main	extra	img "Failed" (#3)	present when the harness was adopted
@@ -63,7 +62,6 @@
 *	activity	content	main	extra	time (#8)	present when the harness was adopted
 *	activity	content	main	extra	time (#9)	present when the harness was adopted
 *	activity	content	main > button "Export"	attrs	[] → [disabled]	present when the harness was adopted
-*	activity	content	main > group "Filter activity"	changed	text "13 of 13 events" → "22 of 22 events"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	button "media-jellyfin-1 pollux this instance" → "media-jellyfin-1 Current"	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
 *	container/media-jellyfin-1	content	main	changed	text "Exposed ports 8096/tcp Published bindings" → "Published"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d Image Reference jellyfin/jellyfin:10.9 Image ID s…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
