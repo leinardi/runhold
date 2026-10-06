@@ -256,3 +256,14 @@ describe('Topbar three-state health indicator', () => {
     expect(tooltip).toContain(popover.props('freshness') as string)
   })
 })
+
+// The name reads as a sentence; the tooltip keeps its short form.
+describe('Topbar theme toggle', () => {
+  it('names the current theme and what a click does', () => {
+    const wrapper = mountWithI18n(Topbar, { stubs })
+    const toggle = wrapper.find('.topbar__theme-toggle')
+
+    expect(toggle.attributes('aria-label')).toBe('Theme: System. Click to switch theme.')
+    expect(toggle.attributes('title')).toBe('Theme: System · click to switch')
+  })
+})

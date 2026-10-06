@@ -127,12 +127,9 @@ async function refreshData() {
 }
 
 const themeMeta = computed(() => THEME_META[theme.value])
-const themeButtonLabel = computed(() => {
-  const label = theme.value === 'light' ? t('shell.topbar.theme.light')
-    : theme.value === 'dark' ? t('shell.topbar.theme.dark')
-    : t('shell.topbar.theme.system')
-  return t('shell.topbar.theme.label', { label })
-})
+const themeName = computed(() => theme.value === 'light' ? t('shell.topbar.theme.light')
+  : theme.value === 'dark' ? t('shell.topbar.theme.dark')
+  : t('shell.topbar.theme.system'))
 
 function cycleTheme() {
   const nextTheme: Theme = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'
@@ -244,8 +241,8 @@ function cycleTheme() {
 
       <button
         class="topbar__icon-btn topbar__theme-toggle"
-        :aria-label="`${themeButtonLabel}.`"
-        :title="themeButtonLabel"
+        :aria-label="t('shell.topbar.theme.ariaLabel', { label: themeName })"
+        :title="t('shell.topbar.theme.label', { label: themeName })"
         @click="cycleTheme"
       >
         <component

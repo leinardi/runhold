@@ -51,6 +51,7 @@
       "controllerUnreachableTitle": "Controller unreachable — can't refresh",
       "theme": {
         "label": "Theme: {label} · click to switch",
+        "ariaLabel": "Theme: {label}. Click to switch theme.",
         "system": "System",
         "light": "Light",
         "dark": "Dark"
