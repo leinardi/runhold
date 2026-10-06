@@ -13,9 +13,9 @@
         "updates": "Updates available",
         "newRelease": "New releases"
       },
-      "typeFilterAriaLabel": "Filter workloads by type",
-      "projectFilterAriaLabel": "Filter workloads by Compose project or Swarm stack",
-      "groupFilterAriaLabel": "Filter workloads by runhold.group label",
+      "typeFacet": "Type",
+      "projectFacet": "Project",
+      "groupFacet": "Group",
       "type": {
         "all": "All types",
         "swarm": "Swarm",

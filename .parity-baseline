@@ -1410,9 +1410,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/traefik	style	main > columnheader "traefik.2"	width	118.0px → 122.9px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/traefik	style	main > columnheader "traefik.2"	width	148.9px → 155.2px	present when the harness was adopted
 *	workloads	content	main	changed	text "…ng across the cluster · grouped from Swarm services, Compose …" → "…ng across the cluster · Swarm services, Compose …"	present when the harness was adopted
-*	workloads	content	main > group "Filter workloads"	changed	button "Group: All groups" → "Filter workloads by runhold.group label: All groups"	present when the harness was adopted
-*	workloads	content	main > group "Filter workloads"	changed	button "Project: All projects" → "Filter workloads by Compose project or Swarm stack: All projects"	present when the harness was adopted
-*	workloads	content	main > group "Filter workloads"	changed	button "Type: All types" → "Filter workloads by type: All types"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	extra	button "Open backup-runner"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	extra	button "Open payments"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	missing	button "Open backup-runner"	present when the harness was adopted

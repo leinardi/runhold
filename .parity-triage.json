@@ -6438,11 +6438,33 @@
         {
           "target": "vue",
           "what": "WorkloadsPage.vue:306/313/322: pass the short facet labels \"Type\", \"Project\", \"Group\" to FacetChip as ContainersPage and NodesPage do, and drop the typeFilterAriaLabel/projectFilterAriaLabel/groupFilterAriaLabel keys from workloads.json",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "e5894df0-52bc-4422-af6a-98a252f58d67",
+          "finishedAt": "2026-10-06T14:27:31.124Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "workloads"
+          ],
+          "complete": true
+        }
+      }
     }
   ]
 }

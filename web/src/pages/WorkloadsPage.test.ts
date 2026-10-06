@@ -89,10 +89,10 @@ function selectFacet(wrapper: Awaited<ReturnType<typeof mountPage>>, label: stri
   return chip!.vm.$emit('update:modelValue', value)
 }
 
-// The facets are addressed by their accessible name, which is what an operator reads.
-const TYPE_FACET = 'Filter workloads by type'
-const PROJECT_FACET = 'Filter workloads by Compose project or Swarm stack'
-const GROUP_FACET = 'Filter workloads by runhold.group label'
+// The facets are addressed by their label, which FacetChip reads out as "<label>: <value>".
+const TYPE_FACET = 'Type'
+const PROJECT_FACET = 'Project'
+const GROUP_FACET = 'Group'
 
 function facetShown(wrapper: Awaited<ReturnType<typeof mountPage>>, label: string): boolean {
   return wrapper.findAllComponents(FacetChip)

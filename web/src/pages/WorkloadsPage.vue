@@ -303,14 +303,14 @@ function loadMore() {
 
         <FacetChip
           v-model="typeFilter"
-          :label="t('workloads.page.typeFilterAriaLabel')"
+          :label="t('workloads.page.typeFacet')"
           :all-label="t('workloads.page.type.all')"
           :options="typeOptions"
         />
         <FacetChip
           v-if="projects.length || projectFilter"
           v-model="projectFilter"
-          :label="t('workloads.page.projectFilterAriaLabel')"
+          :label="t('workloads.page.projectFacet')"
           :all-label="t('workloads.page.project.all')"
           :options="projectOptions"
         />
@@ -319,7 +319,7 @@ function loadMore() {
         <FacetChip
           v-if="groups.length || groupFilter"
           v-model="groupFilter"
-          :label="t('workloads.page.groupFilterAriaLabel')"
+          :label="t('workloads.page.groupFacet')"
           :all-label="t('workloads.page.group.all')"
           :options="groupOptions"
         />
