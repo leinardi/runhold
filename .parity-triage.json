@@ -1318,18 +1318,16 @@
     },
     {
       "id": "compose-image-card",
-      "title": "Container-backed Image & update card: kit and spec show declared, running and remote digests with the refresh status, Vue shows the image and release state only",
+      "title": "Workload Image & update card: kit and spec show declared, running and remote digests with the refresh status and action; Vue shows less (container-backed: image and release only; Swarm: no remote digest, status or action)",
       "match": {
         "scenarios": [
-          "workload/jellyfin",
-          "workload/rabbitmq",
-          "workload/speedtest"
+          "workload/*"
         ],
         "projects": null,
         "layer": "content",
         "path": "^main$",
-        "kind": "^changed$",
-        "detail": "^(text \"(…update Update available Declared|Image & update Current Declared|…e & update Monitor only Declared)|button \"Refresh digest\" → \"[0-9a-f]{12}\"$)"
+        "kind": "^(changed|missing)$",
+        "detail": "^(text \"(…update Update available Declared|Image & update Current Declared|…e & update Monitor only Declared|…date available Declared)|button \"Refresh digest\"( → \"[0-9a-f]{12}\")?$)"
       },
       "type": "conflict",
       "aspect": "content",
@@ -1344,8 +1342,9 @@
         },
         "vue": {
           "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:216-246",
-          "says": "KV Image <ref>, ReleasePanel (\"Release state Release check failed — Runhold could not list this repository's tags…\", \"Minor available · 4.1 available\", \"Version scheme not read\") and the refreshBlockedReason; no digests, no refresh status line, no in-card button. The Swarm card (SwarmWorkloadDetail) does show the three digests."
-        }
+          "says": "KV Image <ref>, ReleasePanel (\"Release state Release check failed — Runhold could not list this repository's tags…\", \"Minor available · 4.1 available\", \"Version scheme not read\") and the refreshBlockedReason; no digests, no refresh status line, no in-card button. The Swarm card (ImageUpdateSection.vue) shows Declared ref and Running digest only, with no Remote digest, status line or in-card action either."
+        },
+        "notes": "Corrected 2026-10-06: the evidence first said the Swarm card shows all three digests; it does not (traefik shows Declared ref and Running only). Widened 2026-10-06 to the Swarm card (traefik) by the user's confirmation that the same decision covers it."
       },
       "decision": {
         "kind": "verdict",
@@ -1365,12 +1364,21 @@
         },
         "workload/speedtest": {
           "b4c159ed7c23": "*"
+        },
+        "workload/traefik": {
+          "1a29b7a548b9": "*",
+          "83895edca3bb": "*"
         }
       },
       "actions": [
         {
           "target": "vue",
-          "what": "ContainerWorkloadDetail.vue Image & update: the Declared / Running / Remote digest rows and the refresh status line with its available action, as SwarmWorkloadDetail renders them, keeping the ReleasePanel and the server's refreshBlockedReason; tests",
+          "what": "ContainerWorkloadDetail.vue Image & update: Declared / Running / Remote digest rows and the refresh status line with its available action, as the spec's Image section shows them, keeping the ReleasePanel and the server's refreshBlockedReason; share the rows with ImageUpdateSection.vue rather than a second copy; tests",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/ImageUpdateSection.vue (Swarm): the Remote digest row when a remote digest is known, the refresh status line (\"Digest refresh available · same reference, new digest. Runhold can apply this.\" and its counterparts) and the available action in the card; tests",
           "done": false
         }
       ],
@@ -7003,6 +7011,233 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "swarm-identity",
+      "title": "Swarm workload Identity & ownership: kit has Service name, copyable short Service ID and Source; Vue has the full Service ID as text and Group; the spec lists all of them",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^missing$",
+        "detail": "^(text \"Identity & ownership Service name |button \"x7k2p9d4m1qa\"$|text \"Stack edge Source Swarm service )"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298 (Section Grid), 389 (Required Information)",
+          "says": "Identity & ownership: Service ID, name, stack/compose label, runhold.group (v0.7, when set), created timestamp; Ownership/source: \"Swarm service\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:235",
+          "says": "Service name traefik / Service ID (CopyableId x7k2p9d4m1qa) / Stack edge / Source Swarm service / Created 2026-04-02; no Group row"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:227, web/src/demo/adapter/mappers.ts:233",
+          "says": "Service ID e0a2b074-151b-482f-861b-171bcb55e0a2 as plain mono text / Stack edge / Group edge / Created; no Service name, no Source. The demo adapter replaces data.js serviceId \"x7k2p9d4m1qa\" with a generated UUID"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec's identity list is the union both sides should show: Service name, copyable Service ID, Stack, Group when set, Source, Created.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "236b0f16c0de": "*",
+          "744bc21a962b": "*",
+          "e259f71f3700": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx Swarm Identity & ownership: add the Group row (runhold.group) when set",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "SwarmWorkloadDetail.vue identityRows: Service name and Source (\"Swarm service\") rows, the Service ID as a CopyableId; tests",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts: the service's serviceId comes from data.js (x7k2p9d4m1qa) rather than a generated UUID, wherever the demo answers by service id",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "swarm-refresh-history",
+      "title": "Swarm workload Refresh history table: Vue shows the service's digest refresh history, the kit has no such section",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > table > rowgroup( > row \"(443 443 tcp|80 80 tcp|Network|Published Target Proto|Type Source Destination Mode|bind [^\"]*|edge_proxy|ingress|volume [^\"]*)\")?)?$",
+        "kind": null,
+        "detail": "^(table|text \"Mounts\" → \"Network\"|text \"Networks\" → \"Placement .*|text \"…es not change your IaC\\. Placement Mode Replicated Nodes\" → .*|row \"\\d+/\\d+/\\d+, [^\"]*\"|cell .*|columnheader .*)$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:359, docs/STATUS.md:30",
+          "says": "\"Update & rollback forensics, digest refresh history and placement constraints are absent, not empty\" for a container-backed workload, which implies a Swarm service has them; the Section Grid table lists ten sections and no Refresh history"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx",
+          "says": "no refresh history anywhere: after forensics come Placement, Runtime resources (ports, networks, mounts), Configuration, Logs support, Instances"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:116, web/src/components/RefreshHistoryTable.vue",
+          "says": "listServiceRefreshHistory feeds a \"Refresh history\" table (Started, Outcome, Actor, Old digest, New digest, Detail) after the forensics"
+        },
+        "notes": "The extra table shifts every later table pairing on traefik, so the ports, networks and mounts cell differences are its knock-on; once the kit has the table, the Networks IP column (see the network IP cluster) is what remains."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A Swarm service's digest refresh history is shipped and useful; the kit and the spec's section grid should show it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "06402bb92eee": "*",
+          "0717d3c74db6": "*",
+          "0ae1602c46ea": "*",
+          "102af0ba6c03": "*",
+          "10c3b80d6b93": "*",
+          "14e0bd00c747": "*",
+          "18382294a649": "*",
+          "20d9f689137c": "*",
+          "27ca5b534d2e": "*",
+          "2b15ff450ffa": "*",
+          "351aeb47dd64": "*",
+          "3881f034c1cc": "*",
+          "3b4d9fd3c730": "*",
+          "3ccbc1656f08": "*",
+          "3f43d64d8b6f": "*",
+          "435de2352b0e": "*",
+          "488048a83a1b": "*",
+          "497d42067fcd": "*",
+          "50abe4c7b3b9": "*",
+          "5d5ee0cdffdb": "*",
+          "613e0d5d488f": "*",
+          "66c9573f81e1": "*",
+          "6b5fc860f1fc": "*",
+          "7693121d4968": "*",
+          "78447fec39e7": "*",
+          "80b30f3d0564": "*",
+          "83588c190c24": "*",
+          "888f19f45660": "*",
+          "8b466a7683e9": "*",
+          "965e4bfb8fee": "*",
+          "96935b9c93ec": "*",
+          "9da73d1475b0": "*",
+          "a398b9be6e86": "*",
+          "afa1f9722b3d": "*",
+          "b0ee5949a99e": "*",
+          "c25d953ea74a": "*",
+          "c3b3da99214e": "*",
+          "c4fc8d2dac14": "*",
+          "d98289f30188": "*",
+          "da9ad710a1d4": "*",
+          "e967e807c300": "*",
+          "ede168c01437": "*",
+          "f83fc96d2909": "*",
+          "fc09eb73623a": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx Swarm detail: a Refresh history section after the forensics, a table of Started, Outcome, Actor, Old digest, New digest, Detail, with data.js fixture rows for traefik matching what the demo shows",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/workloads.md Section Grid: add the Refresh history section (Swarm only) with its columns and data source",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "swarm-rollback-signal",
+      "title": "Swarm workload rollback signal: kit shows the \"Rollback completed.\" banner, Vue's signal stack has no rollback signal",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^missing$",
+        "detail": "^status$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:283 (Signal Stack)",
+          "says": "Rollback detected / paused / completed — danger (warn when completed) — service.forensics.rollback; title reflects the phase. Also Registry auth failed, Job completed, Distroless / no shell"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:209",
+          "says": "status \"Rollback completed. Update paused after task failures, then rolled back to the previous spec\""
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:204",
+          "says": "signals: agent offline / reachability unknown, failed, updating, unsupported log driver — no rollback, registry auth, job completed or distroless signal"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec's signal stack is the contract: a rollback, a registry auth failure, a completed job and a distroless image each raise their banner.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "c87674b69dca": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "SwarmWorkloadDetail.vue signals: add Rollback detected / paused / completed (danger, warn when completed, title by phase, body the update message), Registry auth failed, Job completed and Distroless / no shell, in the spec's priority order; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "topbar-health-name",
