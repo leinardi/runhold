@@ -1974,6 +1974,67 @@
       }
     },
     {
+      "id": "container-workload-restart",
+      "title": "Container-backed workload Restart: kit enables it in the action bar, Vue disables it because the workload-level wiring is not built",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "> button \"Restart\"$",
+        "kind": "^attrs$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:375",
+          "says": "Restart and Remove are specified for the sole-instance case too, but the workload-level wiring is not built ... for now they are disabled with that reason on the other two kinds and remain instance-scoped in the Instances section"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx (action bar)",
+          "says": "Restart enabled on single-instance Compose (jellyfin) and standalone (open-speed-test) workloads"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/WorkloadDetailHeader.vue:181",
+          "says": "Restart aria-disabled with the not-built reason on container-backed workloads"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The sole-instance wiring is frontend-only over container endpoints that already exist (restart, stop, remove with audit and preflight), so it should be built rather than left disabled.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "e46f7ab8e130": "*"
+        },
+        "workload/speedtest": {
+          "3312163e513f": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Sole-instance workload-level actions on container-backed workloads: useWorkloadActionReasons lifts the swarmOnly gate for Restart and Remove when soleInstance resolves (multi-instance keeps the use-the-rows reason); useWorkloadDetailActions dispatches them to restartContainer/deleteContainer for the sole container, confirmed through InstanceActionDialog (Compose/IaC recreation warning, protect-label override); Stop in the overflow menu for Compose and standalone workloads, offered only while the container runs; command palette and deep links read the same gate; tests",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/workloads.md:375 and the Required Actions paragraph: Restart, Stop and Remove resolve to the sole backing container like Logs, Terminal and Inspect; drop \"is not built\" / \"for now\"; docs/STATUS.md row",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "container-workload-signals",
       "title": "Container-backed workload signal stack: kit shows the agent-offline and unsupported-log-driver banners, Vue has no signal stack there",
       "match": {
@@ -7136,6 +7197,61 @@
       "resolution": null
     },
     {
+      "id": "swarm-instances-names",
+      "title": "Swarm Instances: kit titles the section with a bare count and the hint \"open an instance for full runtime detail →\" and names each row \"Open container detail for <slot>\"; Vue writes \"(2)\", no hint, and a row's name is its whole text",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > table > rowgroup)?$",
+        "kind": "^changed$",
+        "detail": "^(text \"Instances 2 open an instance for full runtime detail →\" → \"Instances\\(2\\)\"|button \"Open container detail for traefik\\.\\d\" → .*)$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:444",
+          "says": "Clicking or keyboard-opening an instance with a known container ID opens Container Detail; a task with no container opens task details; silent on names and the section title"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:443, 459; DetailParts.jsx:89",
+          "says": "Section count as a faint mono number, right slot \"open an instance for full runtime detail →\"; <tr role=\"button\" aria-label=\"Open container detail for traefik.1\"> (\"Open task details for …\" without a container)"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/TaskInstancesSection.vue:65, Section.vue:42, i18n en/detail.json count \"({n})\"",
+          "says": "\"Instances(2)\", no hint; <tr role=\"button\" tabindex=\"0\"> with no aria-label, so its name is \"traefik.1 castor — 14m sha256:e21097bb4…44a8\""
+        },
+        "notes": "The count format \"({n})\" comes from the shared Section component, so a change reaches every detail section with a count."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Each instance row needs a name that says what activating it does, the hint tells the operator rows open, and a section count reads as a bare number.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "64fbe4cd7209": "*",
+          "86ef2b09feb7": "*",
+          "ce2a449649d1": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Section.vue count as a bare faint number (i18n detail.count, every detail section with a count); TaskInstancesSection.vue the \"open an instance for full runtime detail →\" hint and row aria-labels \"Open container detail for <slot>\" / \"Open task details for <slot>\"; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "swarm-placement-runtime",
       "title": "Swarm Placement and Runtime resources: kit nodes are links, Platform linux/amd64, CPU and Memory in MiB; Vue nodes are text, Platform always —, a raw Update state row, CPU% and Mem in MB with the limit",
       "match": {
@@ -7818,6 +7934,63 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-description-line",
+      "title": "Workload runhold.description: Vue shows it under the header, the kit does not",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"…ilable Rollback detected\" → \"…ilable Rollback detected Public entrypoint"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:266 (Sticky Band)",
+          "says": "Below that line, when the workload declares one, the runhold.description label verbatim (v0.7) — prose beside the name it describes, rather than a KV row"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx (detail band)",
+          "says": "no description line; runhold.description appears only among the labels"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/WorkloadDetailHeader.vue",
+          "says": "paragraph \"Public entrypoint — TLS termination and routing\" under the header line"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The v0.7 spec shows runhold.description verbatim under the header line.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "919fbb9c6158": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx detail band: the runhold.description label verbatim under the header line when the workload declares one",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "workload-instances-columns",
