@@ -1304,7 +1304,7 @@
       "actions": [
         {
           "target": "kit",
-          "what": "WorkloadDetail.jsx: Compose and standalone workloads render the container-backed sections — Identity (Compose project, Compose service, Instances, Ownership, copyable Container ID; or Container name), Placement as the node list only, Runtime resources from one named instance with no CPU/Mem, labels as \"key : value\", Logs support with the log driver and no Open logs button",
+          "what": "WorkloadDetail.jsx: Compose and standalone workloads render the container-backed sections — Identity (Compose project, Compose service, Instances, Ownership, copyable Container ID; or Container name), Placement as the node list only, Runtime resources from one named instance with no CPU/Mem, Logs support with the log driver and no Open logs button",
           "done": false
         },
         {
@@ -4303,6 +4303,60 @@
       }
     },
     {
+      "id": "label-chip-separator",
+      "title": "Label chips: Vue puts a \":\" between key and value, the kit shows key and value side by side",
+      "match": {
+        "scenarios": [
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^text \"Configuration metadata Labels com\\.docker\\.stack"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298",
+          "says": "Configuration: labels, env var names (values redacted); silent on how a label is written"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:217",
+          "says": "ChipList: <span class=\"speckip label\"><span class=\"ck\">key</span><span class=\"cv mono\">value</span></span>, no separator"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ChipList.vue",
+          "says": "<span class=\"ck\">key</span><span class=\"sep\">:</span><span class=\"cv\">value</span>"
+        },
+        "notes": "The container-backed scenarios carry the same format inside compose-detail-sections, whose kit action assumed \"key : value\"; this decision settles the format for both."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Key and value are told apart by style; a literal separator adds noise.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "432e0feca24f": "*",
+          "899fe51857b3": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/ChipList.vue: drop the \":\" separator span, key and value styled apart as in the kit's ChipList; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "maintenance-new-job-size",
       "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
       "match": {
@@ -7082,6 +7136,60 @@
       "resolution": null
     },
     {
+      "id": "swarm-placement-runtime",
+      "title": "Swarm Placement and Runtime resources: kit nodes are links, Platform linux/amd64, CPU and Memory in MiB; Vue nodes are text, Platform always —, a raw Update state row, CPU% and Mem in MB with the limit",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^missing$",
+        "detail": "^(button \"(castor|pollux)\"|text \"Replicas 2 / 2 Platform )"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298, 397",
+          "says": "Placement: service.mode, replica count + node list, constraints; silent on platform and on node links. Runtime resources: live CPU% and memory from /stats. A field not collected is omitted or shown as unknown, never guessed."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:356, 376",
+          "says": "Mode Replicated · Nodes [castor] [pollux] (buttons to Node Detail) · Replicas 2 / 2 · Platform linux/amd64 · Placement constraints; Runtime resources CPU 14.3% Memory 98 MiB"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:244-254",
+          "says": "Mode / Replicas 2/2 / Platform v: null (always —) / Update state update-available (raw enum) / Nodes castor pollux as text / Constraints; Runtime resources \"CPU% 14.3% Mem 102.8 MB / 4.3 GB\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Nodes should link to their detail, a raw enum does not belong in Placement, and a field that is never collected should not sit there as a permanent dash.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "7b8dd0eb58d4": "*",
+          "9c82f6f1b80e": "*",
+          "e236805b8ce5": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "SwarmWorkloadDetail.vue Placement: node chips that open Node Detail, no Update state row, Platform shown when the service reports it and the row omitted otherwise; Runtime resources labelled CPU and Memory with binary units (98 MiB) as the kit writes them; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "swarm-refresh-history",
       "title": "Swarm workload Refresh history table: Vue shows the service's digest refresh history, the kit has no such section",
       "match": {
@@ -7951,6 +8059,135 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-network-ip",
+      "title": "Workload Networks table: Vue adds an IP column, the kit lists the network name only",
+      "match": {
+        "scenarios": [
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "> row \"[^\"]+\"$",
+        "kind": "^extra$",
+        "detail": "^(columnheader \"IP\"|cell \"\\d+\\.\\d+\\.\\d+\\.\\d+\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298, 343",
+          "says": "Runtime resources: ports, networks and mounts (from one named instance for a container-backed workload); silent on columns"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:400",
+          "says": "Networks table with one column, Network"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/NetworksTable.vue:37",
+          "says": "Network | IP, the instance's address on that network (172.19.0.3), \"—\" when unknown (every Swarm row)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The instance's address on each network is worth showing next to the network name.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "60d761a24e9e": "*",
+          "e0ccef8c69e4": "*"
+        },
+        "workload/rabbitmq": {
+          "60d761a24e9e": "*",
+          "f18860232e81": "*"
+        },
+        "workload/speedtest": {
+          "60d761a24e9e": "*",
+          "85256a011119": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx Networks table: an IP column with the instance's address (data.js per-instance IPs for the container-backed workloads, — where unknown, as on Swarm)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "workload-recent-activity",
+      "title": "Workload Recent activity: kit has a Last action line and rows of time, action and detail; Vue has rows of time, action and actor and no Last action",
+      "match": {
+        "scenarios": [
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^text \"(Recent activity |\\d\\d:\\d\\d [AP]M )"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298, 401",
+          "says": "Recent activity: listAuditEvents({targetId, limit: 5}); Required Information \"Last action — Most recent Runhold action and result\" for every type"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:501-520",
+          "says": "\"Last action  restarted 14m ago\" (or \"No Runhold actions recorded.\"), then rows: result dot, HH:MM, action, detail (\"updated sha256:8be4d1b1a…bbaa → …\")"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ActivitySection.vue",
+          "says": "rows: localized time (\"02:01 PM\"), action, actor (\"roberto\"); no Last action line"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The spec requires the last action and its result on every workload, and a row's outcome detail says more than its actor.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "59b92868410e": "*"
+        },
+        "workload/rabbitmq": {
+          "ee10a53e767b": "*"
+        },
+        "workload/speedtest": {
+          "ee10a53e767b": "*"
+        },
+        "workload/traefik": {
+          "255dd8a0c236": "*",
+          "55596870438e": "*",
+          "c3ef97a98098": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ActivitySection.vue on workload detail: a Last action line (most recent Runhold action and result, \"No Runhold actions recorded.\" when none), and rows of result dot, time, action and the outcome detail (the same auditOutcome formatter Activity uses) instead of the actor; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "workloads-facet-names",
