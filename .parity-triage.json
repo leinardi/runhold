@@ -1317,6 +1317,67 @@
       "resolution": null
     },
     {
+      "id": "compose-image-card",
+      "title": "Container-backed Image & update card: kit and spec show declared, running and remote digests with the refresh status, Vue shows the image and release state only",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^(text \"(…update Update available Declared|Image & update Current Declared|…e & update Monitor only Declared)|button \"Refresh digest\" → \"[0-9a-f]{12}\"$)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:523 (Image and Update Information), 343",
+          "says": "Declared reference / Running digest / Remote digest, Status: Same-reference digest refresh available, Available action: Refresh digest; per-type: the workload's image, or every image in play when instances disagree, plus the server's reason when a digest refresh is unavailable"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:60-90",
+          "says": "Every type: Declared / Running / Remote digests, a status line (\"Digest refresh available · same reference, new digest. Runhold can apply this.\") with a Refresh digest button; release chips only for pinned; jellyfin's check-failed release is not rendered"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:216-246",
+          "says": "KV Image <ref>, ReleasePanel (\"Release state Release check failed — Runhold could not list this repository's tags…\", \"Minor available · 4.1 available\", \"Version scheme not read\") and the refreshBlockedReason; no digests, no refresh status line, no in-card button. The Swarm card (SwarmWorkloadDetail) does show the three digests."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec's Image section applies to every workload: declared reference, running and remote digests, the status and the available action, with newer releases alongside.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "6767323f75e1": "*",
+          "7fc5803c8a60": "*"
+        },
+        "workload/rabbitmq": {
+          "d63aa32f3f3f": "*"
+        },
+        "workload/speedtest": {
+          "b4c159ed7c23": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ContainerWorkloadDetail.vue Image & update: the Declared / Running / Remote digest rows and the refresh status line with its available action, as SwarmWorkloadDetail renders them, keeping the ReleasePanel and the server's refreshBlockedReason; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "compose-instance-actions",
       "title": "Container-backed workload instances: Vue has per-row actions and the All instances bar, the kit's row only opens Container Detail",
       "match": {
@@ -1903,6 +1964,137 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "container-workload-signals",
+      "title": "Container-backed workload signal stack: kit shows the agent-offline and unsupported-log-driver banners, Vue has no signal stack there",
+      "match": {
+        "scenarios": [
+          "workload/rabbitmq"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^(status( \\(#2\\))?|text \"…3\\.13-management Current stale\" → .*)$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:283 (Signal Stack)",
+          "says": "Agent offline (warn): a running task's node has agent offline, carries a View node action; Unsupported log driver (warn): logsAvailable === false. Stated for Workload Detail without a per-type exception"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:193-230",
+          "says": "status \"This workload runs on a node whose agent is unreachable. Last contact 6m ago…\" with View node, and status \"Unsupported logging driver. The syslog driver doesn't expose logs to the Docker API…\""
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerWorkloadDetail.vue (no signal-stack), SwarmWorkloadDetail.vue:262",
+          "says": "Only the Swarm detail renders .signal-stack; the container-backed detail adds \"Agent offline\" to the header line and states the syslog driver inside Logs support"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The signal stack is specified for Workload Detail with no per-type exception; an offline agent or an unsupported log driver must be as prominent on a Compose workload as on a Swarm service.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/rabbitmq": {
+          "69e6d76d03b8": "*",
+          "b286899b82a8": "*",
+          "c87674b69dca": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ContainerWorkloadDetail.vue renders the signal stack the spec lists that applies to container-backed workloads (agent offline with View node, workload failed, unsupported log driver, distroless), reusing SwarmWorkloadDetail's or ContainerSignals' banners rather than a third copy; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "container-workload-subheadings",
+      "title": "Container-backed Runtime resources and Configuration subheadings: Vue uses h4 headings, the kit and Vue's Swarm detail plain labels",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^(extra|missing)$",
+        "detail": "^(heading \"(Ports|Networks|Mounts|Labels|Environment variables · values redacted)\"|text \"(Mounts|Networks)\")$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md",
+          "says": "silent on subheadings inside a section card"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:397-418",
+          "says": "<div className=\"section-title\">Published ports / Networks / Mounts / Labels</div>, Environment variables · values redacted — text, no heading role"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:305-343",
+          "says": "<h4 class=\"sub-h\"> Ports / Networks / Mounts / Labels / Environment variables · values redacted; SwarmWorkloadDetail.vue has no h4 and matches the kit"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The subheadings inside a section card stay plain labels, as in the kit and Vue's own Swarm detail, so the two detail variants agree.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "006b693183dc": "*",
+          "0ceecea99fa9": "*",
+          "1d01d0a7ee6e": "*",
+          "28873714509e": "*",
+          "9c7d16680730": "*",
+          "b2c10c77e6d7": "*",
+          "c5ffde312386": "*"
+        },
+        "workload/rabbitmq": {
+          "006b693183dc": "*",
+          "0ceecea99fa9": "*",
+          "1d01d0a7ee6e": "*",
+          "28873714509e": "*",
+          "9c7d16680730": "*",
+          "b2c10c77e6d7": "*",
+          "c5ffde312386": "*"
+        },
+        "workload/speedtest": {
+          "006b693183dc": "*",
+          "0ceecea99fa9": "*",
+          "1d01d0a7ee6e": "*",
+          "9c7d16680730": "*",
+          "b2c10c77e6d7": "*",
+          "c5ffde312386": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "ContainerWorkloadDetail.vue: replace the five <h4 class=\"sub-h\"> with the section-title labels SwarmWorkloadDetail uses (Published ports, Networks, Mounts, Labels, Environment variables · values redacted); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "dashboard-problem-count",
@@ -7283,6 +7475,71 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-instances-columns",
+      "title": "Workload Instances column names: kit and spec say Health / error and Age, Vue says Health and Uptime",
+      "match": {
+        "scenarios": [
+          "workload/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "> row \"Instance Node State Health / error Age Digest\"$",
+        "kind": "^changed$",
+        "detail": "^columnheader \"(Age\" → \"Uptime|Health / error\" → \"Health)\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:444 (Instances)",
+          "says": "Recommended columns: Instance | Node | State | Health / error | Age | Image — at most six data columns; Age is uptime, started age, or finished age"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:451, 488",
+          "says": "<th>Health / error</th> ... <td data-label=\"Age\">"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/InstancesSection.vue, TaskInstancesSection.vue",
+          "says": "columnheaders \"Health\" and \"Uptime\" on Swarm and container-backed workloads alike"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Age covers uptime and finished age alike, and Health / error says the cell carries task errors and exit codes, as the spec's column table defines.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "712f8300cbb0": "*",
+          "e5ac3dfd09ac": "*"
+        },
+        "workload/rabbitmq": {
+          "712f8300cbb0": "*",
+          "e5ac3dfd09ac": "*"
+        },
+        "workload/speedtest": {
+          "712f8300cbb0": "*",
+          "e5ac3dfd09ac": "*"
+        },
+        "workload/traefik": {
+          "712f8300cbb0": "*",
+          "e5ac3dfd09ac": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "InstancesSection.vue and TaskInstancesSection.vue: column headers \"Health / error\" and \"Age\" (i18n keys and tests)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "workload-instances-header-padding",
