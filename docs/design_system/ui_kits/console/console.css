@@ -1321,6 +1321,52 @@ button {
     color: var(--fg);
 }
 
+/* ---- Digest refresh history (Swarm workload detail) -------------------- */
+.rht-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.rht-empty {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    padding: var(--space-3) 0;
+}
+
+.rht-tbl {
+    width: 100%;
+}
+
+.outcome-chip {
+    display: inline-block;
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+}
+
+.outcome--applied {
+    background: var(--ok-bg);
+    color: var(--ok);
+}
+
+.outcome--skipped {
+    background: var(--surface-3);
+    color: var(--fg-muted);
+}
+
+.outcome--failed {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.rht-tbl .dig {
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+}
+
 /* ---- Forensics (update / rollback) ------------------------------------- */
 .forensic {
     display: grid;

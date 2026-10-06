@@ -297,13 +297,14 @@ Banners emitted in priority order, highest urgency first. Every signal pairs an 
 
 #### Section Grid
 
-Ten section cards arranged in `.wd-grid` (12-column, responsive):
+Eleven section cards arranged in `.wd-grid` (12-column, responsive):
 
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
 | Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | — (declared/running/remote digest comparison landed v0.2) |
 | Identity & ownership | col-4 | Service ID, name, stack/compose label, `runhold.group` (v0.7, when set), created timestamp | — |
 | Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | — (live wiring to real Swarm `UpdateStatus` landed v0.5, see below) |
+| Refresh history | col-12 | `GET /api/services/{id}/refresh-history` — one row per digest refresh run, newest first: started, outcome, actor, old and new digest, failure detail. Empty state when no run is recorded | — |
 | Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
 | Runtime resources | col-8 | `inspectService` → ports, networks, mounts | — (CPU% / Mem landed in v0.5) |
 | Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |

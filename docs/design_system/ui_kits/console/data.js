@@ -208,7 +208,7 @@ window.DL = (function() {
     ports: [], networks: [], mounts: [], envNames: [], labels: {},
     configs: [], secrets: [], imageId: "—", platform: "linux/amd64",
     created: "—", logDriver: "json-file", logsAvailable: true,
-    flags: [], cpu: 0, mem: "—", lastAction: "—"
+    flags: [], cpu: 0, mem: "—", lastAction: "—", refreshHistory: []
   }, o);
 
   const workloads = [
@@ -254,7 +254,22 @@ window.DL = (function() {
         updateState: "rollback completed", updateMsg: "Update paused after task failures, then rolled back to the previous spec",
         lastStart: "2026-05-31 13:46:02 UTC", lastEnd: "2026-05-31 13:47:51 UTC", rollback: true, rollbackPhase: "completed",
         failures: [{ task: "traefik.2", node: "pollux", reason: "task rejected · health check failed" }]
-      }
+      },
+      /* Digest refresh runs against this service, newest first — the shape of GET
+         /api/services/{id}/refresh-history (RefreshRun). The 14:01 run is the activity row of the
+         same time; t is UTC. */
+      refreshHistory: [
+        {
+          t: "2026-06-03 14:01", outcome: "applied", actor: "roberto",
+          oldDigest: "sha256:8be4d1b1a31cbb1bb9b34a4d1f8a8e3d2c0b9a87665544332211ffeeddccbbaa",
+          newDigest: "sha256:e2109b0d3c4a5f6e7d8c9b0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e"
+        },
+        { t: "2026-06-03 02:00", outcome: "skipped", actor: "scheduler" },
+        {
+          t: "2026-06-02 02:00", outcome: "failed", actor: "scheduler",
+          failureDetail: "dial tcp: lookup dhi.io: i/o timeout"
+        }
+      ]
     }),
     wl({
       id: "prometheus",

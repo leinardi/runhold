@@ -108,6 +108,51 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
   );
 }
 
+/* Refresh outcome → what the chip's tooltip says it means. */
+const REFRESH_OUTCOME_HINT = {
+  applied: "Every instance is running the new digest.",
+  skipped: "Nothing to do: the tag already resolves to what is deployed.",
+  failed: "The refresh did not happen; the workload is unchanged."
+};
+
+/* One row per digest refresh run, newest first. Started is the browser's local date and time;
+   a long failure detail is cut at 60 characters with the full text on hover. */
+function RefreshHistoryTable({ runs }) {
+  if (!runs || runs.length === 0) return <p className="rht-empty">No digest refresh runs recorded yet.</p>;
+  const started = (t) => new Date(t.replace(" ", "T") + "Z").toLocaleString();
+  const detail = (d) => !d ? "—" : d.length > 60 ? d.slice(0, 60) + "…" : d;
+  return (
+      <div className="rht-wrap">
+        <table className="tbl flip rht-tbl">
+          <thead>
+          <tr>
+            <th>Started</th>
+            <th>Outcome</th>
+            <th>Actor</th>
+            <th>Old digest</th>
+            <th>New digest</th>
+            <th>Detail</th>
+          </tr>
+          </thead>
+          <tbody>
+          {runs.map((r) => (
+              <tr key={r.t}>
+                <td className="mono" data-label="Started">{started(r.t)}</td>
+                <td data-label="Outcome">
+                  <span className={"outcome-chip outcome--" + r.outcome} title={REFRESH_OUTCOME_HINT[r.outcome]}>{r.outcome}</span>
+                </td>
+                <td data-label="Actor">{r.actor}</td>
+                <td className="mono dig" data-label="Old digest">{fmtDigest(r.oldDigest)}</td>
+                <td className="mono dig" data-label="New digest">{fmtDigest(r.newDigest)}</td>
+                <td data-label="Detail"><span className="faint" title={r.failureDetail}>{detail(r.failureDetail)}</span></td>
+              </tr>
+          ))}
+          </tbody>
+        </table>
+      </div>
+  );
+}
+
 function ForensicsPanel({ f, onCopy }) {
   const phase = f.rollbackPhase;
   return (
@@ -346,6 +391,16 @@ function WorkloadDetail({
               <div className="col-12">
                 <Section icon="undo-2" title="Update & rollback forensics">
                   <ForensicsPanel f={w.forensics} onCopy={onCopy} />
+                </Section>
+              </div>
+          )}
+
+          {/* Digest refresh history — Swarm only: a container-backed workload has no service whose
+              runs could be listed, so the section is absent there rather than empty. */}
+          {w.type === "Swarm" && (
+              <div className="col-12">
+                <Section icon="refresh-cw" title="Refresh history">
+                  <RefreshHistoryTable runs={w.refreshHistory} />
                 </Section>
               </div>
           )}
