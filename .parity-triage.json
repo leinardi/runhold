@@ -1915,6 +1915,74 @@
       }
     },
     {
+      "id": "demo-update-current-null",
+      "title": "Demo maps a current workload's update state to null, so the Update pill is missing (cards) or \"—\" (container cards); the API reports \"current\"",
+      "match": {
+        "scenarios": [
+          "workloads",
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"(?:Workloads|Containers)\" > button \"Open (?!prometheus\")",
+        "kind": "^changed$",
+        "detail": "Update Current (?:(?:Minor|Patch) \\S+ )?Node.* → .*Update (?:—|Minor|Patch) "
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "vue": {
+          "ref": "web/src/demo/adapter/mappers.ts:196",
+          "says": "getServiceUpdateState: if (!update || update === 'current') return null"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:347",
+          "says": "update: \"current\" — rendered as the \"Current\" pill (common.jsx:86)"
+        },
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:72",
+          "says": "Update pill: Defaults to `Current` when `updateState` is absent"
+        },
+        "notes": "The controller returns updateState \"current\" for a checked, up-to-date workload (internal/imagestate/imagestate.go:270; api/openapi.yaml:397 enum), and UpdateBadge.vue renders it as \"Current\". 8 differences: api-gateway, coredns, rabbitmq cards; 5 container cards. Excluded: postgres (major-available overlay, a separate question) and the prometheus card, whose text also carries the group tag — after the fix it re-identifies, differing only in \"Current\"."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The controller reports updateState \"current\" for a checked, up-to-date workload; the adapter's null hides the pill the real console shows.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "1f7d7e91d752": "*",
+          "4760edd5c777": "*",
+          "55b6378650c9": "*",
+          "5705639174ad": "*",
+          "b3833c0b75bc": "*"
+        },
+        "workloads": {
+          "55ef7150b1a0": "*",
+          "b81a50134aaf": "*",
+          "f5d95dd46b6b": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts getServiceUpdateState: return 'current' for update 'current' (null only when the fixture has no update); keep overlayRelease raising settled workloads; update the adapter tests that pin null",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over undecided baselined differences re-identified only by the restored \"Current\" text (the prometheus workload card, which also carries the group tag, and any other card or detail text): same scenario, layer, path and kind, detail differing only in \"Current\", then make demo-parity-accept MATRIX=full REASON=\"re-identified by the demo's current update state (demo-update-current-null)\". If anything else is new, stop",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "detail-action-button-size",
       "title": "Detail and page action-bar buttons: kit 34px / 14px padding / 8px gap, Vue 30px / 12px / 6px",
       "match": {
@@ -2690,6 +2758,349 @@
       }
     },
     {
+      "id": "kit-button-ua-color",
+      "title": "Kit <button>s without their own colour keep the UA buttontext (black/white); Vue's buttons inherit --fg",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "style",
+        "path": "(?:^| > )button \"[^\"]*\"$",
+        "kind": "^color$",
+        "detail": "^(?:rgba\\(0, 0, 0, 255\\) → rgba\\(26, 30, 37, 255\\)|rgba\\(255, 255, 255, 255\\) → rgba\\(241, 243, 245, 255\\))$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/tokens.md",
+          "says": "silent: no rule for the base colour of a button"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:64",
+          "says": "button { font-family: inherit; cursor: pointer; } — no color, so .user-chip, .inv-item and .prob-row fall back to the UA buttontext (#000 light, #fff dark)"
+        },
+        "vue": {
+          "ref": "web/src/styles/main.css:22",
+          "says": "@import \"tailwindcss\" — preflight sets button { color: inherit }, so the same buttons compute --fg (rgb(26,30,37) light, rgb(241,243,245) dark)"
+        },
+        "notes": "46 differences: the topbar user chip on every page that has one, and the dashboard inventory tiles and Problems rows (also under state/controller-lost). Visible only where a child text does not set its own colour."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The UA buttontext colour is an accident of the kit's reset, not a design; Vue's buttons inherit --fg through the Tailwind preflight.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        },
+        "containers": {
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        },
+        "dashboard": {
+          "1e9a3423f84d": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3279d58799d9": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "482e83de79f5": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "511ae7a9caa3": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "51579f3e3e27": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "68af2d12ccd8": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "692a4ffd01e0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "6b1d4ae6f4e4": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "80b9491feb6d": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "83b1d2787434": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "9c2794dde229": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b9174fdc045b": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "bf3ebacb2fe6": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "c09972d89930": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "d176390aeff0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "eac477f480cf": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "maintenance": {
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        },
+        "nodes": {
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        },
+        "state/controller-lost": {
+          "1e9a3423f84d": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "3279d58799d9": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "482e83de79f5": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "511ae7a9caa3": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "51579f3e3e27": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "68af2d12ccd8": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "692a4ffd01e0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "6b1d4ae6f4e4": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "80b9491feb6d": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "83b1d2787434": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "9c2794dde229": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b9174fdc045b": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "bf3ebacb2fe6": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "c09972d89930": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "d176390aeff0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "eac477f480cf": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "workloads": {
+          "4e4f35622431": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a3d1af14aa1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "console.css:64 global button reset: add color: inherit, so .user-chip, .inv-item, .prob-row and every other button without its own colour inherit --fg as Vue's preflight does",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the console.css button reset change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "maintenance-new-job-size",
       "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
       "match": {
@@ -2798,6 +3209,89 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "more-actions-name",
+      "title": "Overflow ⋯ button: kit names it per object (\"More actions for api-gateway\"), Vue says \"More actions\"",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^button \"More actions for [^\"]+\" → \"More actions\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md:43",
+          "says": "silent on the button: only \"Action bar | toolbar with descriptive aria-label\" (both sides already name the toolbar \"Actions for <name>\")"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Workloads.jsx:51",
+          "says": "<OverflowMenu label={\"More actions for \" + w.id} …> — same on ContainerDetail.jsx:185, WorkloadDetail.jsx:290, MaintenanceDetail.jsx:239"
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue:508",
+          "says": ":aria-label=\"t('workloads.card.action.moreActions')\" = \"More actions\"; the detail headers pass the same generic key to DetailMoreBtn (ContainerDetailHeader.vue:200, WorkloadDetailHeader.vue:200, MaintenanceJobDetailPage.vue:459)"
+        },
+        "notes": "19 differences: 12 workload cards, 4 workload details, 2 container details, the job detail. On the cards the generic name repeats once per card in a screen reader's button list."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A per-object name tells the overflow buttons apart; on the workloads grid the generic name repeats once per card.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "container/media-jellyfin-1": {
+          "be99c3a8fca2": "*"
+        },
+        "container/open-speed-test": {
+          "77b57e62f5bb": "*"
+        },
+        "job/image-check": {
+          "d935d154329b": "*"
+        },
+        "workload/jellyfin": {
+          "d3b9cfe5d790": "*"
+        },
+        "workload/rabbitmq": {
+          "987c98479bc6": "*"
+        },
+        "workload/speedtest": {
+          "77b57e62f5bb": "*"
+        },
+        "workload/traefik": {
+          "4a8385ef5de8": "*"
+        },
+        "workloads": {
+          "15e9a9b61de7": "*",
+          "262646d64764": "*",
+          "264fc0d4ae05": "*",
+          "57e9e3939140": "*",
+          "82616d57486a": "*",
+          "833d0c9846d0": "*",
+          "9198c7041656": "*",
+          "9bd4a02fa9f5": "*",
+          "9eab3fa7516e": "*",
+          "a7e7bffa781f": "*",
+          "efcb0d640576": "*",
+          "fe16f5e6eb5c": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Name the overflow trigger \"More actions for <name>\" as the kit does: WorkloadCard.vue:508 (aria-label; title may stay \"More actions\"), and DetailMoreBtn in ContainerDetailHeader.vue:200, WorkloadDetailHeader.vue:200 and MaintenanceJobDetailPage.vue:459, with i18n keys taking the name",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "proto-density-state",
@@ -5700,6 +6194,61 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workloads-facet-names",
+      "title": "Workloads facet chips: kit \"Type: All types\", Vue \"Filter workloads by type: All types\"",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > group \"Filter workloads\"$",
+        "kind": "^changed$",
+        "detail": "^button \"(?:Type|Project|Group): [^\"]+\" → \"Filter workloads by "
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:101",
+          "says": "silent: shows the chips as [All types ▾] [All projects ▾] [All groups ▾], not their accessible names"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Workloads.jsx:278",
+          "says": "<FilterChip label=\"Type\" allLabel=\"All types\" …/>, label \"Project\", label \"Group\" — name \"<label>: <value>\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/workloads.json:16",
+          "says": "typeFilterAriaLabel \"Filter workloads by type\", projectFilterAriaLabel \"Filter workloads by Compose project or Swarm stack\", groupFilterAriaLabel \"Filter workloads by runhold.group label\", passed as FacetChip label (WorkloadsPage.vue:306)"
+        },
+        "notes": "Workloads is the only Vue page that does this: Containers (\"Node\"), Nodes (\"Role\") and Activity pass the short label FacetChip.vue:83 composes into \"<label>: <value>\", as the kit does. The chips already sit in group \"Filter workloads\"."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The short label matches the kit and every other Vue list page; the chips already sit in the \"Filter workloads\" group.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workloads": {
+          "27274824305a": "*",
+          "2b06340e7d8c": "*",
+          "b3388eec4225": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "WorkloadsPage.vue:306/313/322: pass the short facet labels \"Type\", \"Project\", \"Group\" to FacetChip as ContainersPage and NodesPage do, and drop the typeFilterAriaLabel/projectFilterAriaLabel/groupFilterAriaLabel keys from workloads.json",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     }
   ]
 }
