@@ -166,8 +166,8 @@ const { density, setDensity } = useDensity()
   align-items: center;
   gap: var(--space-1-5);
   height: 32px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-caption);
+  padding: 0 var(--space-3-5);
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   background: none;
   border: none;

@@ -1095,21 +1095,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "RBAC"	width	87.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Registries"	width	110.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Terminal policy"	width	143.0px → 232.0px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Comfortable"	padding-left	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Comfortable"	padding-right	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Comfortable"	width	104.0px → 96.0px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Compact"	padding-left	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Compact"	padding-right	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Compact"	width	82.0px → 74.0px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Dark"	padding-left	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Dark"	padding-right	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Dark"	width	76.0px → 71.0px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Light"	padding-left	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Light"	padding-right	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "Light"	width	80.0px → 72.0px	present when the harness was adopted
-*	settings/appearance	style	main > radio "System"	padding-left	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "System"	padding-right	14px → 12px	present when the harness was adopted
-*	settings/appearance	style	main > radio "System"	width	94.0px → 86.0px	present when the harness was adopted
 *	settings/audit	content	main	changed	button "Add sink" → "Go to Activity"	present when the harness was adopted
 *	settings/audit	content	main	changed	text "Audit sinks Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks. No audi…	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/audit	style	main > button "Agents"	width	94.0px → 232.0px	present when the harness was adopted
