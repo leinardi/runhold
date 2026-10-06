@@ -24,7 +24,8 @@ const { useState, useEffect, useCallback, useRef } = React;
 function App() {
   const [theme, setTheme] = useState("system");
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [density, setDensity] = useState("comfortable");
+  // Stored per browser under the same key the console uses, so a reload keeps it.
+  const [density, setDensity] = useState(() => localStorage.getItem("runhold.density") === "compact" ? "compact" : "comfortable");
   const [view, setView] = useState("dashboard");
   // Which Settings section a navigation lands on; a plain nav to Settings opens Appearance.
   const [settingsSection, setSettingsSection] = useState("appearance");
@@ -91,6 +92,7 @@ function App() {
   useEffect(() => {
     if (density === "compact") document.documentElement.setAttribute("data-density", "compact");
     else document.documentElement.removeAttribute("data-density");
+    localStorage.setItem("runhold.density", density);
   }, [density]);
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 950);
