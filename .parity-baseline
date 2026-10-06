@@ -1296,20 +1296,14 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Target"	width	131.6px → 268.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "open-speed-test"	width	173.7px → 171.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/speedtest	style	main > columnheader "open-speed-test"	width	219.3px → 216.3px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
-*	workload/traefik	content	main	changed	text "Configuration metadata Labels com.docker.stack.namespace edge traefik.enable true runhold.group edge runhold.description Public entrypoint — TLS terminat…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "Instances 2 open an instance for full runtime detail →" → "Instances(2)"	present when the harness was adopted
-*	workload/traefik	content	main	changed	text "Mounts" → "Network"	present when the harness was adopted
-*	workload/traefik	content	main	changed	text "Networks" → "Placement Mode Replicated Replicas 2/2 Platform — Update state update-available Nodes castor pollux Constraints node.role == worker node.lab…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "Recent activity Last action restarted 14m ago 14:01 service.image_digest_refresh updated sha256:8be4d1b1a…bbaa → sha256:e2109b0d3…3d4e 13:46 service.rest…	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "…date available Declared dhi.io/traefik:3 Running sha256:e21097bb4…44a8 Remote sha256:7af3320dd…11ac Update available Digest refresh available · same ref…	present when the harness was adopted
-*	workload/traefik	content	main	changed	text "…es not change your IaC. Placement Mode Replicated Nodes" → "…es not change your IaC. Refresh history"	present when the harness was adopted
 *	workload/traefik	content	main	changed	text "…ilable Rollback detected" → "…ilable Rollback detected Public entrypoint — TLS termination and routing"	present when the harness was adopted
 *	workload/traefik	content	main	extra	img "Succeeded"	present when the harness was adopted
 *	workload/traefik	content	main	extra	img "Succeeded" (#2)	present when the harness was adopted
-*	workload/traefik	content	main	extra	table	present when the harness was adopted
 *	workload/traefik	content	main	extra	text "01:46 PM service.restart roberto Event timeline 01:47 PM Rollback completed · 2 tasks healthy on previous spec task 01:47 PM Rollback started event 01:47…	present when the harness was adopted
 *	workload/traefik	content	main	extra	text "02:01 PM service.image_digest_refresh roberto"	present when the harness was adopted
-*	workload/traefik	content	main	extra	text "Configuration metadata Labels com.docker.stack.namespace : edge traefik.enable : true runhold.group : edge runhold.description : Public entrypoint — TLS …	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "Refresh digest"	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "castor"	present when the harness was adopted
 *	workload/traefik	content	main	missing	button "pollux"	present when the harness was adopted
@@ -1320,48 +1314,8 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/traefik	content	main	missing	text "Stack edge Source Swarm service Created 2026-04-02 Update & rollback forensics Rollback detected rollback completed Requested ref dhi.io/traefik:3 Resolv…	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup	changed	button "Open container detail for traefik.1" → "traefik.1 castor — 14m sha256:e21097bb4…44a8"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup	changed	button "Open container detail for traefik.2" → "traefik.2 pollux — 14m sha256:e21097bb4…44a8"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup	extra	row "6/3/2026, 11:05:00 AM failed admin — — dial tcp: connect: connection refused"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "443" → "6/3/2026, 12:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "443" → "skipped"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	changed	cell "tcp" → "scheduler"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—" (#2)	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "443 443 tcp"	extra	cell "—" (#3)	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "80" → "6/3/2026, 1:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "80" → "applied"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	changed	cell "tcp" → "admin"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	extra	cell "sha256:aaaa1111"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	extra	cell "sha256:bbbb2222"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "80 80 tcp"	extra	cell "—"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	changed	columnheader "Age" → "Uptime"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	changed	columnheader "Health / error" → "Health"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Network"	changed	columnheader "Network" → "Published"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Network"	extra	columnheader "Proto"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Network"	extra	columnheader "Target"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	changed	columnheader "Proto" → "Actor"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	changed	columnheader "Published" → "Started"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	changed	columnheader "Target" → "Outcome"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	extra	columnheader "Detail"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	extra	columnheader "New digest"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Published Target Proto"	extra	columnheader "Old digest"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Type Source Destination Mode"	changed	columnheader "Source" → "IP"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Type Source Destination Mode"	changed	columnheader "Type" → "Network"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Type Source Destination Mode"	missing	columnheader "Destination"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "Type Source Destination Mode"	missing	columnheader "Mode"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "bind /var/run/docker.sock /var/run/docker.sock …"	changed	cell "/var/run/docker.sock" → "—"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "bind /var/run/docker.sock /var/run/docker.sock …"	changed	cell "bind" → "ingress"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "bind /var/run/docker.sock /var/run/docker.sock …"	missing	cell "/var/run/docker.sock"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "bind /var/run/docker.sock /var/run/docker.sock …"	missing	cell "ro"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "edge_proxy"	changed	cell "edge_proxy" → "443"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "edge_proxy"	extra	cell "443"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "edge_proxy"	extra	cell "tcp"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "ingress"	changed	cell "ingress" → "80"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "ingress"	extra	cell "80"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "ingress"	extra	cell "tcp"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	changed	cell "traefik_acme" → "—"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	changed	cell "volume" → "edge_proxy"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "/acme"	present when the harness was adopted
-*	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "rw"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted

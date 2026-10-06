@@ -19,7 +19,7 @@
 
 import { slugToId } from '../ids'
 import { relativeToISO } from '../time'
-import { DL } from '../dataset'
+import { DL, type DLRefreshRun, type DLWorkload } from '../dataset'
 import { serviceId, paginate, parseDemoMem, CPU_FRACTION_TO_PERCENT, DEMO_MEM_LIMIT_BYTES, type Service, type RefreshRun, type RefreshHistoryList, type ServiceTimelineEntry, type ServiceTimelineList, type ServiceStats } from './mappers'
 import { ALL_SERVICES, SERVICE_BY_ID } from './indexes'
 
@@ -114,56 +114,38 @@ export function inspectServiceData(id: string): Record<string, unknown> | undefi
   }
 }
 
-export function demoRefreshRuns(id: string): RefreshRun[] {
-  const base = slugToId('run:' + id)
-  const now = new Date()
-  const ago = (secs: number) => new Date(now.getTime() - secs * 1000).toISOString()
-  const runs: RefreshRun[] = [
-    {
-      id: base + '-1',
-      targetType: 'service',
-      targetId: id,
-      serviceId: id,
-      imageRef: 'nginx:latest',
-      outcome: 'applied',
-      decision: 'applied',
-      actor: 'admin',
-      startedAt: ago(3600),
-      finishedAt: ago(3595),
-      oldDigest: 'sha256:aaaa1111',
-      newDigest: 'sha256:bbbb2222',
-    },
-    {
-      id: base + '-2',
-      targetType: 'service',
-      targetId: id,
-      serviceId: id,
-      imageRef: 'nginx:latest',
-      outcome: 'skipped',
-      decision: 'skipped',
-      actor: 'scheduler',
-      startedAt: ago(7200),
-      finishedAt: ago(7195),
-    },
-    {
-      id: base + '-3',
-      targetType: 'service',
-      targetId: id,
-      serviceId: id,
-      imageRef: 'nginx:latest',
-      outcome: 'failed',
-      decision: 'unknown',
-      actor: 'admin',
-      startedAt: ago(10800),
-      finishedAt: ago(10795),
-      failureDetail: 'dial tcp: connect: connection refused',
-    },
-  ]
-  return runs
+// The policy decision class each refresh outcome is recorded with.
+const REFRESH_DECISION: Record<DLRefreshRun['outcome'], RefreshRun['decision']> = {
+  applied: 'applied',
+  skipped: 'skipped',
+  failed: 'unknown',
+  partial: 'unknown',
+  timeout: 'unknown',
 }
 
-export function listServiceRefreshHistoryData(serviceId: string): RefreshHistoryList {
-  const runs = demoRefreshRuns(serviceId)
+/** A workload's data.js refresh runs as the API returns them, newest first as the fixture lists them. */
+export function refreshRunsOf(w: DLWorkload): RefreshRun[] {
+  const id = serviceId(w.id)
+  return (w.refreshHistory ?? []).map(run => ({
+    id: slugToId(`refresh-run:${w.id}:${run.t}`),
+    targetType: 'service',
+    targetId: id,
+    targetName: w.id,
+    serviceId: id,
+    imageRef: w.image,
+    outcome: run.outcome,
+    decision: REFRESH_DECISION[run.outcome],
+    actor: run.actor,
+    startedAt: relativeToISO(run.t),
+    oldDigest: run.oldDigest ?? null,
+    newDigest: run.newDigest ?? null,
+    failureDetail: run.failureDetail ?? null,
+  }))
+}
+
+export function listServiceRefreshHistoryData(id: string): RefreshHistoryList {
+  const w = DL.workloads.find(x => serviceId(x.id) === id)
+  const runs = w ? refreshRunsOf(w) : []
   return { items: runs, total: runs.length }
 }
 

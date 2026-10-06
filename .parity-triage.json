@@ -4374,7 +4374,7 @@
         "layer": "content",
         "path": "^main$",
         "kind": null,
-        "detail": "^text \"Configuration metadata Labels com\\.docker\\.stack"
+        "detail": "^text \"(Configuration metadata Labels com\\.docker\\.stack|…\\.docker\\.stack\\.namespace edge )"
       },
       "type": "conflict",
       "aspect": "content",
@@ -4391,7 +4391,7 @@
           "ref": "web/src/components/detail/ChipList.vue",
           "says": "<span class=\"ck\">key</span><span class=\"sep\">:</span><span class=\"cv\">value</span>"
         },
-        "notes": "The container-backed scenarios carry the same format inside compose-detail-sections, whose kit action assumed \"key : value\"; this decision settles the format for both."
+        "notes": "The container-backed scenarios carry the same format inside compose-detail-sections, whose kit action assumed \"key : value\"; this decision settles the format for both. Widened 2026-10-06 to the single re-paired label difference after swarm-refresh-history; confirmed by the user."
       },
       "decision": {
         "kind": "verdict",
@@ -4404,6 +4404,7 @@
       "owned": {
         "workload/traefik": {
           "432e0feca24f": "*",
+          "4a3d65c47b75": "*",
           "899fe51857b3": "*"
         }
       },
@@ -7261,8 +7262,8 @@
         "projects": null,
         "layer": "content",
         "path": "^main$",
-        "kind": "^missing$",
-        "detail": "^(button \"(castor|pollux)\"|text \"Replicas 2 / 2 Platform )"
+        "kind": null,
+        "detail": "^(button \"(castor|pollux)\"|text \"Replicas 2 / 2 Platform |text \"…acement Mode Replicated Nodes\" → )"
       },
       "type": "conflict",
       "aspect": "content",
@@ -7278,7 +7279,8 @@
         "vue": {
           "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:244-254",
           "says": "Mode / Replicas 2/2 / Platform v: null (always —) / Update state update-available (raw enum) / Nodes castor pollux as text / Constraints; Runtime resources \"CPU% 14.3% Mem 102.8 MB / 4.3 GB\""
-        }
+        },
+        "notes": "Widened 2026-10-06 to the Placement text re-paired once swarm-refresh-history aligned the page; confirmed by the user as the same decision."
       },
       "decision": {
         "kind": "verdict",
@@ -7292,7 +7294,8 @@
         "workload/traefik": {
           "7b8dd0eb58d4": "*",
           "9c82f6f1b80e": "*",
-          "e236805b8ce5": "*"
+          "e236805b8ce5": "*",
+          "fa33bcf339f5": "*"
         }
       },
       "actions": [
@@ -7314,7 +7317,7 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main( > table > rowgroup( > row \"(443 443 tcp|80 80 tcp|Network|Published Target Proto|Type Source Destination Mode|bind [^\"]*|edge_proxy|ingress|volume [^\"]*)\")?)?$",
+        "path": "^main( > table > rowgroup( > row \"(443 443 tcp|80 80 tcp|Published Target Proto|Type Source Destination Mode|bind [^\"]*|volume [^\"]*)\")?)?$",
         "kind": null,
         "detail": "^(table|text \"Mounts\" → \"Network\"|text \"Networks\" → \"Placement .*|text \"…es not change your IaC\\. Placement Mode Replicated Nodes\" → .*|row \"\\d+/\\d+/\\d+, [^\"]*\"|cell .*|columnheader .*)$"
       },
@@ -7333,7 +7336,7 @@
           "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:116, web/src/components/RefreshHistoryTable.vue",
           "says": "listServiceRefreshHistory feeds a \"Refresh history\" table (Started, Outcome, Actor, Old digest, New digest, Detail) after the forensics"
         },
-        "notes": "The extra table shifts every later table pairing on traefik, so the ports, networks and mounts cell differences are its knock-on; once the kit has the table, the Networks IP column (see the network IP cluster) is what remains."
+        "notes": "The extra table shifts every later table pairing on traefik, so the ports, networks and mounts cell differences are its knock-on; once the kit has the table, the Networks IP column (see the network IP cluster) is what remains. Narrowed 2026-10-06 off the Networks rows once aligned: traefik's IP column belongs to workload-network-ip."
       },
       "decision": {
         "kind": "verdict",
@@ -7395,21 +7398,84 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx Swarm detail: a Refresh history section after the forensics, a table of Started, Outcome, Actor, Old digest, New digest, Detail, with data.js fixture rows for traefik matching what the demo shows",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/services.ts and images.ts: refresh history from data.js refreshHistory (a service's own runs; an image's from every workload on the reference) instead of three invented nginx:latest runs for every service; adapter tests",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Approved by the user 2026-10-06: RefreshHistoryTable.vue's Started and digest cells were marked mono with no mono rule in scope, and the digests used --text-xs, Tailwind's default rather than a design token; Started gets a scoped .mono, the digests mono at --text-caption in --fg-muted as the Instances Digest cell, and the kit's .rht-tbl .dig the same",
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/workloads.md Section Grid: add the Refresh history section (Swarm only) with its columns and data source",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Kit and spec gained the Refresh history section; the adapter reads it from data.js; Vue table cells fixed to the Instances digest style",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "7b079a1a-7dec-42b0-b950-d75a2c4a0fe9",
+          "finishedAt": "2026-10-06T18:50:05.952Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "swarm-rollback-signal",
@@ -7457,6 +7523,60 @@
         {
           "target": "vue",
           "what": "SwarmWorkloadDetail.vue signals: add Rollback detected / paused / completed (danger, warn when completed, title by phase, body the update message), Registry auth failed, Job completed and Distroless / no shell, in the spec's priority order; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "swarm-runtime-labels",
+      "title": "Swarm Runtime resources table labels: kit says Published ports, Networks, Mounts; Vue reuses the column keys Published, Network, Type",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"(Networks\" → \"Network|Mounts\" → \"Type)\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:298",
+          "says": "silent on the labels inside Runtime resources"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:397-403",
+          "says": "<div className=\"section-title\">Published ports / Networks / Mounts</div>"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/RuntimeResourcesSection.vue:109-121",
+          "says": "section-label from the column keys: t('detail.ports.published') \"Published\", t('detail.networks.name') \"Network\", t('detail.mounts.type') \"Type\" over the mounts table"
+        },
+        "notes": "Revealed once swarm-refresh-history aligned the traefik tables."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The labels name the tables, not one of their columns: Published ports, Networks, Mounts.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/traefik": {
+          "4f351cb39226": "*",
+          "e8296cbf5672": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "RuntimeResourcesSection.vue: section labels Published ports, Networks and Mounts with their own i18n keys rather than the column-header keys; tests",
           "done": false
         }
       ],
@@ -8244,7 +8364,7 @@
         "layer": "content",
         "path": "> row \"[^\"]+\"$",
         "kind": "^extra$",
-        "detail": "^(columnheader \"IP\"|cell \"\\d+\\.\\d+\\.\\d+\\.\\d+\")$"
+        "detail": "^(columnheader \"IP\"|cell \"(\\d+\\.\\d+\\.\\d+\\.\\d+|—)\")$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -8260,7 +8380,8 @@
         "vue": {
           "ref": "web/src/components/detail/NetworksTable.vue:37",
           "says": "Network | IP, the instance's address on that network (172.19.0.3), \"—\" when unknown (every Swarm row)"
-        }
+        },
+        "notes": "Widened 2026-10-06 to traefik's Swarm rows (\"—\"), revealed once swarm-refresh-history aligned the tables; the user confirmed the same decision covers them."
       },
       "decision": {
         "kind": "verdict",
@@ -8282,6 +8403,11 @@
         "workload/speedtest": {
           "60d761a24e9e": "*",
           "85256a011119": "*"
+        },
+        "workload/traefik": {
+          "4523ae2526d7": "*",
+          "60d761a24e9e": "*",
+          "f4e1c2abc64c": "*"
         }
       },
       "actions": [

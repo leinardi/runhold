@@ -434,3 +434,36 @@ describe('demo adapter nodes', () => {
     expect(doc).not.toHaveProperty('Spec')
   })
 })
+
+// Refresh history comes from data.js, the same rows the prototype renders: a service's own runs,
+// and an image's are the runs of every workload on that reference.
+describe('demo refresh history', () => {
+  it('maps a service\'s data.js runs, newest first', async () => {
+    const adapter = await import('./adapter')
+    const { serviceId } = await import('./adapter/mappers')
+    const { relativeToISO } = await import('./time')
+    const runs = adapter.listServiceRefreshHistoryData(serviceId('traefik')).items
+
+    expect(runs.map(run => [run.outcome, run.actor, run.startedAt])).toEqual([
+      ['applied', 'roberto', relativeToISO('2026-06-03 14:01')],
+      ['skipped', 'scheduler', relativeToISO('2026-06-03 02:00')],
+      ['failed', 'scheduler', relativeToISO('2026-06-02 02:00')],
+    ])
+    expect(runs[0]).toMatchObject({ targetType: 'service', imageRef: 'dhi.io/traefik:3', decision: 'applied' })
+    expect(runs[2].failureDetail).toBe('dial tcp: lookup dhi.io: i/o timeout')
+  })
+
+  it('answers an empty history for a service data.js records no runs for', async () => {
+    const adapter = await import('./adapter')
+    const { serviceId } = await import('./adapter/mappers')
+
+    expect(adapter.listServiceRefreshHistoryData(serviceId('prometheus'))).toEqual({ items: [], total: 0 })
+  })
+
+  it('lists an image\'s runs from the workloads on that reference', async () => {
+    const adapter = await import('./adapter')
+
+    expect(adapter.listImageRefreshHistoryData(encodeURIComponent('dhi.io/traefik:3')).total).toBe(3)
+    expect(adapter.listImageRefreshHistoryData(encodeURIComponent('redis:7.2')).total).toBe(0)
+  })
+})

@@ -104,6 +104,16 @@ export interface DLWorkloadForensics {
   failures?: { task: string; node: string; reason: string }[]
 }
 
+/** One digest refresh run against a service, as data.js writes it; t is "YYYY-MM-DD HH:MM" UTC. */
+export interface DLRefreshRun {
+  t: string
+  outcome: 'applied' | 'skipped' | 'failed' | 'partial' | 'timeout'
+  actor: string
+  oldDigest?: string
+  newDigest?: string
+  failureDetail?: string
+}
+
 export interface DLWorkload {
   id: string
   type: string
@@ -128,6 +138,7 @@ export interface DLWorkload {
   lastSeen?: string
   health?: string
   forensics?: DLWorkloadForensics
+  refreshHistory?: DLRefreshRun[]
   serviceId?: string
   stack?: string | null
   mode?: string

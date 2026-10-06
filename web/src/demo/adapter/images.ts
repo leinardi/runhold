@@ -21,7 +21,7 @@ import { DEMO_NOW } from '../time'
 import type { DLImageEntry } from '../dataset'
 import { DL } from '../dataset'
 import { overlayRelease, type Image, type RefreshHistoryList } from './mappers'
-import { demoRefreshRuns } from './services'
+import { refreshRunsOf } from './services'
 
 // fallow-ignore-next-line complexity
 function toImage(entry: DLImageEntry): Image {
@@ -76,8 +76,13 @@ export function listImagesData(): { items: Image[]; total: number } {
   return { items: ALL_IMAGES, total: ALL_IMAGES.length }
 }
 
+// The runs of every workload on this reference, newest first.
 export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryList {
-  const runs = demoRefreshRuns(imageRef)
+  const ref = decodeURIComponent(imageRef)
+  const runs = DL.workloads
+    .filter(w => w.image === ref)
+    .flatMap(refreshRunsOf)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   return { items: runs, total: runs.length }
 }
 
