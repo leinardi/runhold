@@ -169,3 +169,15 @@ describe('Sidebar attention badges', () => {
       .toContain('sidebar__count--error')
   })
 })
+
+// The hint is the only on-screen pointer to the shortcuts, so assistive technology reads it too.
+describe('Sidebar shortcut hint', () => {
+  it('is exposed to assistive technology', async () => {
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    const hint = wrapper.find('.sidebar__hint')
+    expect(hint.attributes('aria-hidden')).toBeUndefined()
+    expect(hint.text()).toContain('for shortcuts')
+  })
+})

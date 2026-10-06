@@ -143,10 +143,8 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
       v-if="DemoStateSwitch"
     />
 
-    <div
-      class="sidebar__hint"
-      aria-hidden="true"
-    >
+    <!-- Readable: it is the only on-screen pointer to the shortcuts, and screen-reader users drive the keyboard too. -->
+    <div class="sidebar__hint">
       <i18n-t
         keypath="shell.sidebar.shortcutsHint"
         tag="span"
@@ -339,6 +337,7 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
 
 .sidebar--collapsed .sidebar__hint {
   opacity: 0;
+  visibility: hidden;
 }
 
 kbd {
