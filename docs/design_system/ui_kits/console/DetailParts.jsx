@@ -167,19 +167,22 @@ function PortsTable({ ports }) {
 
 function NetworksTable({ networks }) {
   if (!networks || networks.length === 0) return <div className="spec-empty">No attached networks.</div>;
-  const hasIp = networks.some((n) => n.ip);
+  // The IP column is always there: a Swarm service's spec names its networks but not the
+  // addresses its tasks got, and "—" says so rather than hiding the question.
   return (
       <table className="spectbl">
         <thead>
         <tr>
           <th>Network</th>
-          {hasIp && <th>IP</th>}</tr>
+          <th>IP</th>
+        </tr>
         </thead>
         <tbody>
         {networks.map((n, i) => (
             <tr key={i}>
-              <td className="mono">{n.name || n}</td>
-              {hasIp && <td className="mono">{n.ip || "—"}</td>}</tr>
+              <td>{n.name || n}</td>
+              <td className="mono ip">{n.ip || "—"}</td>
+            </tr>
         ))}
         </tbody>
       </table>
@@ -223,8 +226,9 @@ function ChipList({ items, redacted, empty, kind }) {
         {entries.map(([k, v], i) => (
             <span className={"speckip" + (kind === "label" ? " label" : "")} key={i}>
           <span className="ck">{k}</span>
-              {redacted ? <span className="cv redacted" title="Value redacted by Runhold">••••</span>
-                  : (v != null && <span className="cv mono">{v}</span>)}
+              {/* A redacted value is not shown at all, not even as a placeholder: the list's own
+                  label says values are redacted. */}
+              {!redacted && v != null && <span className="cv mono">{v}</span>}
         </span>
         ))}
       </div>

@@ -4276,6 +4276,10 @@ button {
     vertical-align: top;
 }
 
+.spectbl td.ip {
+    font-size: var(--text-caption);
+}
+
 .spectbl tr:last-child td {
     border-bottom: none;
 }
@@ -4368,10 +4372,6 @@ button {
     overflow-wrap: anywhere;
 }
 
-.speckip .cv.redacted {
-    color: var(--fg-faint);
-    letter-spacing: var(--tracking-redacted);
-}
 
 /* ---- Runtime resources ------------------------------------------------- */
 .rt-summary {
@@ -4420,6 +4420,141 @@ button {
 
     .rt-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ---- Container-backed workload detail --------------------------------- */
+.wd-ids {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.wd-ids .k {
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+}
+
+.wd-nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+}
+
+/* ---- Container-backed instances: row actions and the "All instances" run -- */
+.allbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+}
+
+.allbar-label {
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.allbtn {
+    height: 26px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+    cursor: pointer;
+}
+
+.allbtn:hover:not(:disabled) {
+    color: var(--fg);
+    border-color: var(--border-strong);
+}
+
+.allbtn.danger:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.allbtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.instances-tbl .acts-h,
+.instances-tbl .acts {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.instances-tbl .row-stale {
+    opacity: 0.75;
+}
+
+.instances-tbl .stale-tag {
+    margin-left: var(--space-1-5);
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+}
+
+.inst-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.inst-link:hover {
+    text-decoration: underline;
+}
+
+.iact {
+    display: inline-flex;
+    background: none;
+    border: none;
+    padding: var(--space-1);
+    color: var(--fg-muted);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.iact:hover:not(:disabled) {
+    color: var(--fg);
+    background: var(--surface-2);
+}
+
+.iact.danger:hover:not(:disabled) {
+    color: var(--danger);
+}
+
+.iact:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.allbtn:focus-visible,
+.iact:focus-visible,
+.inst-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+/* The row's buttons are its only touch targets in the flipped card: 44px, as viewports.md asks. */
+@media (max-width: 768px) {
+    .instances-tbl.flip > tbody > tr > td.acts .iact {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
     }
 }
 

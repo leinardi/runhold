@@ -1664,7 +1664,7 @@
         "layer": "content",
         "path": "^main$",
         "kind": null,
-        "detail": "^(text \"(Identity & ownership|Compose project|Configuration metadata|Instances \\d|Replicas \\d|Mounts No mounts|com\\.docker\\.compose|JELLYFIN_|RABBITMQ_|No environment variables)|button \"(jellyfin|pollux|helios)\"$|button \"(rabbitmq|castor)\" → \"[0-9a-f]{12}\"$|button \"Open logs\" → \"Restart all\"$)"
+        "detail": "^(text \"(Identity & ownership Service name|Compose project|Configuration metadata|Instances \\d|Replicas \\d|Mounts No mounts|com\\.docker\\.compose|JELLYFIN_|RABBITMQ_|No environment variables)|button \"(jellyfin|pollux|helios)\"$|button \"(rabbitmq|castor)\" → \"[0-9a-f]{12}\"$|button \"Open logs\" → \"Restart all\"$)"
       },
       "type": "conflict",
       "aspect": "content",
@@ -1725,16 +1725,69 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx: Compose and standalone workloads render the container-backed sections — Identity (Compose project, Compose service, Instances, Ownership, copyable Container ID; or Container name), Placement as the node list only, Runtime resources from one named instance with no CPU/Mem, Logs support with the log driver and no Open logs button",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Kit renders the container-backed sections from a named instance",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "30c361fa-a0e1-4506-af4b-14ff831e49f8",
+          "finishedAt": "2026-10-06T21:05:56.575Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "compose-image-card",
@@ -1747,7 +1800,7 @@
         "layer": "content",
         "path": "^main$",
         "kind": "^(changed|missing)$",
-        "detail": "^(text \"(…update Update available Declared|Image & update Current Declared|…e & update Monitor only Declared|…date available Declared)|button \"Refresh digest\"( → \"[0-9a-f]{12}\")?$)"
+        "detail": "^(text \"(…update Update available Declared|Image & update Current Declared|…e & update Monitor only Declared|…date available Declared)|button \"Refresh digest\"( → \"[0-9a-f]{12}\")?$|text \"Identity & ownership Compose project [^\"]*\")$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -1764,7 +1817,7 @@
           "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:216-246",
           "says": "KV Image <ref>, ReleasePanel (\"Release state Release check failed — Runhold could not list this repository's tags…\", \"Minor available · 4.1 available\", \"Version scheme not read\") and the refreshBlockedReason; no digests, no refresh status line, no in-card button. The Swarm card (ImageUpdateSection.vue) shows Declared ref and Running digest only, with no Remote digest, status line or in-card action either."
         },
-        "notes": "Corrected 2026-10-06: the evidence first said the Swarm card shows all three digests; it does not (traefik shows Declared ref and Running only). Widened 2026-10-06 to the Swarm card (traefik) by the user's confirmation that the same decision covers it."
+        "notes": "Corrected 2026-10-06: the evidence first said the Swarm card shows all three digests; it does not (traefik shows Declared ref and Running only). Widened 2026-10-06 to the Swarm card (traefik) by the user's confirmation that the same decision covers it. Widened 2026-10-06 to jellyfin's Identity text, which the differ reports missing only because the kit's in-card Refresh digest button precedes it."
       },
       "decision": {
         "kind": "verdict",
@@ -1776,6 +1829,8 @@
       },
       "owned": {
         "workload/jellyfin": {
+          "1a29b7a548b9": "*",
+          "50007273cdf1": "*",
           "6767323f75e1": "*",
           "7fc5803c8a60": "*"
         },
@@ -1873,16 +1928,69 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx container-backed Instances: an \"All instances\" bar with Restart all / Stop all / Remove all, an Actions column with Logs, Terminal, Restart/Stop/Remove this instance, and the instance name as the button that opens Container Detail",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Kit container-backed Instances carry row actions and the All instances run",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "30c361fa-a0e1-4506-af4b-14ff831e49f8",
+          "finishedAt": "2026-10-06T21:05:56.575Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-compose-update",
@@ -2147,6 +2255,66 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "container-instance-fields",
+      "title": "Demo container instances: no running digest, and an unknown start read as just now",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/speedtest",
+          "workload/rabbitmq"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "> table > rowgroup",
+        "kind": "^changed$",
+        "detail": "^(row \"…[^\"]* — — sha256:[^\"]*\" → \"…[^\"]* — 0m sha256:[^\"]*\"|cell \"—\" → \"0m\")$"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "spec": {
+          "ref": "api/openapi.yaml Container.imageDigest",
+          "says": "Running image digest (populated when agent reports RepoDigests)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx instancesOf",
+          "says": "digest from repoDigests[0]; since \"—\" shown as —"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/mappers.ts toContainer",
+          "says": "no imageDigest; startedAt relativeToISO(\"—\") = now, so the age reads 0m"
+        }
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The adapter maps what data.js says the way the API reports it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/rabbitmq": {
+          "8c704a23a1e5": "*",
+          "fcf824022098": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "toContainer: imageDigest from the first repo digest, startedAt null when data.js has \"—\"; tests",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "InstancesSection.vue digest cell at caption size and muted, as TaskInstancesSection writes it",
+          "done": true
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "container-parent-workload-link",
@@ -7990,13 +8158,16 @@
       "title": "Swarm Instances: kit titles the section with a bare count and the hint \"open an instance for full runtime detail →\" and names each row \"Open container detail for <slot>\"; Vue writes \"(2)\", no hint, and a row's name is its whole text",
       "match": {
         "scenarios": [
-          "workload/traefik"
+          "workload/traefik",
+          "workload/jellyfin",
+          "workload/speedtest",
+          "workload/rabbitmq"
         ],
         "projects": null,
         "layer": "content",
         "path": "^main( > table > rowgroup)?$",
         "kind": "^changed$",
-        "detail": "^(text \"Instances 2 open an instance for full runtime detail →\" → \"Instances\\(2\\)\"|button \"Open container detail for traefik\\.\\d\" → .*)$"
+        "detail": "^(text \"Instances 2 open an instance for full runtime detail →\" → \"Instances\\(2\\)\"|button \"Open container detail for traefik\\.\\d\" → .*|text \"…ances section\\. Instances \\d+ All instances\" → \"…ances section\\. Instances\\(\\d+\\) All instances\")$"
       },
       "type": "conflict",
       "aspect": "a11y",
@@ -8013,7 +8184,7 @@
           "ref": "web/src/components/detail/TaskInstancesSection.vue:65, Section.vue:42, i18n en/detail.json count \"({n})\"",
           "says": "\"Instances(2)\", no hint; <tr role=\"button\" tabindex=\"0\"> with no aria-label, so its name is \"traefik.1 castor — 14m sha256:e21097bb4…44a8\""
         },
-        "notes": "The count format \"({n})\" comes from the shared Section component, so a change reaches every detail section with a count."
+        "notes": "The count format \"({n})\" comes from the shared Section component, so a change reaches every detail section with a count. Widened 2026-10-06 to the container-backed Instances title, the same shared Section count."
       },
       "decision": {
         "kind": "verdict",
@@ -8024,6 +8195,12 @@
         "on": "2026-10-06"
       },
       "owned": {
+        "workload/jellyfin": {
+          "a52baeb02c78": "*"
+        },
+        "workload/speedtest": {
+          "a52baeb02c78": "*"
+        },
         "workload/traefik": {
           "64fbe4cd7209": "*",
           "86ef2b09feb7": "*",
@@ -9202,16 +9379,69 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx Networks table: an IP column with the instance's address (data.js per-instance IPs for the container-backed workloads, — where unknown, as on Swarm)",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Kit NetworksTable always has the IP column",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "30c361fa-a0e1-4506-af4b-14ff831e49f8",
+          "finishedAt": "2026-10-06T21:05:56.575Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "workload-recent-activity",

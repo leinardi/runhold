@@ -817,7 +817,9 @@ function App() {
                                         onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal}
                                         onInspect={openInspect} onMore={doMore}
                                         onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy}
-                                        onOpenContainer={openContainer} onOpenTask={openTaskInspect} onOpenNode={openNode} />
+                                        onOpenContainer={openContainer} onOpenTask={openTaskInspect} onOpenNode={openNode}
+                                        onContainerRestart={doContainerRestart} onContainerStop={doContainerStop}
+                                        onContainerRemove={doContainerRemove} />
                     )}
                     {view === "container" && selectedContainer && (
                         <ContainerDetail container={selectedContainer} data={data} onBack={() => nav("containers")}

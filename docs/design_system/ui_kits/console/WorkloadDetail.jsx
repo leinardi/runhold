@@ -54,6 +54,85 @@ function instancesOf(w, data) {
   }));
 }
 
+/* Container-backed workloads (Compose, standalone) have no service spec: what Swarm reads off the
+   service is read here off one instance, the first running one, and the section says which
+   (workloads.md § Per-type section rendering). */
+function representativeOf(w, data) {
+  const cs = data.containers.filter((c) => c.workload === w.id);
+  return cs.find((c) => c.state === "running") || cs[0] || null;
+}
+
+function ContainerIdentity({ w, rep, count, onCopy }) {
+  const compose = w.type === "Compose";
+  return (
+      <React.Fragment>
+        <KV rows={compose ? [
+          { k: "Compose project", v: w.compose },
+          { k: "Compose service", v: w.composeService || w.id },
+          { k: "Instances", v: String(count) },
+          { k: "Ownership", v: "Compose service" }
+        ] : [
+          { k: "Container name", v: rep ? rep.name || rep.id : w.id },
+          { k: "Ownership", v: "Standalone container" }
+        ]} />
+        {rep && (
+            <div className="wd-ids">
+              <span className="k">Container ID</span>
+              <CopyableId value={rep.fullId || rep.id} short={rep.shortId} onCopy={onCopy} what="container ID" />
+            </div>
+        )}
+      </React.Fragment>
+  );
+}
+
+function ContainerBackedSections({ w, rep }) {
+  const c = rep || {};
+  return (
+      <React.Fragment>
+        <div className="col-4">
+          <Section icon="map-pin" title="Placement">
+            <div className="wd-nodes">
+              {w.nodes.length ? w.nodes.map((n) => <span key={n} className="nodechip">{n}</span>) : <span className="faint">—</span>}
+            </div>
+          </Section>
+        </div>
+
+        {/* CPU and memory are sampled per container by Container Detail, which the instance rows
+            open; this section carries the instance's shape, not its load. */}
+        <div className="col-8">
+          <Section icon="cpu" title="Runtime resources">
+            {rep && <p className="spec-note wd-from">From instance {c.name || c.id}. Other instances of this workload may differ.</p>}
+            <div className="section-title">Published ports</div>
+            <PortsTable ports={c.publishedPorts} />
+            <div className="section-title">Networks</div>
+            <NetworksTable networks={c.networks} />
+            <div className="section-title">Mounts</div>
+            <MountsTable mounts={c.mounts} />
+          </Section>
+        </div>
+
+        <div className="col-6">
+          <Section icon="tags" title="Configuration metadata">
+            <div className="section-title">Labels</div>
+            <ChipList items={c.labels} kind="label" empty="No labels." />
+            <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Environment variables <span
+                className="faint">· values redacted</span></div>
+            <ChipList items={c.envNames} redacted empty="No environment variables." />
+          </Section>
+        </div>
+
+        {/* No Open logs here: logs are read from an instance, and the Instances section opens them
+            against the container its row names. */}
+        <div className="col-6">
+          <Section icon="scroll-text" title="Logs support">
+            <LogsSupport driver={c.logDriver} available={c.logsAvailable !== false} />
+            <p className="spec-note">Logs for this workload are read from an instance — open them from a row in the Instances section.</p>
+          </Section>
+        </div>
+      </React.Fragment>
+  );
+}
+
 /* Image & update — why an image can or cannot update is first-class
    (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
 function ImagePanel({ w, onRefresh, blocked, inFlight }) {
@@ -202,6 +281,82 @@ function ForensicsPanel({ f, onCopy }) {
   );
 }
 
+/* A container-backed workload's instances, with their own actions (workloads.md § Instances):
+   each row acts on its one container, and "All instances" is a separate, confirmed run. The
+   instance name opens Container Detail. */
+function ContainerInstances({ w, instances, blocked, onOpenContainer, onOpenLogs, onOpenTerminal, onRestart, onStop, onRemove,
+                              onRestartAll, onStopAll, onRemoveAll, containers }) {
+  const ofRow = (t) => containers.find((c) => c.id === t.containerId) || {};
+  const target = (c) => ({
+    id: c.name || c.id, image: c.image, type: "Standalone", replicas: [1, 1], nodes: [c.node],
+    logsAvailable: c.logsAvailable !== false, logDriver: c.logDriver, _container: c
+  });
+  const Act = ({ icon, label, danger, on, off }) => (
+      <button type="button" className={"iact" + (danger ? " danger" : "")} disabled={!!off} title={off || label} aria-label={label}
+              onClick={on}><Icon name={icon} size={14} /></button>
+  );
+  return (
+      <Section icon="boxes" title="Instances" count={instances.length} pad={false}>
+        <div className="allbar">
+          <span className="allbar-label">All instances</span>
+          <button type="button" className="allbtn" disabled={!instances.length} onClick={() => onRestartAll(w)}>Restart all</button>
+          <button type="button" className="allbtn" disabled={!instances.length} onClick={() => onStopAll(w)}>Stop all</button>
+          <button type="button" className="allbtn danger" disabled={!instances.length} onClick={() => onRemoveAll(w)}>Remove all</button>
+        </div>
+        <div className="tbl-wrap">
+          <table className="tbl flip instances-tbl">
+            <thead>
+            <tr>
+              <th>Instance</th>
+              <th>Node</th>
+              <th>State</th>
+              <th>Health / error</th>
+              <th className="num">Age</th>
+              <th>Digest</th>
+              <th className="col-actions acts-h">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            {instances.map((t) => {
+              const c = ofRow(t);
+              const down = blocked ? "Agent offline — action unavailable" : null;
+              const notRunning = t.state !== "running" ? "Container is not running" : null;
+              return (
+                  <tr key={t.label} className={blocked ? "row-stale" : undefined}>
+                    <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>
+                      <button type="button" className="inst-link" onClick={() => onOpenContainer(t.containerId)}>{t.label}</button>
+                    </th>
+                    <td data-label="Node"><span className="nodechip">{t.node}</span></td>
+                    <td data-label="State">
+                      <StatusBadge status={t.state} pulse={t.state === "running"} />
+                      {blocked && <span className="stale-tag">stale</span>}
+                    </td>
+                    <td data-label="Health / error">
+                      {t.err ? <span className="mono err-text">{t.err}</span>
+                          : t.exitCode != null ? <span className="mono">exit {t.exitCode}</span>
+                              : t.health && t.health !== "stale" ? <span className="subtle" style={{ fontSize: "var(--text-caption)" }}>{t.health}</span>
+                                  : <span className="faint">—</span>}
+                    </td>
+                    <td data-label="Age" className="num">{t.age}</td>
+                    <td data-label="Digest" className="mono"
+                        style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
+                    <td data-label="Actions" className="col-actions acts">
+                      <Act icon="scroll-text" label="Logs" off={down} on={() => onOpenLogs(target(c))} />
+                      <Act icon="terminal-square" label="Terminal" off={down || notRunning} on={() => onOpenTerminal(target(c))} />
+                      <Act icon="rotate-ccw" label="Restart this instance" off={down} on={() => onRestart(c)} />
+                      <Act icon="square" label="Stop this instance" off={down || notRunning} on={() => onStop(c)} />
+                      <Act icon="trash-2" label="Remove this instance" danger off={down} on={() => onRemove(c)} />
+                    </td>
+                  </tr>
+              );
+            })}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+  );
+}
+
 function WorkloadDetail({
                           workload: w,
                           data,
@@ -217,11 +372,16 @@ function WorkloadDetail({
                           onCopy,
                           onOpenContainer,
                           onOpenTask,
-                          onOpenNode
+                          onOpenNode,
+                          onContainerRestart,
+                          onContainerStop,
+                          onContainerRemove
                         }) {
   const blocked = !!w.stale;                         // agent offline
   const inFlight = w.status === "updating" || w.status === "update-paused";
   const instances = instancesOf(w, data);
+  const containerBacked = w.type !== "Swarm";
+  const rep = containerBacked ? representativeOf(w, data) : null;
   const tl = data.timeline[w.id];
   const acts = data.activity.filter((a) => a.target === w.id).slice(0, 5);
 
@@ -383,7 +543,7 @@ function WorkloadDetail({
           </div>
           <div className="col-4">
             <Section icon="id-card" title="Identity & ownership">
-              <KV rows={idRows} />
+              {containerBacked ? <ContainerIdentity w={w} rep={rep} count={instances.length} onCopy={onCopy} /> : <KV rows={idRows} />}
             </Section>
           </div>
 
@@ -405,95 +565,109 @@ function WorkloadDetail({
               </div>
           )}
 
-          <div className="col-4">
-            <Section icon="map-pin" title="Placement">
-              <KV rows={[
-                { k: "Mode", v: modeLabel(w) },
-                {
-                  k: "Nodes",
-                  v: <span className="nodechips">{w.nodes.map((n) => <button key={n} className="nodechip clickable"
-                                                                             onClick={() => onOpenNode && onOpenNode(n)}>{n}</button>)}</span>
-                },
-                { k: "Replicas", v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1], mono: w.mode !== "job" },
-                { k: "Platform", v: w.platform, mono: true }
-              ]} />
-              {w.constraints && w.constraints.length > 0 && (
-                  <div style={{ marginTop: "var(--space-3)" }}>
-                    <div className="section-title">Placement constraints</div>
-                    <div className="chiplist">{w.constraints.map((c) => <span key={c} className="speckip"><span
-                        className="ck mono">{c}</span></span>)}</div>
+          {/* Placement, runtime, configuration and logs: a Swarm service reads them from its spec;
+              a container-backed workload from one of its instances (workloads.md § Per-type section
+              rendering). */}
+          {containerBacked ? <ContainerBackedSections w={w} rep={rep} /> : (
+              <React.Fragment>
+              <div className="col-4">
+                <Section icon="map-pin" title="Placement">
+                  <KV rows={[
+                    { k: "Mode", v: modeLabel(w) },
+                    {
+                      k: "Nodes",
+                      v: <span className="nodechips">{w.nodes.map((n) => <button key={n} className="nodechip clickable"
+                                                                                 onClick={() => onOpenNode && onOpenNode(n)}>{n}</button>)}</span>
+                    },
+                    { k: "Replicas", v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1], mono: w.mode !== "job" },
+                    { k: "Platform", v: w.platform, mono: true }
+                  ]} />
+                  {w.constraints && w.constraints.length > 0 && (
+                      <div style={{ marginTop: "var(--space-3)" }}>
+                        <div className="section-title">Placement constraints</div>
+                        <div className="chiplist">{w.constraints.map((c) => <span key={c} className="speckip"><span
+                            className="ck mono">{c}</span></span>)}</div>
+                      </div>
+                  )}
+                </Section>
+              </div>
+
+              <div className="col-8">
+                <Section icon="cpu" title="Runtime resources">
+                  <div className="rt-summary">
+                    <div className="rt-stat">
+                      <div className="rk">CPU</div>
+                      <div className="rv mono">{w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"}</div>
+                    </div>
+                    <div className="rt-stat">
+                      <div className="rk">Memory</div>
+                      <div className="rv mono">{w.mem}</div>
+                    </div>
+                    <div className="rt-stat">
+                      <div className="rk">Ports</div>
+                      <div className="rv mono">{w.ports.length || "—"}</div>
+                    </div>
+                    <div className="rt-stat">
+                      <div className="rk">Mounts</div>
+                      <div className="rv mono">{w.mounts.length || "—"}</div>
+                    </div>
                   </div>
-              )}
-            </Section>
-          </div>
-
-          <div className="col-8">
-            <Section icon="cpu" title="Runtime resources">
-              <div className="rt-summary">
-                <div className="rt-stat">
-                  <div className="rk">CPU</div>
-                  <div className="rv mono">{w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"}</div>
-                </div>
-                <div className="rt-stat">
-                  <div className="rk">Memory</div>
-                  <div className="rv mono">{w.mem}</div>
-                </div>
-                <div className="rt-stat">
-                  <div className="rk">Ports</div>
-                  <div className="rv mono">{w.ports.length || "—"}</div>
-                </div>
-                <div className="rt-stat">
-                  <div className="rk">Mounts</div>
-                  <div className="rv mono">{w.mounts.length || "—"}</div>
-                </div>
+                  <div className="rt-grid">
+                    <div>
+                      <div className="section-title">Published ports</div>
+                      <PortsTable ports={w.ports} /></div>
+                    <div>
+                      <div className="section-title">Networks</div>
+                      <NetworksTable networks={w.networks} /></div>
+                    <div className="rt-wide">
+                      <div className="section-title">Mounts</div>
+                      <MountsTable mounts={w.mounts} /></div>
+                  </div>
+                  {!w.cpu && (
+                      <div className="spec-note"><Icon name="info" size={13} />CPU / memory figures populate once the metrics endpoint reports for this
+                        workload.</div>
+                  )}
+                </Section>
               </div>
-              <div className="rt-grid">
-                <div>
-                  <div className="section-title">Published ports</div>
-                  <PortsTable ports={w.ports} /></div>
-                <div>
-                  <div className="section-title">Networks</div>
-                  <NetworksTable networks={w.networks} /></div>
-                <div className="rt-wide">
-                  <div className="section-title">Mounts</div>
-                  <MountsTable mounts={w.mounts} /></div>
+
+              <div className="col-6">
+                <Section icon="tags" title="Configuration metadata">
+                  <div className="section-title">Labels</div>
+                  <ChipList items={w.labels} kind="label" empty="No labels." />
+                  <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Environment variables <span
+                      className="faint">· values redacted</span></div>
+                  <ChipList items={w.envNames} redacted empty="No environment variables." />
+                  {(w.configs.length > 0 || w.secrets.length > 0) && (
+                      <React.Fragment>
+                        <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Configs &amp; secrets <span className="faint">· name / ID only</span>
+                        </div>
+                        <div className="chiplist">
+                          {w.configs.map((c) => <span key={c} className="speckip"><Icon name="file-cog" size={12} /><span
+                              className="ck mono">{c}</span></span>)}
+                          {w.secrets.map((s) => <span key={s} className="speckip"><Icon name="key-round" size={12} /><span className="ck mono">{s}</span></span>)}
+                        </div>
+                      </React.Fragment>
+                  )}
+                </Section>
               </div>
-              {!w.cpu && (
-                  <div className="spec-note"><Icon name="info" size={13} />CPU / memory figures populate once the metrics endpoint reports for this
-                    workload.</div>
-              )}
-            </Section>
-          </div>
 
-          <div className="col-6">
-            <Section icon="tags" title="Configuration metadata">
-              <div className="section-title">Labels</div>
-              <ChipList items={w.labels} kind="label" empty="No labels." />
-              <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Environment variables <span
-                  className="faint">· values redacted</span></div>
-              <ChipList items={w.envNames} redacted empty="No environment variables." />
-              {(w.configs.length > 0 || w.secrets.length > 0) && (
-                  <React.Fragment>
-                    <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Configs &amp; secrets <span className="faint">· name / ID only</span>
-                    </div>
-                    <div className="chiplist">
-                      {w.configs.map((c) => <span key={c} className="speckip"><Icon name="file-cog" size={12} /><span
-                          className="ck mono">{c}</span></span>)}
-                      {w.secrets.map((s) => <span key={s} className="speckip"><Icon name="key-round" size={12} /><span className="ck mono">{s}</span></span>)}
-                    </div>
-                  </React.Fragment>
-              )}
-            </Section>
-          </div>
+              <div className="col-6">
+                <Section icon="scroll-text" title="Logs support">
+                  <LogsSupport driver={w.logDriver} available={w.logsAvailable !== false} onOpenLogs={() => onOpenLogs(w)} blocked={blocked} />
+                </Section>
+              </div>
+              </React.Fragment>
+          )}
 
-          <div className="col-6">
-            <Section icon="scroll-text" title="Logs support">
-              <LogsSupport driver={w.logDriver} available={w.logsAvailable !== false} onOpenLogs={() => onOpenLogs(w)} blocked={blocked} />
-            </Section>
-          </div>
-
-          {/* Instances — compact, ≤6 columns; row opens Container Detail (or task inspect). */}
+          {/* Instances — compact, ≤6 columns; row opens Container Detail (or task inspect). A
+              container-backed workload's rows carry their own actions. */}
           <div className="col-12">
+            {containerBacked ? (
+                <ContainerInstances w={w} instances={instances} blocked={blocked} containers={data.containers}
+                                    onOpenContainer={onOpenContainer} onOpenLogs={onOpenLogs} onOpenTerminal={onOpenTerminal}
+                                    onRestart={onContainerRestart} onStop={onContainerStop} onRemove={onContainerRemove}
+                                    onRestartAll={onRestart} onStopAll={onStop} onRemoveAll={onMore} />
+            ) : (
             <Section icon="boxes" title="Instances" count={instances.length} pad={false}
                      right={<span className="faint" style={{ fontSize: "var(--text-caption)" }}>open an instance for full runtime detail →</span>}>
               <div className="tbl-wrap">
@@ -550,6 +724,7 @@ function WorkloadDetail({
                 </table>
               </div>
             </Section>
+            )}
           </div>
 
           <div className="col-6">
