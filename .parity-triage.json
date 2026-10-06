@@ -2,6 +2,99 @@
   "version": 1,
   "clusters": [
     {
+      "id": "activity-compose-workload-jump",
+      "title": "Activity jump for a Compose workload target: kit resolves none for media/jellyfin, Vue opens the workload",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^extra$",
+        "detail": "^link \"Open workload media/jellyfin\"$"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:73",
+          "says": "The jump icon opens the row's subject: a workload, a container, or a node goes to its detail page"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:258, data.js:1797",
+          "says": "resolveTarget matches workloads by x.id === a.target; the event's target is \"media/jellyfin\" but the workload id is \"jellyfin\", so the row gets an empty cell"
+        },
+        "vue": {
+          "ref": "web/src/components/ActivityRow.vue",
+          "says": "link \"Open workload media/jellyfin\" to /workloads/<id>"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "A workload target opens its detail page; the kit's empty cell for media/jellyfin is a lookup bug, not a design choice.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "e906dd9e33c8": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "MiscViews.jsx resolveTarget matches a Compose target \"<project>/<service>\" against the workload (media/jellyfin to the jellyfin workload of project media), labelled \"Open workload media/jellyfin\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "activity-export",
+      "title": "Activity Export: kit button is enabled, Vue disables it with \"Export available in v0.4\"",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > button \"Export\"$",
+        "kind": "^attrs$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:19",
+          "says": "The page header includes an Export button."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:326",
+          "says": "<button className=\"btn secondary\"><Icon name=\"download\"/>Export</button>, no handler"
+        },
+        "vue": {
+          "ref": "web/src/pages/ActivityPage.vue:275, i18n/locales/en/activity.json:32",
+          "says": "disabled, reason \"Export available in v0.4\" — stale: the console is past v0.8"
+        },
+        "notes": "No export endpoint exists (api/openapi.yaml has only /api/audit and /api/audit/{operationId}); STATUS.md does not list an audit export. External audit sinks (webhook/syslog) shipped instead."
+      },
+      "decision": null,
+      "owned": {},
+      "actions": [],
+      "status": "open",
+      "resolution": null
+    },
+    {
       "id": "activity-fixture-times",
       "title": "Activity timestamps: the demo anchors data.js at 14:30, but the dataset's own clock is 14:05",
       "match": {
@@ -135,6 +228,277 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "activity-job-run-rows",
+      "title": "Activity rows per maintenance run: Vue shows one job.run event per run with a run-report jump, the kit has none",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > group \"Filter activity\")?$",
+        "kind": "^(extra|changed)$",
+        "detail": "^(text \"\\w+ job\\.run [a-z-]+ job · (schedule|manual)\"( \\(#\\d+\\))?|link \"View run report\"( \\(#\\d+\\))?|text \"13 of 13 events\" → \"22 of 22 events\")$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:73",
+          "says": "The jump icon opens the row's subject: ... a job-targeted event carrying a runId goes to that run report. When the target has no detail route — a registry, a maintenance job with no run — the cell is left empty"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1771, MiscViews.jsx:257",
+          "says": "data.activity holds 13 hand-written events (one job.run digest-refresh with an outcome, no runId); nothing in the kit carries a runId and resolveTarget only resolves workloads, containers and nodes"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/audit.ts:86, web/src/components/ActivityRow.vue:102",
+          "says": "The adapter merges one job.run/job.dry_run event per maintenance run (mirrors internal/maintenance recordRunAudit), so the demo shows 22 events; a job event with a runId gets link \"View run report\" to /maintenance/<job>?runId=. These rows carry no outcome, so the detail falls back to \"job · schedule\""
+        },
+        "notes": "STATUS.md row 26: bidirectional activity↔run-report linking shipped in v0.4a. Interacts with activity-stream-pager: with the kit's 8-row page, run rows past the first page stay extra until the pager is decided."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec defines the run-report jump for a job event carrying a runId, and Activity↔run-report linking shipped in v0.4a; the kit should show the per-run events the backend records.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "0a6b2038a1f9": "*",
+          "28f2bc1e9dc2": "*",
+          "2aba699f37af": "*",
+          "465b490ad987": "*",
+          "4e2b1c7d4895": "*",
+          "4fbd62c747df": "*",
+          "595a721a658b": "*",
+          "5b9b6e6cc689": "*",
+          "8c95ee2b67d9": "*",
+          "9664af7362f3": "*",
+          "a0b7cc8f9e3a": "*",
+          "a5b3b04b6613": "*",
+          "b30b2e4e6f7d": "*",
+          "c05cf5471301": "*",
+          "e1249ea8cd4c": "*",
+          "f56f9970d54d": "*",
+          "fd46acc55ecf": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "data.js: one job.run (job.dry_run for a dry run) event per maintenanceRuns entry, with its runId, actor, trigger and the result its status maps to, and the detail Vue renders for an event with no outcome (\"job · schedule\" / \"job · manual\"); MiscViews.jsx resolveTarget/openTarget open the run report for a job event with a runId, labelled \"View run report\"",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/audit.ts: once data.js carries the per-run events, map their runId in toAudit and drop the toJobRunAudit merge, so each run appears once",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "activity-outcome-icon-label",
+      "title": "Activity outcome icon: kit tile is colour only, Vue labels it with the result",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^extra$",
+        "detail": "^img \"(Succeeded|Failed|Partially applied|Outcome unknown)"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md:52",
+          "says": "Status must never rely on colour alone. Every status badge pairs an icon with text."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:198",
+          "says": "<span className=\"act-ic ok|warn|muted|info\"><Icon .../></span>: the result is the tile's colour only, no role or name"
+        },
+        "vue": {
+          "ref": "web/src/components/ActivityRow.vue:129",
+          "says": "<span class=\"act-ic\" role=\"img\" :title=\"resultLabel\" :aria-label=\"resultLabel\">, e.g. img \"Succeeded\", img \"Partially applied\""
+        },
+        "notes": "Same row component on Activity (22), Dashboard and state/controller-lost Recent activity (5 each), and the container/workload detail activity lists (3)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Status must never rely on colour alone (accessibility.md); Vue's labelled outcome tile is what the spec already asks for.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "0ddb9a19dd4d": "*",
+          "0e010985cde7": "*",
+          "21ffbe7927ea": "*",
+          "320839eefa82": "*",
+          "441ec698d120": "*",
+          "50c8da2e1f03": "*",
+          "54bf9993494a": "*",
+          "559c6ad19949": "*",
+          "6969c7aa6135": "*",
+          "6b83fc81ba03": "*",
+          "6e2c155a10b0": "*",
+          "7ee4e40485be": "*",
+          "9b446eecc6e5": "*",
+          "9c23423e20a0": "*",
+          "ae4561c368f4": "*",
+          "c16dba51732e": "*",
+          "c8c99c681968": "*",
+          "d099642d5d3f": "*",
+          "e2df0275039d": "*",
+          "e3a7c204d492": "*",
+          "f31273a9bb09": "*",
+          "fbcb01086718": "*"
+        },
+        "container/media-jellyfin-1": {
+          "559c6ad19949": "*"
+        },
+        "dashboard": {
+          "20b7d507e6b0": "*",
+          "5f4864b3e29e": "*",
+          "8e7bf0371ac6": "*",
+          "a1032331155c": "*",
+          "dc0f66cd5219": "*"
+        },
+        "state/controller-lost": {
+          "20b7d507e6b0": "*",
+          "5f4864b3e29e": "*",
+          "8e7bf0371ac6": "*",
+          "a1032331155c": "*",
+          "dc0f66cd5219": "*"
+        },
+        "workload/traefik": {
+          "559c6ad19949": "*",
+          "6969c7aa6135": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Every kit activity list (ActivityRows on Activity and the Dashboard, and the container/workload detail activity lists) gives the .act-ic tile role=\"img\" with aria-label and title naming the result as Vue does: Succeeded, Failed, Partially applied, Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "activity-stream-pager",
+      "title": "Activity pager: kit pages 8 rows with a 1–N of M range, Vue pages 100 with no range",
+      "match": {
+        "scenarios": [
+          "activity"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^(extra|changed)$",
+        "detail": "^(time( \\(#\\d+\\))?|text \"Beginning of log\"|text \"(ada container\\.restart|roberto terminal\\.start|scheduler refresh\\.skipped (internal-api|qbittorrent)|scheduler service\\.image_digest_refresh postgres) [^\"]*\"|link \"Open (container api-gateway\\.1\\.g1a7e3|container jellyfin\\.1|workload internal-api|workload postgres|workload qbittorrent)\"|button \"Load older\" → .*|text \"1–8 of 13\" → .*)$"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:127",
+          "says": "The \"load\" button and end-of-list state follow the direction (\"Load older\" / \"Beginning of log\" vs \"Load newer\" / \"End of log\"); silent on page size and on a range readout"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:246, 358",
+          "says": "PAGE = 8; the tail shows <span className=\"pg-range\">1–{rows.length} of {all.length}</span>, then Load older (history icon), or at the end \"Beginning of log · first entry <t> UTC\" with a flag icon"
+        },
+        "vue": {
+          "ref": "web/src/pages/ActivityPage.vue:52, web/src/components/Pager.vue (stream)",
+          "says": "PAGE_SIZE = 100 by offset (STATUS.md row 48, v0.8); the stream pager renders only Load older/newer (no icon) or \"Beginning of log\"/\"End of log\", with no range and no first-entry time"
+        },
+        "notes": "With 13 kit events and 22 demo events, both under 100, Vue shows every row and the end state; the kit shows 8 and Load older. Owns the 14 positional time extras and rows 9–13 of the kit fixture."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "Activity pages 20 events at a time on both sides. The stream pager keeps the kit's UI: a \"1–N of M\" range (M from the audit API's PaginationMeta total), Load older / Load newer with the history icon, and at the end the flag icon with \"Beginning of log · first entry <time>\" (\"End of log · latest entry <time>\" oldest-first).",
+        "rationale": "Some paging is wanted, more than the kit's 8 and less than Vue's 100; the kit's pager UI (icon, range, first-entry time at the end) reads better than Vue's bare button.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "activity": {
+          "0f699ff38906": "*",
+          "10a0f09eceee": "*",
+          "134962735add": "*",
+          "1cb8b0ad07cd": "*",
+          "22254b470bf8": "*",
+          "26a657270120": "*",
+          "2b8e0409ebb6": "*",
+          "46242de0daec": "*",
+          "4c4190712e23": "*",
+          "5e9eeac1cc65": "*",
+          "672bd5a3e9b6": "*",
+          "711f6b1945bc": "*",
+          "76a08c46ce47": "*",
+          "77388b13a919": "*",
+          "9fe36f28cd78": "*",
+          "a96b07109e9d": "*",
+          "b37a9ff7cd55": "*",
+          "bc65a872d573": "*",
+          "bf096404d61d": "*",
+          "c018b1729a08": "*",
+          "c1c5a673e45e": "*",
+          "d132595f66a5": "*",
+          "d301387ea660": "*",
+          "d5a92a74a21f": "*",
+          "d94c67c053fd": "*",
+          "da660f089716": "*",
+          "f3f2c83d6cc3": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/ActivityPage.vue PAGE_SIZE = 20; web/src/components/Pager.vue stream mode gains the pg-range \"1–N of M\" from the query's total, the history icon on Load older/newer, and the flag icon plus the first/last entry time in the end state (formatted by the console's absolute time rule); tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "MiscViews.jsx Activity PAGE = 20",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md Ordering: state the 20-event page, the \"1–N of M\" range and the end-state wording with the first/latest entry time",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "appearance-segmented-button-size",
