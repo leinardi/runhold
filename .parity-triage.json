@@ -1272,7 +1272,7 @@
           "ref": "web/src/demo/problems.ts serviceProblem",
           "says": "rollback_active, else replica_deficit, else task_failed when forensics.failures[0] exists: \"traefik · tasks failing · task rejected · health check failed\" — mirrors internal/problems"
         },
-        "notes": "Split out of sidebar-attention-badges on 2026-10-06. Covers the count only (sidebar badge name and the Problems heading). The dashboard's row-by-row differences (order, tag wording) are still unclustered."
+        "notes": "Split out of sidebar-attention-badges on 2026-10-06. Covers the count only (sidebar badge name and the Problems heading). The dashboard's row-by-row differences (order, tag wording) are still unclustered. On 2026-10-06 the user also chose that the kit sorts its problems like Vue, so the rows pair one-to-one; the row wording that remains was carried over to the baseline."
       },
       "decision": {
         "kind": "verdict",
@@ -1311,16 +1311,79 @@
         {
           "target": "kit",
           "what": "Dashboard.jsx computeProblems: a failed-tasks row (sev danger, detail \"tasks failing · <first failure reason>\") for a service with forensics.failures and neither an active rollback nor a replica deficit, as demo/problems.ts serviceProblem",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "Dashboard.jsx computeProblems: sort danger first, then by kind rank, then by title, as internal/problems and demo/problems.ts do (user answer 2026-10-06: the kit sorts like Vue; the spec is silent on order), so the added row pairs with Vue's",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the Problems rows' own wording differences (tag labels and casing, detail suffixes such as \"· last contact 6m ago\"), re-identified once the rows pair one-to-one, and the inherited button colour of the new traefik row and of the user chip (exposed by topbar-user-chip-role), and the traefik row's pointer-hover background in state/controller-lost on the narrow projects: accepted unclustered, user answer 2026-10-06",
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Dashboard.jsx failed-tasks problem change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "d8f6dd0f-a953-4851-84f5-577055621441",
+          "finishedAt": "2026-10-06T12:38:13.954Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "demo-container-id",

@@ -21,6 +21,17 @@
    A small inventory strip for orientation; everything else serves exceptions:
    Problems (clickable rows) → Available maintenance → Recent activity. */
 
+/* Kind order within a severity band, as the controller's problem projection ranks them. */
+const KIND_RANK = {
+  "replica-deficit": 0,
+  "rollback": 1,
+  "task-failed": 2,
+  "agent-offline": 3,
+  "agent-degraded": 4,
+  "registry-auth-failed": 5,
+  "prune-failure": 6
+};
+
 /* Compute the actionable problem set from runtime state. */
 function computeProblems(data) {
   const out = [];
@@ -42,13 +53,28 @@ function computeProblems(data) {
       });
       return;
     }
-    if (hasDeficit)
+    if (hasDeficit) {
       out.push({
         kind: "replica-deficit",
         icon: "circle-x",
         sev: "danger",
         title: w.id,
         detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
+        view: "workload",
+        id: w.id
+      });
+      return;
+    }
+    // Services with failed tasks (dashboard.md), even at full replicas: the rollback and the
+    // deficit rows above already say what is wrong, so this is the last of the three.
+    const failure = w.forensics && w.forensics.failures && w.forensics.failures[0];
+    if (failure)
+      out.push({
+        kind: "task-failed",
+        icon: "circle-x",
+        sev: "danger",
+        title: w.id,
+        detail: "tasks failing · " + failure.reason,
         view: "workload",
         id: w.id
       });
@@ -108,7 +134,11 @@ function computeProblems(data) {
       });
     }
   });
-  return out;
+  // Danger first, then by kind, then by title, as the controller's problem projection orders them.
+  const sevRank = (p) => (p.sev === "danger" ? 0 : 1);
+  const kindRank = (p) => KIND_RANK[p.kind.startsWith("rollback-") ? "rollback" : p.kind];
+  return out.sort((a, b) => sevRank(a) - sevRank(b) || kindRank(a) - kindRank(b) ||
+      (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
 }
 
 /* Inventory tiles double as entry points: each one navigates to the list view
