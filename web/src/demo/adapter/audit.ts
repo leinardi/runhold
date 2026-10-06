@@ -34,7 +34,8 @@ function resolveAuditTargetType(targetType: string, target: string): AuditEvent[
 
 function resolveAuditTargetId(type: AuditEvent['targetType'], target: string): string {
   if (type === 'node') return nodeId(target)
-  if (type === 'container') return containerId(target)
+  // A container is named as the controller records it, by its name; data.js keys it by its own id.
+  if (type === 'container') return containerId(DL.containers.find(c => c.name === target)?.id ?? target)
   // A job is addressed by its own name, which is what the controller records as both the id and
   // the name of the target (internal/maintenance/runner_audit.go). Hashing it would send the run
   // report link to a job that does not exist.

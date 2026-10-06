@@ -480,11 +480,64 @@
         {
           "target": "harness",
           "what": "Close once activity-job-run-rows and activity-stream-pager are fixed: the Activity entries left are Vue's rows 9-22 (img \"Succeeded\" (#9) …), which pair with no kit row until the kit shows the same rows",
-          "done": false
+          "done": true
         }
       ],
-      "status": "in-progress",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Kit icons named and coloured by result; the positional leftovers cleared with the pager, job.run and fixture fixes",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "f0f7150c-6edd-4a41-a7ed-f146415036c2",
+          "finishedAt": "2026-10-06T19:57:22.265Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "activity-stream-pager",
@@ -4057,16 +4110,74 @@
         {
           "target": "fixture",
           "what": "data.js: the terminal.start activity row targets media-jellyfin-1",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/audit.ts: a container target resolves by the container's name as well as its data.js id",
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the data.js change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "f0f7150c-6edd-4a41-a7ed-f146415036c2",
+          "finishedAt": "2026-10-06T19:57:22.265Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "kit-button-ua-color",
@@ -8704,6 +8815,7 @@
       },
       "owned": {
         "container/media-jellyfin-1": {
+          "36e9224a826c": "*",
           "4d8cb9054792": "*"
         },
         "workload/jellyfin": {
