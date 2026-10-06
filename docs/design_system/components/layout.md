@@ -42,7 +42,7 @@ content column.
 
 Sidebar contents (top → bottom):
 
-1. Logo + wordmark — `Drift` in `--fg`, `Lock` in `--primary`, IBM Plex Sans 600.
+1. Logo + wordmark — `Run` in `--fg`, `hold` in `--primary`, IBM Plex Sans 600.
 2. Vertical nav list — 8 items, `role="navigation"`, labelled `Main`.
 3. Keyboard shortcut hint pinned at bottom.
 
