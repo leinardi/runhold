@@ -1247,6 +1247,28 @@
       }
     },
     {
+      "id": "dashboard-problem-count",
+      "title": "Dashboard problem count: kit computeProblems finds 8, Vue's problems projection 9 (sidebar badge name)",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": "^sidebar > list > listitem$",
+        "kind": "^changed$",
+        "detail": "^button \"Dashboard, \\d+ items need attention\" → "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "notes": "Split out of sidebar-attention-badges on 2026-10-06 once the kit carried the counted name. The dashboard scenario's Problems region differs in the same way (Problems 8 → 9, rows reordered and relabelled); those differences are still unclustered and belong with this one."
+      },
+      "decision": null,
+      "owned": {},
+      "actions": [],
+      "status": "open",
+      "resolution": null
+    },
+    {
       "id": "demo-container-id",
       "title": "Demo container IDs are invented UUIDs; the real API returns Docker's hex container ID",
       "match": {
@@ -2891,9 +2913,9 @@
         "scenarios": null,
         "projects": null,
         "layer": null,
-        "path": "^sidebar > list",
+        "path": "^sidebar > list(?! > listitem > button \"\\w+, \\d+ items? needs? attention\")",
         "kind": null,
-        "detail": null
+        "detail": "^(?!button \"Dashboard, \\d+ items need attention\" → )"
       },
       "type": "conflict",
       "aspect": "content",
@@ -3136,16 +3158,74 @@
         {
           "target": "kit",
           "what": "Shell.jsx Sidebar: attention badges on Dashboard (problems), Workloads (workloads needing attention: failed or rolling back) and Maintenance (jobs whose last run failed or was partial), hidden at zero, warn by default and error when a counted item is; the badge aria-hidden and the button aria-label \"<label>, N item(s) need attention\", as Sidebar.vue",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Shell.jsx sidebar attention badge change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Approved by the user 2026-10-06: the 140 entries the kit fix surfaced (the 8 vs 9 problem count and Vue's rail labels kept in the accessibility tree) are not this decision's; the rule now excludes them and they moved to the new clusters dashboard-problem-count and sidebar-rail-label-a11y",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-06",
+        "run": {
+          "runId": "c81962a3-69b1-4f84-afd5-73078c7d5d17",
+          "finishedAt": "2026-10-06T10:03:27.149Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "sidebar-brand-a11y",
@@ -4536,6 +4616,28 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "sidebar-rail-label-a11y",
+      "title": "Sidebar icon rail: Vue hides nav labels with opacity 0 (still in the accessibility tree), the kit with display: none",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": "^sidebar > list > listitem > button \"\\w+, \\d+ items? needs? attention\"$",
+        "kind": "^extra$",
+        "detail": "^text \"\\w+\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "notes": "Split out of sidebar-attention-badges on 2026-10-06. Narrow projects only; shows on the badged links, whose aria-label differs from the hidden text. The same Vue rule (Sidebar.vue:429-437) also hides .sidebar__count in the rail, where layout.md:197 moves the badge to the icon's top-right."
+      },
+      "decision": null,
+      "owned": {},
+      "actions": [],
+      "status": "open",
+      "resolution": null
     },
     {
       "id": "topbar-health-name",

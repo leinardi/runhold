@@ -298,4 +298,4 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRest
   );
 }
 
-Object.assign(window, { Workloads });
+Object.assign(window, { Workloads, hasActiveRollback });

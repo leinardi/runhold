@@ -187,6 +187,12 @@ button {
     border-radius: var(--radius-full);
 }
 
+.nav-item .warn-count.err {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+}
+
 .sidebar .spacer {
     flex: 1;
 }

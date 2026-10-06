@@ -122,7 +122,7 @@ function DemoStatePanel({ connLost, onToggleConn, shellMode, onSetShellMode }) {
   );
 }
 
-function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onToggleConn, shellMode, onSetShellMode }) {
+function Sidebar({ view, onNav, attention, navOpen, onClose, connLost, onToggleConn, shellMode, onSetShellMode }) {
   const parent = VIEW_PARENT[view] || view;
   return (
       <nav className={"sidebar" + (navOpen ? " open" : "")} role="navigation" aria-label="Main">
@@ -135,12 +135,17 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onTogg
         <ul className="nav-list">
           {NAV.map((n) => {
             const active = parent === n.id;
+            /* Attention-only, never a total; hidden at zero. The count is in the button's name,
+               so the badge itself is aria-hidden or it would be read twice. */
+            const badge = attention && attention[n.id] && attention[n.id].count > 0 ? attention[n.id] : null;
+            const need = badge && (badge.count === 1 ? "1 item needs attention" : badge.count + " items need attention");
             return (
                 <li key={n.id}>
                   <button
                       className={"nav-item" + (active ? " active" : "")}
                       aria-current={active ? "page" : undefined}
                       title={n.label}
+                      aria-label={badge ? n.label + ", " + need : undefined}
                       onClick={() => {
                         onNav(n.id);
                         onClose && onClose();
@@ -148,9 +153,8 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose, connLost, onTogg
                   >
                     <Icon name={n.icon} size={17} />
                     <span className="lbl">{n.label}</span>
-                    {/* Sidebar count is attention-only (problems), never a total. */}
-                    {n.id === "dashboard" && problemCount > 0 && (
-                        <span className="warn-count" title={problemCount + " items need attention"}>{problemCount}</span>
+                    {badge && (
+                        <span className={"warn-count" + (badge.error ? " err" : "")} title={need} aria-hidden="true">{badge.count}</span>
                     )}
                   </button>
                 </li>

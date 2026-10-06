@@ -81,14 +81,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	activity	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	activity	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	activity	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	activity	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	activity	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	activity	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	column-gap	12px → 6px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-left	10px → 0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	activity	style	sidebar > button "Demo state"	padding-right	10px → 0px	present when the harness was adopted
@@ -205,14 +197,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	containers	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	containers	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	containers	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	containers	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	containers	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	main > button "Open container detail for api-gateway.1.g1a7e3"	height	241.5px → 220.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	containers	style	main > button "Open container detail for api-gateway.1.g1a7e3"	height	241.5px → 226.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	containers	style	main > button "Open container detail for api-gateway.2.g2b8f4"	height	241.5px → 220.2px	present when the harness was adopted; re-identified, or first paired for style, once the container card's label names its container (container-card-open-target)
@@ -273,14 +257,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	dashboard	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	dashboard	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	dashboard	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	dashboard	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	dashboard	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	dashboard	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	dashboard	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	dashboard	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	dashboard	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	dashboard	style	main > button "Containers: 12 / 16 · View all containers"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -477,14 +453,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	maintenance	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	maintenance	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	maintenance	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	maintenance	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	maintenance	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
@@ -618,14 +586,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	nodes	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	nodes	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	nodes	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	nodes	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	nodes	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	nodes	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	nodes	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 *	nodes	style	main > button "Open node castor"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node pollux"	height	249.0px → 242.0px	present when the harness was adopted
@@ -1262,14 +1222,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	state/controller-lost	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	state/controller-lost	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	state/controller-lost	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	state/controller-lost	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	state/controller-lost	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	state/controller-lost	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	state/controller-lost	style	main > button "Agents: 2 / 6 · View all agents"	color	rgba(255, 255, 255, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	state/controller-lost	style	main > button "Containers: 12 / 16 · View all containers"	color	rgba(0, 0, 0, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -1616,14 +1568,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	workloads	content	sidebar	missing	img "Runhold"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar	missing	text "Press ? for shortcuts · g then a key to navigate"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar	missing	text "Runhold"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	content	sidebar > list > listitem	changed	button "8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar > list > listitem	changed	button "Dashboard 8" → "Dashboard, 9 items need attention"	present when the harness was adopted
-*	workloads	content	sidebar > list > listitem	changed	button "Maintenance" → "Maintenance, 3 items need attention"	present when the harness was adopted
-*	workloads	content	sidebar > list > listitem	changed	button "Workloads" → "Workloads, 2 items need attention"	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	content	sidebar > list > listitem > button "8"	extra	text "Dashboard"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	content	sidebar > list > listitem > button "Dashboard 8"	extra	text "Dashboard"	present when the harness was adopted
-*	workloads	content	sidebar > list > listitem > button "Maintenance"	extra	text "Maintenance"	present when the harness was adopted
-*	workloads	content	sidebar > list > listitem > button "Workloads"	extra	text "Workloads"	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open api-gateway"	height	241.0px → 238.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > button "Open backup-runner"	height	241.0px → 239.0px	present when the harness was adopted

@@ -68,7 +68,16 @@ function App() {
   const selectedContainer = DL.containers.find((c) => c.id === selectedContainerId);
   const selectedJob = maintJobs.find((m) => m.id === selectedJobId);
   const offlineNode = DL.nodes.find((n) => n.agent === "offline");
-  const problemCount = computeProblems(data).length;
+  // Sidebar attention badges (navigation.md § Attention-count badges): exception-first counts on
+  // the three items that carry one, warn by default and error when a counted item is.
+  const problems = computeProblems(data);
+  const attentionWorkloads = workloads.filter((w) => w.status === "failed" || hasActiveRollback(w)).length;
+  const attentionJobs = maintJobs.filter((m) => m.history && m.history[0] && ["fail", "warn"].includes(m.history[0].outcome));
+  const attention = {
+    dashboard: { count: problems.length, error: problems.some((p) => p.sev === "danger") },
+    workloads: { count: attentionWorkloads, error: attentionWorkloads > 0 },
+    maintenance: { count: attentionJobs.length, error: attentionJobs.some((m) => m.history[0].outcome === "fail") }
+  };
 
   // System (default) follows prefers-color-scheme live; Light/Dark are explicit
   // overrides (theming-and-i18n.md · review 11.1).
@@ -755,7 +764,7 @@ function App() {
       <div className={"app" + (navOpen ? " nav-open" : "")}>
         <a href="#dl-main" className="skip-link">Skip to content</a>
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
-        <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)}
+        <Sidebar view={view} onNav={nav} attention={attention} navOpen={navOpen} onClose={() => setNavOpen(false)}
                  connLost={connLost} onToggleConn={() => setConnLost((v) => !v)}
                  shellMode={shellMode} onSetShellMode={setShellMode} />
         <div className={"main" + (panel ? " ws" : "")}>
