@@ -3375,20 +3375,30 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js postgres: update \"major\" with major: [\"16.2\", \"17.0\"], as redis-cache carries its major, so the card, container card and Images row show \"Major available — 16.2 → 17.0\" and the release badge is suppressed beside it",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the data.js postgres update change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the undecided resources/images row-level differences (row \"redis:7.2 …\", row \"postgres:16.2 …\") whose detail changes only in the update-state text this fix changes: same scenario, layer, path and kind, then make demo-parity-accept MATRIX=full REASON naming this cluster. If anything else is new, stop",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over (user answers 2026-10-06) the undecided resources/images differences under the postgres row, whose path now names the row \"… Major avail…\" instead of \"… Current Maj…\" with every detail identical; and the dashboard and state/controller-lost \"Available maintenance\" realignment the kit's new postgres newer-major row causes (3 gone: extra \"How to adopt\", extra and missing redis-cache texts; 2 new: missing postgres row, redis-cache changed on \"Future informational signal\" vs \"Informational\"). Both stay undecided",
+          "done": true
+        },
+        {
+          "target": "adapter",
+          "what": "Pin the D1 overlay in web/src/demo/adapter/mappers.test.ts, since no fixture exercises it once postgres states major-available outright, and reword the postgres adapter test's comment",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "in-progress",
       "resolution": null
     },
     {

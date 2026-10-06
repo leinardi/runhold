@@ -344,7 +344,8 @@ window.DL = (function() {
       },
       type: "Swarm",
       status: "running",
-      update: "current",
+      update: "major",
+      major: ["16.2", "17.0"],
       image: "postgres:16.2",
       replicas: [1, 1],
       nodes: ["castor"],
@@ -1416,7 +1417,7 @@ window.DL = (function() {
       },
       {
         ref: "postgres:16.2", registry: "docker.io", running: "sha256:5f0d7c93b…aa10", remote: "sha256:5f0d7c93b…aa10",
-        lastChecked: "4m ago", checkedAgo: 4, size: "438 MB", platform: "linux/amd64", update: "current",
+        lastChecked: "4m ago", checkedAgo: 4, size: "438 MB", platform: "linux/amd64", update: "major", from: "16.2", to: "17.0",
         policy: "Auto-refresh", policySource: "default",
         release: {
           status: "major-available", runningTag: "16.2", latestMajor: "17.0",
