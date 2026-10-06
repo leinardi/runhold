@@ -31,7 +31,7 @@ web/src/components/resources/ImagesTable.vue	552
 web/src/components/settings/SettingsAgentsSection.vue	448
 web/src/composables/useCommandRegistry.ts	488
 web/src/composables/useEventStream.ts	467
-web/src/layouts/Sidebar.vue	431
+web/src/layouts/Sidebar.vue	430
 web/src/layouts/Topbar.vue	585
 web/src/lib/auditOutcome.ts	440
 web/src/pages/ActivityPage.vue	423

@@ -352,14 +352,20 @@ kbd {
   color: var(--fg-muted);
 }
 
-/* Tablet: icon rail */
-@media (max-width: 1024px) {
+/* Tablet: icon rail, keeping the logomark, icons and badges (viewports.md). Phones get the drawer. */
+@media (min-width: 769px) and (max-width: 1024px) {
   .sidebar {
     width: 60px;
     padding: var(--space-3-5) var(--space-2);
   }
 
-  .sidebar__logo,
+  .sidebar__logo {
+    justify-content: center;
+    gap: 0;
+    padding: var(--space-1-5) 0 var(--space-3-5);
+  }
+
+  .sidebar__wordmark,
   .sidebar__label,
   .sidebar__hint {
     opacity: 0;
@@ -372,6 +378,11 @@ kbd {
     justify-content: center;
     padding: 0;
     margin: 0;
+  }
+
+  /* Out of the flex flow, or the hidden label and the gap beside it push the icon off centre. */
+  .sidebar__label {
+    position: absolute;
   }
 
   /* The rail keeps the badge: it moves to the icon's top-right corner (layout.md, Sidebar). */
@@ -401,26 +412,14 @@ kbd {
 
   .sidebar__logo,
   .sidebar__label,
-  .sidebar__hint,
-  .sidebar__count {
+  .sidebar__hint {
     opacity: 1 !important;
     width: auto !important;
     overflow: visible !important;
     pointer-events: auto !important;
   }
 
-  .sidebar__count {
-    position: static;
-    min-width: 19px;
-    height: 18px;
-    padding: 0 var(--space-1-5);
-    font-size: var(--text-micro);
-  }
-
   .sidebar__link {
-    justify-content: flex-start !important;
-    padding: 0 var(--space-2-5) !important;
-    margin: 0 !important;
     min-height: 44px;
   }
 }
