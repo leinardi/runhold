@@ -62,7 +62,7 @@
         "forceRefresh": "Force refresh against policy",
         "remove": "Remove",
         "refreshDigest": "Refresh digest",
-        "moreActions": "More actions"
+        "moreActions": "More actions for {name}"
       },
       "mixedImages": "{count} different images",
       "hint": {
@@ -167,7 +167,7 @@
         "refreshDigest": "Refresh digest",
         "forceRefresh": "Force refresh against policy",
         "inspect": "Inspect",
-        "moreActions": "More actions",
+        "moreActions": "More actions for {name}",
         "copyId": "Copy workload ID",
         "remove": "Remove"
       },

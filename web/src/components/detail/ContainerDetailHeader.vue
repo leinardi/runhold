@@ -197,7 +197,7 @@ function handleIdCopied() {
           @click="emit('inspect')"
         />
         <DropdownMenu>
-          <DetailMoreBtn :label="t('containers.detail.action.moreActions')" />
+          <DetailMoreBtn :label="t('containers.detail.action.moreActions', { name: container.name })" />
           <DropdownMenuContent>
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" />

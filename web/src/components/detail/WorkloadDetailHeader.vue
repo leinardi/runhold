@@ -197,7 +197,7 @@ const imageLabel = computed(() =>
           @click="emit('inspect')"
         />
         <DropdownMenu>
-          <DetailMoreBtn :label="t('workloads.detail.action.moreActions')" />
+          <DetailMoreBtn :label="t('workloads.detail.action.moreActions', { name: workload.name })" />
           <DropdownMenuContent>
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}

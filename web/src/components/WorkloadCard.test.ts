@@ -525,6 +525,14 @@ describe('WorkloadCard identity line', () => {
     expect(wrapper.find('.proj').exists()).toBe(false)
     expect(wrapper.find('.nm').text()).toBe('api')
   })
+
+  // A grid of cards puts one overflow trigger per card in a screen reader's button list, so each
+  // has to say whose actions it holds.
+  it('names the overflow trigger after the workload', () => {
+    const wrapper = mountCard()
+
+    expect(wrapper.find('button[aria-label="More actions for api"]').exists()).toBe(true)
+  })
 })
 
 describe('WorkloadCard group label', () => {

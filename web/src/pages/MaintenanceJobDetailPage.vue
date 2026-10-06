@@ -456,7 +456,7 @@ function goBack() {
           </BlockedBtn>
 
           <DropdownMenu>
-            <DetailMoreBtn :label="t('maintenance.detail.action.moreActions')" />
+            <DetailMoreBtn :label="t('maintenance.detail.action.moreActions', { name: job.name })" />
             <DropdownMenuContent>
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('maintenance.detail.action.copyId') }}

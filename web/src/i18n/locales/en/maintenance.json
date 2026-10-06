@@ -107,7 +107,7 @@
         "enable": "Enable",
         "disable": "Disable",
         "editSchedule": "Edit schedule",
-        "moreActions": "More actions",
+        "moreActions": "More actions for {name}",
         "copyId": "Copy job ID",
         "delete": "Delete job"
       },

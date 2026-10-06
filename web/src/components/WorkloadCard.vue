@@ -505,8 +505,8 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
           >
             <Button
               variant="card-action"
-              :aria-label="t('workloads.card.action.moreActions')"
-              :title="t('workloads.card.action.moreActions')"
+              :aria-label="t('workloads.card.action.moreActions', { name: workload.name })"
+              :title="t('workloads.card.action.moreActions', { name: workload.name })"
             >
               <MoreHorizontal :size="16" />
             </Button>

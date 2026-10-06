@@ -139,7 +139,7 @@
         "stop": "Stop",
         "inspect": "Inspect",
         "remove": "Remove",
-        "moreActions": "More actions",
+        "moreActions": "More actions for {name}",
         "copyId": "Copy container ID",
         "openWorkload": "Open parent workload",
         "openNamedWorkload": "Open {name}",

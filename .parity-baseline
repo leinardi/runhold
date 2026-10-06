@@ -83,7 +83,6 @@
 *	container/media-jellyfin-1	content	main > button "media-jellyfin-1 pollux this instance"	missing	status	present when the harness was adopted
 *	container/media-jellyfin-1	content	main > button "media-jellyfin-1 pollux this instance"	missing	text "media-jellyfin-1 pollux this instance"	present when the harness was adopted
 *	container/media-jellyfin-1	content	main > status	changed	text "Compose-managed container. Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared d…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	container/media-jellyfin-1	content	main > toolbar "Actions for media-jellyfin-1"	changed	button "More actions for media-jellyfin-1" → "More actions"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/media-jellyfin-1	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -117,7 +116,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	container/open-speed-test	content	main	missing	button "open-speed-test castor this instance"	present when the harness was adopted
 *	container/open-speed-test	content	main	missing	text "Metadata Labels No labels. Environment variables · values redacted No environment variables. Recent activity No container/task events or Runhold actions …	present when the harness was adopted
 *	container/open-speed-test	content	main > status	changed	text "Standalone container. No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back." → "Standalone co…	present when the harness was adopted; re-identified by dropping the demo's leading slash on container names (demo-container-name-slash)
-*	container/open-speed-test	content	main > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	container/open-speed-test	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	container/open-speed-test	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -273,7 +271,7 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > row "payments pollux OK refreshed sha256:b7790aa12…3…"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "redis-cache helios Warning skipped: agent offli…"	changed	cell "Warning" → "Skipped"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "traefik castor OK refreshed sha256:8be4471aa…d9…"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
-*	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh"	changed	button "More actions for Nightly image digest refresh" → "More actions"	present when the harness was adopted
+*	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh"	changed	button "More actions for Nightly image digest refresh" → "More actions for digest-refresh"	re-identified by the per-object overflow name (more-actions-name): Vue names the button after the job's name, as its heading and toolbar already do
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh" > button "Disable"	attrs	[] → [disabled]	present when the harness was adopted
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh" > button "Edit schedule"	attrs	[] → [disabled]	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
@@ -1176,7 +1174,6 @@ light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main >
 *	workload/jellyfin	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	extra	columnheader "Actions"	present when the harness was adopted
 *	workload/jellyfin	content	main > table > rowgroup > row "Network"	extra	columnheader "IP"	present when the harness was adopted
 *	workload/jellyfin	content	main > table > rowgroup > row "media_default"	extra	cell "172.19.0.3"	present when the harness was adopted
-*	workload/jellyfin	content	main > toolbar "Actions for jellyfin"	changed	button "More actions for jellyfin" → "More actions"	present when the harness was adopted
 *	workload/jellyfin	content	main > toolbar "Actions for jellyfin" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workload/jellyfin	style	main > columnheader "Destination"	width	183.6px → 192.4px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/jellyfin	style	main > columnheader "Destination"	width	221.5px → 231.8px	present when the harness was adopted
@@ -1233,7 +1230,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/rabbitmq	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	extra	columnheader "Actions"	present when the harness was adopted
 *	workload/rabbitmq	content	main > table > rowgroup > row "Network"	extra	columnheader "IP"	present when the harness was adopted
 *	workload/rabbitmq	content	main > table > rowgroup > row "messaging_default"	extra	cell "172.21.0.2"	present when the harness was adopted
-*	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	changed	button "More actions for rabbitmq" → "More actions"	present when the harness was adopted
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — log stream unavailable"	present when the harness was adopted
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — runtime actions disabled"	present when the harness was adopted
 *	workload/rabbitmq	content	main > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — runtime actions disabled" (#2)	present when the harness was adopted
@@ -1291,7 +1287,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/speedtest	content	main > table > rowgroup > row "Instance Node State Health / error Age Digest"	extra	columnheader "Actions"	present when the harness was adopted
 *	workload/speedtest	content	main > table > rowgroup > row "Network"	extra	columnheader "IP"	present when the harness was adopted
 *	workload/speedtest	content	main > table > rowgroup > row "bridge"	extra	cell "172.17.0.6"	present when the harness was adopted
-*	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workload/speedtest	content	main > toolbar "Actions for open-speed-test"	missing	tooltip "Monitor-only — Runhold will not act on this workload."	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workload/speedtest	content	main > toolbar "Actions for open-speed-test" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workload/speedtest	style	main > columnheader "Digest"	width	239.4px → 90.8px	present when the harness was adopted; re-identified by the instances header padding (workload-instances-header-padding)
@@ -1378,7 +1373,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	changed	cell "volume" → "edge_proxy"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "/acme"	present when the harness was adopted
 *	workload/traefik	content	main > table > rowgroup > row "volume traefik_acme /acme rw"	missing	cell "rw"	present when the harness was adopted
-*	workload/traefik	content	main > toolbar "Actions for traefik"	changed	button "More actions for traefik" → "More actions"	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	workload/traefik	style	main > button "Open logs"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	workload/traefik	style	main > button "Open logs"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 153, 167, 255)	present when the harness was adopted
@@ -1424,35 +1418,23 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	content	main > list "Workloads"	missing	button "Open backup-runner"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	missing	button "Open payments"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway" > status	changed	text "Updating" → "Pending"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open api-gateway" > toolbar "Actions for api-gateway"	changed	button "More actions for api-gateway" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway" > toolbar "Actions for api-gateway" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open coredns" > toolbar "Actions for coredns"	changed	button "More actions for coredns" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open coredns" > toolbar "Actions for coredns" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open coredns" > toolbar "Actions for coredns" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open internal-api" > toolbar "Actions for internal-api"	changed	button "More actions for internal-api" → "More actions"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin"	changed	button "More actions for jellyfin" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open jellyfin" > toolbar "Actions for jellyfin" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test"	changed	button "More actions for open-speed-test" → "More actions"	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workloads	content	main > list "Workloads" > button "Open open-speed-test" > toolbar "Actions for open-speed-test" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 *	workloads	content	main > list "Workloads" > button "Open postgres"	changed	text "…ge postgres:16.2 Update Current Major 17.0 Node(s) castor" → "…ge postgres:16.2 Update Major available Node(s) castor"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open postgres" > toolbar "Actions for postgres"	changed	button "More actions for postgres" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open prometheus"	changed	text "Image prom/prometheus:v3…" → "observability Image prom/prometheus:v3…"	re-identified by the demo's current update state (demo-update-current-null): the restored Current pill changes only the card text excerpt or the narrow card height
-*	workloads	content	main > list "Workloads" > button "Open prometheus" > toolbar "Actions for prometheus"	changed	button "More actions for prometheus" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open prometheus" > toolbar "Actions for prometheus" > button "Logs"	attrs	[] → [disabled]	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open prometheus" > toolbar "Actions for prometheus" > button "Restart"	attrs	[] → [disabled]	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open qbittorrent" > toolbar "Actions for qbittorrent"	changed	button "More actions for qbittorrent" → "More actions"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open rabbitmq" > toolbar "Actions for rabbitmq"	changed	button "More actions for rabbitmq" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open rabbitmq" > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — action unavailable"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open rabbitmq" > toolbar "Actions for rabbitmq"	missing	tooltip "Agent offline — action unavailable" (#2)	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open redis-cache"	changed	text "… Update Major available — 7.2 → 7.4 Node(s) helios" → "… Update Major available Node(s) helios"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open redis-cache" > toolbar "Actions for redis-cache"	changed	button "More actions for redis-cache" → "More actions"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open redis-cache" > toolbar "Actions for redis-cache"	missing	tooltip "Agent offline — action unavailable"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open redis-cache" > toolbar "Actions for redis-cache"	missing	tooltip "Agent offline — action unavailable" (#2)	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open traefik"	changed	text "Rollback detected Image …" → "edge Rollback detected Image …"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open traefik" > toolbar "Actions for traefik"	changed	button "More actions for traefik" → "More actions"	present when the harness was adopted
-*	workloads	content	main > list "Workloads" > button "Open vault" > toolbar "Actions for vault"	changed	button "More actions for vault" → "More actions"	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	re-identified by the demo's current update state (demo-update-current-null): the restored Current pill changes only the card text excerpt or the narrow card height
 *	workloads	style	main > button "Open backup-runner"	height	241.0px → 239.0px	present when the harness was adopted
