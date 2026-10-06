@@ -467,3 +467,25 @@ describe('demo refresh history', () => {
     expect(adapter.listImageRefreshHistoryData(encodeURIComponent('redis:7.2')).total).toBe(0)
   })
 })
+
+describe('demo container instance fields', () => {
+  // The API fills a container's running digest from the repo digest the agent reports; without it
+  // a Compose instance row has no digest to show.
+  it('reads the running digest off the first repo digest', async () => {
+    const { toContainer } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+    const jellyfin = DL.containers.find((c) => c.name === 'media-jellyfin-1')!
+
+    expect(toContainer(jellyfin).imageDigest).toBe(jellyfin.repoDigests![0].split('@')[1])
+    expect(toContainer({ ...jellyfin, repoDigests: [] }).imageDigest).toBeNull()
+  })
+
+  it('leaves the start unknown when data.js does not know it', async () => {
+    const { toContainer } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+    const rabbitmq = DL.containers.find((c) => c.name === 'messaging-rabbitmq-1')!
+
+    expect(rabbitmq.since).toBe('—')
+    expect(toContainer(rabbitmq).startedAt).toBeNull()
+  })
+})

@@ -364,9 +364,12 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
     labels: c.labels ?? {},
     ports: mapContainerPorts(c.publishedPorts),
     createdAt: relativeToISO(c.since),
-    startedAt: relativeToISO(c.since),
+    // "—" is a start data.js does not know (the agent is offline), not one that happened just now.
+    startedAt: c.since === '—' ? null : relativeToISO(c.since),
     collectedAt: DEMO_NOW,
-    // The inventory row carries these, as the real API does: a container inspect has neither.
+    // The inventory row carries these, as the real API does: a container inspect has neither. The
+    // running digest is the one the first repo digest names, as the agent reports it.
+    imageDigest: c.repoDigests?.[0]?.split('@')[1] ?? null,
     repoDigests: c.repoDigests?.length ? c.repoDigests : null,
     platform: c.platform ?? DEMO_PLATFORM,
   }
