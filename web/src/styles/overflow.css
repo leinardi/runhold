@@ -141,7 +141,9 @@
   margin: var(--space-1) var(--space-1-5);
 }
 
-/* Disabled-action tooltip — CSS-only, works even when pointer-events are suppressed */
+/* Disabled-action tooltip — CSS-only, works even when pointer-events are suppressed. The reason is
+   always in the DOM (role="tooltip", referenced by aria-describedby), shown on hover and on focus
+   within, as the design system's .has-tip (buttons.css). */
 .has-tip {
   position: relative;
 }
@@ -163,11 +165,19 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-fast);
-  z-index: 30;
+  z-index: var(--z-tooltip);
 }
 
-.has-tip:hover .tip {
+.has-tip:hover .tip,
+.has-tip:focus-within .tip {
   opacity: 1;
+}
+
+/* End-anchored: opens leftward from the control's right edge. */
+.has-tip.tip-end .tip {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 /* Controller diagnostics popover (Topbar health pill) — mirrors console.css .hm-menu. The

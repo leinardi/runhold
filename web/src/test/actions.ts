@@ -35,3 +35,9 @@ export function expectActionDisabled(wrapper: VueWrapper, label: string, reason:
 export function expectActionEnabled(wrapper: VueWrapper, label: string) {
   expect(actionButton(wrapper, label).props('disabled')).toBe(false)
 }
+
+/** The reason a BlockedBtn gives for a refused control: the tooltip its aria-describedby names. */
+export function reasonOf(wrapper: VueWrapper, control: { attributes: (name: string) => string | undefined }) {
+  const id = control.attributes('aria-describedby')
+  return id ? wrapper.find(`[id="${id}"]`).text() : undefined
+}

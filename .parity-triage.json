@@ -120,9 +120,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > button \"Export\"$",
-        "kind": "^attrs$",
-        "detail": null
+        "path": "^main( > button \"Export\")?$",
+        "kind": "^(attrs|extra)$",
+        "detail": "^(\\[\\] → \\[disabled\\]|tooltip \"Export available in v0\\.4\")$"
       },
       "type": "conflict",
       "aspect": "feature",
@@ -151,7 +151,8 @@
       },
       "owned": {
         "activity": {
-          "2fc5f9689eb1": "*"
+          "2fc5f9689eb1": "*",
+          "8157d9c29440": "*"
         }
       },
       "actions": [
@@ -1575,6 +1576,82 @@
       }
     },
     {
+      "id": "card-refusal-gates",
+      "title": "Card action refusals: Vue refuses Swarm-only, in-flight and not-running actions on workload and container cards, the kit only agent-offline",
+      "match": {
+        "scenarios": [
+          "workloads",
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^(extra|changed)$",
+        "detail": "^tooltip \"((Agent offline — action unavailable\" → \")?(Available for Swarm services only|Update in progress — wait for completion|Container is not running)|Agent offline — action unavailable)\""
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md",
+          "says": "Restart and Refresh digest are disabled while an update is in flight"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Workloads.jsx:36-50, NodeDetail.jsx:296-307",
+          "says": "CardActions and ContainerCard refuse only for an offline agent: \"Agent offline — action unavailable\""
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue, ContainerCard.vue",
+          "says": "also \"Available for Swarm services only\" (Logs/Restart on Compose and standalone), \"Update in progress — wait for completion\", \"Container is not running\"; the Swarm-only reason takes precedence over agent-offline"
+        },
+        "notes": "Revealed by disabled-reason-tooltip. Also covers the container card's Inspect, which the kit card lacks: Vue refuses it when the agent is offline."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "These are real product gates the kit never modelled.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "7062a3fbf596": "*",
+          "d4c19ff30be0": "*",
+          "e1fc2b37289c": "*",
+          "ec1284442acd": "*",
+          "f66aa29652d3": "*"
+        },
+        "workloads": {
+          "0fc12a184796": "*",
+          "2df79399068d": "*",
+          "41bc6aea4227": "*",
+          "561900f5f684": "*",
+          "5f07e4a80201": "*",
+          "798fa0ba3d3b": "*",
+          "853e53c477f0": "*",
+          "97175366123f": "*",
+          "b132588106f6": "*",
+          "eaca8a743c0b": "*",
+          "ec3e5f741254": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Workloads.jsx CardActions and NodeDetail.jsx ContainerCard: refuse with Vue's reasons and precedence — Swarm-only actions on Compose and standalone workloads, Restart while an update is in flight, container actions on a stopped container; the container card gains Inspect, refused when the agent is offline",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "compose-detail-sections",
       "title": "Container-backed workload detail sections: kit renders the Swarm sections, spec v0.6 and Vue the container-backed ones",
       "match": {
@@ -2326,9 +2403,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "> button \"Restart\"$",
-        "kind": "^attrs$",
-        "detail": null
+        "path": "^main > toolbar \"Actions for (jellyfin|open-speed-test)\"( > button \"Restart\")?$",
+        "kind": "^(attrs|extra)$",
+        "detail": "^(\\[\\] → \\[disabled\\]|tooltip \"Not available for this workload type\")$"
       },
       "type": "conflict",
       "aspect": "feature",
@@ -2356,10 +2433,12 @@
       },
       "owned": {
         "workload/jellyfin": {
+          "c4aeb9265784": "*",
           "e46f7ab8e130": "*"
         },
         "workload/speedtest": {
-          "3312163e513f": "*"
+          "3312163e513f": "*",
+          "f72642333350": "*"
         }
       },
       "actions": [
@@ -3942,6 +4021,66 @@
       }
     },
     {
+      "id": "detail-toolbar-reason-copy",
+      "title": "Workload detail toolbar refusal copy: kit per-action reasons, Vue generic or server text",
+      "match": {
+        "scenarios": [
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > toolbar \"Actions for ",
+        "kind": "^changed$",
+        "detail": "^tooltip \""
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md",
+          "says": "silent on the wording"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:226-235, 284-292",
+          "says": "\"Agent offline — log stream unavailable\", \"Agent offline — terminal unavailable\", \"Agent offline — runtime actions disabled\", \"Monitor-only — Runhold will not act on this workload.\"; agent-offline first"
+        },
+        "vue": {
+          "ref": "web/src/pages/WorkloadDetailPage.vue action reasons",
+          "says": "\"Agent offline — action unavailable\", \"Not available for this workload type\", the server's \"an agent backing this workload is offline\" and \"digest refresh is not available for this workload type\""
+        },
+        "notes": "Revealed by disabled-reason-tooltip."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit's per-action reasons say what is unavailable and why, agent-offline first.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/rabbitmq": {
+          "1b1d40a9decf": "*",
+          "5e6839e79802": "*",
+          "7aefcc930568": "*",
+          "b9f9993e0cf4": "*"
+        },
+        "workload/speedtest": {
+          "f480ea11298a": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Workload detail action bar: the kit's per-action reasons and precedence (agent offline first, then monitor-only for Refresh digest); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "disabled-reason-tooltip",
       "title": "Disabled-with-reason controls: kit keeps the reason in the DOM as role=tooltip tied by aria-describedby, Vue mounts it only on hover or focus",
       "match": {
@@ -3950,7 +4089,7 @@
         "layer": "content",
         "path": null,
         "kind": "^missing$",
-        "detail": "^tooltip \""
+        "detail": "^tooltip \"(?!Consumer inventory incomplete)"
       },
       "type": "conflict",
       "aspect": "a11y",
@@ -4001,12 +4140,6 @@
           "2a86fb0900ef": "*",
           "ea944a149129": "*"
         },
-        "resources/networks": {
-          "2237379a5bc7": "*",
-          "274f3e80a7ff": "*",
-          "2938b5404e4b": "*",
-          "7185de1ad598": "*"
-        },
         "resources/secrets": {
           "2cce11b7aecc": "*",
           "6cfe3bfa2ec3": "*",
@@ -4038,11 +4171,64 @@
         {
           "target": "vue",
           "what": "Every disabled-with-reason control (detail ActionBtn, card and row action buttons, resource removal, node and maintenance actions) keeps its reason in the DOM as role=\"tooltip\" referenced by aria-describedby, shown visually on hover and focus-within as the kit's BlockedBtn does; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": "Vue's BlockedBtn keeps the reason in the DOM; newly visible reason differences split into resource-remove-reasons, card-refusal-gates, detail-toolbar-reason-copy and maintenance-file-managed",
+        "on": "2026-10-06",
+        "run": {
+          "runId": "e12eb7e9-081c-4883-8077-4b8bf6f67cf8",
+          "finishedAt": "2026-10-06T20:11:44.047Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "fixture-standalone-workload-name",
@@ -4874,6 +5060,69 @@
       "resolution": null
     },
     {
+      "id": "maintenance-file-managed",
+      "title": "File-managed maintenance jobs: Vue refuses Enable and Edit schedule on every job, the kit fixtures mark image-check UI-created",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^(extra|changed)$",
+        "detail": "^tooltip \"Configured by file"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md",
+          "says": "jobs are configured in the config file"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1553, 1656; MaintenanceDetail.jsx:108-109",
+          "says": "source: \"ui\" for image-check and another job; fileReason \"Configured by file <path> — UI editing disabled. The file is the source of truth.\""
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/MaintJobRow.vue, web/src/pages/MaintenanceJobDetailPage.vue",
+          "says": "every job is file-managed: \"Configured by file — UI editing disabled\""
+        },
+        "notes": "Revealed by disabled-reason-tooltip."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Runhold ships file-configured jobs only.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "job/image-check": {
+          "87bffd008c5f": "*",
+          "ed041a057a8d": "*"
+        },
+        "maintenance": {
+          "718e128c850f": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "data.js: every maintenance job is source: \"file\"; Maintenance.jsx and MaintenanceDetail.jsx refuse with Vue's \"Configured by file — UI editing disabled\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "maintenance-new-job-size",
       "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
       "match": {
@@ -5524,6 +5773,90 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "resource-remove-reasons",
+      "title": "Resource Remove refusals: kit blocks unknown consumers and says only \"In use\", spec and Vue open the preflight for unknown and name the consumers",
+      "match": {
+        "scenarios": [
+          "resources/configs",
+          "resources/networks",
+          "resources/secrets",
+          "resources/volumes"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^(changed|missing)$",
+        "detail": "^tooltip \"(In use — removal blocked|Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked)\""
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:28-32, 92-94",
+          "says": "A decided \"in use\" disables Remove, and the tooltip names the consumers. Otherwise Remove opens the dangerous-action preflight: when the consumers are unknown ... its Blocked? verdict states the reason"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:62-76",
+          "says": "ResActions: unknown safety renders a BlockedBtn \"Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked\"; in use \"In use — removal blocked\""
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ResourceTable.vue removeBlockedReason, canAttemptRemoval",
+          "says": "in use: \"In use by <names> — removal blocked\"; unknown opens the preflight"
+        },
+        "notes": "Revealed by disabled-reason-tooltip: Vue's reasons were not in the DOM before. The demo adapter also maps the kit's removable:false (in use) to removalEligible:false, so configs, networks and secrets read \"Runhold does not support removing this resource\"."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "resources.md specifies both: consumers are named, and an unknown inventory is refused inside the preflight.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "resources/configs": {
+          "1047232dc882": "*",
+          "bd647d486da3": "*"
+        },
+        "resources/networks": {
+          "2237379a5bc7": "*",
+          "640ff1986e1c": "*",
+          "724886904788": "*",
+          "9b79702e40ed": "*"
+        },
+        "resources/secrets": {
+          "05ca074c3ef8": "*",
+          "5f089d4a3da9": "*",
+          "66125e49a7dd": "*",
+          "a0a013cc782f": "*",
+          "fce8c560da00": "*"
+        },
+        "resources/volumes": {
+          "6933fcb03fed": "*",
+          "c6a6d22c6b26": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "Resources.jsx ResActions: unknown safety opens the remove preflight instead of a blocked button; the in-use tooltip names the consumers (\"In use by <names> — removal blocked\")",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts: the kit's removable:false is an in-use resource, not an unsupported kind; consumers carry the kit's own names",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "sidebar-attention-badges",

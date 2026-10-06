@@ -291,12 +291,14 @@ function canAttemptRemoval(row: RemovableRow): boolean {
                   </button>
                   <BlockedBtn
                     v-else
+                    v-slot="{ describedBy }"
                     :reason="removeBlockedReason(row)"
                     tip-end
                   >
                     <button
                       class="iconact"
                       aria-disabled="true"
+                      :aria-describedby="describedBy"
                       :aria-label="t('resources.action.remove')"
                     >
                       <Trash2 :size="15" />

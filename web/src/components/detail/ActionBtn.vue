@@ -20,12 +20,7 @@
 <script setup lang="ts">
 import { type Component } from 'vue'
 import { Button } from '@/components/ui/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import BlockedBtn from '@/components/BlockedBtn.vue'
 
 withDefaults(defineProps<{
   label: string
@@ -33,7 +28,7 @@ withDefaults(defineProps<{
   primary?: boolean
   danger?: boolean
   disabled?: boolean
-  /** Why the action is refused. Shown as a tooltip, and only while it is refused. */
+  /** Why the action is refused: its tooltip and accessible description, only while it is refused. */
   reason?: string
   /**
    * How much room the button takes. `default` is the design system's 34px `.btn`; `sm` is the 28px
@@ -56,31 +51,44 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <TooltipProvider>
-    <Tooltip :delay-duration="300">
-      <TooltipTrigger as-child>
-        <Button
-          :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
-          size="sm"
-          class="act-btn"
-          :class="{ 'act-btn--sm': size === 'sm' }"
-          :title="title"
-          :aria-disabled="disabled || undefined"
-          @click="!disabled && emit('click')"
-        >
-          <component
-            :is="icon"
-            v-if="icon"
-            :size="15"
-          />
-          {{ label }}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent v-if="disabled && reason">
-        <p>{{ reason }}</p>
-      </TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
+  <BlockedBtn
+    v-if="disabled && reason"
+    v-slot="{ describedBy }"
+    :reason="reason"
+  >
+    <Button
+      :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
+      size="sm"
+      class="act-btn"
+      :class="{ 'act-btn--sm': size === 'sm' }"
+      aria-disabled="true"
+      :aria-describedby="describedBy"
+    >
+      <component
+        :is="icon"
+        v-if="icon"
+        :size="15"
+      />
+      {{ label }}
+    </Button>
+  </BlockedBtn>
+  <Button
+    v-else
+    :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
+    size="sm"
+    class="act-btn"
+    :class="{ 'act-btn--sm': size === 'sm' }"
+    :title="title"
+    :aria-disabled="disabled || undefined"
+    @click="!disabled && emit('click')"
+  >
+    <component
+      :is="icon"
+      v-if="icon"
+      :size="15"
+    />
+    {{ label }}
+  </Button>
 </template>
 
 <style scoped>

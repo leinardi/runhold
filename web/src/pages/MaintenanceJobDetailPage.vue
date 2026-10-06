@@ -359,17 +359,14 @@ function goBack() {
           v-if="job"
           :label="t('maintenance.detail.actionsAriaLabel', { name: job.name })"
         >
-          <BlockedBtn
+          <ActionBtn
             v-if="runBlockedReason"
+            :icon="Play"
+            :label="t('maintenance.action.runNow')"
+            primary
+            disabled
             :reason="runBlockedReason"
-          >
-            <ActionBtn
-              :icon="Play"
-              :label="t('maintenance.action.runNow')"
-              primary
-              disabled
-            />
-          </BlockedBtn>
+          />
           <ActionBtn
             v-else
             :icon="runPhase === 'running' ? Loader2 : runPhase === 'done' ? CheckCircle : Play"
@@ -383,26 +380,20 @@ function goBack() {
                run predicts and changes nothing, which is the property a button pinned above the
                thumb needs, while Run now dispatches to every target this job has. -->
           <template #primary>
-            <BlockedBtn
+            <ActionBtn
               v-if="job.type === 'scan'"
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
               :reason="t('maintenance.row.scanDryRunBlocked')"
-            >
-              <ActionBtn
-                :icon="Search"
-                :label="t('maintenance.action.dryRun')"
-                disabled
-              />
-            </BlockedBtn>
-            <BlockedBtn
+            />
+            <ActionBtn
               v-else-if="runBlockedReason"
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
               :reason="runBlockedReason"
-            >
-              <ActionBtn
-                :icon="Search"
-                :label="t('maintenance.action.dryRun')"
-                disabled
-              />
-            </BlockedBtn>
+            />
             <ActionBtn
               v-else
               :icon="Search"
@@ -412,26 +403,20 @@ function goBack() {
           </template>
 
           <span class="detail-actionbar__wide-copy">
-            <BlockedBtn
+            <ActionBtn
               v-if="job.type === 'scan'"
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
               :reason="t('maintenance.row.scanDryRunBlocked')"
-            >
-              <ActionBtn
-                :icon="Search"
-                :label="t('maintenance.action.dryRun')"
-                disabled
-              />
-            </BlockedBtn>
-            <BlockedBtn
+            />
+            <ActionBtn
               v-else-if="runBlockedReason"
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
               :reason="runBlockedReason"
-            >
-              <ActionBtn
-                :icon="Search"
-                :label="t('maintenance.action.dryRun')"
-                disabled
-              />
-            </BlockedBtn>
+            />
             <ActionBtn
               v-else
               :icon="Search"
@@ -440,20 +425,18 @@ function goBack() {
             />
           </span>
 
-          <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')">
-            <ActionBtn
-              :icon="Power"
-              :label="job.enabled ? t('maintenance.detail.action.disable') : t('maintenance.detail.action.enable')"
-              disabled
-            />
-          </BlockedBtn>
-          <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')">
-            <ActionBtn
-              :icon="PenLine"
-              :label="t('maintenance.detail.action.editSchedule')"
-              disabled
-            />
-          </BlockedBtn>
+          <ActionBtn
+            :icon="Power"
+            :label="job.enabled ? t('maintenance.detail.action.disable') : t('maintenance.detail.action.enable')"
+            disabled
+            :reason="t('maintenance.detail.fileManagedReason')"
+          />
+          <ActionBtn
+            :icon="PenLine"
+            :label="t('maintenance.detail.action.editSchedule')"
+            disabled
+            :reason="t('maintenance.detail.fileManagedReason')"
+          />
 
           <DropdownMenu>
             <DetailMoreBtn :label="t('maintenance.detail.action.moreActions', { name: job.name })" />
@@ -462,12 +445,14 @@ function goBack() {
                 <Copy :size="15" /> {{ t('maintenance.detail.action.copyId') }}
               </DropdownMenuItem>
               <BlockedBtn
+                v-slot="{ describedBy }"
                 :reason="t('maintenance.detail.fileManagedReason')"
                 tip-end
               >
                 <DropdownMenuItem
                   class="item-danger"
                   disabled
+                  :aria-describedby="describedBy"
                 >
                   <Trash2 :size="15" /> {{ t('maintenance.detail.action.delete') }}
                 </DropdownMenuItem>

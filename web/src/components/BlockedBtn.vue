@@ -26,44 +26,36 @@
 -->
 
 <script setup lang="ts">
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+// A blocked action and the reason it is blocked, as the design system's BlockedBtn renders them: the
+// reason is always in the DOM as role="tooltip", shown on hover and on focus within, and the slotted
+// control points at it through aria-describedby (bind the describedBy slot prop). The control
+// carries aria-disabled, never disabled, so it stays focusable and the reason reachable by keyboard.
+import { useId } from 'vue'
 
 const props = withDefaults(defineProps<{
-  reason: string
+  /** No reason, no tip: a gate that blocks without saying why still renders the control. */
+  reason?: string
+  /** Open the tip leftward from the control's right edge, for controls near a right boundary. */
   tipEnd?: boolean
 }>(), {
+  reason: undefined,
   tipEnd: false,
 })
+
+const tipId = useId()
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="150">
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <span
-          class="blocked-btn-wrap"
-          tabindex="-1"
-        >
-          <slot />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent
-        :side="'top'"
-        :align="props.tipEnd ? 'end' : 'center'"
-      >
-        {{ props.reason }}
-      </TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
+  <span
+    class="has-tip"
+    :class="{ 'tip-end': props.tipEnd }"
+  >
+    <slot :described-by="props.reason ? tipId : undefined" />
+    <span
+      v-if="props.reason"
+      :id="tipId"
+      class="tip"
+      role="tooltip"
+    >{{ props.reason }}</span>
+  </span>
 </template>
-
-<style scoped>
-.blocked-btn-wrap {
-  display: contents;
-}
-</style>

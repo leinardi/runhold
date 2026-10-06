@@ -23,6 +23,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Server, Boxes, Box, Cpu, MemoryStick, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import CardActionBtn from '@/components/CardActionBtn.vue'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
 import { openRuntimePanel } from '@/composables/useRuntimePanel'
@@ -65,6 +66,8 @@ function navigateToDetail() {
 }
 
 function handleKeyDown(e: KeyboardEvent) {
+  // Only the card's own keys: Enter on a footer action is that action's, refused or not.
+  if (e.target !== e.currentTarget) return
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
     navigateToDetail()
@@ -217,27 +220,14 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
         </Button>
 
         <!-- Prune -->
-        <span
-          v-if="isOffline"
-          :title="t('nodes.card.action.pruneDisabledTitle')"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('nodes.card.action.prune')"
-          >
-            <Trash2 :size="16" />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('nodes.card.action.prune')"
+        <CardActionBtn
+          :label="t('nodes.card.action.prune')"
+          :icon="Trash2"
+          :blocked="isOffline"
+          :reason="t('nodes.card.action.pruneDisabledTitle')"
           :title="t('nodes.card.action.pruneTitle')"
-          @click.stop="navigateToDetail"
-        >
-          <Trash2 :size="16" />
-        </Button>
+          @click="navigateToDetail"
+        />
       </div>
     </div>
   </article>

@@ -26,6 +26,7 @@ import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
 import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
+import { reasonOf } from '@/test/actions'
 
 // isAdmin is a real ref, as useSession returns: the template unwraps it, where a plain { value }
 // object would reach a boolean prop as an object.
@@ -176,6 +177,28 @@ describe('WorkloadCard runtime panel', () => {
   })
 })
 
+describe('WorkloadCard keyboard', () => {
+  // A refused action stays focusable so its reason is reachable; Enter on it is not Enter on the card.
+  it('does not open the workload on Enter from a refused footer action', async () => {
+    mocks.isAdmin.value = false
+    mocks.push.mockClear()
+
+    const wrapper = mountCard()
+    await restartButton(wrapper).trigger('keydown', { key: 'Enter' })
+
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('opens the workload on Enter from the card itself', async () => {
+    mocks.push.mockClear()
+
+    const wrapper = mountCard()
+    await wrapper.find('article').trigger('keydown', { key: 'Enter' })
+
+    expect(mocks.push).toHaveBeenCalledOnce()
+  })
+})
+
 describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item for a viewer', () => {
     mocks.isAdmin.value = false
@@ -216,8 +239,8 @@ describe('WorkloadCard restart/remove admin gating', () => {
     const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('enables Restart for an admin when the agent is online', () => {
@@ -226,7 +249,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
     const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
   })
 
   it('disables the Remove menu item for a viewer', () => {
@@ -289,8 +312,8 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const wrapper = mountCard(composeWorkload)
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(
       'Available for Swarm services only',
     )
   })
@@ -313,8 +336,8 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const wrapper = mountCard(composeWorkload)
 
     const btn = refreshDigestButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(
       'this node cannot refresh this Compose project',
     )
   })
@@ -332,7 +355,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const wrapper = mountCard(composeWorkload)
 
     const el = find(wrapper)
-    expect(el.attributes('disabled')).toBeDefined()
+    expect(el.attributes('aria-disabled') ?? el.attributes('disabled')).toBeDefined()
   })
 
   // No image check runs against these kinds until Phase 6, and the server says so by sending null.
@@ -596,8 +619,8 @@ describe('WorkloadCard in-flight update gating', () => {
     const wrapper = mountCard(inFlightWorkload)
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(
       'Update in progress — wait for completion',
     )
   })
@@ -608,7 +631,7 @@ describe('WorkloadCard in-flight update gating', () => {
     const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
   })
 })
 
@@ -622,8 +645,8 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
     const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('disables Refresh digest while an update is in flight', () => {
@@ -632,8 +655,8 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
     const wrapper = mountCard(withWorkload({ rolloutState: 'updating', updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(
       'Update in progress — wait for completion',
     )
   })
@@ -644,7 +667,7 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
     const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
-    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
   })
 
   it('disables the Force refresh menu item for a viewer', () => {
@@ -682,7 +705,7 @@ describe('WorkloadCard Compose digest refresh', () => {
 
     const wrapper = mountCard(refreshable)
 
-    expect(refreshDigestButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(refreshDigestButton(wrapper).attributes('aria-disabled')).toBeUndefined()
   })
 
   // Without a command there is nothing for the confirmation to show, and a preflight that cannot
@@ -693,8 +716,8 @@ describe('WorkloadCard Compose digest refresh', () => {
     const wrapper = mountCard({ ...refreshable, refreshCommand: undefined })
 
     const btn = refreshDigestButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(
       'This node has not reported the command a refresh would run',
     )
   })

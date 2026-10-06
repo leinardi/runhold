@@ -113,7 +113,7 @@ const props = withDefaults(defineProps<Props>(), {
   border-radius: var(--radius-md);
 }
 
-.dl-btn-card-action:hover:not(:disabled) {
+.dl-btn-card-action:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--surface-3);
   color: var(--fg);
   border-color: var(--border-default);

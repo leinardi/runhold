@@ -47,6 +47,8 @@ import { keepRuntimePanelFocus, openRuntimePanel } from '@/composables/useRuntim
 import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
 import { Button } from '@/components/ui/button'
+import BlockedBtn from '@/components/BlockedBtn.vue'
+import CardActionBtn from '@/components/CardActionBtn.vue'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
@@ -180,6 +182,8 @@ function navigateToDetail() {
 }
 
 function handleKeyDown(e: KeyboardEvent) {
+  // Only the card's own keys: Enter on a footer action is that action's, refused or not.
+  if (e.target !== e.currentTarget) return
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
     navigateToDetail()
@@ -440,62 +444,22 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         :aria-label="t('workloads.card.actionsAriaLabel', { name: workload.name })"
       >
         <!-- Logs -->
-        <span
-          v-if="logsDisabled"
-          :title="logsHint"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('workloads.card.action.logs')"
-          >
-            <component
-              :is="logsIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('workloads.card.action.logs')"
-          :title="t('workloads.card.action.logs')"
+        <CardActionBtn
+          :label="t('workloads.card.action.logs')"
+          :icon="logsIcon"
+          :blocked="logsDisabled"
+          :reason="logsHint"
           @click="openRuntime($event, 'logs')"
-        >
-          <component
-            :is="logsIcon"
-            :size="16"
-          />
-        </Button>
+        />
 
         <!-- Restart -->
-        <span
-          v-if="restartDisabled"
-          :title="restartHint"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('workloads.card.action.restart')"
-          >
-            <component
-              :is="restartIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('workloads.card.action.restart')"
-          :title="t('workloads.card.action.restart')"
+        <CardActionBtn
+          :label="t('workloads.card.action.restart')"
+          :icon="restartIcon"
+          :blocked="restartDisabled"
+          :reason="restartHint"
           @click="handleRestart"
-        >
-          <component
-            :is="restartIcon"
-            :size="16"
-          />
-        </Button>
+        />
 
         <!-- Overflow ⋯ -->
         <RootDropdownMenu>
@@ -631,20 +595,22 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
       </div>
 
       <!-- Refresh digest — conditional primary, right-aligned -->
-      <span
+      <BlockedBtn
         v-if="showRefreshDigest && refreshDigestBlocked"
+        v-slot="{ describedBy }"
         class="refresh-primary"
-        :title="refreshDigestBlockedHint"
+        :reason="refreshDigestBlockedHint"
       >
         <Button
           variant="default"
           size="sm"
-          disabled
+          aria-disabled="true"
+          :aria-describedby="describedBy"
         >
           <RefreshCw :size="14" />
           {{ t('workloads.card.action.refreshDigest') }}
         </Button>
-      </span>
+      </BlockedBtn>
       <Button
         v-else-if="showRefreshDigest"
         variant="default"

@@ -22,6 +22,7 @@ import ContainerCard from './ContainerCard.vue'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { makeContainer } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
+import { reasonOf } from '@/test/actions'
 
 const mocks = await vi.hoisted(async () => {
   const { toastSpies } = await import('@/test/mocks')
@@ -188,8 +189,8 @@ describe('ContainerCard terminal action gating', () => {
     })
 
     const btn = terminalButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required for terminal access')
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required for terminal access')
   })
 
   it('enables Terminal for an admin on a running container', () => {
@@ -201,7 +202,7 @@ describe('ContainerCard terminal action gating', () => {
     })
 
     const btn = terminalButton(wrapper)
-    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
   })
 
   it('disables Terminal for an admin when the container is not running', () => {
@@ -213,8 +214,8 @@ describe('ContainerCard terminal action gating', () => {
     })
 
     const btn = terminalButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe('Container is not running')
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Container is not running')
   })
 })
 
@@ -256,8 +257,8 @@ describe('ContainerCard restart admin gating', () => {
     })
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('enables Restart for an admin on a running container', () => {
@@ -269,7 +270,7 @@ describe('ContainerCard restart admin gating', () => {
     })
 
     const btn = restartButton(wrapper)
-    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
   })
 })
 

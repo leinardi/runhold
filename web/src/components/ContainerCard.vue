@@ -22,7 +22,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import { Button } from '@/components/ui/button'
+import CardActionBtn from '@/components/CardActionBtn.vue'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 import type { Container } from '@/api/containers'
 import { containerKeys } from '@/api/containers'
@@ -104,6 +104,8 @@ function openContainer() {
 }
 
 function onCardKeydown(e: KeyboardEvent) {
+  // Only the card's own keys: Enter on a footer action is that action's, refused or not.
+  if (e.target !== e.currentTarget) return
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
     openContainer()
@@ -263,120 +265,40 @@ const {
     >
       <div class="qa">
         <!-- Logs -->
-        <span
-          v-if="actionsDisabled"
-          :title="actionDisabledTooltip"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('containers.card.action.logs')"
-          >
-            <component
-              :is="logsIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('containers.card.action.logs')"
-          :title="t('containers.card.action.logs')"
-          @click.stop="openRuntime('logs', $event)"
-        >
-          <component
-            :is="logsIcon"
-            :size="16"
-          />
-        </Button>
+        <CardActionBtn
+          :label="t('containers.card.action.logs')"
+          :icon="logsIcon"
+          :blocked="actionsDisabled"
+          :reason="actionDisabledTooltip"
+          @click="openRuntime('logs', $event)"
+        />
 
         <!-- Terminal -->
-        <span
-          v-if="terminalDisabled"
-          :title="terminalDisabledReason"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('containers.card.action.terminal')"
-          >
-            <component
-              :is="terminalIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('containers.card.action.terminal')"
-          :title="t('containers.card.action.terminal')"
-          @click.stop="openRuntime('terminal', $event)"
-        >
-          <component
-            :is="terminalIcon"
-            :size="16"
-          />
-        </Button>
+        <CardActionBtn
+          :label="t('containers.card.action.terminal')"
+          :icon="terminalIcon"
+          :blocked="terminalDisabled"
+          :reason="terminalDisabledReason"
+          @click="openRuntime('terminal', $event)"
+        />
 
         <!-- Restart -->
-        <span
-          v-if="restartDisabled"
-          :title="restartDisabledReason"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('containers.card.action.restart')"
-          >
-            <component
-              :is="restartIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('containers.card.action.restart')"
-          :title="t('containers.card.action.restart')"
-          @click.stop="showRestartConfirm = true"
-        >
-          <component
-            :is="restartIcon"
-            :size="16"
-          />
-        </Button>
+        <CardActionBtn
+          :label="t('containers.card.action.restart')"
+          :icon="restartIcon"
+          :blocked="restartDisabled"
+          :reason="restartDisabledReason"
+          @click="showRestartConfirm = true"
+        />
 
         <!-- Inspect -->
-        <span
-          v-if="actionsDisabled"
-          :title="actionDisabledTooltip"
-        >
-          <Button
-            variant="card-action"
-            disabled
-            :aria-label="t('containers.card.action.inspect')"
-          >
-            <component
-              :is="inspectIcon"
-              :size="16"
-            />
-          </Button>
-        </span>
-        <Button
-          v-else
-          variant="card-action"
-          :aria-label="t('containers.card.action.inspect')"
-          :title="t('containers.card.action.inspect')"
-          @click.stop="openRuntime('inspect', $event)"
-        >
-          <component
-            :is="inspectIcon"
-            :size="16"
-          />
-        </Button>
+        <CardActionBtn
+          :label="t('containers.card.action.inspect')"
+          :icon="inspectIcon"
+          :blocked="actionsDisabled"
+          :reason="actionDisabledTooltip"
+          @click="openRuntime('inspect', $event)"
+        />
       </div>
     </div>
   </article>

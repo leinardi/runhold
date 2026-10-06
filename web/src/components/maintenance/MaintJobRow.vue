@@ -167,11 +167,13 @@ async function confirmRun(optIn: boolean) {
     >
       <BlockedBtn
         v-if="runBlockedReason"
+        v-slot="{ describedBy }"
         :reason="runBlockedReason"
       >
         <button
           class="dl-btn dl-btn-primary dl-btn-sm"
           aria-disabled="true"
+          :aria-describedby="describedBy"
         >
           <Play
             :size="14"
@@ -210,22 +212,26 @@ async function confirmRun(optIn: boolean) {
 
       <BlockedBtn
         v-if="job.type === 'scan'"
+        v-slot="{ describedBy }"
         :reason="t('maintenance.row.scanDryRunBlocked')"
       >
         <button
           class="iconact"
           aria-disabled="true"
+          :aria-describedby="describedBy"
         >
           <Search :size="15" />
         </button>
       </BlockedBtn>
       <BlockedBtn
         v-else-if="runBlockedReason"
+        v-slot="{ describedBy }"
         :reason="runBlockedReason"
       >
         <button
           class="iconact"
           aria-disabled="true"
+          :aria-describedby="describedBy"
         >
           <Search :size="15" />
         </button>
