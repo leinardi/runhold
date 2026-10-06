@@ -137,6 +137,73 @@
       }
     },
     {
+      "id": "appearance-segmented-button-size",
+      "title": "Settings → Appearance segmented buttons: kit padding 14px and text-sm, Vue padding 12px and text-caption",
+      "match": {
+        "scenarios": [
+          "settings/appearance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > radio \"(System|Light|Dark|Comfortable|Compact)\"$",
+        "kind": "^(padding-(left|right)|width)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:215",
+          "says": "Theme / Density — segmented button group (silent on size)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:2707",
+          "says": ".seg-btn { height: 32px; padding: 0 var(--space-3-5); font-size: var(--text-sm); font-weight: var(--weight-semibold) }"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAppearanceSection.vue:164",
+          "says": ".seg-btn { height: 32px; padding: 0 var(--space-3); font-size: var(--text-caption); font-weight: var(--weight-semibold) }"
+        },
+        "notes": "Each button is 8px narrower in Vue (5px for Dark): 4px of padding and the 13px → 12px label. The kit's small variant (.seg.seg-sm .seg-btn, 28px, space-2-5, caption) is what Vue's Inspect tab uses; Appearance uses the default one in the kit."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Appearance uses the kit's default .seg-btn; the small variant belongs to denser surfaces such as the Inspect tab.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "settings/appearance": {
+          "08008c02162d": "*",
+          "0ad80bcdd475": "*",
+          "12aa83762b3c": "*",
+          "1464c94360e4": "*",
+          "19015f9412d4": "*",
+          "1de567d59fd4": "*",
+          "1f4750dc548b": "*",
+          "22e5ea7fd886": "*",
+          "286afa089fe0": "*",
+          "5588e8542d5f": "*",
+          "a5271fee825d": "*",
+          "a9c2c7f84625": "*",
+          "bb399813cf13": "*",
+          "d686839307c4": "*",
+          "ef2269606954": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAppearanceSection.vue .seg-btn: padding 0 var(--space-3-5) and font-size var(--text-sm), as console.css:2707",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "card-action-icon-box",
       "title": "Icon-only buttons (card actions, row icon actions, jump and pager arrows): padding, gap and weight differ inside an identical fixed box",
       "match": {
@@ -2143,6 +2210,174 @@
       }
     },
     {
+      "id": "maintenance-new-job-size",
+      "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"New job\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:24",
+          "says": "The page header includes a secondary \"New job\" button. (silent on size)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:164",
+          "says": "<button className=\"btn secondary\"><Icon name=\"plus\" size={15} />New job</button> — default size, like every other page-head action (Activity Export, Node Inspect)"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:110",
+          "says": "<ActionBtn :icon=\"Plus\" :label=\"New job\" :reason=\"newJobBlocked\" size=\"sm\" disabled /> — the only page-head action with size=\"sm\"; Activity's Export ActionBtn (ActivityPage.vue:273) is default size and matches the kit"
+        },
+        "notes": "Height 34 → 28, padding 14 → 12, gap 8 → 6, width 102 → 94, all eight projects. That the button is disabled in Vue (UI job editing not built) is a separate question and not part of this cluster."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Every other page-head action, including Vue's own Activity Export, is a default-size secondary button.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "maintenance": {
+          "61cf3aaf2189": "*",
+          "637eb29406b6": "*",
+          "87bfaf672492": "*",
+          "bc4e9e9b506a": "*",
+          "f17790709376": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue: drop size=\"sm\" from the New job ActionBtn, as Maintenance.jsx:164",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "proto-density-state",
+      "title": "Compact projects: the prototype's Density control still shows Comfortable, because the harness sets data-density without its React state",
+      "match": {
+        "scenarios": [
+          "settings/appearance"
+        ],
+        "projects": [
+          "dark-compact-desktop",
+          "dark-compact-narrow",
+          "light-compact-desktop",
+          "light-compact-narrow"
+        ],
+        "layer": null,
+        "path": "radio \"(Comfortable|Compact)\"$",
+        "kind": "^(attrs|color|background-color)$",
+        "detail": null
+      },
+      "type": "harness",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/App.jsx:27",
+          "says": "const [density, setDensity] = useState(\"comfortable\") — React state only, never read back from storage or the document, although Appearance says preferences are \"stored per browser\" (Settings.jsx:92)"
+        },
+        "vue": {
+          "ref": "web/src/composables/useDensity.ts:24",
+          "says": "the demo restores density from localStorage runhold.density at startup, so the Compact radio is checked in compact projects"
+        },
+        "harness": {
+          "ref": "web/parity/settle.ts:60",
+          "says": "for the prototype in compact projects, sets data-density=\"compact\" on <html> after mount; the page densities match but the prototype's Density radio still reports Comfortable"
+        },
+        "notes": "In the four compact projects the Comfortable/Compact radios swap aria-checked, color and background. Proposed fix: the prototype reads its initial density from localStorage runhold.density (and writes it on change), and settle.ts seeds that key on both sides instead of setting the attribute after mount."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "Appearance says preferences are stored per browser, so the prototype persisting density in localStorage runhold.density is the kit catching up with its own copy; the harness then seeds the same key on both sides instead of setting the attribute after mount.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "settings/appearance": {
+          "4364eb730653": [
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "5147072d0435": [
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "658d6b619c88": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "88e96e4c73e8": [
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "912c08594950": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b6be5f14a04e": [
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "cace7053821c": [
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "d1c6020e06f9": [
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "da10035fc2b3": [
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "ddf9ef817621": [
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/App.jsx: initialise density from localStorage runhold.density (compact or comfortable) and write it on change",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the App.jsx density persistence in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "web/parity/settle.ts: seed localStorage runhold.density through addInitScript for both sides and drop the post-mount data-density attribute for the prototype",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "resource-inspect-label",
       "title": "Resource row Inspect icon button: kit names it \"Inspect JSON\", Vue \"Inspect\"",
       "match": {
@@ -3424,6 +3659,124 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-instances-header-padding",
+      "title": "Workload Instances table: kit headers 10px 14px from the shared .tbl, Vue 8px 12px from a scoped override",
+      "match": {
+        "scenarios": [
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/speedtest"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"(Instance|Node|State|Digest)\"$",
+        "kind": "^(padding-(top|right|bottom|left)|height)$",
+        "detail": "^(10px → 8px|14px → 12px|39\\.5px → 36\\.5px)$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:311",
+          "says": "silent: lists the Instances columns (slot, node, state, health/error, age, digest), not their header padding"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/tables.css:49",
+          "says": ".tbl th { font-size: var(--text-micro); padding: var(--space-2-5) var(--space-3-5); ... } — the instances table uses the shared contract unchanged"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/InstancesSection.vue:663",
+          "says": "scoped .tbl th, .tbl td { padding: var(--space-2) var(--space-3) } and .tbl thead th { font-size: var(--text-caption) } restate the shared table, overriding web/src/styles/tables.css:45 (which matches the kit)"
+        },
+        "notes": "Only the Compose/standalone instances table (InstancesSection.vue); the Swarm task table in TaskInstancesSection.vue uses the shared styles and shows no header difference in workload/traefik. The same scoped rule also sets the body cell padding, so the rowheader height differences there (47px → 42px) are likely to go with a fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Vue's shared tables.css already matches the kit; the scoped rule in InstancesSection.vue only restates the table and drifts from it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workload/jellyfin": {
+          "01b0f4313041": "*",
+          "0f4227db1e45": "*",
+          "1b3489c1171b": "*",
+          "2dd379e16a30": "*",
+          "3c03238f9cfc": "*",
+          "3cb0d8c61e7b": "*",
+          "4ba644ec57f9": "*",
+          "4c2ae262000a": "*",
+          "4e6812cbb9d7": "*",
+          "62da27a4ebff": "*",
+          "7e4562a9bd58": "*",
+          "8f3a219d9cd2": "*",
+          "93e0f5906584": "*",
+          "a3fdfa4ccb1e": "*",
+          "a9bec7f68de2": "*",
+          "b4f46f8f5ffa": "*",
+          "bfe62f62c9fe": "*",
+          "c42ace23db74": "*",
+          "ddfe2fc79bda": "*",
+          "df8752239ca2": "*"
+        },
+        "workload/rabbitmq": {
+          "01b0f4313041": "*",
+          "0f4227db1e45": "*",
+          "1b3489c1171b": "*",
+          "2dd379e16a30": "*",
+          "3c03238f9cfc": "*",
+          "3cb0d8c61e7b": "*",
+          "4ba644ec57f9": "*",
+          "4c2ae262000a": "*",
+          "4e6812cbb9d7": "*",
+          "62da27a4ebff": "*",
+          "7e4562a9bd58": "*",
+          "8f3a219d9cd2": "*",
+          "93e0f5906584": "*",
+          "a3fdfa4ccb1e": "*",
+          "a9bec7f68de2": "*",
+          "b4f46f8f5ffa": "*",
+          "bfe62f62c9fe": "*",
+          "c42ace23db74": "*",
+          "ddfe2fc79bda": "*",
+          "df8752239ca2": "*"
+        },
+        "workload/speedtest": {
+          "01b0f4313041": "*",
+          "0f4227db1e45": "*",
+          "1b3489c1171b": "*",
+          "2dd379e16a30": "*",
+          "3c03238f9cfc": "*",
+          "3cb0d8c61e7b": "*",
+          "4ba644ec57f9": "*",
+          "4c2ae262000a": "*",
+          "4e6812cbb9d7": "*",
+          "62da27a4ebff": "*",
+          "7e4562a9bd58": "*",
+          "8f3a219d9cd2": "*",
+          "93e0f5906584": "*",
+          "a3fdfa4ccb1e": "*",
+          "a9bec7f68de2": "*",
+          "b4f46f8f5ffa": "*",
+          "bfe62f62c9fe": "*",
+          "c42ace23db74": "*",
+          "ddfe2fc79bda": "*",
+          "df8752239ca2": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/InstancesSection.vue: remove the scoped .tbl, .tbl th/td and .tbl thead th rules so the instances table uses the shared web/src/styles/tables.css (header padding var(--space-2-5) var(--space-3-5), text-micro), as tables.css:49 in the kit",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     }
   ]
 }
