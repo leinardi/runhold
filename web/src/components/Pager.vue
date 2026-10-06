@@ -33,8 +33,10 @@
 -->
 
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Flag, History } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 const props = withDefaults(defineProps<{
   mode?: 'table' | 'stream'
@@ -46,6 +48,8 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   hasMore?: boolean
   direction?: 'older' | 'newer'
+  /** Stream mode: when the loaded list's last entry happened, named at the end of the log. */
+  edgeAt?: string
 }>(), {
   mode: 'table',
   from: 0,
@@ -56,6 +60,7 @@ const props = withDefaults(defineProps<{
   loading: false,
   hasMore: true,
   direction: 'older',
+  edgeAt: undefined,
 })
 
 const emit = defineEmits<{
@@ -68,7 +73,10 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div :class="['pager', { stream: props.mode === 'stream' }]">
+  <div
+    :class="['pager', { stream: props.mode === 'stream' }]"
+    :aria-live="props.mode === 'stream' ? 'polite' : undefined"
+  >
     <!-- Table variant -->
     <template v-if="props.mode === 'table'">
       <span class="pg-range">{{ t('pager.range', { from: props.from, to: props.to, total: props.total }) }}</span>
@@ -106,20 +114,51 @@ const { t } = useI18n()
       >
         <i />
       </div>
-      <button
+      <!-- A stream always starts at its first entry, so the range counts what is loaded. -->
+      <span
+        v-if="props.total"
+        class="pg-range"
+      >{{ t('pager.range', { from: 1, to: props.to, total: props.total }) }}</span>
+      <Button
         v-if="props.hasMore"
-        class="dl-btn dl-btn-ghost"
+        class="pg-load"
+        variant="ghost"
+        size="sm"
         :disabled="props.loading"
         @click="emit('loadMore')"
       >
+        <History
+          :size="14"
+          aria-hidden="true"
+        />
         {{ props.direction === 'newer' ? t('pager.loadNewer') : t('pager.loadOlder') }}
-      </button>
+      </Button>
       <span
         v-else
         class="pg-end"
       >
-        {{ props.direction === 'newer' ? t('pager.endOfLog') : t('pager.beginningOfLog') }}
+        <Flag
+          :size="12"
+          aria-hidden="true"
+        />
+        <template v-if="props.edgeAt">
+          {{ props.direction === 'newer'
+            ? t('pager.endOfLogAt', { time: formatDateTime(props.edgeAt) })
+            : t('pager.beginningOfLogAt', { time: formatDateTime(props.edgeAt) }) }}
+        </template>
+        <template v-else>
+          {{ props.direction === 'newer' ? t('pager.endOfLog') : t('pager.beginningOfLog') }}
+        </template>
       </span>
     </template>
   </div>
 </template>
+
+<style scoped>
+/* The button primitive sizes every icon at 16px; the stream pager's history icon is the 14px a
+   small button carries in the design system. */
+.pager .pg-load :deep(svg) {
+  width: var(--space-3-5);
+  height: var(--space-3-5);
+}
+</style>

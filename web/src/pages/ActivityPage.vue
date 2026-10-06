@@ -49,7 +49,7 @@ const { namedNodes } = useNodeNames()
 const auditResultLabel = useAuditResultLabel()
 const detailText = useAuditDetailText()
 
-const PAGE_SIZE = 100
+const PAGE_SIZE = 20
 
 const RANGE_MINUTES: Record<string, number> = { '1h': 60, '24h': 24 * 60, '7d': 7 * 24 * 60 }
 
@@ -144,12 +144,6 @@ const events = computed(() => pages.value.flatMap((page) => page.events))
 // response is the most current answer. Either way it is the number the pager walks through.
 const latestPage = computed(() => pages.value.at(-1))
 const matchingTotal = computed(() => latestPage.value?.meta.total ?? 0)
-const hasMore = computed(() => hasNextPage.value)
-
-function loadMore() {
-  void fetchNextPage()
-}
-
 // fallow-ignore-next-line complexity
 const filtered = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -376,9 +370,12 @@ const activeSheetFilters = computed(
         <Pager
           mode="stream"
           :loading="isFetchingNextPage"
-          :has-more="hasMore"
+          :has-more="hasNextPage"
+          :to="events.length"
+          :total="matchingTotal"
+          :edge-at="events.at(-1)?.startedAt"
           :direction="order === 'oldest' ? 'newer' : 'older'"
-          @load-more="loadMore"
+          @load-more="fetchNextPage()"
         />
       </template>
       <!-- filtered to zero -->

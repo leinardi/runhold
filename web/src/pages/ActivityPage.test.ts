@@ -369,7 +369,7 @@ describe('ActivityPage facets', () => {
   })
 })
 
-// The log pages by offset, 100 at a time. A growing limit would stop at the 500 the server clamps
+// The log pages by offset, 20 at a time. A growing limit would stop at the 500 the server clamps
 // it to while still offering the button — the silent truncation this paging exists to prevent.
 describe('ActivityPage paging and order', () => {
   function pagedLog(count: number) {
@@ -379,8 +379,8 @@ describe('ActivityPage paging and order', () => {
       const offset = params.offset ?? 0
 
       return Promise.resolve({
-        events: ordered.slice(offset, offset + (params.limit ?? 100)),
-        meta: { total: log.length, limit: params.limit ?? 100, offset },
+        events: ordered.slice(offset, offset + (params.limit ?? 20)),
+        meta: { total: log.length, limit: params.limit ?? 20, offset },
         facets: undefined,
       })
     }) as never)
@@ -399,36 +399,38 @@ describe('ActivityPage paging and order', () => {
     listAuditEventsMock.mockReset()
   })
 
-  it('pages 501 events to the end, one offset at a time', async () => {
-    pagedLog(501)
+  it('pages the log to the end, one offset at a time', async () => {
+    pagedLog(101)
     const wrapper = await mountPage()
     await flushPromises()
 
-    expect(lastParams()).toMatchObject({ limit: 100, order: 'desc' })
+    expect(lastParams()).toMatchObject({ limit: 20, order: 'desc' })
+    expect(wrapper.get('.pager .pg-range').text()).toBe('1–20 of 101')
 
     for (let page = 1; page <= 5; page++) {
       await loadButton(wrapper)!.trigger('click')
       await flushPromises()
-      expect(lastParams()).toMatchObject({ offset: page * 100, limit: 100 })
+      expect(lastParams()).toMatchObject({ offset: page * 20, limit: 20 })
     }
 
-    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(501)
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(101)
     expect(loadButton(wrapper)).toBeUndefined()
-    expect(wrapper.get('.pager').text()).toContain('Beginning of log')
+    expect(wrapper.get('.pager .pg-range').text()).toBe('1–101 of 101')
+    expect(wrapper.get('.pager .pg-end').text()).toContain('Beginning of log · first entry ')
   })
 
   it('shows the end state at once when exactly one page matches', async () => {
-    pagedLog(100)
+    pagedLog(20)
     const wrapper = await mountPage()
     await flushPromises()
 
-    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(20)
     expect(loadButton(wrapper)).toBeUndefined()
     expect(wrapper.get('.pager').text()).toContain('Beginning of log')
   })
 
   it('reads oldest first as asc, and extends the log newer-wards', async () => {
-    pagedLog(150)
+    pagedLog(30)
     const wrapper = await mountPage()
     await flushPromises()
 
@@ -442,23 +444,23 @@ describe('ActivityPage paging and order', () => {
     await loadButton(wrapper)!.trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('.pager').text()).toContain('End of log')
+    expect(wrapper.get('.pager .pg-end').text()).toContain('End of log · latest entry ')
   })
 
   it('starts again from the first page when a facet changes', async () => {
-    pagedLog(250)
+    pagedLog(50)
     const wrapper = await mountPage()
     await flushPromises()
 
     await loadButton(wrapper)!.trigger('click')
     await flushPromises()
-    expect(lastParams().offset).toBe(100)
+    expect(lastParams().offset).toBe(20)
 
     selectFacet(wrapper, 'Resource', 'container')
     await flushPromises()
 
     expect(lastParams()).toMatchObject({ targetType: 'container', offset: 0 })
-    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(100)
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(20)
   })
 })
 
