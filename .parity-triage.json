@@ -871,15 +871,38 @@
           "says": "workloadFor: a Compose container gets { id, type: 'compose' } with no updateStatus, so ContainerCard.vue:232 renders \"—\"; only a Swarm task container takes svc.updateState"
         },
         "kit": {
-          "ref": "docs/design_system/ui_kits/console/data.js:347",
-          "says": "the container card shows its workload's update value, \"Current\" for coredns, rabbitmq and prometheus"
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:333",
+          "says": "{wl ? <UpdateBadge update={wl.update} …/> : <span className=\"faint\">—</span>} — wl is the owning workload of any kind, Compose included"
         },
-        "notes": "Found while fixing demo-update-current-null. Workload.updateState is populated for Compose workloads since v0.6 Phase 6 (api/openapi.yaml:961). Spec evidence still to gather before deciding."
+        "notes": "Found while fixing demo-update-current-null. Workload.updateState is populated for Compose workloads since v0.6 Phase 6 (api/openapi.yaml:961; docs/STATUS.md Compose grouping row, 'Resolved in Phase 6'). 3 differences: the coredns, rabbitmq and prometheus Compose container cards.",
+        "spec": {
+          "ref": "docs/features/ui/containers.md:48",
+          "says": "Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip)."
+        }
       },
-      "decision": null,
-      "owned": {},
-      "actions": [],
-      "status": "open",
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit both show a Compose container's workload update badge, and the API carries updateState for Compose workloads since v0.6 Phase 6.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "4760edd5c777": "*",
+          "5705639174ad": "*",
+          "b3833c0b75bc": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/ContainersPage.vue workloadFor: give a Compose container its owning workload's updateState (and decision/reason) from the workloads projection, so ContainerCard renders the UpdateBadge; standalone keeps \"—\" as containers.md:48 says",
+          "done": false
+        }
+      ],
+      "status": "decided",
       "resolution": null
     },
     {
@@ -3237,6 +3260,77 @@
       }
     },
     {
+      "id": "kit-postgres-major-overlay",
+      "title": "postgres: kit shows update \"Current\" beside a Major 17.0 release badge; Vue raises it to \"Major available\", as the spec's D1 rule says",
+      "match": {
+        "scenarios": [
+          "workloads",
+          "containers",
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "postgres",
+        "kind": "^changed$",
+        "detail": "^(?:text \"…ge postgres:16\\.2 Update Current(?: Major 17\\.0)? Node(?:\\(s\\))? castor\" → \"…ge postgres:16\\.2 Update Major available Node|cell \"Current\" → \"Major available\"$)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/images.md:83",
+          "says": "patch-available / minor-available / major-available | The highest kind of newer release found. Only `major-available` changes the update state; a newer minor or patch is reported beside it."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:341",
+          "says": "postgres: release { status: \"major-available\", latestMajor: \"17.0\" }, update: \"current\" — so the card shows Current + a Major 17.0 release badge (redis-cache, the other major fixture, has update: \"major\")"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/mappers.ts:205",
+          "says": "The D1 overlay, as the controller applies it (internal/imagestate/imagestate.go:136 MajorAvailableOverlay): a workload settled on its own reference with a newer major reads as major-available"
+        },
+        "notes": "3 differences: postgres workload card, postgres container card, the postgres:16.2 Update state cell. If the kit fixture becomes update \"major\" with a range, the postgres cards then differ only by the range major-update-range decides."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec says only major-available changes the update state, and the controller applies it (D1); the kit fixture contradicts it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "3f01d2ab6a9c": "*"
+        },
+        "resources/images": {
+          "1a34dfda2e3c": "*"
+        },
+        "workloads": {
+          "7a7b3acfbd2e": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js postgres: update \"major\" with major: [\"16.2\", \"17.0\"], as redis-cache carries its major, so the card, container card and Images row show \"Major available — 16.2 → 17.0\" and the release badge is suppressed beside it",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js postgres update change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the undecided resources/images row-level differences (row \"redis:7.2 …\", row \"postgres:16.2 …\") whose detail changes only in the update-state text this fix changes: same scenario, layer, path and kind, then make demo-parity-accept MATRIX=full REASON naming this cluster. If anything else is new, stop",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "maintenance-new-job-size",
       "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
       "match": {
@@ -3345,6 +3439,72 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "major-update-range",
+      "title": "Major available update badge: kit names the range (\"Major available — 7.2 → 7.4\"), Vue's workload card, container card and Images table say \"Major available\"",
+      "match": {
+        "scenarios": [
+          "workloads",
+          "containers",
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^(?:text \"… Update Major available — 7\\.2 → 7\\.4 Node(?:\\(s\\))? helios\" → \"… Update Major available Node|cell \"Major available — 7\\.2 → 7\\.4\" → \"Major available\"$)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:74",
+          "says": "Major available pill | Rendered when `updateState === 'major-available'`, naming the version it found"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:112",
+          "says": "const label = update === \"major\" && from && to ? `${m.label} — ${from} → ${to}` : m.label; every caller (Workloads.jsx:142, NodeDetail.jsx:333, Resources.jsx:412) passes from/to"
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue:400",
+          "says": "<UpdateBadge :update-status :decision :reason :stale /> with no from/to; ContainerCard.vue:231 and resources/ImagesTable.vue:225 likewise. The detail sections already pass :from=\"release?.runningTag\" :to=\"release?.latestMajor\" (ContainerWorkloadDetail.vue:227, ImageUpdateSection.vue:72, ContainerImageSection.vue:61), and UpdateBadge.vue supports it"
+        },
+        "notes": "3 differences: redis-cache workload card, redis-cache container card, the redis:7.2 Update state cell. The images row-level differences mix this with the release column and are left unclustered."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec says the Major available pill names the version it found; the kit and Vue's own detail sections already do.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "containers": {
+          "7300a666e12c": "*"
+        },
+        "resources/images": {
+          "3218b82f0b1b": "*"
+        },
+        "workloads": {
+          "711595b3bd55": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "Pass :from=\"release?.runningTag\" :to=\"release?.latestMajor\" to UpdateBadge in WorkloadCard.vue:400, ContainerCard.vue:231 (via the card workload) and resources/ImagesTable.vue:225, as the detail sections do",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the undecided resources/images row-level differences (row \"redis:7.2 …\", row \"postgres:16.2 …\") whose detail changes only in the update-state text this fix changes: same scenario, layer, path and kind, then make demo-parity-accept MATRIX=full REASON naming this cluster. If anything else is new, stop",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "more-actions-name",
@@ -6212,6 +6372,65 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-card-group-tag",
+      "title": "Workload card status row: Vue shows the runhold.group tag (\"edge\", \"observability\"); the kit card has none",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Workloads\" > button \"Open (?:prometheus|traefik)\"$",
+        "kind": "^changed$",
+        "detail": "→ \"(?:observability|edge) "
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:49",
+          "says": "Status row: status badge … + condition badges, and (v0.7) the runhold.group tag when the workload declares one. The tag is styled quieter than the badges beside it … and is absent, not blank, when there is no group."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Workloads.jsx:131",
+          "says": "<div className=\"wcard-status\"> StatusBadge, stale ConditionBadge, flag ConditionBadges — no group tag, though data.js:250 and :944 declare runhold.group edge and observability and the page filters on it"
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue:383",
+          "says": "<span v-if=\"workload.group\" class=\"wcard-group\">{{ workload.group }}</span> on the status row"
+        },
+        "notes": "2 differences: traefik (edge) and prometheus (observability). STATUS.md does not list the group tag separately; Vue has it."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec puts the runhold.group tag on the card's status row since v0.7, and Vue has it.",
+        "revisit": null,
+        "on": "2026-10-06"
+      },
+      "owned": {
+        "workloads": {
+          "9022cf54d2bb": "*",
+          "ab7828e24491": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Workloads.jsx card status row: render the runhold.group label as a quiet tag after the StatusBadge when present, with a console.css rule matching Vue's .wcard-group (WorkloadCard.vue:795)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Workloads.jsx group tag and its console.css rule in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "workload-instances-header-padding",
