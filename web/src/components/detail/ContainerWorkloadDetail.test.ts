@@ -225,6 +225,24 @@ describe('ContainerWorkloadDetail group label', () => {
   })
 })
 
+describe('ContainerWorkloadDetail section labels', () => {
+  // Plain labels inside a section card, as the Swarm detail writes them: the page's heading outline
+  // is its section titles, not every table inside them.
+  it('labels the runtime and configuration tables without adding headings', async () => {
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(wrapper.findAll('h4')).toHaveLength(0)
+    expect(wrapper.findAll('.section-label').map((l) => l.text())).toEqual([
+      'Published ports',
+      'Networks',
+      'Mounts',
+      'Labels',
+      'Environment variables · values redacted',
+    ])
+  })
+})
+
 describe('ContainerWorkloadDetail logs support', () => {
   it('offers no working logs button and says why', async () => {
     const wrapper = mountWithQuery(ContainerWorkloadDetail, {

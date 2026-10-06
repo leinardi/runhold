@@ -150,14 +150,15 @@
         "cpuPct": "CPU%",
         "memUsage": "Mem",
         "ports": "Ports",
+        "publishedPorts": "Published ports",
         "mounts": "Mounts"
       },
       "tableHeaders": {
         "instance": "Instance",
         "node": "Node",
         "state": "State",
-        "health": "Health",
-        "uptime": "Uptime",
+        "health": "Health / error",
+        "age": "Age",
         "digest": "Digest"
       },
       "action": {

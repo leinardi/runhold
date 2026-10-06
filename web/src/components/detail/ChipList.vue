@@ -59,11 +59,13 @@ const overflow = computed(() => Math.max(0, allRows.value.length - MAX))
       class="speckip"
       :class="kind"
     >
+      <!-- Key and value set apart by colour and the chip's gap, as the design system writes a
+           label: a ":" would read as part of either. -->
       <span class="ck">{{ row.k }}</span>
-      <template v-if="!redacted && row.v">
-        <span class="sep">:</span>
-        <span class="cv">{{ row.v }}</span>
-      </template>
+      <span
+        v-if="!redacted && row.v"
+        class="cv"
+      >{{ row.v }}</span>
     </span>
     <span
       v-if="overflow > 0"

@@ -392,7 +392,7 @@ const busy = computed(() => run.running.value)
             <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
             <th>{{ t('workloads.detail.tableHeaders.health') }}</th>
             <th class="num">
-              {{ t('workloads.detail.tableHeaders.uptime') }}
+              {{ t('workloads.detail.tableHeaders.age') }}
             </th>
             <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
             <th class="acts-h col-actions">
@@ -404,7 +404,7 @@ const busy = computed(() => run.running.value)
           <tr
             v-for="instance in instances"
             :key="instance.containerId"
-            :class="{ stale: isUnreachable(instance) }"
+            :class="{ 'row-stale': isUnreachable(instance) }"
           >
             <th
               scope="row"
@@ -440,7 +440,7 @@ const busy = computed(() => run.running.value)
             </td>
             <td
               class="num"
-              :data-label="t('workloads.detail.tableHeaders.uptime')"
+              :data-label="t('workloads.detail.tableHeaders.age')"
             >
               {{ formatUptime(instance.startedAt) }}
             </td>
@@ -650,11 +650,7 @@ const busy = computed(() => run.running.value)
   outline-offset: 2px;
 }
 
-.acts-h {
-  text-align: right;
-}
-
-.stale {
+.row-stale {
   opacity: 0.75;
 }
 
@@ -678,6 +674,7 @@ const busy = computed(() => run.running.value)
   text-decoration: underline;
 }
 
+.acts-h,
 .acts {
   text-align: right;
   white-space: nowrap;
@@ -723,7 +720,8 @@ const busy = computed(() => run.running.value)
 }
 
 .dig {
-  color: var(--fg-subtle);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .faint {

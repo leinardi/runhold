@@ -225,7 +225,7 @@ describe('InstancesSection instance-scoped actions', () => {
   it('keeps an offline instance visible but disabled, with the reason', async () => {
     const wrapper = mountSection([container({ flags: ['agent-offline'] })])
 
-    expect(wrapper.findAll('tbody tr.stale')).toHaveLength(1)
+    expect(wrapper.findAll('tbody tr.row-stale')).toHaveLength(1)
 
     const restart = rowAction(wrapper, 0, 'Restart this instance')
     expect(restart.attributes('disabled')).toBeDefined()
@@ -555,7 +555,7 @@ describe('InstancesSection all-instances runs', () => {
 
     expect(wrapper.find('table.instances-tbl').classes()).toContain('flip')
     expect(wrapper.findAll('.instances-tbl tbody td').map((cell) => cell.attributes('data-label')))
-      .toEqual(['Node', 'State', 'Health', 'Uptime', 'Digest', 'Actions'])
+      .toEqual(['Node', 'State', 'Health / error', 'Age', 'Digest', 'Actions'])
 
     // The action cell is marked as one, which is what groups its buttons to the right in the card
     // rather than spreading them under a printed label.

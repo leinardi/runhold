@@ -21,8 +21,8 @@
       "rw": "rw"
     },
     "logs": {
-      "driver": "Log driver",
-      "available": "Logs available",
+      "driver": "Logging driver",
+      "available": "Docker API log reads",
       "yes": "Supported",
       "no": "Unsupported",
       "open": "Open logs",

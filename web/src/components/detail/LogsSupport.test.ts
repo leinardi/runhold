@@ -38,6 +38,11 @@ describe('LogsSupport availability', () => {
     expect(wrapper.find('.link-btn').exists()).toBe(true)
   })
 
+  it('names its rows as the spec does', () => {
+    expect(mountLogs({ driver: 'json-file' }).findAll('.ls-k').map((k) => k.text()))
+      .toEqual(['Logging driver', 'Docker API log reads'])
+  })
+
   it('reports a supported driver as available', () => {
     expect(mountLogs({ driver: 'json-file' }).find('.ls-yes').exists()).toBe(true)
   })

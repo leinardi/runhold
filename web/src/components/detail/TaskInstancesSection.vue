@@ -56,7 +56,7 @@ const { t } = useI18n()
             <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
             <th>{{ t('workloads.detail.tableHeaders.health') }}</th>
             <th class="num">
-              {{ t('workloads.detail.tableHeaders.uptime') }}
+              {{ t('workloads.detail.tableHeaders.age') }}
             </th>
             <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
           </tr>
@@ -102,7 +102,7 @@ const { t } = useI18n()
                 class="desired-diff"
               >{{ t('workloads.detail.instances.desiredDiff', { state: task.desiredState }) }}</span>
             </td>
-            <td data-label="Health">
+            <td :data-label="t('workloads.detail.tableHeaders.health')">
               <span
                 v-if="task.error"
                 class="mono err-text"
@@ -118,7 +118,7 @@ const { t } = useI18n()
             </td>
             <td
               class="num"
-              data-label="Uptime"
+              :data-label="t('workloads.detail.tableHeaders.age')"
             >
               {{ formatUptime(task.startedAt, { seconds: true }) }}
             </td>

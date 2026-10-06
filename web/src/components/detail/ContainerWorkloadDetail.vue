@@ -302,23 +302,23 @@ function openInstance(containerId: string) {
         >
           {{ t('workloads.detail.runtimeFromInstance', { name: representative.name.replace(/^\//, '') }) }}
         </p>
-        <h4 class="sub-h">
-          {{ t('workloads.detail.fields.ports') }}
-        </h4>
+        <div class="section-label">
+          {{ t('workloads.detail.fields.publishedPorts') }}
+        </div>
         <PortsTable
           :ports="ports"
           :empty="t('workloads.detail.emptyPorts')"
         />
-        <h4 class="sub-h">
+        <div class="section-label">
           {{ t('workloads.detail.fields.networks') }}
-        </h4>
+        </div>
         <NetworksTable
           :networks="networks"
           :empty="t('workloads.detail.emptyNetworks')"
         />
-        <h4 class="sub-h">
+        <div class="section-label">
           {{ t('workloads.detail.fields.mounts') }}
-        </h4>
+        </div>
         <MountsTable
           :mounts="mounts"
           :empty="t('workloads.detail.emptyMounts')"
@@ -332,18 +332,18 @@ function openInstance(containerId: string) {
         <template #icon>
           <Settings2 :size="16" />
         </template>
-        <h4 class="sub-h">
+        <div class="section-label">
           {{ t('workloads.detail.config.labelsHeading') }}
-        </h4>
+        </div>
         <ChipList
           :items="labels"
           kind="label"
           :empty="t('workloads.detail.config.noLabels')"
         />
-        <h4 class="sub-h">
+        <div class="section-label">
           {{ t('workloads.detail.config.envHeading') }}
           <span class="faint">{{ t('workloads.detail.config.envRedactedNote') }}</span>
-        </h4>
+        </div>
         <ChipList
           :items="envNames"
           kind="env"
@@ -440,16 +440,16 @@ function openInstance(containerId: string) {
   .col-8 { grid-column: span 12; }
 }
 
-.sub-h {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
-  margin: var(--space-3) 0 var(--space-1-5);
+.section-label {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  margin: var(--space-3) 0 var(--space-1);
 }
 
-.sub-h:first-child {
+.section-label:first-child {
   margin-top: 0;
 }
 
