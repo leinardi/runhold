@@ -8699,6 +8699,68 @@
       }
     },
     {
+      "id": "swarm-created",
+      "title": "Swarm workload Identity & ownership Created row: kit shows the creation date 2026-04-02, Vue the collection time as a locale date and time",
+      "match": {
+        "scenarios": [
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"…e Swarm service Created 2026-04-02 "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:305",
+          "says": "silent: Identity & ownership lists a \"created timestamp\" and says nothing about its format"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:477, docs/design_system/ui_kits/console/data.js:233",
+          "says": "{ k: \"Created\", v: w.created, mono: true } with created: \"2026-04-02\" — Created 2026-04-02"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:234",
+          "says": "{ k: t('workloads.detail.fields.created'), v: formatDateTime(svc.collectedAt), mono: true } — the collection time as a locale date and time (Created 6/3/2026, 2:05:00 PM), not when Swarm created the service"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The user's choice: the ISO UTC date (YYYY-MM-DD) reads the same in every timezone and locale. Vue must show Swarm's real creation time in that form, and no row when it is unknown, never the collection time.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "owned": {
+        "workload/traefik": {
+          "58285975cb8b": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "SwarmWorkloadDetail.vue Identity & ownership: show Swarm's real creation time (service createdAt) as its UTC calendar date YYYY-MM-DD, and no Created row when it is unknown, never collectedAt; tests",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts toService: map data.js created (a calendar date) to the service's createdAt, shifted by whole UTC days with the fixture clock; serviceToWorkload carries it",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the swarm-identity missing entries whose text window includes the Created value, if the fix re-identifies them: only when every new difference in a full run pairs with a gone one of the same scenario, layer, path and kind whose detail differs only in the Created value; then make demo-parity-accept MATRIX=full with a REASON naming swarm-created. Anything else new stops the fix.",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "swarm-identity",
       "title": "Swarm workload Identity & ownership: kit has Service name, copyable short Service ID and Source; Vue has the full Service ID as text and Group; the spec lists all of them",
       "match": {
