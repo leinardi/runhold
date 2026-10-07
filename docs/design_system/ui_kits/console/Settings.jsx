@@ -283,9 +283,7 @@ function AgentsSection({ data, onRevokeAgent }) {
         <SecHead title="Agents"
                  desc={"Enrolment and lifecycle for the node agents. " + agents.length + " enrolled · target build " + AGENT_TARGET_VERSION + "."} />
         <div className="set-help" style={{ marginTop: "var(--space-2)" }}>
-          Agent <b>health</b> is read on <b>Nodes</b> — this page is the fleet: who is enrolled, on what build, and bound to which node. The
-          heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this page configures is the one Nodes
-          renders.
+          Agent <b>health</b> is read on <b>Nodes</b> — this page is the fleet: who is enrolled, on what build, and bound to which node.
         </div>
         {(unbound > 0 || skewed > 0) && (
             <div className="card-b scope" style={{ marginTop: "var(--space-3)" }}>

@@ -6880,7 +6880,7 @@
       "actions": [
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Settings.jsx:335 and the skew callout: the marker reads \"differs\" and the callout \"N on a different build than the controller\", as Vue's settings.json does",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:335: the marker reads \"differs\", as Vue's settings.json does (the callout's wording moved to settings-agents-callout-copy on 2026-10-07)",
           "done": false
         },
         {
@@ -6894,6 +6894,64 @@
         "settings/agents": {
           "0bde6065842b": "*",
           "e9d9c4c3436a": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-callout-copy",
+      "title": "Settings Agents callout: kit \"older build\" and \"version skew\" wording with no revoked sentence, Vue \"different build\" and a revoked-agent sentence",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"…tlive the node it ran on — either way"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:174-183",
+          "says": "an agent bound to no node is listed and counted rather than hidden; build skew is an upgrade Runhold has not been told to make, not a fault; a revoked agent is a fact of its own, kept so its history stays readable"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:291-300",
+          "says": "\"N enrolled agent(s) bound to no node. An agent can be enrolled before it joins the Swarm, or outlive the node it ran on — either way it still holds a credential, so it is counted and listed here rather than hidden. N on an older build than the controller. Version skew is not an error; it is an upgrade Runhold has not been told to make.\" — no revoked sentence"
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/settings.json (agents.unboundWhy, differingCount, differingWhy, revokedCount, revokedWhy)",
+          "says": "\"… ran on. Either way it still holds a credential, so it is counted and listed here rather than hidden. N agents on a different build than the controller. A different build is not an error. Runhold does not upgrade agents; upgrading one is a deployment change made outside it. N agent whose credential was revoked. A revoked agent is kept so the history attached to it stays readable. It cannot connect, and enrolling its hostname again reuses the same agent and issues a fresh token.\""
+        },
+        "notes": "Surfaced 2026-10-07 by the settings-agents-intro-copy fix, once the text before it matched and the callout paired. Carried over into the baseline, owned by this decided cluster, until the kit is fixed."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "\"Different build\" matches the build-marker decision, and Vue also explains the revoked agent the table lists.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx callout: Vue's wording (settings.json unboundWhy, differingCount, differingWhy) and a revoked sentence (revokedCount, revokedWhy) when a listed agent is revoked",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "884a75926afe": "*"
         }
       },
       "resolution": null
@@ -7393,27 +7451,80 @@
         {
           "target": "vue",
           "what": "web/src/i18n/locales/en/settings.json agents.desc, a new help paragraph under the section head (set-help, as the kit), and verbatimNote, in the kit's words without the heartbeat-threshold sentence; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx:285-289: drop the heartbeat-threshold sentence from the set-help paragraph",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "8973578c3372": "*",
           "eb3b6dda1fe7": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "6e6014b7-0b5b-4e37-97af-5801fe3528e0",
+          "finishedAt": "2026-10-07T14:40:33.776Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-node-column",
