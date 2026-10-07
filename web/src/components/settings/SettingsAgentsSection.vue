@@ -141,9 +141,12 @@ function toggleError(agentId: string) {
               :key="agent.agentId"
             >
               <tr>
-                <td class="mono">
+                <th
+                  scope="row"
+                  class="rowhead mono"
+                >
                   {{ agent.hostname }}
-                </td>
+                </th>
                 <td>
                   <!-- Absent, not blank: an unbound agent is a state to name, not a gap. -->
                   <span
@@ -315,17 +318,14 @@ function toggleError(agentId: string) {
   color: var(--fg-muted);
 }
 
-.agents-callout {
+.agents-callout,
+.agents-tbl-wrap {
   margin-top: var(--space-3);
 }
 
 .agents-callout > svg {
   flex: none;
   margin-top: var(--space-0-5);
-}
-
-.agents-tbl-wrap {
-  margin-top: var(--space-3);
 }
 
 .not-bound,

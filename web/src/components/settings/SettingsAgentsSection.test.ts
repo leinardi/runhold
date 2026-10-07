@@ -110,6 +110,13 @@ describe('SettingsAgentsSection', () => {
     ])
   })
 
+  it('names each row by its hostname', () => {
+    const header = mountSection([agent({ hostname: 'castor' })]).get('tbody tr:first-child > th')
+
+    expect(header.attributes('scope')).toBe('row')
+    expect(header.text()).toBe('castor')
+  })
+
   // Enrolled is a join date, stated the same in every timezone; Last seen is a heartbeat age.
   it('dates the enrolment and ages the last heartbeat', () => {
     mocks.isAdmin.value = false

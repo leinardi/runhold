@@ -7275,10 +7275,15 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue:142: render the hostname as <th scope=\"row\" class=\"rowhead mono\"> instead of a <td>; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over what the fix re-identifies or newly pairs (user answer 2026-10-07): the bound agents' node cells, now changed cell \"<node>\" → \"<node ID>\" (extended into settings-agents-node-column), and iapetus's row heights at 1024px (owned by the open cluster settings-agents-status-wrap)",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "0087293747ba": "*",
@@ -7291,7 +7296,60 @@
           "f7c20a1937d2": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "47d3c6ca-c230-427d-a820-dcf10902275e",
+          "finishedAt": "2026-10-07T14:09:00.428Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-intro-copy",
@@ -7367,8 +7425,8 @@
         "projects": null,
         "layer": "content",
         "path": "^main > table > rowgroup > row \"[^\"]+\"$",
-        "kind": "^extra$",
-        "detail": "^cell \"[0-9a-f]{8}-[0-9a-f]{3}\"$"
+        "kind": "^(extra|changed)$",
+        "detail": "^cell (\"[a-z]+\" → )?\"[0-9a-f]{8}-[0-9a-f]{3}\"$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -7384,7 +7442,8 @@
         "vue": {
           "ref": "web/src/components/settings/SettingsAgentsSection.vue:147-151",
           "says": "<span class=\"mono muted\" :title=\"agent.nodeId\">{{ agent.nodeId.slice(0, 12) }}</span> — 8b2870c3-d2a; the Agent API carries only nodeId (api/openapi.yaml:220), so a name needs a join with the nodes list"
-        }
+        },
+        "notes": "Widened 2026-10-07, confirmed by the user, to the changed cells the hostname row-header fix re-identified: with the rows aligned, the kit's node name and Vue's node ID pair as one changed cell."
       },
       "decision": {
         "kind": "verdict",
@@ -7404,12 +7463,52 @@
       "status": "decided",
       "owned": {
         "settings/agents": {
+          "01c68151a01f": "*",
           "1505d42ccc32": "*",
+          "5ee2a7a0ff9c": "*",
+          "7f0e943ae62f": "*",
+          "a8a9084d70c4": "*",
           "c2384959ded4": "*",
           "f0e4c4436351": "*",
           "fe204ba29749": "*"
         }
       },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-status-wrap",
+      "title": "Settings Agents Status cell: Vue's flex-wrap puts iapetus's revoked pill on a second line at 1024px, the kit keeps the pills inline",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"iapetus\"$",
+        "kind": "^height$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:180",
+          "says": "to check before deciding: revoked is a separate marker beside the connection status"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:327",
+          "says": "<span style={{display: inline-flex, gap: var(--space-1-5)}}> holding AgentPill and the revoked Pill inside a plain td"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue (.status-cell)",
+          "says": "<td class=\"status-cell\"> with display: flex; gap: var(--space-2); flex-wrap: wrap — likely wraps the revoked pill under Offline (cause to confirm)"
+        },
+        "notes": "Surfaced 2026-10-07 by the settings-agents-hostname-rowheader fix, once the row header paired; carried over into the baseline. The row header's height is the row's: iapetus 51→69px (compact) and 59→77px (comfortable) at 1024px."
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
       "resolution": null
     },
     {
