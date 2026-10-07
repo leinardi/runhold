@@ -60,6 +60,17 @@ describe('demo adapter timestamps', () => {
     expect(traefik?.forensics?.lastStart).toBe('2026-08-14 09:41:02 UTC')
     expect(traefik?.forensics?.lastEnd).toBe('2026-08-14 09:42:51 UTC')
   })
+
+  it('lists the prototype terminal sessions on their containers, aged as the prototype ages them', () => {
+    const sessions = adapter.listTerminalSessionsData().items
+    const age = (from: string, to: string | null | undefined) =>
+      (new Date(to ?? '').getTime() - new Date(from).getTime()) / 60_000
+
+    expect(sessions.map(session => session.containerName)).toEqual(['media-jellyfin-1', 'open-speed-test'])
+    // Started 18m ago, last input 40s ago; started 2h ago, last input 26m ago.
+    expect(age(sessions[0].startedAt, sessions[0].lastInputAt)).toBeCloseTo(17 + 20 / 60)
+    expect(age(sessions[1].startedAt, sessions[1].lastInputAt)).toBe(94)
+  })
 })
 
 // Demo mode mirrors the server's projection, and the server has no duplicate: a Compose app exists

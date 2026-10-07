@@ -3834,7 +3834,7 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "path": "^main > table > rowgroup > row \"(jellyfin|qbittorrent) [^\"]+\"$",
         "kind": "^changed$",
         "detail": "^(rowheader \"(jellyfin|qbittorrent)\" → \"traefik\\.|cell \"\\d+[smh] ago\" → \"now\"$)"
       },
@@ -3852,24 +3852,40 @@
         "vue": {
           "ref": "web/src/demo/adapter/terminal.ts",
           "says": "hosts = ALL_CONTAINERS.slice(0, 2) (traefik.1.x8d4f2, traefik.2.k1m9c7); relativeToISO('-18m') matches none of time.ts's forms and returns DEMO_NOW, so every time reads \"now\""
-        }
+        },
+        "notes": "Revised 2026-10-07 with the user before the fix: the kit's sessions name containers its own data.js does not have as named (jellyfin's container is media-jellyfin-1 on pollux; there is no qbittorrent container, only a Swarm replica), so the kit fixture moves to real containers and the adapter follows it. The rule names the old rows: Last input \"40s ago\" still reads \"now\" after the fix, because Vue's RelTime floors under a minute, so that difference is not this cluster's and carries over under the new row name."
       },
       "decision": {
         "kind": "confirmation",
         "winner": null,
         "text": null,
-        "rationale": "An adapter gap: the demo should show the kit's two sessions with their own ages.",
+        "rationale": "An adapter gap: the demo should show the kit's two sessions with their own ages. Revised 2026-10-07 by the user to fixture + adapter, since the kit's session containers do not exist in data.js as named.",
         "revisit": null,
         "on": "2026-10-07"
       },
       "actions": [
         {
+          "target": "fixture",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx TERMINAL_SESSIONS: the attached /bin/bash session on media-jellyfin-1 (pollux) and the detached /bin/sh session on open-speed-test (castor), both real data.js containers; ages unchanged",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "Record the TERMINAL_SESSIONS change in docs/engineering/design-system-upstream.md",
+          "done": true
+        },
+        {
           "target": "adapter",
-          "what": "web/src/demo/adapter/terminal.ts: put the sessions on the jellyfin (castor) and qbittorrent (pollux) containers as Settings.jsx:160 does, and pass offsets relativeToISO parses (\"18m ago\", \"40s ago\", \"2h ago\", \"26m ago\", \"52m ago\") instead of \"-18m\"; adapter tests",
-          "done": false
+          "what": "web/src/demo/adapter/terminal.ts: put the sessions on the media-jellyfin-1 and open-speed-test containers by name, as the kit, and pass offsets relativeToISO parses (\"18m ago\", \"40s ago\", \"2h ago\", \"26m ago\", \"52m ago\") instead of \"-18m\"; adapter tests",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the undecided baselined settings/terminal differences the fix re-identifies (row names, the row header link, the end-session button and cell names): every new difference must pair with a gone one of the same scenario, layer, path and kind, its detail differing only in the container name, node or ages; then make demo-parity-accept MATRIX=full with a reason naming this cluster. Entries settings-row-action-toolbar owns that come back renamed are extended into it after asking. Anything else new stops the fix",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/terminal": {
           "1ee76717b5bd": "*",
@@ -3880,7 +3896,60 @@
           "a983ee61f7a5": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "3140d761-d0b4-4490-9d27-88bf743d6f86",
+          "finishedAt": "2026-10-07T13:31:40.257Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "demo-update-current-null",
@@ -7343,12 +7412,110 @@
           "de14982992b8": "*"
         },
         "settings/terminal": {
+          "0fb3aedf301e": "*",
           "146800a75ad6": "*",
           "45238ccbefc9": "*",
+          "5253826905d5": "*",
           "5d620b03978c": "*",
+          "6c644e3792ea": "*",
           "9638fed1b887": "*",
           "adc27dada720": "*",
-          "bddd3aa9a3a0": "*"
+          "bddd3aa9a3a0": "*",
+          "c123e11494a6": "*",
+          "c9a045202032": "*",
+          "f0936e978dd7": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-terminal-rowheader-wrap",
+      "title": "Settings Terminal row headers: at 1024px Vue's Container column is 89px and the names wrap (open-speed-test over three lines), the kit's is 143px and they stay on one",
+      "match": {
+        "scenarios": [
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"(media-jellyfin-1|open-speed-test)\"$",
+        "kind": "^(height|width)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:232",
+          "says": "silent: one .tbl.flip row per session with container (linking to Container Detail), node, owner, shell, state pill ...; nothing on wrapping"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:211, tables.css:137",
+          "says": "<th scope=\"row\" className=\"rowhead\">{s.container}</th> in a plain .tbl; auto layout gives the Container column 142.7px at 1024px, names on one line (45px compact / 53px comfortable rows)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsTerminalSection.vue:181-188, styles/tables.css:160",
+          "says": "<th scope=\"row\" class=\"rowhead\"><RouterLink>{{ name }}</RouterLink></th> in .tbl.flip; same rowhead rule, but the other columns take more room and the Container column gets 89px, so media-jellyfin-1 wraps to two lines (51/59px) and open-speed-test to three (68/76px)"
+        },
+        "notes": "Surfaced 2026-10-07 by the demo-terminal-sessions fix: once both sides list the same containers the row headers pair and their styles are compared. The 1024px narrow projects do not reach the 768px flip breakpoint, so this is the table layout, not the card reflow. Desktop widths differ by 2px."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A container name split at its hyphens is hard to read; the name keeps to one line and the column takes its width.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsTerminalSection.vue: keep the row-header container name on one line (no wrap on the rowhead link), so the Container column takes the name's width as in the kit at 1024px; check the .tbl.flip card title at ≤768px still fits",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/terminal": {
+          "09db35a1efd7": [
+            "dark-comfortable-narrow",
+            "light-comfortable-narrow"
+          ],
+          "60c0c03863b7": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "868f11ed1ca4": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "8b3eeaab9245": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "bf3f1a8a9f92": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d45151f07489": [
+            "dark-comfortable-narrow",
+            "light-comfortable-narrow"
+          ],
+          "f39bb6065b30": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "f56341ac45bc": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
         }
       },
       "resolution": null
