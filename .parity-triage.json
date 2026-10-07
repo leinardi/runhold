@@ -6834,7 +6834,7 @@
         "projects": null,
         "layer": "style",
         "path": "^main > columnheader \"[^\"]+\"$",
-        "kind": "^(padding-(top|right|bottom|left)|height|color|background-color)$",
+        "kind": "^(padding-(top|right|bottom|left)|color|background-color)$",
         "detail": null
       },
       "type": "conflict",
@@ -6852,7 +6852,7 @@
           "ref": "web/src/components/settings/SettingsAgentsSection.vue:118, settingsSection.css:108",
           "says": "<table class=\"set-tbl\"> — .set-tbl th { font-size: var(--text-caption); color: var(--fg-muted); padding: var(--space-1-5) var(--space-2) }, no header background"
         },
-        "notes": "Every kit settings table (Registries, Terminal, Agents) is a .tbl; in Vue only Terminal is (SettingsTerminalSection.vue:161), while Agents, Registries and RBAC use .set-tbl. Column widths are left out of the rule: they follow the content and are re-identified by a fix."
+        "notes": "Every kit settings table (Registries, Terminal, Agents) is a .tbl; in Vue only Terminal is (SettingsTerminalSection.vue:161), while Agents, Registries and RBAC use .set-tbl. Column widths are left out of the rule: they follow the content and are re-identified by a fix. Narrowed 2026-10-07 to padding, colour and background: with the padding fixed, the header heights (kit 48.5px, two lines beside its 55px relative Last seen column; Vue 34.5px beside a long date-time) follow the column content, which settings-agents-times decides."
       },
       "decision": {
         "kind": "verdict",
@@ -6866,15 +6866,20 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue: render the Agents table as the shared .tbl (web/src/styles/tables.css) instead of .set-tbl, so its headers take the kit's padding, caps, colour and header surface (tables.css:49 in the kit); keep the pinned Actions column and the expanded error row working",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the baselined Agents column-width differences the fix re-identifies: every new difference must pair with a gone one of the same scenario, layer, path and kind, its detail differing only in the width value; then make demo-parity-accept MATRIX=full REASON naming this cluster. Anything else new stops the fix",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Approved by the user 2026-10-07: also carry over the eight header heights the fix re-identifies (48.5px → 27.5px became 48.5px → 34.5px); they follow the Last seen content settings-agents-times changes",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "009eeff71c23": [
@@ -7099,7 +7104,60 @@
           "fd731b3408ef": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "e01d0dc7-c520-4472-a52f-1058fc971ad8",
+          "finishedAt": "2026-10-07T13:52:19.727Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-hostname-rowheader",

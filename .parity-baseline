@@ -755,83 +755,20 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	settings/agents	style	main > button "Show last error for rhea"	width	232.0px → 234.0px	present when the harness was adopted
 *	settings/agents	style	main > button "Show last error for tethys"	width	232.0px → 234.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/agents	style	main > button "Terminal policy"	width	143.0px → 232.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Actions"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Actions"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	width	113.0px → 104.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Build"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Build"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Build"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Build"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Build"	width	138.0px → 112.5px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Enrolled"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Enrolled"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Enrolled"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Enrolled"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Enrolled"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Enrolled"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Enrolled"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Enrolled"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Enrolled"	padding-top	10px → 6px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Hostname"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Hostname"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Hostname"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Hostname"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Hostname"	width	86.4px → 74.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Last error"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Last error"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Last error"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Last error"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last error"	width	260.0px → 250.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Last seen"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Last seen"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Last seen"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Last seen"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Last seen"	width	55.2px → 86.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Node"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Node"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Node"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Node"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Node"	width	122.0px → 110.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Status"	background-color	rgba(255, 255, 255, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Status"	background-color	rgba(26, 30, 37, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	settings/agents	style	main > columnheader "Status"	color	rgba(140, 145, 152, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	settings/agents	style	main > columnheader "Status"	color	rgba(81, 86, 94, 255) → rgba(178, 182, 188, 255)	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	height	48.5px → 27.5px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	padding-bottom	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	padding-left	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	padding-right	14px → 8px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	padding-top	10px → 6px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Status"	width	193.7px → 113.8px	present when the harness was adopted
+*	settings/agents	style	main > columnheader "Actions"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Actions"	width	113.0px → 116.0px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Build"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Build"	width	138.0px → 124.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Enrolled"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Enrolled"	width	82.4px → 94.0px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Hostname"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Last error"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Last error"	width	260.0px → 262.0px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Last seen"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Last seen"	width	55.2px → 98.0px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Node"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Status"	height	48.5px → 34.5px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
+*	settings/agents	style	main > columnheader "Status"	width	193.7px → 125.8px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
 *	settings/appearance	content	main	changed	switch "Reduce motion" → ""	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Agents"	width	94.0px → 232.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	settings/appearance	style	main > button "Appearance"	width	125.0px → 232.0px	present when the harness was adopted

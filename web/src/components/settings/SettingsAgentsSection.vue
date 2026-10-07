@@ -27,6 +27,7 @@ import AgentRevokeDialog from '@/components/settings/AgentRevokeDialog.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import RelTime from '@/components/RelTime.vue'
+import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { useSession } from '@/composables/useSession'
 import { useAgentRevoke } from '@/composables/useAgentRevoke'
 import type { Agent } from '@/api/agents'
@@ -114,8 +115,8 @@ function toggleError(agentId: string) {
           </template>
         </span>
       </div>
-      <div class="tbl-scroll">
-        <table class="set-tbl">
+      <TableScrollWrap class="agents-tbl-wrap">
+        <table class="tbl">
           <thead>
             <tr>
               <th>{{ t('settings.agents.tableHostname') }}</th>
@@ -279,7 +280,7 @@ function toggleError(agentId: string) {
             </template>
           </tbody>
         </table>
-      </div>
+      </TableScrollWrap>
       <div class="scope agents-callout">
         <Info
           :size="14"
@@ -328,9 +329,8 @@ function toggleError(agentId: string) {
   margin-top: var(--space-0-5);
 }
 
-.tbl-scroll {
+.agents-tbl-wrap {
   margin-top: var(--space-3);
-  overflow-x: auto;
 }
 
 .not-bound {
@@ -410,7 +410,7 @@ function toggleError(agentId: string) {
   text-decoration: underline;
 }
 
-.set-tbl tr.agent-err-row td {
+.tbl > tbody > tr.agent-err-row > td {
   background: var(--surface-1);
   padding-top: var(--space-2-5);
   padding-bottom: var(--space-3);

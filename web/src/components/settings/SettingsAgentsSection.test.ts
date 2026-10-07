@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import SettingsAgentsSection from './SettingsAgentsSection.vue'
 import { mountWithI18n } from '@/test/mount'
@@ -81,6 +81,18 @@ const REVOKE = 'button[aria-label^="Revoke the credential of"]'
 function dialogEl(): HTMLElement {
   return document.querySelector<HTMLElement>('[role="alertdialog"]')!
 }
+
+// TableScrollWrap observes its own width for the pinned-column shadow.
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('SettingsAgentsSection', () => {
   beforeEach(() => {
