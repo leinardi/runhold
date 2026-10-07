@@ -452,6 +452,13 @@ components:
         collectedAt:
           type: string
           format: date-time
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When Swarm created the service — its own `Meta.CreatedAt`, never the collection time.
+            Null when the reporting agent predates reporting it.
 
     # --- Task ---
 
@@ -1037,9 +1044,8 @@ components:
           type: string
           nullable: true
           description: >-
-            When Docker created the workload. Null for Swarm services: the Engine API reports no
-            creation time for a service, and substituting the collection timestamp would be a
-            different fact wearing this field's name.
+            When Docker created the workload. Null when unknown — for a Swarm service, when the
+            reporting agent predates reporting it.
 
     WorkloadChipCounts:
       type: object

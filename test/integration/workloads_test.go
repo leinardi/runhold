@@ -286,8 +286,8 @@ func createComposeContainer(
 }
 
 // TestWorkloads_SwarmServiceCreatedAt pins a Swarm service's creation time end to end: the value
-// the engine reports as the service's Meta.CreatedAt must be what the controller stores, carried
-// from the agent's collector over the wire. Nothing below the engine can prove the collector reads
+// the engine reports as the service's Meta.CreatedAt must be what the controller stores and
+// serves, carried from the agent's collector over the wire. Nothing below the engine can prove the collector reads
 // the right field, and a wrong one -- the collection time above all -- would read as plausible.
 func TestWorkloads_SwarmServiceCreatedAt(t *testing.T) {
 	requireCluster(t)
@@ -330,4 +330,13 @@ func TestWorkloads_SwarmServiceCreatedAt(t *testing.T) {
 		inventoryWait,
 	)
 	assert.Equal(t, want, got, "stored createdAt must be the engine's Meta.CreatedAt")
+
+	var served struct {
+		CreatedAt *string `json:"createdAt"`
+	}
+
+	status := fix.get(t, "/api/services/"+serviceID, &served)
+	require.Equal(t, http.StatusOK, status, "GET /api/services/%s", serviceID)
+	require.NotNil(t, served.CreatedAt, "the served service must carry a createdAt")
+	assert.Equal(t, want, *served.CreatedAt, "served createdAt must be the engine's Meta.CreatedAt")
 }

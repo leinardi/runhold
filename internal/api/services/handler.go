@@ -83,6 +83,7 @@ type serviceJSON struct {
 	Labels      *json.RawMessage `json:"labels"`
 	Flags       []string         `json:"flags,omitempty"`
 	CollectedAt string           `json:"collectedAt"`
+	CreatedAt   *string          `json:"createdAt"`
 }
 
 // forensicsJSON backs the ForensicsPanel.vue shape.
@@ -536,36 +537,7 @@ func serviceToJSON(
 		CollectedAt: row.CollectedAt,
 	}
 
-	if row.AgentID.Valid {
-		rec.AgentID = &row.AgentID.String
-	}
-
-	if row.ReplicasDesired.Valid {
-		rec.ReplicasDesired = &row.ReplicasDesired.Int64
-	}
-
-	if row.ReplicasRunning.Valid {
-		rec.ReplicasRunning = &row.ReplicasRunning.Int64
-	}
-
-	if row.ImageDigest.Valid {
-		rec.ImageDigest = &row.ImageDigest.String
-	}
-
-	if row.Stack.Valid {
-		rec.Stack = &row.Stack.String
-	}
-
-	if row.Ports.Valid {
-		raw := json.RawMessage(row.Ports.String)
-		rec.Ports = &raw
-	}
-
-	if row.Labels.Valid {
-		raw := json.RawMessage(row.Labels.String)
-		rec.Labels = &raw
-	}
-
+	applyNullableColumns(&rec, row)
 	applyDeclaredLabels(&rec, row, defaults)
 
 	// image_checks is keyed by the *resolved* reference (imagecheck persist.go persistCheck), not the
@@ -616,6 +588,44 @@ func serviceToJSON(
 	})
 
 	return rec
+}
+
+// applyNullableColumns copies the row's nullable columns onto the payload, each as null when the
+// column is NULL -- an unknown value is never sent as a zero that would read as a real one.
+func applyNullableColumns(rec *serviceJSON, row *db.Service) {
+	if row.AgentID.Valid {
+		rec.AgentID = &row.AgentID.String
+	}
+
+	if row.ReplicasDesired.Valid {
+		rec.ReplicasDesired = &row.ReplicasDesired.Int64
+	}
+
+	if row.ReplicasRunning.Valid {
+		rec.ReplicasRunning = &row.ReplicasRunning.Int64
+	}
+
+	if row.ImageDigest.Valid {
+		rec.ImageDigest = &row.ImageDigest.String
+	}
+
+	if row.Stack.Valid {
+		rec.Stack = &row.Stack.String
+	}
+
+	if row.CreatedAt.Valid {
+		rec.CreatedAt = &row.CreatedAt.String
+	}
+
+	if row.Ports.Valid {
+		raw := json.RawMessage(row.Ports.String)
+		rec.Ports = &raw
+	}
+
+	if row.Labels.Valid {
+		raw := json.RawMessage(row.Labels.String)
+		rec.Labels = &raw
+	}
 }
 
 // applyDeclaredLabels lifts runhold.group and runhold.description onto the payload, so a client

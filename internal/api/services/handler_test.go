@@ -297,6 +297,73 @@ func TestServicesList_GroupAndDescriptionAreLifted(t *testing.T) {
 	}
 }
 
+// TestServicesList_CreatedAtIsSwarmsOwnOrNull pins createdAt to the stored creation time: present
+// when the agent reported it, null when it did not, and never the collection time in its place.
+func TestServicesList_CreatedAtIsSwarmsOwnOrNull(t *testing.T) {
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID:   "svc-known",
+		Name:        "proxy",
+		ImageRef:    "traefik:3",
+		CollectedAt: "2026-05-01T00:00:00Z",
+		CreatedAt:   sql.NullString{String: "2026-04-02T09:30:00Z", Valid: true},
+	})
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID:   "svc-unknown",
+		Name:        "worker",
+		ImageRef:    "worker:1",
+		CollectedAt: "2026-05-01T00:00:00Z",
+	})
+
+	hdl := services.New(queries, nil, nil, nil, nil, nil)
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	resp := apitest.Decode[struct {
+		Items []map[string]any `json:"items"`
+	}](t, rec)
+
+	byName := map[string]map[string]any{}
+
+	for _, item := range resp.Items {
+		name, _ := item["name"].(string)
+		byName[name] = item
+	}
+
+	if got := byName["proxy"]["createdAt"]; got != "2026-04-02T09:30:00Z" {
+		t.Errorf("proxy createdAt: got %v want %q", got, "2026-04-02T09:30:00Z")
+	}
+
+	// Present and null: the field is part of the contract, and unknown is not the collection time.
+	got, present := byName["worker"]["createdAt"]
+	if !present || got != nil {
+		t.Errorf("worker createdAt: got %v (present %v), want null", got, present)
+	}
+
+	getReq := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		"/api/services/svc-known",
+		http.NoBody,
+	)
+	getReq = apitest.WithChiParam(getReq, "id", "svc-known")
+	getRec := httptest.NewRecorder()
+	hdl.Get(getRec, getReq)
+
+	apitest.RequireStatus(t, getRec, http.StatusOK)
+
+	detail := apitest.Decode[map[string]any](t, getRec)
+	if detail["createdAt"] != "2026-04-02T09:30:00Z" {
+		t.Errorf("GET createdAt: got %v want %q", detail["createdAt"], "2026-04-02T09:30:00Z")
+	}
+}
+
 // TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride verifies pin classification
 // uses the effective resolved reference (runhold.declared-image override), not the base
 // svc.ImageRef — a digest-pinned base with a floating override is actually checked against the

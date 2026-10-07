@@ -74,9 +74,10 @@ type workloadJSON struct {
 		Status       string `json:"status"`
 		PolicySource string `json:"policySource"`
 	} `json:"release"`
-	Flags []string `json:"flags"`
-	Nodes []string `json:"nodes"`
-	Stale bool     `json:"stale"`
+	Flags     []string `json:"flags"`
+	Nodes     []string `json:"nodes"`
+	Stale     bool     `json:"stale"`
+	CreatedAt *string  `json:"createdAt"`
 }
 
 type listJSON struct {
@@ -1200,6 +1201,7 @@ type serviceSeed struct {
 	labels  string
 	rollout string
 	stack   string
+	created string
 }
 
 type taskSeed struct {
@@ -1226,6 +1228,7 @@ func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
 		Labels:          sql.NullString{String: seed.labels, Valid: seed.labels != ""},
 		UpdateState:     sql.NullString{String: seed.rollout, Valid: seed.rollout != ""},
 		Stack:           sql.NullString{String: seed.stack, Valid: seed.stack != ""},
+		CreatedAt:       sql.NullString{String: seed.created, Valid: seed.created != ""},
 	})
 }
 
@@ -1677,6 +1680,41 @@ func TestWorkloads_SwarmStackIsTheProject(t *testing.T) {
 	filtered := listWorkloads(t, queries, "?project=edge")
 	if got := namesOf(filtered.Items); !slices.Equal(got, []string{"edge_api"}) {
 		t.Errorf("project=edge = %v, want the stack's service", got)
+	}
+}
+
+// A Swarm workload's createdAt is its service's own creation time, and null when the agent that
+// reported the service predates reporting it -- never the collection time standing in for it.
+func TestWorkloads_SwarmCreatedAtIsTheServices(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+	seedService(t, queries, &serviceSeed{
+		id: "svc-known", name: "known", mode: "replicated", image: "api:1", desired: 1, running: 1,
+		created: "2026-04-02T09:30:00Z",
+	})
+	seedService(t, queries, &serviceSeed{
+		id:      "svc-unknown",
+		name:    "unknown",
+		mode:    "replicated",
+		image:   "api:1",
+		desired: 1,
+		running: 1,
+	})
+
+	byName := map[string]workloadJSON{}
+	for _, item := range listWorkloads(t, queries, "").Items {
+		byName[item.Name] = item
+	}
+
+	known := byName["known"].CreatedAt
+	if known == nil || *known != "2026-04-02T09:30:00Z" {
+		t.Errorf("known createdAt = %v, want 2026-04-02T09:30:00Z", known)
+	}
+
+	if unknown := byName["unknown"].CreatedAt; unknown != nil {
+		t.Errorf("unknown createdAt = %q, want null", *unknown)
 	}
 }
 

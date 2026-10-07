@@ -3673,6 +3673,11 @@ export interface components {
             flags?: ("image-digest-drift" | "rollback-detected" | "unmanaged-resource" | "agent-offline")[];
             /** Format: date-time */
             collectedAt: string;
+            /**
+             * Format: date-time
+             * @description When Swarm created the service — its own `Meta.CreatedAt`, never the collection time. Null when the reporting agent predates reporting it.
+             */
+            createdAt?: string | null;
         };
         Task: {
             taskId: string;
@@ -3914,7 +3919,7 @@ export interface components {
             stale: boolean;
             /** @description True when `runhold.prune.protect` is set on the workload — on any backing instance for Compose services and grouped containers, since removing the group would take the protected instance with it. Removal is refused unless an admin sends an explicit override, which is audited. */
             protected: boolean;
-            /** @description When Docker created the workload. Null for Swarm services: the Engine API reports no creation time for a service, and substituting the collection timestamp would be a different fact wearing this field's name. */
+            /** @description When Docker created the workload. Null when unknown — for a Swarm service, when the reporting agent predates reporting it. */
             createdAt?: string | null;
         };
         /** @description Counts over the whole matching set, not the returned page — the filter bar's tallies have to be true of everything, not of what happened to fit on one page. */

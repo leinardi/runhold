@@ -178,10 +178,9 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 		RolloutState: svc.UpdateState.String,
 		UpdateReason: policyReason,
 		Release:      releaseView,
-		// The services table has no creation time — Swarm does not report one — so this stays
-		// empty rather than substituting the collection timestamp, which would be a different
-		// fact wearing the same name.
-		CreatedAt: "",
+		// Swarm's own Meta.CreatedAt; empty when the reporting agent predates it, never the
+		// collection time, which is a different fact.
+		CreatedAt: svc.CreatedAt.String,
 	}
 
 	if policyState != "" {
