@@ -110,6 +110,17 @@ describe('SettingsAgentsSection', () => {
     ])
   })
 
+  // Enrolled is a join date, stated the same in every timezone; Last seen is a heartbeat age.
+  it('dates the enrolment and ages the last heartbeat', () => {
+    mocks.isAdmin.value = false
+    // Counted from the end: Last error closes a viewer's row.
+    const cells = mountSection([agent()]).findAll('tbody tr:first-child > td')
+
+    expect(cells.at(-3)?.text()).toBe('2026-09-01')
+    expect(cells.at(-2)?.get('time').attributes('datetime')).toBe('2026-09-16T10:00:00.000Z')
+    expect(cells.at(-2)?.text()).toMatch(/ago$/)
+  })
+
   it('gives an admin an actions column that a viewer never sees', () => {
     const admin = mountSection([agent()])
     expect(admin.findAll('thead th').at(-1)?.text()).toBe('Actions')

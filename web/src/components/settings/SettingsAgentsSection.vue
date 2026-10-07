@@ -29,6 +29,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import RelTime from '@/components/RelTime.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { useSession } from '@/composables/useSession'
+import { formatUtcDate } from '@/composables/useTimeFormat'
 import { useAgentRevoke } from '@/composables/useAgentRevoke'
 import type { Agent } from '@/api/agents'
 
@@ -186,10 +187,10 @@ function toggleError(agentId: string) {
                   >{{ t('settings.agents.versionDiffers') }}</span>
                 </td>
                 <td class="faint">
-                  {{ new Date(agent.enrolledAt).toLocaleDateString() }}
+                  {{ formatUtcDate(agent.enrolledAt) }}
                 </td>
                 <td class="faint">
-                  {{ agent.lastSeenAt ? new Date(agent.lastSeenAt).toLocaleString() : '—' }}
+                  <RelTime :value="agent.lastSeenAt" />
                 </td>
                 <td class="agent-err-cell">
                   <button
@@ -327,7 +328,8 @@ function toggleError(agentId: string) {
   margin-top: var(--space-3);
 }
 
-.not-bound {
+.not-bound,
+.build {
   white-space: nowrap;
 }
 
@@ -347,10 +349,6 @@ function toggleError(agentId: string) {
 .revoked-at {
   white-space: nowrap;
   font-size: var(--text-caption);
-}
-
-.build {
-  white-space: nowrap;
 }
 
 /* A different build is an upgrade Runhold has not been told to make, not a fault, so the marker is

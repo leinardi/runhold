@@ -6554,6 +6554,43 @@
       }
     },
     {
+      "id": "reltime-under-a-minute",
+      "title": "Relative times under a minute: kit \"40s ago\", Vue's RelTime \"now\"",
+      "match": {
+        "scenarios": [
+          "settings/agents",
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"\\d+s ago\" → \"now\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/",
+          "says": "to check before deciding"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:82, Settings.jsx:169",
+          "says": "rhea lastSeen \"40s ago\"; the attached session's lastInput \"40s ago\""
+        },
+        "vue": {
+          "ref": "web/src/composables/useTimeFormat.ts:77 formatRelative, web/src/components/RelTime.vue",
+          "says": "mins < 1 → \"now\" unless options.seconds (\"40s ago\"), which RelTime does not pass"
+        },
+        "notes": "Recorded 2026-10-07 during the settings-agents-times fix, which made rhea's Last seen go through RelTime; Terminal's Last input showed it first. Both differences are carried over in the baseline."
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
+    },
+    {
       "id": "resource-inspect-label",
       "title": "Resource row Inspect icon button: kit names it \"Inspect JSON\", Vue \"Inspect\"",
       "match": {
@@ -7386,7 +7423,7 @@
         "layer": "content",
         "path": "^main > table > rowgroup > row \"[^\"]+\"$",
         "kind": "^changed$",
-        "detail": "^cell \"(\\d{4}-\\d\\d-\\d\\d|now|\\d+[smhd] ago)\" → "
+        "detail": "^cell \"(\\d{4}-\\d\\d-\\d\\d|now|\\d+[smhd] ago)\" → \"(?!now\")"
       },
       "type": "conflict",
       "aspect": "content",
@@ -7403,7 +7440,7 @@
           "ref": "web/src/components/settings/SettingsAgentsSection.vue:188, 191",
           "says": "new Date(agent.enrolledAt).toLocaleDateString(), new Date(agent.lastSeenAt).toLocaleString(); the same section's Revoked cell uses RelTime (relative)"
         },
-        "notes": "Earlier row-time decisions (workload-recent-activity, refresh history) chose the browser's locale for a time of day; this one is a date and a heartbeat age."
+        "notes": "Earlier row-time decisions (workload-recent-activity, refresh history) chose the browser's locale for a time of day; this one is a date and a heartbeat age. Narrowed 2026-10-07 to leave out \"→ now\": through RelTime rhea's \"40s ago\" reads \"now\", which reltime-under-a-minute decides."
       },
       "decision": {
         "kind": "verdict",
@@ -7417,10 +7454,15 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue:188, 191: Enrolled as the ISO date (YYYY-MM-DD, as the kit), Last seen through RelTime as the Revoked cell already is; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over what the fix re-identifies or newly pairs (user answer 2026-10-07): the row names, the Last seen cells' <time> (as the revoked cell and Terminal carry), and rhea's \"40s ago\" → \"now\" (owned by the open cluster reltime-under-a-minute)",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "0440bdd777e2": "*",
@@ -7437,7 +7479,60 @@
           "c979911a0c83": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "22cb50c2-8a30-4f66-af97-a90732b09a77",
+          "finishedAt": "2026-10-07T14:03:46.337Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-row-action-toolbar",
