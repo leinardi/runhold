@@ -489,3 +489,22 @@ describe('demo container instance fields', () => {
     expect(toContainer(rabbitmq).startedAt).toBeNull()
   })
 })
+
+describe('demo resource consumers', () => {
+  it('names the workloads data.js derives as consumers, and leaves the kind removable', async () => {
+    const { toConfig } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+    const config = toConfig(DL.resources.configs.find((c) => c.name === 'traefik_static')!)
+
+    expect(config.usedBy.map((c) => c.name)).toEqual(DL.consumersOf('config', 'traefik_static').map(({ w }) => w.id))
+    expect(config).toMatchObject({ safeToRemove: 'in-use', removalEligible: true })
+  })
+
+  // Incomplete evidence is an unknown, never a safe zero.
+  it('reports unknown safety where data.js cannot establish a count', async () => {
+    const { toNetwork } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+
+    expect(toNetwork(DL.resources.networks.find((n) => n.name === 'helios_default')!).safeToRemove).toBe('unknown')
+  })
+})

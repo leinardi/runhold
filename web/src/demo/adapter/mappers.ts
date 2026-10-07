@@ -66,7 +66,10 @@ export type NodePrunePlan = components['schemas']['NodePrunePlan']
 
 export function nodeId(slug: string) { return slugToId('node:' + slug) }
 function agentId(slug: string) { return slugToId('agent:' + slug) }
-export function serviceId(slug: string) { return slugToId('service:' + slug) }
+// A Swarm service is addressed by the ID data.js gives it, as the API addresses it by Docker's; a
+// slug data.js gives none still gets a stable id.
+const DATA_SERVICE_IDS = new Map(DL.workloads.flatMap(w => (w.serviceId && w.serviceId !== '—' ? [[w.id, w.serviceId]] : [])) as [string, string][])
+export function serviceId(slug: string) { return DATA_SERVICE_IDS.get(slug) ?? slugToId('service:' + slug) }
 // A container is addressed by the Docker ID the agent reports (internal/inventorystore), which
 // data.js carries as fullId; a slug data.js holds no container for still gets a stable id.
 const CONTAINER_FULL_IDS = new Map(DL.containers.map(c => [c.id, c.fullId]))
@@ -376,33 +379,26 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
 }
 
 /**
- * The demo dataset records how many things use each resource, not which — the design mock is a
- * count. Synthesize that many consumers deterministically so the UI has real rows to render, and
- * derive the two independent answers the API now carries: `safeToRemove` is about whether anything
- * is using it, `removalEligible` about whether Runhold supports removing that kind at all.
+ * data.js derives every resource's consumers from the workloads that declare it (consumersOf), and
+ * its "used by" count and safety from those, with null for a count the evidence cannot establish.
+ * The API's two answers are independent: `safeToRemove` is about whether anything is using the
+ * resource, `removalEligible` about whether Runhold supports removing that kind at all — which for
+ * every kind the demo lists it does, so data.js's `removable` (in use, system or protected) is not
+ * read here.
  */
-function demoConsumers(resource: string, count: number): ResourceConsumer[] {
-  return Array.from({ length: count }, (_, i) => ({
-    type: 'container' as const,
-    id: `${resource}-consumer-${i + 1}`,
-    name: `${resource}-consumer-${i + 1}`,
-  }))
+type ConsumerKind = 'network' | 'volume' | 'config' | 'secret'
+
+function demoConsumers(kind: ConsumerKind, resource: string): ResourceConsumer[] {
+  return DL.consumersOf(kind, resource).map(({ w }) => {
+    if (w.type === 'Swarm') return { type: 'service' as const, id: serviceId(w.id), name: w.id }
+    const backing = DL.containers.find((c) => c.workload === w.id)
+    return { type: 'container' as const, id: containerId(backing?.id ?? w.id), name: w.id }
+  })
 }
 
-function demoSafety(usedBy: number): SafeToRemove {
+function demoSafety(usedBy: number | null): SafeToRemove {
+  if (usedBy == null) return 'unknown'
   return usedBy > 0 ? 'in-use' : 'safe'
-}
-
-function demoRemoval(removable: boolean): {
-  removalEligible: boolean
-  removalBlockedReason?: string
-} {
-  return removable
-    ? { removalEligible: true }
-    : {
-        removalEligible: false,
-        removalBlockedReason: 'Runhold does not support removing this resource',
-      }
 }
 
 export function toNetwork(n: (typeof DL.resources.networks)[number]): Network {
@@ -414,9 +410,9 @@ export function toNetwork(n: (typeof DL.resources.networks)[number]): Network {
     attachable: n.attachable,
     internal: n.internal,
     labels: {},
-    usedBy: demoConsumers(n.name, n.usedBy),
+    usedBy: demoConsumers('network', n.name),
     safeToRemove: demoSafety(n.usedBy),
-    ...demoRemoval(n.removable),
+    removalEligible: true,
   }
 }
 
@@ -428,9 +424,9 @@ export function toVolume(v: (typeof DL.resources.volumes)[number]): Volume {
     scope: 'local',
     labels: {},
     mountPoint: v.mountpoint,
-    usedBy: demoConsumers(v.name, v.usedBy),
+    usedBy: demoConsumers('volume', v.name),
     safeToRemove: demoSafety(v.usedBy),
-    ...demoRemoval(v.driver === 'local'),
+    removalEligible: true,
     lastSeenUsedAt: relativeToISO(v.lastUsed),
     protected: v.protected,
     reclaimCandidate: v.reclaim,
@@ -450,9 +446,9 @@ export function toConfig(c: (typeof DL.resources.configs)[number]): SwarmConfig 
     labels,
     createdAt: relativeToISO(c.created),
     updatedAt: relativeToISO(c.created),
-    usedBy: demoConsumers(c.name, c.usedBy),
+    usedBy: demoConsumers('config', c.name),
     safeToRemove: demoSafety(c.usedBy),
-    ...demoRemoval(c.removable),
+    removalEligible: true,
   }
 }
 
@@ -463,9 +459,9 @@ export function toSecret(s: (typeof DL.resources.secrets)[number]): SwarmSecret 
     labels: {},
     createdAt: relativeToISO(s.created),
     updatedAt: relativeToISO(s.created),
-    usedBy: demoConsumers(s.name, s.usedBy),
+    usedBy: demoConsumers('secret', s.name),
     safeToRemove: demoSafety(s.usedBy),
-    ...demoRemoval(s.removable),
+    removalEligible: true,
   }
 }
 

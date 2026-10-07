@@ -149,12 +149,10 @@ export function listServiceRefreshHistoryData(id: string): RefreshHistoryList {
   return { items: runs, total: runs.length }
 }
 
-// data.js timeline lanes → the API's source enum. The prototype splits Runhold's own records
-// into "op" (the action) and "audit" (its record); the API models both as the single audit lane.
+// data.js timeline lanes → the API's source enum: the prototype calls the Docker lane "event".
 const TIMELINE_SOURCE: Record<string, ServiceTimelineEntry['source']> = {
   task: 'task',
   event: 'docker',
-  op: 'audit',
   audit: 'audit',
   notify: 'notify',
 }

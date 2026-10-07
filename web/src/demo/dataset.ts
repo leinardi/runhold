@@ -210,7 +210,8 @@ export interface DLNetworkEntry {
   scope: string
   attachable: boolean
   internal: boolean
-  usedBy: number
+  /** Null when the evidence cannot establish a count (data.js `evidence`). */
+  usedBy: number | null
   removable: boolean
 }
 
@@ -218,7 +219,7 @@ export interface DLVolumeEntry {
   name: string
   driver: string
   mountpoint: string
-  usedBy: number
+  usedBy: number | null
   lastUsed: string
   protected: boolean
   reclaim: boolean
@@ -227,7 +228,7 @@ export interface DLVolumeEntry {
 export interface DLConfigEntry {
   name: string
   created: string
-  usedBy: number
+  usedBy: number | null
   labels: string[]
   removable: boolean
 }
@@ -235,7 +236,7 @@ export interface DLConfigEntry {
 export interface DLSecretEntry {
   name: string
   created: string
-  usedBy: number
+  usedBy: number | null
   removable: boolean
 }
 
@@ -374,6 +375,8 @@ export interface DLDataset {
   activity: DLActivity[]
   logLines: DLLogLine[]
   shells: string[]
+  /** The workloads that declare a resource, the one derivation data.js reads counts and safety off. */
+  consumersOf: (kind: 'network' | 'volume' | 'config' | 'secret' | 'image', name: string) => { w: DLWorkload; how: string }[]
 }
 
 function loadDataset(): DLDataset {
