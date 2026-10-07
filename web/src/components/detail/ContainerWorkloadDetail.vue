@@ -47,11 +47,7 @@ import {
   inspectNetworks,
   inspectPorts,
 } from '@/lib/containerInspect'
-import { formatDigest } from '@/lib/digest'
-import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import Section from './Section.vue'
-import ReleasePanel from './ReleasePanel.vue'
-import ReleaseBadge from '@/components/ReleaseBadge.vue'
 import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
 import ChipList from './ChipList.vue'
@@ -65,6 +61,8 @@ import UpdateBadge from '../UpdateBadge.vue'
 import { containerIdentityRows } from './containerIdentityRows'
 import { containerWorkloadSignals } from './workloadSignals'
 import SignalStack from './SignalStack.vue'
+import ImageUpdatePanel from './ImageUpdatePanel.vue'
+import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import ActivitySection from './ActivitySection.vue'
 
 const props = defineProps<{
@@ -72,12 +70,15 @@ const props = defineProps<{
   identity: ComposeIdentity | StandaloneIdentity
   blocked: boolean
   blockedReason?: string | undefined
+  /** The action bar's Refresh digest gate, which the Image & update card's button shares. */
+  refresh: ActionState
 }>()
 
 // Logs and a terminal are container-scoped, so the page opens its container drawer for whichever
 // instance the row names.
 const emit = defineEmits<{
   'open-runtime': [payload: { containerId: string; name: string; tab: 'logs' | 'terminal' }]
+  refresh: []
 }>()
 
 const { t } = useI18n()
@@ -157,41 +158,10 @@ const signals = computed(() => containerWorkloadSignals({
   logDriver: logDriver.value,
 }, t))
 
-const imageRows = computed(() => {
-  const rows: { k: string; v: string; mono?: boolean }[] = []
-
-  if (props.workload.imageState === 'mixed') {
-    // No single image is running, so none is named: the list is the answer. Each row carries its
-    // index in the label, because a repeated label is a repeated key.
-    const refs = props.workload.imageRefs ?? []
-    refs.forEach((ref, idx) => {
-      rows.push({
-        k: t('workloads.detail.fields.imageNth', { n: idx + 1, total: refs.length }),
-        v: ref,
-        mono: true,
-      })
-    })
-  } else {
-    rows.push({ k: t('workloads.detail.fields.image'), v: props.workload.imageRef, mono: true })
-  }
-
-  const digest = props.workload.imageDigest ?? representative.value?.imageDigest
-  if (digest) {
-    rows.push({ k: t('workloads.detail.fields.running'), v: formatDigest(digest), mono: true })
-  }
-
-  // Separate from the update state above it: that one answers whether the tag this workload runs
-  // has moved, this one whether a version behind another tag exists. An unknown status is shown
-  // verbatim — this build may be older than the controller that sent it.
-  const status = props.workload.release?.status
-  if (status) {
-    const key = releaseStatusLabelKey(status)
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    rows.push({ k: t('workloads.detail.fields.releaseState'), v: key ? t(key) : status })
-  }
-
-  return rows
-})
+// Mixed instances have no single reference or digest: every reference in play is listed instead.
+const imageRefs = computed(() =>
+  props.workload.imageState === 'mixed' ? (props.workload.imageRefs ?? []) : [props.workload.imageRef],
+)
 
 function openInstance(containerId: string) {
   void router.push({ name: 'container-detail', params: { containerId } })
@@ -214,22 +184,19 @@ function openInstance(containerId: string) {
             :reason="workload.updateReason ?? undefined"
             :release="workload.release"
           />
-          <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
-               declared reference, the other only what upstream published. Suppressed for
-               major-available, where the update badge already names the newer version. -->
-          <ReleaseBadge
-            v-if="workload.updateState !== 'major-available'"
-            :release="workload.release"
-          />
         </template>
-        <KV :rows="imageRows" />
-        <ReleasePanel :release="workload.release" />
-        <p
-          v-if="workload.refreshBlockedReason"
-          class="spec-note"
-        >
-          {{ workload.refreshBlockedReason }}
-        </p>
+        <ImageUpdatePanel
+          :image-refs="imageRefs"
+          :running-digest="workload.imageDigest ?? representative?.imageDigest"
+          :remote-digest="workload.remoteDigest"
+          :update-state="workload.updateState"
+          :decision="workload.updateDecision"
+          :reason="workload.updateReason"
+          :release="workload.release"
+          :refresh="refresh"
+          :refresh-unavailable="workload.refreshBlockedReason"
+          @refresh="emit('refresh')"
+        />
       </Section>
     </div>
 

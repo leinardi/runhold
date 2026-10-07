@@ -20,16 +20,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Layers, WifiOff } from '@lucide/vue'
+import { Layers } from '@lucide/vue'
 import type { Service } from '@/api/services'
-import { formatDigest } from '@/lib/digest'
-import { releaseStatusLabelKey } from '@/lib/releaseStatus'
+import type { Workload } from '@/api/workloads'
+import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import Section from '@/components/detail/Section.vue'
-import ReleasePanel from '@/components/detail/ReleasePanel.vue'
-import ReleaseBadge from '@/components/ReleaseBadge.vue'
+import ImageUpdatePanel from '@/components/detail/ImageUpdatePanel.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 
-const props = defineProps<{ service: Service }>()
+const props = defineProps<{ service: Service; workload: Workload; refresh: ActionState }>()
+
+const emit = defineEmits<{ refresh: [] }>()
 
 const { t } = useI18n()
 
@@ -42,20 +43,6 @@ const policySourceLabels: Record<string, string> = {
 const policySourceLabel = computed(() => {
   const src = props.service.policySource
   return src ? (policySourceLabels[src] ?? src) : ''
-})
-
-// The release answer in one phrase, beside the update state it is deliberately separate from: one
-// says whether the tag this workload runs has moved, the other whether a different version exists.
-// An unknown status is shown verbatim rather than as a blank row — this build may simply be older
-// than the controller that sent it.
-const releaseStateLabel = computed(() => {
-  const status = props.service.release?.status
-  if (!status) return null
-
-  const key = releaseStatusLabelKey(status)
-
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return key ? t(key) : status
 })
 </script>
 
@@ -71,93 +58,26 @@ const releaseStateLabel = computed(() => {
         :reason="service.reason ?? undefined"
         :release="service.release"
       />
-      <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
-           declared reference, the other only what upstream published. Suppressed for
-           major-available, where the update badge already names the newer version. -->
-      <ReleaseBadge
-        v-if="service.updateState !== 'major-available'"
-        :release="service.release"
-      />
     </template>
-    <div class="digest">
-      <div class="digline">
-        <span class="tag">{{ t('workloads.detail.fields.declaredRef') }}</span>
-        <span
-          class="hash mono"
-          :class="{ faint: !service.imageRef || service.imageRef === '—' }"
-        >{{ service.imageRef && service.imageRef !== '—' ? service.imageRef : t('workloads.detail.fields.noDeclaredRef') }}</span>
-      </div>
-      <div class="digline">
-        <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
-        <span class="hash mono faint">{{ formatDigest(service.imageDigest) }}</span>
-      </div>
+    <ImageUpdatePanel
+      :image-refs="[service.imageRef]"
+      :running-digest="service.imageDigest"
+      :remote-digest="service.remoteDigest"
+      :update-state="service.updateState"
+      :decision="service.decision"
+      :reason="service.reason"
+      :release="service.release"
+      :refresh="refresh"
+      :refresh-unavailable="workload.refreshBlockedReason"
+      @refresh="emit('refresh')"
+    >
       <div
         v-if="service.policySource"
         class="digline"
       >
         <span class="tag">{{ t('workloads.detail.fields.policySource') }}</span>
-        <span class="hash faint">{{ policySourceLabel }}</span>
+        <span class="hash declared">{{ policySourceLabel }}</span>
       </div>
-      <div
-        v-if="service.reason"
-        class="digline"
-      >
-        <span class="tag">{{ t('workloads.detail.fields.reason') }}</span>
-        <span class="hash faint">{{ service.reason }}</span>
-      </div>
-      <div
-        v-if="releaseStateLabel"
-        class="digline"
-      >
-        <span class="tag">{{ t('workloads.detail.fields.releaseState') }}</span>
-        <span class="hash faint">{{ releaseStateLabel }}</span>
-      </div>
-    </div>
-    <ReleasePanel :release="service.release" />
-    <div
-      class="scope"
-      style="margin-top: var(--space-3-5)"
-    >
-      <WifiOff
-        :size="14"
-        style="color: var(--ok); flex: none; margin-top: 1px"
-      />
-      {{ t('workloads.detail.iacNote') }}
-    </div>
+    </ImageUpdatePanel>
   </Section>
 </template>
-
-<style scoped src="./detailSection.css"></style>
-
-<style scoped>
-.digest {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.digline {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2-5);
-}
-
-.digline .tag {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  white-space: nowrap;
-  min-width: 80px;
-}
-
-.digline .hash {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

@@ -1870,7 +1870,7 @@
           "ref": "web/src/components/detail/ContainerWorkloadDetail.vue:216-246",
           "says": "KV Image <ref>, ReleasePanel (\"Release state Release check failed — Runhold could not list this repository's tags…\", \"Minor available · 4.1 available\", \"Version scheme not read\") and the refreshBlockedReason; no digests, no refresh status line, no in-card button. The Swarm card (ImageUpdateSection.vue) shows Declared ref and Running digest only, with no Remote digest, status line or in-card action either."
         },
-        "notes": "Corrected 2026-10-06: the evidence first said the Swarm card shows all three digests; it does not (traefik shows Declared ref and Running only). Widened 2026-10-06 to the Swarm card (traefik) by the user's confirmation that the same decision covers it. Widened 2026-10-06 to jellyfin's Identity text, which the differ reports missing only because the kit's in-card Refresh digest button precedes it."
+        "notes": "Corrected 2026-10-06: the evidence first said the Swarm card shows all three digests; it does not (traefik shows Declared ref and Running only). Widened 2026-10-06 to the Swarm card (traefik) by the user's confirmation that the same decision covers it. Widened 2026-10-06 to jellyfin's Identity text, which the differ reports missing only because the kit's in-card Refresh digest button precedes it. Three parts were asked on 2026-10-07. A standalone container's Declared row names its own image (Vue wins). Release information follows a layout the user approved, merged from both: the header carries the update badge only, there is no Release state row, and one release line sits under the status note (badge plus 'Upstream published … — informational; adopt it in your IaC.', chips when several candidates, '{label} — {note}' when the check could not answer, nothing when nothing is newer). The server's refresh-unavailable sentence ends the card on both sides (spec), and the Swarm card's IaC note goes, since the forensics panel already carries it (kit). The container-backed card's Remote digest needed the Workload projection to carry remoteDigest."
       },
       "decision": {
         "kind": "verdict",
@@ -1902,16 +1902,84 @@
         {
           "target": "vue",
           "what": "ContainerWorkloadDetail.vue Image & update: Declared / Running / Remote digest rows and the refresh status line with its available action, as the spec's Image section shows them, keeping the ReleasePanel and the server's refreshBlockedReason; share the rows with ImageUpdateSection.vue rather than a second copy; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "web/src/components/detail/ImageUpdateSection.vue (Swarm): the Remote digest row when a remote digest is known, the refresh status line (\"Digest refresh available · same reference, new digest. Runhold can apply this.\" and its counterparts) and the available action in the card; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx ImagePanel: a standalone container's Declared row names its image; the merged release line (RELEASE_UNANSWERED, candidates as chips when several; qbittorrent's releases list dropped); the server's refresh-unavailable sentence (refreshUnavailableOf); console.css .rel-all",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md rows for the standalone Declared row, the release line and the refresh-unavailable sentence",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "internal/api/workloads and api/openapi.yaml: the Workload projection carries remoteDigest from the same check row as updateState; the demo adapter carries it for container-backed workloads; tests",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "7e08e78c-6a45-4966-9ab6-a8c5f9d5e78d",
+          "finishedAt": "2026-10-07T08:07:54.059Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "compose-instance-actions",
@@ -8557,26 +8625,79 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx Swarm Identity & ownership: add the Group row (runhold.group) when set",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "SwarmWorkloadDetail.vue identityRows: Service name and Source (\"Swarm service\") rows, the Service ID as a CopyableId; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/mappers.ts: the service's serviceId comes from data.js (x7k2p9d4m1qa) rather than a generated UUID, wherever the demo answers by service id",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "7e08e78c-6a45-4966-9ab6-a8c5f9d5e78d",
+          "finishedAt": "2026-10-07T08:07:54.059Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "swarm-instances-names",

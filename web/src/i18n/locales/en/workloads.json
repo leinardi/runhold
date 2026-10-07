@@ -123,16 +123,16 @@
         "standalone": "Standalone container"
       },
       "fields": {
-        "image": "Image",
         "imageNth": "Image {n} of {total}",
         "networks": "Networks",
         "containerId": "Container ID",
         "containerName": "Container name",
         "instanceCount": "Instances",
         "ownership": "Ownership",
-        "declaredRef": "Declared ref",
+        "declaredRef": "Declared",
         "noDeclaredRef": "— (no declared reference)",
-        "running": "Running digest",
+        "running": "Running",
+        "remote": "Remote",
         "serviceName": "Service name",
         "serviceId": "Service ID",
         "source": "Source",
@@ -145,9 +145,7 @@
         "mode": "Mode",
         "nodes": "Nodes",
         "placementConstraints": "Placement constraints",
-        "releaseState": "Release state",
         "policySource": "Policy source",
-        "reason": "Policy reason",
         "cpuPct": "CPU",
         "memUsage": "Memory",
         "ports": "Ports",
@@ -204,9 +202,12 @@
         "schemeNotUnderstood": "The running tag is not a version Runhold reads, so nothing was compared.",
         "checkFailed": "Runhold could not list this repository's tags, so it does not know whether a newer version exists.",
         "digestPinned": "The reference names a digest and no tag, so there is no version to compare.",
-        "disabled": "Release detection is turned off for this workload by policy."
+        "disabled": "Release detection is turned off for this workload by policy.",
+        "upstream": "Upstream published {latest} · running {running} — informational; adopt it in your IaC.",
+        "unanswered": "{label} — {note}",
+        "visible": "Newer releases visible (informational — adopt via IaC):",
+        "majorChip": "{tag} major"
       },
-      "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "signals": {
         "agentOffline": {
           "title": "This workload runs on a node whose agent is unreachable.",
@@ -282,6 +283,15 @@
         "openHint": "open an instance for full runtime detail →",
         "openContainer": "Open container detail for {name}",
         "openTask": "Open task details for {name}"
+      },
+      "updateNote": {
+        "current": "Running digest matches the declared reference.",
+        "available": "Digest refresh available · same reference, new digest. Runhold can apply this.",
+        "majorAvailable": "Informational only: automatic major upgrades are disabled. Update your IaC to adopt.",
+        "semverPinned": "Semver-pinned tag; automatic refresh disabled by policy.",
+        "pinned": "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it.",
+        "monitor": "Runhold observes this workload but will not act on it.",
+        "checkFailed": "Couldn’t authenticate to the registry to check for updates."
       }
     },
     "instances": {

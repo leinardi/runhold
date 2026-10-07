@@ -101,7 +101,9 @@ const {
       :identity="containerIdentity"
       :blocked="isBlocked"
       :blocked-reason="blockedReason || undefined"
+      :refresh="actionStates.refresh"
       @open-runtime="openInstanceRuntime"
+      @refresh="openRefreshConfirm"
     />
 
     <!-- Swarm service: the sections that only a service has. -->
@@ -113,7 +115,9 @@ const {
       :confirmed-offline="confirmedOffline"
       :reachability-unknown="reachabilityUnknown"
       :in-flight="inFlight"
+      :refresh="actionStates.refresh"
       @open-logs="openRuntime('logs')"
+      @refresh="openRefreshConfirm"
       @open-task="openTaskInstance"
     />
   </div>

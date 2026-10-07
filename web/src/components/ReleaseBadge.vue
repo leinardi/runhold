@@ -39,22 +39,16 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpCircle } from '@lucide/vue'
-import type { ReleaseInfo } from '@/lib/releaseStatus'
+import { releaseLatestTag, type ReleaseInfo } from '@/lib/releaseStatus'
 
 const props = defineProps<{ release?: ReleaseInfo }>()
 
 const { t } = useI18n()
 
-// The newest tag this status names, read from the field that status refers to. The API reports one
-// per kind, so there is no single "latest" to fall back on — asking for the wrong one would show a
-// patch version beside a badge saying Major.
 const KINDS = {
-  'patch-available': { key: 'patch', pick: (r: ReleaseInfo) => r.latestPatch },
-  'minor-available': { key: 'minor', pick: (r: ReleaseInfo) => r.latestMinor ?? r.latestPatch },
-  'major-available': {
-    key: 'major',
-    pick: (r: ReleaseInfo) => r.latestMajor ?? r.latestMinor ?? r.latestPatch,
-  },
+  'patch-available': 'patch',
+  'minor-available': 'minor',
+  'major-available': 'major',
 } as const
 
 const kind = computed(() => {
@@ -66,12 +60,10 @@ const kind = computed(() => {
 
 const label = computed(() =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  kind.value ? t(`badges.release.kind.${kind.value.key}`) : '',
+  kind.value ? t(`badges.release.kind.${kind.value}`) : '',
 )
 
-const version = computed(() =>
-  kind.value && props.release ? (kind.value.pick(props.release) ?? null) : null,
-)
+const version = computed(() => releaseLatestTag(props.release))
 
 const title = computed(() =>
   version.value

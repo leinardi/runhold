@@ -52,6 +52,7 @@ import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import SignalStack from '@/components/detail/SignalStack.vue'
+import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import ImageUpdateSection from '@/components/detail/ImageUpdateSection.vue'
 import PlacementSection from '@/components/detail/PlacementSection.vue'
@@ -75,11 +76,14 @@ const props = defineProps<{
   reachabilityUnknown: boolean
   /** An update or rollback is rolling out. */
   inFlight: boolean
+  /** The action bar's Refresh digest gate, which the Image & update card's button shares. */
+  refresh: ActionState
 }>()
 
 const emit = defineEmits<{
   openLogs: []
   openTask: [task: Task]
+  refresh: []
 }>()
 
 const { t } = useI18n()
@@ -255,7 +259,12 @@ const placementRows = computed(() => {
   <div class="wd-grid">
     <!-- Image & update (col-8) -->
     <div class="col-8">
-      <ImageUpdateSection :service="service" />
+      <ImageUpdateSection
+        :service="service"
+        :workload="workload"
+        :refresh="refresh"
+        @refresh="emit('refresh')"
+      />
     </div>
 
     <!-- Identity & ownership (col-4) -->

@@ -67,3 +67,19 @@ export function releaseStatusNoteKey(status: string | undefined): string | null 
       return null
   }
 }
+
+// The newest tag a newer-version status names, read from the field that status refers to. The API
+// reports one per kind, so there is no single "latest" to fall back on — reading the wrong one would
+// name a patch version beside a badge that says Major.
+const LATEST: Partial<Record<ReleaseStatus, (release: ReleaseInfo) => string | null | undefined>> = {
+  'patch-available': (r) => r.latestPatch,
+  'minor-available': (r) => r.latestMinor ?? r.latestPatch,
+  'major-available': (r) => r.latestMajor ?? r.latestMinor ?? r.latestPatch,
+}
+
+/** The newest version a release names, or null when its status names none. */
+export function releaseLatestTag(release: ReleaseInfo | undefined): string | null {
+  const pick = release ? LATEST[release.status] : undefined
+
+  return (pick && release ? pick(release) : null) ?? null
+}

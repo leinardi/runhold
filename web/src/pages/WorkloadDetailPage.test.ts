@@ -1299,30 +1299,9 @@ describe('WorkloadDetailPage release panel', () => {
     return wrapper
   }
 
-  it('lists every newer release as a chip, saying which one needs an IaC change', async () => {
-    const wrapper = await mountWithRelease({
-      status: 'major-available',
-      runningTag: '1.2.3',
-      latestMajor: '2.0.0',
-      latestPatch: '1.2.4',
-      candidates: [
-        { tag: '2.0.0', kind: 'major' },
-        { tag: '1.2.4', kind: 'patch' },
-      ],
-    })
-
-    const chips = wrapper.findAll('.pill.release').map(chip => chip.text())
-
-    expect(chips).toEqual([
-      '2.0.0 available — major upgrade needs an IaC change',
-      '1.2.4 available',
-    ])
-    expect(wrapper.text()).toContain('Newer release visible')
-  })
-
-  // The release answer and the digest answer are different questions, so the panel states both:
-  // this workload is current on its own reference and a newer version exists elsewhere.
-  it('names the release state beside the update state', async () => {
+  // A newer major is already named by the update badge, so the card adds only the chip that says
+  // adopting it is an IaC change — not a second release line restating the same version.
+  it('names a newer major once, as the change it needs', async () => {
     const wrapper = await mountWithRelease({
       status: 'major-available',
       runningTag: '1.2.3',
@@ -1330,8 +1309,29 @@ describe('WorkloadDetailPage release panel', () => {
       candidates: [{ tag: '2.0.0', kind: 'major' }],
     })
 
-    expect(wrapper.text()).toContain('Release state')
-    expect(wrapper.text()).toContain('Major available')
+    expect(wrapper.findAll('.rel-chip').map(chip => chip.text()))
+      .toEqual(['2.0.0 available — major upgrade needs an IaC change'])
+    expect(wrapper.text()).not.toContain('Upstream published')
+  })
+
+  // The release answer and the digest answer are different questions, so the card states both:
+  // this workload is current on its own reference and newer versions exist elsewhere.
+  it('names the newest release beside a current digest, and lists several in full', async () => {
+    const wrapper = await mountWithRelease({
+      status: 'minor-available',
+      runningTag: '1.2.3',
+      latestMinor: '1.3.0',
+      latestPatch: '1.2.4',
+      candidates: [
+        { tag: '1.3.0', kind: 'minor' },
+        { tag: '1.2.4', kind: 'patch' },
+      ],
+    }, 'current')
+
+    expect(wrapper.text()).toContain('Running digest matches the declared reference.')
+    expect(wrapper.text()).toContain('Upstream published 1.3.0 · running 1.2.3 — informational; adopt it in your IaC.')
+    expect(wrapper.text()).toContain('Newer releases visible (informational — adopt via IaC):')
+    expect(wrapper.findAll('.rel-chip').map(chip => chip.text())).toEqual(['1.3.0', '1.2.4'])
   })
 
   it('carries both versions into the update badge', async () => {
@@ -1349,21 +1349,22 @@ describe('WorkloadDetailPage release panel', () => {
     expect(badges).toContain('Major available — 1.2.3 → 2.0.0')
   })
 
-  // "Nothing newer" and "could not find out" are different claims, and an empty panel would say
-  // neither. A check that failed must not read as an all-clear.
+  // "Could not find out" must not read as an all-clear, so a check that did not answer says why.
+  // Nothing newer, or detection turned off, needs no line: the update state above covers it.
   it.each([
-    ['none', 'The repository publishes nothing newer than the running tag.'],
-    ['check-failed', 'Runhold could not list this repository\'s tags, so it does not know whether a newer version exists.'],
-    ['disabled', 'Release detection is turned off for this workload by policy.'],
-    ['scheme-not-understood', 'The running tag is not a version Runhold reads, so nothing was compared.'],
-  ])('explains %s instead of showing an empty list', async (status, note) => {
+    ['check-failed', 'Release check failed — Runhold could not list this repository\'s tags, so it does not know whether a newer version exists.'],
+    ['scheme-not-understood', 'Version scheme not read — The running tag is not a version Runhold reads, so nothing was compared.'],
+    ['none', null],
+    ['disabled', null],
+  ])('explains a %s release check only when it did not answer', async (status, line) => {
     const wrapper = await mountWithRelease(
       { status, runningTag: '1.2.3', candidates: [] },
       'current',
     )
 
-    expect(wrapper.findAll('.pill.release')).toHaveLength(0)
-    expect(wrapper.text()).toContain(note)
+    expect(wrapper.findAll('.rel-chip')).toHaveLength(0)
+    if (line) expect(wrapper.find('.rel-list').text()).toBe(line)
+    else expect(wrapper.find('.rel-list').exists()).toBe(false)
   })
 
   // Refresh resolves the declared tag, and the declared tag is already current — the newer major
