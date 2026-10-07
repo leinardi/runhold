@@ -939,6 +939,13 @@ components:
         imageDigest:
           type: string
           nullable: true
+        remoteDigest:
+          type: string
+          nullable: true
+          description: >-
+            Latest successfully resolved remote digest for the declared image reference, from the
+            same image check updateState is derived from. Null when no check has resolved one, or
+            when imageState is mixed and there is no single reference to check.
         imageState:
           type: string
           enum: [uniform, mixed]

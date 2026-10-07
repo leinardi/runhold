@@ -51,6 +51,7 @@ type workloadJSON struct {
 	ReplicasRunning      *int64   `json:"replicasRunning"`
 	ImageRef             string   `json:"imageRef"`
 	ImageDigest          *string  `json:"imageDigest"`
+	RemoteDigest         *string  `json:"remoteDigest"`
 	ImageState           string   `json:"imageState"`
 	ImageRefs            []string `json:"imageRefs,omitempty"`
 	ImageDigests         []string `json:"imageDigests,omitempty"`
@@ -551,6 +552,10 @@ func toJSON(wkl *workload) workloadJSON {
 
 	if wkl.ImageDigest != "" {
 		rec.ImageDigest = &wkl.ImageDigest
+	}
+
+	if wkl.RemoteDigest != "" {
+		rec.RemoteDigest = &wkl.RemoteDigest
 	}
 
 	// Absent rather than defaulted: for a Compose or standalone workload there is no image check

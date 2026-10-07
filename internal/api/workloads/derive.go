@@ -85,6 +85,9 @@ type workload struct {
 	ImageRefs       []string
 	ImageDigests    []string
 	UpdateState     string
+	// RemoteDigest is what the registry last resolved the declared reference to, from the same
+	// check row UpdateState is derived from, so the two never describe different checks.
+	RemoteDigest string
 	// UpdateDecision and UpdateReason explain UpdateState in the badge's own vocabulary — why the
 	// state is what it is, and what Runhold would do about it. Without them the list badge loses the
 	// tooltip the services endpoint has always carried, which is where "why can't I update this?"
@@ -161,6 +164,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	releaseView := releaseFor(release, svc.Labels.String, lkp.imageDefaults)
 
 	wkl := workload{
+		RemoteDigest: remoteDigestOf(check),
 		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
 		// the two derived kinds carry a prefix.
 		ID:   workloadid.Swarm(svc.ServiceID),
@@ -590,6 +594,7 @@ func (g *group) applyUpdateState(lkp *lookups) {
 
 	g.workload.UpdateState = state
 	g.workload.UpdateReason = reason
+	g.workload.RemoteDigest = remoteDigestOf(check)
 	g.workload.Release = releaseFor(release, target.Labels, lkp.imageDefaults)
 
 	if state != "" {
@@ -599,6 +604,15 @@ func (g *group) applyUpdateState(lkp *lookups) {
 	if state == checkmodel.StateUpdateAvailable {
 		g.workload.Flags = appendUnique(g.workload.Flags, "image-digest-drift")
 	}
+}
+
+// remoteDigestOf is the digest a check row resolved, empty when it resolved none.
+func remoteDigestOf(check *db.ImageCheck) string {
+	if check == nil || !check.RemoteDigest.Valid {
+		return ""
+	}
+
+	return check.RemoteDigest.String
 }
 
 // status is the aggregate over the group's instances.

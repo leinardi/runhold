@@ -59,6 +59,7 @@ type workloadJSON struct {
 	ReplicasRunning *int64   `json:"replicasRunning"`
 	ImageRef        string   `json:"imageRef"`
 	ImageState      string   `json:"imageState"`
+	RemoteDigest    *string  `json:"remoteDigest"`
 	ImageRefs       []string `json:"imageRefs"`
 	UpdateState     *string  `json:"updateState"`
 	UpdateDecision  *string  `json:"updateDecision"`

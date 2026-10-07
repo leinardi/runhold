@@ -3825,6 +3825,8 @@ export interface components {
             /** @description The image every backing instance runs. Empty when they disagree — see imageState. */
             imageRef: string;
             imageDigest?: string | null;
+            /** @description Latest successfully resolved remote digest for the declared image reference, from the same image check updateState is derived from. Null when no check has resolved one, or when imageState is mixed and there is no single reference to check. */
+            remoteDigest?: string | null;
             /**
              * @description `mixed` means the backing instances do not all run the same image reference or digest — a partial `up`, a manual `docker run`, or a half-finished rollout. There is no single current image to report, so imageRef/imageDigest are empty and imageRefs/imageDigests list what is actually running. A digest refresh is refused while mixed: a heterogeneous group has no well-defined current digest to refresh from.
              * @enum {string}
