@@ -1477,59 +1477,61 @@ window.DL = (function() {
   };
 
   /* Event timeline — merges Docker events, task state changes, Runhold
-     operations, notifications, and audit entries. `src` is the lane. */
-  /* Timeline rows. text is what this kit renders; the audit-lane rows also carry the structured
+     operations, notifications, and audit entries. `src` is the lane: a Runhold operation is an
+     audit row, as the product's endpoint files it. */
+  /* Timeline rows. text is what this kit renders, worded as the console's formatter writes the
+     structured fields (action, outcome, actor, node); the audit-lane rows also carry the structured
      fields the product's own endpoint returns — action, summary, node, result and outcome — so
      demo mode exercises the same client-side formatter the Activity list uses rather than showing
      a sentence nothing produces. */
   const timeline = {
     traefik: [
-      { t: "13:47:51", kind: "ok", src: "task", text: "Rollback completed · 2 tasks healthy on previous spec" },
-      { t: "13:47:20", kind: "danger", src: "event", text: "Rollback started" },
-      { t: "13:47:02", kind: "danger", src: "task", text: "Task traefik.2 rejected on pollux · health check failed" },
-      { t: "13:46:40", kind: "warn", src: "event", text: "Update paused · max failure ratio exceeded" },
-      { t: "13:46:02", kind: "info", src: "op", text: "Manual restart by roberto (rolling · 2 tasks)" },
+      { t: "2026-06-03 13:47:51", kind: "ok", src: "task", text: "Rollback completed · 2 tasks healthy on previous spec" },
+      { t: "2026-06-03 13:47:20", kind: "danger", src: "event", text: "Rollback started" },
+      { t: "2026-06-03 13:47:02", kind: "danger", src: "task", text: "Task traefik.2 rejected on pollux · health check failed" },
+      { t: "2026-06-03 13:46:40", kind: "warn", src: "event", text: "Update paused · max failure ratio exceeded" },
+      { t: "2026-06-03 13:46:02", kind: "info", src: "audit", text: "Manual restart by roberto (rolling · 2 tasks)" },
       {
-        t: "13:45:58", kind: "ok", src: "audit", text: "service.restart · roberto · rolling restart",
+        t: "2026-06-03 13:45:58", kind: "ok", src: "audit", text: "service restart · rolling restart · roberto · castor",
         action: "service.restart", summary: "roberto", node: "castor", result: "success",
         outcome: { kind: "lifecycle", lifecycle: { op: "restart", objectKind: "service", mode: "rolling" } }
       }
     ],
     "redis-cache": [
-      { t: "14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
-      { t: "13:54:02", kind: "warn", src: "notify", text: "Agent on helios offline · state may be stale" }
+      { t: "2026-06-03 14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
+      { t: "2026-06-03 13:54:02", kind: "warn", src: "notify", text: "Agent on helios offline · state may be stale" }
     ],
     "api-gateway": [
-      { t: "14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
-      { t: "14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
-      { t: "14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
+      { t: "2026-06-03 14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
+      { t: "2026-06-03 14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
+      { t: "2026-06-03 14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
       {
-        t: "14:00:29", kind: "ok", src: "audit",
-        text: "service.image_digest_refresh · scheduler · no change · digest current",
+        t: "2026-06-03 14:00:29", kind: "ok", src: "audit",
+        text: "service image digest refresh · no change · digest current · scheduler · castor",
         action: "service.image_digest_refresh", summary: "scheduler", node: "castor",
         result: "success", outcome: { kind: "digest", digest: { change: "unchanged" } }
       }
     ],
     payments: [
-      { t: "13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
-      { t: "13:55:48", kind: "danger", src: "task", text: "Task payments.2 failed on pollux · exit 1 · migrations error" },
-      { t: "13:55:10", kind: "info", src: "event", text: "Service update started" }
+      { t: "2026-06-03 13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
+      { t: "2026-06-03 13:55:48", kind: "danger", src: "task", text: "Task payments.2 failed on pollux · exit 1 · migrations error" },
+      { t: "2026-06-03 13:55:10", kind: "info", src: "event", text: "Service update started" }
     ],
     "internal-api": [
       {
         /* The refusal case: the row shows the phrase, and the raw error is not repeated beside
            it — the backend leaves it out of summary once there is an outcome. */
-        t: "08:00:12", kind: "info", src: "audit",
-        text: "refresh.skipped · scheduler · registry authentication failed",
+        t: "2026-06-03 08:00:12", kind: "info", src: "audit",
+        text: "refresh skipped · Refused before anything ran: registry authentication failed · scheduler · castor",
         action: "refresh.skipped", summary: "scheduler", node: "castor",
         result: "success",
         outcome: { kind: "reason", reason: { phase: "preflight", reason: "auth-failed" } }
       },
-      { t: "08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
+      { t: "2026-06-03 08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
     ],
     "backup-runner": [
-      { t: "13:04:41", kind: "ok", src: "task", text: "Job task completed · exit 0 · 1.2 GB written" },
-      { t: "13:00:05", kind: "info", src: "event", text: "Job started · run-to-completion mode" }
+      { t: "2026-06-03 13:04:41", kind: "ok", src: "task", text: "Job task completed · exit 0 · 1.2 GB written" },
+      { t: "2026-06-03 13:00:05", kind: "info", src: "event", text: "Job started · run-to-completion mode" }
     ]
   };
 
@@ -1550,7 +1552,7 @@ window.DL = (function() {
       id: "image-check", category: "digest-refresh", name: "Nightly image digest refresh",
       schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
-      source: "ui", createdBy: "roberto", created: "2026-03-02",
+      source: "file", configSource: "/config/runhold.yaml",
       registryAuth: { target: "internal-api", registry: "ghcr.io/acme", error: "401 Unauthorized · registry token expired" },
       history: [
         {
@@ -1653,7 +1655,7 @@ window.DL = (function() {
       id: "prune", category: "prune", name: "Weekly prune",
       schedule: "Weekly · Sun 04:30 UTC", cron: "30 4 * * 0", scope: "All nodes", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 4d", nextAt: "2026-06-07 04:30 UTC",
-      source: "ui", createdBy: "ada", created: "2026-01-12",
+      source: "file", configSource: "/config/runhold.yaml",
       policy: { until: "168h", volumes: false, allImages: false },
       history: [
         {

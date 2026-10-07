@@ -574,12 +574,18 @@ function App() {
 
   const doPreflight = (r) => setConfirm({
     kind: "danger", icon: "trash-2", preflight: true, title: `Remove ${r.kind} “${r.name}”?`,
-    usedBy: "no active consumers", protectedLabels: r.protected ? "runhold.prune.protect=true" : "—", lastSeen: "not in use",
-    blocked: r.protected ? {
+    usedBy: r.unknown ? "unknown — consumer inventory incomplete" : "no active consumers",
+    protectedLabels: r.protected ? "runhold.prune.protect=true" : "—", lastSeen: r.unknown ? "unknown" : "not in use",
+    /* Unknown consumers refuse inside the preflight, with no override: Runhold cannot tell what
+       uses the resource, so there is nothing an admin could knowingly accept (resources.md). */
+    blocked: r.unknown ? {
+      reason: "Consumer inventory incomplete — Runhold can't tell what uses this",
+      remedy: "Wait for the agent that owns it to report, then try again."
+    } : r.protected ? {
       reason: "protected by runhold.prune.protect=true",
       remedy: "Remove the label in your IaC, or override it for this removal as an admin."
     } : undefined,
-    override: r.protected ? {
+    override: r.protected && !r.unknown ? {
       label: `Override the protect label and remove “${r.name}”`,
       detail: "Admin only · recorded in the audit log as prune.protect_override"
     } : undefined,

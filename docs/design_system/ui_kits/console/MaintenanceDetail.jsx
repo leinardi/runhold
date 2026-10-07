@@ -106,7 +106,7 @@ function MaintenanceDetail({
   const offline = offlineTargets(m, data);
   const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
   const fileManaged = m.source === "file";
-  const fileReason = "Configured by file " + (m.configSource || "") + " — UI editing disabled. The file is the source of truth.";
+  const fileReason = "Configured by file — UI editing disabled";
   const isScan = m.category === "scan";
 
   /* State signals, most-urgent first: failed run → registry auth → offline

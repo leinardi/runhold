@@ -265,6 +265,22 @@ function LogsSupport({ driver, available, onOpenLogs, blocked }) {
   );
 }
 
+/* The most recent Runhold action and when, read off the same events the list below shows. */
+function LastAction({ acts }) {
+  const latest = acts && acts[0];
+  return (
+      <div className="last-action">
+        <span className="la-k">Last action</span>
+        <span className="la-v">{latest ? latest.action + " · " + latest.rel : "No Runhold actions recorded."}</span>
+      </div>
+  );
+}
+
+/* An activity row's time in the reader's locale, as the console writes every event time. */
+function actTime(t) {
+  return new Date(t.replace(" ", "T") + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 /* Sibling instances — other containers/tasks of the same parent workload. */
 function SiblingList({ siblings, currentId, onOpen, onOpenTask }) {
   if (!siblings || siblings.length === 0)
@@ -300,5 +316,5 @@ function ownerType(owner) {
 
 Object.assign(window, {
   DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal,
-  PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ownerType
+  PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, LastAction, actTime, SiblingList, ownerType
 });

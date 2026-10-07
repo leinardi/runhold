@@ -383,7 +383,10 @@ function WorkloadDetail({
   const containerBacked = w.type !== "Swarm";
   const rep = containerBacked ? representativeOf(w, data) : null;
   const tl = data.timeline[w.id];
-  const acts = data.activity.filter((a) => a.target === w.id).slice(0, 5);
+  // A container-backed workload's actions are recorded against the container they ran on, so its
+  // instances' names count as its own.
+  const instanceNames = data.containers.filter((c) => c.workload === w.id).map((c) => c.name || c.id);
+  const acts = data.activity.filter((a) => a.target === w.id || (w.type !== "Swarm" && instanceNames.indexOf(a.target) >= 0)).slice(0, 5);
 
   // Refresh digest reason matrix (stays visible but greyed for any non-available outcome).
   const refreshTip = blocked ? "Agent offline — runtime actions disabled"
@@ -420,8 +423,7 @@ function WorkloadDetail({
   if (w.update === "registry-auth") signals.push({
     v: "danger", icon: "lock", title: "Image check failed — registry authentication.",
     body: <React.Fragment>{w.registryError || "Couldn’t authenticate to the registry."} Runhold can’t determine whether an update exists, so the
-      update state is shown as <b>registry auth failed</b> rather than a misleading “current”. Platform: <span
-          className="mono">{w.platform}</span>.</React.Fragment>
+      update state is shown as <b>registry auth failed</b> rather than a misleading “current”.</React.Fragment>
   });
   if (w.mode === "job" && w.status === "complete") signals.push({
     v: "info", icon: "square-check", title: "Job completed.",
@@ -447,6 +449,7 @@ function WorkloadDetail({
     },
     w.compose && { k: "Compose project", v: w.compose, mono: true },
     w.stack && { k: "Stack", v: w.stack, mono: true },
+    w.labels && w.labels["runhold.group"] && { k: "Group", v: w.labels["runhold.group"], mono: true },
     {
       k: "Source",
       v: <span className="typechip">{typeLabel(w.type)}{w.type === "Swarm" ? " service" : w.type === "Compose" ? " service" : " container"}</span>
@@ -478,6 +481,11 @@ function WorkloadDetail({
               </div>
               {w.flags && w.flags.length > 0 && (
                   <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <ConditionBadge key={b} kind={b} />)}</div>
+              )}
+              {/* The runhold.description label, verbatim: prose beside the name it describes, so
+                  it sits in the header rather than in a KV row (workloads.md § Header). */}
+              {w.labels && w.labels["runhold.description"] && (
+                  <p className="wl-description">{w.labels["runhold.description"]}</p>
               )}
             </div>
             {/* Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ */}
@@ -579,8 +587,7 @@ function WorkloadDetail({
                       v: <span className="nodechips">{w.nodes.map((n) => <button key={n} className="nodechip clickable"
                                                                                  onClick={() => onOpenNode && onOpenNode(n)}>{n}</button>)}</span>
                     },
-                    { k: "Replicas", v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1], mono: w.mode !== "job" },
-                    { k: "Platform", v: w.platform, mono: true }
+                    { k: "Replicas", v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1], mono: w.mode !== "job" }
                   ]} />
                   {w.constraints && w.constraints.length > 0 && (
                       <div style={{ marginTop: "var(--space-3)" }}>
@@ -730,17 +737,14 @@ function WorkloadDetail({
           <div className="col-6">
             <Section icon="history" title="Recent activity" right={<button className="dash-link" onClick={onBack && (() => {
             })} style={{ display: "none" }} />}>
-              <div className="last-action">
-                <span className="la-k">Last action</span>
-                <span className="la-v">{w.lastAction && w.lastAction !== "—" ? w.lastAction : "No Runhold actions recorded."}</span>
-              </div>
+              <LastAction acts={acts} />
               {acts.length > 0 ? (
                   <div className="act-mini">
                     {acts.map((a, i) => (
                         <div key={i} className="am-row">
                           <span className={"am-dot " + auditResultKind(a.result)} role="img"
                               title={auditResultLabel(a.result)} aria-label={auditResultLabel(a.result)} />
-                          <span className="am-t mono">{a.t.slice(11)}</span>
+                          <span className="am-t mono">{actTime(a.t)}</span>
                           <span className="am-action mono">{a.action}</span>
                           <span className="am-detail subtle">{a.detail}</span>
                         </div>
@@ -752,22 +756,26 @@ function WorkloadDetail({
             </Section>
           </div>
 
-          <div className="col-6">
-            <Section icon="git-commit-horizontal" title="Event timeline">
-              {tl ? (
-                  <div className="timeline">
-                    {tl.map((e, i) => (
-                        <div key={i} className={"tl-row " + e.kind}>
-                          <span className="tm">{e.t}</span><span className="dot" />
-                          <span className="tx">{e.text}{e.src && <span className="src">{e.src}</span>}</span>
-                        </div>
-                    ))}
-                  </div>
-              ) : (
-                  <div className="spec-empty">No Docker events, task changes, or notifications in this window.</div>
-              )}
-            </Section>
-          </div>
+          {/* The timeline is a service's merged feed; a container-backed workload has no service to
+              read it from, so the section is absent there (workloads.md § Per-type section rendering). */}
+          {!containerBacked && (
+              <div className="col-6">
+                <Section icon="git-commit-horizontal" title="Event timeline">
+                  {tl ? (
+                      <div className="timeline">
+                        {tl.map((e, i) => (
+                            <div key={i} className={"tl-row " + e.kind}>
+                              <span className="tm">{actTime(e.t)}</span><span className="dot" />
+                              <span className="tx">{e.text}{e.src && <span className="src">{e.src}</span>}</span>
+                            </div>
+                        ))}
+                      </div>
+                  ) : (
+                      <div className="spec-empty">No Docker events, task changes, or notifications in this window.</div>
+                  )}
+                </Section>
+              </div>
+          )}
         </div>
       </div>
   );

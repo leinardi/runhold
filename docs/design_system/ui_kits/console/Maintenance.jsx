@@ -161,7 +161,8 @@ function Maintenance({ data, runStates, onOpenJob, onRunJob, onDryRun, onNewJob,
             <div className="sub">Scheduled image digest refresh, image scans, and prune · runtime-only, auditable jobs</div>
           </div>
           <div className="actions">
-            <button className="btn secondary" onClick={() => onNewJob()}><Icon name="plus" size={15} />New job</button>
+            {/* Jobs are configured in the config file: Runhold ships no UI job authoring. */}
+            <BlockedBtn className="btn secondary" icon="plus" iconSize={15} label="New job" reason="Configured by file — UI editing disabled" />
           </div>
         </div>
 

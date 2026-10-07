@@ -59,21 +59,21 @@ function Bool({ v }) {
    are the same pair on every tab — both open the runtime panel in resource mode (Consumers |
    Inspect), both read-only; Remove is gated on “safe to remove” and routes
    through the dangerous-action preflight. */
-function ResActions({ removable, onRemove, onOpen, label, safety }) {
-  /* A blocked Remove has to say WHICH refusal it is. "In use" is a decided answer;
-     "unknown" means the evidence never arrived, and telling an operator a resource
-     is in use when Runhold does not know is the falsely-confident answer the
-     consumer model exists to prevent. */
-  const blockedReason = safety === "unknown"
-      ? "Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked"
-      : "In use — removal blocked";
+function ResActions({ removable, onRemove, onOpen, label, safety, consumers }) {
+  /* A decided "in use" blocks here and names the consumers: a preflight could only say no.
+     "Unknown" means the evidence never arrived, so Remove opens the preflight, whose verdict
+     says why it refuses (resources.md). */
+  const names = consumers || [];
+  const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
+  const blockedReason = names.length ? "In use by " + shown + " — removal blocked" : "In use — removal blocked";
+  const canRemove = removable || safety === "unknown";
   return (
       <div className="qa" role="toolbar" aria-label={"Actions for " + label}>
         <button className="iconact" title="Inspect" aria-label="Inspect" onClick={() => onOpen("inspect")}><Icon name="file-json"
                                                                                                                            size={15} /></button>
         <button className="iconact" title="Show consumers" aria-label="Show consumers" onClick={() => onOpen("consumers")}><Icon name="share-2"
                                                                                                                                  size={15} /></button>
-        {removable
+        {canRemove
             ? <button className="iconact" title="Remove" aria-label="Remove" onClick={onRemove}><Icon name="trash-2" size={15} /></button>
             : <BlockedBtn className="iconact" icon="trash-2" iconSize={15} ariaLabel="Remove" reason={blockedReason} />}
       </div>
@@ -270,9 +270,9 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Internal"><Bool v={n.internal} /></td>
                             <td data-label="Used by" className="num">{n.usedBy == null ? <span className="subtle">?</span> : n.usedBy}</td>
                             <td data-label="Safe to remove?"><SafeCell state={n.safety} /></td>
-                            <td className="col-actions"><ResActions label={n.name} safety={n.safety} removable={n.removable}
+                            <td className="col-actions"><ResActions label={n.name} safety={n.safety} consumers={data.consumersOf("network", n.name).map((x) => x.w.id)} removable={n.removable}
                                                                     onOpen={open("network", n)}
-                                                                    onRemove={() => onPreflight({ kind: "network", name: n.name })} /></td>
+                                                                    onRemove={() => onPreflight({ kind: "network", name: n.name, unknown: n.safety === "unknown" })} /></td>
                           </tr>
                       ))}</tbody>
                     </table>
@@ -302,7 +302,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Reclaim candidate?">{v.reclaim ?
                                 <span className="ubadge u-avail"><Icon name="trash-2" size={12} />candidate</span> :
                                 <span className="subtle">—</span>}</td>
-                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim || v.protectedRemovable}
+                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} consumers={data.consumersOf("volume", v.name).map((x) => x.w.id)} removable={v.reclaim || v.protectedRemovable}
                                                                     onOpen={open("volume", v)}
                                                                     onRemove={() => onPreflight({
                                                                       kind: "volume",
@@ -333,9 +333,9 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                                                                                                              className="label-chip mono">{l}</span>) :
                                 <span className="subtle">—</span>}</td>
                             <td data-label="Safe to remove?"><SafeCell state={c.safety} /></td>
-                            <td className="col-actions"><ResActions label={c.name} safety={c.safety} removable={c.removable}
+                            <td className="col-actions"><ResActions label={c.name} safety={c.safety} consumers={data.consumersOf("config", c.name).map((x) => x.w.id)} removable={c.removable}
                                                                     onOpen={open("config", c)}
-                                                                    onRemove={() => onPreflight({ kind: "config", name: c.name })} /></td>
+                                                                    onRemove={() => onPreflight({ kind: "config", name: c.name, unknown: c.safety === "unknown" })} /></td>
                           </tr>
                       ))}</tbody>
                     </table>
@@ -360,9 +360,9 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                               <td data-label="Used by services" className="num">{s.usedBy == null ? <span className="subtle">?</span> : s.usedBy}</td>
                               <td data-label="Labels"><span className="subtle">—</span></td>
                               <td data-label="Safe to remove?"><SafeCell state={s.safety} /></td>
-                              <td className="col-actions"><ResActions label={s.name} safety={s.safety} removable={s.removable}
+                              <td className="col-actions"><ResActions label={s.name} safety={s.safety} consumers={data.consumersOf("secret", s.name).map((x) => x.w.id)} removable={s.removable}
                                                                       onOpen={open("secret", s)}
-                                                                      onRemove={() => onPreflight({ kind: "secret", name: s.name })} /></td>
+                                                                      onRemove={() => onPreflight({ kind: "secret", name: s.name, unknown: s.safety === "unknown" })} /></td>
                             </tr>
                         ))}</tbody>
                       </table>

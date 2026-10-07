@@ -35,9 +35,14 @@ const { useState: _useStateWl } = React;
    the card footer. */
 function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const blocked = !!w.stale;
-  const Btn = ({ icon, label, on }) => (
-      blocked
-          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason="Agent offline — action unavailable" />
+  // Logs and Restart address a Swarm service; a Compose or standalone workload's instances carry
+  // their own on its detail page. Swarm-only first, then the agent, then an update in flight.
+  const swarmOnly = w.type !== "Swarm" ? "Available for Swarm services only" : null;
+  const offline = blocked ? "Agent offline — action unavailable" : null;
+  const inFlight = w.status === "updating" || w.status === "update-paused" ? "Update in progress — wait for completion" : null;
+  const Btn = ({ icon, label, on, reason }) => (
+      reason
+          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason={reason} />
           : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
             e.stopPropagation();
             on();
@@ -46,8 +51,8 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
   return (
       <div className="wcard-foot" onClick={(e) => e.stopPropagation()}>
         <div className="qa" role="toolbar" aria-label={"Actions for " + w.id}>
-          <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} />
-          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} />
+          <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} reason={swarmOnly || offline} />
+          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} reason={swarmOnly || offline || inFlight} />
           <OverflowMenu label={"More actions for " + w.id} btnClass="cardact" size={16} items={[
             { icon: "file-json", label: "Inspect", onClick: () => onInspect(w) },
             {
