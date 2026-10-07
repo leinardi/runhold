@@ -19,10 +19,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronDown, ChevronUp, CircleAlert, Info, KeyRound, Radio, ShieldOff } from '@lucide/vue'
+import { Info, KeyRound, Radio, ShieldOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import AgentPill from '@/components/AgentPill.vue'
+import AgentErrorButton from '@/components/settings/AgentErrorButton.vue'
 import AgentRevokeDialog from '@/components/settings/AgentRevokeDialog.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -94,6 +95,19 @@ function toggleError(agentId: string) {
         </div>
       </div>
     </div>
+    <!-- Health lives on Nodes; this section is the fleet, and says so before it lists one. -->
+    <i18n-t
+      keypath="settings.agents.help"
+      tag="p"
+      class="set-help agents-help"
+    >
+      <template #health>
+        <b>{{ t('settings.agents.helpHealth') }}</b>
+      </template>
+      <template #nodes>
+        <b>{{ t('settings.agents.helpNodes') }}</b>
+      </template>
+    </i18n-t>
     <template v-if="agentsData?.length">
       <div
         v-if="unboundCount > 0 || differingCount > 0 || revokedCount > 0"
@@ -198,27 +212,13 @@ function toggleError(agentId: string) {
                   <RelTime :value="agent.lastSeenAt" />
                 </td>
                 <td class="agent-err-cell">
-                  <button
+                  <AgentErrorButton
                     v-if="agent.lastError"
-                    type="button"
-                    class="agent-err"
-                    :aria-expanded="openErrorFor === agent.agentId"
-                    :aria-label="openErrorFor === agent.agentId
-                      ? t('settings.agents.hideError', { hostname: agent.hostname })
-                      : t('settings.agents.showError', { hostname: agent.hostname })"
-                    @click="toggleError(agent.agentId)"
-                  >
-                    <CircleAlert
-                      :size="13"
-                      aria-hidden="true"
-                    />
-                    <span class="agent-err-t">{{ agent.lastError }}</span>
-                    <component
-                      :is="openErrorFor === agent.agentId ? ChevronUp : ChevronDown"
-                      :size="13"
-                      aria-hidden="true"
-                    />
-                  </button>
+                    :hostname="agent.hostname"
+                    :error="agent.lastError"
+                    :open="openErrorFor === agent.agentId"
+                    @toggle="toggleError(agent.agentId)"
+                  />
                   <span
                     v-else
                     class="faint"
@@ -325,6 +325,12 @@ function toggleError(agentId: string) {
   margin-top: var(--space-3);
 }
 
+/* Full section width, as the policy note above the Terminal table: it heads a table, not a control. */
+.agents-help {
+  max-width: none;
+  margin: var(--space-2) 0 0;
+}
+
 .agents-callout > svg {
   flex: none;
   margin-top: var(--space-0-5);
@@ -364,41 +370,6 @@ function toggleError(agentId: string) {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
   padding: var(--space-0-5) var(--space-1-5);
-}
-
-.agent-err {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  max-width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  text-align: left;
-  color: var(--warn-fg);
-  font-family: var(--font-sans);
-  font-size: var(--text-caption);
-  cursor: pointer;
-}
-
-.agent-err > svg {
-  flex: none;
-}
-
-/* A real cap: under table-layout auto a td max-width is advisory, so the column is sized from this
-   element's intrinsic nowrap width unless it is bounded here. */
-.agent-err .agent-err-t {
-  flex: 0 1 auto;
-  max-width: 28ch;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-err:hover .agent-err-t,
-.agent-err:focus-visible .agent-err-t {
-  text-decoration: underline;
 }
 
 .tbl > tbody > tr.agent-err-row > td {

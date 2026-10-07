@@ -41,7 +41,10 @@
       "roleViewer": "Viewer"
     },
     "agents": {
-      "desc": "Docker nodes enrolled with this controller and their connection status.",
+      "desc": "Enrolment and lifecycle for the node agents.",
+      "help": "Agent {health} is read on {nodes} — this page is the fleet: who is enrolled, on what build, and bound to which node.",
+      "helpHealth": "health",
+      "helpNodes": "Nodes",
       "summary": "{n} enrolled.",
       "summaryWithTarget": "{n} enrolled · target build {version}.",
       "tableHostname": "Hostname",
@@ -68,7 +71,7 @@
       "hideError": "Hide last error for {hostname}",
       "errorReportedBy": "Last error reported by {hostname}",
       "errorWhat": "error message",
-      "verbatimNote": "Errors are shown verbatim as the agent received them. Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token.",
+      "verbatimNote": "Errors are reported verbatim as the agent received them — Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token.",
       "empty": "No agents enrolled yet.",
       "revokeAction": "Revoke credential for {hostname}",
       "revokeButton": "Revoke",

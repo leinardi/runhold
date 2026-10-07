@@ -108,6 +108,16 @@ describe('SettingsAgentsSection', () => {
     mocks.revokeAgent.mockResolvedValue(undefined)
   })
 
+  // The section is the fleet, not a second health page: it says where health is read instead.
+  it('points to Nodes for agent health', () => {
+    const help = mountSection([agent()]).get('.agents-help')
+
+    expect(help.text()).toBe(
+      'Agent health is read on Nodes — this page is the fleet: who is enrolled, on what build, and bound to which node.',
+    )
+    expect(help.findAll('b').map((b) => b.text())).toEqual(['health', 'Nodes'])
+  })
+
   it('labels the fleet columns', () => {
     mocks.isAdmin.value = false
     const wrapper = mountSection([agent()])
