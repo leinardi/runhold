@@ -278,6 +278,7 @@ function AgentsSection({ data, onRevokeAgent }) {
   const revokedAt = (a) => revoked[a.id] || a.revoked || null;
   const unbound = agents.filter((a) => !a.node).length;
   const skewed = agents.filter((a) => a.version !== AGENT_TARGET_VERSION).length;
+  const revokedCount = agents.filter((a) => revokedAt(a)).length;
   return (
       <div>
         <SecHead title="Agents"
@@ -285,15 +286,18 @@ function AgentsSection({ data, onRevokeAgent }) {
         <div className="set-help" style={{ marginTop: "var(--space-2)" }}>
           Agent <b>health</b> is read on <b>Nodes</b> — this page is the fleet: who is enrolled, on what build, and bound to which node.
         </div>
-        {(unbound > 0 || skewed > 0) && (
+        {(unbound > 0 || skewed > 0 || revokedCount > 0) && (
             <div className="card-b scope" style={{ marginTop: "var(--space-3)" }}>
               <Icon name="info" size={14} />
               <span>
                 {unbound > 0 && <React.Fragment><b>{unbound} enrolled agent{unbound > 1 ? "s" : ""} bound to no node.</b> An agent can be enrolled
-                  before it joins the Swarm, or outlive the node it ran on — either way it still holds a credential, so it is counted and listed
+                  before it joins the Swarm, or outlive the node it ran on. Either way it still holds a credential, so it is counted and listed
                   here rather than hidden. </React.Fragment>}
-                {skewed > 0 && <React.Fragment><b>{skewed} on an older build than the controller.</b> Version skew is not an error; it is an
-                  upgrade Runhold has not been told to make.</React.Fragment>}
+                {skewed > 0 && <React.Fragment><b>{skewed} agent{skewed > 1 ? "s" : ""} on a different build than the controller.</b> A different
+                  build is not an error. Runhold does not upgrade agents; upgrading one is a deployment change made outside it. </React.Fragment>}
+                {revokedCount > 0 && <React.Fragment><b>{revokedCount > 1 ? revokedCount + " agents whose credentials were revoked."
+                    : revokedCount + " agent whose credential was revoked."}</b> A revoked agent is kept so the history attached to it stays
+                  readable. It cannot connect, and enrolling its hostname again reuses the same agent and issues a fresh token.</React.Fragment>}
               </span>
             </div>
         )}

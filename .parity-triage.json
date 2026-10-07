@@ -6996,23 +6996,81 @@
       },
       "actions": [
         {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue: the callout ran its sentences together (\"…rather than hidden.2 agents on…\") because the template drops the whitespace between its blocks; each sentence now carries its own trailing space; test",
+          "done": true
+        },
+        {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx callout: Vue's wording (settings.json unboundWhy, differingCount, differingWhy) and a revoked sentence (revokedCount, revokedWhy) when a listed agent is revoked",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "884a75926afe": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1daa3180-ddf9-48d9-8c99-b31a167b16b8",
+          "finishedAt": "2026-10-07T14:48:11.972Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-header-style",
