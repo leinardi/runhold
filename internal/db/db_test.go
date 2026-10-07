@@ -1734,6 +1734,99 @@ func TestUpsertServiceRows_EqualVersionTiebreaksOnCollectedAt(t *testing.T) {
 	}
 }
 
+// TestUpsertServiceRows_CreatedAtRoundTripsAndSurvivesNull covers Swarm's creation time: it is read
+// back by all three service reads, and a later write that carries NULL -- a manager whose agent
+// predates reporting it, during a rolling upgrade -- keeps the stored value instead of erasing it.
+func TestUpsertServiceRows_CreatedAtRoundTripsAndSurvivesNull(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	const createdAt = "2026-04-02T09:30:00Z"
+
+	first := &db.UpsertServiceParams{
+		ServiceID:   "svc-created",
+		Name:        "svc-created",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Stack:       sql.NullString{String: "edge", Valid: true},
+		CollectedAt: "2026-05-01T00:00:00Z",
+		CreatedAt:   sql.NullString{String: createdAt, Valid: true},
+		Version:     5,
+	}
+
+	_, err := queries.UpsertServiceRows(ctx, first)
+	if err != nil {
+		t.Fatalf("initial upsert: %v", err)
+	}
+
+	assertCreatedAt := func(when string) {
+		t.Helper()
+
+		svc, getErr := queries.GetServiceByID(ctx, "svc-created")
+		if getErr != nil {
+			t.Fatalf("%s: get service: %v", when, getErr)
+		}
+
+		listed, listErr := queries.ListServices(ctx)
+		if listErr != nil {
+			t.Fatalf("%s: list services: %v", when, listErr)
+		}
+
+		byStack, stackErr := queries.ListServicesByStack(ctx, "edge")
+		if stackErr != nil {
+			t.Fatalf("%s: list services by stack: %v", when, stackErr)
+		}
+
+		if len(listed) != 1 || len(byStack) != 1 {
+			t.Fatalf(
+				"%s: got %d listed and %d by stack, want 1 each",
+				when,
+				len(listed),
+				len(byStack),
+			)
+		}
+
+		for name, got := range map[string]sql.NullString{
+			"GetServiceByID":      svc.CreatedAt,
+			"ListServices":        listed[0].CreatedAt,
+			"ListServicesByStack": byStack[0].CreatedAt,
+		} {
+			if !got.Valid || got.String != createdAt {
+				t.Errorf("%s: %s CreatedAt = %+v, want %q", when, name, got, createdAt)
+			}
+		}
+	}
+
+	assertCreatedAt("after the first write")
+
+	// A newer write that applies (higher version, later collected_at) but carries no creation time.
+	later := *first
+	later.Version = 6
+	later.CollectedAt = "2026-05-01T00:01:00Z"
+	later.Name = "svc-created-later"
+	later.CreatedAt = sql.NullString{}
+
+	rows, err := queries.UpsertServiceRows(ctx, &later)
+	if err != nil {
+		t.Fatalf("later upsert: %v", err)
+	}
+
+	if rows != 1 {
+		t.Fatalf("later upsert: expected 1 row affected, got %d", rows)
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-created")
+	if err != nil {
+		t.Fatalf("get service after the later write: %v", err)
+	}
+
+	if svc.Name != "svc-created-later" {
+		t.Fatalf("name = %q, want the later write to have applied", svc.Name)
+	}
+
+	assertCreatedAt("after a later NULL write")
+}
+
 // TestUpsertServiceRows_VersionOverridesSkewedClock covers manager clock skew in both
 // directions: version (Swarm's own raft object version) must be the deciding factor even when
 // collected_at disagrees, since collected_at is only ever a tiebreak on equal version.

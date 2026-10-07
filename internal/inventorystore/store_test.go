@@ -304,6 +304,51 @@ func TestUpsertService_ReportsTransitionsOnlyForRealChanges(t *testing.T) {
 	}
 }
 
+// TestUpsertService_PersistsCreatedAt checks the record's creation time is what lands in the row,
+// and that a record without one -- an agent that predates reporting it -- stores NULL, not "".
+func TestUpsertService_PersistsCreatedAt(t *testing.T) {
+	t.Parallel()
+
+	store, queries := newStore(t)
+	ctx := context.Background()
+
+	records := []*wire.ServiceRecord{
+		{
+			ServiceID: "svc-known", Name: "web", Mode: "replicated", ImageRef: "nginx:1",
+			CollectedAt: "2026-05-01T00:00:00Z", CreatedAt: "2026-04-02T09:30:00Z",
+		},
+		{
+			ServiceID: "svc-unknown", Name: "api", Mode: "replicated", ImageRef: "nginx:1",
+			CollectedAt: "2026-05-01T00:00:00Z",
+		},
+	}
+
+	for _, rec := range records {
+		_, err := store.UpsertService(ctx, testAgentID, rec)
+		if err != nil {
+			t.Fatalf("upsert %s: %v", rec.ServiceID, err)
+		}
+	}
+
+	known, err := queries.GetServiceByID(ctx, "svc-known")
+	if err != nil {
+		t.Fatalf("get svc-known: %v", err)
+	}
+
+	if !known.CreatedAt.Valid || known.CreatedAt.String != "2026-04-02T09:30:00Z" {
+		t.Errorf("svc-known CreatedAt = %+v, want 2026-04-02T09:30:00Z", known.CreatedAt)
+	}
+
+	unknown, err := queries.GetServiceByID(ctx, "svc-unknown")
+	if err != nil {
+		t.Fatalf("get svc-unknown: %v", err)
+	}
+
+	if unknown.CreatedAt.Valid {
+		t.Errorf("svc-unknown CreatedAt = %q, want NULL", unknown.CreatedAt.String)
+	}
+}
+
 // TestUpsertNode_ReportsPreviousStatusAndStaleWrites pins what UpsertNode hands back for the hub to
 // publish.
 func TestUpsertNode_ReportsPreviousStatusAndStaleWrites(t *testing.T) {

@@ -175,6 +175,12 @@ type Service struct {
 	CollectedAt      string         // RFC 3339 UTC
 	Version          int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 
+	// CreatedAt is Swarm's own Meta.CreatedAt, RFC 3339 UTC. NULL means the reporting agent predates
+	// reporting it -- never the collection time. Kept on update when a later write carries NULL
+	// (COALESCE in queries/services.sql): a creation time never changes, and a not-yet-upgraded
+	// manager would otherwise erase it during a rolling upgrade.
+	CreatedAt sql.NullString
+
 	// Update/rollback forensics (§7.3.1) — Docker's own swarm.Service.UpdateStatus /
 	// PreviousSpec, agent-collected. See wire.ServiceRecord for field semantics.
 	UpdateState       sql.NullString

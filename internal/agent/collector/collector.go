@@ -1053,6 +1053,7 @@ func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
 		Ports:             svc.Ports,
 		Labels:            svc.Labels,
 		CollectedAt:       svc.CollectedAt,
+		CreatedAt:         svc.CreatedAt,
 		Version:           svc.Version,
 		UpdateState:       svc.UpdateState,
 		UpdateMessage:     svc.UpdateMessage,

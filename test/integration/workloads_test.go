@@ -284,3 +284,50 @@ func createComposeContainer(
 
 	return resp.ID
 }
+
+// TestWorkloads_SwarmServiceCreatedAt pins a Swarm service's creation time end to end: the value
+// the engine reports as the service's Meta.CreatedAt must be what the controller stores, carried
+// from the agent's collector over the wire. Nothing below the engine can prove the collector reads
+// the right field, and a wrong one -- the collection time above all -- would read as plausible.
+func TestWorkloads_SwarmServiceCreatedAt(t *testing.T) {
+	requireCluster(t)
+
+	fix, _ := newController(t, nil)
+
+	serviceID := fixtures.DeployNginxReplicatedBare(t, cluster)
+
+	rawCli := clusterClient(t)
+
+	inspected, err := rawCli.ServiceInspect(
+		t.Context(),
+		serviceID,
+		rawdocker.ServiceInspectOptions{},
+	)
+	require.NoError(t, err, "inspect service %s", serviceID)
+
+	want := inspected.Service.CreatedAt.UTC().Format(time.RFC3339)
+
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	var got string
+
+	stored := poll(t, inventoryWait, func() bool {
+		svc, getErr := fix.queries.GetServiceByID(t.Context(), serviceID)
+		if getErr != nil {
+			return false
+		}
+
+		got = svc.CreatedAt.String
+
+		return svc.CreatedAt.Valid
+	})
+	require.True(
+		t,
+		stored,
+		"service %s must be stored with a creation time within %s",
+		serviceID,
+		inventoryWait,
+	)
+	assert.Equal(t, want, got, "stored createdAt must be the engine's Meta.CreatedAt")
+}

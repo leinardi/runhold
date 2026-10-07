@@ -136,6 +136,7 @@ func (st *Store) UpsertService(
 		Ports:       portsJSON,
 		Labels:      labelsJSON,
 		CollectedAt: collectedAt,
+		CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
 		Version:     rec.Version,
 		UpdateState: sql.NullString{String: rec.UpdateState, Valid: rec.UpdateState != ""},
 		UpdateMsg: sql.NullString{

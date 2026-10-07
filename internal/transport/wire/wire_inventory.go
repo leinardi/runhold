@@ -168,6 +168,7 @@ type ServiceRecord struct {
 	Ports            []string          `json:"ports"`
 	Labels           map[string]string `json:"labels"`
 	CollectedAt      string            `json:"collectedAt"`                // RFC 3339 UTC
+	CreatedAt        string            `json:"createdAt,omitempty"`        // RFC 3339 UTC; "" = unknown, as from an older agent
 	Version          int64             `json:"version"`                    // Swarm raft object version; see dockerclient.ServiceInfo.Version
 	DeclaredImageRef string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
 

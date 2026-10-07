@@ -359,6 +359,7 @@ type Service struct {
 	NetworkRefsJson   sql.NullString
 	ConfigRefsJson    sql.NullString
 	SecretRefsJson    sql.NullString
+	CreatedAt         sql.NullString
 }
 
 type ServiceUpdateTransition struct {

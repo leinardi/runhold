@@ -43,6 +43,7 @@ type UpsertServiceParams struct {
 	Labels           sql.NullString // JSON object
 	SpecJSON         sql.NullString // JSON object (non-secret fields only)
 	CollectedAt      string         // RFC 3339 UTC
+	CreatedAt        sql.NullString // RFC 3339 UTC; NULL-preserving on update -- see Service.CreatedAt
 	Version          int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 
 	// Update/rollback forensics (§7.3.1). See Service (models.go) for field semantics.
@@ -103,6 +104,7 @@ func (qrs *Queries) UpsertServiceRows(
 		NetworkRefsJson:   params.NetworkRefsJSON,
 		ConfigRefsJson:    params.ConfigRefsJSON,
 		SecretRefsJson:    params.SecretRefsJSON,
+		CreatedAt:         params.CreatedAt,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
@@ -213,6 +215,7 @@ func serviceFromGetByIDRow(row *sqlcgen.GetServiceByIDRow) Service {
 		NetworkRefsJSON:   row.NetworkRefsJson,
 		ConfigRefsJSON:    row.ConfigRefsJson,
 		SecretRefsJSON:    row.SecretRefsJson,
+		CreatedAt:         row.CreatedAt,
 	}
 }
 
@@ -245,6 +248,7 @@ func serviceFromListRow(row *sqlcgen.ListServicesRow) Service {
 		NetworkRefsJSON:   row.NetworkRefsJson,
 		ConfigRefsJSON:    row.ConfigRefsJson,
 		SecretRefsJSON:    row.SecretRefsJson,
+		CreatedAt:         row.CreatedAt,
 	}
 }
 
@@ -277,5 +281,6 @@ func serviceFromByStackRow(row *sqlcgen.ListServicesByStackRow) Service {
 		NetworkRefsJSON:   row.NetworkRefsJson,
 		ConfigRefsJSON:    row.ConfigRefsJson,
 		SecretRefsJSON:    row.SecretRefsJson,
+		CreatedAt:         row.CreatedAt,
 	}
 }

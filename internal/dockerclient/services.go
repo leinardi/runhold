@@ -44,6 +44,7 @@ type ServiceInfo struct {
 	Ports            []string
 	Labels           map[string]string
 	CollectedAt      string // RFC 3339 UTC
+	CreatedAt        string // RFC 3339 UTC; "" = unknown. Swarm's Meta.CreatedAt, never the collection time.
 	Version          int64  // Swarm's own raft object version (Meta.Version.Index) — a
 	// clock-independent, monotonically increasing sequence per object, used instead of
 	// collected_at to order writes across managers whose wall clocks may be skewed or whose
@@ -132,6 +133,7 @@ func serviceInfoFromSwarm(
 		Ports:             formatServicePorts(svc.Endpoint.Ports),
 		Labels:            svc.Spec.Labels,
 		CollectedAt:       collectedAt,
+		CreatedAt:         formatSwarmTime(&svc.CreatedAt),
 		Version:           int64(svc.Version.Index), //nolint:gosec // raft index fits int64
 		UpdateState:       updateState,
 		UpdateMessage:     updateMsg,

@@ -60,6 +60,42 @@ func TestServiceInfoFromSwarm_NoUpdateInProgress(t *testing.T) {
 	}
 }
 
+// TestServiceInfoFromSwarm_CreatedAt checks the creation time comes from Swarm's own Meta.CreatedAt,
+// normalized to RFC 3339 UTC, and is never the collection time.
+func TestServiceInfoFromSwarm_CreatedAt(t *testing.T) {
+	t.Parallel()
+
+	created := time.Date(2026, 4, 2, 11, 30, 0, 0, time.FixedZone("CEST", 2*60*60))
+	svc := &swarm.Service{
+		ID:   "svc1",
+		Meta: swarm.Meta{CreatedAt: created},
+		Spec: swarm.ServiceSpec{Annotations: swarm.Annotations{Name: "web"}},
+	}
+
+	info := serviceInfoFromSwarm(svc, nil, "2026-05-01T00:00:00Z")
+
+	if info.CreatedAt != "2026-04-02T09:30:00Z" {
+		t.Errorf("CreatedAt: got %q, want %q", info.CreatedAt, "2026-04-02T09:30:00Z")
+	}
+}
+
+// TestServiceInfoFromSwarm_ZeroCreatedAtIsUnknown checks a zero Meta.CreatedAt reports "" rather
+// than year 1 or the collection time.
+func TestServiceInfoFromSwarm_ZeroCreatedAtIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	svc := &swarm.Service{
+		ID:   "svc1",
+		Spec: swarm.ServiceSpec{Annotations: swarm.Annotations{Name: "web"}},
+	}
+
+	info := serviceInfoFromSwarm(svc, nil, "2026-05-01T00:00:00Z")
+
+	if info.CreatedAt != "" {
+		t.Errorf("CreatedAt: got %q, want empty", info.CreatedAt)
+	}
+}
+
 func TestServiceInfoFromSwarm_RollbackInProgress(t *testing.T) {
 	t.Parallel()
 
