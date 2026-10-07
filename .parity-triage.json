@@ -3826,6 +3826,63 @@
       }
     },
     {
+      "id": "demo-terminal-sessions",
+      "title": "Demo Terminal sessions: the adapter puts the kit's jellyfin/qbittorrent sessions on the first two containers (traefik tasks), and its \"-18m\" offsets parse as now",
+      "match": {
+        "scenarios": [
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^(rowheader \"(jellyfin|qbittorrent)\" → \"traefik\\.|cell \"\\d+[smh] ago\" → \"now\"$)"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:232",
+          "says": "silent on fixtures"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:160-180",
+          "says": "sessions on jellyfin (castor, started 18m ago, last input 40s ago) and qbittorrent (pollux, 2h ago, 26m ago)"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/terminal.ts",
+          "says": "hosts = ALL_CONTAINERS.slice(0, 2) (traefik.1.x8d4f2, traefik.2.k1m9c7); relativeToISO('-18m') matches none of time.ts's forms and returns DEMO_NOW, so every time reads \"now\""
+        }
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "An adapter gap: the demo should show the kit's two sessions with their own ages.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/terminal.ts: put the sessions on the jellyfin (castor) and qbittorrent (pollux) containers as Settings.jsx:160 does, and pass offsets relativeToISO parses (\"18m ago\", \"40s ago\", \"2h ago\", \"26m ago\", \"52m ago\") instead of \"-18m\"; adapter tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/terminal": {
+          "1ee76717b5bd": "*",
+          "266a38721256": "*",
+          "5419a4512326": "*",
+          "946c1f7c7099": "*",
+          "a76d25775e5a": "*",
+          "a983ee61f7a5": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "demo-update-current-null",
       "title": "Demo maps a current workload's update state to null, so the Update pill is missing (cards) or \"—\" (container cards); the API reports \"current\"",
       "match": {
@@ -6639,6 +6696,662 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "settings-agents-build-marker",
+      "title": "Settings Agents Build skew marker: kit \"outdated\", Vue \"differs\"",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"[0-9.]+outdated\" → \"[0-9.]+differs\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:177",
+          "says": "Build skew against the controller's target agent build ... a quiet neutral marker ... an out-of-date agent is an upgrade Runhold has not been told to make, not a fault"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:335",
+          "says": "<span className=\"agent-skew\" title=\"Controller build is 0.9.0\">outdated</span>; callout \"N on an older build than the controller\""
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:46-52, 185; settings.json:56",
+          "says": "versionDiffers \"differs\"; callout \"N agent on a different build than the controller\". Comment: nothing here claims which build is newer: a version string does not say"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A version string does not say which build is newer, and an agent can run ahead of the controller during a rollout.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:335 and the skew callout: the marker reads \"differs\" and the callout \"N on a different build than the controller\", as Vue's settings.json does",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "0bde6065842b": "*",
+          "e9d9c4c3436a": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-header-style",
+      "title": "Settings Agents table headers: kit uses the shared .tbl (10px 14px, faint caps on the header surface), Vue a local .set-tbl (6px 8px, muted, transparent)",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"[^\"]+\"$",
+        "kind": "^(padding-(top|right|bottom|left)|height|color|background-color)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:185",
+          "says": "silent: lists the columns, not their header styling"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:302, tables.css:49",
+          "says": "<div className=\"tbl-wrap\"><table className=\"tbl\"> — .tbl th { font-size: var(--text-micro); uppercase; color: var(--fg-faint); padding: var(--space-2-5) var(--space-3-5); sticky on the header surface }"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:118, settingsSection.css:108",
+          "says": "<table class=\"set-tbl\"> — .set-tbl th { font-size: var(--text-caption); color: var(--fg-muted); padding: var(--space-1-5) var(--space-2) }, no header background"
+        },
+        "notes": "Every kit settings table (Registries, Terminal, Agents) is a .tbl; in Vue only Terminal is (SettingsTerminalSection.vue:161), while Agents, Registries and RBAC use .set-tbl. Column widths are left out of the rule: they follow the content and are re-identified by a fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Every kit settings table is a .tbl and Vue's shared tables.css already matches the kit; the local .set-tbl drifts from it.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue: render the Agents table as the shared .tbl (web/src/styles/tables.css) instead of .set-tbl, so its headers take the kit's padding, caps, colour and header surface (tables.css:49 in the kit); keep the pinned Actions column and the expanded error row working",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the baselined Agents column-width differences the fix re-identifies: every new difference must pair with a gone one of the same scenario, layer, path and kind, its detail differing only in the width value; then make demo-parity-accept MATRIX=full REASON naming this cluster. Anything else new stops the fix",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "009eeff71c23": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "048afdc59057": "*",
+          "062228ae022a": "*",
+          "064ffbe0f006": "*",
+          "0a269a406271": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "0d5edda85ce7": "*",
+          "11ad12170431": "*",
+          "15941106adcf": "*",
+          "160cd5521cbe": "*",
+          "171ce13e17f1": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "182212336a51": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "1ea1bc997c51": "*",
+          "205480282689": "*",
+          "25678e50512c": "*",
+          "26bd859861fe": "*",
+          "2b5e3da68db1": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "2ff6595349e0": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "33d2191fccf7": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "34a3ddabea4b": "*",
+          "3d426466c093": "*",
+          "3d7c145d92cb": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "40664eb96416": "*",
+          "42b4ae16f4cd": "*",
+          "4332885e09a2": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "445511ca42e0": "*",
+          "465232911d18": "*",
+          "533b14900b88": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "53ee26cb0efc": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "551c5c574a9e": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "56dae821bd2d": "*",
+          "5a7951fd79ed": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "5b7502f393a6": "*",
+          "5ece77809f42": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "6205fbdebc5b": "*",
+          "6449a0dfd800": "*",
+          "7210485fbc5d": "*",
+          "761af4ee004b": "*",
+          "7c2930729932": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "85586f422001": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "86e5552dd69d": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "884ff956e099": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "8cf105c93a8d": "*",
+          "8e678a90c77e": "*",
+          "98cd15e039b3": "*",
+          "a45f0e6bb52a": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a4b2b009f5c1": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "a555761e1f2e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a6fa906cd77e": "*",
+          "a8a4608d5fe7": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a8a68eac7ae9": "*",
+          "a984ef0d92fc": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "b5ac113c1305": "*",
+          "b6d2e95e3e75": "*",
+          "bbc92d8332e7": "*",
+          "bdb453ff8898": "*",
+          "c206e55227a1": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "c7fc5b712d17": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "c90fa85ec9dd": "*",
+          "c9f10559b266": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d043f3a715c6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d669c0b3ef98": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d72b668b0c55": "*",
+          "e1585db21ed5": "*",
+          "e1e699a099b9": "*",
+          "e4669208d84b": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "e4893eff221c": "*",
+          "ea58e81e5587": "*",
+          "fb2c70e5aef4": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "fbf1b7ae79d7": "*",
+          "fd731b3408ef": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-hostname-rowheader",
+      "title": "Settings Agents rows: kit names each row by its hostname (th scope=row), Vue's hostname is a plain cell",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^(missing|extra)$",
+        "detail": "^(rowheader \"[a-z]+\"|cell \"(iapetus|tethys)\")$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:185",
+          "says": "silent: Hostname is the first column; nothing on row headers"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:320",
+          "says": "<th scope=\"row\" className=\"rowhead mono\">{a.hostname}</th>, as every kit table names its rows"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:142",
+          "says": "<td class=\"mono\">{{ agent.hostname }}</td>"
+        },
+        "notes": "For the bound agents the kit's Node cell (\"castor\") pairs with Vue's hostname cell, so those rows show only the missing rowheader here and the node ID as an extra cell (settings-agents-node-column)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A screen reader names each row by its host, as in every other kit table.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue:142: render the hostname as <th scope=\"row\" class=\"rowhead mono\"> instead of a <td>; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "0087293747ba": "*",
+          "49d35f3c0a17": "*",
+          "50a650dc5cd0": "*",
+          "5f386596efcf": "*",
+          "5f9a543bb281": "*",
+          "8199191c99eb": "*",
+          "97e0c721a00d": "*",
+          "f7c20a1937d2": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-intro-copy",
+      "title": "Settings Agents intro and footnote copy: kit \"Enrolment and lifecycle for the node agents\" plus a help paragraph pointing to Nodes; Vue a shorter description and no help paragraph",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"(Agents Enrolment|Errors are reported verbatim)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:171, 196",
+          "says": "The enrolment and fleet surface, not a second agent-health page; health is read on Nodes. The heartbeat threshold is defined here and only here"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:283-289, 371",
+          "says": "desc \"Enrolment and lifecycle for the node agents. 6 enrolled · target build 0.9.0.\" + set-help \"Agent health is read on Nodes — this page is the fleet: who is enrolled, on what build, and bound to which node. The heartbeat threshold ... is defined here and only here\"; footnote \"Errors are reported verbatim as the agent received them — Runhold does not rewrite ...\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/settings.json:44, 71",
+          "says": "desc \"Docker nodes enrolled with this controller and their connection status.\" + summary; no help paragraph; footnote \"Errors are shown verbatim as the agent received them. Runhold does not rewrite ...\""
+        },
+        "notes": "Vue has no heartbeat-threshold setting on this page (the interval is config, docs/STATUS.md:40), so the kit's help paragraph would claim a control that is not there. The spec's heartbeat-threshold line (activity-settings.md:196) states where the setting belongs, not page copy, so it gets no action from this decision."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "The kit's copy wins except the heartbeat-threshold sentence: description \"Enrolment and lifecycle for the node agents.\" with the enrolled/target summary, a help paragraph \"Agent health is read on Nodes — this page is the fleet: who is enrolled, on what build, and bound to which node.\", and the kit's footnote wording (\"Errors are reported verbatim as the agent received them — Runhold does not rewrite …\").",
+        "rationale": "The kit's copy says what the page is for and where health lives; the threshold sentence claims a control this page does not have.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/settings.json agents.desc, a new help paragraph under the section head (set-help, as the kit), and verbatimNote, in the kit's words without the heartbeat-threshold sentence; tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:285-289: drop the heartbeat-threshold sentence from the set-help paragraph",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "8973578c3372": "*",
+          "eb3b6dda1fe7": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-node-column",
+      "title": "Settings Agents Node column: kit shows the node's name, Vue the first 12 characters of the Swarm node ID",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^extra$",
+        "detail": "^cell \"[0-9a-f]{8}-[0-9a-f]{3}\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:185",
+          "says": "Node (or a `not bound` pill — absent, not blank); silent on name versus ID"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:322",
+          "says": "<span className=\"mono\" style={{color: var(--fg-muted)}}>{a.node}</span> — the node's name (castor)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:147-151",
+          "says": "<span class=\"mono muted\" :title=\"agent.nodeId\">{{ agent.nodeId.slice(0, 12) }}</span> — 8b2870c3-d2a; the Agent API carries only nodeId (api/openapi.yaml:220), so a name needs a join with the nodes list"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "An operator recognizes a node by its name, not by a truncated Swarm ID.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue:147-151: show the bound node's name, joined from the nodes list by nodeId (keep the full ID as the title, fall back to the truncated ID when the node is not listed); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "1505d42ccc32": "*",
+          "c2384959ded4": "*",
+          "f0e4c4436351": "*",
+          "fe204ba29749": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-agents-times",
+      "title": "Settings Agents Enrolled and Last seen: kit ISO date and relative time (2025-11-04, 6m ago), Vue browser-locale date and date-time (11/4/2025, 6/3/2026, 1:59:00 PM)",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"(\\d{4}-\\d\\d-\\d\\d|now|\\d+[smhd] ago)\" → "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:185",
+          "says": "silent: Enrolled and Last seen columns, no format"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:338-339, data.js:132",
+          "says": "{a.enrolled} \"2025-11-04\" (join date), {a.lastSeen} \"now\" / \"6m ago\" (mirrors the node heartbeat)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:188, 191",
+          "says": "new Date(agent.enrolledAt).toLocaleDateString(), new Date(agent.lastSeenAt).toLocaleString(); the same section's Revoked cell uses RelTime (relative)"
+        },
+        "notes": "Earlier row-time decisions (workload-recent-activity, refresh history) chose the browser's locale for a time of day; this one is a date and a heartbeat age."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Enrolled reads as a date and Last seen as a heartbeat age, as in the kit.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue:188, 191: Enrolled as the ISO date (YYYY-MM-DD, as the kit), Last seen through RelTime as the Revoked cell already is; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "0440bdd777e2": "*",
+          "139c934ff299": "*",
+          "26110ce5f19d": "*",
+          "39acaaed359a": "*",
+          "5cfc4b6e360a": "*",
+          "9c5a10f7d2d4": "*",
+          "9eac9db09e11": "*",
+          "a0d4584e2e14": "*",
+          "a6be8acd5b9b": "*",
+          "b3a8213720df": "*",
+          "b53755307e4a": "*",
+          "c979911a0c83": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-row-action-toolbar",
+      "title": "Settings Agents and Terminal row actions: kit a bare button (\"Revoke credential for castor\", \"End session on jellyfin\"), Vue wraps it in a toolbar named \"Actions\" on every row",
+      "match": {
+        "scenarios": [
+          "settings/agents",
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"( > cell \"[^\"]+\")?$",
+        "kind": null,
+        "detail": "^(toolbar \"Actions\"|button \"(Revoke credential for|End session on) [^\"]+\"|cell \"(Revoke credential for [^\"]+|End session on [^\"]+|Revoked [^\"]+)\" → \"Actions\")$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:198, 232",
+          "says": "silent: Revoke is the one action the section carries; a session row can be ended; nothing on its accessible structure"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:347, 226",
+          "says": "<td className=\"col-actions\"><button className=\"btn danger sm\" aria-label=\"Revoke credential for {host}\"> (or \"Revoked 9d ago\" text); \"End session on {container}\". List rows elsewhere use a toolbar named \"Actions for {id}\" (Workloads.jsx:53)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAgentsSection.vue:225-258, SettingsTerminalSection.vue:247-266",
+          "says": "<div class=\"qa\" role=\"toolbar\" aria-label=\"Actions\"> around the one button (\"Revoke the credential of {host}\", \"End the terminal session on {container}\") or the Revoked text, so every row's cell is named \"Actions\""
+        },
+        "notes": "The rule holds the Agents and Terminal rows; Terminal's row headers differ for an adapter reason too (demo-terminal-sessions)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A one-button toolbar adds a stop, and the same \"Actions\" name on every row tells a screen reader nothing; the button named after its row does.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue and SettingsTerminalSection.vue: drop the role=\"toolbar\" wrapper so the cell holds the bare button (or the Revoked / Session ended text), named \"Revoke credential for {hostname}\" and \"End session on {container}\" as the kit; update settings.json revokeAction/endActionFor and the tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "1f215ddcd03e": "*",
+          "24c620a319fe": "*",
+          "257156e848b5": "*",
+          "32771beaebe4": "*",
+          "4af22153ec7c": "*",
+          "4d6b8706cd29": "*",
+          "4f5dfe53531b": "*",
+          "70fb4aae0f49": "*",
+          "7aee5c1e7a23": "*",
+          "84b03d4e0924": "*",
+          "88628e9dcd47": "*",
+          "9cfd9c9205a4": "*",
+          "b0fa8b97e532": "*",
+          "c7dc041b24fa": "*",
+          "ca3ff7076642": "*",
+          "da46ef9c4f0b": "*",
+          "de14982992b8": "*"
+        },
+        "settings/terminal": {
+          "146800a75ad6": "*",
+          "45238ccbefc9": "*",
+          "5d620b03978c": "*",
+          "9638fed1b887": "*",
+          "adc27dada720": "*",
+          "bddd3aa9a3a0": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "sidebar-attention-badges",
