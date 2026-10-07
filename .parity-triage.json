@@ -8455,7 +8455,7 @@
         "projects": null,
         "layer": "style",
         "path": "^main > columnheader \"(media-jellyfin-1|open-speed-test)\"$",
-        "kind": "^(height|width)$",
+        "kind": "^height$",
         "detail": null
       },
       "type": "conflict",
@@ -8473,7 +8473,7 @@
           "ref": "web/src/components/settings/SettingsTerminalSection.vue:181-188, styles/tables.css:160",
           "says": "<th scope=\"row\" class=\"rowhead\"><RouterLink>{{ name }}</RouterLink></th> in .tbl.flip; same rowhead rule, but the other columns take more room and the Container column gets 89px, so media-jellyfin-1 wraps to two lines (51/59px) and open-speed-test to three (68/76px)"
         },
-        "notes": "Surfaced 2026-10-07 by the demo-terminal-sessions fix: once both sides list the same containers the row headers pair and their styles are compared. The 1024px narrow projects do not reach the 768px flip breakpoint, so this is the table layout, not the card reflow. Desktop widths differ by 2px."
+        "notes": "Surfaced 2026-10-07 by the demo-terminal-sessions fix: once both sides list the same containers the row headers pair and their styles are compared. The 1024px narrow projects do not reach the 768px flip breakpoint, so this is the table layout, not the card reflow. Desktop widths differ by 2px. Resolved 2026-10-07 by settings-grid-tablet with no change of its own (user answer): with the settings panel at full width the Container column is 140px at 1024px and the names stay on one line, so the row heights match. The rule was narrowed to the heights; the widths were released, being the 2px a link measures over plain text on desktop and the column re-measured at 1024px, not wrapping."
       },
       "decision": {
         "kind": "verdict",
@@ -8486,28 +8486,16 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/settings/SettingsTerminalSection.vue: keep the row-header container name on one line (no wrap on the rowhead link), so the Container column takes the name's width as in the kit at 1024px; check the .tbl.flip card title at ≤768px still fits",
-          "done": false
+          "what": "web/src/components/settings/SettingsTerminalSection.vue: keep the row-header container name on one line (no wrap on the rowhead link), so the Container column takes the name's width as in the kit at 1024px; check the .tbl.flip card title at ≤768px still fits — not needed: settings-grid-tablet gave the table its width, and the names no longer wrap",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/terminal": {
           "09db35a1efd7": [
             "dark-comfortable-narrow",
             "light-comfortable-narrow"
-          ],
-          "60c0c03863b7": [
-            "dark-comfortable-desktop",
-            "dark-compact-desktop",
-            "light-comfortable-desktop",
-            "light-compact-desktop"
-          ],
-          "868f11ed1ca4": [
-            "dark-comfortable-desktop",
-            "dark-compact-desktop",
-            "light-comfortable-desktop",
-            "light-compact-desktop"
           ],
           "8b3eeaab9245": [
             "dark-compact-narrow",
@@ -8535,7 +8523,60 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": "Resolved by settings-grid-tablet",
+        "on": "2026-10-07",
+        "run": {
+          "runId": "5f1d1dbe-8556-40dd-ad05-e4471df611e8",
+          "finishedAt": "2026-10-07T14:32:14.373Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "sidebar-attention-badges",
