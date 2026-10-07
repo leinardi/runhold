@@ -18,23 +18,32 @@
   -->
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { History } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
+import { auditDetailText } from '@/lib/auditOutcome'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import { formatRelative } from '@/composables/useTimeFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import Section from '@/components/detail/Section.vue'
 
-withDefaults(defineProps<{
+const props = defineProps<{
   title: string
   events: AuditEvent[]
   emptyText: string
-  // The workload page names who ran each operation; the container page lists the action alone.
-  showActor?: boolean
-}>(), {
-  showActor: false,
-})
+}>()
 
+const { t } = useI18n()
 const auditResultLabel = useAuditResultLabel()
+
+// The most recent Runhold action and when, before the list (workloads.md § Required Information).
+const lastAction = computed(() => {
+  const latest = props.events[0]
+  return latest
+    ? `${latest.action} · ${formatRelative(latest.startedAt)}`
+    : t('detail.activity.noneRecorded')
+})
 </script>
 
 <template>
@@ -42,6 +51,10 @@ const auditResultLabel = useAuditResultLabel()
     <template #icon>
       <History :size="16" />
     </template>
+    <div class="last-action">
+      <span class="la-k">{{ t('detail.activity.lastAction') }}</span>
+      <span class="la-v">{{ lastAction }}</span>
+    </div>
     <div
       v-if="events.length"
       class="act-mini"
@@ -60,10 +73,8 @@ const auditResultLabel = useAuditResultLabel()
         />
         <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
         <span class="am-action">{{ event.action }}</span>
-        <span
-          v-if="showActor && event.actor"
-          class="am-detail"
-        >{{ event.actor }}</span>
+        <!-- What happened, in the words the Activity page's Detail column uses. -->
+        <span class="am-detail">{{ auditDetailText(t, event) }}</span>
       </div>
     </div>
     <p
@@ -79,5 +90,29 @@ const auditResultLabel = useAuditResultLabel()
 .act-mini {
   display: flex;
   flex-direction: column;
+}
+
+.last-action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: var(--space-3);
+}
+
+.la-k {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+}
+
+.la-v {
+  font-size: var(--text-sm);
+  color: var(--fg);
 }
 </style>

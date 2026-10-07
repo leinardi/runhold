@@ -41,3 +41,18 @@ export function formatMemory(
   if (memoryLimitBytes == null || memoryLimitBytes <= memoryBytes) return used
   return `${used} / ${formatBytes(memoryLimitBytes)}`
 }
+
+const BINARY_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+
+// A workload's memory, summed over its replicas, in the binary units Docker itself reports memory
+// in ("98 MiB"). The sum has no single limit to set it against, so none is shown.
+export function formatMemoryBinary(memoryBytes: number | null | undefined): string {
+  if (memoryBytes == null) return NO_VALUE
+  let value = memoryBytes
+  let unit = 0
+  while (value >= 1024 && unit < BINARY_UNITS.length - 1) {
+    value /= 1024
+    unit++
+  }
+  return `${unit >= 3 ? value.toFixed(1) : Math.round(value)} ${BINARY_UNITS[unit]}`
+}

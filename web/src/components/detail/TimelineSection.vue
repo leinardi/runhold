@@ -72,7 +72,9 @@ function timelineActionLabel(action: string): string {
     case 'rollback_started': return t('workloads.detail.timelineAction.rollbackStarted')
     case 'rollback_paused': return t('workloads.detail.timelineAction.rollbackPaused')
     case 'rollback_completed': return t('workloads.detail.timelineAction.rollbackCompleted')
-    default: return action.replace(/[_.]/g, ' ')
+    // A machine token reads as words; anything with a space is already a sentence, and its dots
+    // (a task name such as traefik.2) are part of what it says.
+    default: return /\s/.test(action) ? action : action.replace(/[_.]/g, ' ')
   }
 }
 </script>

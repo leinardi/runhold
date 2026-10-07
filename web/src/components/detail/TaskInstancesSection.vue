@@ -28,7 +28,7 @@ import Section from '@/components/detail/Section.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
-defineProps<{
+const props = defineProps<{
   serviceName: string
   instances: Task[]
 }>()
@@ -36,6 +36,14 @@ defineProps<{
 const emit = defineEmits<{ open: [task: Task] }>()
 
 const { t } = useI18n()
+
+// A row with a container opens Container Detail; one without opens the task's own details.
+function openLabel(task: Task): string {
+  const name = `${props.serviceName}.${task.slot ?? '?'}`
+  return task.containerId
+    ? t('workloads.detail.instances.openContainer', { name })
+    : t('workloads.detail.instances.openTask', { name })
+}
 </script>
 
 <template>
@@ -46,6 +54,9 @@ const { t } = useI18n()
   >
     <template #icon>
       <Layers :size="16" />
+    </template>
+    <template #right>
+      <span class="open-hint">{{ t('workloads.detail.instances.openHint') }}</span>
     </template>
     <div class="tbl-wrap">
       <table class="tbl flip instances-tbl">
@@ -68,6 +79,7 @@ const { t } = useI18n()
             class="rowlink"
             tabindex="0"
             role="button"
+            :aria-label="openLabel(task)"
             @click="emit('open', task)"
             @keydown.enter="emit('open', task)"
             @keydown.space.prevent="emit('open', task)"
@@ -146,6 +158,11 @@ const { t } = useI18n()
 <style scoped src="./detailSection.css"></style>
 
 <style scoped>
+.open-hint {
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
+}
+
 .rowhead {
   font-family: var(--font-mono);
   font-size: var(--text-caption);

@@ -57,7 +57,7 @@
     "detail": {
       "back": "Containers",
       "actionsAriaLabel": "Actions for {name}",
-      "noActivity": "No activity recorded for this container.",
+      "noActivity": "No container/task events or Runhold actions recorded for this instance yet.",
       "sections": {
         "identity": "Identity",
         "ownership": "Ownership / source",

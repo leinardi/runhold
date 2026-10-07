@@ -45,12 +45,13 @@ import {
   servicePorts,
   serviceSecretNames,
 } from '@/lib/containerInspect'
-import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
+import { formatCpuPercent, formatMemoryBinary, NO_VALUE } from '@/lib/statsFormat'
 import { formatDateTime } from '@/composables/useTimeFormat'
 import { hostnamesOf } from '@/composables/useNodeNames'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
-import Signal from '@/components/detail/Signal.vue'
+import CopyableId from '@/components/detail/CopyableId.vue'
+import SignalStack from '@/components/detail/SignalStack.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import ImageUpdateSection from '@/components/detail/ImageUpdateSection.vue'
 import PlacementSection from '@/components/detail/PlacementSection.vue'
@@ -60,6 +61,7 @@ import TaskInstancesSection from '@/components/detail/TaskInstancesSection.vue'
 import ActivitySection from '@/components/detail/ActivitySection.vue'
 import TimelineSection from '@/components/detail/TimelineSection.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
+import { swarmSignals } from './workloadSignals'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 
 const props = defineProps<{
@@ -143,7 +145,7 @@ const cpuText = computed(() =>
 const memText = computed(() =>
   statsPending.value
     ? NO_VALUE
-    : formatMemory(statsData.value?.memoryBytes, statsData.value?.memoryLimitBytes),
+    : formatMemoryBinary(statsData.value?.memoryBytes),
 )
 
 // Explains an em dash instead of hiding it: a failed sample attempt, no running replica to sample,
@@ -197,30 +199,18 @@ const serviceStatus = computed(() => {
 
 const serviceForensics = computed(() => props.service.forensics ?? null)
 
-const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
-
-// Compute signals array (most-urgent first)
-// fallow-ignore-next-line complexity
-const signals = computed(() => {
-  const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string }> = []
-  if (props.blocked) {
-    const node = taskNodeNames.value[0] ?? '?'
-    result.push(!props.confirmedOffline && props.reachabilityUnknown
-      ? { variant: 'warn', title: t('workloads.detail.signals.reachabilityUnknown.title'), body: t('workloads.detail.signals.reachabilityUnknown.body', { node }) }
-      : { variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body', { node }) })
-  }
-  if (serviceStatus.value === 'failed') {
-    result.push({ variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: props.service.replicasRunning ?? 0, desired: props.service.replicasDesired ?? 0 }) })
-  }
-  if (props.inFlight) {
-    result.push({ variant: 'info', title: t('workloads.detail.signals.updating.title'), body: t('workloads.detail.signals.updating.body') })
-  }
-  if (logDriver.value && !SUPPORTED_LOG_DRIVERS.includes(logDriver.value)) {
-    result.push({ variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: logDriver.value }) })
-  }
-
-  return result
-})
+// Most urgent first; the rules are workloadSignals.ts's.
+const signals = computed(() => swarmSignals({
+  blocked: props.blocked,
+  confirmedOffline: props.confirmedOffline,
+  reachabilityUnknown: props.reachabilityUnknown,
+  inFlight: props.inFlight,
+  node: taskNodeNames.value[0] ?? '?',
+  failed: serviceStatus.value === 'failed',
+  service: props.service,
+  tasks: tasks.value,
+  logDriver: logDriver.value,
+}, t))
 
 // Identity KV rows
 // fallow-ignore-next-line complexity
@@ -228,15 +218,17 @@ const identityRows = computed(() => {
   const svc = props.service
 
   return [
-    { k: t('workloads.detail.fields.serviceId'), v: svc.serviceId, mono: true },
+    { k: t('workloads.detail.fields.serviceName'), v: svc.name },
+    { k: t('workloads.detail.fields.serviceId'), slot: 'service-id', mono: true },
     svc.labels?.['com.docker.compose.service'] ? { k: t('workloads.detail.fields.composeService'), v: svc.labels['com.docker.compose.service'], mono: true } : null,
     svc.labels?.['com.docker.compose.project'] ? { k: t('workloads.detail.fields.composeProject'), v: svc.labels['com.docker.compose.project'], mono: true } : null,
     svc.stackName ? { k: t('workloads.detail.fields.stack'), v: svc.stackName, mono: true } : null,
     // runhold.group, from the projection rather than the label blob: both say the same thing, and
     // reading the one the API lifted keeps the vocabulary in one place.
-    props.workload.group ? { k: t('workloads.detail.fields.group'), v: props.workload.group } : null,
+    props.workload.group ? { k: t('workloads.detail.fields.group'), v: props.workload.group, mono: true } : null,
+    { k: t('workloads.detail.fields.source'), slot: 'source' },
     { k: t('workloads.detail.fields.created'), v: formatDateTime(svc.collectedAt), mono: true },
-  ].filter(Boolean) as { k: string; v: string | null; mono?: boolean }[]
+  ].filter(Boolean) as { k: string; v?: string | null; mono?: boolean; slot?: string }[]
 })
 
 // Placement KV rows
@@ -246,30 +238,18 @@ const placementRows = computed(() => {
     ? 'Global'
     : svc.mode?.endsWith('-job') ? 'Job (run-to-completion)' : 'Replicated'
 
+  // No Platform row: the service reports none, and an unknown field is omitted rather than shown
+  // as a dash. The update state is the Image & update card's, not placement's.
   return [
     { k: t('workloads.detail.fields.mode'), v: modeLabel },
-    { k: t('workloads.detail.fields.replicas'), v: `${svc.replicasRunning ?? 0}/${svc.replicasDesired ?? 0}`, mono: true },
-    { k: t('workloads.detail.fields.platform'), v: null, mono: true },
-    { k: t('workloads.detail.fields.updateState'), v: svc.updateState ?? '—' },
+    { k: t('workloads.detail.fields.nodes'), slot: 'nodes' },
+    { k: t('workloads.detail.fields.replicas'), v: `${svc.replicasRunning ?? 0} / ${svc.replicasDesired ?? 0}`, mono: true },
   ]
 })
 </script>
 
 <template>
-  <!-- Signal stack -->
-  <div
-    v-if="signals.length"
-    class="signal-stack"
-  >
-    <Signal
-      v-for="(sig, i) in signals"
-      :key="i"
-      :variant="sig.variant"
-      :title="sig.title"
-    >
-      {{ sig.body }}
-    </Signal>
-  </div>
+  <SignalStack :signals="signals" />
 
   <!-- Section grid -->
   <div class="wd-grid">
@@ -284,7 +264,17 @@ const placementRows = computed(() => {
         <template #icon>
           <IdCard :size="16" />
         </template>
-        <KV :rows="identityRows" />
+        <KV :rows="identityRows">
+          <template #service-id>
+            <CopyableId
+              :value="service.serviceId"
+              :what="t('workloads.detail.fields.serviceId')"
+            />
+          </template>
+          <template #source>
+            <span class="typechip">{{ t('workloads.detail.ownership.swarm') }}</span>
+          </template>
+        </KV>
       </Section>
     </div>
 
@@ -370,7 +360,6 @@ const placementRows = computed(() => {
         :title="t('workloads.detail.sections.activity')"
         :events="activityEvents"
         :empty-text="t('workloads.detail.noChanges')"
-        show-actor
       />
     </div>
 

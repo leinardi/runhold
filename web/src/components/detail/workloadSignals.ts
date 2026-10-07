@@ -1,0 +1,128 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import type { Service } from '@/api/services'
+import type { Task } from '@/api/tasks'
+
+export interface DetailSignal {
+  variant: 'danger' | 'warn' | 'info' | 'ok'
+  title: string
+  body: string
+  /** The node whose agent is unreachable: the signal leads with its last contact and links to it. */
+  node?: string
+}
+
+export interface SwarmSignalInput {
+  blocked: boolean
+  confirmedOffline: boolean
+  reachabilityUnknown: boolean
+  inFlight: boolean
+  /** The node the agent-offline banner names. */
+  node: string
+  failed: boolean
+  service: Service
+  tasks: Task[]
+  logDriver: string | null | undefined
+}
+
+type Translate = (key: string, named?: Record<string, unknown>) => string
+
+const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
+
+function agentOffline(node: string, t: Translate): DetailSignal {
+  return { variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body'), node }
+}
+
+function reachability(input: SwarmSignalInput, t: Translate): DetailSignal | null {
+  if (!input.blocked) return null
+  const node = input.node
+  return !input.confirmedOffline && input.reachabilityUnknown
+    ? { variant: 'warn', title: t('workloads.detail.signals.reachabilityUnknown.title'), body: t('workloads.detail.signals.reachabilityUnknown.body', { node }) }
+    : agentOffline(node, t)
+}
+
+// The title names the phase; a completed rollback has already put the previous spec back, so it is
+// a warning about what happened rather than a danger still unfolding.
+function rollback(service: Service, t: Translate): DetailSignal | null {
+  const forensics = service.forensics
+  if (!forensics?.rollback) return null
+  const phase = forensics.rollbackPhase
+  const title = phase === 'completed'
+    ? t('workloads.detail.signals.rollback.completed')
+    : phase === 'paused' ? t('workloads.detail.signals.rollback.paused') : t('workloads.detail.signals.rollback.detected')
+  return { variant: phase === 'completed' ? 'warn' : 'danger', title, body: forensics.updateMsg ?? '' }
+}
+
+function jobCompleted(input: SwarmSignalInput): boolean {
+  return !!input.service.mode?.endsWith('-job')
+    && input.tasks.length > 0
+    && input.tasks.every((task) => task.currentState === 'complete')
+}
+
+/** The Swarm detail's state banners, in the spec's priority order (workloads.md § Signals). */
+export function swarmSignals(input: SwarmSignalInput, t: Translate): DetailSignal[] {
+  const { service } = input
+  const signals: (DetailSignal | null)[] = [
+    reachability(input, t),
+    input.failed
+      ? { variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: service.replicasRunning ?? 0, desired: service.replicasDesired ?? 0 }) }
+      : null,
+    input.inFlight
+      ? { variant: 'info', title: t('workloads.detail.signals.updating.title'), body: t('workloads.detail.signals.updating.body') }
+      : null,
+    rollback(service, t),
+    service.updateState === 'auth-failed'
+      ? { variant: 'danger', title: t('workloads.detail.signals.registryAuth.title'), body: t('workloads.detail.signals.registryAuth.body', { reason: service.reason ?? t('workloads.detail.signals.registryAuth.fallback') }) }
+      : null,
+    jobCompleted(input)
+      ? { variant: 'info', title: t('workloads.detail.signals.jobCompleted.title'), body: t('workloads.detail.signals.jobCompleted.body') }
+      : null,
+    input.logDriver && !SUPPORTED_LOG_DRIVERS.includes(input.logDriver)
+      ? { variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: input.logDriver }) }
+      : null,
+  ]
+  return signals.filter((signal): signal is DetailSignal => signal !== null)
+}
+
+export interface ContainerWorkloadSignalInput {
+  blocked: boolean
+  node: string
+  failed: boolean
+  running: number
+  desired: number
+  /** The named instance's log driver, the one the Logs support section reads. */
+  logDriver: string | null | undefined
+}
+
+/**
+ * The banners the spec lists that a Compose or standalone workload can raise: the same agent,
+ * failure and log-driver signals as a Swarm service, in the same order and words.
+ */
+export function containerWorkloadSignals(input: ContainerWorkloadSignalInput, t: Translate): DetailSignal[] {
+  const signals: (DetailSignal | null)[] = [
+    input.blocked ? agentOffline(input.node, t) : null,
+    input.failed
+      ? { variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: input.running, desired: input.desired }) }
+      : null,
+    input.logDriver && !SUPPORTED_LOG_DRIVERS.includes(input.logDriver)
+      ? { variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: input.logDriver }) }
+      : null,
+  ]
+  return signals.filter((signal): signal is DetailSignal => signal !== null)
+}

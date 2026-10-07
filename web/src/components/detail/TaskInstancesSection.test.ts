@@ -1,0 +1,55 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, expect, it } from 'vitest'
+import type { Task } from '@/api/tasks'
+import TaskInstancesSection from './TaskInstancesSection.vue'
+import { mountWithI18n } from '@/test/mount'
+
+function task(overrides: Partial<Task>): Task {
+  return {
+    taskId: 'task-1',
+    serviceId: 'svc-1',
+    slot: 1,
+    desiredState: 'running',
+    currentState: 'running',
+    image: 'traefik:3',
+    ...overrides,
+  }
+}
+
+describe('TaskInstancesSection', () => {
+  // A row is a button, so its name is what it opens rather than every cell read in a row.
+  it('names each row by what opening it does', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'traefik',
+        instances: [task({ containerId: 'c-1' }), task({ taskId: 'task-2', slot: 2, containerId: null })],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('aria-label'))).toEqual([
+      'Open container detail for traefik.1',
+      'Open task details for traefik.2',
+    ])
+    expect(wrapper.find('.open-hint').text()).toBe('open an instance for full runtime detail →')
+    expect(wrapper.find('.ct').text()).toBe('2')
+  })
+})

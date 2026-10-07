@@ -72,6 +72,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+// An offline agent is already said twice — the stale marker here and the banner below the header —
+// so its condition badge would be a third.
+const headerFlags = computed(() =>
+  (props.workload?.flags ?? []).filter((flag) => !(flag === 'agent-offline' && props.blocked)),
+)
+
 const replicaText = computed(
   () => `${props.workload?.replicasRunning ?? 0}/${props.workload?.replicasDesired ?? 0}`,
 )
@@ -118,7 +124,7 @@ const imageLabel = computed(() =>
             :reason="workload.updateReason ?? undefined"
           />
           <ConditionBadge
-            v-for="flag in workload.flags"
+            v-for="flag in headerFlags"
             :key="flag"
             :type="flag"
           />

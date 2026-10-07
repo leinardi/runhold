@@ -1640,16 +1640,69 @@
         {
           "target": "kit",
           "what": "Workloads.jsx CardActions and NodeDetail.jsx ContainerCard: refuse with Vue's reasons and precedence — Swarm-only actions on Compose and standalone workloads, Restart while an update is in flight, container actions on a stopped container; the container card gains Inspect, refused when the agent is offline",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "compose-detail-sections",
@@ -2704,7 +2757,8 @@
         "vue": {
           "ref": "web/src/components/detail/ContainerWorkloadDetail.vue (no signal-stack), SwarmWorkloadDetail.vue:262",
           "says": "Only the Swarm detail renders .signal-stack; the container-backed detail adds \"Agent offline\" to the header line and states the syslog driver inside Logs support"
-        }
+        },
+        "notes": " Closed 2026-10-07 without the Distroless / no shell signal: the API reports no noShell field for a service or a container, so neither detail can tell a distroless image apart; the spec row stays ahead of the API."
       },
       "decision": {
         "kind": "verdict",
@@ -2725,11 +2779,64 @@
         {
           "target": "vue",
           "what": "ContainerWorkloadDetail.vue renders the signal stack the spec lists that applies to container-backed workloads (agent offline with View node, workload failed, unsupported log driver, distroless), reusing SwarmWorkloadDetail's or ContainerSignals' banners rather than a third copy; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-workload-subheadings",
@@ -4348,11 +4455,64 @@
         {
           "target": "vue",
           "what": "Workload detail action bar: the kit's per-action reasons and precedence (agent offline first, then monitor-only for Refresh digest); tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "disabled-reason-tooltip",
@@ -5438,16 +5598,69 @@
         {
           "target": "kit",
           "what": "data.js: every maintenance job is source: \"file\"; Maintenance.jsx and MaintenanceDetail.jsx refuse with Vue's \"Configured by file — UI editing disabled\"",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "maintenance-new-job-size",
@@ -6169,21 +6382,74 @@
         {
           "target": "kit",
           "what": "Resources.jsx ResActions: unknown safety opens the remove preflight instead of a blocked button; the in-use tooltip names the consumers (\"In use by <names> — removal blocked\")",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/mappers.ts: the kit's removable:false is an in-use resource, not an unsupported kind; consumers carry the kit's own names",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "sidebar-attention-badges",
@@ -8370,11 +8636,64 @@
         {
           "target": "vue",
           "what": "Section.vue count as a bare faint number (i18n detail.count, every detail section with a count); TaskInstancesSection.vue the \"open an instance for full runtime detail →\" hint and row aria-labels \"Open container detail for <slot>\" / \"Open task details for <slot>\"; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "swarm-placement-runtime",
@@ -8404,7 +8723,7 @@
           "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:244-254",
           "says": "Mode / Replicas 2/2 / Platform v: null (always —) / Update state update-available (raw enum) / Nodes castor pollux as text / Constraints; Runtime resources \"CPU% 14.3% Mem 102.8 MB / 4.3 GB\""
         },
-        "notes": "Widened 2026-10-06 to the Placement text re-paired once swarm-refresh-history aligned the page; confirmed by the user as the same decision."
+        "notes": "Widened 2026-10-06 to the Placement text re-paired once swarm-refresh-history aligned the page; confirmed by the user as the same decision. The kit's leftover Platform row was asked on 2026-10-06: the user chose to drop it from the kit, since the Service API reports no platform."
       },
       "decision": {
         "kind": "verdict",
@@ -8426,11 +8745,74 @@
         {
           "target": "vue",
           "what": "SwarmWorkloadDetail.vue Placement: node chips that open Node Detail, no Update state row, Platform shown when the service reports it and the row omitted otherwise; Runtime resources labelled CPU and Memory with binary units (98 MiB) as the kit writes them; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx Swarm Placement drops the Platform row, and the registry-auth signal names no platform",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md row for the dropped Platform row",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "swarm-refresh-history",
@@ -8628,7 +9010,8 @@
         "vue": {
           "ref": "web/src/components/detail/SwarmWorkloadDetail.vue:204",
           "says": "signals: agent offline / reachability unknown, failed, updating, unsupported log driver — no rollback, registry auth, job completed or distroless signal"
-        }
+        },
+        "notes": " Closed 2026-10-07 without the Distroless / no shell signal: the API reports no noShell field for a service or a container, so neither detail can tell a distroless image apart; the spec row stays ahead of the API."
       },
       "decision": {
         "kind": "verdict",
@@ -8647,11 +9030,64 @@
         {
           "target": "vue",
           "what": "SwarmWorkloadDetail.vue signals: add Rollback detected / paused / completed (danger, warn when completed, title by phase, body the update message), Registry auth failed, Job completed and Distroless / no shell, in the spec's priority order; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "swarm-runtime-labels",
@@ -8701,11 +9137,64 @@
         {
           "target": "vue",
           "what": "RuntimeResourcesSection.vue: section labels Published ports, Networks and Mounts with their own i18n keys rather than the column-header keys; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "topbar-health-name",
@@ -9225,16 +9714,69 @@
         {
           "target": "kit",
           "what": "WorkloadDetail.jsx detail band: the runhold.description label verbatim under the header line when the workload declares one",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "workload-instances-columns",
@@ -9684,7 +10226,7 @@
           "ref": "web/src/components/detail/ActivitySection.vue",
           "says": "rows: localized time (\"02:01 PM\"), action, actor (\"roberto\"); no Last action line"
         },
-        "notes": "Widened 2026-10-06, confirmed by the user, to traefik's rows re-paired once the kit's dots were labelled and to Container Detail's Recent activity, which ActivitySection also renders."
+        "notes": "Widened 2026-10-06, confirmed by the user, to traefik's rows re-paired once the kit's dots were labelled and to Container Detail's Recent activity, which ActivitySection also renders. A row's time was asked separately on 2026-10-06: the user chose to match Vue for now (the browser's locale time), as for Refresh history."
       },
       "decision": {
         "kind": "verdict",
@@ -9721,11 +10263,74 @@
         {
           "target": "vue",
           "what": "ActivitySection.vue on workload and container detail: a Last action line (most recent Runhold action and result, \"No Runhold actions recorded.\" when none), and rows of result dot, time, action and the outcome detail (the same auditOutcome formatter Activity uses) instead of the actor; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "WorkloadDetail.jsx and ContainerDetail.jsx Recent activity rows write the time in the browser's locale (DetailParts.jsx actTime), as Vue does",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md row for the locale row time",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
+          "finishedAt": "2026-10-07T07:32:35.184Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "workloads-facet-names",

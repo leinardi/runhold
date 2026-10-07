@@ -90,4 +90,14 @@ describe('TimelineSection', () => {
 
     expect(wrapper.text()).toContain('task exited with code 1')
   })
+
+  // A token is humanized; a sentence is left as written, so a task name keeps its dot.
+  it.each([
+    ['service.image_digest_refresh', 'service image digest refresh'],
+    ['Task traefik.2 rejected on pollux', 'Task traefik.2 rejected on pollux'],
+  ])('labels the action %s as "%s"', (action, label) => {
+    const wrapper = mountTimeline([entry({ source: 'task', action, summary: undefined, outcome: undefined })])
+
+    expect(wrapper.find('.tx').text()).toContain(label)
+  })
 })

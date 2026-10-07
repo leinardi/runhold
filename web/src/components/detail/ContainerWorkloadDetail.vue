@@ -33,7 +33,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { Boxes, History, Layers, MapPin, ScrollText, Settings2 } from '@lucide/vue'
+import { Boxes, Layers, MapPin, ScrollText, Settings2 } from '@lucide/vue'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectContainer, type Container } from '@/api/containers'
 import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
@@ -62,7 +62,10 @@ import NetworksTable from './NetworksTable.vue'
 import PortsTable from './PortsTable.vue'
 import NodeChip from '../NodeChip.vue'
 import UpdateBadge from '../UpdateBadge.vue'
-import { formatDateTime } from '@/composables/useTimeFormat'
+import { containerIdentityRows } from './containerIdentityRows'
+import { containerWorkloadSignals } from './workloadSignals'
+import SignalStack from './SignalStack.vue'
+import ActivitySection from './ActivitySection.vue'
 
 const props = defineProps<{
   workload: Workload
@@ -137,38 +140,22 @@ const logDriver = computed(() => inspectLogDriver(inspectData.value))
 
 const labels = computed(() => representative.value?.labels ?? {})
 
-const identityRows = computed(() => {
-  const rows: { k: string; v: string; mono?: boolean }[] = []
+const identityRows = computed(() => containerIdentityRows({
+  identity: props.identity,
+  instanceCount: instances.value.length,
+  containerName: representative.value?.name.replace(/^\//, '') ?? props.workload.name,
+  group: props.workload.group,
+}, t))
 
-  if (props.identity.kind === 'compose') {
-    rows.push({ k: t('workloads.detail.fields.composeProject'), v: props.identity.project })
-    rows.push({ k: t('workloads.detail.fields.composeService'), v: props.identity.service })
-    rows.push({
-      k: t('workloads.detail.fields.instanceCount'),
-      v: String(instances.value.length),
-    })
-  } else {
-    rows.push({
-      k: t('workloads.detail.fields.containerName'),
-      v: representative.value?.name.replace(/^\//, '') ?? props.workload.name,
-    })
-  }
-
-  rows.push({
-    k: t('workloads.detail.fields.ownership'),
-    v: isCompose.value
-      ? t('workloads.detail.ownership.compose')
-      : t('workloads.detail.ownership.standalone'),
-  })
-
-  // runhold.group, shown here for the same reason a Swarm service shows it: the grouping is part of
-  // the declaration, and a workload that declares one should say so wherever it is inspected.
-  if (props.workload.group) {
-    rows.push({ k: t('workloads.detail.fields.group'), v: props.workload.group })
-  }
-
-  return rows
-})
+// The banners a container-backed workload can raise, above its sections as on a Swarm service.
+const signals = computed(() => containerWorkloadSignals({
+  blocked: props.blocked,
+  node: props.workload.nodes[0] ?? '?',
+  failed: props.workload.status === 'failed',
+  running: props.workload.replicasRunning ?? 0,
+  desired: props.workload.replicasDesired ?? 0,
+  logDriver: logDriver.value,
+}, t))
 
 const imageRows = computed(() => {
   const rows: { k: string; v: string; mono?: boolean }[] = []
@@ -212,6 +199,7 @@ function openInstance(containerId: string) {
 </script>
 
 <template>
+  <SignalStack :signals="signals" />
   <div class="wd-grid">
     <!-- Image & update -->
     <div class="col-8">
@@ -390,34 +378,11 @@ function openInstance(containerId: string) {
 
     <!-- Recent activity -->
     <div class="col-6">
-      <Section :title="t('workloads.detail.sections.activity')">
-        <template #icon>
-          <History :size="16" />
-        </template>
-        <div
-          v-if="activityEvents.length"
-          class="act-mini"
-        >
-          <div
-            v-for="event in activityEvents"
-            :key="event.operationId"
-            class="am-row"
-          >
-            <span class="am-t">{{ formatDateTime(event.startedAt) }}</span>
-            <span class="am-action">{{ event.action }}</span>
-            <span
-              v-if="event.actor"
-              class="am-detail"
-            >{{ event.actor }}</span>
-          </div>
-        </div>
-        <p
-          v-else
-          class="spec-empty"
-        >
-          {{ t('workloads.detail.noChanges') }}
-        </p>
-      </Section>
+      <ActivitySection
+        :title="t('workloads.detail.sections.activity')"
+        :events="activityEvents"
+        :empty-text="t('workloads.detail.noChanges')"
+      />
     </div>
   </div>
 </template>
@@ -538,28 +503,5 @@ function openInstance(containerId: string) {
   color: var(--fg-faint);
   text-align: center;
   padding: var(--space-5) 0;
-}
-
-.act-mini {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-
-.am-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.am-t {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  font-family: var(--font-mono);
-}
-
-.am-detail {
-  color: var(--fg-subtle);
 }
 </style>

@@ -19,18 +19,21 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { MapPin } from '@lucide/vue'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 import NodeChip from '@/components/NodeChip.vue'
 
 defineProps<{
-  rows: Array<{ k: string; v?: string | null; mono?: boolean; muted?: boolean }>
+  /** A row with slot "nodes" is filled with the task nodes, each a link to its Node Detail. */
+  rows: Array<{ k: string; v?: string | null; mono?: boolean; muted?: boolean; slot?: string }>
   taskNodeIds: string[]
   constraints: string[]
 }>()
 
 const { t } = useI18n()
+const router = useRouter()
 </script>
 
 <template>
@@ -38,33 +41,26 @@ const { t } = useI18n()
     <template #icon>
       <MapPin :size="16" />
     </template>
-    <KV :rows="rows" />
-    <!-- Node chips from task nodeIds -->
-    <div
-      v-if="taskNodeIds.length"
-      style="margin-top: var(--space-3)"
-    >
-      <div class="section-label">
-        {{ t('workloads.detail.fields.nodes') }}
-      </div>
-      <div
-        class="chiplist"
-        style="margin-top: var(--space-1-5)"
-      >
-        <NodeChip
-          v-for="nodeId in taskNodeIds"
-          :key="nodeId"
-          :node-id="nodeId"
-        />
-      </div>
-    </div>
+    <KV :rows="rows">
+      <template #nodes>
+        <span class="node-chips">
+          <NodeChip
+            v-for="nodeId in taskNodeIds"
+            :key="nodeId"
+            :node-id="nodeId"
+            clickable
+            @click="router.push({ name: 'node-detail', params: { nodeId } })"
+          />
+        </span>
+      </template>
+    </KV>
     <!-- Constraints -->
     <div
       v-if="constraints.length"
       style="margin-top: var(--space-3)"
     >
       <div class="section-label">
-        {{ t('workloads.detail.fields.constraints') }}
+        {{ t('workloads.detail.fields.placementConstraints') }}
       </div>
       <div
         class="chiplist"
@@ -81,3 +77,11 @@ const { t } = useI18n()
 </template>
 
 <style scoped src="./detailSection.css"></style>
+
+<style scoped>
+.node-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+</style>

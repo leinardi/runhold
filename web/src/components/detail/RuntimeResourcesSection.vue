@@ -107,19 +107,19 @@ const { t } = useI18n()
     <div class="rt-grid">
       <div>
         <div class="section-label">
-          {{ t('detail.ports.published') }}
+          {{ t('workloads.detail.fields.publishedPorts') }}
         </div>
         <PortsTable :ports="ports" />
       </div>
       <div>
         <div class="section-label">
-          {{ t('detail.networks.name') }}
+          {{ t('workloads.detail.fields.networks') }}
         </div>
         <NetworksTable :networks="networks" />
       </div>
       <div class="rt-wide">
         <div class="section-label">
-          {{ t('detail.mounts.type') }}
+          {{ t('workloads.detail.fields.mounts') }}
         </div>
         <MountsTable :mounts="mounts" />
       </div>

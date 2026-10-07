@@ -19,7 +19,7 @@
 
 import { describe, it, expect } from 'vitest'
 
-import { formatCpuPercent, formatMemory, NO_VALUE } from './statsFormat'
+import { formatCpuPercent, formatMemory, formatMemoryBinary, NO_VALUE } from './statsFormat'
 
 describe('formatCpuPercent', () => {
   it('distinguishes a genuinely idle container from one that could not be sampled', () => {
@@ -48,5 +48,17 @@ describe('formatMemory', () => {
   it('renders an em dash only when usage itself is missing', () => {
     expect(formatMemory(0)).toBe('0 B')
     expect(formatMemory(null)).toBe(NO_VALUE)
+  })
+})
+
+describe('formatMemoryBinary', () => {
+  it('writes memory in binary units, whole below a gibibyte', () => {
+    expect(formatMemoryBinary(98 * 1024 * 1024)).toBe('98 MiB')
+    expect(formatMemoryBinary(1.5 * 1024 ** 3)).toBe('1.5 GiB')
+    expect(formatMemoryBinary(512)).toBe('512 B')
+  })
+
+  it('keeps an unread value a dash, not zero', () => {
+    expect(formatMemoryBinary(null)).toBe(NO_VALUE)
   })
 })

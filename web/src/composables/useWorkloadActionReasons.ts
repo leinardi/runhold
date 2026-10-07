@@ -81,6 +81,18 @@ export function useWorkloadActionReasons(
       : t('workloads.detail.actionReason.agentOffline')
   })
 
+  // The same answer in the words each action bar button uses for it: an offline agent says what it
+  // takes away (the log stream, the terminal, the runtime actions). It is the first reason given,
+  // ahead of anything about the workload's kind, because it is the one that will clear on its own.
+  // An unconfirmed reachability keeps its own sentence.
+  function offlineReason(kind: 'logs' | 'terminal' | 'runtime'): string {
+    if (!confirmedOffline.value && reachabilityUnknown.value) return blockedReason.value
+    if (kind === 'logs') return t('workloads.detail.actionReason.agentOfflineLogs')
+    if (kind === 'terminal') return t('workloads.detail.actionReason.agentOfflineTerminal')
+
+    return t('workloads.detail.actionReason.agentOfflineRuntime')
+  }
+
   // Restart, Remove and Force refresh dispatch to /api/services/{id}, which only a Swarm workload
   // has an id for. Sending an empty one is not a narrower request but an unfiltered one, so those
   // are disabled instead.
@@ -117,7 +129,7 @@ export function useWorkloadActionReasons(
 
   const logsDisabled = computed(() => !!instanceActionTargetReason.value || isBlocked.value)
   const logsReason = computed(
-    () => instanceActionTargetReason.value ?? (isBlocked.value ? blockedReason.value : undefined),
+    () => (isBlocked.value ? offlineReason('logs') : instanceActionTargetReason.value),
   )
   const inspectDisabled = computed(() => !!inspectTargetReason.value)
 
@@ -138,8 +150,8 @@ export function useWorkloadActionReasons(
       || soleInstanceStopped.value,
   )
   const terminalReason = computed(() => {
+    if (isBlocked.value) return offlineReason('terminal')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (isBlocked.value) return blockedReason.value
     if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
     if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
 
@@ -158,8 +170,8 @@ export function useWorkloadActionReasons(
     if (code === 'controllerUnreachable') {
       return t('workloads.detail.actionReason.controllerUnreachable')
     }
+    if (code === 'agentOffline') return offlineReason('runtime')
     if (swarmOnly.value) return swarmOnlyReason.value
-    if (code === 'agentOffline') return blockedReason.value
     if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
     if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
 
@@ -280,9 +292,14 @@ export function useWorkloadActionReasons(
   const refreshDisabled = computed(
     () => !!refreshBlocked.value || isBlocked.value || actionPending.value,
   )
-  const refreshReason = computed(
-    () => refreshBlocked.value ?? (isBlocked.value ? blockedReason.value : undefined),
-  )
+  // Offline first, then a monitor-only policy — which says why Runhold will not act whatever else
+  // is true of the workload — then whatever the gate refused for.
+  const refreshReason = computed(() => {
+    if (isBlocked.value) return offlineReason('runtime')
+    if (workload.value?.updateState === 'monitor') return t('workloads.detail.actionReason.monitorOnly')
+
+    return refreshBlocked.value ?? undefined
+  })
 
   const actionStates = computed((): WorkloadActionStates => ({
     logs: { disabled: logsDisabled.value, reason: logsReason.value },

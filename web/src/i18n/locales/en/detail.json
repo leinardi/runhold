@@ -41,8 +41,11 @@
       "noLabels": "No labels.",
       "noEnv": "No environment variables."
     },
-    "count": "({n})",
     "overflow": "+{n} more",
+    "activity": {
+      "lastAction": "Last action",
+      "noneRecorded": "No Runhold actions recorded."
+    },
     "actions": {
       "more": "More actions"
     }

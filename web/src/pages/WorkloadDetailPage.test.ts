@@ -222,7 +222,20 @@ describe('WorkloadDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — terminal unavailable')
+  })
+
+  // Each button says what an offline agent takes from it, in the kit's words.
+  it('names what an offline agent takes from each action', async () => {
+    sessionMocks.isAdmin.value = true
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, flags: ['agent-offline'] })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Logs', 'Agent offline — log stream unavailable')
+    expectActionDisabled(wrapper, 'Restart', 'Agent offline — runtime actions disabled')
   })
 
   it('disables the Terminal action for a viewer', async () => {
@@ -285,7 +298,7 @@ describe('WorkloadDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — terminal unavailable')
   })
 
   // service.flags is authoritative when it loaded, but says nothing about reachability if it
@@ -316,7 +329,7 @@ describe('WorkloadDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — terminal unavailable')
   })
 })
 
@@ -1051,7 +1064,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
     await flushPromises()
 
     expect(openedTarget()).toBeUndefined()
-    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — terminal unavailable')
   })
 
   // A standalone workload is always sole-instance and reaches its container through getContainer
@@ -1214,6 +1227,28 @@ describe('WorkloadDetailPage declared labels', () => {
 
     expect(row, 'the identity card must carry a Group row').toBeDefined()
     expect(row!.element.nextElementSibling?.textContent).toBe('edge')
+  })
+
+  // The spec's identity: the service's name, its copyable ID, and where it comes from.
+  it('names the service, offers its ID to copy and says it is a Swarm service', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const keys = wrapper.findAll('.kv .k').map((key) => key.text())
+    expect(keys).toEqual(expect.arrayContaining(['Service name', 'Service ID', 'Source']))
+    const idRow = wrapper.findAll('.kv .k').find((key) => key.text() === 'Service ID')!
+    expect(idRow.element.nextElementSibling?.querySelector('button')).not.toBeNull()
+    const sourceRow = wrapper.findAll('.kv .k').find((key) => key.text() === 'Source')!
+    expect(sourceRow.element.nextElementSibling?.textContent).toBe('Swarm service')
+  })
+
+  // Its own labels, not the column headers of the tables under them.
+  it('labels the runtime tables Published ports, Networks and Mounts', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('.rt-grid .section-label').map((label) => label.text()))
+      .toEqual(['Published ports', 'Networks', 'Mounts'])
   })
 
   it('shows neither when the workload declares neither', async () => {

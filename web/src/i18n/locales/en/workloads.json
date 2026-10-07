@@ -79,7 +79,7 @@
       "back": "Workloads",
       "actionsAriaLabel": "Actions for {name}",
       "noTasks": "No tasks found.",
-      "noChanges": "No changes recorded in this window.",
+      "noChanges": "No Runhold actions or audit entries for this workload yet.",
       "noTimeline": "No Docker events, task changes, or Runhold operations in this window.",
       "timelineError": "Could not load the event timeline. Try again shortly.",
       "timelineLoading": "Loading event timeline…",
@@ -118,6 +118,7 @@
       "emptyNetworks": "No networks reported.",
       "emptyMounts": "No mounts.",
       "ownership": {
+        "swarm": "Swarm service",
         "compose": "Compose service",
         "standalone": "Standalone container"
       },
@@ -132,7 +133,9 @@
         "declaredRef": "Declared ref",
         "noDeclaredRef": "— (no declared reference)",
         "running": "Running digest",
+        "serviceName": "Service name",
         "serviceId": "Service ID",
+        "source": "Source",
         "composeService": "Compose service",
         "composeProject": "Compose project",
         "stack": "Stack",
@@ -141,14 +144,12 @@
         "replicas": "Replicas",
         "mode": "Mode",
         "nodes": "Nodes",
-        "platform": "Platform",
-        "constraints": "Constraints",
-        "updateState": "Update state",
+        "placementConstraints": "Placement constraints",
         "releaseState": "Release state",
         "policySource": "Policy source",
         "reason": "Policy reason",
-        "cpuPct": "CPU%",
-        "memUsage": "Mem",
+        "cpuPct": "CPU",
+        "memUsage": "Memory",
         "ports": "Ports",
         "publishedPorts": "Published ports",
         "mounts": "Mounts"
@@ -175,6 +176,10 @@
       "actionReason": {
         "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
+        "agentOfflineLogs": "Agent offline — log stream unavailable",
+        "agentOfflineTerminal": "Agent offline — terminal unavailable",
+        "agentOfflineRuntime": "Agent offline — runtime actions disabled",
+        "monitorOnly": "Monitor-only — Runhold will not act on this workload.",
         "controllerUnreachable": "Controller unreachable — actions unavailable",
         "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
@@ -204,24 +209,40 @@
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "signals": {
         "agentOffline": {
-          "title": "Agent offline",
-          "body": "Node {node} is unreachable. State may be stale."
+          "title": "This workload runs on a node whose agent is unreachable.",
+          "lastContact": "Last contact {relative}.",
+          "body": "The state below is last-known and may be stale — logs, terminal, restart, refresh, stop, and remove are unavailable until the agent reconnects. Read-only inventory stays visible.",
+          "viewNode": "View node"
         },
         "reachabilityUnknown": {
           "title": "Reachability unknown",
           "body": "Could not confirm whether node {node} is reachable. State may be stale."
         },
         "failed": {
-          "title": "Workload failed",
-          "body": "{running}/{desired} replicas running."
+          "title": "Workload is failed.",
+          "body": "{running}/{desired} replicas running. Review the failed instances and the timeline below to diagnose without opening raw JSON."
         },
         "updating": {
-          "title": "Update in progress",
-          "body": "Service update is rolling out."
+          "title": "Update in progress.",
+          "body": "A rolling task recreation is underway. Avoid triggering another restart or refresh until it settles — runtime mutating actions are paused below."
+        },
+        "rollback": {
+          "detected": "Rollback detected.",
+          "paused": "Rollback paused.",
+          "completed": "Rollback completed."
+        },
+        "registryAuth": {
+          "title": "Image check failed — registry authentication.",
+          "fallback": "Couldn’t authenticate to the registry.",
+          "body": "{reason} Runhold can’t determine whether an update exists, so the update state is shown as registry auth failed rather than a misleading “current”."
+        },
+        "jobCompleted": {
+          "title": "Job completed.",
+          "body": "This is a Swarm job (run-to-completion). Runhold will not automatically restart or update it; re-running is an explicit action."
         },
         "unsupportedLogDriver": {
-          "title": "Unsupported log driver",
-          "body": "Driver \"{driver}\" does not support streaming. Switch to json-file, journald, or local."
+          "title": "Unsupported logging driver.",
+          "body": "The {driver} driver doesn’t expose logs to the Docker API. Opening Logs explains this rather than showing an empty stream."
         }
       },
       "stats": {
@@ -257,7 +278,10 @@
         "restarts": "{count} restarts",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
-        "exitCode": "exit {code}"
+        "exitCode": "exit {code}",
+        "openHint": "open an instance for full runtime detail →",
+        "openContainer": "Open container detail for {name}",
+        "openTask": "Open task details for {name}"
       }
     },
     "instances": {
