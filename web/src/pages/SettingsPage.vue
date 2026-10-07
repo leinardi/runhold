@@ -254,12 +254,6 @@ function toggleReducedMotion() {
   align-items: start;
 }
 
-@media (max-width: 768px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .settings-nav {
   display: flex;
   flex-direction: column;
@@ -292,6 +286,37 @@ function toggleReducedMotion() {
   background: var(--surface-2);
   color: var(--fg);
   border-color: var(--border-subtle);
+}
+
+/* Tablet: the panel takes the full width and the nav becomes a wrapped row above it, as
+   viewports.md says; a 232px side column would leave a settings table too narrow for its cells.
+   minmax(0, 1fr), as the desktop grid has, so a wide table scrolls in its wrap instead of widening
+   the page. */
+@media (max-width: 1024px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+  }
+
+  .set-item {
+    width: auto;
+  }
+}
+
+/* Phone: the nav goes back to a column of full-width items. */
+@media (max-width: 768px) {
+  .settings-nav {
+    flex-direction: column;
+  }
+
+  .set-item {
+    width: 100%;
+  }
 }
 
 .card {

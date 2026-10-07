@@ -7692,6 +7692,618 @@
       }
     },
     {
+      "id": "settings-grid-tablet",
+      "title": "Settings at 1024px: the spec and the kit stack the section nav above the panel (a wrapped row), Vue keeps the 232px side nav until 768px",
+      "match": {
+        "scenarios": [
+          "settings/*"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(Authentication|RBAC|Agents|Registries|Notifications|Maintenance config source|Terminal policy|Audit sinks|Appearance)\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/viewports.md:24",
+          "says": "Tablet ≤ 1024 px: Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:3586-3598",
+          "says": "in the ≤1024px block: .settings-grid { grid-template-columns: 1fr } .settings-nav { flex-direction: row; flex-wrap: wrap; gap: var(--space-1-5) } .set-item { width: auto } — the panel is 916px wide at 1024"
+        },
+        "vue": {
+          "ref": "web/src/pages/SettingsPage.vue:250-261",
+          "says": ".settings-grid { grid-template-columns: 232px minmax(0, 1fr) }, single-column only @media (max-width: 768px); the nav stays a 232px column and the panel is 666px wide at 1024"
+        },
+        "notes": "Found 2026-10-07 while fixing settings-terminal-rowheader-wrap: the narrower panel makes the Terminal table overflow, so its Started cells and row headers wrap. The rule holds the nav buttons' widths at 1024px across every settings scenario."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "viewports.md says settings-grid goes single-column at tablet width, and the kit already does; Vue's side nav leaves the panel too narrow for its tables.",
+        "revisit": null,
+        "on": "2026-10-07"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/SettingsPage.vue: at ≤1024px settings-grid goes single-column and the section nav becomes a wrapped row of auto-width items (kit console.css:3586-3598), keeping the ≤768px rules",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the nine Terminal column widths the wider panel re-measures at 1024px (user answer 2026-10-07): each pairs with a gone one of the same path and kind, only the measured value differing",
+          "done": true
+        }
+      ],
+      "status": "done",
+      "owned": {
+        "settings/agents": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/appearance": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/audit": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/authentication": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/maintenance": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/notifications": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/rbac": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/registries": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "settings/terminal": {
+          "16d9e9ac5e9e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "19d3f86c0c59": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "308374f9e397": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "4f2dbadf55f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8b31e8bf8001": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b5d240efc340": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eaa8b4e76ec5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f545d6401734": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f93ebf0179c7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "5f1d1dbe-8556-40dd-ad05-e4471df611e8",
+          "finishedAt": "2026-10-07T14:32:14.373Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
+    },
+    {
       "id": "settings-row-action-toolbar",
       "title": "Settings Agents and Terminal row actions: kit a bare button (\"Revoke credential for castor\", \"End session on jellyfin\"), Vue wraps it in a toolbar named \"Actions\" on every row",
       "match": {
