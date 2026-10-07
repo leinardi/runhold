@@ -2787,16 +2787,69 @@
         {
           "target": "vue",
           "what": "Sole-instance workload-level actions on container-backed workloads: useWorkloadActionReasons lifts the swarmOnly gate for Restart and Remove when soleInstance resolves (multi-instance keeps the use-the-rows reason); useWorkloadDetailActions dispatches them to restartContainer/deleteContainer for the sole container, confirmed through InstanceActionDialog (Compose/IaC recreation warning, protect-label override); Stop in the overflow menu for Compose and standalone workloads, offered only while the container runs; command palette and deep links read the same gate; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/workloads.md:375 and the Required Actions paragraph: Restart, Stop and Remove resolve to the sole backing container like Logs, Terminal and Inspect; drop \"is not built\" / \"for now\"; docs/STATUS.md row",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "c561800a-c823-4c6c-9d1a-aeefc40a178e",
+          "finishedAt": "2026-10-07T08:24:10.978Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-workload-signals",

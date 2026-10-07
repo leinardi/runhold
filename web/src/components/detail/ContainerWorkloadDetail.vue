@@ -40,13 +40,7 @@ import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
 import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
-import {
-  inspectEnvNames,
-  inspectLogDriver,
-  inspectMounts,
-  inspectNetworks,
-  inspectPorts,
-} from '@/lib/containerInspect'
+import { inspectEnvNames, inspectLogDriver, inspectMounts, inspectNetworks, inspectPorts } from '@/lib/containerInspect'
 import Section from './Section.vue'
 import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
@@ -64,6 +58,7 @@ import SignalStack from './SignalStack.vue'
 import ImageUpdatePanel from './ImageUpdatePanel.vue'
 import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import ActivitySection from './ActivitySection.vue'
+import type { InstanceAction } from './InstanceActionDialog.vue'
 
 const props = defineProps<{
   workload: Workload
@@ -72,6 +67,8 @@ const props = defineProps<{
   blockedReason?: string | undefined
   /** The action bar's Refresh digest gate, which the Image & update card's button shares. */
   refresh: ActionState
+  /** The action bar's Restart, Stop or Remove, for the sole instance's row to confirm. */
+  instanceRequest?: { action: InstanceAction; seq: number } | null
 }>()
 
 // Logs and a terminal are container-scoped, so the page opens its container drawer for whichever
@@ -88,11 +85,11 @@ const isCompose = computed(() => props.identity.kind === 'compose')
 
 // The same list the page's action bar reads, through the same query keys — see
 // useWorkloadInstances.
-const {
-  instances,
-  pending: instancesPending,
-  refresh: refreshInstances,
-} = useWorkloadInstances(() => props.identity)
+const { instances, pending: instancesPending, refresh: refreshInstances } = useWorkloadInstances(() => props.identity)
+
+// The action bar's sole-instance request for the rows. Bound through the script because fallow does
+// not read this template's later bindings and would call the prop unused.
+const instanceRequest = computed(() => props.instanceRequest)
 
 // One instance stands in for the group's runtime shape: inspecting every backing container would
 // fan out a request per instance on every page load. Which one is named in the section header, so
@@ -338,6 +335,7 @@ function openInstance(containerId: string) {
         :instances="instances"
         :pending="instancesPending"
         :refresh="refreshInstances"
+        :request="instanceRequest"
         @open-instance="openInstance"
         @open-runtime="(payload) => emit('open-runtime', payload)"
       />

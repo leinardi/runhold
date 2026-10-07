@@ -29,7 +29,7 @@
   - stands, and the confirmation says so rather than implying Runhold will finish the job on its own.
   -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RotateCcw, ScrollText, Square, SquareTerminal, Trash2 } from '@lucide/vue'
@@ -71,6 +71,11 @@ const props = defineProps<{
   blockedReason?: string | undefined
   /** Re-reads the instance list once a run finishes, so membership drift can be reported. */
   refresh: () => Promise<Container[]>
+  /**
+   * The action bar's Restart, Stop or Remove on a sole-instance workload: the same row action, so
+   * the bar and the row share one confirmation, one protect-label override and one audit path.
+   */
+  request?: { action: InstanceAction; seq: number } | null
 }>()
 
 const emit = defineEmits<{
@@ -97,21 +102,16 @@ const { data: agentsData } = useQuery({
   queryFn: ({ signal }) => listAgents(signal),
 })
 
-const agentStatus = computed(() => {
-  const byId = new Map<string, string | null | undefined>()
-  for (const agent of agentsData.value ?? []) byId.set(agent.agentId, agent.status)
-
-  return byId
-})
+const agentStatus = computed(
+  () => new Map<string, string | null | undefined>((agentsData.value ?? []).map((agent) => [agent.agentId, agent.status])),
+)
 
 function instanceName(instance: Container): string {
   return instance.name.replace(/^\//, '')
 }
 
 function isUnreachable(instance: Container): boolean {
-  if (instance.flags?.includes('agent-offline')) return true
-
-  return isAgentUnreachable(agentStatus.value.get(instance.agentId))
+  return !!instance.flags?.includes('agent-offline') || isAgentUnreachable(agentStatus.value.get(instance.agentId))
 }
 
 function isProtected(instance: Container): boolean {
@@ -171,10 +171,6 @@ function terminalReason(instance: Container): string | undefined {
   if (instance.status !== 'running') return t('workloads.instances.reason.notRunning')
 
   return undefined
-}
-
-function logsReason(instance: Container): string | undefined {
-  return unreachableReason(instance)
 }
 
 function targetFor(instance: Container, action: InstanceAction): InstanceTarget {
@@ -263,6 +259,10 @@ function askOne(instance: Container, action: InstanceAction) {
     targets: [targetFor(instance, action)],
   }
 }
+
+watch(() => props.request?.seq, () => {
+  if (props.request && props.instances.length === 1) askOne(props.instances[0]!, props.request.action)
+}, { immediate: true }) // a deep link can ask before this section has mounted
 
 // The outcome of an action is not visible in the row until inventory catches up, so it is reported
 // here too. A failure that reaches nobody is the same as a failure nobody can act on.
@@ -460,8 +460,8 @@ const busy = computed(() => run.running.value)
               <button
                 type="button"
                 class="iact"
-                :disabled="!!logsReason(instance)"
-                :title="logsReason(instance) ?? t('workloads.detail.action.logs')"
+                :disabled="!!unreachableReason(instance)"
+                :title="unreachableReason(instance) ?? t('workloads.detail.action.logs')"
                 :aria-label="t('workloads.detail.action.logs')"
                 @click="emit('open-runtime', { containerId: instance.containerId, name: instanceName(instance), tab: 'logs' })"
               >

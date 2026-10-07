@@ -26,6 +26,7 @@ import {
   RefreshCw,
   RotateCcw,
   ScrollText,
+  Square,
   SquareTerminal,
   Trash2,
 } from '@lucide/vue'
@@ -68,6 +69,7 @@ const emit = defineEmits<{
   copyId: []
   forceRefresh: []
   remove: []
+  stop: []
 }>()
 
 const { t } = useI18n()
@@ -215,6 +217,15 @@ const imageLabel = computed(() =>
               @click="emit('forceRefresh')"
             >
               <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
+            </DropdownMenuItem>
+            <!-- A container can be stopped; a Swarm service has no stopped state to put it in. -->
+            <DropdownMenuItem
+              v-if="actions.stopOffered"
+              :disabled="actions.stop.disabled"
+              :title="actions.stop.reason"
+              @click="emit('stop')"
+            >
+              <Square :size="15" /> {{ t('workloads.detail.action.stop') }}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

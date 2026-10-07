@@ -52,8 +52,8 @@ const {
   actionStates, blockedReason, isProtected, offersRemoveOverride, removeTaskCount, removeLastSeen,
   showRestartConfirm, showRemoveConfirm, showRefreshConfirm, showComposeRefresh,
   showForceRefreshConfirm, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
-  handleRestart, confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh,
-  handleCopyId,
+  confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh, handleCopyId,
+  instanceRequest, restartWorkload, removeWorkload, stopWorkload,
 } = actions
 </script>
 
@@ -69,12 +69,13 @@ const {
       @back="returnToList(router, 'workloads', '/workloads')"
       @logs="openRuntime('logs')"
       @terminal="openRuntime('terminal')"
-      @restart="handleRestart"
+      @restart="restartWorkload"
       @refresh="openRefreshConfirm"
       @inspect="openRuntime('inspect')"
       @copy-id="handleCopyId"
       @force-refresh="showForceRefreshConfirm = true"
-      @remove="showRemoveConfirm = true"
+      @remove="removeWorkload"
+      @stop="stopWorkload"
     />
 
     <!-- An id that does not decode, or one no workload answers to any more. Checked before the
@@ -102,6 +103,7 @@ const {
       :blocked="isBlocked"
       :blocked-reason="blockedReason || undefined"
       :refresh="actionStates.refresh"
+      :instance-request="instanceRequest"
       @open-runtime="openInstanceRuntime"
       @refresh="openRefreshConfirm"
     />

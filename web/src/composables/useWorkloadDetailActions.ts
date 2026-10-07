@@ -38,6 +38,7 @@ import { useWorkloadActionReasons } from '@/composables/useWorkloadActionReasons
 import { workloadActions } from '@/actions/actionDefs'
 import type { useWorkloadDetailQueries } from '@/composables/useWorkloadDetailQueries'
 import type { Task } from '@/api/tasks'
+import type { InstanceAction } from '@/components/detail/InstanceActionDialog.vue'
 
 type ConfirmAction = 'refresh-digest' | 'restart' | 'remove'
 
@@ -172,6 +173,35 @@ export function useWorkloadDetailActions(
     await handleRestart()
   }
 
+  // A Compose or standalone workload's Restart, Stop and Remove are its sole container's: the
+  // action bar hands them to that instance's row (InstancesSection), whose confirmation states the
+  // Compose recreation warning and offers the protect-label override, so neither is restated here.
+  const instanceRequest = ref<{ action: InstanceAction; seq: number } | null>(null)
+
+  function requestInstanceAction(action: InstanceAction) {
+    instanceRequest.value = { action, seq: (instanceRequest.value?.seq ?? 0) + 1 }
+  }
+
+  function restartWorkload() {
+    if (soleInstance.value) requestInstanceAction('restart')
+    else void handleRestart()
+  }
+
+  function removeWorkload() {
+    if (soleInstance.value) requestInstanceAction('remove')
+    else showRemoveConfirm.value = true
+  }
+
+  function stopWorkload() {
+    if (soleInstance.value) requestInstanceAction('stop')
+  }
+
+  // The keyboard and deep-link path always confirms, a Swarm restart included (see the shortcuts).
+  function confirmRestartFirst() {
+    if (soleInstance.value) requestInstanceAction('restart')
+    else showRestartConfirm.value = true
+  }
+
   async function handleRemove(override: boolean) {
     showRemoveConfirm.value = false
     await mutateWithFeedback({
@@ -272,8 +302,12 @@ export function useWorkloadDetailActions(
       return
     }
 
-    // Restart and remove still dispatch to service endpoints, so both need a service id.
-    if (!service.value) return
+    if (!service.value) {
+      if (action === 'restart' && !restartBlocked.value) requestInstanceAction('restart')
+      if (action === 'remove' && !removeBlocked.value) requestInstanceAction('remove')
+
+      return
+    }
 
     if (action === 'restart' && !queries.isBlocked.value && !inFlight.value) {
       showRestartConfirm.value = true
@@ -289,7 +323,7 @@ export function useWorkloadDetailActions(
   // the param regardless, so the action is lost with no retry and a reload cannot repeat it.
   watchConfirmAction<ConfirmAction>(
     ['refresh-digest', 'restart', 'remove'],
-    () => !!workload.value && (!isSwarm.value || !!service.value) && isAdmin.value,
+    () => !!workload.value && (isSwarm.value ? !!service.value : !containerInstancesPending.value) && isAdmin.value,
     openDeepLinkedConfirm,
   )
 
@@ -327,9 +361,9 @@ export function useWorkloadDetailActions(
       ...(logsDisabled.value ? {} : { L: () => openRuntime('logs') }),
       ...(terminalDisabled.value ? {} : { T: () => openRuntime('terminal') }),
       ...(inspectDisabled.value ? {} : { I: () => openRuntime('inspect') }),
-      ...(restartBlocked.value ? {} : { R: () => { showRestartConfirm.value = true } }),
+      ...(restartBlocked.value ? {} : { R: confirmRestartFirst }),
       ...(refreshDisabled.value ? {} : { D: openRefreshConfirm }),
-      ...(removeBlocked.value ? {} : { X: () => { showRemoveConfirm.value = true } }),
+      ...(removeBlocked.value ? {} : { X: removeWorkload }),
     },
   }))
 
@@ -351,6 +385,10 @@ export function useWorkloadDetailActions(
     openTaskInstance,
     handleRestart,
     confirmRestart,
+    instanceRequest,
+    restartWorkload,
+    removeWorkload,
+    stopWorkload,
     handleRemove,
     handleRefreshDigest,
     confirmComposeRefresh,

@@ -169,6 +169,7 @@
         "inspect": "Inspect",
         "moreActions": "More actions for {name}",
         "copyId": "Copy workload ID",
+        "stop": "Stop",
         "remove": "Remove"
       },
       "actionReason": {

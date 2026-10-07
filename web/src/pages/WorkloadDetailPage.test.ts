@@ -26,6 +26,8 @@ import { RotateCw } from '@lucide/vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
+import InstanceActionDialog from '@/components/detail/InstanceActionDialog.vue'
+import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
@@ -874,15 +876,77 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(listTasks).not.toHaveBeenCalled()
   })
 
-  // Restart posts to /api/services/{id}, and this workload has no service id. An enabled button
-  // would send an empty one, which the tasks endpoint reads as "no filter".
-  it('disables Restart, which has no equivalent for this workload type', async () => {
+  // A sole backing container is the workload's one unambiguous target, so the bar's Restart, Stop
+  // and Remove are that container's, confirmed by the same dialog its instance row opens. Nothing
+  // posts to /api/services/{id}, which this workload has no id for.
+  it.each([
+    ['Restart', 'restart'],
+    ['Remove', 'remove'],
+  ])('confirms %s on the sole backing container through its instance row', async (label, action) => {
     sessionMocks.isAdmin.value = true
+    const { restartService, deleteService } = await import('@/api/mutations')
+    vi.mocked(restartService).mockClear()
+    vi.mocked(deleteService).mockClear()
 
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Restart', 'Not available for this workload type')
+    if (label === 'Restart') {
+      expectActionEnabled(wrapper, label)
+      await actionButton(wrapper, label).find('button').trigger('click')
+    } else {
+      wrapper.findComponent(WorkloadDetailHeader).vm.$emit('remove')
+    }
+    await flushPromises()
+
+    const request = wrapper.findComponent(InstanceActionDialog).props('request')
+    expect(request).toMatchObject({ action, scope: 'one', subject: 'media-web-1' })
+    expect(restartService).not.toHaveBeenCalled()
+    expect(deleteService).not.toHaveBeenCalled()
+  })
+
+  // A deep link opens the same confirmation the bar does, so a Compose workload's lands on its sole
+  // instance's row dialog rather than on a service dialog it has no service for.
+  it.each(['restart', 'remove'])('opens the sole instance confirmation for ?confirm=%s', async (action) => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: action }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(InstanceActionDialog).props('request')).toMatchObject({ action, scope: 'one' })
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('offers Stop on the sole container only while it runs', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const running = mountPage()
+    await flushPromises()
+    const states = running.findComponent(WorkloadDetailHeader).props('actions')
+    expect(states.stopOffered).toBe(true)
+    expect(states.stop).toEqual({ disabled: false, reason: undefined })
+
+    await backedBy([container({ status: 'exited' })])
+    const stopped = mountPage()
+    await flushPromises()
+    expect(stopped.findComponent(WorkloadDetailHeader).props('actions').stop)
+      .toEqual({ disabled: true, reason: 'Container is not running' })
+  })
+
+  // Two instances have no single target: picking one silently would act on a container the
+  // operator did not choose, so the bar sends them to the rows.
+  it('points Restart, Stop and Remove at the rows when there are several instances', async () => {
+    sessionMocks.isAdmin.value = true
+    await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const states = wrapper.findComponent(WorkloadDetailHeader).props('actions')
+    for (const key of ['restart', 'stop', 'remove'] as const) {
+      expect(states[key]).toEqual({ disabled: true, reason: 'Open this from an instance in the Instances section' })
+    }
   })
 
   // Inspect, Logs and Terminal are container-scoped, and a workload with one backing container has

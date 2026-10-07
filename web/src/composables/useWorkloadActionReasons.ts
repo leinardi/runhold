@@ -41,8 +41,11 @@ export interface WorkloadActionStates {
   inspect: ActionState
   forceRefresh: ActionState
   remove: ActionState
+  stop: ActionState
   /** Force refresh is a Refresh-menu sub-action, offered only for the states it applies to. */
   forceRefreshOffered: boolean
+  /** Stop is a container action, offered on a Compose or standalone workload only. */
+  stopOffered: boolean
 }
 
 /**
@@ -92,14 +95,6 @@ export function useWorkloadActionReasons(
 
     return t('workloads.detail.actionReason.agentOfflineRuntime')
   }
-
-  // Restart, Remove and Force refresh dispatch to /api/services/{id}, which only a Swarm workload
-  // has an id for. Sending an empty one is not a narrower request but an unfiltered one, so those
-  // are disabled instead.
-  const swarmOnly = computed(() => !isSwarm.value)
-  const swarmOnlyReason = computed(() =>
-    swarmOnly.value ? t('workloads.detail.actionReason.workloadLevelOnly') : undefined,
-  )
 
   // Logs, Terminal and Inspect are container-scoped endpoints, so they need a target rather than a
   // service id: the Swarm service, or the sole backing container. Why they have none, in one place,
@@ -166,32 +161,41 @@ export function useWorkloadActionReasons(
     () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
     () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value }),
   )
+  // On a Compose or standalone workload, Restart, Stop and Remove act on the sole backing container
+  // through its instance row's confirmation (InstancesSection); with several there is no single
+  // target, and the reason sends the operator to the rows. A Swarm service has its service id.
   const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', (code) => {
     if (code === 'controllerUnreachable') {
       return t('workloads.detail.actionReason.controllerUnreachable')
     }
     if (code === 'agentOffline') return offlineReason('runtime')
-    if (swarmOnly.value) return swarmOnlyReason.value
+    if (instanceActionTargetReason.value) return instanceActionTargetReason.value
     if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
     if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
 
     return undefined
   })
   const restartBlocked = computed(
-    () => swarmOnly.value || restartGateBlocked.value || inFlight.value || actionPending.value,
+    () => !!instanceActionTargetReason.value || restartGateBlocked.value || inFlight.value || actionPending.value,
   )
 
   const { blocked: removeGateBlocked, reason: removeReason } = actionGate('remove', (code) => {
     if (code === 'controllerUnreachable') {
       return t('workloads.detail.actionReason.controllerUnreachable')
     }
-    if (swarmOnly.value) return swarmOnlyReason.value
     if (code === 'agentOffline') return blockedReason.value
+    if (instanceActionTargetReason.value) return instanceActionTargetReason.value
     if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
 
     return undefined
   })
-  const removeBlocked = computed(() => swarmOnly.value || removeGateBlocked.value)
+  const removeBlocked = computed(() => !!instanceActionTargetReason.value || removeGateBlocked.value)
+
+  // Stop exists only for a container: a Swarm service has no stopped state to put it in. It shares
+  // Restart's gate, and a container that is not running has nothing to stop.
+  const stopBlocked = computed(() => restartBlocked.value || soleInstanceStopped.value)
+  const stopReason = computed(() =>
+    restartReason.value ?? (soleInstanceStopped.value ? t('workloads.instances.reason.notRunning') : undefined))
 
   // Force Refresh has no shared action-def entry (it is a Refresh-menu sub-action, not a top-level
   // workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the menu item's
@@ -312,6 +316,8 @@ export function useWorkloadActionReasons(
       reason: forceRefreshReason.value,
     },
     remove: { disabled: removeBlocked.value, reason: removeReason.value },
+    stop: { disabled: stopBlocked.value, reason: stopReason.value },
+    stopOffered: !isSwarm.value,
     // The same predicate as the card overflow (lib/forceRefresh.ts), read off the projection both
     // surfaces render from, so the two never offer the override for different states.
     forceRefreshOffered: forceRefreshEligible(workload.value),
