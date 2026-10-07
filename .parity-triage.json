@@ -6881,22 +6881,80 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx:335: the marker reads \"differs\", as Vue's settings.json does (the callout's wording moved to settings-agents-callout-copy on 2026-10-07)",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over what the marker text re-identifies: the rhea and iapetus differences whose row path carried \"outdated\", and the Build column width re-measured with the shorter word; each pairs with a gone one of the same scenario, layer, path and kind",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "0bde6065842b": "*",
           "e9d9c4c3436a": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "4cdfe546-af9b-4d5a-bcb7-5a64c9e26d46",
+          "finishedAt": "2026-10-07T14:43:17.433Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-callout-copy",

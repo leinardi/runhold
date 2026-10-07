@@ -330,7 +330,7 @@ function AgentsSection({ data, onRevokeAgent }) {
                     <td>
                       <span className="mono" style={{ color: "var(--fg-muted)" }}>{a.version}</span>
                       {a.version !== AGENT_TARGET_VERSION &&
-                          <span className="agent-skew" title={"Controller build is " + AGENT_TARGET_VERSION}>outdated</span>}
+                          <span className="agent-skew" title={"The controller build is " + AGENT_TARGET_VERSION}>differs</span>}
                     </td>
                     <td style={{ color: "var(--fg-muted)" }}>{a.enrolled}</td>
                     <td style={{ color: "var(--fg-muted)" }}>{a.lastSeen}</td>
