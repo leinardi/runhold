@@ -16,7 +16,10 @@
 
 Activity is the full audit/event log for all Runhold operations.
 
-The page header includes an **Export** button.
+The page header includes an **Export** menu. **Export as CSV** and **Export as NDJSON** download
+every event the current filters match, through `GET /api/audit/export` — the whole filtered log,
+not the pages loaded so far. CSV is one row per event with the structured outcome as a JSON cell;
+NDJSON is one audit event object per line, the shape `GET /api/audit` returns.
 
 A filter bar sits above the results — the same bar every list view uses (see the **Filter bar**
 spec card). The audit log has no single exclusive axis, so it uses the search and six facet menus

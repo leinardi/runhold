@@ -329,7 +329,11 @@ function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer, onOpenJob
             </div>
           </div>
           <div className="actions">
-            <button className="btn secondary"><Icon name="download" size={15} />Export</button>
+            {/* Every event the filters match, as GET /api/audit/export streams it (activity-settings.md). */}
+            <OverflowMenu btnClass="btn secondary" icon="download" text="Export" items={[
+              { icon: "sheet", label: "Export as CSV", onClick: () => {} },
+              { icon: "braces", label: "Export as NDJSON", onClick: () => {} }
+            ]} />
           </div>
         </div>
         <FilterBar label="Filter activity" shown={rows.length} total={all.length} unit="events" dirty={dirty} onClear={clearAll}
