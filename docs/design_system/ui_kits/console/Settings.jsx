@@ -160,8 +160,8 @@ function RegistriesSection() {
 const TERMINAL_SESSIONS = [
   {
     id: "4f1c0a2e",
-    container: "jellyfin",
-    node: "castor",
+    container: "media-jellyfin-1",
+    node: "pollux",
     owner: "roberto",
     shell: "/bin/bash",
     state: "attached",
@@ -170,8 +170,8 @@ const TERMINAL_SESSIONS = [
   },
   {
     id: "7b2d5e14",
-    container: "qbittorrent",
-    node: "pollux",
+    container: "open-speed-test",
+    node: "castor",
     owner: "roberto",
     shell: "/bin/sh",
     state: "detached",
