@@ -5112,6 +5112,95 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/audit/export:
+    get:
+      tags: [audit]
+      summary: Export audit events
+      description: >-
+        Every event the GET /api/audit filters match, in the same order, as one download: nothing
+        is paged. The export is pinned to the moment it starts, so an event recorded while it is
+        read does not appear in it. Metadata only, exactly as GET /api/audit returns it: error text
+        is redacted on the way out. A failure after the body has started aborts the response
+        rather than ending the file early.
+      parameters:
+        - name: format
+          in: query
+          description: >-
+            `csv` writes one row per event under a header row, the structured outcome as a JSON
+            cell and free text that a spreadsheet would read as a formula prefixed with an
+            apostrophe. `ndjson` writes one AuditEvent object per line.
+          schema:
+            type: string
+            enum: [csv, ndjson]
+            default: csv
+        - name: actor
+          in: query
+          schema:
+            type: string
+        - name: target_type
+          in: query
+          schema:
+            type: string
+        - name: target_id
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            type: string
+            enum: [success, failure, partial, indeterminate]
+        - name: trigger
+          in: query
+          schema:
+            type: string
+            enum: [manual, schedule, api_token]
+        - name: node_id
+          in: query
+          schema:
+            type: string
+        - name: run_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [desc, asc]
+            default: desc
+      responses:
+        "200":
+          description: >-
+            The export, with `Content-Disposition: attachment` naming it
+            `runhold-audit-<UTC time>.<format>`.
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/x-ndjson:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/audit/{operationId}:
     get:
       tags: [audit]

@@ -22,6 +22,7 @@ package audit
 
 import (
 	"net/http"
+	"net/url"
 	"sort"
 	"time"
 
@@ -105,62 +106,15 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	limit, offset := apierr.ParsePagination(req)
 	queryParams := req.URL.Query()
 
-	filterParams := db.AuditFilterParams{
-		Actor:      queryParams.Get("actor"),
-		TargetType: queryParams.Get("target_type"),
-		TargetID:   queryParams.Get("target_id"),
-		Action:     queryParams.Get("action"),
-		Result:     queryParams.Get("result"),
-		RunID:      queryParams.Get("run_id"),
-		Trigger:    queryParams.Get("trigger"),
-		NodeID:     queryParams.Get("node_id"),
-		Limit:      int64(limit),
-		Offset:     int64(offset),
-	}
-
-	sinceStr := queryParams.Get("since")
-	if sinceStr != "" {
-		since, err := time.Parse(time.RFC3339, sinceStr)
-		if err != nil {
-			apierr.WriteError(
-				resp,
-				http.StatusBadRequest,
-				"invalid_param",
-				"since must be RFC3339 date-time",
-			)
-
-			return
-		}
-
-		filterParams.Since = since.UTC()
-	}
-
-	untilStr := queryParams.Get("until")
-	if untilStr != "" {
-		until, err := time.Parse(time.RFC3339, untilStr)
-		if err != nil {
-			apierr.WriteError(
-				resp,
-				http.StatusBadRequest,
-				"invalid_param",
-				"until must be RFC3339 date-time",
-			)
-
-			return
-		}
-
-		filterParams.Until = until.UTC()
-	}
-
-	switch queryParams.Get("order") {
-	case "", orderDesc:
-	case orderAsc:
-		filterParams.Ascending = true
-	default:
-		apierr.WriteError(resp, http.StatusBadRequest, "invalid_param", "order must be desc or asc")
+	filterParams, invalid := parseFilters(queryParams)
+	if invalid != "" {
+		apierr.WriteError(resp, http.StatusBadRequest, "invalid_param", invalid)
 
 		return
 	}
+
+	filterParams.Limit = int64(limit)
+	filterParams.Offset = int64(offset)
 
 	ctx := req.Context()
 
@@ -205,6 +159,51 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		},
 		Facets: facets,
 	})
+}
+
+// parseFilters reads the filters List and Export share. A non-empty second value is the message of
+// the 400 a malformed parameter answers with.
+func parseFilters(queryParams url.Values) (filterParams db.AuditFilterParams, invalid string) {
+	filterParams = db.AuditFilterParams{
+		Actor:      queryParams.Get("actor"),
+		TargetType: queryParams.Get("target_type"),
+		TargetID:   queryParams.Get("target_id"),
+		Action:     queryParams.Get("action"),
+		Result:     queryParams.Get("result"),
+		RunID:      queryParams.Get("run_id"),
+		Trigger:    queryParams.Get("trigger"),
+		NodeID:     queryParams.Get("node_id"),
+	}
+
+	sinceStr := queryParams.Get("since")
+	if sinceStr != "" {
+		since, err := time.Parse(time.RFC3339, sinceStr)
+		if err != nil {
+			return filterParams, "since must be RFC3339 date-time"
+		}
+
+		filterParams.Since = since.UTC()
+	}
+
+	untilStr := queryParams.Get("until")
+	if untilStr != "" {
+		until, err := time.Parse(time.RFC3339, untilStr)
+		if err != nil {
+			return filterParams, "until must be RFC3339 date-time"
+		}
+
+		filterParams.Until = until.UTC()
+	}
+
+	switch queryParams.Get("order") {
+	case "", orderDesc:
+	case orderAsc:
+		filterParams.Ascending = true
+	default:
+		return filterParams, "order must be desc or asc"
+	}
+
+	return filterParams, ""
 }
 
 // groupFacets sorts the flat per-facet rows into their menus, each ordered by value. Every menu is

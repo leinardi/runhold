@@ -147,6 +147,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 			// Audit log — viewer role sufficient.
 			protectedRouter.Get("/audit", srv.handlers.audit.List)
+			protectedRouter.Get("/audit/export", srv.handlers.audit.Export)
 			protectedRouter.Get("/audit/{operationId}", srv.handlers.audit.Get)
 
 			// Image aggregate endpoints (v0.2).

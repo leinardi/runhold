@@ -2937,6 +2937,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export audit events
+         * @description Every event the GET /api/audit filters match, in the same order, as one download: nothing is paged. The export is pinned to the moment it starts, so an event recorded while it is read does not appear in it. Metadata only, exactly as GET /api/audit returns it: error text is redacted on the way out. A failure after the body has started aborts the response rather than ending the file early.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description `csv` writes one row per event under a header row, the structured outcome as a JSON cell and free text that a spreadsheet would read as a formula prefixed with an apostrophe. `ndjson` writes one AuditEvent object per line. */
+                    format?: "csv" | "ndjson";
+                    actor?: string;
+                    target_type?: string;
+                    target_id?: string;
+                    action?: string;
+                    result?: "success" | "failure" | "partial" | "indeterminate";
+                    trigger?: "manual" | "schedule" | "api_token";
+                    node_id?: string;
+                    run_id?: string;
+                    since?: string;
+                    until?: string;
+                    order?: "desc" | "asc";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The export, with `Content-Disposition: attachment` naming it `runhold-audit-<UTC time>.<format>`. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                        "application/x-ndjson": string;
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit/{operationId}": {
         parameters: {
             query?: never;
