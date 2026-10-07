@@ -2360,6 +2360,15 @@ button {
     align-items: center;
 }
 
+/* Several newer versions: listed in full on their own line under the release line. */
+.rel-all {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1-5);
+    width: 100%;
+}
+
 .rel-chip {
     font-family: var(--font-mono);
     font-size: var(--text-micro);

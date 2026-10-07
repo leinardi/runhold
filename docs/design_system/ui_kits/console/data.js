@@ -335,8 +335,7 @@ window.DL = (function() {
         src: "downloads",
         dest: "/downloads",
         ro: false
-      }],
-      releases: ["5.1.5 available", "5.2.0 available"]
+      }]
     }),
     wl({
       id: "jellyfin", type: "Compose", status: "running", update: "available", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],

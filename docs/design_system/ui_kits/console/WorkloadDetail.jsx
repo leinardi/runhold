@@ -133,15 +133,33 @@ function ContainerBackedSections({ w, rep }) {
   );
 }
 
+/* A release check that could not answer, in the words the console uses. */
+const RELEASE_UNANSWERED = {
+  "check-failed": "Release check failed — Runhold could not list this repository's tags, so it does not know whether a newer version exists.",
+  "scheme-not-understood": "Version scheme not read — The running tag is not a version Runhold reads, so nothing was compared."
+};
+
+/* The server's sentence for why a digest refresh is unavailable (refreshBlockedReason), in its
+   order: an offline agent first, then what the workload's kind allows. infra is the one Compose
+   project no node is configured to refresh. */
+function refreshUnavailableOf(w, instances) {
+  if (w.stale) return "an agent backing this workload is offline";
+  if (w.type === "Swarm") return null;
+  if (w.type === "Standalone") return "digest refresh is not available for this workload type";
+  if (w.compose === "infra") return "this node cannot refresh this Compose project";
+  if (!instances.some((i) => i.state === "running")) return "this workload has no running instance to refresh";
+  return null;
+}
+
 /* Image & update — why an image can or cannot update is first-class
    (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
-function ImagePanel({ w, onRefresh, blocked, inFlight }) {
+function ImagePanel({ w, onRefresh, blocked, inFlight, refreshUnavailable }) {
   const U = UPDATE_BADGE[w.update];
   const digestPinned = w.update === "pinned" && w.pinKind === "digest";
   return (
       <div className="digest">
         <div className="digline"><span className="tag">Declared</span><span
-            className="hash declared">{w.declared === "—" ? "— (no declared reference)" : w.image}</span></div>
+            className="hash declared">{w.image && w.image !== "—" ? w.image : "— (no declared reference)"}</span></div>
         <div className="digline"><span className="tag">Running</span><span className="hash same">{w.running}</span></div>
         {w.remote && (w.update === "available") && (
             <div className="digline"><span className="tag">Remote</span><span className="arrow"><Icon name="arrow-right" size={14} /></span><span
@@ -154,28 +172,29 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
                 : w.update === "registry-auth" ? (w.registryError || "Couldn’t authenticate to the registry to check for updates.")
                     : (U ? U.tip : "")}
           </div>
-          {w.update === "pinned" && w.releases && (
-              <div className="rel-list">
-                <div className="faint" style={{ fontSize: "var(--text-micro)", marginBottom: "var(--space-1)" }}>Newer releases visible (informational
-                  — adopt via IaC):
-                </div>
-                <div className="badge-row">{w.releases.map((r) => <span key={r} className="rel-chip">{r}</span>)}</div>
-              </div>
-          )}
           {w.update === "major" && (
               <div className="rel-list">
                 <span className="rel-chip">{w.major[1]} available — major upgrade needs an IaC change</span>
               </div>
           )}
           {/* Release detection — a newer published tag. Separate signal from the
-            update outcome above, so it is stated separately (principles.md 2.4). */}
-          {w.update !== "major" && hasNewRelease(w) && (
+            update outcome above, so it is stated separately (principles.md 2.4). A check that
+            could not answer says so; nothing newer says nothing. */}
+          {w.update !== "major" && hasNewRelease(w) ? (
               <div className="rel-list">
                 <ReleaseBadge release={w.release} />
                 <span className="faint" style={{ fontSize: "var(--text-micro)" }}>
               Upstream published {releaseLatest(w.release)} · running {w.release.runningTag || "—"} — informational; adopt it in your IaC.
             </span>
+                {(w.release.candidates || []).length > 1 && (
+                    <div className="rel-all">
+                      <span className="faint" style={{ fontSize: "var(--text-micro)" }}>Newer releases visible (informational — adopt via IaC):</span>
+                      {w.release.candidates.map((c) => <span key={c.tag} className="rel-chip">{c.kind === "major" ? c.tag + " major" : c.tag}</span>)}
+                    </div>
+                )}
               </div>
+          ) : w.release && RELEASE_UNANSWERED[w.release.status] && (
+              <div className="rel-list faint" style={{ fontSize: "var(--text-micro)" }}>{RELEASE_UNANSWERED[w.release.status]}</div>
           )}
         </div>
         {w.update === "available" && (
@@ -183,6 +202,7 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
                        disabled={blocked || inFlight}
                        reason={blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"} />
         )}
+        {refreshUnavailable && <p className="spec-note">{refreshUnavailable}</p>}
       </div>
   );
 }
@@ -546,7 +566,8 @@ function WorkloadDetail({
           <div className="col-8">
             <Section icon="layers" title="Image & update"
                      right={<UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} />}>
-              <ImagePanel w={w} onRefresh={onRefresh} blocked={blocked} inFlight={inFlight} />
+              <ImagePanel w={w} onRefresh={onRefresh} blocked={blocked} inFlight={inFlight}
+                          refreshUnavailable={refreshUnavailableOf(w, instances)} />
             </Section>
           </div>
           <div className="col-4">
