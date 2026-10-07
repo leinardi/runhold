@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { apiFetch, appendListParams, listUrl } from './client'
+import { apiDownload, apiFetch, appendListParams, listUrl, type Download } from './client'
 import type { components } from './types.gen'
 
 export type AuditEvent = components['schemas']['AuditEvent']
@@ -63,7 +63,8 @@ export const auditKeys = {
     [...auditKeys.all, 'workload-instances', containerIds] as const,
 }
 
-export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSignal): Promise<ListAuditResponse> {
+// The filters, as the query both the list and the export read.
+function auditQuery(params: ListAuditParams): URLSearchParams {
   const q = new URLSearchParams()
   if (params.actor) q.set('actor', params.actor)
   if (params.targetType) q.set('target_type', params.targetType)
@@ -77,6 +78,20 @@ export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSign
   if (params.until) q.set('until', params.until)
   if (params.facets) q.set('facets', 'true')
   if (params.order) q.set('order', params.order)
+  return q
+}
+
+export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSignal): Promise<ListAuditResponse> {
+  const q = auditQuery(params)
   appendListParams(q, params)
   return apiFetch<ListAuditResponse>(listUrl('/api/audit', q), { signal })
+}
+
+export type AuditExportFormat = 'csv' | 'ndjson'
+
+/** Every event the filters match, as the file GET /api/audit/export streams. Paging is ignored. */
+export function exportAuditEvents(params: ListAuditParams, format: AuditExportFormat): Promise<Download> {
+  const q = auditQuery({ ...params, facets: false })
+  q.set('format', format)
+  return apiDownload(listUrl('/api/audit/export', q), `runhold-audit.${format}`)
 }

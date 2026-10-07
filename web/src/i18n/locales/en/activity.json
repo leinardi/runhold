@@ -29,7 +29,9 @@
       "runIdFilter": "Run {id}…",
       "runIdFilterClear": "Clear run filter",
       "export": "Export",
-      "exportBlocked": "Export available in v0.4",
+      "exportCsv": "Export as CSV",
+      "exportNdjson": "Export as NDJSON",
+      "exportFailed": "Could not export the activity log.",
       "empty": {
         "noMatch": {
           "heading": "No activity matches these filters.",

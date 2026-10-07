@@ -522,3 +522,22 @@ describe('demo resource consumers', () => {
     expect(toNetwork(DL.resources.networks.find((n) => n.name === 'helios_default')!).safeToRemove).toBe('unknown')
   })
 })
+
+describe('demo audit export', () => {
+  // The demo answers the export the way the server does: the whole filtered log, in the server's
+  // columns, rather than the page the list would return.
+  it('exports every matching event in the server columns', async () => {
+    const { exportAuditData, listAuditData } = await import('./adapter/audit')
+    const total = listAuditData(new URLSearchParams({ limit: '1' })).meta.total
+
+    const csv = exportAuditData(new URLSearchParams({ limit: '1' }))
+    const lines = csv.body.trimEnd().split('\r\n')
+    expect(lines[0]).toBe('startedAt,endedAt,operationId,runId,trigger,actor,action,result,targetType,targetId,targetName,nodeId,errorDetails,outcome')
+    expect(lines).toHaveLength(total + 1)
+    expect(csv.filename).toMatch(/^runhold-audit-\d{8}T\d{6}Z\.csv$/)
+
+    const ndjson = exportAuditData(new URLSearchParams({ format: 'ndjson' }))
+    expect(ndjson.body.trimEnd().split('\n').map((line) => JSON.parse(line).operationId))
+      .toEqual(listAuditData(new URLSearchParams({ limit: String(total) })).events.map((e) => e.operationId))
+  })
+})

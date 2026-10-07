@@ -139,7 +139,7 @@
           "ref": "web/src/pages/ActivityPage.vue:275, i18n/locales/en/activity.json:32",
           "says": "disabled, reason \"Export available in v0.4\" — stale: the console is past v0.8"
         },
-        "notes": "No export endpoint exists (api/openapi.yaml has only /api/audit and /api/audit/{operationId}); STATUS.md does not list an audit export. External audit sinks (webhook/syslog) shipped instead."
+        "notes": "No export endpoint exists (api/openapi.yaml has only /api/audit and /api/audit/{operationId}); STATUS.md does not list an audit export. External audit sinks (webhook/syslog) shipped instead. The format was agreed on 2026-10-07: GET /api/audit/export with the list's filters, CSV (default) and NDJSON, streamed whole and viewer-readable like the list; the Export button becomes a menu offering both, on both sides."
       },
       "decision": {
         "kind": "verdict",
@@ -159,11 +159,79 @@
         {
           "target": "vue",
           "what": "Build audit export: an export endpoint over the same filters as GET /api/audit (api/openapi.yaml first, format to be agreed when it is built; metadata only, no secret values) and wire the Activity Export button to it; drop the \"Export available in v0.4\" reason; docs/STATUS.md row",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "MiscViews.jsx Activity Export as a menu (Export as CSV / Export as NDJSON), common.jsx OverflowMenu text and icon props",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md row for the Export menu",
+          "done": true
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md: the Export menu and what it downloads",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "72d89632-4878-4af2-9100-1dde73ffa64d",
+          "finishedAt": "2026-10-07T09:29:44.279Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "activity-fixture-times",

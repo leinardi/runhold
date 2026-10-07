@@ -24,6 +24,7 @@ import type { LogLine } from '@/api/logs'
 import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import type { DateRangeValue } from '@/lib/pickers'
+import { saveFile } from '@/lib/download'
 import { ALL_LOG_SOURCES, type LogSource } from '@/composables/useLogSources'
 import { plainLogText } from '@/composables/useLogLineFormat'
 import type { ShownLogLine } from '@/composables/useLogsDisplay'
@@ -90,12 +91,7 @@ const { t } = useI18n()
 // escapes removed — saved as a text file. This is the same prefix and plain text formatLogLine joins for the search.
 function downloadLogs() {
   const text = props.shownLogLines.map(({ line }) => `${props.formatLogLinePrefix(line)}${plainLogText(line)}`).join('\n')
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = props.downloadName
-  link.click()
-  URL.revokeObjectURL(url)
+  saveFile(new Blob([text], { type: 'text/plain' }), props.downloadName)
 }
 </script>
 

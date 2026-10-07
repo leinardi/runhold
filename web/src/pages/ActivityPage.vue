@@ -21,7 +21,7 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useInfiniteQuery } from '@tanstack/vue-query'
-import { Download, FilterX, History } from '@lucide/vue'
+import { FilterX, History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import type { ListAuditParams, ListAuditResponse } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
@@ -41,7 +41,7 @@ import { countedOptions } from '@/lib/facets'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
-import ActionBtn from '@/components/detail/ActionBtn.vue'
+import ActivityExportMenu from '@/components/ActivityExportMenu.vue'
 import PageHead from '@/components/PageHead.vue'
 
 const { t } = useI18n()
@@ -264,12 +264,7 @@ const activeSheetFilters = computed(
       :sub="t('activity.page.sub')"
     >
       <template #actions>
-        <ActionBtn
-          :icon="Download"
-          :label="t('activity.page.export')"
-          :reason="t('activity.page.exportBlocked')"
-          disabled
-        />
+        <ActivityExportMenu :filters="queryParams" />
       </template>
     </PageHead>
 

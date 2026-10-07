@@ -66,17 +66,12 @@ function recordFailureOutcome(status: number): void {
   recordRestError()
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  if (import.meta.env.VITE_DEMO) {
-    const { demoFetch } = await import('@/demo')
-    return demoFetch<T>(path, options)
-  }
-
+// X-Runhold-CSRF is the controller's CSRF defence for ambient credentials (Basic auth, proxy
+// cookies): a cross-site form cannot set a custom header, so every request of ours carries it.
+function requestHeaders(options: RequestInit): Record<string, string> {
   const { getToken } = useAuthToken()
   const token = getToken()
 
-  // X-Runhold-CSRF is the controller's CSRF defence for ambient credentials (Basic auth, proxy
-  // cookies): a cross-site form cannot set a custom header, so every request of ours carries it.
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -87,26 +82,38 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const response = await sendRequest(path, options, headers)
+  return headers
+}
 
-  if (!response.ok) {
-    recordFailureOutcome(response.status)
+// The error a failed response answers with, recorded against the controller's health first.
+async function failure(response: Response): Promise<ApiError> {
+  recordFailureOutcome(response.status)
 
-    let code = String(response.status)
-    let message = response.statusText
-    let operationId: string | undefined
+  let code = String(response.status)
+  let message = response.statusText
+  let operationId: string | undefined
 
-    try {
-      const body = (await response.json()) as { code?: string; message?: string; operationId?: string }
-      code = body.code ?? code
-      message = body.message ?? message
-      operationId = body.operationId
-    } catch {
-      // use defaults
-    }
-
-    throw new ApiError(response.status, code, message, operationId)
+  try {
+    const body = (await response.json()) as { code?: string; message?: string; operationId?: string }
+    code = body.code ?? code
+    message = body.message ?? message
+    operationId = body.operationId
+  } catch {
+    // use defaults
   }
+
+  return new ApiError(response.status, code, message, operationId)
+}
+
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (import.meta.env.VITE_DEMO) {
+    const { demoFetch } = await import('@/demo')
+    return demoFetch<T>(path, options)
+  }
+
+  const response = await sendRequest(path, options, requestHeaders(options))
+
+  if (!response.ok) throw await failure(response)
 
   recordRestSuccess()
 
@@ -125,4 +132,29 @@ export function appendListParams(q: URLSearchParams, params: { limit?: number; o
 export function listUrl(base: string, q: URLSearchParams): string {
   const qs = q.toString()
   return `${base}${qs ? `?${qs}` : ''}`
+}
+
+/** A file the controller sends as a download, and the name its Content-Disposition gives it. */
+export interface Download {
+  blob: Blob
+  filename: string
+}
+
+// A download carries the same credentials as every other request — a Bearer token cannot ride an
+// <a href> — so it is fetched and handed to the caller as a blob rather than navigated to.
+export async function apiDownload(path: string, fallbackName: string): Promise<Download> {
+  if (import.meta.env.VITE_DEMO) {
+    const { demoDownload } = await import('@/demo')
+    return demoDownload(path)
+  }
+
+  const response = await sendRequest(path, {}, requestHeaders({}))
+
+  if (!response.ok) throw await failure(response)
+
+  recordRestSuccess()
+
+  const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+
+  return { blob: await response.blob(), filename: named?.[1] ?? fallbackName }
 }

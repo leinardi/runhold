@@ -71,6 +71,7 @@ export {
 export {
   listAuditData,
   getAuditData,
+  exportAuditData,
 } from './adapter/audit'
 export {
   listJobsData,

@@ -159,3 +159,45 @@ export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; 
 export function getAuditData(id: string): AuditEvent | undefined {
   return AUDIT_BY_ID.get(id)
 }
+
+// The columns GET /api/audit/export writes (internal/api/audit/export.go), in its order.
+const EXPORT_COLUMNS = [
+  'startedAt', 'endedAt', 'operationId', 'runId', 'trigger', 'actor', 'action', 'result',
+  'targetType', 'targetId', 'targetName', 'nodeId', 'errorDetails', 'outcome',
+] as const
+
+// Free text a spreadsheet would read as a formula gets a leading apostrophe, as the server does.
+const FORMULA_COLUMNS = new Set(['actor', 'targetId', 'targetName', 'nodeId', 'errorDetails'])
+
+function csvCell(column: string, value: unknown): string {
+  let text = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (FORMULA_COLUMNS.has(column) && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
+
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+/** The export the server would stream for these filters: every matching event, not a page. */
+export function exportAuditData(params: URLSearchParams): { body: string; type: string; filename: string } {
+  const all = new URLSearchParams(params)
+  all.delete('offset')
+  all.set('limit', String(ALL_AUDIT.length || 1))
+  const { events } = listAuditData(all)
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+
+  if (params.get('format') === 'ndjson') {
+    return {
+      body: events.map(e => JSON.stringify(e)).join('\n') + (events.length ? '\n' : ''),
+      type: 'application/x-ndjson',
+      filename: `runhold-audit-${stamp}.ndjson`,
+    }
+  }
+
+  const rows = events.map(e =>
+    EXPORT_COLUMNS.map(column => csvCell(column, (e as Record<string, unknown>)[column])).join(','))
+
+  return {
+    body: [EXPORT_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n',
+    type: 'text/csv;charset=utf-8',
+    filename: `runhold-audit-${stamp}.csv`,
+  }
+}

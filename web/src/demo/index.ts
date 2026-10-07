@@ -21,6 +21,8 @@
 
 import { demoControllerLost } from './controllerLost'
 import { dispatch } from './handlers'
+import { exportAuditData } from './adapter'
+import { ApiError } from '@/api/errors'
 
 export async function demoFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   // A simulated controller loss fails the way a real one does in the browser: no response at all.
@@ -51,4 +53,18 @@ export async function demoFetch<T>(path: string, options: RequestInit = {}): Pro
   }
 
   return result as T
+}
+
+// The one download the demo answers: the audit export, built from the same events the list serves.
+export async function demoDownload(path: string): Promise<{ blob: Blob; filename: string }> {
+  if (demoControllerLost.value) {
+    throw new TypeError('Failed to fetch')
+  }
+
+  const [pathname, search = ''] = path.split('?')
+  if (pathname !== '/api/audit/export') throw new ApiError(404, 'not_found', 'not found')
+
+  const file = exportAuditData(new URLSearchParams(search))
+
+  return { blob: new Blob([file.body], { type: file.type }), filename: file.filename }
 }
