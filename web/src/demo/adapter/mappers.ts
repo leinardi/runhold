@@ -19,7 +19,7 @@
 
 import type { components } from '@/api/types.gen'
 import { slugToId } from '../ids'
-import { relativeToISO, DEMO_NOW } from '../time'
+import { fixtureDateToISO, relativeToISO, DEMO_NOW } from '../time'
 import type { DLWorkloadForensics, DLRelease } from '../dataset'
 import { DL } from '../dataset'
 
@@ -246,6 +246,7 @@ export function toService(w: (typeof DL.workloads)[number]): Service & { forensi
     stackName: w.stack ?? w.compose ?? null,
     labels: w.labels ?? {},
     collectedAt: DEMO_NOW,
+    createdAt: fixtureDateToISO(w.created),
     flags: w.flags as Service['flags'],
     forensics: w.forensics ? {
       ...w.forensics,

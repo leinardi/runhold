@@ -23,6 +23,7 @@
 export const FIXTURE_NOW = '2026-06-03T14:05:00.000Z'
 const FIXTURE_NOW_MS = new Date(FIXTURE_NOW).getTime()
 const FIXTURE_DAY = FIXTURE_NOW.slice(0, 10)
+const FIXTURE_DAY_MS = Date.parse(`${FIXTURE_DAY}T00:00:00.000Z`)
 export const DEMO_NOW = new Date().toISOString()
 
 /**
@@ -57,6 +58,22 @@ export function relativeToISO(s: string | undefined | null, baseTime = DEMO_NOW)
   }
 
   return baseTime
+}
+
+/**
+ * Convert a data.js calendar date ("2026-04-02") to midnight UTC of that date, moved with the
+ * fixture clock. A calendar date is not a timestamp, so it moves by whole UTC days — the days
+ * between the fixture day and baseTime's UTC date — and baseTime's time of day never moves it.
+ * Anything but a bare, real YYYY-MM-DD gives null, so the console leaves the value out rather than
+ * showing a wrong one.
+ */
+export function fixtureDateToISO(s: string | undefined | null, baseTime = DEMO_NOW): string | null {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null
+  const dateMs = Date.parse(`${s}T00:00:00.000Z`)
+  // Date.parse rolls an impossible day such as 2026-02-30 into the next month instead of failing.
+  if (Number.isNaN(dateMs) || new Date(dateMs).toISOString().slice(0, 10) !== s) return null
+  const baseDayMs = Date.parse(`${new Date(baseTime).toISOString().slice(0, 10)}T00:00:00.000Z`)
+  return new Date(dateMs + baseDayMs - FIXTURE_DAY_MS).toISOString()
 }
 
 function fromNow(unit: string, n: number, baseTimeMs: number): string {

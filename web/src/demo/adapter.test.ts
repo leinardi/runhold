@@ -541,3 +541,32 @@ describe('demo audit export', () => {
       .toEqual(listAuditData(new URLSearchParams({ limit: String(total) })).events.map((e) => e.operationId))
   })
 })
+
+// Created is a calendar date in data.js. At the fixture clock it must come back as that very date,
+// midnight UTC, on the service and on the workload the console renders from it.
+describe('demo Swarm creation date', () => {
+  let adapter: typeof import('./adapter')
+
+  beforeAll(async () => {
+    const { FIXTURE_NOW } = await import('./time')
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXTURE_NOW)
+    vi.resetModules()
+    adapter = await import('./adapter')
+  })
+
+  afterAll(() => {
+    vi.useRealTimers()
+    vi.resetModules()
+  })
+
+  it('maps traefik\'s data.js created date to its service and workload', () => {
+    const service = adapter.listServicesData(new URLSearchParams()).items.find(s => s.name === 'traefik')
+    expect(service?.createdAt).toBe('2026-04-02T00:00:00.000Z')
+
+    const workload = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items.find(
+      w => w.type === 'swarm' && w.name === 'traefik',
+    )
+    expect(workload?.createdAt).toBe('2026-04-02T00:00:00.000Z')
+  })
+})

@@ -135,7 +135,7 @@ function serviceToWorkload(svc: Service): Workload {
     stale,
     protected: isProtectedFixture(svc.labels),
     ...declaredLabels(svc.labels),
-    createdAt: null,
+    createdAt: svc.createdAt ?? null,
   }
 }
 
