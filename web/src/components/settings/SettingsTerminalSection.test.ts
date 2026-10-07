@@ -66,7 +66,7 @@ const session: TerminalSession = {
   attachCount: 1,
 }
 
-const END_SESSION = 'button[aria-label^="End the terminal session on"]'
+const END_SESSION = 'button[aria-label^="End session on"]'
 
 async function mountSection(sessions: TerminalSession[], queryClient = makeQueryClient()) {
   mocks.listTerminalSessions.mockResolvedValue({ items: sessions, total: sessions.length })
@@ -99,13 +99,20 @@ describe('SettingsTerminalSection', () => {
     const button = (await mountSection([session])).get(END_SESSION)
 
     expect(button.text()).toBe('End session')
-    expect(button.attributes('aria-label')).toBe('End the terminal session on qbittorrent')
+    expect(button.attributes('aria-label')).toBe('End session on qbittorrent')
+  })
+
+  it('puts the end button straight in the actions cell, with no toolbar around it', async () => {
+    const wrapper = await mountSection([session])
+
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false)
+    expect(wrapper.get(END_SESSION).element.parentElement?.classList.contains('col-actions')).toBe(true)
   })
 
   it('names a container without a name by its short ID', async () => {
     const wrapper = await mountSection([{ ...session, containerName: '' }])
 
-    expect(wrapper.get(END_SESSION).attributes('aria-label')).toBe('End the terminal session on deadbeef1234')
+    expect(wrapper.get(END_SESSION).attributes('aria-label')).toBe('End session on deadbeef1234')
   })
 
   it('confirms as consequences on the Runhold side: the container in bold, the steps and the scope', async () => {

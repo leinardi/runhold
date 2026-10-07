@@ -75,7 +75,7 @@ function mountSection(agents: Agent[], targetVersion: string | null = '0.9.0') {
   return mountWithI18n(SettingsAgentsSection, { props: { agentsData: agents, targetVersion } })
 }
 
-const REVOKE = 'button[aria-label^="Revoke the credential of"]'
+const REVOKE = 'button[aria-label^="Revoke credential for"]'
 
 // The confirmation renders through a portal, so what it shows is read off the document.
 function dialogEl(): HTMLElement {
@@ -235,7 +235,16 @@ describe('SettingsAgentsSection revocation', () => {
     const button = mountSection([agent({ hostname: 'castor' })]).get(REVOKE)
 
     expect(button.text()).toBe('Revoke')
-    expect(button.attributes('aria-label')).toBe('Revoke the credential of castor')
+    expect(button.attributes('aria-label')).toBe('Revoke credential for castor')
+  })
+
+  // One action per row needs no toolbar around it: a toolbar named "Actions" on every row is one
+  // more stop that tells a screen reader nothing the row-named button does not.
+  it('puts the revoke button straight in the actions cell', () => {
+    const wrapper = mountSection([agent({ hostname: 'castor' })])
+
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false)
+    expect(wrapper.get(REVOKE).element.parentElement?.classList.contains('col-actions')).toBe(true)
   })
 
   it('says when an already revoked agent was revoked', () => {

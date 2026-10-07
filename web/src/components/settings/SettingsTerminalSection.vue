@@ -244,27 +244,21 @@ async function confirmEndTerminalSession() {
               >
                 {{ t('settings.terminal.sessionEnded') }}
               </span>
-              <div
+              <Button
                 v-else
-                class="qa"
-                role="toolbar"
-                :aria-label="t('settings.terminal.tableActions')"
+                variant="danger"
+                size="sm"
+                :disabled="endingSessionId === session.sessionId"
+                :aria-label="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
+                :title="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
+                @click="endTarget = session"
               >
-                <Button
-                  variant="danger"
-                  size="sm"
-                  :disabled="endingSessionId === session.sessionId"
-                  :aria-label="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
-                  :title="t('settings.terminal.endActionFor', { container: containerLabel(session) })"
-                  @click="endTarget = session"
-                >
-                  <LogOut
-                    :size="13"
-                    aria-hidden="true"
-                  />
-                  {{ t('settings.terminal.endAction') }}
-                </Button>
-              </div>
+                <LogOut
+                  :size="13"
+                  aria-hidden="true"
+                />
+                {{ t('settings.terminal.endAction') }}
+              </Button>
             </td>
           </tr>
         </tbody>

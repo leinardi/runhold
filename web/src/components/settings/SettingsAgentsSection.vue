@@ -224,39 +224,33 @@ function toggleError(agentId: string) {
                   v-if="isAdmin"
                   class="col-actions"
                 >
-                  <div
-                    class="qa"
-                    role="toolbar"
-                    :aria-label="t('settings.agents.tableActions')"
+                  <Button
+                    v-if="!isRevoked(agent)"
+                    variant="danger"
+                    size="sm"
+                    :disabled="revokingAgentId === agent.agentId"
+                    :aria-label="t('settings.agents.revokeAction', { hostname: agent.hostname })"
+                    :title="t('settings.agents.revokeAction', { hostname: agent.hostname })"
+                    @click="revokeTarget = agent"
                   >
-                    <Button
-                      v-if="!isRevoked(agent)"
-                      variant="danger"
-                      size="sm"
-                      :disabled="revokingAgentId === agent.agentId"
-                      :aria-label="t('settings.agents.revokeAction', { hostname: agent.hostname })"
-                      :title="t('settings.agents.revokeAction', { hostname: agent.hostname })"
-                      @click="revokeTarget = agent"
-                    >
-                      <KeyRound
-                        :size="13"
-                        aria-hidden="true"
-                      />
-                      {{ t('settings.agents.revokeButton') }}
-                    </Button>
-                    <!-- An already-revoked agent has nothing left to withdraw; when it was is the
-                         useful answer in its place. -->
-                    <i18n-t
-                      v-else-if="agent.revokedAt"
-                      keypath="settings.agents.revokedAt"
-                      tag="span"
-                      class="faint revoked-at"
-                    >
-                      <template #time>
-                        <RelTime :value="agent.revokedAt" />
-                      </template>
-                    </i18n-t>
-                  </div>
+                    <KeyRound
+                      :size="13"
+                      aria-hidden="true"
+                    />
+                    {{ t('settings.agents.revokeButton') }}
+                  </Button>
+                  <!-- An already-revoked agent has nothing left to withdraw; when it was is the
+                       useful answer in its place. -->
+                  <i18n-t
+                    v-else-if="agent.revokedAt"
+                    keypath="settings.agents.revokedAt"
+                    tag="span"
+                    class="faint revoked-at"
+                  >
+                    <template #time>
+                      <RelTime :value="agent.revokedAt" />
+                    </template>
+                  </i18n-t>
                 </td>
               </tr>
               <tr

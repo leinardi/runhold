@@ -118,7 +118,7 @@ async function openTerminalSection(wrapper: ReturnType<typeof mountPage>) {
 }
 
 // The row's End session button, named for its container rather than by an icon alone.
-const END_SESSION = 'button[aria-label^="End the terminal session on"]'
+const END_SESSION = 'button[aria-label^="End session on"]'
 
 describe('SettingsPage — terminal sessions', () => {
   beforeEach(() => {
@@ -191,7 +191,7 @@ describe('SettingsPage — terminal sessions', () => {
     const rows = wrapper.findAll('.tbl tbody tr')
     const button = rows[1].get(END_SESSION)
     expect(button.text()).toBe('End session')
-    expect(button.attributes('aria-label')).toBe('End the terminal session on qbittorrent')
+    expect(button.attributes('aria-label')).toBe('End session on qbittorrent')
     await button.trigger('click')
     await flushPromises()
 

@@ -1050,6 +1050,43 @@
       }
     },
     {
+      "id": "button-sm-icon-size",
+      "title": "Small buttons: Vue's Button forces 16px icons, the kit's .btn.sm draws 13px, so a small icon button is 3px wider",
+      "match": {
+        "scenarios": [
+          "settings/agents",
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(Revoke credential for|End session on) [^\"]+\"$",
+        "kind": "^width$",
+        "detail": "^(85\\.0px → 88\\.0px|109\\.0px → 112\\.0px)$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/iconography.md",
+          "says": "to check before deciding"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/buttons.css:48, Settings.jsx:349",
+          "says": ".btn.sm { height: 28px; padding: 0 var(--space-2-5); font-size: var(--text-caption) } with <Icon name=\"key-round\" size={13} /> — a 13px icon"
+        },
+        "vue": {
+          "ref": "web/src/components/ui/button/Button.vue (.dl-btn :deep(svg))",
+          "says": ".dl-btn :deep(svg) { width: var(--space-4); height: var(--space-4) } — every Button icon is 16px, overriding <KeyRound :size=\"13\" />"
+        },
+        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding."
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
+    },
+    {
       "id": "card-action-icon-box",
       "title": "Icon-only buttons (card actions, row icon actions, jump and pager arrows): padding, gap and weight differ inside an identical fixed box",
       "match": {
@@ -7445,10 +7482,15 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue and SettingsTerminalSection.vue: drop the role=\"toolbar\" wrapper so the cell holds the bare button (or the Revoked / Session ended text), named \"Revoke credential for {hostname}\" and \"End session on {container}\" as the kit; update settings.json revokeAction/endActionFor and the tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over what the fix re-identifies or newly pairs (user answer 2026-10-07): the Agents and Terminal row names that carried the toolbar's \"Actions\" text, the revoked iapetus cell (\"Revoked\" and a <time>, as Terminal's baselined rows have), and the small-button widths now compared by name (owned by the open cluster button-sm-icon-size)",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "1f215ddcd03e": "*",
@@ -7484,7 +7526,60 @@
           "f0936e978dd7": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "fb6567c2-4c87-4f70-a4b2-f271391e983e",
+          "finishedAt": "2026-10-07T13:58:09.128Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-terminal-rowheader-wrap",
