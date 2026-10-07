@@ -1326,6 +1326,50 @@ describe('WorkloadDetailPage declared labels', () => {
   })
 })
 
+// Created is when Swarm created the service, stated as its UTC date, and never when Runhold last
+// collected it -- a long-lived service would otherwise read as created today.
+describe('WorkloadDetailPage Swarm creation time', () => {
+  const collectedAt = '2026-06-03T14:05:00Z'
+
+  async function serviceCreatedAt(createdAt: string | null) {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, collectedAt, createdAt })
+  }
+
+  function createdRow(wrapper: VueWrapper) {
+    return wrapper.findAll('.kv .k').find((key) => key.text() === 'Created')
+  }
+
+  afterEach(async () => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+  })
+
+  it('shows the UTC date the service was created', async () => {
+    await serviceCreatedAt('2026-04-02T09:30:00Z')
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const row = createdRow(wrapper)
+    expect(row, 'the identity card must carry a Created row').toBeDefined()
+    expect(row!.element.nextElementSibling?.textContent).toBe('2026-04-02')
+    expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleString())
+    expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleDateString())
+  })
+
+  it('leaves the row out when the creation time is unknown', async () => {
+    await serviceCreatedAt(null)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(createdRow(wrapper)).toBeUndefined()
+    expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleString())
+    expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleDateString())
+  })
+})
+
 describe('WorkloadDetailPage release panel', () => {
   beforeEach(() => {
     routeMocks.query = {}

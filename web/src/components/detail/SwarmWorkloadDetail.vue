@@ -46,7 +46,7 @@ import {
   serviceSecretNames,
 } from '@/lib/containerInspect'
 import { formatCpuPercent, formatMemoryBinary, NO_VALUE } from '@/lib/statsFormat'
-import { formatDateTime } from '@/composables/useTimeFormat'
+import { formatUtcDate } from '@/composables/useTimeFormat'
 import { hostnamesOf } from '@/composables/useNodeNames'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
@@ -231,7 +231,9 @@ const identityRows = computed(() => {
     // reading the one the API lifted keeps the vocabulary in one place.
     props.workload.group ? { k: t('workloads.detail.fields.group'), v: props.workload.group, mono: true } : null,
     { k: t('workloads.detail.fields.source'), slot: 'source' },
-    { k: t('workloads.detail.fields.created'), v: formatDateTime(svc.collectedAt), mono: true },
+    // When Swarm created the service, never when Runhold last collected it: an unknown creation time
+    // leaves the row out.
+    svc.createdAt ? { k: t('workloads.detail.fields.created'), v: formatUtcDate(svc.createdAt), mono: true } : null,
   ].filter(Boolean) as { k: string; v?: string | null; mono?: boolean; slot?: string }[]
 })
 

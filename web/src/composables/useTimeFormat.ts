@@ -43,6 +43,19 @@ export function formatDateTime(dateVal: TimeInput | null | undefined, options: {
   return options.dateOnly ? date.toLocaleDateString() : date.toLocaleString()
 }
 
+/**
+ * Calendar date contract: the UTC date as YYYY-MM-DD. The date is stated, not localized, so it reads
+ * the same in every timezone and locale — formatDateTime's dateOnly would move it a day for a viewer
+ * far enough from UTC and spell it per locale. A missing value renders as an em dash; an unparseable
+ * one as "Invalid Date", as formatDateTime does, rather than letting toISOString throw.
+ */
+export function formatUtcDate(dateVal: TimeInput | null | undefined): string {
+  if (isMissing(dateVal)) return MISSING
+  const date = new Date(dateVal)
+  if (Number.isNaN(date.getTime())) return String(date)
+  return date.toISOString().slice(0, 10)
+}
+
 export function formatDateTimeWithZone(dateVal: string | number | Date): string {
   return new Date(dateVal).toLocaleString([], {
     year: 'numeric',

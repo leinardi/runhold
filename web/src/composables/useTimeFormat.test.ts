@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime } from './useTimeFormat'
+import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatUtcDate } from './useTimeFormat'
 
 describe('useTimeFormat utility and composables', () => {
   beforeEach(() => {
@@ -189,5 +189,42 @@ describe('time format contracts reproduce the former local copies', () => {
     expect(formatRelative('2026-06-07T12:00:30Z')).toBe('now')
     expect(formatRelative('not-a-date')).toBe('NaNd ago')
     expect(formatRelative(null)).toBe('—')
+  })
+})
+
+describe('formatUtcDate', () => {
+  const originalTZ = process.env.TZ
+
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ
+    else process.env.TZ = originalTZ
+  })
+
+  it('states the UTC calendar date', () => {
+    expect(formatUtcDate('2026-04-02T09:30:00Z')).toBe('2026-04-02')
+    expect(formatUtcDate(new Date('2026-04-02T00:00:00.000Z'))).toBe('2026-04-02')
+  })
+
+  it('renders a missing value as an em dash', () => {
+    expect(formatUtcDate(null)).toBe('—')
+    expect(formatUtcDate(undefined)).toBe('—')
+    expect(formatUtcDate('')).toBe('—')
+  })
+
+  it('renders an unparseable value as Invalid Date without throwing', () => {
+    expect(formatUtcDate('not a date')).toBe('Invalid Date')
+  })
+
+  // 23:30Z is already the next local day east of UTC and still the previous one far west of it:
+  // the stated date must be the UTC one either way. The offsets prove TZ took effect.
+  it.each([
+    ['Etc/GMT+12', 720],
+    ['Etc/GMT-12', -720],
+    ['Pacific/Kiritimati', -840],
+  ])('keeps 23:30Z on its UTC date under TZ=%s', (zone, offsetMinutes) => {
+    process.env.TZ = zone
+    expect(new Date('2026-04-02T23:30:00Z').getTimezoneOffset()).toBe(offsetMinutes)
+    expect(formatUtcDate('2026-04-02T23:30:00Z')).toBe('2026-04-02')
+    expect(formatUtcDate('2026-04-02T00:30:00Z')).toBe('2026-04-02')
   })
 })
