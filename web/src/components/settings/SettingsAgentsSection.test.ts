@@ -30,6 +30,7 @@ const mocks = await vi.hoisted(async () => {
     invalidateQueries: vi.fn(),
     revokeAgent: vi.fn().mockResolvedValue(undefined),
     isAdmin: { value: true },
+    nodeNames: new Map<string, string>(),
   }
 })
 
@@ -38,6 +39,11 @@ const mocks = await vi.hoisted(async () => {
 vi.mock('@/composables/useSession', async () => {
   const { computed } = await import('vue')
   return { useSession: () => ({ isAdmin: computed(() => mocks.isAdmin.value) }) }
+})
+
+vi.mock('@/composables/useNodeNames', async () => {
+  const { computed } = await import('vue')
+  return { useNodeNames: () => ({ nameOf: computed(() => (id: string) => mocks.nodeNames.get(id) ?? null) }) }
 })
 
 vi.mock('@tanstack/vue-query', () => ({
@@ -84,6 +90,7 @@ function dialogEl(): HTMLElement {
 
 // TableScrollWrap observes its own width for the pinned-column shadow.
 beforeEach(() => {
+  mocks.nodeNames.clear()
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     disconnect() {}
@@ -137,6 +144,17 @@ describe('SettingsAgentsSection', () => {
     const viewer = mountSection([agent()])
     expect(viewer.findAll('thead th').map((th) => th.text())).not.toContain('Actions')
     expect(viewer.find(REVOKE).exists()).toBe(false)
+  })
+
+  it('names the bound node, and falls back to its short ID while the node is unknown', () => {
+    mocks.nodeNames.set('8b2870c3d2a14f0e9c7b', 'castor')
+    const cells = mountSection([
+      agent({ nodeId: '8b2870c3d2a14f0e9c7b' }),
+      agent({ agentId: 'agent-2', nodeId: '5bc41e47bbbb4832' }),
+    ]).findAll('tbody tr > td:first-of-type span.mono')
+
+    expect(cells.map((cell) => cell.text())).toEqual(['castor', '5bc41e47bbbb'])
+    expect(cells[0].attributes('title')).toBe('8b2870c3d2a14f0e9c7b')
   })
 
   it('names an agent bound to no node instead of leaving the cell blank', () => {

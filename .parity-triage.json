@@ -7457,10 +7457,15 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue:147-151: show the bound node's name, joined from the nodes list by nodeId (keep the full ID as the title, fall back to the truncated ID when the node is not listed); tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over rhea's row name, re-identified by the node name replacing the node ID: it pairs with the gone one of the same scenario, layer, path and kind",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "01c68151a01f": "*",
@@ -7473,7 +7478,60 @@
           "fe204ba29749": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-07",
+        "run": {
+          "runId": "64ff2d3a-19f9-41bc-829f-8d80cb02bfcb",
+          "finishedAt": "2026-10-07T14:12:40.292Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-status-wrap",

@@ -28,6 +28,7 @@ import CopyableId from '@/components/detail/CopyableId.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import RelTime from '@/components/RelTime.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
+import { useNodeNames } from '@/composables/useNodeNames'
 import { useSession } from '@/composables/useSession'
 import { formatUtcDate } from '@/composables/useTimeFormat'
 import { useAgentRevoke } from '@/composables/useAgentRevoke'
@@ -41,6 +42,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { isAdmin } = useSession()
+const { nameOf } = useNodeNames()
 const { revokeTarget, revokingAgentId, revokeSteps, confirmRevoke } = useAgentRevoke()
 
 // Keyed by enrolled agent, so this is the one list that can show an agent bound to no node: the
@@ -153,7 +155,7 @@ function toggleError(agentId: string) {
                     v-if="agent.nodeId"
                     class="mono muted"
                     :title="agent.nodeId"
-                  >{{ agent.nodeId.slice(0, 12) }}</span>
+                  >{{ nameOf(agent.nodeId) ?? agent.nodeId.slice(0, 12) }}</span>
                   <span
                     v-else
                     class="pill warn not-bound"
@@ -328,8 +330,11 @@ function toggleError(agentId: string) {
   margin-top: var(--space-0-5);
 }
 
+/* The revoked pill is paired with an icon and a word, never colour alone: the row already carries
+   an offline pill in the same cell, and the two must not be told apart by hue. */
 .not-bound,
-.build {
+.build,
+.agent-revoked {
   white-space: nowrap;
 }
 
@@ -338,12 +343,6 @@ function toggleError(agentId: string) {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-}
-
-/* Paired with an icon and a word, never colour alone: the row is already carrying an offline pill
-   in the same cell, and the two must not be told apart by hue. */
-.agent-revoked {
-  white-space: nowrap;
 }
 
 .revoked-at {
