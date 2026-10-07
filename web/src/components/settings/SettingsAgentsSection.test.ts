@@ -118,6 +118,16 @@ describe('SettingsAgentsSection', () => {
     expect(help.findAll('b').map((b) => b.text())).toEqual(['health', 'Nodes'])
   })
 
+  it('separates the callout sentences', () => {
+    const callout = mountSection([
+      agent({ nodeId: null, version: '0.8.1' }),
+      agent({ agentId: 'agent-2', revokedAt: '2026-09-10T10:00:00Z' }),
+    ]).get('.agents-callout span')
+
+    expect(callout.text()).toMatch(/hidden\. 1 agent on a different build/)
+    expect(callout.text()).toMatch(/outside it\. 1 agent whose credential/)
+  })
+
   it('labels the fleet columns', () => {
     mocks.isAdmin.value = false
     const wrapper = mountSection([agent()])

@@ -95,7 +95,6 @@ function toggleError(agentId: string) {
         </div>
       </div>
     </div>
-    <!-- Health lives on Nodes; this section is the fleet, and says so before it lists one. -->
     <i18n-t
       keypath="settings.agents.help"
       tag="p"
@@ -117,14 +116,15 @@ function toggleError(agentId: string) {
           :size="14"
           aria-hidden="true"
         />
+        <!-- Each sentence carries its own trailing space: the template drops the gap between blocks. -->
         <span>
           <template v-if="unboundCount > 0">
             <b>{{ t('settings.agents.unboundCount', unboundCount) }}</b>
-            {{ t('settings.agents.unboundWhy') }}
+            {{ t('settings.agents.unboundWhy') + ' ' }}
           </template>
           <template v-if="differingCount > 0">
             <b>{{ t('settings.agents.differingCount', differingCount) }}</b>
-            {{ t('settings.agents.differingWhy') }}
+            {{ t('settings.agents.differingWhy') + ' ' }}
           </template>
           <template v-if="revokedCount > 0">
             <b>{{ t('settings.agents.revokedCount', revokedCount) }}</b>
