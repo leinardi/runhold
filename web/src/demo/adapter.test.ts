@@ -86,6 +86,20 @@ describe('demo workloads projection', () => {
     expect(duplicated).toEqual([])
   })
 
+  // The Image & update card names the digest the registry resolved, for a container-backed workload
+  // as for a Swarm service: the projection carries it from the same check as the update state.
+  it('carries the remote digest the fixture declares, on every kind', async () => {
+    const { DL } = await import('./dataset')
+    const items = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+
+    for (const name of ['traefik', 'jellyfin']) {
+      const item = items.find(w => w.name === name)
+      const fixture = DL.workloads.find(w => w.id === name)
+      expect(fixture?.remote).toMatch(/^sha256:/)
+      expect(item?.remoteDigest).toBe(fixture?.remote)
+    }
+  })
+
   it('reports Compose apps as Compose workloads, addressable by their encoded id', () => {
     const items = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
     const compose = items.filter(item => item.type === 'compose')

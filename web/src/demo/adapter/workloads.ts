@@ -99,10 +99,11 @@ function servicePlacement(svc: Service): { nodes: string[]; agentIds: string[] }
 // fixtures carry on the forensics block, and is a different question from image freshness.
 function serviceImageFacts(
   svc: Service,
-): Pick<Workload, 'imageRef' | 'imageDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState'> {
+): Pick<Workload, 'imageRef' | 'imageDigest' | 'remoteDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState'> {
   return {
     imageRef: svc.imageRef,
     imageDigest: svc.imageDigest ?? null,
+    remoteDigest: svc.remoteDigest ?? null,
     imageState: 'uniform',
     updateState: svc.updateState ?? null,
     // Release detection answers per image reference, so a workload reports its service's answer
@@ -235,19 +236,20 @@ function composeRefreshAvailability(
 }
 
 // The image answers for a container-backed workload, from the fixture workload behind its group.
-// Mixed images have neither: release detection answers per image reference, and a group running
+// Mixed images have none: release detection answers per image reference, and a group running
 // several has no single one to answer about.
 function containerImageAnswers(
   declared: (typeof DL.workloads)[number] | undefined,
   mixed: boolean,
-): Pick<Workload, 'updateState' | 'release'> {
-  if (mixed) return { updateState: null, release: undefined }
+): Pick<Workload, 'updateState' | 'release' | 'remoteDigest'> {
+  if (mixed) return { updateState: null, release: undefined, remoteDigest: null }
 
   const update = declared?.update ?? ''
 
   return {
     updateState: overlayRelease(getServiceUpdateState('', update), declared?.release, update),
     release: declared?.release,
+    remoteDigest: declared?.remote && declared.remote !== '—' ? declared.remote : null,
   }
 }
 
