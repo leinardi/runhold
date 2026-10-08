@@ -114,7 +114,8 @@ function computeProblems(data) {
         icon: "image-off",
         sev: "warn",
         title: image.ref,
-        detail: "registry authentication failed",
+        /* The check's own answer when it has one, as the controller reports the problem. */
+        detail: image.checkError || "registry authentication failed",
         view: "images"
       });
   });

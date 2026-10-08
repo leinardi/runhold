@@ -6753,13 +6753,15 @@
       "title": "Job page state signals: spec and kit name the run, registry, error, target and fix; Vue's Last run failed and Registry auth failing are generic",
       "match": {
         "scenarios": [
-          "job/image-check"
+          "job/image-check",
+          "dashboard",
+          "state/controller-lost"
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > alert$",
+        "path": "^main > (alert|region \"Problems\")$",
         "kind": "^changed$",
-        "detail": "^text \"(Last run failed\\.|Registry authentication is failing\\.) "
+        "detail": "^(text \"(Last run failed\\.|Registry authentication is failing\\.) |button \"…o/acme/internal-api:2\\.4 registry authentication failed )"
       },
       "type": "conflict",
       "aspect": "content",
@@ -6806,19 +6808,40 @@
           "target": "upstream",
           "what": "docs/engineering/design-system-upstream.md: record the registryAuth.error change",
           "done": true
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx: the registry-auth problem's detail is the image's checkError, as internal/problems/registry.go uses the check's failure detail; came back on the dashboard after the adapter fix, and the user confirmed on 2026-10-08 that it is the same decision",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the Dashboard problem detail change",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the Problems row kind-label difference re-identified by the image check error (dashboard, state/controller-lost: \"…y authentication failed registry auth failed\" → \"…Registry auth\" now \"…xpired for ghcr.io/acme registry auth failed\" → \"…Registry auth\"), the same undecided difference; approved by the user on 2026-10-08",
+          "done": true
         }
       ],
       "owned": {
+        "dashboard": {
+          "97c41b9d2dca": "*"
+        },
         "job/image-check": {
           "b1e1656551e3": "*"
+        },
+        "state/controller-lost": {
+          "97c41b9d2dca": "*"
         }
       },
       "resolution": {
         "note": null,
         "on": "2026-10-08",
         "run": {
-          "runId": "5f179fe1-c755-494d-88c6-9451d5e52969",
-          "finishedAt": "2026-10-08T16:30:19.032Z",
+          "runId": "e74970bc-e700-4721-bf3e-136b6acf1c2a",
+          "finishedAt": "2026-10-08T17:46:12.929Z",
           "matrix": "full",
           "projects": [
             "light-comfortable-desktop",
