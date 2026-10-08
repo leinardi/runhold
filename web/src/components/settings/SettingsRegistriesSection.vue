@@ -21,6 +21,7 @@
 import { Package } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/EmptyState.vue'
+import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import type { ServerInfo } from '@/api/server'
 
 defineProps<{ serverInfo: ServerInfo | undefined; serverInfoError: boolean }>()
@@ -48,23 +49,25 @@ const { t } = useI18n()
         </div>
       </div>
       <template v-if="serverInfo?.registryHosts?.length">
-        <table class="set-tbl">
-          <thead>
-            <tr>
-              <th>{{ t('settings.registries.tableHost') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="host in serverInfo.registryHosts"
-              :key="host"
-            >
-              <td class="mono">
-                {{ host }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <TableScrollWrap>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ t('settings.registries.tableHost') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="host in serverInfo.registryHosts"
+                :key="host"
+              >
+                <td class="mono">
+                  {{ host }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScrollWrap>
       </template>
       <EmptyState
         v-else-if="serverInfo"
