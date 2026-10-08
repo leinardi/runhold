@@ -32,7 +32,7 @@ import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import PageHead from '@/components/PageHead.vue'
-import { runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
+import { durationLabel, runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -231,7 +231,7 @@ function openJob(jobName: string) {
                 :data-label="t('maintenance.page.tableHeaders.duration')"
                 class="num mono"
               >
-                {{ run.endedAt ? Math.round((new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) / 1000) + 's' : '—' }}
+                {{ durationLabel(run) }}
               </td>
               <td class="col-jump">
                 <router-link

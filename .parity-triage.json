@@ -8422,7 +8422,7 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenancePage.vue:226-231: Duration through durationLabel (web/src/lib/maintenanceOutcome.ts); tests",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -8433,8 +8433,30 @@
           "be801d5ef081": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "c0b2618c-7027-4979-afae-b9ff3b6722e7",
+          "finishedAt": "2026-10-08T15:43:28.511Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "recent-runs-when-format",

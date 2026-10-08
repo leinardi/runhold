@@ -238,7 +238,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "2026-06-03 02:00"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity" (#2)	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "0:12" → "12s"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Scan images (monitor-only)" → "image-scan"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Warning" → "Partial"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "2026-06-02 08:30"	extra	time	present when the harness was adopted

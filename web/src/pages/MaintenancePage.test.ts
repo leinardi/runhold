@@ -146,7 +146,7 @@ describe('MaintenancePage', () => {
     expect(row.attributes('aria-label')).toBe('Open job digest-refresh')
     expect(row.text()).toContain('digest-refresh')
     expect(row.text()).toContain('2 refreshed')
-    expect(row.text()).toContain('12s')
+    expect(row.text()).toContain('0:12')
 
     await row.trigger('click')
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
