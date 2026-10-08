@@ -131,8 +131,10 @@ describe('demo audit adapter', () => {
 // id has to be the one the maintenance adapter serves, or the run-report jump opens nothing.
 describe('demo job.run events', () => {
   it('records one job.run per maintenance run, linked to that run', async () => {
-    const { listMaintenanceRunsData } = await import('@/demo/adapter/maintenance')
-    const runs = listMaintenanceRunsData(new URLSearchParams({ limit: '200' })).items
+    const { listJobsData, listMaintenanceRunsData } = await import('@/demo/adapter/maintenance')
+    // Every run is in its job's own history; the unfiltered list is only the kit's Recent runs.
+    const runs = listJobsData().items.flatMap(job =>
+      listMaintenanceRunsData(new URLSearchParams({ jobName: job.name, limit: '200' })).items)
     const jobRuns = events().filter(e => e.action === 'job.run' && e.runId)
 
     expect(jobRuns.map(e => e.runId).sort()).toEqual(runs.map(r => r.runId).sort())
@@ -140,5 +142,32 @@ describe('demo job.run events', () => {
       const run = runs.find(r => r.runId === event.runId)
       expect(event).toMatchObject({ targetType: 'job', targetId: run?.jobName, actor: run?.actor, trigger: run?.trigger })
     }
+  })
+})
+
+// Recent runs is the kit's own cross-job list, and each row is a run its job's history serves.
+describe('demo recent runs', () => {
+  it('lists data.js\'s maintenanceRuns, newest first, each resolved to its history run', async () => {
+    const { listMaintenanceRunsData, getMaintenanceRunData } = await import('@/demo/adapter/maintenance')
+    const { DL } = await import('@/demo/dataset')
+    const recent = listMaintenanceRunsData(new URLSearchParams({ limit: '20' })).items
+
+    expect(recent).toHaveLength(DL.maintenanceRuns.length)
+    expect(recent.map(run => run.jobName))
+      .toEqual(['image-scan', 'digest-refresh', 'image-scan', 'digest-refresh', 'prune'])
+    expect(recent.map(run => run.status))
+      .toEqual(['partial', 'failed', 'completed', 'completed', 'completed'])
+    for (const run of recent) expect(getMaintenanceRunData(run.runId)?.jobName).toBe(run.jobName)
+  })
+
+  // The runner records every scan run as a dry run; a monitor-only scan never refreshed anything.
+  it('records the scan runs as dry runs, and only those', async () => {
+    const { listJobsData, listMaintenanceRunsData } = await import('@/demo/adapter/maintenance')
+    const runs = listJobsData().items.flatMap(job =>
+      listMaintenanceRunsData(new URLSearchParams({ jobName: job.name, limit: '200' })).items)
+
+    expect(runs.filter(run => run.dryRun).map(run => run.jobType))
+      .toEqual(runs.filter(run => run.jobType === 'scan').map(run => run.jobType))
+    expect(runs.some(run => run.jobType === 'scan')).toBe(true)
   })
 })

@@ -239,47 +239,21 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > button "Open job Weekly prune"	changed	text "Weekly prune 30 4 * * 0 · Weekly · Sun 04:30 UTC · All nodes Enabled 1 target offline Failed last run 2026-06-03 04:30 · Docker daemon returned an I/O er…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	toolbar "Actions for Weekly prune" → "Actions for prune"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	extra	time	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Nightly image digest refresh" → "1d ago image-scan Succeeded 42 skipped 11s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Nightly image digest refresh" → "9h ago prune Failed 1 failed 18s View in activity"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Scan images (monitor-only)" → "12h ago digest-refresh Failed 2 refreshed · 1 failed 47s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Scan images (monitor-only)" → "5h ago image-scan Partial 2 refreshed 12s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	changed	button "Open job Weekly prune" → "1d ago digest-refresh Succeeded 1 refreshed 42s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	extra	button "10d ago prune Succeeded 4 pruned 58s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	extra	button "2d ago digest-refresh Succeeded 42 skipped 40s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	extra	button "3d ago digest-refresh Succeeded 1 refreshed 9s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup	extra	button "3d ago prune Succeeded 3 pruned · 1 failed 67s View in activity"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "0:42" → "11s"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "0:47" → "18s"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "1 refreshed · 2 skipped: pinned tag, monitor-only" → "42 skipped"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2 refreshed · 1 failed: registry auth (internal-api)" → "1 failed"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2026-06-02 02:00" → "1d ago"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "2026-06-03 02:00" → "9h ago"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "Nightly image digest refresh" → "image-scan"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "Nightly image digest refresh" → "prune"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "2026-06-02 02:00"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "2026-06-03 02:00"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity" (#2)	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "0:11" → "47s"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "0:12" → "12s"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "2026-06-02 08:30" → "12h ago"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "2026-06-03 08:31" → "5h ago"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "42 checked · 0 changes (monitor-only)" → "2 refreshed · 1 failed"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "OK" → "Failed"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Partial — helios unreachable; 5 workloads skipped" → "2 refreshed"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Scan images (monitor-only)" → "digest-refresh"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Scan images (monitor-only)" → "image-scan"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Warning" → "Partial"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "2026-06-02 08:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "2026-06-03 08:31"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "View audit entries for this run of Scan images …"	changed	button "View audit entries for this run of Scan images (monitor-only)" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "View audit entries for this run of Scan images …"	changed	button "View audit entries for this run of Scan images (monitor-only)" → "View in activity" (#2)	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "1:07" → "42s"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "2026-05-31 04:30" → "1d ago"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "Reclaimed 1.84 GB · helios skipped: agent offline" → "1 refreshed"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "Weekly prune" → "digest-refresh"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "2026-05-31 04:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "View audit entries for this run of Weekly prune"	changed	button "View audit entries for this run of Weekly prune" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > row "When Job Result Detail Duration Links"	missing	columnheader "Links"	present when the harness was adopted
@@ -351,16 +325,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	maintenance	style	main > button "Run now" #3	padding-left	10px → 0px	present when the harness was adopted
 *	maintenance	style	main > button "Run now" #3	padding-right	10px → 0px	present when the harness was adopted
 *	maintenance	style	main > button "Run now" #3	width	92.0px → 55.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "Detail"	width	326.5px → 239.5px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "Detail"	width	412.3px → 306.7px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "Duration"	width	113.2px → 182.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "Duration"	width	89.6px → 142.2px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "Job"	width	200.8px → 181.7px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "Job"	width	253.5px → 232.6px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "Result"	width	100.3px → 170.4px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "Result"	width	126.6px → 218.2px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	maintenance	style	main > columnheader "When"	width	142.0px → 122.2px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	maintenance	style	main > columnheader "When"	width	179.3px → 156.4px	present when the harness was adopted
 *	node/castor	content	main	changed	heading "castor Online leader Disk pressure" → "castor Online leader"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Agent Online last seen now Docker engine 27.3 10.0.1.11 Swarm role Manager · leader availability active Capacity 8 vCPU 32 GiB RAM Disk reclaimable 8.2 G…	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted

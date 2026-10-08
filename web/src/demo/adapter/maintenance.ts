@@ -163,7 +163,9 @@ function toMaintenanceRun(
     trigger: isManual ? 'manual' : 'schedule',
     actor: isManual ? (entry.trigger.replace(/^manual\s*\S+\s*/i, '').trim() || 'admin') : 'scheduler',
     status: mapRunStatus(entry.outcome),
-    dryRun: false,
+    // A scan is monitor-only: the runner records every scan run as a dry run
+    // (internal/maintenance/runner.go effectiveDryRun), so its changes read "would refresh".
+    dryRun: jobType === 'scan',
     startedAt,
     endedAt,
     summary,
@@ -257,6 +259,17 @@ const JOB_BY_NAME = new Map(ALL_JOBS.map(j => [j.name, j]))
 export const JOB_FIXTURE_BY_NAME = new Map(MAINTENANCE_JOBS_FX.map(fx => [JOB_NAME_BY_FIXTURE_ID[fx.id]!, fx]))
 const MAINT_RUN_BY_ID = new Map(ALL_MAINT_RUNS.map(r => [r.runId, r]))
 
+// Recent runs is data.js's own maintenanceRuns, the cross-job list the kit shows, rather than every
+// job's history flattened. Each row is the history run it names, so it opens the same run report
+// the job's own history does.
+const RECENT_MAINT_RUNS: MaintenanceRun[] = DL.maintenanceRuns.map((recent) => {
+  const fx = MAINTENANCE_JOBS_FX.find(job => job.id === recent.jobId)
+  const index = fx?.history.findIndex(entry => entry.at === recent.t) ?? -1
+  const run = RUNS_BY_FIXTURE_ID.get(recent.jobId)?.[index]
+  if (!run) throw new Error(`demo: recent run ${recent.jobId} at ${recent.t} is in no job's history`)
+  return run
+})
+
 export function listJobsData(): { items: Job[]; total: number } {
   return { items: ALL_JOBS, total: ALL_JOBS.length }
 }
@@ -266,7 +279,8 @@ export function listMaintenanceRunsData(params: URLSearchParams): { items: Maint
   const jobType = params.get('jobType')
   const status = params.get('status')
 
-  let base = ALL_MAINT_RUNS
+  // A job's own history is every run it has; the unfiltered list is the kit's Recent runs.
+  let base = jobName ? ALL_MAINT_RUNS : RECENT_MAINT_RUNS
   if (jobName) base = base.filter(r => r.jobName === jobName)
   if (jobType) base = base.filter(r => r.jobType === jobType)
   if (status) base = base.filter(r => r.status === status)

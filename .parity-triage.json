@@ -5909,9 +5909,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main(?! > table)",
+        "path": "^main(?! > table)|^main > table > rowgroup > button \"Open job [^\"]+\"$",
         "kind": "^changed$",
-        "detail": "→ \"(Open |Actions for |More actions for )?(digest-refresh|image-scan|prune)( Digest refresh)?\"$"
+        "detail": "→ \"(Open |Actions for |More actions for )?(digest-refresh|image-scan|prune)( Digest refresh)?\"( \\(#\\d+\\))?$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -5927,7 +5927,8 @@
         "vue": {
           "ref": "web/src/demo/adapter/maintenance.ts:26-32, api/openapi.yaml Job.name",
           "says": "JOB_NAME_BY_FIXTURE_ID maps to the canonical names (\"canonical names/types come from JobsFromConfig\"); rows, toolbars and the job heading show job.name"
-        }
+        },
+        "notes": "Extended 2026-10-08 to the Recent runs Job cells, which line up with the kit once the demo lists data.js's maintenanceRuns (maint-runs-adapter)."
       },
       "decision": {
         "kind": "verdict",
@@ -5957,9 +5958,13 @@
           "cb67bc8ccace": "*"
         },
         "maintenance": {
+          "11fb744decca": "*",
           "4109cc98fe15": "*",
+          "48bc4758da57": "*",
           "791ff674b7fa": "*",
           "8387290c64ab": "*",
+          "a2f0ef3d67dc": "*",
+          "a58bfe4bdfdf": "*",
           "ef0cbc317685": "*",
           "f9657584dc7b": "*",
           "fdcdb283afbd": "*"
@@ -7167,7 +7172,7 @@
         "layer": "content",
         "path": "^main > table > rowgroup( > button \"Open job [^\"]+\"( > cell \"[^\"]+\")?)?$",
         "kind": null,
-        "detail": "^(?!cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"$|button \"(View audit entries|Open job ))"
+        "detail": "^(?!cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"$|button \"(View audit entries|Open job )|cell \"(Nightly image digest refresh|Scan images \\(monitor-only\\)|Weekly prune)\" → \"(digest-refresh|image-scan|prune)\"( \\(#\\d+\\))?$|cell \"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\" → \"\\d+[smhd] ago\"( \\(#\\d+\\))?$|cell \"\\d+:\\d\\d\" → \"\\d+s\"( \\(#\\d+\\))?$|cell \"[^\"]*(refreshed|failed|checked|Reclaimed|Partial)[^\"]*\" → \"[^\"]*\"( \\(#\\d+\\))?$)"
       },
       "type": "adapter",
       "aspect": null,
@@ -7194,7 +7199,12 @@
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/maintenance.ts:254: Recent runs from DL.maintenanceRuns (job, when, result, detail, duration), resolved to the canonical job names; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/maintenance.ts: a scan run is a dry run, as internal/maintenance/runner.go records it, so its Detail reads \"would refresh\"; tests",
+          "done": true
         }
       ],
       "status": "decided",
@@ -7885,6 +7895,179 @@
       }
     },
     {
+      "id": "recent-runs-detail",
+      "title": "Maintenance Recent runs Detail: kit hand-written prose with causes, Vue runSummaryLine counts (\"2 refreshed · 1 failed\")",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > button \"Open job [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"[^\"]*(refreshed|failed|checked|Reclaimed|Partial)[^\"]*\" → \"[^\"]*\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:59-61",
+          "says": "Recent runs columns: When, Job, Result, Detail, Duration, plus a jump to the run's audit entries; silent on format"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:230, data.js maintenanceRuns detail",
+          "says": "\"2 refreshed · 1 failed: registry auth (internal-api)\", \"Reclaimed 1.84 GB · helios skipped: agent offline\", \"42 checked · 0 changes (monitor-only)\""
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:220-225, web/src/lib/maintenanceOutcome.ts:75",
+          "says": "runSummaryLine(run) ?? \"—\": counts only, \"2 refreshed · 1 failed\", \"3 pruned · 1 failed\", \"2 would refresh\", \"42 skipped\""
+        },
+        "notes": "Surfaced by the maint-runs-adapter fix, which lined the rows up; that fix also made scan runs dry runs, as the runner records them, so a scan reads \"would refresh\". The run list carries the summary counts, not the targets."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The run list reports the summary counts, and the Detail cell says what they are, as the job page's Summary column does (job-run-history-columns).",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js maintenanceRuns detail: runSummaryLine's output for each run (\"2 would refresh\", \"2 refreshed · 1 failed\", \"42 skipped\", \"1 refreshed\", \"3 pruned · 1 failed\"), from the matching job history entry's targets",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "owned": {
+        "maintenance": {
+          "26b12c9a0760": "*",
+          "2ec21dc61490": "*",
+          "30760e925a40": "*",
+          "6aa48c8e6bc2": "*",
+          "c765c2cc909c": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
+    },
+    {
+      "id": "recent-runs-duration-format",
+      "title": "Maintenance Recent runs Duration: kit \"0:47\", Vue \"47s\"",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > button \"Open job [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"\\d+:\\d\\d\" → \"\\d+s\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:59-61",
+          "says": "Recent runs columns: When, Job, Result, Detail, Duration, plus a jump to the run's audit entries; silent on format"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:231",
+          "says": "{rn.duration} — \"0:47\", \"1:07\""
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:226-231",
+          "says": "Math.round(ms / 1000) + \"s\" — \"47s\"; the job page's RunHistoryTable.vue:128 uses durationLabel (lib/maintenanceOutcome.ts:66), \"0:47\""
+        },
+        "notes": "Surfaced by the maint-runs-adapter fix, which lined the rows up."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "One duration form on every run surface: Recent runs goes through durationLabel, as the job page does.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:226-231: Duration through durationLabel (web/src/lib/maintenanceOutcome.ts); tests",
+          "done": false
+        }
+      ],
+      "owned": {
+        "maintenance": {
+          "663582f51fc7": "*",
+          "66ce1ad6f3b6": "*",
+          "830b326bb80c": "*",
+          "be801d5ef081": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
+    },
+    {
+      "id": "recent-runs-when-format",
+      "title": "Maintenance Recent runs When: kit absolute \"2026-06-03 02:00\" (mono), Vue relative \"12h ago\"",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > button \"Open job [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\" → \"\\d+[smhd] ago\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:59-61",
+          "says": "Recent runs columns: When, Job, Result, Detail, Duration, plus a jump to the run's audit entries; silent on format"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:227",
+          "says": "<td className=\"mono subtle\">{rn.t}</td> — \"2026-06-03 02:00\""
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:201-203",
+          "says": "<RelTime :value=\"run.startedAt\" /> — \"12h ago\""
+        },
+        "notes": "Surfaced by the maint-runs-adapter fix, which lined the rows up. Precedent: job-run-when-format decided the job page's Run history When the same way."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Recent runs is a record, as the job page's Run history is: absolute start times in mono scan and compare down the column.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:201-203: When as the absolute start time (YYYY-MM-DD HH:MM, mono), still a <time> (time-element), the same rendering as job-run-when-format's Run history; tests",
+          "done": false
+        }
+      ],
+      "owned": {
+        "maintenance": {
+          "7ca344bd6e20": "*",
+          "8fe02fbc7469": "*",
+          "a12c9a8ceb5a": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
+    },
+    {
       "id": "reltime-under-a-minute",
       "title": "Relative times under a minute: kit \"40s ago\", Vue's RelTime \"now\"",
       "match": {
@@ -8456,6 +8639,7 @@
           "a4792a5e1a79": "*"
         },
         "maintenance": {
+          "0307c3c0d53e": "*",
           "5928e790a1b0": "*",
           "614b1a57d2e2": "*",
           "ec3d2dc6805f": "*"
@@ -8516,8 +8700,13 @@
           "f3fb4ef37514": "*"
         },
         "maintenance": {
+          "1940c2fd5103": "*",
+          "1fab5fc0e845": "*",
           "2011150c8291": "*",
+          "37bdcc4014e3": "*",
+          "556d4dcdc0ba": "*",
           "6e1e857f33c4": "*",
+          "9493df0d980e": "*",
           "aa0f91be331c": "*",
           "ac6d3170d456": "*",
           "be33145c3e0d": "*"
