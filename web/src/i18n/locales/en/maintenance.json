@@ -84,6 +84,7 @@
         "when": "When",
         "trigger": "Trigger",
         "result": "Result",
+        "summary": "Summary",
         "duration": "Duration"
       },
       "empty": "No runs yet.",

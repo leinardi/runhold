@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { ArrowUpRight, ChevronDown, Loader2 } from '@lucide/vue'
 import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/maintenance'
-import { runStatusToOutcome, triggerLabel, durationLabel } from '@/lib/maintenanceOutcome'
+import { runStatusToOutcome, triggerLabel, durationLabel, runSummaryLine } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
 import RelTime from '@/components/RelTime.vue'
 import { formatUtcStamp } from '@/composables/useTimeFormat'
@@ -82,10 +82,10 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
         <th>{{ t('maintenance.history.col.when') }}</th>
         <th>{{ t('maintenance.history.col.trigger') }}</th>
         <th>{{ t('maintenance.history.col.result') }}</th>
+        <th>{{ t('maintenance.history.col.summary') }}</th>
         <th class="num">
           {{ t('maintenance.history.col.duration') }}
         </th>
-        <th aria-hidden="true" />
         <th aria-hidden="true" />
       </tr>
     </thead>
@@ -132,30 +132,38 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             />
           </td>
           <td
+            class="mono rh-sum"
+            :data-label="t('maintenance.history.col.summary')"
+          >
+            {{ runSummaryLine(run) ?? '—' }}
+          </td>
+          <td
             class="num mono"
             :data-label="t('maintenance.history.col.duration')"
           >
             {{ durationLabel(run) }}
           </td>
-          <!-- The two trailing cells are the row's own affordances — a jump link and the expand
-               chevron — not data about the run, so they carry no label to read out beside them. -->
-          <td class="col-jump">
-            <router-link
-              :to="{ path: '/activity', query: { runId: run.runId } }"
-              class="iconact"
-              :aria-label="t('common.action.viewInActivity')"
-              @click.stop
-              @keydown.enter.stop
-            >
-              <ArrowUpRight :size="14" />
-            </router-link>
-          </td>
-          <td class="rh-chev">
-            <ChevronDown
-              :size="14"
-              :class="{ rotated: expandedRunId === run.runId }"
-              aria-hidden="true"
-            />
+          <!-- The trailing cell holds the row's own affordances — a jump link and the expand
+               chevron — not data about the run, so it carries no label to read out beside them. -->
+          <td class="col-links">
+            <span class="rh-links">
+              <router-link
+                :to="{ path: '/activity', query: { runId: run.runId } }"
+                class="iconact"
+                :aria-label="t('common.action.viewInActivity')"
+                @click.stop
+                @keydown.enter.stop
+              >
+                <ArrowUpRight :size="14" />
+              </router-link>
+              <span class="rh-chev">
+                <ChevronDown
+                  :size="14"
+                  :class="{ rotated: expandedRunId === run.runId }"
+                  aria-hidden="true"
+                />
+              </span>
+            </span>
           </td>
         </tr>
         <tr
@@ -208,13 +216,23 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
   font-variant-numeric: tabular-nums;
 }
 
-.col-jump {
-  width: 32px;
+.rh-sum {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.col-links {
+  text-align: right;
+}
+
+.rh-links {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .rh-chev {
-  width: 24px;
-  text-align: center;
+  display: inline-flex;
   color: var(--fg-faint);
 }
 

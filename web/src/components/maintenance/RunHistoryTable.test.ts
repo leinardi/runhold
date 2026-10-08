@@ -50,7 +50,7 @@ describe('RunHistoryTable', () => {
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] })
     await flushPromises()
 
-    const link = wrapper.find('.col-jump a')
+    const link = wrapper.find('.col-links a')
     expect(link.attributes('href')).toBe('/activity?runId=r1')
   })
 
@@ -93,9 +93,23 @@ describe('RunHistoryTable', () => {
     expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 02:00')
   })
 
+  // maintenance.md § Run history: When · Trigger · Result · Summary · Duration.
+  it('summarizes each run from its counts', async () => {
+    const wrapper = mountTable({
+      runs: [
+        makeRun({ runId: 'r1', endedAt, summary: { scanned: 42, updated: 2, skipped: 2, failed: 1 } }),
+        makeRun({ runId: 'r2', endedAt }),
+      ],
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-run-id="r1"] .rh-sum').text()).toBe('2 refreshed · 1 failed')
+    expect(wrapper.find('[data-run-id="r2"] .rh-sum').text()).toBe('—')
+  })
+
   // viewports.md: the table flips to cards at <= 768px, where the hidden column headers are replaced
-  // by each cell's own data-label. The two trailing cells are the row's affordances — a jump link
-  // and the expand chevron — and carry none, because there is no column name worth reading beside a
+  // by each cell's own data-label. The trailing cell holds the row's affordances — a jump link and
+  // the expand chevron — and carries none, because there is no column name worth reading beside a
   // button.
   it('labels every data cell for the mobile card reflow', async () => {
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] })
@@ -106,6 +120,6 @@ describe('RunHistoryTable', () => {
     const labels = wrapper.find('[data-run-id="r1"]').findAll('td')
       .map((cell) => cell.attributes('data-label'))
 
-    expect(labels).toEqual(['When', 'Trigger', 'Result', 'Duration', undefined, undefined])
+    expect(labels).toEqual(['When', 'Trigger', 'Result', 'Summary', 'Duration', undefined])
   })
 })

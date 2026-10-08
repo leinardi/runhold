@@ -141,12 +141,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#2)	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#3)	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	extra	cell	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	extra	cell (#2)	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	extra	cell (#3)	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	missing	cell "42 checked · 0 refreshed · 2 skipped · 40 current"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	missing	cell "42 checked · 1 refreshed · 2 skipped · 39 current"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	missing	cell "42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "2026-06-01 02:00"	extra	time	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "2026-06-02 02:00"	extra	time	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "2026-06-03 02:00"	extra	time	present when the harness was adopted
@@ -154,7 +148,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "View audit entries for the run at 2026-06-02 02…"	changed	button "View audit entries for the run at 2026-06-02 02:00" → "View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "View audit entries for the run at 2026-06-03 02…"	changed	button "View audit entries for the run at 2026-06-03 02:00" → "View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "When Trigger Result Summary Duration Links"	missing	columnheader "Links"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > row "When Trigger Result Summary Duration Links"	missing	columnheader "Summary"	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted

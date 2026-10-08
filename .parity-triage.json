@@ -6446,10 +6446,10 @@
         {
           "target": "vue",
           "what": "web/src/components/maintenance/RunHistoryTable.vue:73-143: a Summary column (runSummaryLine), the chevron inside the links cell, no separate chevron column; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "0e9affb24287": "*",
@@ -6459,6 +6459,124 @@
           "77a99df22e24": "*",
           "7ce4e06ac206": "*",
           "9f94f9436bd8": "*"
+        }
+      },
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "00f49471-c236-4162-9b4c-b0b7405e538d",
+          "finishedAt": "2026-10-08T17:26:26.293Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "job-run-summary-counts",
+      "title": "Job page Run history Summary: kit hand-writes \"42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable\", Vue the short Recent runs line \"2 refreshed · 1 failed\"",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"\\d+ checked [^\"]*\" → \"[^\"]*\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/maintenance.md §10.7, docs/features/ui/maintenance.md:95",
+          "says": "The run report lists Scanned: 42 · Updated: 4 · Skipped: 36 · Failed: 2; Run history — When · Trigger · Result · Summary · Duration, silent on the Summary wording"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:67, data.js maintenance history summary",
+          "says": "{run.summary}: \"42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable\", \"42 checked · 1 refreshed · 2 skipped · 39 current\", \"42 checked · 0 refreshed · 2 skipped · 40 current\""
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/RunHistoryTable.vue (Summary cell), web/src/lib/maintenanceOutcome.ts runSummaryLine",
+          "says": "\"2 refreshed · 1 failed\" / \"1 refreshed\" / \"42 skipped\", the Recent runs Detail line"
+        },
+        "notes": "Surfaced by the job-run-history-columns fix, which added the Summary column. The API counts scanned, updated, skipped and failed; an up-to-date or unreachable target is a skipped one (internal/maintenance/runner.go), so the kit's current and unreachable are not counts it has."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Run history is the record: the Summary carries every count the run report has, \"42 checked · 2 refreshed · 39 skipped · 1 failed\".",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/lib/maintenanceOutcome.ts and RunHistoryTable.vue: the Summary cell lists scanned (checked), updated (refreshed / would refresh / pruned / would prune), skipped and failed; tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js: every maintenance history summary is the four counts the run reports, as the demo derives them",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the history summary change",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "53fca13b9988": "*",
+          "b77d1e9ad0ae": "*",
+          "e72d7161e72b": "*"
         }
       },
       "resolution": null
