@@ -525,6 +525,19 @@ describe('demo resource consumers', () => {
     expect(config).toMatchObject({ safeToRemove: 'in-use', removalEligible: true })
   })
 
+  // data.js dates them as calendar days, which the demo shifts with its clock like any fixture date.
+  it('dates configs and secrets on the day data.js names', async () => {
+    const { toConfig, toSecret } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+    const { fixtureDateToISO } = await import('./time')
+
+    const config = toConfig(DL.resources.configs.find((c) => c.name === 'traefik_static')!)
+    const secret = toSecret(DL.resources.secrets.find((s) => s.name === 'vault_unseal_key')!)
+    expect(config.createdAt).toBe(fixtureDateToISO('2026-05-22'))
+    expect(secret.createdAt).toBe(fixtureDateToISO('2026-01-04'))
+    expect(config.createdAt).not.toBeNull()
+  })
+
   // Incomplete evidence is an unknown, never a safe zero.
   it('reports unknown safety where data.js cannot establish a count', async () => {
     const { toNetwork } = await import('./adapter/mappers')
