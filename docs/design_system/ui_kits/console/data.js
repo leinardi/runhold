@@ -1395,21 +1395,21 @@ window.DL = (function() {
       { name: "pg_backup_2025", driver: "local", mountpoint: "/var/lib/docker/volumes/pg_backup_2025/_data", lastUsed: "212d ago", protected: true }
     ],
     configs: [
-      { name: "traefik_static", created: "12d ago", labels: ["com.docker.stack.namespace=edge"] },
-      { name: "gateway_routes", created: "34d ago", labels: ["com.docker.stack.namespace=edge"] },
-      { name: "promtail_legacy", created: "210d ago", labels: [] }
+      { name: "traefik_static", created: "2026-05-22", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "gateway_routes", created: "2026-04-30", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "promtail_legacy", created: "2025-11-05", labels: [] }
     ],
     /* Every secret a workload declares has a row here, so the derived "Used by
        services" count and the consumers panel describe the same cluster the
        workload list does. `smtp_password` is declared by nothing on purpose — it
        is the unused, safe-to-remove case. */
     secrets: [
-      { name: "pg_password", created: "30d ago" },
-      { name: "cf_dns_token", created: "30d ago" },
-      { name: "registry_token", created: "30d ago" },
-      { name: "pay_webhook_secret", created: "62d ago" },
-      { name: "vault_unseal_key", created: "150d ago" },
-      { name: "smtp_password", created: "30d ago" }
+      { name: "pg_password", created: "2026-05-04" },
+      { name: "cf_dns_token", created: "2026-05-04" },
+      { name: "registry_token", created: "2026-05-04" },
+      { name: "pay_webhook_secret", created: "2026-04-02" },
+      { name: "vault_unseal_key", created: "2026-01-04" },
+      { name: "smtp_password", created: "2026-05-04" }
     ],
     /* `running` is the digest the node actually runs (known locally, always
        present); `remote` is what the reference resolves to at the registry — it
