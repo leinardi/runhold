@@ -6202,12 +6202,12 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js maintenanceJobs (and every reference to those names, e.g. Activity rows and maintenanceRuns): name the jobs digest-refresh, image-scan, prune",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
@@ -6215,7 +6215,7 @@
           "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "1fbb965309bb": "*",
@@ -6243,7 +6243,60 @@
           "fdcdb283afbd": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "d5289e9f-dd69-46b3-9786-61273e5afa40",
+          "finishedAt": "2026-10-08T16:08:06.946Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "job-registry-alert-adapter",
@@ -7604,7 +7657,7 @@
         "layer": "content",
         "path": "^main > table > rowgroup( > button \"Open job [^\"]+\"( > cell \"[^\"]+\")?)?$",
         "kind": null,
-        "detail": "^(?!cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"$|button \"(View audit entries|Open job )|cell \"(Nightly image digest refresh|Scan images \\(monitor-only\\)|Weekly prune)\" → \"(digest-refresh|image-scan|prune)\"( \\(#\\d+\\))?$|cell \"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\" → \"\\d+[smhd] ago\"( \\(#\\d+\\))?$|cell \"\\d+:\\d\\d\" → \"\\d+s\"( \\(#\\d+\\))?$|cell \"[^\"]*(refreshed|failed|checked|Reclaimed|Partial)[^\"]*\" → \"[^\"]*\"( \\(#\\d+\\))?$)"
+        "detail": "^(?!time$|cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"$|button \"(View audit entries|Open job )|cell \"(Nightly image digest refresh|Scan images \\(monitor-only\\)|Weekly prune)\" → \"(digest-refresh|image-scan|prune)\"( \\(#\\d+\\))?$|cell \"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\" → \"\\d+[smhd] ago\"( \\(#\\d+\\))?$|cell \"\\d+:\\d\\d\" → \"\\d+s\"( \\(#\\d+\\))?$|cell \"[^\"]*(refreshed|failed|checked|Reclaimed|Partial)[^\"]*\" → \"[^\"]*\"( \\(#\\d+\\))?$)"
       },
       "type": "adapter",
       "aspect": null,
@@ -7639,7 +7692,7 @@
           "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "maintenance": {
           "032c270dabd6": "*",
@@ -7669,7 +7722,60 @@
           "f5de0c9c73db": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "d5289e9f-dd69-46b3-9786-61273e5afa40",
+          "finishedAt": "2026-10-08T16:08:06.946Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "maintenance-file-managed",
@@ -8381,8 +8487,13 @@
           "26b12c9a0760": "*",
           "2ec21dc61490": "*",
           "30760e925a40": "*",
+          "4bfd49dd143d": "*",
+          "4c0506c1c163": "*",
           "6aa48c8e6bc2": "*",
-          "c765c2cc909c": "*"
+          "c73d1b14e4b6": "*",
+          "c765c2cc909c": "*",
+          "eaf827cc71a0": "*",
+          "f1ac3eff54b8": "*"
         }
       },
       "resolution": null,
@@ -9037,9 +9148,14 @@
           "e98006c31b2e": "*"
         },
         "maintenance": {
+          "4216c04d50c8": "*",
+          "5c77d71d08e0": "*",
           "7ecc8effa2e5": "*",
           "93170ea46f75": "*",
           "9be5915b09cf": "*",
+          "af5720f1a5e0": "*",
+          "cffc02a4faf3": "*",
+          "d0adf246a685": "*",
           "d1eac34f6a0c": "*",
           "d8ad7a45e3f1": "*"
         }
@@ -14377,13 +14493,21 @@
         },
         "maintenance": {
           "227c4725bf27": "*",
+          "22a37dc61b87": "*",
+          "27367d35c380": "*",
           "2c984e330dc1": "*",
           "3a54c5eda65b": "*",
           "6e44342c8859": "*",
           "738c774fd7e0": "*",
+          "746c87899e78": "*",
           "7cad7a63da09": "*",
           "a8b8d088bcb2": "*",
-          "b7f17668c6c3": "*"
+          "b7f17668c6c3": "*",
+          "c51dceef6392": "*",
+          "e6b2f80df264": "*",
+          "e72a76d3aded": "*",
+          "ee7ae6ad7fa9": "*",
+          "f148a95e4ffc": "*"
         },
         "resources/images": {
           "0ed11e36b557": "*",

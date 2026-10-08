@@ -1548,7 +1548,7 @@ window.DL = (function() {
        runToast : what a manual "Run now" reports on completion in this kit. */
   const maintenance = [
     {
-      id: "image-check", category: "digest-refresh", name: "Nightly image digest refresh",
+      id: "image-check", category: "digest-refresh", name: "digest-refresh",
       schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
       source: "file", configSource: "/config/runhold.yaml",
@@ -1621,7 +1621,7 @@ window.DL = (function() {
     },
 
     {
-      id: "image-scan", category: "scan", name: "Scan images (monitor-only)",
+      id: "image-scan", category: "scan", name: "image-scan",
       schedule: "Daily · 08:30 UTC", cron: "30 8 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 18h", nextAt: "2026-06-04 08:30 UTC",
       source: "file", configSource: "/config/runhold.yaml",
@@ -1651,7 +1651,7 @@ window.DL = (function() {
     },
 
     {
-      id: "prune", category: "prune", name: "Weekly prune",
+      id: "prune", category: "prune", name: "prune",
       schedule: "Weekly · Sun 04:30 UTC", cron: "30 4 * * 0", scope: "All nodes", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 4d", nextAt: "2026-06-07 04:30 UTC",
       source: "file", configSource: "/config/runhold.yaml",
@@ -1734,7 +1734,7 @@ window.DL = (function() {
     {
       t: "2026-06-03 08:31",
       jobId: "image-scan",
-      job: "Scan images (monitor-only)",
+      job: "image-scan",
       outcome: "warn",
       detail: "Partial — helios unreachable; 5 workloads skipped",
       duration: "0:12"
@@ -1742,7 +1742,7 @@ window.DL = (function() {
     {
       t: "2026-06-03 02:00",
       jobId: "image-check",
-      job: "Nightly image digest refresh",
+      job: "digest-refresh",
       outcome: "fail",
       detail: "2 refreshed · 1 failed: registry auth (internal-api)",
       duration: "0:47"
@@ -1750,7 +1750,7 @@ window.DL = (function() {
     {
       t: "2026-06-02 08:30",
       jobId: "image-scan",
-      job: "Scan images (monitor-only)",
+      job: "image-scan",
       outcome: "ok",
       detail: "42 checked · 0 changes (monitor-only)",
       duration: "0:11"
@@ -1758,7 +1758,7 @@ window.DL = (function() {
     {
       t: "2026-06-02 02:00",
       jobId: "image-check",
-      job: "Nightly image digest refresh",
+      job: "digest-refresh",
       outcome: "ok",
       detail: "1 refreshed · 2 skipped: pinned tag, monitor-only",
       duration: "0:42"
@@ -1766,7 +1766,7 @@ window.DL = (function() {
     {
       t: "2026-05-31 04:30",
       jobId: "prune",
-      job: "Weekly prune",
+      job: "prune",
       outcome: "ok",
       detail: "Reclaimed 1.84 GB · helios skipped: agent offline",
       duration: "1:07"

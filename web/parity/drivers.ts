@@ -113,7 +113,7 @@ export const proto: SideDriver = {
   workloadLabel: (name) => `Open ${name}`,
   containerCard: (page, name) =>
     page.getByRole('main').getByRole('button', { name: `Open container detail for ${name}`, exact: true }),
-  jobLabel: (job) => ({ 'image-check': 'Open job Nightly image digest refresh' })[job],
+  jobLabel: (job) => ({ 'image-check': 'Open job digest-refresh' })[job],
   settingsSectionLabel: (section) => SETTINGS_LABELS[section],
 }
 
