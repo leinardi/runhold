@@ -6571,7 +6571,7 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenanceJobDetailPage.vue signals and maintenance.json: titles \"Last run failed.\" / \"Registry authentication is failing.\"; bodies name the last run's start time and failure, and the registry (from the failing target's image), the error where the API has it, the target(s) and Settings → Registries, as the kit words them; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",

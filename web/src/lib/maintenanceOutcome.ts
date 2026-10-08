@@ -92,8 +92,10 @@ export function hasOfflineTarget(targets: TargetResult[] | undefined): boolean {
   return !!targets?.some(target => target.detail === AGENT_OFFLINE_DETAIL)
 }
 
-export function hasRegistryAuthFailure(targets: TargetResult[] | undefined): boolean {
-  return !!targets?.some(target => target.detail === REGISTRY_AUTH_FAILED_DETAIL)
+// The targets the registry refused the credential for, which the runner records under its own
+// fixed detail (internal/maintenance/outcome.go registryFailureDetail).
+export function registryAuthFailures(targets: TargetResult[] | undefined): TargetResult[] {
+  return (targets ?? []).filter(target => target.detail === REGISTRY_AUTH_FAILED_DETAIL)
 }
 
 // A target node's agent must be online to actually run anything on it (mirrors

@@ -176,13 +176,13 @@ describe('demo recent runs', () => {
 describe('demo registry-auth run targets', () => {
   it('reports the failed-auth target with the detail the runner records', async () => {
     const { listJobsData, getMaintenanceRunData } = await import('@/demo/adapter/maintenance')
-    const { hasRegistryAuthFailure } = await import('@/lib/maintenanceOutcome')
+    const { registryAuthFailures } = await import('@/lib/maintenanceOutcome')
     const job = listJobsData().items.find(item => item.name === 'digest-refresh')
     const lastRun = getMaintenanceRunData(job!.lastRun!.runId)
 
     expect(lastRun?.targets?.find(target => target.targetName === 'internal-api')?.detail)
       .toBe('registry auth failed')
-    expect(hasRegistryAuthFailure(lastRun?.targets)).toBe(true)
+    expect(registryAuthFailures(lastRun?.targets).map(target => target.targetName)).toEqual(['internal-api'])
   })
 
   // The job page finds the Images record a failing target's registry is read from by this reference.

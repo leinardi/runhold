@@ -40,14 +40,9 @@ import {
 import { maintenanceKeys, listJobs, listMaintenanceRuns, getMaintenanceRun, type Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
+import { useJobSignals } from '@/composables/useJobSignals'
 import { describeCron } from '@/lib/cron'
-import {
-  runStatusToOutcome,
-  hasOfflineTarget,
-  hasRegistryAuthFailure,
-  unreachableTargetNodes,
-  allTargetNodesUnreachable,
-} from '@/lib/maintenanceOutcome'
+import { runStatusToOutcome, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
@@ -138,48 +133,7 @@ const pinnedRun = computed(() => {
 
 const displayRuns = computed(() => (pinnedRun.value ? [pinnedRun.value, ...historyRuns.value] : historyRuns.value))
 
-// Signals — most urgent first.
-// fallow-ignore-next-line complexity
-const signals = computed(() => {
-  const list: Array<{
-    variant: 'danger' | 'warn' | 'info'
-    title: string
-    body: string
-    actionTo?: string
-    actionLabel?: string
-  }> = []
-  if (!job.value) return list
-  if (lastRunFull.value?.status === 'failed') {
-    list.push({ variant: 'danger', title: t('maintenance.detail.signals.lastRunFailed.title'), body: t('maintenance.detail.signals.lastRunFailed.body') })
-  }
-  if (hasRegistryAuthFailure(lastRunFull.value?.targets)) {
-    list.push({ variant: 'danger', title: t('maintenance.detail.signals.registryAuthFailing.title'), body: t('maintenance.detail.signals.registryAuthFailing.body') })
-  }
-  // Live signal, distinct from the retrospective one below: this reads the job's *current*
-  // target set (job.targetNodes), not the last run's per-target detail strings, so it reflects
-  // an agent that went offline since the last run too.
-  if (offlineJobTargets.value.length) {
-    const hostnames = offlineJobTargets.value.map(n => n.hostname).join(', ')
-    list.push({
-      variant: 'warn',
-      title: t('maintenance.detail.signals.targetNodeUnreachable.title'),
-      body: t('maintenance.detail.signals.targetNodeUnreachable.body', { hosts: hostnames }),
-      // Only when there is a node page to send them to: a Compose workload on a plain Docker host
-      // has no Swarm node, and a link built from its agent ID would resolve to nothing.
-      actionTo: offlineJobTargets.value.length === 1 && offlineJobTargets.value[0]!.nodeId
-        ? `/nodes/${offlineJobTargets.value[0]!.nodeId}`
-        : undefined,
-      actionLabel: t('maintenance.detail.signals.targetNodeUnreachable.viewNode'),
-    })
-  }
-  if (hasOfflineTarget(lastRunFull.value?.targets)) {
-    list.push({ variant: 'warn', title: t('maintenance.detail.signals.nodeUnreachable.title'), body: t('maintenance.detail.signals.nodeUnreachable.body') })
-  }
-  if (!job.value.enabled) {
-    list.push({ variant: 'info', title: t('maintenance.detail.signals.jobDisabled.title'), body: t('maintenance.detail.signals.jobDisabled.body') })
-  }
-  return list
-})
+const signals = useJobSignals(job, lastRunFull)
 
 const scheduleLine = computed(() => (job.value ? describeCron(job.value.schedule) : ''))
 
@@ -244,7 +198,6 @@ const scheduleRows = computed(() => {
 
 // Run now / dry run / admin gating
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
-const offlineJobTargets = computed(() => unreachableTargetNodes(job.value?.targetNodes))
 const allJobTargetsOffline = computed(() => allTargetNodesUnreachable(job.value?.targetNodes))
 const offlineBlockedReason = computed(() =>
   allJobTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
