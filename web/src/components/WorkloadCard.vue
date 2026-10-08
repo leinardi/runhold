@@ -799,7 +799,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
 }
 
 .fv {
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   color: var(--fg);
   min-width: 0;
   overflow: hidden;
@@ -828,7 +828,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
   align-items: center;
   gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-2-5);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
 

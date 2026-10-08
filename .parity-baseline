@@ -469,20 +469,4 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	workloads	content	main > list "Workloads"	missing	button "Open backup-runner"	present when the harness was adopted
 *	workloads	content	main > list "Workloads"	missing	button "Open payments"	present when the harness was adopted
 *	workloads	content	main > list "Workloads" > button "Open api-gateway" > status	changed	text "Updating" → "Pending"	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open api-gateway"	height	241.0px → 239.0px	re-identified by the demo's current update state (demo-update-current-null): the restored Current pill changes only the card text excerpt or the narrow card height
-*	workloads	style	main > button "Open backup-runner"	height	241.0px → 239.0px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	workloads	style	main > button "Open coredns"	height	241.0px → 239.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	workloads	style	main > button "Open coredns"	height	241.0px → 239.0px	re-identified by the demo's current update state (demo-update-current-null): the restored Current pill changes only the card text excerpt or the narrow card height
-*	workloads	style	main > button "Open internal-api"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open jellyfin"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open open-speed-test"	height	241.0px → 239.0px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-*	workloads	style	main > button "Open payments"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open postgres"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open prometheus"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open qbittorrent"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open rabbitmq"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open redis-cache"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open traefik"	height	241.0px → 239.0px	present when the harness was adopted
-*	workloads	style	main > button "Open vault"	height	241.0px → 239.0px	present when the harness was adopted
 *	workloads	style	main > heading "Workloads"	width	681.0px → 599.0px	present when the harness was adopted
