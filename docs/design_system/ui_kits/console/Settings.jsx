@@ -116,7 +116,7 @@ function RegistriesSection() {
   return (
       <div>
         <SecHead title="Registries"
-                 desc="Registries Runhold pulls from to check for digest updates, configured via the controller's config file — there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret." />
+                 desc="Private registries Runhold authenticates to when it checks for digest updates, configured in the controller's config file — there is no in-console editor. A registry not listed here is checked anonymously." />
         <div className="tbl-wrap" style={{ marginTop: "var(--space-3)" }}>
           <table className="tbl">
             <thead>
@@ -135,7 +135,7 @@ function RegistriesSection() {
         </div>
         <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
           <Icon name="info" size={14} />
-          <span>Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images.</span>
+          <span>Credentials are read from secret files or environment variables and never displayed. A failing registry only blocks update checks for its own images.</span>
         </div>
       </div>
   );
