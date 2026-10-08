@@ -27,7 +27,7 @@ import { maintenanceKeys, listJobs, listMaintenanceRuns, type Job } from '@/api/
 import { useJobRun } from '@/composables/useJobRun'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
-import RelTime from '@/components/RelTime.vue'
+import UtcStamp from '@/components/UtcStamp.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
@@ -198,8 +198,11 @@ function openJob(jobName: string) {
               @click="openJob(run.jobName)"
               @keydown.enter="openJob(run.jobName)"
             >
-              <td :data-label="t('maintenance.page.tableHeaders.when')">
-                <RelTime :value="run.startedAt" />
+              <td
+                :data-label="t('maintenance.page.tableHeaders.when')"
+                class="mono subtle stamp"
+              >
+                <UtcStamp :value="run.startedAt" />
               </td>
               <td
                 :data-label="t('maintenance.page.tableHeaders.job')"
@@ -345,6 +348,10 @@ function openJob(jobName: string) {
 
 .subtle {
   color: var(--fg-subtle);
+}
+
+.stamp {
+  font-size: var(--text-caption);
 }
 
 .num {

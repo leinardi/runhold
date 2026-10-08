@@ -8473,7 +8473,7 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenancePage.vue:201-203: When as the absolute start time (YYYY-MM-DD HH:MM, mono), still a <time> (time-element), the same rendering as job-run-when-format's Run history; tests",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -8483,8 +8483,31 @@
           "a12c9a8ceb5a": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "a6be1fa5-6029-4b04-951f-f6f93ff37a38",
+          "finishedAt": "2026-10-08T15:21:44.306Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "reltime-under-a-minute",
@@ -9124,11 +9147,16 @@
           "2011150c8291": "*",
           "37bdcc4014e3": "*",
           "556d4dcdc0ba": "*",
+          "5b572a33fb21": "*",
           "6e1e857f33c4": "*",
+          "8c2b0656a533": "*",
           "9493df0d980e": "*",
+          "99482547ccc0": "*",
           "aa0f91be331c": "*",
           "ac6d3170d456": "*",
-          "be33145c3e0d": "*"
+          "be33145c3e0d": "*",
+          "cabdc4b632f7": "*",
+          "d29ed170f0a6": "*"
         }
       },
       "resolution": null

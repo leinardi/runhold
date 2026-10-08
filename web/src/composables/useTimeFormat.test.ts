@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatUtcDate } from './useTimeFormat'
+import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatUtcDate, formatUtcStamp } from './useTimeFormat'
 
 describe('useTimeFormat utility and composables', () => {
   beforeEach(() => {
@@ -226,5 +226,32 @@ describe('formatUtcDate', () => {
     expect(new Date('2026-04-02T23:30:00Z').getTimezoneOffset()).toBe(offsetMinutes)
     expect(formatUtcDate('2026-04-02T23:30:00Z')).toBe('2026-04-02')
     expect(formatUtcDate('2026-04-02T00:30:00Z')).toBe('2026-04-02')
+  })
+})
+
+describe('formatUtcStamp', () => {
+  const originalTZ = process.env.TZ
+
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ
+    else process.env.TZ = originalTZ
+  })
+
+  it('states the UTC date and time to the minute', () => {
+    expect(formatUtcStamp('2026-06-03T02:00:41Z')).toBe('2026-06-03 02:00')
+  })
+
+  // The column sits under a UTC badge, so a viewer far from UTC still reads the UTC time.
+  it('keeps the UTC time whatever the timezone', () => {
+    process.env.TZ = 'Etc/GMT-12'
+
+    expect(new Date('2026-06-03T23:30:00Z').getTimezoneOffset()).toBe(-720)
+    expect(formatUtcStamp('2026-06-03T23:30:00Z')).toBe('2026-06-03 23:30')
+  })
+
+  it('renders a missing value as an em dash and an unparseable one as Invalid Date', () => {
+    expect(formatUtcStamp(null)).toBe('—')
+    expect(formatUtcStamp('')).toBe('—')
+    expect(formatUtcStamp('not a date')).toBe('Invalid Date')
   })
 })

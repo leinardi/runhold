@@ -151,6 +151,18 @@ describe('MaintenancePage', () => {
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
   })
 
+  // Recent runs is a record under a UTC badge: its times compare down the column as stamps.
+  it('dates a recent run by its UTC start to the minute, in a <time>', async () => {
+    jobsFixture = []
+    runsFixture = [completedRun]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const when = wrapper.get('tr.rowlink time')
+    expect(when.text()).toBe('2026-07-04 04:00')
+    expect(when.attributes('datetime')).toBe('2026-07-04T04:00:00.000Z')
+  })
+
   // MaintJobRow renders its own (always-open-false) ConfirmDialog per row; the page-level
   // one for the DryRunSheet path is declared last in the template, so it's always the last match.
   function pageDialog(wrapper: ReturnType<typeof mountPage>) {

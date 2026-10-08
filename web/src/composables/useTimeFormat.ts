@@ -56,6 +56,18 @@ export function formatUtcDate(dateVal: TimeInput | null | undefined): string {
   return date.toISOString().slice(0, 10)
 }
 
+/**
+ * Record time contract: the UTC date and time to the minute as YYYY-MM-DD HH:MM, for a column of past
+ * runs under a UTC badge, which is scanned and compared down its length rather than read as an age.
+ * A missing value renders as an em dash; an unparseable one as "Invalid Date", as formatUtcDate does.
+ */
+export function formatUtcStamp(dateVal: TimeInput | null | undefined): string {
+  if (isMissing(dateVal)) return MISSING
+  const date = new Date(dateVal)
+  if (Number.isNaN(date.getTime())) return String(date)
+  return date.toISOString().slice(0, 16).replace('T', ' ')
+}
+
 export function formatDateTimeWithZone(dateVal: string | number | Date): string {
   return new Date(dateVal).toLocaleString([], {
     year: 'numeric',
