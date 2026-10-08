@@ -59,6 +59,7 @@ export type ResourceColumn<Row> = ColumnBase & (
   | { cell: 'yesNo'; flag(row: Row): boolean }
   | { cell: 'usedBy'; sortKey: string; unknownInCell?: boolean }
   | { cell: 'date'; date(row: Row): string | null | undefined }
+  | { cell: 'utcDate'; date(row: Row): string | null | undefined }
   | { cell: 'labels'; labels(row: Row): string[] }
   | { cell: 'safeToRemove' }
   | { cell: 'protected'; flag(row: Row): boolean }
@@ -214,7 +215,7 @@ export const CONFIGS: RemovableKind<SwarmConfig> = {
   metadataOnlyNote: false,
   columns: [
     { cell: 'rowhead', label: (t) => t('resources.table.configs.name'), sortKey: 'name', text: (row) => row.name },
-    { cell: 'date', label: (t) => t('resources.table.configs.created'), date: (row) => row.createdAt },
+    { cell: 'utcDate', label: (t) => t('resources.table.configs.created'), date: (row) => row.createdAt },
     { cell: 'usedBy', label: (t) => t('resources.table.configs.usedBy'), sortKey: 'usedBy' },
     { cell: 'labels', label: (t) => t('resources.table.configs.labels'), labels: (row) => fmtLabels(row.labels) },
     { cell: 'safeToRemove', label: (t) => t('resources.table.configs.safeToRemove') },
@@ -254,7 +255,7 @@ export const SECRETS: RemovableKind<SwarmSecret> = {
   metadataOnlyNote: true,
   columns: [
     { cell: 'rowhead', label: (t) => t('resources.table.secrets.name'), sortKey: 'name', text: (row) => row.name },
-    { cell: 'date', label: (t) => t('resources.table.secrets.created'), date: (row) => row.createdAt },
+    { cell: 'utcDate', label: (t) => t('resources.table.secrets.created'), date: (row) => row.createdAt },
     { cell: 'usedBy', label: (t) => t('resources.table.secrets.usedBy'), sortKey: 'usedBy' },
     // A secret's labels are never listed: the column is kept for the shape the other kinds share.
     { cell: 'labels', label: (t) => t('resources.table.secrets.labels'), labels: () => [] },

@@ -453,6 +453,17 @@ describe('ResourcesPage consumer safety', () => {
     }
   })
 
+  // Created is a calendar date, stated in UTC as Settings → Agents' Enrolled is, not localized.
+  it('prints configs and secrets Created as the UTC date', async () => {
+    for (const tab of ['configs', 'secrets'] as const) {
+      startTab = tab
+      queryItems[tab] = [{ ...resourceFixtures[tab][0], createdAt: '2026-05-21T23:30:00Z' }]
+
+      const cell = (await mountPage()).get('tbody td[data-label="Created"]')
+      expect(cell.text()).toBe('2026-05-21')
+    }
+  })
+
   // sortResourceRows compares usedBy on array length rather than handing it to sortRows, which
   // stringifies. The shared helper happens to agree for this shape (String of an array of objects
   // grows monotonically with length), so this asserts the ordering contract rather than that one

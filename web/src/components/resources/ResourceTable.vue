@@ -33,7 +33,7 @@ import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useSession } from '@/composables/useSession'
-import { formatDateTime } from '@/composables/useTimeFormat'
+import { formatDateTime, formatUtcDate } from '@/composables/useTimeFormat'
 import type { SortDir } from '@/lib/sortRows'
 import type { RemovableKind, RemovableRow } from '@/pages/resources/kinds'
 
@@ -196,6 +196,13 @@ function canAttemptRemoval(row: RemovableRow): boolean {
                 class="subtle"
               >
                 {{ formatDateTime(col.date(row), { dateOnly: true }) }}
+              </td>
+              <td
+                v-else-if="col.cell === 'utcDate'"
+                :data-label="col.label(t)"
+                class="subtle"
+              >
+                {{ formatUtcDate(col.date(row)) }}
               </td>
               <td
                 v-else-if="col.cell === 'labels'"
