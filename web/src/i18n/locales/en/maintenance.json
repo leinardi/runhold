@@ -10,7 +10,8 @@
         "job": "Job",
         "result": "Result",
         "detail": "Detail",
-        "duration": "Duration"
+        "duration": "Duration",
+        "links": "Links"
       },
       "noRuns": "No maintenance runs yet.",
       "openJobAriaLabel": "Open job {name}",
@@ -88,7 +89,8 @@
         "trigger": "Trigger",
         "result": "Result",
         "summary": "Summary",
-        "duration": "Duration"
+        "duration": "Duration",
+        "links": "Links"
       },
       "empty": "No runs yet.",
       "expandAriaLabel": "Expand per-target results for the run at {when}",

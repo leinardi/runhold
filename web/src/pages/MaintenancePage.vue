@@ -185,7 +185,7 @@ function openJob(jobName: string) {
               <th class="num">
                 {{ t('maintenance.page.tableHeaders.duration') }}
               </th>
-              <th aria-hidden="true" />
+              <th :aria-label="t('maintenance.page.tableHeaders.links')" />
             </tr>
           </thead>
           <tbody>

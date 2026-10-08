@@ -180,6 +180,18 @@ describe('MaintenancePage', () => {
     expect(jump.attributes('aria-label')).toBe(`View audit entries for this run of ${completedRun.jobName}`)
   })
 
+  // The links column has a header a screen reader can announce, though it shows no text.
+  it('names the links column header', async () => {
+    jobsFixture = []
+    runsFixture = [completedRun]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const last = wrapper.findAll('thead th').at(-1)!
+    expect(last.attributes('aria-label')).toBe('Links')
+    expect(last.attributes('aria-hidden')).toBeUndefined()
+  })
+
   // MaintJobRow renders its own (always-open-false) ConfirmDialog per row; the page-level
   // one for the DryRunSheet path is declared last in the template, so it's always the last match.
   function pageDialog(wrapper: ReturnType<typeof mountPage>) {

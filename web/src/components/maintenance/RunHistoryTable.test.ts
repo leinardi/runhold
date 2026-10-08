@@ -57,6 +57,13 @@ describe('RunHistoryTable', () => {
     expect(link.find('svg').attributes('width')).toBe('13')
   })
 
+  it('names the links column header', () => {
+    const last = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })] }).findAll('thead th').at(-1)!
+
+    expect(last.attributes('aria-label')).toBe('Links')
+    expect(last.attributes('aria-hidden')).toBeUndefined()
+  })
+
   // Every row carries a jump, so each one is named for its own run.
   it('names the jump for the run it opens', async () => {
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:00Z', endedAt })] })

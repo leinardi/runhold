@@ -86,7 +86,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
         <th class="num">
           {{ t('maintenance.history.col.duration') }}
         </th>
-        <th aria-hidden="true" />
+        <th :aria-label="t('maintenance.history.col.links')" />
       </tr>
     </thead>
     <tbody>
