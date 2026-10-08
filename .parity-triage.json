@@ -5549,12 +5549,12 @@
           "ref": "web/src/components/resources/ImagesTable.vue",
           "says": "Registry <td class=\"faint\"> sans 13px; Running digest <td class=\"mono faint\"> 13px"
         },
-        "notes": "The widths are the consequence: Registry 112 vs 104, Last checked 119 vs 103, Running digest 175 vs 164."
+        "notes": "The widths are the consequence: Registry 112 vs 104, Last checked 119 vs 103, Running digest 175 vs 164. The Last checked width comes from the kit’s .imgtbl .lc in mono, not from the Registry and digest cells; the user confirmed on 2026-10-08 it is the same decision."
       },
       "decision": {
         "kind": "verdict",
         "winner": "kit",
-        "text": null,
+        "text": "Registry and the digests in mono caption; and the Last checked age in mono, confirmed by the user the same day as the same decision once its own cause was found.",
         "rationale": "Machine values read as machine values: Registry and the digests in mono caption.",
         "revisit": null,
         "on": "2026-10-08"
@@ -5571,12 +5571,65 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/resources/ImagesTable.vue: Registry mono caption subtle; Running and Remote digests mono caption muted, no wrap, as the kit’s .dg; tests",
-          "done": false
+          "what": "web/src/components/resources/ImagesTable.vue: Registry mono caption subtle; Running and Remote digests mono caption muted, no wrap, as the kit’s .dg; tests; the Last checked age (.lc) in mono",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "ba83611d-0a81-48c0-b9aa-755f3a62c67b",
+          "finishedAt": "2026-10-08T19:15:31.400Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "images-digest-format",

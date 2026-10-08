@@ -981,6 +981,15 @@ describe('ResourcesPage image check evidence', () => {
     expect(wrapper.get('tbody td[data-label="Remote digest"]').text()).toBe('sha256:222222222…ef01')
   })
 
+  // Machine values read as machine values: the running digest is set like the remote one, and the
+  // registry in the same mono caption.
+  it('sets the registry and both digests as machine values', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('tbody td[data-label="Registry"]').classes()).toContain('reg')
+    expect(wrapper.get('tbody td[data-label="Running digest"] span').classes()).toContain('dg')
+  })
+
   // An absent answer must never read as "same": nobody knows what the registry holds.
   it('reads an absent remote digest as absent, with the reason', async () => {
     const cell = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')[2]!

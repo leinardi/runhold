@@ -167,7 +167,7 @@ function releasePillClass(status: string): string {
               </th>
               <td
                 :data-label="t('resources.images.col.registry')"
-                class="faint"
+                class="reg"
               >
                 {{ img.registry ?? '—' }}
                 <TooltipProvider
@@ -231,11 +231,8 @@ function releasePillClass(status: string): string {
               >
                 {{ img.policySource ?? '—' }}
               </td>
-              <td
-                :data-label="t('resources.images.col.runningDigest')"
-                class="mono faint"
-              >
-                {{ formatDigest(img.runningDigest) }}
+              <td :data-label="t('resources.images.col.runningDigest')">
+                <span class="dg">{{ formatDigest(img.runningDigest) }}</span>
               </td>
               <td :data-label="t('resources.images.col.remoteDigest')">
                 <span
@@ -449,8 +446,8 @@ function releasePillClass(status: string): string {
   text-align: left;
 }
 
-/* Digest evidence. Same-as-running is quiet on purpose; a differing digest borrows the warn tone
-   the forensics vocabulary uses for a diff; and an absent answer is faint, never "same". */
+/* Digest evidence, with the registry and the check age set the same way, in mono caption. Same-as-running is quiet on
+   purpose; a differing digest borrows the warn tone of a diff; and an absent answer is faint, never "same". */
 .imgtbl .dg {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
@@ -466,10 +463,13 @@ function releasePillClass(status: string): string {
   color: var(--fg-faint);
 }
 
+.imgtbl .reg { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-subtle); }
+
 .imgtbl .lc {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-subtle);
   white-space: nowrap;
