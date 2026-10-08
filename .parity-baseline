@@ -327,7 +327,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "gateway_routes"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "promtail_legacy"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "traefik_static"	width	166.8px → 160.0px	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Reference"	changed	button "Reference" → "Image reference"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "Current" → "No newer release"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	rowheader "dhi.io/traefik:3 linux/amd64" → "dhi.io/traefik:3"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "Check failed" → "Release check failed"	present when the harness was adopted

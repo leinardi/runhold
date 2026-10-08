@@ -58,7 +58,7 @@
     },
     "images": {
       "col": {
-        "imageRef": "Image reference",
+        "imageRef": "Reference",
         "registry": "Registry",
         "updateState": "Update state",
         "release": "Release",

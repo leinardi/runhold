@@ -5730,16 +5730,38 @@
         {
           "target": "vue",
           "what": "web/src/i18n/locales/en/resources.json col.imageRef: \"Reference\"; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/images": {
           "8684ed86e6c6": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "74d6cf83-da89-4a7a-9a98-f9b8039fbe1d",
+          "finishedAt": "2026-10-08T15:12:47.176Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "images-release-pill",

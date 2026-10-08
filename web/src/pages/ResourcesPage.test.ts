@@ -806,7 +806,7 @@ describe('ResourcesPage image release and size columns', () => {
     const headers = (await mountPage()).findAll('thead th').map((header) => header.text())
 
     expect(headers.slice(0, 5)).toEqual([
-      'Image reference', 'Registry', 'Update state', 'Release', 'Size',
+      'Reference', 'Registry', 'Update state', 'Release', 'Size',
     ])
   })
 
@@ -852,7 +852,7 @@ describe('ResourcesPage image release and size columns', () => {
     const sortable = (await mountPage()).findAll('thead th.sortable').map((header) => header.text())
 
     expect(sortable).toEqual([
-      'Image reference', 'Registry', 'Update state', 'Release', 'Size', 'Failure', 'Policy source',
+      'Reference', 'Registry', 'Update state', 'Release', 'Size', 'Failure', 'Policy source',
       'Last checked', 'Used by',
     ])
   })
