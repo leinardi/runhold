@@ -71,18 +71,34 @@ export function durationLabel(run: Pick<MaintenanceRun, 'startedAt' | 'endedAt'>
   return elapsedClock(ms)
 }
 
-// fallow-ignore-next-line complexity
+function changedVerb(run: Pick<MaintenanceRun, 'jobType' | 'dryRun'>): string {
+  if (run.jobType === 'prune') return run.dryRun ? 'would prune' : 'pruned'
+  return run.dryRun ? 'would refresh' : 'refreshed'
+}
+
 export function runSummaryLine(run: MaintenanceRun): string | null {
   const summary = run.summary
   if (!summary) return null
-  const verb = run.jobType === 'prune'
-    ? (run.dryRun ? 'would prune' : 'pruned')
-    : (run.dryRun ? 'would refresh' : 'refreshed')
+  const verb = changedVerb(run)
   const parts: string[] = []
   if (summary.updated > 0) parts.push(`${summary.updated} ${verb}`)
   if (summary.failed > 0) parts.push(`${summary.failed} failed`)
   if (summary.skipped > 0 && parts.length === 0) parts.push(`${summary.skipped} skipped`)
   return parts.length ? parts.join(' · ') : null
+}
+
+// Every count a run report carries, zeros included (maintenance.md §10.7): Run history is the
+// record of runs, where runSummaryLine is the at-a-glance line of a list. An up-to-date target is
+// a skipped one, so the counts add up to what was checked.
+export function runCountsLine(run: MaintenanceRun): string | null {
+  const summary = run.summary
+  if (!summary) return null
+  return [
+    `${summary.scanned} checked`,
+    `${summary.updated} ${changedVerb(run)}`,
+    `${summary.skipped} skipped`,
+    `${summary.failed} failed`,
+  ].join(' · ')
 }
 
 const AGENT_OFFLINE_DETAIL = 'agent offline'

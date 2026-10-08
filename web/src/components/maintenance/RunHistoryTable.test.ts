@@ -93,8 +93,9 @@ describe('RunHistoryTable', () => {
     expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 02:00')
   })
 
-  // maintenance.md § Run history: When · Trigger · Result · Summary · Duration.
-  it('summarizes each run from its counts', async () => {
+  // maintenance.md § Run history: When · Trigger · Result · Summary · Duration, the Summary carrying
+  // every count the run report has (§10.7), zeros included.
+  it('summarizes each run with all of its counts', async () => {
     const wrapper = mountTable({
       runs: [
         makeRun({ runId: 'r1', endedAt, summary: { scanned: 42, updated: 2, skipped: 2, failed: 1 } }),
@@ -103,8 +104,22 @@ describe('RunHistoryTable', () => {
     })
     await flushPromises()
 
-    expect(wrapper.find('[data-run-id="r1"] .rh-sum').text()).toBe('2 refreshed · 1 failed')
+    expect(wrapper.find('[data-run-id="r1"] .rh-sum').text()).toBe('42 checked · 2 refreshed · 2 skipped · 1 failed')
     expect(wrapper.find('[data-run-id="r2"] .rh-sum').text()).toBe('—')
+  })
+
+  it('names what a dry run or a prune changed in its own words', async () => {
+    const summary = { scanned: 4, updated: 3, skipped: 0, failed: 1 }
+    const wrapper = mountTable({
+      runs: [
+        makeRun({ runId: 'r1', endedAt, dryRun: true, summary }),
+        makeRun({ runId: 'r2', endedAt, jobType: 'prune', summary }),
+      ],
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-run-id="r1"] .rh-sum').text()).toBe('4 checked · 3 would refresh · 0 skipped · 1 failed')
+    expect(wrapper.find('[data-run-id="r2"] .rh-sum').text()).toBe('4 checked · 3 pruned · 0 skipped · 1 failed')
   })
 
   // viewports.md: the table flips to cards at <= 768px, where the hidden column headers are replaced

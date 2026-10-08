@@ -6558,7 +6558,7 @@
         {
           "target": "vue",
           "what": "web/src/lib/maintenanceOutcome.ts and RunHistoryTable.vue: the Summary cell lists scanned (checked), updated (refreshed / would refresh / pruned / would prune), skipped and failed; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",

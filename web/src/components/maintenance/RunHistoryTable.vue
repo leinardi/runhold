@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { ArrowUpRight, ChevronDown, Loader2 } from '@lucide/vue'
 import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/maintenance'
-import { runStatusToOutcome, triggerLabel, durationLabel, runSummaryLine } from '@/lib/maintenanceOutcome'
+import { runStatusToOutcome, triggerLabel, durationLabel, runCountsLine } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
 import RelTime from '@/components/RelTime.vue'
 import { formatUtcStamp } from '@/composables/useTimeFormat'
@@ -135,7 +135,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             class="mono rh-sum"
             :data-label="t('maintenance.history.col.summary')"
           >
-            {{ runSummaryLine(run) ?? '—' }}
+            {{ runCountsLine(run) ?? '—' }}
           </td>
           <td
             class="num mono"
