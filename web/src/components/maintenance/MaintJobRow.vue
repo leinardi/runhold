@@ -182,7 +182,7 @@ async function confirmRun(optIn: boolean) {
           :aria-describedby="describedBy"
         >
           <Play
-            :size="14"
+            :size="13"
             aria-hidden="true"
           />
           {{ t('maintenance.action.runNow') }}
@@ -197,18 +197,18 @@ async function confirmRun(optIn: boolean) {
       >
         <Loader2
           v-if="runPhase === 'running'"
-          :size="14"
+          :size="13"
           class="spin"
           aria-hidden="true"
         />
         <CheckCircle
           v-else-if="runPhase === 'done'"
-          :size="14"
+          :size="13"
           aria-hidden="true"
         />
         <Play
           v-else
-          :size="14"
+          :size="13"
           aria-hidden="true"
         />
         <span v-if="runPhase === 'running'">{{ t('common.running') }}</span>

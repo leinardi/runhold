@@ -1093,12 +1093,17 @@
         {
           "target": "vue",
           "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; Maintenance Run now and Dry run (MaintJobRow.vue) pass 13px icons, as the kit's ProgressBtn sm; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/design_system/components/iconography.md:22: name the small button's icon size (13–14px) beside the 16 / 18 / 20 px rule",
           "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the Settings Agents Actions column width the narrower small buttons re-identify (113.0px → 116.0px becomes → 115.0px; user answer 2026-10-08). Settings Terminal’s shifted column widths stay pending with its new, unpaired Actions width, which an accept run of that scenario could not leave out",
+          "done": true
         }
       ],
       "status": "decided",

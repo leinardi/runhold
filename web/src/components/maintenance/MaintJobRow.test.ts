@@ -96,6 +96,8 @@ describe('MaintJobRow', () => {
 
     expect(runNow?.props()).toMatchObject({ size: 'sm' })
     expect(runNow?.classes()).toEqual(expect.arrayContaining(['dl-btn', 'dl-btn-primary', 'dl-btn-sm']))
+    // A small button keeps its icon's own size, which is the kit's 13px.
+    expect(runNow?.get('svg').attributes('width')).toBe('13')
   })
 
   it('renders Dry run as a labelled secondary small Button', () => {
@@ -103,6 +105,7 @@ describe('MaintJobRow', () => {
       .find((button) => button.text() === 'Dry run')
 
     expect(dryRun?.props()).toMatchObject({ variant: 'secondary', size: 'sm' })
+    expect(dryRun?.get('svg').attributes('width')).toBe('13')
   })
 
   it('emits dryRun with the job when an admin clicks Dry run on a non-scan job', async () => {

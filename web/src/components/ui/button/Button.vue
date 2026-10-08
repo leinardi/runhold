@@ -66,9 +66,14 @@ const props = withDefaults(defineProps<Props>(), {
   white-space: nowrap;
 }
 
-.dl-btn :deep(svg) {
+/* A small button keeps the icon size its caller states (the kit's .btn.sm draws 13–14px); every
+   other size draws the 16px icon. */
+.dl-btn:not(.dl-btn-sm) :deep(svg) {
   width: var(--space-4);
   height: var(--space-4);
+}
+
+.dl-btn :deep(svg) {
   flex: none;
   pointer-events: none;
   color: currentColor;
