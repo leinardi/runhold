@@ -155,6 +155,13 @@ describe('SettingsAgentsSection', () => {
     expect(cells.at(-2)?.text()).toMatch(/ago$/)
   })
 
+  it('ages a heartbeat under a minute in seconds', () => {
+    mocks.isAdmin.value = false
+    const cells = mountSection([agent({ lastSeenAt: new Date(Date.now() - 40_000).toISOString() })]).findAll('tbody tr:first-child > td')
+
+    expect(cells.at(-2)?.text()).toBe('40s ago')
+  })
+
   it('gives an admin an actions column that a viewer never sees', () => {
     const admin = mountSection([agent()])
     expect(admin.findAll('thead th').at(-1)?.text()).toBe('Actions')

@@ -123,6 +123,16 @@ describe('useTimeFormat utility and composables', () => {
       expect(formatted.value).toBe('1h ago')
     })
 
+    it('counts an age under a minute in seconds, and moves every second, when asked', () => {
+      const formatted = useRelativeTime(new Date('2026-06-07T12:00:00Z').getTime(), { seconds: true })
+
+      expect(formatted.value).toBe('now')
+      vi.advanceTimersByTime(40 * 1000)
+      expect(formatted.value).toBe('40s ago')
+      vi.advanceTimersByTime(20 * 1000)
+      expect(formatted.value).toBe('1m ago')
+    })
+
     it('ticks on a minute interval, not every animation frame', () => {
       // useNow's own default scheduler is requestAnimationFrame: every relative timestamp on a
       // page would re-render each frame for a label that only changes once a minute.
@@ -166,7 +176,7 @@ describe('time format contracts reproduce the former local copies', () => {
     ['null', null, '—', '—', '—', '—'],
     ['undefined', undefined, '—', '—', '—', '—'],
     ['empty', '', '—', '—', '—', '—'],
-    ['now', '2026-06-07T12:00:00Z', '0s', '0m', '0m', '0s ago'],
+    ['now', '2026-06-07T12:00:00Z', '0s', '0m', '0m', 'now'],
     ['45 seconds', '2026-06-07T11:59:15Z', '45s', '0m', '0m', '45s ago'],
     ['90 seconds', '2026-06-07T11:58:30Z', '1m', '1m', '1m', '1m ago'],
     ['59m59s', '2026-06-07T11:00:01Z', '59m', '59m', '59m', '59m ago'],

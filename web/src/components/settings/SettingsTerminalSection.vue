@@ -230,7 +230,10 @@ async function confirmEndTerminalSession() {
               <RelTime :value="session.startedAt" />
             </td>
             <td :data-label="t('settings.terminal.tableLastInput')">
-              <RelTime :value="session.lastInputAt" />
+              <RelTime
+                :value="session.lastInputAt"
+                seconds
+              />
             </td>
             <td
               :data-label="t('settings.terminal.tableActions')"

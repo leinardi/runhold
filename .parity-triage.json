@@ -9940,10 +9940,20 @@
         {
           "target": "vue",
           "what": "web/src/components/RelTime.vue / useTimeFormat.ts: Settings Agents' Last seen and Terminal's Last input read \"40s ago\" under a minute (seconds), as Node Detail already does; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "web/src/composables/useTimeFormat.ts formatRelative: with seconds, an age under one second reads \"now\", as the kit words a zero age (Settings Agents castor and pollux, Node Detail heartbeat); the user chose it on 2026-10-08 when the seconds fix turned the kit's \"now\" into \"0s ago\"; tests",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over node/castor's two undecided header and summary differences, re-identified when the heartbeat went from \"0s ago\" to \"now\"; the user approved it on 2026-10-08",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "613abcd19794": "*",
@@ -9954,7 +9964,60 @@
           "ea1037ae8af3": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "7f0d85be-a8a7-4cb3-acc3-4e6be8c4edb5",
+          "finishedAt": "2026-10-08T20:46:13.758Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "resource-inspect-label",

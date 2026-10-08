@@ -95,6 +95,13 @@ describe('SettingsTerminalSection', () => {
     vi.unstubAllGlobals()
   })
 
+  // An age under a minute counts its seconds, as Node Detail's heartbeat does.
+  it('ages a last input under a minute in seconds', async () => {
+    const wrapper = await mountSection([{ ...session, lastInputAt: new Date(Date.now() - 40_000).toISOString() }])
+
+    expect(wrapper.get('td[data-label="Last input"]').text()).toBe('40s ago')
+  })
+
   it('labels the end action with a word, and names the container it ends', async () => {
     const button = (await mountSection([session])).get(END_SESSION)
 

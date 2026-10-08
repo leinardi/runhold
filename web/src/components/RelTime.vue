@@ -30,9 +30,11 @@ import { formatDateTimeWithZone, useRelativeTime } from '@/composables/useTimeFo
 
 const props = defineProps<{
   value: string | number | Date | null | undefined
+  /** Count an age under a minute in seconds ("40s ago") rather than "now". */
+  seconds?: boolean
 }>()
 
-const relative = useRelativeTime(() => props.value)
+const relative = useRelativeTime(() => props.value, { seconds: props.seconds })
 
 const isoString = computed(() => {
   if (!props.value) return ''

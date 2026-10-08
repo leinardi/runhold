@@ -93,7 +93,7 @@ function formatAhead(ms: number): string {
 /**
  * Relative age contract: how long before baseTime the timestamp was, in the largest whole unit.
  * Under a minute it reads "now" by default, as CLDR (Intl.RelativeTimeFormat) words a zero offset; with seconds it counts them instead ("45s ago"),
- * and a timestamp after baseTime then reads as a negative count. Without seconds, a timestamp a
+ * still "now" under one second, and a timestamp after baseTime then reads as a negative count. Without seconds, a timestamp a
  * minute or more after baseTime reads as the time still to come ("in 12h"). A missing timestamp
  * renders as an em dash.
  */
@@ -109,6 +109,7 @@ export function formatRelative(
   const hours = Math.floor(diff / 3_600_000)
   const days = Math.floor(diff / 86_400_000)
   if (options.seconds) {
+    if (secs === 0) return 'now'
     if (secs < 60) return `${secs}s ago`
   } else if (diff <= -60_000) {
     return formatAhead(-diff)
@@ -151,11 +152,15 @@ export function useDateTime(dateVal: MaybeRefOrGetter<string | number | Date | n
   })
 }
 
-export function useRelativeTime(timestamp: MaybeRefOrGetter<string | number | Date | null | undefined>): ComputedRef<string | null> {
-  const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60000) })
+export function useRelativeTime(
+  timestamp: MaybeRefOrGetter<string | number | Date | null | undefined>,
+  options: { seconds?: boolean } = {},
+): ComputedRef<string | null> {
+  // An age counted in seconds has to move every second, or it reads one stale for a minute.
+  const now = useNow({ scheduler: (cb) => useIntervalFn(cb, options.seconds ? 1000 : 60000) })
   return computed(() => {
     const val = toValue(timestamp)
     if (!val) return null
-    return formatRelative(val, now.value)
+    return formatRelative(val, now.value, options)
   })
 }

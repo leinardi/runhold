@@ -209,7 +209,10 @@ function toggleError(agentId: string) {
                   {{ formatUtcDate(agent.enrolledAt) }}
                 </td>
                 <td class="faint">
-                  <RelTime :value="agent.lastSeenAt" />
+                  <RelTime
+                    :value="agent.lastSeenAt"
+                    seconds
+                  />
                 </td>
                 <td class="agent-err-cell">
                   <AgentErrorButton
@@ -356,16 +359,21 @@ function toggleError(agentId: string) {
   font-size: var(--text-caption);
 }
 
+/* The build marker and the error row's label share the condensed caps label type. */
+.agent-skew,
+.agent-err-full .k {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+}
+
 /* A different build is an upgrade Runhold has not been told to make, not a fault, so the marker is
    neutral rather than the warn family. */
 .agent-skew {
   margin-left: var(--space-2);
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
   font-weight: var(--weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
   background: var(--surface-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
@@ -383,14 +391,6 @@ function toggleError(agentId: string) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-}
-
-.agent-err-full .k {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
 }
 
 .agent-err-pre {
