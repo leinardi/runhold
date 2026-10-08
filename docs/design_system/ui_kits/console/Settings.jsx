@@ -209,9 +209,10 @@ function TerminalSection({ onEndSession }) {
             {TERMINAL_SESSIONS.map((s) => (
                 <tr key={s.id}>
                   <th scope="row" className="rowhead">{s.container}</th>
-                  <td style={{ color: "var(--fg-muted)" }}>{s.node}</td>
+                  {/* The node by its chip, as other tables name a node; the shell is a path, in mono. */}
+                  <td><span className="nodechip">{s.node}</span></td>
                   <td>{s.owner}</td>
-                  <td><span className="mono" style={{ fontFamily: "var(--font-mono)" }}>{s.shell}</span></td>
+                  <td className="mono" style={{ fontSize: "var(--text-caption)" }}>{s.shell}</td>
                   {/* Detached is neutral: a session nobody is attached to is the resting state of a
                       resumable session, not a fault. */}
                   <td>{ended[s.id] ? <Pill variant="danger">ended</Pill> : s.state === "attached" ? <Pill variant="ok">attached</Pill> :
