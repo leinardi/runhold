@@ -5437,6 +5437,7 @@
       "status": "decided",
       "owned": {
         "resources/images": {
+          "07d2f85ac593": "*",
           "0fac6e03342d": "*",
           "0fcff62f9ac6": "*",
           "122be46aa021": "*",
@@ -5445,17 +5446,21 @@
           "37e3d07979f3": "*",
           "4048c4176cd8": "*",
           "4774fe926850": "*",
+          "4d372df5c4d8": "*",
           "4f10c58877cd": "*",
           "52167e45a0f9": "*",
           "533f0340aef4": "*",
+          "5a878bf50770": "*",
           "5c244b3e8fa2": "*",
           "611744d1443a": "*",
+          "68440c8633c5": "*",
           "6b3044f0435f": "*",
           "6d5d88564d45": "*",
           "6e150fcba03f": "*",
           "7b42822722a8": "*",
           "89467d4e67a8": "*",
           "8a5308ffae70": "*",
+          "90be893e00c8": "*",
           "99eb381a42b8": "*",
           "9fb5c75051b2": "*",
           "a17aea90669c": "*",
@@ -5837,12 +5842,12 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js resources.images size: \"184.0 MB\", \"41.0 MB\", \"438.0 MB\", \"122.0 MB\", \"96.0 MB\"",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -5854,8 +5859,30 @@
           "fb98eedb75af": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "cafd73eb-d678-4f36-a340-c38251a92123",
+          "finishedAt": "2026-10-08T15:05:26.490Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "images-sortable-headers",

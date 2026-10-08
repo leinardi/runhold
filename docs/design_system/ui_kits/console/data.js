@@ -1420,13 +1420,13 @@ window.DL = (function() {
     images: [
       {
         ref: "dhi.io/traefik:3", registry: "dhi.io", running: "sha256:e21097bb4…44a8", remote: "sha256:7c1d40a9f…b0e2",
-        lastChecked: "4m ago", checkedAgo: 4, size: "184 MB", platform: "linux/amd64", update: "available",
+        lastChecked: "4m ago", checkedAgo: 4, size: "184.0 MB", platform: "linux/amd64", update: "available",
         policy: "Auto-refresh", policySource: "config",
         release: { status: "none", runningTag: "3", candidates: [], policySource: "config" }
       },
       {
         ref: "redis:7.2", registry: "docker.io", running: "sha256:c4e8810ff…2a31", remote: "sha256:c4e8810ff…2a31",
-        lastChecked: "4m ago", checkedAgo: 4, size: "41 MB", platform: "linux/amd64", update: "major", from: "7.2", to: "7.4",
+        lastChecked: "4m ago", checkedAgo: 4, size: "41.0 MB", platform: "linux/amd64", update: "major", from: "7.2", to: "7.4",
         policy: "Auto-refresh", policySource: "default",
         release: {
           status: "major-available", runningTag: "7.2", latestMajor: "7.4",
@@ -1435,7 +1435,7 @@ window.DL = (function() {
       },
       {
         ref: "postgres:16.2", registry: "docker.io", running: "sha256:5f0d7c93b…aa10", remote: "sha256:5f0d7c93b…aa10",
-        lastChecked: "4m ago", checkedAgo: 4, size: "438 MB", platform: "linux/amd64", update: "major", from: "16.2", to: "17.0",
+        lastChecked: "4m ago", checkedAgo: 4, size: "438.0 MB", platform: "linux/amd64", update: "major", from: "16.2", to: "17.0",
         policy: "Auto-refresh", policySource: "default",
         release: {
           status: "major-available", runningTag: "16.2", latestMajor: "17.0",
@@ -1450,7 +1450,7 @@ window.DL = (function() {
         lastChecked: "not checked",
         checkedAgo: null,
         checkNote: "Pinned tag — policy skips the registry check. Re-check anyway to see what the tag resolves to.",
-        size: "122 MB",
+        size: "122.0 MB",
         platform: "linux/amd64",
         update: "pinned",
         policy: "Pinned",
@@ -1465,7 +1465,7 @@ window.DL = (function() {
       {
         ref: "ghcr.io/acme/internal-api:2.4", registry: "ghcr.io/acme", running: "sha256:6612da09f…0c5e", remote: "—",
         lastChecked: "failed 6m ago", checkedAgo: 6, checkError: "401 — token expired for ghcr.io/acme",
-        size: "96 MB", platform: "linux/arm64", update: "registry-auth",
+        size: "96.0 MB", platform: "linux/arm64", update: "registry-auth",
         policy: "Auto-refresh", policySource: "default", failureClass: "auth",
         release: {
           status: "check-failed", runningTag: "2.4", candidates: [], policySource: "default",
