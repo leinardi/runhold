@@ -631,3 +631,17 @@ describe('demo Swarm creation date', () => {
     expect(workload?.createdAt).toBe('2026-04-02T00:00:00.000Z')
   })
 })
+
+describe('demo server info', () => {
+  // Settings → Registries lists the configured private registry hosts: the ones the fixture's images
+  // authenticate to, never a host no image comes from.
+  it('configures the private registries the fixture images come from', async () => {
+    const { getServerInfoData } = await import('./adapter/server')
+    const { DL } = await import('./dataset')
+    const imageHosts = new Set(DL.resources.images.map(image => image.registry.split('/')[0]))
+
+    const hosts = getServerInfoData().registryHosts
+    expect(hosts).toEqual(['dhi.io', 'ghcr.io'])
+    for (const host of hosts ?? []) expect(imageHosts.has(host)).toBe(true)
+  })
+})

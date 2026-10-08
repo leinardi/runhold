@@ -104,6 +104,8 @@ export function getServerInfoData(): ServerInfo {
       { name: 'ci-viewer', role: 'viewer' },
     ],
     imagePolicyDefault: 'digest-refresh',
-    registryHosts: ['registry.example.com', 'ghcr.io'],
+    // The private registries the fixture's images come from — dhi.io and ghcr.io (acme) — which the
+    // kit's Settings → Registries lists too. docker.io is pulled anonymously and configures nothing.
+    registryHosts: ['dhi.io', 'ghcr.io'],
   }
 }
