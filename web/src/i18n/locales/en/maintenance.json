@@ -31,7 +31,7 @@
       "prune": "Prune"
     },
     "outcome": {
-      "ok": "Succeeded",
+      "ok": "OK",
       "warn": "Partial",
       "skip": "Skipped",
       "fail": "Failed",

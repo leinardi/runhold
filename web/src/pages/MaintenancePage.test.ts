@@ -147,6 +147,8 @@ describe('MaintenancePage', () => {
     expect(row.text()).toContain('digest-refresh')
     expect(row.text()).toContain('2 refreshed')
     expect(row.text()).toContain('0:12')
+    // The short run outcome every maintenance surface reads: OK / Partial / Skipped / Failed.
+    expect(row.get('td[data-label="Result"]').text()).toBe('OK')
 
     await row.trigger('click')
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
