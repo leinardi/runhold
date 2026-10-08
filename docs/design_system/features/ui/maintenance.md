@@ -44,7 +44,7 @@ Within each card, jobs render as `.maint-row` horizontal rows. **The whole row o
   "N targets offline") with a tooltip naming the nodes. Offline targets are skipped and reported — never silently
   hidden. If **all** targeted agents are offline, Run now and Dry run disable with that reason; otherwise they stay
   enabled.
-- A last-run outcome line (monospace): outcome glyph + label (`OK / Warning / Skipped / Failed`, icon + text, never
+- A last-run outcome line (monospace): outcome glyph + label (`OK / Partial / Skipped / Failed`, icon + text, never
   colour alone), the run timestamp, and its one-line detail. A job with no runs yet reads *"No runs yet — first run \<next\>."*
 - A next-run label (`next in 12h`, or `paused` when disabled).
 - A quick-action toolbar: **Run now** (primary, inline progress) + **Dry run** (secondary). Scan jobs render Dry run

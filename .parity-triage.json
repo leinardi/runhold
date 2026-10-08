@@ -9067,7 +9067,7 @@
           "ref": "web/src/i18n/locales/en/maintenance.json:32-36",
           "says": "outcome ok \"Succeeded\", warn \"Partial\", skip \"Skipped\", fail \"Failed\""
         },
-        "notes": "Only the pairs that line up (OK→Succeeded, Warning→Partial); misaligned recent-runs cells belong to maint-runs-adapter, the target \"Warning\" → \"Skipped\" to the job page's adapter mapping."
+        "notes": "Only the pairs that line up (OK→Succeeded, Warning→Partial); misaligned recent-runs cells belong to maint-runs-adapter, the target \"Warning\" → \"Skipped\" to the job page's adapter mapping. The fix re-identified two undecided baselined differences by the word alone (job/image-check redis-cache target cell \"Warning\" → \"Skipped\", now \"Partial\" → \"Skipped\"; the maintenance scan job row text). The user approved carrying them over (2026-10-08), but an accept run of either scenario would also take its pending column widths, so they stay pending for the width pass to carry over."
       },
       "decision": {
         "kind": "verdict",
@@ -9081,25 +9081,25 @@
         {
           "target": "spec",
           "what": "docs/features/ui/maintenance.md:47: `OK / Partial / Skipped / Failed`",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Maintenance.jsx:30-36: RUN_OUTCOME warn label \"Partial\"",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "web/src/i18n/locales/en/maintenance.json:33: outcome.ok \"OK\" (warn stays \"Partial\"); tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "0a724f99906e": "*",
@@ -9114,7 +9114,30 @@
           "ec3d2dc6805f": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "b3913538-65b4-4a19-a84c-8433125ba0ad",
+          "finishedAt": "2026-10-08T15:45:11.316Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "run-row-names",

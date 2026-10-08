@@ -142,8 +142,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-01 02:00" → "2d ago"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-02 02:00" → "1d ago"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-03 02:00" → "12h ago"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "OK" → "Succeeded" (#2)	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#2)	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#3)	present when the harness was adopted
@@ -161,9 +159,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "View audit entries for the run at 2026-06-03 02…"	changed	button "View audit entries for the run at 2026-06-03 02:00" → "View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "When Trigger Result Summary Duration Links"	missing	columnheader "Links"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "When Trigger Result Summary Duration Links"	missing	columnheader "Summary"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > row "payments pollux OK refreshed sha256:b7790aa12…3…"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > row "redis-cache helios Warning skipped: agent offli…"	changed	cell "Warning" → "Skipped"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > row "traefik castor OK refreshed sha256:8be4471aa…d9…"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
 *	job/image-check	content	main > toolbar "Actions for Nightly image digest refresh"	changed	button "More actions for Nightly image digest refresh" → "More actions for digest-refresh"	re-identified by the per-object overflow name (more-actions-name): Vue names the button after the job's name, as its heading and toolbar already do
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
@@ -174,10 +169,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Detail"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Detail"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Detail"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	width	504.7px → 481.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Detail"	width	642.3px → 612.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Duration"	width	108.2px → 258.6px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Duration"	width	88.4px → 199.7px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Node"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Node"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Node"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
@@ -187,8 +178,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Node"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Node"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Node"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Node"	width	125.8px → 132.5px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Node"	width	98.8px → 104.2px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
@@ -198,10 +187,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Result"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Result"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Result"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Result"	width	117.2px → 131.5px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Result"	width	149.1px → 167.3px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Result" #2	width	103.2px → 310.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Result" #2	width	84.3px → 239.4px	present when the harness was adopted
 dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Target"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Target"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
 light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Target"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
@@ -211,12 +196,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Target"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Target"	width	159.3px → 165.0px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Target"	width	202.8px → 209.9px	present when the harness was adopted; re-identified by naming the standalone workload after its container (fixture-standalone-workload-name)
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "Trigger"	width	108.9px → 266.1px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "Trigger"	width	89.0px → 205.5px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	job/image-check	style	main > columnheader "When"	width	135.2px → 169.4px	present when the harness was adopted
-dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	job/image-check	style	main > columnheader "When"	width	171.4px → 219.3px	present when the harness was adopted
 *	maintenance	content	main	changed	button "Open job Nightly image digest refresh" → "Open digest-refresh"	present when the harness was adopted
 *	maintenance	content	main	changed	button "Open job Scan images (monitor-only)" → "Open image-scan"	present when the harness was adopted
 *	maintenance	content	main	changed	button "Open job Weekly prune" → "Open prune"	present when the harness was adopted
@@ -227,24 +206,20 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > button "Open job Nightly image digest refresh"	changed	text "Nightly image digest refresh 0 2 * * * · Daily · 02:00 UTC · All workloads Enabled 1 target offline Failed last run 2026-06-03 02:00 · registry auth fail…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Nightly image digest refresh"	changed	toolbar "Actions for Nightly image digest refresh" → "Actions for digest-refresh"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Nightly image digest refresh"	extra	time	present when the harness was adopted
-*	maintenance	content	main > button "Open job Scan images (monitor-only)"	changed	text "Scan images (monitor-only) 30 8 * * * · Daily · 08:30 UTC · All workloads Enabled 1 target offline Warning last run 2026-06-03 08:31 · partial — helios u…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Scan images (monitor-only)"	changed	toolbar "Actions for Scan images (monitor-only)" → "Actions for image-scan"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Scan images (monitor-only)"	extra	time	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	text "Weekly prune 30 4 * * 0 · Weekly · Sun 04:30 UTC · All nodes Enabled 1 target offline Failed last run 2026-06-03 04:30 · Docker daemon returned an I/O er…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	toolbar "Actions for Weekly prune" → "Actions for prune"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	extra	time	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "2026-06-02 02:00"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "2026-06-03 02:00"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Nightly image digest refresh" > cell "View audit entries for this run of Nightly imag…"	changed	button "View audit entries for this run of Nightly image digest refresh" → "View in activity" (#2)	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Scan images (monitor-only)" → "image-scan"	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)"	changed	cell "Warning" → "Partial"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "2026-06-02 08:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "2026-06-03 08:31"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "View audit entries for this run of Scan images …"	changed	button "View audit entries for this run of Scan images (monitor-only)" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Scan images (monitor-only)" > cell "View audit entries for this run of Scan images …"	changed	button "View audit entries for this run of Scan images (monitor-only)" → "View in activity" (#2)	present when the harness was adopted
-*	maintenance	content	main > table > rowgroup > button "Open job Weekly prune"	changed	cell "OK" → "Succeeded"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "2026-05-31 04:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "View audit entries for this run of Weekly prune"	changed	button "View audit entries for this run of Weekly prune" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > row "When Job Result Detail Duration Links"	missing	columnheader "Links"	present when the harness was adopted
