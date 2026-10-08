@@ -106,12 +106,11 @@ function AppearanceSection({ theme, onTheme, reducedMotion, onReducedMotion, den
   );
 }
 
-/* ---- Registries — content-rich table surface ----------------------------- */
-const REGISTRIES = [
-  { host: "docker.io", auth: "Anonymous", scope: "Library + public", images: 3, status: "ok" },
-  { host: "dhi.io", auth: "Token", scope: "Hardened base images", images: 1, status: "ok" },
-  { host: "ghcr.io/acme", auth: "PAT", scope: "acme private", images: 1, status: "danger", note: "401 — token expired" }
-];
+/* ---- Registries — the configured private registry hosts -------------------
+   What the API reports (ServerInfo.registryHosts): hostnames only. Auth kind,
+   scope, image count and status are not reported per registry, and credentials
+   are never shown. */
+const REGISTRY_HOSTS = ["dhi.io", "ghcr.io"];
 
 function RegistriesSection() {
   return (
@@ -122,23 +121,13 @@ function RegistriesSection() {
           <table className="tbl">
             <thead>
             <tr>
-              <th>Registry</th>
-              <th>Auth</th>
-              <th>Scope</th>
-              <th className="num">Images</th>
-              <th>Status</th>
+              <th>Host</th>
             </tr>
             </thead>
             <tbody>
-            {REGISTRIES.map((r) => (
-                <tr key={r.host}>
-                  <th scope="row" className="rowhead"><span className="mono" style={{ fontFamily: "var(--font-mono)" }}>{r.host}</span></th>
-                  <td>{r.auth}</td>
-                  <td style={{ color: "var(--fg-muted)" }}>{r.scope}</td>
-                  <td className="num">{r.images}</td>
-                  <td>{r.status === "danger"
-                      ? <Pill variant="danger">{r.note}</Pill>
-                      : <Pill variant="ok">Connected</Pill>}</td>
+            {REGISTRY_HOSTS.map((host) => (
+                <tr key={host}>
+                  <td className="mono">{host}</td>
                 </tr>
             ))}
             </tbody>

@@ -9764,6 +9764,87 @@
       "status": "done"
     },
     {
+      "id": "registries-table-style",
+      "title": "Settings → Registries table: Vue’s compact .set-tbl header, the kit’s standard .tbl",
+      "match": {
+        "scenarios": [
+          "settings/registries"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"Host\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md",
+          "says": "silent on the Registries table style"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx RegistriesSection",
+          "says": "<table className=\"tbl\">: header 10px 14px on the surface background, fg-faint caps, as every Settings table"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsRegistriesSection.vue",
+          "says": "<table class=\"set-tbl\">: header 6px 8px, transparent, fg-muted; SettingsAgentsSection and SettingsTerminalSection use .tbl"
+        },
+        "notes": "Exposed by the settings-registries-table fix, once both sides draw the same Host table."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The Registries table is a standard console table, like the other Settings tables.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "settings/registries": {
+          "291ccbf2bb5c": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "2b7a859e349a": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "5ff6a02d4691": "*",
+          "63fc4b58fc6f": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "76f982f81f12": "*",
+          "94aac48d280a": "*",
+          "b5725089bf5b": "*",
+          "bd4006ffc980": "*",
+          "eb1eb12f81e6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsRegistriesSection.vue: the standard .tbl (in its .tbl-wrap) instead of .set-tbl; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "reltime-under-a-minute",
       "title": "Relative times under a minute: kit \"40s ago\", Vue's RelTime \"now\"",
       "match": {
@@ -12624,26 +12705,26 @@
       "actions": [
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Settings.jsx:110-152: Registries is a single Host column (row header, mono) over the configured private registry hosts",
-          "done": false
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:110-152: Registries is a single Host column (a mono cell, as Vue draws it) over the configured private registry hosts, dhi.io and ghcr.io",
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/activity-settings.md: describe Settings → Registries as a read-only list of configured private registry hosts, no credentials, edited in the config file",
-          "done": false
+          "done": true
         },
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/server.ts:107: registryHosts the same hosts the kit lists",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/registries": {
           "1a862611ce1a": "*",
@@ -12664,7 +12745,60 @@
           "f2e85f14947c": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "7778731a-dbf0-439b-8176-077e79b44328",
+          "finishedAt": "2026-10-08T19:32:24.659Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-row-action-toolbar",

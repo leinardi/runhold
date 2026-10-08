@@ -213,8 +213,8 @@ it as `offline` would be a lie: nothing is wrong with it, it simply has not call
 which is again why this surface exists separately. Until that ships the section offers no enrolment affordance rather than carrying a button that
 does nothing; revoke, which needs no new flow, is live.
 
-Only the **Appearance** section is wired up in the kit. In the product, Appearance and **Terminal policy** (below) are live; the remaining
-sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).
+Only the **Appearance** section is wired up in the kit. In the product, Appearance, **Registries** and **Terminal policy** (below) are live;
+the remaining sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).
 
 At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a horizontally wrapping row of buttons.
 
@@ -225,6 +225,13 @@ The Appearance section renders `.set-row` rows. Each row has a label + help text
 - **Theme** — segmented button group: System / Light / Dark. See [Theming and i18n](theming-and-i18n.md#dark-mode).
 - **Reduce motion** — toggle switch. See [Accessibility — Motion and Reduced Motion](accessibility.md#motion-and-reduced-motion).
 - **Density** — segmented button group: Comfortable / Compact. See [Theming and i18n — Density](theming-and-i18n.md#density).
+
+### Registries
+
+A read-only list of the configured private registry hosts (`ServerInfo.registryHosts`), one **Host** column in monospace. Hostnames only: the
+credentials behind them are never shown, and the API reports no auth kind, scope, image count or status per registry. Registries are edited in
+the controller's config file (`registries:`, [Configuration § Registry Credentials](../configuration.md)); there is no in-console editor. A
+registry that is failing shows where it matters — on the images it blocks and on the jobs that refresh them — not here.
 
 ### Terminal policy
 
