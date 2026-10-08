@@ -1542,7 +1542,9 @@ window.DL = (function() {
        history  : newest first; history[0] is the last run. Per-target results are
                   machine-truthful → monospace. Fixture coverage: a FAILED run
                   (registry auth), a PARTIALLY-SKIPPED run (pinned / monitor-only),
-                  and an OFFLINE-AGENT target (helios).
+                  and an OFFLINE-AGENT target (helios). A run's summary is the four
+                  counts its report carries — checked · refreshed · skipped · failed —
+                  and an up-to-date target counts as skipped.
        dryRun   : the precomputed preflight — names the blast radius before anything
                   runs and never implies IaC will change.
        runToast : what a manual "Run now" reports on completion in this kit. */
@@ -1561,7 +1563,7 @@ window.DL = (function() {
       history: [
         {
           at: "2026-06-03 02:00", trigger: "scheduled", outcome: "fail", duration: "0:47",
-          summary: "42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable",
+          summary: "42 checked · 2 refreshed · 39 skipped · 1 failed",
           detail: "registry auth failed for internal-api",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" },
@@ -1575,7 +1577,7 @@ window.DL = (function() {
         },
         {
           at: "2026-06-02 02:00", trigger: "scheduled", outcome: "ok", duration: "0:42",
-          summary: "42 checked · 1 refreshed · 2 skipped · 39 current",
+          summary: "42 checked · 1 refreshed · 41 skipped · 0 failed",
           detail: "partially skipped — pinned and monitor-only policies",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:31f09ca12…77b0 → sha256:8be4471aa…d9c2" },
@@ -1586,7 +1588,7 @@ window.DL = (function() {
         },
         {
           at: "2026-06-01 02:00", trigger: "scheduled", outcome: "ok", duration: "0:40",
-          summary: "42 checked · 0 refreshed · 2 skipped · 40 current", detail: "no change",
+          summary: "42 checked · 0 refreshed · 42 skipped · 0 failed", detail: "no change",
           targets: [
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
             { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" }
@@ -1595,7 +1597,7 @@ window.DL = (function() {
         },
         {
           at: "2026-05-31 14:05", trigger: "manual · roberto", outcome: "ok", duration: "0:09",
-          summary: "1 checked · 1 refreshed", detail: "scoped to traefik",
+          summary: "1 checked · 1 refreshed · 0 skipped · 0 failed", detail: "scoped to traefik",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" }
           ]
@@ -1633,7 +1635,7 @@ window.DL = (function() {
       history: [
         {
           at: "2026-06-03 08:31", trigger: "scheduled", outcome: "warn", duration: "0:12",
-          summary: "37 of 42 checked · 1 newer digest seen · 2 newer releases seen · 5 unreachable",
+          summary: "37 checked · 2 would refresh · 35 skipped · 0 failed",
           detail: "partial — helios unreachable; its workloads were skipped",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "newer digest published · reported only — a scan never acts" },
@@ -1645,7 +1647,7 @@ window.DL = (function() {
         },
         {
           at: "2026-06-02 08:30", trigger: "scheduled", outcome: "ok", duration: "0:11",
-          summary: "42 checked · 0 changes", detail: "no change (monitor-only)", targets: [],
+          summary: "42 checked · 0 would refresh · 42 skipped · 0 failed", detail: "no change (monitor-only)", targets: [],
           more: "42 targets · no change"
         }
       ],
@@ -1664,14 +1666,14 @@ window.DL = (function() {
       history: [
         {
           at: "2026-06-03 04:30", age: "10h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
-          summary: "Prune failed on pollux", detail: "Docker daemon returned an I/O error",
+          summary: "1 checked · 0 pruned · 0 skipped · 1 failed", detail: "Docker daemon returned an I/O error",
           targets: [
             { target: "pollux", node: "pollux", result: "fail", detail: "prune failed: input/output error" }
           ]
         },
         {
           at: "2026-05-31 04:30", trigger: "scheduled", outcome: "ok", duration: "1:07",
-          summary: "Reclaimed 1.84 GB · 12 containers · 31 images · helios skipped",
+          summary: "4 checked · 3 pruned · 0 skipped · 1 failed",
           detail: "helios skipped: agent offline",
           targets: [
             {
@@ -1687,7 +1689,7 @@ window.DL = (function() {
         },
         {
           at: "2026-05-24 04:30", trigger: "scheduled", outcome: "ok", duration: "0:58",
-          summary: "Reclaimed 0.92 GB · 9 containers · 17 images", detail: "all nodes pruned",
+          summary: "4 checked · 4 pruned · 0 skipped · 0 failed", detail: "all nodes pruned",
           targets: [
             { target: "castor", node: "castor", result: "ok", detail: "reclaimed 0.46 GB · 4 stopped containers · 9 dangling images" },
             { target: "pollux", node: "pollux", result: "ok", detail: "reclaimed 0.31 GB · 3 stopped containers · 5 dangling images" },
