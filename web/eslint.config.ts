@@ -103,6 +103,7 @@ export default [
         ignores: [
           // Looked up from the release status the API returns, so no literal key appears in source.
           '/^badges\\.release\\./',
+          '/^resources\\.images\\.release\\./',
           '/^maintenance\\.group\\./',
           '/^maintenance\\.type\\./',
           '/^maintenance\\.outcome\\.(?:ok|warn|skip|fail|would)$/',

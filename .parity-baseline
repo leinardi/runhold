@@ -327,19 +327,13 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "gateway_routes"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "promtail_legacy"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "traefik_static"	width	166.8px → 160.0px	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "Current" → "No newer release"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	rowheader "dhi.io/traefik:3 linux/amd64" → "dhi.io/traefik:3"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "Check failed" → "Release check failed"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	rowheader "…io/acme/internal-api:2.4 linux/arm64" → "…io/acme/internal-api:2.4"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "Major available · 17.0" → "Major available"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	rowheader "postgres:16.2 linux/amd64" → "postgres:16.2"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	cell "Minor available · 5.2.0" → "Minor available"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	rowheader "qbittorrent:5.1.4 linux/amd64" → "qbittorrent:5.1.4"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "Major available · 7.4" → "Major available"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	rowheader "redis:7.2 linux/amd64" → "redis:7.2"	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Release"	width	190.7px → 184.0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/networks	content	main	changed	button "Images 5" → "Images 0"	present when the harness was adopted
 *	resources/networks	content	main > table > rowgroup	changed	row "…Yes No 0 Safe to remove Actions for tmp_buildx" → "…Yes No 0 Safe to remove Resource actions"	present when the harness was adopted

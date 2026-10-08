@@ -75,6 +75,16 @@
       "recheckTitle": "Re-check for updates",
       "anonymousLabel": "anon",
       "anonymousTooltip": "Resolved anonymously — no credential configured for this registry.",
+      "release": {
+        "none": "Current",
+        "patchAvailable": "Patch available",
+        "minorAvailable": "Minor available",
+        "majorAvailable": "Major available",
+        "schemeNotUnderstood": "Not versioned",
+        "checkFailed": "Check failed",
+        "digestPinned": "Digest-pinned",
+        "disabled": "Detection off"
+      },
       "lastCheckFailed": "failed {time}",
       "notChecked": "not checked",
       "multiArchTitle": "Multi-arch: {n} platforms",

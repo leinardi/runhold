@@ -37,7 +37,7 @@ import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
 import { formatDigest } from '@/lib/digest'
 import { formatBytes } from '@/lib/pruneFormat'
-import { releaseStatusLabelKey } from '@/lib/releaseStatus'
+import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
 
 /** An image row as the page sorts it: the nested release status and the user count lifted to values. */
@@ -103,22 +103,20 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
   }
 }
 
-// The label for a release state, from the same message group every other release surface reads.
-// An unknown status is shown verbatim: this build can be older than the controller that sent it.
-function releaseLabel(status: string): string {
-  const key = releaseStatusLabelKey(status)
-
+// The pill's label, followed by the newer version when the state names one ("Major available ·
+// 17.0"). An unknown status is shown verbatim: this build can be older than the controller.
+function releaseLabel(img: ImageRow): string {
+  const key = releasePillLabelKey(img.releaseStatus)
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return key ? t(key) : status
+  const label = key ? t(key) : img.releaseStatus
+  const latest = releaseLatestTag(img.release)
+
+  return latest ? `${label} · ${latest}` : label
 }
 
 // Violet for the states that name a newer version, neutral for the ones that explain why there is
 // none: the --release family is release *awareness*, and "detection is off" is not that.
-const RELEASE_AVAILABLE_STATES = new Set([
-  'patch-available',
-  'minor-available',
-  'major-available',
-])
+const RELEASE_AVAILABLE_STATES = new Set(['patch-available', 'minor-available', 'major-available'])
 
 function releasePillClass(status: string): string {
   return RELEASE_AVAILABLE_STATES.has(status) ? 'pill release' : 'pill neutral'
@@ -203,7 +201,7 @@ function releasePillClass(status: string): string {
                   :class="releasePillClass(img.releaseStatus)"
                 >
                   <span class="d" />
-                  {{ releaseLabel(img.releaseStatus) }}
+                  {{ releaseLabel(img) }}
                 </span>
                 <span
                   v-else

@@ -52,6 +52,15 @@ export function releaseStatusLabelKey(status: string | undefined): string | null
   return key ? `badges.release.${key}.label` : null
 }
 
+// releasePillLabelKey names the state in the Images tab's Release pill: a narrow column beside the
+// update state, so it takes the shortest wording ("Current", "Check failed") and the panels keep
+// theirs, which read as part of a sentence.
+export function releasePillLabelKey(status: string | undefined): string | null {
+  const key = statusKey(status)
+
+  return key ? `resources.images.release.${key}` : null
+}
+
 // releaseStatusNoteKey explains, in a sentence, a state that has no candidates to list — nothing
 // newer published, a tag scheme Runhold does not read, a check that failed, detection turned off.
 // The available states have no note: their chips are the answer.

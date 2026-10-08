@@ -819,7 +819,19 @@ describe('ResourcesPage image release and size columns', () => {
 
     // Nothing newer is still an answer, but it is not release *awareness* — no violet.
     expect(cells[1]!.get('span.pill').classes()).toContain('neutral')
-    expect(cells[1]!.text()).toBe('No newer release')
+    expect(cells[1]!.text()).toBe('Current')
+  })
+
+  // The pill names the newer version after its label, in the tab's short wording.
+  it('names the newer version in the pill, and a failed check briefly', async () => {
+    queryItems.images = [
+      { ...imageRows[0], release: { status: 'major-available', runningTag: '16.2', latestMajor: '17.0', candidates: [] } },
+      { ...imageRows[1], release: { status: 'check-failed', runningTag: '2.0.0', candidates: [] } },
+    ]
+
+    const cells = (await mountPage()).findAll('tbody td[data-label="Release"]').map((cell) => cell.text())
+
+    expect(cells).toEqual(['Major available · 17.0', 'Check failed'])
   })
 
   // Absent is "nothing has sized this", which a 0 B would misreport as an empty image.
@@ -883,7 +895,7 @@ describe('ResourcesPage image release and size columns', () => {
     await releaseHeader.get('button').trigger('click')
 
     expect(wrapper.findAll('tbody td[data-label="Release"]').map((cell) => cell.text()))
-      .toEqual(['Major available', 'No newer release'])
+      .toEqual(['Major available', 'Current'])
   })
 })
 

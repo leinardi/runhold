@@ -5446,7 +5446,9 @@
           "31aa505811c0": "*",
           "37e3d07979f3": "*",
           "4048c4176cd8": "*",
+          "452cf4c27d9d": "*",
           "4774fe926850": "*",
+          "48e299a81090": "*",
           "4d372df5c4d8": "*",
           "4f10c58877cd": "*",
           "52167e45a0f9": "*",
@@ -5469,6 +5471,7 @@
           "9fb5c75051b2": "*",
           "a17aea90669c": "*",
           "a1940f53615c": "*",
+          "b182a8dd0485": "*",
           "b3e25908a52e": "*",
           "b4951de74438": "*",
           "b6170b10ed7f": "*",
@@ -5480,6 +5483,7 @@
           "c4f8e59d7702": "*",
           "c66f3a725a78": "*",
           "cd077c3e2faf": "*",
+          "cde56220c995": "*",
           "d320a0948736": "*",
           "d4a3091eb26a": "*",
           "d87790486fa7": "*",
@@ -5489,7 +5493,8 @@
           "e13fac8404cc": "*",
           "e48f4e0196af": "*",
           "e994d74821d3": "*",
-          "edfc4e858bf5": "*"
+          "edfc4e858bf5": "*",
+          "f5ae947eb3ba": "*"
         }
       },
       "resolution": null
@@ -5804,10 +5809,10 @@
         {
           "target": "vue",
           "what": "web/src/components/resources/ImagesTable.vue:238 and web/src/i18n/locales/en/badges.json:92, 112: label + \" · \" + latest when a newer release exists; \"Current\" and \"Check failed\" — check the other surfaces sharing releaseLabel; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/images": {
           "0d3485ae4c19": "*",
@@ -5817,7 +5822,29 @@
           "bc7a718dc6aa": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "03b80022-a252-4353-a646-d713ee604e6d",
+          "finishedAt": "2026-10-08T15:15:15.111Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "images-row-platform",
