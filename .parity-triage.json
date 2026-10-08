@@ -8474,12 +8474,12 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js maintenanceRuns detail: runSummaryLine's output for each run (\"2 would refresh\", \"2 refreshed · 1 failed\", \"42 skipped\", \"1 refreshed\", \"3 pruned · 1 failed\"), from the matching job history entry's targets",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -8496,8 +8496,30 @@
           "f1ac3eff54b8": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "9bce0f3a-44c0-405a-b4ec-eb0ace0b4855",
+          "finishedAt": "2026-10-08T16:11:16.536Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "recent-runs-duration-format",

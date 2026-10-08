@@ -1729,14 +1729,16 @@ window.DL = (function() {
   ];
 
   /* Recent runs — cross-job execution history (maintenance.md § Recent runs).
-     jobId links each row to its job detail; every run also has audit entries. */
+     jobId links each row to its job detail; every run also has audit entries. detail is the
+     summary line the console derives from the run's counts (runSummaryLine): the run list carries
+     counts, not targets. */
   const maintenanceRuns = [
     {
       t: "2026-06-03 08:31",
       jobId: "image-scan",
       job: "image-scan",
       outcome: "warn",
-      detail: "Partial — helios unreachable; 5 workloads skipped",
+      detail: "2 would refresh",
       duration: "0:12"
     },
     {
@@ -1744,7 +1746,7 @@ window.DL = (function() {
       jobId: "image-check",
       job: "digest-refresh",
       outcome: "fail",
-      detail: "2 refreshed · 1 failed: registry auth (internal-api)",
+      detail: "2 refreshed · 1 failed",
       duration: "0:47"
     },
     {
@@ -1752,7 +1754,7 @@ window.DL = (function() {
       jobId: "image-scan",
       job: "image-scan",
       outcome: "ok",
-      detail: "42 checked · 0 changes (monitor-only)",
+      detail: "42 skipped",
       duration: "0:11"
     },
     {
@@ -1760,7 +1762,7 @@ window.DL = (function() {
       jobId: "image-check",
       job: "digest-refresh",
       outcome: "ok",
-      detail: "1 refreshed · 2 skipped: pinned tag, monitor-only",
+      detail: "1 refreshed",
       duration: "0:42"
     },
     {
@@ -1768,7 +1770,7 @@ window.DL = (function() {
       jobId: "prune",
       job: "prune",
       outcome: "ok",
-      detail: "Reclaimed 1.84 GB · helios skipped: agent offline",
+      detail: "3 pruned · 1 failed",
       duration: "1:07"
     }
   ];
