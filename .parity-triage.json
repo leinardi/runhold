@@ -12175,11 +12175,16 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/settings/SettingsAgentsSection.vue .status-cell: hold AgentPill and the revoked pill in one inline-flex group that does not wrap, the cell left a table cell; tests",
-          "done": false
+          "what": "web/src/components/settings/SettingsAgentsSection.vue .status-cell: hold AgentPill and the revoked pill in one inline-flex group that does not wrap, the cell left a table cell; tests (done as a nowrap Status cell with the revoked pill 6px after the connection pill, which draws the same and keeps the budgeted file inside its line count)",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the Status column width, 193.7px → 125.8px becoming → 205.1px once the pills share a line: the rest comes from undecided pill differences (AgentPill at 12px against the kit's 11px, the revoked pill's ShieldOff icon against the kit's dot); the user approved it on 2026-10-08",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/agents": {
           "c21176b1ded0": [
@@ -12196,7 +12201,60 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "a625be58-b4f9-48d7-9e3c-a02ba9c04ca0",
+          "finishedAt": "2026-10-08T21:08:38.328Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-times",

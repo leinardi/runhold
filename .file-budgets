@@ -28,7 +28,7 @@ web/src/components/WorkloadCard.vue	845
 web/src/components/detail/ContainerWorkloadDetail.vue	472
 web/src/components/detail/InstancesSection.vue	795
 web/src/components/resources/ImagesTable.vue	517
-web/src/components/settings/SettingsAgentsSection.vue	410
+web/src/components/settings/SettingsAgentsSection.vue	408
 web/src/composables/useCommandRegistry.ts	488
 web/src/composables/useEventStream.ts	467
 web/src/layouts/Sidebar.vue	429

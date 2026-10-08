@@ -343,15 +343,13 @@ function toggleError(agentId: string) {
    an offline pill in the same cell, and the two must not be told apart by hue. */
 .not-bound,
 .build,
+.status-cell,
 .agent-revoked {
   white-space: nowrap;
 }
 
-.status-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+.agent-revoked {
+  margin-left: var(--space-1-5);
 }
 
 .revoked-at {

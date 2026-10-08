@@ -282,6 +282,9 @@ describe('SettingsAgentsSection revocation', () => {
     const revoked = rows[1]
     expect(revoked.get('.agent-pill').text()).toBe('Offline')
     expect(revoked.get('.agent-revoked').text()).toBe('revoked')
+    // Side by side in the Status cell itself, which stays a table cell rather than a flex row.
+    expect(revoked.get('.agent-revoked').element.parentElement).toBe(revoked.get('.agent-pill').element.parentElement)
+    expect(revoked.get('.agent-revoked').element.parentElement?.tagName).toBe('TD')
     expect(wrapper.get('.agents-callout').text()).toContain('1 agent whose credential was revoked.')
   })
 
