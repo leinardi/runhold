@@ -21,7 +21,7 @@
 import { ref, computed, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, Search, Play, Loader2, CheckCircle, WifiOff } from '@lucide/vue'
+import { ChevronRight, FlaskConical, Play, Loader2, CheckCircle, WifiOff } from '@lucide/vue'
 import type { Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
@@ -65,6 +65,11 @@ const offlineBlockedReason = computed(() =>
   allTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
 )
 const runBlockedReason = computed(() => runReason.value ?? offlineBlockedReason.value)
+// A scan is already non-mutating, so its Dry run is refused whoever asks; otherwise it is refused
+// for the same reasons Run now is.
+const dryRunBlockedReason = computed(() =>
+  props.job.type === 'scan' ? t('maintenance.row.scanDryRunBlocked') : runBlockedReason.value,
+)
 
 function openDetail() {
   void router.push(`/maintenance/${props.job.name}`)
@@ -212,40 +217,35 @@ async function confirmRun(optIn: boolean) {
       </Button>
 
       <BlockedBtn
-        v-if="job.type === 'scan'"
+        v-if="dryRunBlockedReason"
         v-slot="{ describedBy }"
-        :reason="t('maintenance.row.scanDryRunBlocked')"
+        :reason="dryRunBlockedReason"
       >
-        <button
-          class="iconact"
+        <Button
+          variant="secondary"
+          size="sm"
           aria-disabled="true"
           :aria-describedby="describedBy"
         >
-          <Search :size="15" />
-        </button>
+          <FlaskConical
+            :size="13"
+            aria-hidden="true"
+          />
+          {{ t('maintenance.action.dryRun') }}
+        </Button>
       </BlockedBtn>
-      <BlockedBtn
-        v-else-if="runBlockedReason"
-        v-slot="{ describedBy }"
-        :reason="runBlockedReason"
-      >
-        <button
-          class="iconact"
-          aria-disabled="true"
-          :aria-describedby="describedBy"
-        >
-          <Search :size="15" />
-        </button>
-      </BlockedBtn>
-      <button
+      <Button
         v-else
-        class="iconact"
-        :title="t('maintenance.action.dryRun')"
-        :aria-label="t('maintenance.action.dryRunAriaLabel')"
+        variant="secondary"
+        size="sm"
         @click="emit('dryRun', job)"
       >
-        <Search :size="15" />
-      </button>
+        <FlaskConical
+          :size="13"
+          aria-hidden="true"
+        />
+        {{ t('maintenance.action.dryRun') }}
+      </Button>
       <ChevronRight
         :size="15"
         class="m-chev"

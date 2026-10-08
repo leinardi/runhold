@@ -84,6 +84,8 @@ describe('MaintJobRow', () => {
     const blocked = wrapper.findAllComponents(BlockedBtn)
     const dryRunBlock = blocked.find((b) => b.props('reason') === 'Monitor-only — every scan run is already non-mutating')
     expect(dryRunBlock).toBeDefined()
+    // Refused, but still named by its label, so a screen reader hears what is refused.
+    expect(dryRunBlock!.get('button[aria-disabled="true"]').text()).toBe('Dry run')
   })
 
   // Button.vue's .dl-btn rules are scoped: a raw <button> carrying its classes renders unstyled.
@@ -96,11 +98,18 @@ describe('MaintJobRow', () => {
     expect(runNow?.classes()).toEqual(expect.arrayContaining(['dl-btn', 'dl-btn-primary', 'dl-btn-sm']))
   })
 
-  it('emits dryRun with the job when an admin clicks the dry-run icon on a non-scan job', async () => {
+  it('renders Dry run as a labelled secondary small Button', () => {
+    const dryRun = mountRow(digestJob()).findAllComponents(Button)
+      .find((button) => button.text() === 'Dry run')
+
+    expect(dryRun?.props()).toMatchObject({ variant: 'secondary', size: 'sm' })
+  })
+
+  it('emits dryRun with the job when an admin clicks Dry run on a non-scan job', async () => {
     const job = digestJob()
     const wrapper = mountRow(job)
 
-    await wrapper.find('button.iconact').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Dry run')!.trigger('click')
 
     expect(wrapper.emitted('dryRun')).toEqual([[job]])
   })

@@ -1060,9 +1060,9 @@
         ],
         "projects": null,
         "layer": "style",
-        "path": "^main > button \"(?:(?:Revoke credential for|End session on) [^\"]+|Run now)\"( #\\d+)?$",
+        "path": "^main > button \"(?:(?:Revoke credential for|End session on) [^\"]+|Run now|Dry run)\"( #\\d+)?$",
         "kind": "^width$",
-        "detail": "^(85\\.0px → 88\\.0px|109\\.0px → 112\\.0px|92\\.0px → 95\\.0px)$"
+        "detail": "^(85\\.0px → 88\\.0px|109\\.0px → 112\\.0px|92\\.0px → 95\\.0px|84\\.0px → 87\\.0px)$"
       },
       "type": "conflict",
       "aspect": "style",
@@ -1079,7 +1079,7 @@
           "ref": "web/src/components/ui/button/Button.vue (.dl-btn :deep(svg))",
           "says": ".dl-btn :deep(svg) { width: var(--space-4); height: var(--space-4) } — every Button icon is 16px, overriding <KeyRound :size=\"13\" />"
         },
-        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding. Widened 2026-10-08 across every scenario: no other small icon button differs in width by the icon (workloads' Refresh digest is +2px, a different cause), so the rule already holds all of it. Extended 2026-10-08 to Maintenance Run now, which renders through Button since maint-run-now-style."
+        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding. Widened 2026-10-08 across every scenario: no other small icon button differs in width by the icon (workloads' Refresh digest is +2px, a different cause), so the rule already holds all of it. Extended 2026-10-08 to Maintenance Run now and Dry run, which render through Button since maint-run-now-style."
       },
       "decision": {
         "kind": "verdict",
@@ -1092,7 +1092,7 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; Maintenance Run now (MaintJobRow.vue) passes 13px icons, as the kit's ProgressBtn sm; tests",
+          "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; Maintenance Run now and Dry run (MaintJobRow.vue) pass 13px icons, as the kit's ProgressBtn sm; tests",
           "done": false
         },
         {
@@ -1104,9 +1104,12 @@
       "status": "decided",
       "owned": {
         "maintenance": {
+          "38ee915f77a2": "*",
           "43deef38a351": "*",
+          "a8dbcecbcb09": "*",
           "b6181f6cf0b3": "*",
-          "c927cca6cc18": "*"
+          "c927cca6cc18": "*",
+          "e55bf3640be5": "*"
         },
         "settings/agents": {
           "45b907283649": "*",
@@ -6989,7 +6992,7 @@
         "layer": null,
         "path": "^main > (button \"Dry run\"( #\\d+)?|button \"Open job [^\"]+\" > toolbar \"[^\"]+\")$",
         "kind": null,
-        "detail": null
+        "detail": "^(?!84\\.0px → 87\\.0px$)"
       },
       "type": "conflict",
       "aspect": "style",
@@ -7019,10 +7022,10 @@
         {
           "target": "vue",
           "what": "web/src/components/maintenance/MaintJobRow.vue:213-247: Dry run as <Button variant=\"secondary\" size=\"sm\"> with the flask-conical icon and the \"Dry run\" label; the scan job's disabled-with-reason button named \"Dry run\"; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "maintenance": {
           "0348dd6b2ae5": [
@@ -7114,7 +7117,31 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "9f528d7d-b541-43cb-b569-8bcc592d6bc2",
+          "finishedAt": "2026-10-08T14:44:28.606Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "settings/agents",
+            "settings/terminal"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "maint-run-now-style",

@@ -234,7 +234,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > button "Open job Scan images (monitor-only)"	changed	text "Scan images (monitor-only) 30 8 * * * · Daily · 08:30 UTC · All workloads Enabled 1 target offline Warning last run 2026-06-03 08:31 · partial — helios u…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Scan images (monitor-only)"	changed	toolbar "Actions for Scan images (monitor-only)" → "Actions for image-scan"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Scan images (monitor-only)"	extra	time	present when the harness was adopted
-*	maintenance	content	main > button "Open job Scan images (monitor-only)" > toolbar "Actions for Scan images (monitor-only)"	changed	button "Dry run" → ""	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	text "Weekly prune 30 4 * * 0 · Weekly · Sun 04:30 UTC · All nodes Enabled 1 target offline Failed last run 2026-06-03 04:30 · Docker daemon returned an I/O er…	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	changed	toolbar "Actions for Weekly prune" → "Actions for prune"	present when the harness was adopted
 *	maintenance	content	main > button "Open job Weekly prune"	extra	time	present when the harness was adopted
@@ -256,32 +255,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "2026-05-31 04:30"	extra	time	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > button "Open job Weekly prune" > cell "View audit entries for this run of Weekly prune"	changed	button "View audit entries for this run of Weekly prune" → "View in activity"	present when the harness was adopted
 *	maintenance	content	main > table > rowgroup > row "When Job Result Detail Duration Links"	missing	columnheader "Links"	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run"	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run"	border-top-color	rgba(52, 58, 65, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run"	color	rgba(241, 243, 245, 255) → rgba(107, 113, 120, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run"	color	rgba(26, 30, 37, 255) → rgba(107, 113, 120, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	column-gap	8px → normal	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	font-size	12px → 14px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	font-weight	600 → 400	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	height	28.0px → 30.0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	padding-left	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	padding-right	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run"	width	84.0px → 30.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run" #2	background-color	rgba(241, 243, 245, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run" #2	background-color	rgba(35, 41, 48, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run" #2	border-top-color	rgba(204, 208, 213, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run" #2	border-top-color	rgba(52, 58, 65, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Dry run" #2	color	rgba(241, 243, 245, 255) → rgba(107, 113, 120, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Dry run" #2	color	rgba(26, 30, 37, 255) → rgba(107, 113, 120, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	column-gap	8px → normal	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	font-size	12px → 14px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	font-weight	600 → 400	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	height	28.0px → 30.0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	padding-left	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	padding-right	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Dry run" #2	width	84.0px → 30.0px	present when the harness was adopted
 *	node/castor	content	main	changed	heading "castor Online leader Disk pressure" → "castor Online leader"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Agent Online last seen now Docker engine 27.3 10.0.1.11 Swarm role Manager · leader availability active Capacity 8 vCPU 32 GiB RAM Disk reclaimable 8.2 G…	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted

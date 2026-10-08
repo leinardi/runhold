@@ -54,8 +54,7 @@
     "action": {
       "newJob": "New job",
       "runNow": "Run now",
-      "dryRun": "Dry run",
-      "dryRunAriaLabel": "Dry run"
+      "dryRun": "Dry run"
     },
     "dialog": {
       "runTitle": "Run {name} now?",
