@@ -93,6 +93,16 @@ describe('RunHistoryTable', () => {
     expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 02:00')
   })
 
+  // Run history is the record of runs: an absolute UTC start scans and compares down the column.
+  it('writes each run\'s start as its UTC time', async () => {
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:04Z', endedAt })] })
+    await flushPromises()
+
+    const when = wrapper.find('[data-run-id="r1"] time')
+    expect(when.text()).toBe('2026-06-03 02:00')
+    expect(when.attributes('datetime')).toBe('2026-06-03T02:00:04.000Z')
+  })
+
   // maintenance.md § Run history: When · Trigger · Result · Summary · Duration, the Summary carrying
   // every count the run report has (§10.7), zeros included.
   it('summarizes each run with all of its counts', async () => {

@@ -25,7 +25,7 @@ import { ArrowUpRight, ChevronDown, Loader2 } from '@lucide/vue'
 import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/maintenance'
 import { runStatusToOutcome, triggerLabel, durationLabel, runCountsLine } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
-import RelTime from '@/components/RelTime.vue'
+import UtcStamp from '@/components/UtcStamp.vue'
 import { formatUtcStamp } from '@/composables/useTimeFormat'
 import TargetResultsTable from './TargetResultsTable.vue'
 
@@ -105,8 +105,11 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
           @click="toggle(run.runId)"
           @keydown.enter="toggle(run.runId)"
         >
-          <td :data-label="t('maintenance.history.col.when')">
-            <RelTime :value="run.startedAt" />
+          <td
+            class="mono subtle"
+            :data-label="t('maintenance.history.col.when')"
+          >
+            <UtcStamp :value="run.startedAt" />
           </td>
           <td
             class="mono"
@@ -209,6 +212,10 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
 .mono {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
+}
+
+.subtle {
+  color: var(--fg-subtle);
 }
 
 .num {

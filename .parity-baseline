@@ -135,9 +135,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main	missing	text "Policy exclusions Pinned and monitor-only workloads are skipped (2 currently) What a refresh is Pulls the new digest for the same declared reference and …	present when the harness was adopted
 *	job/image-check	content	main > status	changed	text "A targeted node is unreachable. helios — last contact 6m ago. Offline targets are skipped on the next run and reported in the run result — never silently…	present when the harness was adopted
 *	job/image-check	content	main > status	missing	button "View node"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-01 02:00" → "2d ago"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-02 02:00" → "1d ago"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-03 02:00" → "12h ago"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#2)	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "scheduled" → "Scheduled" (#3)	present when the harness was adopted
