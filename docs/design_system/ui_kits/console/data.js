@@ -2052,7 +2052,10 @@ window.DL = (function() {
           x.reclaim = decided && n === 0 && !x.protected;
           /* Unused but protect-labelled: removable only through the blocked preflight + admin override. */
           x.protectedRemovable = decided && n === 0 && !!x.protected;
-        } else if (kind !== "image") {
+        } else if (kind === "image") {
+          /* The nested release answer lifted to a value the Release column can sort on. */
+          x.releaseStatus = x.release ? x.release.status : "";
+        } else {
           x.removable = decided && n === 0 && !x.system && !x.protected;
         }
       }));

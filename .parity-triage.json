@@ -5850,20 +5850,20 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Resources.jsx:392-403: SortTh on Update state, Release, Failure and Policy source as well; Running digest and Remote digest stay plain",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/resources.md (Images columns): name the sortable columns — all but Running digest, Remote digest and Actions",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/images": {
           "0193fa3770fb": "*",
@@ -5903,7 +5903,29 @@
           "f7f4bffb4933": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "c79b240b-1100-4e61-972b-002cad8a3849",
+          "finishedAt": "2026-10-08T14:41:41.827Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "job-display-names",

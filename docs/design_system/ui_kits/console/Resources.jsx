@@ -391,11 +391,12 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                         <thead>
                         <tr><SortTh label="Reference" k="ref" sort={sort} onSort={onSort} /><SortTh label="Registry" k="registry" sort={sort}
                                                                                                     onSort={onSort} />
-                          <th>Update state</th>
-                          <th>Release</th>
+                          <SortTh label="Update state" k="update" sort={sort} onSort={onSort} />
+                          <SortTh label="Release" k="releaseStatus" sort={sort} onSort={onSort} />
                           <SortTh label="Size" k="size" num sort={sort} onSort={onSort} />
-                          <th>Failure</th>
-                          <th>Policy source</th>
+                          <SortTh label="Failure" k="failureClass" sort={sort} onSort={onSort} />
+                          <SortTh label="Policy source" k="policySource" sort={sort} onSort={onSort} />
+                          {/* A digest is a hash: its order means nothing, so the two digest columns do not sort. */}
                           <th>Running digest</th>
                           <th>Remote digest</th>
                           <SortTh label="Last checked" k="checkedAgo" sort={sort} onSort={onSort} /><SortTh label="Used by" k="usedBy" num sort={sort}

@@ -358,11 +358,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup	changed	row "postgres:16.2 linux/amd64 docker.io Major available — 16.2 → 17.0 Major available · 17.0 438 MB — default sha256:5f0d7c93b…aa10 same 4m ago 1 Actions for …	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
 *	resources/images	content	main > table > rowgroup	changed	row "redis:7.2 linux/amd64 docker.io Major available — 7.2 → 7.4 Major available · 7.4 41 MB — default sha256:c4e8810ff…2a31 same 4m ago 1 Actions for redis:7.…	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup	changed	row "…o/acme/internal-api:2.4 linux/arm64 ghcr.io/acme Registry auth failed Check failed 96 MB auth default sha256:6612da09f…0c5e — failed 6m ago 1 Actions for…	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Failure"	extra	button "Failure"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Policy source"	extra	button "Policy source"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Reference"	changed	button "Reference" → "Image reference"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Release"	extra	button "Release"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Update state"	extra	button "Update state"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "Current" → "No newer release"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	rowheader "dhi.io/traefik:3 linux/amd64" → "dhi.io/traefik:3"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "Check failed" → "Release check failed"	present when the harness was adopted
@@ -377,27 +373,9 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	style	main > button "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Failure"	padding-bottom	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Failure"	padding-left	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Failure"	padding-right	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Failure"	padding-top	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Failure"	width	72.9px → 88.9px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Policy source"	padding-bottom	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Policy source"	padding-left	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Policy source"	padding-right	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Policy source"	padding-top	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Policy source"	width	70.3px → 86.3px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Release"	padding-bottom	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Release"	padding-left	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Release"	padding-right	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Release"	padding-top	10px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Release"	width	190.7px → 184.0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Size"	width	74.2px → 68.2px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Update state"	padding-bottom	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Update state"	padding-left	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Update state"	padding-right	14px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Update state"	padding-top	10px → 0px	present when the harness was adopted
 *	resources/networks	content	main	changed	button "Images 5" → "Images 0"	present when the harness was adopted
 *	resources/networks	content	main > table > rowgroup	changed	row "…Yes No 0 Safe to remove Actions for tmp_buildx" → "…Yes No 0 Safe to remove Resource actions"	present when the harness was adopted
 *	resources/networks	content	main > table > rowgroup	changed	row "…ay swarm No No 2 In use Actions for ingress" → "…ay swarm No No 2 In use Resource actions"	present when the harness was adopted

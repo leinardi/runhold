@@ -146,6 +146,8 @@ Actions: Inspect (metadata only) · Show consumers · Remove if unused — see
 ## Images
 
 Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions.
+Every column sorts except Running digest, Remote digest and Actions: a digest is a hash, and its order means nothing. Release sorts on its
+status, Used by on its count.
 
 **Release** and **Update state** answer different questions and are deliberately separate columns: the update state says whether the tag this
 reference already runs has moved, the release state whether a newer version exists behind a different tag. Only the first is something Runhold can
