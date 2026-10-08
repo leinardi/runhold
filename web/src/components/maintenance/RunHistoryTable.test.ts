@@ -52,6 +52,9 @@ describe('RunHistoryTable', () => {
 
     const link = wrapper.find('.col-links a')
     expect(link.attributes('href')).toBe('/activity?runId=r1')
+    // The quiet 26px jump every audit-linked row carries, not a full-size icon button.
+    expect(link.classes()).toContain('act-jump')
+    expect(link.find('svg').attributes('width')).toBe('13')
   })
 
   it('focusRunId auto-expands the matching row on mount', async () => {

@@ -32,6 +32,7 @@
      .chip      filter chip (list-view filter toggles)
      .qa        quick-action toolbar + .iconact icon buttons
      .run-outcome  maintenance run / target outcome tag (icon + condensed-caps label)
+     .act-jump  a row's quiet jump to its audit entries in Activity
    ============================================================================ */
 
 /* Shared live-pulse — derives from currentColor (the chip's own status hue). */
@@ -593,3 +594,24 @@
 .run-outcome.fail { color: var(--danger-fg); }
 .run-outcome.skip { color: var(--fg-muted); }
 .run-outcome.would { color: var(--info-fg); }
+
+/* ---- Activity jump -------------------------------------------------------
+   A row's quiet jump to its audit entries: a 26px ghost button with a 13px
+   arrow-up-right, used by Activity rows and the run tables. */
+.act-jump {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+  background: none;
+  border: 1px solid transparent;
+}
+
+.act-jump:hover {
+  color: var(--primary);
+  background: var(--surface-3);
+  border-color: var(--border-subtle);
+}

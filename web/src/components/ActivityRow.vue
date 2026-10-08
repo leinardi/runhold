@@ -249,24 +249,6 @@ const jumpTarget = computed<{ to: RouteLocationRaw, label: string } | null>(() =
   white-space: nowrap;
 }
 
-.act-jump {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--fg-faint);
-  background: none;
-  border: 1px solid transparent;
-}
-
-.act-jump:hover {
-  color: var(--primary);
-  background: var(--surface-3);
-  border-color: var(--border-subtle);
-}
-
 @media (max-width: 768px) {
   .act-row {
     grid-template-columns: auto 1fr;

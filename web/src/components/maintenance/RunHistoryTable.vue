@@ -152,12 +152,15 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             <span class="rh-links">
               <router-link
                 :to="{ path: '/activity', query: { runId: run.runId } }"
-                class="iconact"
+                class="act-jump"
                 :aria-label="t('common.action.viewInActivity')"
                 @click.stop
                 @keydown.enter.stop
               >
-                <ArrowUpRight :size="14" />
+                <ArrowUpRight
+                  :size="13"
+                  aria-hidden="true"
+                />
               </router-link>
               <span class="rh-chev">
                 <ChevronDown

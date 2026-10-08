@@ -166,6 +166,19 @@ describe('MaintenancePage', () => {
     expect(when.attributes('datetime')).toBe('2026-07-04T04:00:00.000Z')
   })
 
+  // A run row's jump to its audit entries is the quiet 26px act-jump, in a links column that sizes
+  // itself rather than one pinned narrower than its button.
+  it('jumps from a recent run to Activity through the quiet act-jump', async () => {
+    jobsFixture = []
+    runsFixture = [completedRun]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const jump = wrapper.get('tr.rowlink .act-jump')
+    expect(jump.find('svg').attributes('width')).toBe('13')
+    expect(jump.element.closest('td')!.classList.contains('col-jump')).toBe(false)
+  })
+
   // MaintJobRow renders its own (always-open-false) ConfirmDialog per row; the page-level
   // one for the DryRunSheet path is declared last in the template, so it's always the last match.
   function pageDialog(wrapper: ReturnType<typeof mountPage>) {

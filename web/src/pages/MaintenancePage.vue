@@ -233,15 +233,18 @@ function openJob(jobName: string) {
               >
                 {{ durationLabel(run) }}
               </td>
-              <td class="col-jump">
+              <td class="num">
                 <router-link
                   :to="{ path: '/activity', query: { runId: run.runId } }"
-                  class="iconact"
+                  class="act-jump"
                   :aria-label="t('common.action.viewInActivity')"
                   @click.stop
                   @keydown.enter.stop
                 >
-                  <ArrowUpRight :size="14" />
+                  <ArrowUpRight
+                    :size="13"
+                    aria-hidden="true"
+                  />
                 </router-link>
               </td>
             </tr>
@@ -358,10 +361,6 @@ function openJob(jobName: string) {
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.col-jump {
-  width: 32px;
 }
 
 .empty-cell {
