@@ -67,7 +67,7 @@ export function controllerStatusData(): ControllerStatus {
     { online: 0, degraded: 0, offline: 0 },
   )
 
-  // Matched on the job id, not the label: `job` holds display text ("Scan images (monitor-only)").
+  // Matched on the job id, the fixture's own key for the job.
   const lastScanRun = DL.maintenanceRuns.find(run => run.jobId === 'image-scan')
 
   return {
