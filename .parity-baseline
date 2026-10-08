@@ -196,9 +196,6 @@ dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compa
 *	job/image-check	style	main > columnheader "Target"	padding-left	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-right	12px → 14px	present when the harness was adopted
 *	job/image-check	style	main > columnheader "Target"	padding-top	8px → 10px	present when the harness was adopted
-*	maintenance	content	main	changed	button "Open job Nightly image digest refresh" → "Open digest-refresh"	present when the harness was adopted
-*	maintenance	content	main	changed	button "Open job Scan images (monitor-only)" → "Open image-scan"	present when the harness was adopted
-*	maintenance	content	main	changed	button "Open job Weekly prune" → "Open prune"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Image digest refresh jobs 1" → "Digest refresh jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Image scan / monitor-only jobs 1" → "Scan jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Prune jobs 1" → "Prune jobs"	present when the harness was adopted

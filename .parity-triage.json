@@ -6188,7 +6188,7 @@
           "ref": "web/src/demo/adapter/maintenance.ts:26-32, api/openapi.yaml Job.name",
           "says": "JOB_NAME_BY_FIXTURE_ID maps to the canonical names (\"canonical names/types come from JobsFromConfig\"); rows, toolbars and the job heading show job.name"
         },
-        "notes": "Extended 2026-10-08 to the Recent runs Job cells, which line up with the kit once the demo lists data.js's maintenanceRuns (maint-runs-adapter). Extended 2026-10-08 to the Recent runs rows' names (\"Open job <name>\"), once run-row-names named them."
+        "notes": "Extended 2026-10-08 to the Recent runs Job cells, which line up with the kit once the demo lists data.js's maintenanceRuns (maint-runs-adapter). Extended 2026-10-08 to the Recent runs rows' names (\"Open job <name>\"), once run-row-names named them. 2026-10-08: the job card's own wording differed too (kit \"Open job <name>\", Vue \"Open <name>\"); the user chose the kit's, which also matches the Recent runs rows that open the same page."
       },
       "decision": {
         "kind": "verdict",
@@ -6208,6 +6208,11 @@
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
           "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/maintenance.json row.openAriaLabel: the job card is \"Open job <name>\", as the kit and the Recent runs rows name it (user answer 2026-10-08); the harness's Vue job locator follows",
+          "done": true
         }
       ],
       "status": "decided",
@@ -6220,6 +6225,8 @@
         "maintenance": {
           "11fb744decca": "*",
           "21a45325f114": "*",
+          "3852456ef431": "*",
+          "387231c9a19e": "*",
           "4109cc98fe15": "*",
           "48bc4758da57": "*",
           "6a352deca7be": "*",
@@ -6229,6 +6236,7 @@
           "a2f0ef3d67dc": "*",
           "a58bfe4bdfdf": "*",
           "baa7f40f219c": "*",
+          "bb182ee3d559": "*",
           "c4730e4cb5ac": "*",
           "ef0cbc317685": "*",
           "f9657584dc7b": "*",
