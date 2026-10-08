@@ -282,48 +282,6 @@ light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-c
 *	maintenance	style	main > button "Dry run" #2	padding-left	10px → 0px	present when the harness was adopted
 *	maintenance	style	main > button "Dry run" #2	padding-right	10px → 0px	present when the harness was adopted
 *	maintenance	style	main > button "Dry run" #2	width	84.0px → 30.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now"	background-color	rgba(0, 153, 167, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now"	background-color	rgba(58, 207, 210, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now"	border-top-color	rgba(0, 0, 0, 0) → rgba(221, 224, 228, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now"	border-top-color	rgba(0, 0, 0, 0) → rgba(38, 43, 49, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	border-top-left-radius	7px → 0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now"	color	rgba(251, 252, 254, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now"	color	rgba(7, 10, 15, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	column-gap	8px → normal	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	font-size	12px → 14px	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	font-weight	600 → 400	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	height	28.0px → 32.0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	padding-left	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	padding-right	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now"	width	92.0px → 55.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #2	background-color	rgba(0, 153, 167, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #2	background-color	rgba(58, 207, 210, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #2	border-top-color	rgba(0, 0, 0, 0) → rgba(221, 224, 228, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #2	border-top-color	rgba(0, 0, 0, 0) → rgba(38, 43, 49, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	border-top-left-radius	7px → 0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #2	color	rgba(251, 252, 254, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #2	color	rgba(7, 10, 15, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	column-gap	8px → normal	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	font-size	12px → 14px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	font-weight	600 → 400	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	height	28.0px → 32.0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	padding-left	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	padding-right	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #2	width	92.0px → 55.0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #3	background-color	rgba(0, 153, 167, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #3	background-color	rgba(58, 207, 210, 255) → rgba(0, 0, 0, 0)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #3	border-top-color	rgba(0, 0, 0, 0) → rgba(221, 224, 228, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #3	border-top-color	rgba(0, 0, 0, 0) → rgba(38, 43, 49, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	border-top-left-radius	7px → 0px	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	maintenance	style	main > button "Run now" #3	color	rgba(251, 252, 254, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	maintenance	style	main > button "Run now" #3	color	rgba(7, 10, 15, 255) → rgba(241, 243, 245, 255)	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	column-gap	8px → normal	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	font-size	12px → 14px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	font-weight	600 → 400	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	height	28.0px → 32.0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	padding-left	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	padding-right	10px → 0px	present when the harness was adopted
-*	maintenance	style	main > button "Run now" #3	width	92.0px → 55.0px	present when the harness was adopted
 *	node/castor	content	main	changed	heading "castor Online leader Disk pressure" → "castor Online leader"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Agent Online last seen now Docker engine 27.3 10.0.1.11 Swarm role Manager · leader availability active Capacity 8 vCPU 32 GiB RAM Disk reclaimable 8.2 G…	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted

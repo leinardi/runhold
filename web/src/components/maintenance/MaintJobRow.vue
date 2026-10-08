@@ -28,6 +28,7 @@ import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
 import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import { Button } from '@/components/ui/button'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import RelTime from '@/components/RelTime.vue'
 import RunOutcome from './RunOutcome.vue'
@@ -170,8 +171,8 @@ async function confirmRun(optIn: boolean) {
         v-slot="{ describedBy }"
         :reason="runBlockedReason"
       >
-        <button
-          class="dl-btn dl-btn-primary dl-btn-sm"
+        <Button
+          size="sm"
           aria-disabled="true"
           :aria-describedby="describedBy"
         >
@@ -180,11 +181,11 @@ async function confirmRun(optIn: boolean) {
             aria-hidden="true"
           />
           {{ t('maintenance.action.runNow') }}
-        </button>
+        </Button>
       </BlockedBtn>
-      <button
+      <Button
         v-else
-        class="dl-btn dl-btn-primary dl-btn-sm"
+        size="sm"
         :disabled="runPhase === 'running'"
         :aria-busy="runPhase === 'running'"
         @click="requestRun"
@@ -208,7 +209,7 @@ async function confirmRun(optIn: boolean) {
         <span v-if="runPhase === 'running'">{{ t('common.running') }}</span>
         <span v-else-if="runPhase === 'done'">{{ t('common.done') }}</span>
         <span v-else>{{ t('maintenance.action.runNow') }}</span>
-      </button>
+      </Button>
 
       <BlockedBtn
         v-if="job.type === 'scan'"

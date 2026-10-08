@@ -24,6 +24,7 @@ import { GitCompare, ScanSearch } from '@lucide/vue'
 import MaintJobRow from './MaintJobRow.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import { Button } from '@/components/ui/button'
 import { makeJob } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 import type { Job } from '@/api/maintenance'
@@ -83,6 +84,16 @@ describe('MaintJobRow', () => {
     const blocked = wrapper.findAllComponents(BlockedBtn)
     const dryRunBlock = blocked.find((b) => b.props('reason') === 'Monitor-only — every scan run is already non-mutating')
     expect(dryRunBlock).toBeDefined()
+  })
+
+  // Button.vue's .dl-btn rules are scoped: a raw <button> carrying its classes renders unstyled.
+  it.each([true, false])('renders Run now through the primary small Button (admin %s)', (isAdmin) => {
+    sessionMocks.isAdmin = isAdmin
+    const runNow = mountRow(digestJob()).findAllComponents(Button)
+      .find(button => button.text().includes('Run now'))
+
+    expect(runNow?.props()).toMatchObject({ size: 'sm' })
+    expect(runNow?.classes()).toEqual(expect.arrayContaining(['dl-btn', 'dl-btn-primary', 'dl-btn-sm']))
   })
 
   it('emits dryRun with the job when an admin clicks the dry-run icon on a non-scan job', async () => {

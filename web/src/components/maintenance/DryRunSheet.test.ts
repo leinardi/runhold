@@ -20,6 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import DryRunSheet from './DryRunSheet.vue'
+import { Button } from '@/components/ui/button'
 import { makeJob } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 import { runJob } from '@/api/mutations'
@@ -156,7 +157,9 @@ describe('DryRunSheet', () => {
     expect(wrapper.text()).toContain('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
     expect(wrapper.text()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
 
-    const runNowBtn = wrapper.findAll('button').find((b) => b.text().includes('Run now'))!
+    // Through Button, whose scoped .dl-btn rules a raw <button> with the same classes never gets.
+    const runNowBtn = wrapper.findAllComponents(Button).find((b) => b.text().includes('Run now'))!
+    expect(runNowBtn.props('variant')).toBe('danger-solid')
     expect(runNowBtn.classes()).toContain('dl-btn-danger-solid')
   })
 

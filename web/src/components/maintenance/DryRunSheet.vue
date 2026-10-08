@@ -33,6 +33,7 @@ import { errorMessage } from '@/api/client'
 import type { MaintenanceRun } from '@/api/maintenance'
 import { aggregatePruneResult } from '@/lib/pruneFormat'
 import { usePruneCopy } from '@/composables/usePruneCopy'
+import { Button } from '@/components/ui/button'
 import TargetResultsTable from './TargetResultsTable.vue'
 import PrunePlanCategories from './PrunePlanCategories.vue'
 
@@ -186,20 +187,19 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
       </div>
 
       <div class="dr-foot">
-        <button
-          class="dl-btn dl-btn-secondary"
+        <Button
+          variant="secondary"
           @click="emit('close')"
         >
           {{ t('common.close') }}
-        </button>
-        <button
-          class="dl-btn"
-          :class="isPrune ? 'dl-btn-danger-solid' : 'dl-btn-primary'"
+        </Button>
+        <Button
+          :variant="isPrune ? 'danger-solid' : 'default'"
           :disabled="phase !== 'done' || !job"
           @click="job && emit('runNow', job)"
         >
           {{ t('maintenance.action.runNow') }}…
-        </button>
+        </Button>
       </div>
     </div>
   </div>

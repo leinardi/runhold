@@ -1054,14 +1054,15 @@
       "title": "Small buttons: Vue's Button forces 16px icons, the kit's .btn.sm draws 13px, so a small icon button is 3px wider",
       "match": {
         "scenarios": [
+          "maintenance",
           "settings/agents",
           "settings/terminal"
         ],
         "projects": null,
         "layer": "style",
-        "path": "^main > button \"(Revoke credential for|End session on) [^\"]+\"$",
+        "path": "^main > button \"(?:(?:Revoke credential for|End session on) [^\"]+|Run now)\"( #\\d+)?$",
         "kind": "^width$",
-        "detail": "^(85\\.0px → 88\\.0px|109\\.0px → 112\\.0px)$"
+        "detail": "^(85\\.0px → 88\\.0px|109\\.0px → 112\\.0px|92\\.0px → 95\\.0px)$"
       },
       "type": "conflict",
       "aspect": "style",
@@ -1078,7 +1079,7 @@
           "ref": "web/src/components/ui/button/Button.vue (.dl-btn :deep(svg))",
           "says": ".dl-btn :deep(svg) { width: var(--space-4); height: var(--space-4) } — every Button icon is 16px, overriding <KeyRound :size=\"13\" />"
         },
-        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding. Widened 2026-10-08 across every scenario: no other small icon button differs in width by the icon (workloads' Refresh digest is +2px, a different cause), so the rule already holds all of it."
+        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding. Widened 2026-10-08 across every scenario: no other small icon button differs in width by the icon (workloads' Refresh digest is +2px, a different cause), so the rule already holds all of it. Extended 2026-10-08 to Maintenance Run now, which renders through Button since maint-run-now-style."
       },
       "decision": {
         "kind": "verdict",
@@ -1091,7 +1092,7 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; tests",
+          "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; Maintenance Run now (MaintJobRow.vue) passes 13px icons, as the kit's ProgressBtn sm; tests",
           "done": false
         },
         {
@@ -1102,6 +1103,11 @@
       ],
       "status": "decided",
       "owned": {
+        "maintenance": {
+          "43deef38a351": "*",
+          "b6181f6cf0b3": "*",
+          "c927cca6cc18": "*"
+        },
         "settings/agents": {
           "45b907283649": "*",
           "5c22dd1df24e": "*",
@@ -7099,7 +7105,7 @@
         "layer": "style",
         "path": "^main > button \"Run now\"( #\\d+)?$",
         "kind": null,
-        "detail": null
+        "detail": "^(?!92\\.0px → 95\\.0px$)"
       },
       "type": "conflict",
       "aspect": "style",
@@ -7130,10 +7136,10 @@
         {
           "target": "vue",
           "what": "web/src/components/maintenance/MaintJobRow.vue:173-187: Run now through <Button variant=\"primary\" size=\"sm\"> keeping the inline progress; DryRunSheet.vue:190-197's raw dl-btn buttons the same way; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "maintenance": {
           "0359ac8f8e8b": "*",
@@ -7270,7 +7276,31 @@
           "fb0ed458f5e2": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "cf739e3b-8cff-42fa-bf69-a2eb850e1dca",
+          "finishedAt": "2026-10-08T14:35:54.391Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "settings/agents",
+            "settings/terminal"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "maint-runs-adapter",
