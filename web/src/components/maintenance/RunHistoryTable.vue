@@ -153,7 +153,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
               <router-link
                 :to="{ path: '/activity', query: { runId: run.runId } }"
                 class="act-jump"
-                :aria-label="t('common.action.viewInActivity')"
+                :aria-label="t('maintenance.history.auditAriaLabel', { when: formatUtcStamp(run.startedAt) })"
                 @click.stop
                 @keydown.enter.stop
               >

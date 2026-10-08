@@ -237,7 +237,7 @@ function openJob(jobName: string) {
                 <router-link
                   :to="{ path: '/activity', query: { runId: run.runId } }"
                   class="act-jump"
-                  :aria-label="t('common.action.viewInActivity')"
+                  :aria-label="t('maintenance.page.auditAriaLabel', { name: run.jobName })"
                   @click.stop
                   @keydown.enter.stop
                 >

@@ -57,6 +57,14 @@ describe('RunHistoryTable', () => {
     expect(link.find('svg').attributes('width')).toBe('13')
   })
 
+  // Every row carries a jump, so each one is named for its own run.
+  it('names the jump for the run it opens', async () => {
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:00Z', endedAt })] })
+    await flushPromises()
+
+    expect(wrapper.get('.col-links a').attributes('aria-label')).toBe('View audit entries for the run at 2026-06-03 02:00')
+  })
+
   it('focusRunId auto-expands the matching row on mount', async () => {
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt }), makeRun({ runId: 'r2', endedAt })], focusRunId: 'r2' })
     await flushPromises()

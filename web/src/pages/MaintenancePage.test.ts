@@ -177,6 +177,7 @@ describe('MaintenancePage', () => {
     const jump = wrapper.get('tr.rowlink .act-jump')
     expect(jump.find('svg').attributes('width')).toBe('13')
     expect(jump.element.closest('td')!.classList.contains('col-jump')).toBe(false)
+    expect(jump.attributes('aria-label')).toBe(`View audit entries for this run of ${completedRun.jobName}`)
   })
 
   // MaintJobRow renders its own (always-open-false) ConfirmDialog per row; the page-level
