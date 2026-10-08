@@ -1563,7 +1563,7 @@ window.DL = (function() {
             { target: "payments", node: "pollux", result: "ok", detail: "refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01" },
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
             { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" },
-            { target: "internal-api", node: "castor", result: "fail", detail: "401 Unauthorized · registry token expired" },
+            { target: "internal-api", node: "castor", result: "fail", detail: "registry auth failed" },
             { target: "redis-cache", node: "helios", result: "warn", detail: "skipped: agent offline at run time" }
           ],
           more: "36 more targets · digest current · no change"

@@ -6619,12 +6619,12 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js maintenance image-check history targets: internal-api's failed detail \"registry auth failed\" (registryAuth.error keeps the 401 wording)",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -6632,8 +6632,30 @@
           "ba0d2e9188b8": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "ae98a061-e5c8-43ff-b6b7-c240e7bf4fa4",
+          "finishedAt": "2026-10-08T16:12:25.441Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "kit-button-ua-color",
