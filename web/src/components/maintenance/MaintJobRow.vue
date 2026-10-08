@@ -276,7 +276,8 @@ async function confirmRun(optIn: boolean) {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2-5) var(--space-3-5);
-  padding: var(--space-3-5) var(--space-4);
+  /* Tightens with density like every other row: 14px comfortable, 10px compact. */
+  padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
 }
