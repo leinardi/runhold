@@ -215,7 +215,6 @@ const { data: secretsData } = useQuery({
 const { data: imagesData, isPending: imagesPending, isError: imagesError } = useQuery({
   queryKey: imageKeys.list(),
   queryFn: ({ signal }) => listImages(signal),
-  enabled: computed(() => activeTab.value === 'images'),
 })
 
 const networks = computed(() => networksData.value?.items ?? [])

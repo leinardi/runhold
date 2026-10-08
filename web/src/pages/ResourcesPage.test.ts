@@ -48,9 +48,10 @@ const queryItems = vi.hoisted(() => ({
   images: [] as Record<string, unknown>[],
 }))
 
+// A query held back by `enabled` answers nothing, as TanStack's would.
 vi.mock('@tanstack/vue-query', () => ({
-  useQuery: ({ queryKey }: { queryKey: readonly string[] }) => ({
-    data: ref({ items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
+  useQuery: ({ queryKey, enabled }: { queryKey: readonly string[]; enabled?: { value: boolean } }) => ({
+    data: ref(enabled?.value === false ? undefined : { items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
     isPending: ref(false),
     isError: ref(false),
   }),
@@ -439,6 +440,15 @@ describe('ResourcesPage consumer safety', () => {
     const cell = (await mountPage()).get('tbody td[data-label="Used by"]')
     expect(cell.text()).toContain('Unknown')
     expect(cell.get('.safe').classes()).toContain('unknown')
+  })
+
+  // Every tab states its item count, Images included, whichever tab is open.
+  it('counts the images while another tab is open', async () => {
+    startTab = 'volumes'
+    queryItems.images = [{ imageRef: 'a:1' }, { imageRef: 'b:1' }]
+
+    const imagesTab = (await mountPage()).findAll('button.tab').find((b) => b.text().includes('Images'))!
+    expect(imagesTab.text()).toContain('2')
   })
 
   it('puts Used by before Labels on configs and secrets, as the prototype specifies', async () => {
