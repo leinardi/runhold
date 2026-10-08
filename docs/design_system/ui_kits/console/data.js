@@ -1552,7 +1552,12 @@ window.DL = (function() {
       schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
       source: "file", configSource: "/config/runhold.yaml",
-      registryAuth: { target: "internal-api", registry: "ghcr.io/acme", error: "401 Unauthorized · registry token expired" },
+      /* The error is the image's own failed check: the console reads it off the Images record,
+         so there is one string for the registry's answer. */
+      registryAuth: {
+        target: "internal-api", registry: "ghcr.io/acme",
+        error: resources.images.find((im) => im.ref === "ghcr.io/acme/internal-api:2.4").checkError
+      },
       history: [
         {
           at: "2026-06-03 02:00", trigger: "scheduled", outcome: "fail", duration: "0:47",
