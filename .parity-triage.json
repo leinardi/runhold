@@ -9907,9 +9907,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"( > cell \"\\d+s ago\" > time)?$",
         "kind": "^changed$",
-        "detail": "^cell \"\\d+s ago\" → \"now\"$"
+        "detail": "^(cell|text) \"\\d+s ago\" → \"now\"$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -9926,7 +9926,7 @@
           "ref": "web/src/composables/useTimeFormat.ts:77 formatRelative, web/src/components/RelTime.vue",
           "says": "mins < 1 → \"now\" unless options.seconds (\"40s ago\"), which RelTime does not pass; Node Detail's heartbeat (NodeDetailHeader.vue:60, NodeSummaryTiles.vue:47) already passes { seconds: true }"
         },
-        "notes": "Recorded 2026-10-07 during the settings-agents-times fix, which made rhea's Last seen go through RelTime; Terminal's Last input showed it first. Both differences are carried over in the baseline. Widened 2026-10-08 across every scenario: only these two differences."
+        "notes": "Recorded 2026-10-07 during the settings-agents-times fix, which made rhea's Last seen go through RelTime; Terminal's Last input showed it first. Both differences are carried over in the baseline. Widened 2026-10-08 across every scenario: only these two differences. Extended 2026-10-08 (user: same decision): time-element made the kit's age a <time>, so the difference now reads on the time element's text."
       },
       "decision": {
         "kind": "verdict",
@@ -9946,9 +9946,11 @@
       "status": "decided",
       "owned": {
         "settings/agents": {
-          "613abcd19794": "*"
+          "613abcd19794": "*",
+          "d2bb1a684f24": "*"
         },
         "settings/terminal": {
+          "482a67d22c00": "*",
           "ea1037ae8af3": "*"
         }
       },
@@ -16538,15 +16540,20 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx (Agents Last seen/Revoked, Terminal times), Maintenance.jsx and MaintenanceDetail.jsx (job and run times), Resources.jsx Images Last checked (\"failed \" before it on a failed check): render through RelTime",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the job page header substatus difference re-identified by the kit last run <time> (approved by the user on 2026-10-08), accepted from a job/image-check run that held nothing else pending",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "43954cc041ea": "*",
@@ -16600,7 +16607,60 @@
           "d2c47fcee244": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "4263fa50-a590-4e58-8a14-55155ded090e",
+          "finishedAt": "2026-10-08T20:02:05.467Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "topbar-health-name",

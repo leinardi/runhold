@@ -64,7 +64,7 @@ function RunHistoryRow({ run, wouldLabel, onNav }) {
                 setOpen((v) => !v);
               }
             } : undefined}>
-          <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{run.at}</td>
+          <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}><RelTime abs={run.at} /></td>
           <td data-label="Trigger" className="subtle">{triggerLabel(run.trigger)}</td>
           <td data-label="Result"><RunOutcome outcome={run.outcome} /></td>
           <td data-label="Summary" className="mono rh-sum">{run.summary}</td>
@@ -222,7 +222,7 @@ function MaintenanceDetail({
                     <React.Fragment>
                       <span className="faint">·</span>
                       <RunOutcome outcome={last.outcome} />
-                      <span className="faint mono" style={{ fontSize: "var(--text-caption)" }}>last run {last.at}</span>
+                      <span className="faint mono" style={{ fontSize: "var(--text-caption)" }}>last run <RelTime abs={last.at} /></span>
                     </React.Fragment>
                 )}
               </div>

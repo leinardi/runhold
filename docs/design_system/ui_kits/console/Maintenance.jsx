@@ -248,7 +248,7 @@ function Maintenance({ data, runStates, onOpenJob, onRunJob, onDryRun, onNewJob,
                           onOpenJob(rn.jobId);
                         }
                       } : undefined}>
-                    <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{rn.t}</td>
+                    <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}><RelTime abs={rn.t} /></td>
                     <td data-label="Job" style={{ fontWeight: "var(--weight-semibold)" }}>{rn.job}</td>
                     <td data-label="Result"><RunOutcome outcome={rn.outcome} /></td>
                     <td data-label="Detail" className="subtle">{rn.detail}</td>

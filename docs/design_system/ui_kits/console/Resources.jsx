@@ -99,6 +99,16 @@ function CheckBtn({ state, onClick, title }) {
    is deliberately quiet; a differing digest carries the warn tone the forensics
    vocabulary uses (forensics.css .hash.diff), and “no answer” (policy skipped
    the check, or it failed) reads as absent rather than as “same”. */
+/* The last check's age as a <time>, "failed " before it when the check failed;
+   "not checked" has no time to give. */
+function CheckAge({ text }) {
+  if (!text) return "—";
+  const failed = text.startsWith("failed ");
+  const age = failed ? text.slice("failed ".length) : text;
+  if (!/ago$|^just now$/.test(age)) return text;
+  return <React.Fragment>{failed && "failed "}<RelTime rel={age} /></React.Fragment>;
+}
+
 function RemoteDigest({ im }) {
   const none = !im.remote || im.remote === "—";
   if (none) {
@@ -429,7 +439,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                                     ? <span className="lc checking" aria-live="polite"><Icon name="loader" size={12}
                                                                                              className="m-spin" />checking…</span>
                                     : <span className={"lc" + (im.checkError ? " fail" : "") + (im.checkedAgo == null ? " none" : "")}
-                                            title={im.checkError || im.checkNote || undefined}>{im.lastChecked || "—"}</span>}
+                                            title={im.checkError || im.checkNote || undefined}><CheckAge text={im.lastChecked} /></span>}
                               </td>
                               <td data-label="Used by" className="num">{im.usedBy}</td>
                               <td className="col-actions">

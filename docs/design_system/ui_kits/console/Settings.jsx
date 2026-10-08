@@ -206,8 +206,8 @@ function TerminalSection({ onEndSession }) {
                       resumable session, not a fault. */}
                   <td>{ended[s.id] ? <Pill variant="danger">ended</Pill> : s.state === "attached" ? <Pill variant="ok">attached</Pill> :
                       <Pill variant="neutral">detached</Pill>}</td>
-                  <td style={{ color: "var(--fg-muted)" }}>{s.started}</td>
-                  <td style={{ color: "var(--fg-muted)" }}>{s.lastInput}</td>
+                  <td style={{ color: "var(--fg-muted)" }}><RelTime rel={s.started} mono={false} /></td>
+                  <td style={{ color: "var(--fg-muted)" }}><RelTime rel={s.lastInput} mono={false} /></td>
                   <td className="col-actions">
                     {ended[s.id]
                         ? <span style={{ color: "var(--fg-faint)", fontSize: "var(--text-caption)" }}>Session ended</span>
@@ -327,7 +327,7 @@ function AgentsSection({ data, onRevokeAgent }) {
                           <span className="agent-skew" title={"The controller build is " + AGENT_TARGET_VERSION}>differs</span>}
                     </td>
                     <td style={{ color: "var(--fg-muted)" }}>{a.enrolled}</td>
-                    <td style={{ color: "var(--fg-muted)" }}>{a.lastSeen}</td>
+                    <td style={{ color: "var(--fg-muted)" }}><RelTime rel={a.lastSeen} mono={false} /></td>
                     <td className="agent-err-cell">
                       <AgentError agent={a} open={open === a.id} onToggle={() => setOpen((o) => o === a.id ? null : a.id)} />
                     </td>
@@ -335,7 +335,7 @@ function AgentsSection({ data, onRevokeAgent }) {
                       {/* An already-revoked agent has nothing left to withdraw; when it was is the
                           useful answer in its place. */}
                       {revokedAt(a)
-                          ? <span style={{ color: "var(--fg-faint)", fontSize: "var(--text-caption)" }}>Revoked {revokedAt(a)}</span>
+                          ? <span style={{ color: "var(--fg-faint)", fontSize: "var(--text-caption)" }}>Revoked <RelTime rel={revokedAt(a)} mono={false} /></span>
                           : <button type="button" className="btn danger sm" onClick={() => revoke(a)}
                                     aria-label={"Revoke credential for " + a.hostname}>
                             <Icon name="key-round" size={13} />Revoke

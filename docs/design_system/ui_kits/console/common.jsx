@@ -651,12 +651,27 @@ function Copyable({ text, value, what }) {
   );
 }
 
+/* The dataset's clock (data.js DATA_NOW): a fixture that states only an age
+   ("40s ago") is dated back from it, so its <time> still carries the absolute. */
+const KIT_NOW = Date.parse("2026-06-03T14:05:00Z");
+const AGE_UNIT_MS = { s: 1000, m: 60000, h: 3600000, d: 86400000 };
+
+function absFromRel(rel) {
+  if (rel === "now" || rel === "just now") return new Date(KIT_NOW);
+  const m = /^(\d+)([smhd]) ago$/.exec(rel || "");
+  return m ? new Date(KIT_NOW - Number(m[1]) * AGE_UNIT_MS[m[2]]) : null;
+}
+
 /* Relative timestamp — "4m ago" displayed, absolute on hover + a machine
-   datetime (review 4.5). One component so the rel↔abs convention can't drift. */
-function RelTime({ rel, abs, dateTime, className }) {
+   datetime (review 4.5). One component so the rel↔abs convention can't drift.
+   Given only an age, the absolute is derived from the dataset's clock; mono={false}
+   keeps an age in a sans cell set like its neighbours. */
+function RelTime({ rel, abs, dateTime, className, mono = true }) {
+  const derived = !abs && absFromRel(rel);
+  const a = abs || (derived ? derived.toISOString().slice(0, 16).replace("T", " ") + " UTC" : undefined);
   return (
-      <time className={"reltime mono" + (className ? " " + className : "")}
-            dateTime={dateTime || (abs || "").replace(" ", "T")} title={abs}>
+      <time className={"reltime" + (mono ? " mono" : "") + (className ? " " + className : "")}
+            dateTime={dateTime || (derived ? derived.toISOString() : (a || "").replace(" ", "T"))} title={a}>
         {rel || abs}
       </time>
   );
