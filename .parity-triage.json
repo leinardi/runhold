@@ -6160,6 +6160,75 @@
       }
     },
     {
+      "id": "job-card-content",
+      "title": "Maintenance job cards: sub-line, offline marker, last-run line and next-run label read differently on each side",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > button \"Open job [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^text \"(digest-refresh|image-scan|prune) "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:36-50",
+          "says": "Name + schedule/scope sub-line; an offline-target marker \"N targets offline\" with a tooltip naming the nodes; a last-run outcome line: outcome glyph + label, the run timestamp, and its one-line detail; a next-run label (\"next in 12h\", or \"paused\")"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx (job row, offlineTargets at :63)",
+          "says": "\"0 2 * * * · Daily · 02:00 UTC · All workloads\", \"1 target offline\" counting only nodes whose agent is offline and shown on image-scan too, \"Failed last run 2026-06-03 02:00 · registry auth failed for internal-api\", \"next in 12h\""
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/MaintJobRow.vue, web/src/composables/useTimeFormat.ts formatRelative",
+          "says": "\"Daily at 02:00\" (describeCron), \"2 offline\" titled \"Unreachable: rhea, helios\" (degraded rhea counts) and none on scan, \"Failed · 2 refreshed · 1 failed\" (runSummaryLine, no timestamp), \"now\" for the next run because formatRelative words any future time as under a minute"
+        },
+        "api": {
+          "ref": "api/openapi.yaml Job.targetNodes, Job.lastRun",
+          "says": "scan: targetNodes always empty, it never dispatches to a node; lastRun is a list-level run with summary counts and no targets"
+        },
+        "notes": "One harness difference per card carries all four. The card heights (78 → 64 desktop) follow from this content and are left to the width/height pass."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "Sub-line: kit wins, \"0 2 * * * · Daily · 02:00 UTC · All workloads\" (cron in mono, its description in UTC, the scope). Offline marker: spec wording with Vue's count, \"2 targets offline\" counting every target that cannot run, none on a scan job. Last-run line: outcome, \"last run\", the UTC timestamp, then the counts line (\"Failed last run 2026-06-03 02:00 · 2 refreshed · 1 failed\"). Next run: spec and kit win, \"next in 12h\".",
+        "rationale": "The card states the schedule as configured and where it applies, names what cannot run as the backend decides it, and dates the last run with what the list-level run can say.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "maintenance": {
+          "2ab6e4e3fb51": "*",
+          "8a3aa294c8cf": "*",
+          "ea4cd36a9db5": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/MaintJobRow.vue: sub-line \"<cron> · <description in UTC> · <scope>\"; offline pill \"N targets offline\"; last-run line outcome + \"last run\" + UTC stamp + runSummaryLine; next-run label \"next in 12h\" (a future-aware relative time); i18n and tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Maintenance.jsx and data.js: the offline marker counts every target that cannot run (degraded rhea too) and is absent on the scan job; \"N targets offline\"; the last-run line reads the run's counts line, not its hand-written detail",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the job card changes",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "job-display-names",
       "title": "Maintenance job names: kit \"Nightly image digest refresh\" / \"Scan images (monitor-only)\" / \"Weekly prune\", Vue the canonical config names digest-refresh / image-scan / prune",
       "match": {
