@@ -20,7 +20,9 @@ Calm and technical; a natural match for the control-room aesthetic.
   tiny status dots and the logo's runtime object.
 - **Colour:** `currentColor` — icons inherit their context's text colour.
 - **Sizes:** 16 / 18 / 20 px. Use 16px for table cells and badge interiors, 18px
-  for action bars, 20px for empty-state illustrations.
+  for action bars, 20px for empty-state illustrations. A small (`.sm`, 28px) button
+  draws a 13–14px icon, sized to its caption text, so the button keeps its height
+  and width.
 - **Stroke width:** always `stroke-width="1.75"`. In `lucide-vue-next`, set this
   as a default prop.
 - **No emoji. No Unicode pictographs as UI icons.** Unicode is permitted only in

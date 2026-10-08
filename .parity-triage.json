@@ -1098,7 +1098,7 @@
         {
           "target": "spec",
           "what": "docs/design_system/components/iconography.md:22: name the small button's icon size (13–14px) beside the 16 / 18 / 20 px rule",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
@@ -1106,7 +1106,7 @@
           "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "maintenance": {
           "38ee915f77a2": "*",
@@ -1128,7 +1128,31 @@
           "5af6568cf96e": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "b45e9c9e-3b8c-4293-900c-d0579bb1acc8",
+          "finishedAt": "2026-10-08T14:55:34.549Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "settings/agents",
+            "settings/terminal"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "card-action-icon-box",
