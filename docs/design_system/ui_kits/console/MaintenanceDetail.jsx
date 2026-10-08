@@ -45,6 +45,9 @@ function PrunePolicyRows({ policy }) {
   ];
 }
 
+/* A run's trigger as a labelled value, in sentence case ("Scheduled", "Manual · roberto"). */
+const triggerLabel = (trigger) => trigger.charAt(0).toUpperCase() + trigger.slice(1);
+
 /* One run-history row — collapsed line, expandable to per-target results. */
 function RunHistoryRow({ run, wouldLabel, onNav }) {
   const [open, setOpen] = _useStateMd(false);
@@ -62,7 +65,7 @@ function RunHistoryRow({ run, wouldLabel, onNav }) {
               }
             } : undefined}>
           <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{run.at}</td>
-          <td data-label="Trigger" className="subtle">{run.trigger}</td>
+          <td data-label="Trigger" className="subtle">{triggerLabel(run.trigger)}</td>
           <td data-label="Result"><RunOutcome outcome={run.outcome} /></td>
           <td data-label="Summary" className="mono rh-sum">{run.summary}</td>
           <td data-label="Duration" className="num mono">{run.duration}</td>
