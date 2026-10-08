@@ -165,8 +165,9 @@ it), and an absent one — policy skipped the check, or the check failed — rea
 reason on hover, never as `same`.
 
 **Last checked** qualifies the verdict above it: a verdict without its freshness is unqualified. It
-carries the danger tone when the last check failed, and the age shown is of the answer being
-reported (`lastSuccessAt`), which does not advance on a failed check.
+is the age of the last check (`lastCheckAt`), absolute on hover as every row time is. A failed last
+check reads "failed 6m ago" in the danger tone, so a fresh time never vouches for a check that did
+not answer; an image no check has reached reads "not checked".
 
 **Re-check** is a per-row action in the Actions column. A check is monitor-only — it reads the
 registry and mutates nothing — so it is not confirmed and not audited, and its progress is **inline on the button** (idle → checking… → done ✓), never

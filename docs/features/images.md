@@ -282,8 +282,9 @@ Required:
   "never succeeded" (`NULL`) treated as immediately stale once the image has been checked at
   least once. An image that has *never* had a successful check is the exact signature of the
   source incident.
-- Show "last successful check" in the UI alongside "last check". A row reading *checked 2
-  minutes ago* while its last success was 80 days ago must not look healthy.
+- Never let a recent check look healthy when it failed. A row reading *checked 2 minutes ago*
+  while its last success was 80 days ago must not look healthy, so the UI marks a failed last
+  check as failed ("failed 2m ago", danger tone) rather than showing its time alone.
 
 #### 9.10.5 Do not parse human-readable CLI output
 
