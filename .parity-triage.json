@@ -2391,10 +2391,42 @@
         },
         "notes": "12 + 2 + 1.35 = 15.35px, all eight projects (computed from CSS). Value font-size (text-sm vs caption) and header gap differ too without changing the height."
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The container card takes the kit's spacing, the same rhythm as the workload card.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/ContainerCard.vue:358-364, 385-390, 424-430: fields gap var(--space-2) var(--space-3-5) with align-items center, footer padding-top var(--space-3), name var(--text-sm) / 1.35 (and values text-sm), as the kit; keep it consistent with WorkloadCard.vue; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "04a77d8a7eb7": "*",
+          "0fd5e23697c1": "*",
+          "139266b3c58a": "*",
+          "2dfb55c9cf5e": "*",
+          "3298fe5c0cd7": "*",
+          "638008996af0": "*",
+          "777faa327bf3": "*",
+          "8d58c4d78475": "*",
+          "95549795faf1": "*",
+          "96c1de3695ca": "*",
+          "a375fcb7b3de": "*",
+          "b5980460befe": "*",
+          "c73e3882dafd": "*",
+          "c85fe0f0cee8": "*",
+          "d6bd71af3d75": "*",
+          "eaf749cdfa4e": "*"
+        }
+      },
       "resolution": null
     },
     {
@@ -5684,6 +5716,300 @@
       "resolution": null
     },
     {
+      "id": "job-display-names",
+      "title": "Maintenance job names: kit \"Nightly image digest refresh\" / \"Scan images (monitor-only)\" / \"Weekly prune\", Vue the canonical config names digest-refresh / image-scan / prune",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main(?! > table)",
+        "kind": "^changed$",
+        "detail": "→ \"(Open |Actions for |More actions for )?(digest-refresh|image-scan|prune)( Digest refresh)?\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:40, docs/features/configuration.md:28-41",
+          "says": "\"Name + schedule/scope sub-line\"; jobs come from fixed config keys (maintenance.digest_refresh, prune, ...), normalized into jobs[] — no user-given display name"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js (maintenanceJobs name), Maintenance.jsx",
+          "says": "m.name \"Nightly image digest refresh\", \"Scan images (monitor-only)\", \"Weekly prune\"; \"Open job \" + name, \"Actions for \" + name"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/maintenance.ts:26-32, api/openapi.yaml Job.name",
+          "says": "JOB_NAME_BY_FIXTURE_ID maps to the canonical names (\"canonical names/types come from JobsFromConfig\"); rows, toolbars and the job heading show job.name"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Jobs come from fixed config keys and carry no display name; the console shows the canonical job name the controller reports.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js maintenanceJobs (and every reference to those names, e.g. Activity rows and maintenanceRuns): name the jobs digest-refresh, image-scan, prune",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "1fbb965309bb": "*",
+          "22dd73595e96": "*",
+          "cb67bc8ccace": "*"
+        },
+        "maintenance": {
+          "4109cc98fe15": "*",
+          "791ff674b7fa": "*",
+          "8387290c64ab": "*",
+          "ef0cbc317685": "*",
+          "f9657584dc7b": "*",
+          "fdcdb283afbd": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "job-registry-alert-adapter",
+      "title": "Job page registry-auth alert missing in the demo: the adapter passes the fixture's detail through, Vue only recognizes \"registry auth failed\"",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > alert)?$",
+        "kind": null,
+        "detail": "^(alert|text \"Registry authentication is failing)"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:120-124, data.js:1555",
+          "says": "m.registryAuth raises \"Registry authentication is failing.\" naming ghcr.io/acme, the error and internal-api"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/maintenance.ts:131, web/src/lib/maintenanceOutcome.ts:89-97",
+          "says": "detail: t.detail (\"401 Unauthorized · registry token expired\"); hasRegistryAuthFailure needs detail === 'registry auth failed', so only the Last run failed alert shows and pairs with the kit's registry alert"
+        },
+        "notes": "The fixture's failed-auth target should carry the controller's detail, as the backend records it."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The fixture's failed-auth target carries the detail the controller records.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/maintenance.ts:131: a registry-auth failure target's detail is \"registry auth failed\" (the fixture's 401 text kept only where the UI shows the error); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "a20aaf8cc80e": "*",
+          "d12cd2b63ff2": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "job-run-history-columns",
+      "title": "Job page Run history columns: kit and spec When · Trigger · Result · Summary · Duration · links (chevron inside the links cell); Vue has no Summary and a separate chevron cell",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > (button \"Expand per-target[^\"]*\"|row \"When Trigger Result Summary Duration Links\")$",
+        "kind": "^(missing|extra)$",
+        "detail": "^(cell( \\(#\\d+\\))?|cell \"\\d+ checked[^\"]*\"|columnheader \"Summary\")$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:95-97",
+          "says": "**Run history** (col-12) — When · Trigger · Result · Summary · Duration. Each row expands in place ... and carries an arrow-up-right jump"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:65-75",
+          "says": "Summary cell {run.summary} (\"42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable\"); jump and chevron share the last cell"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/RunHistoryTable.vue:73-80, 88-143",
+          "says": "When, Trigger, Result, Duration, an aria-hidden links th and an aria-hidden chevron th/td; no Summary (runSummaryLine exists in web/src/lib/maintenanceOutcome.ts:75)"
+        },
+        "status": {
+          "ref": "docs/STATUS.md:26",
+          "says": "scheduled maintenance, durable run reports: Done (v0.4a)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Run history has the spec's columns: When · Trigger · Result · Summary · Duration, with the jump and the chevron in one links cell.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/RunHistoryTable.vue:73-143: a Summary column (runSummaryLine), the chevron inside the links cell, no separate chevron column; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "0e9affb24287": "*",
+          "18295b42d2f2": "*",
+          "332845d3e902": "*",
+          "3ded6bfd2ca5": "*",
+          "77a99df22e24": "*",
+          "7ce4e06ac206": "*",
+          "9f94f9436bd8": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "job-run-trigger-case",
+      "title": "Job page Run history Trigger: kit \"scheduled\", Vue \"Scheduled\"",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"scheduled\" → \"Scheduled\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:95",
+          "says": "silent on the trigger's wording"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:66",
+          "says": "<td className=\"subtle\">{run.trigger}</td> — \"scheduled\""
+        },
+        "vue": {
+          "ref": "web/src/lib/maintenanceOutcome.ts:58 triggerLabel, RunHistoryTable.vue",
+          "says": "'schedule' → \"Scheduled\", in a mono cell"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The trigger is a labelled value in sentence case, as Vue's triggerLabel renders it.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:66 (and data.js run triggers): \"Scheduled\" / \"Manual\" in sentence case",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "7591fc4d5ec2": "*",
+          "893ec0d7e7e9": "*",
+          "e1a22839c44d": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "job-run-when-format",
+      "title": "Job page Run history When: kit absolute \"2026-06-03 02:00\", Vue relative \"12h ago\" (absolute on hover)",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\" → \"\\d+[smhd] ago\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:95, activity-settings.md:118",
+          "says": "Run history — When · Trigger · ...; silent on its format. Relative times may be shown in read-only summary contexts, absolute on hover"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:65",
+          "says": "<td className=\"mono subtle\">{run.at}</td> — \"2026-06-03 02:00\""
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/RunHistoryTable.vue:99",
+          "says": "<RelTime :value=\"run.startedAt\" /> — \"12h ago\", absolute in the title"
+        },
+        "notes": "Maintenance's Recent runs When shows the same split, but its cells are mispaired until maint-runs-adapter is fixed."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Run history is a record: absolute timestamps in mono scan and compare down the column.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/RunHistoryTable.vue:99: When as the absolute start time (YYYY-MM-DD HH:MM, mono), still a <time> (time-element); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "3e6a1faad98d": "*",
+          "8d90b12cfe33": "*",
+          "c2d0538ef0d8": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "kit-button-ua-color",
       "title": "Kit <button>s without their own colour keep the UA buttontext (black/white); Vue's buttons inherit --fg",
       "match": {
@@ -6323,6 +6649,401 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "maint-dry-run-button",
+      "title": "Maintenance Dry run: kit a labelled secondary small button with a flask icon; Vue an icon-only iconact with a search icon, unnamed on the scan job",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main > (button \"Dry run\"( #\\d+)?|button \"Open job [^\"]+\" > toolbar \"[^\"]+\")$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:50-51",
+          "says": "**Dry run** (secondary). Scan jobs render Dry run disabled-with-reason (\"Monitor-only — every scan run is already non-mutating\")"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:145-147",
+          "says": "<button className=\"btn secondary sm\"><Icon name=\"flask-conical\" size={13} />Dry run</button>; scan jobs a BlockedBtn with the same icon and label"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/MaintJobRow.vue:213-247",
+          "says": "<button class=\"iconact\" :aria-label=\"dryRunAriaLabel\"><Search :size=\"15\" /></button>; the scan job's disabled branch has no aria-label (button \"Dry run\" → \"\")"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Dry run is a labelled secondary button with the kit's flask icon, disabled with its reason on scan jobs, always named.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/MaintJobRow.vue:213-247: Dry run as <Button variant=\"secondary\" size=\"sm\"> with the flask-conical icon and the \"Dry run\" label; the scan job's disabled-with-reason button named \"Dry run\"; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "maintenance": {
+          "0348dd6b2ae5": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "120e1ac2e2fe": "*",
+          "1617f9bca11d": "*",
+          "185dbec38d49": "*",
+          "23931e7b1d1e": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "4313ce271839": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4ee6160eec99": "*",
+          "51ae5ea0f612": "*",
+          "5bdd378fed1b": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "67d7095eea92": "*",
+          "6d29620e810d": "*",
+          "799bd6bf648d": "*",
+          "79b8d6167f5f": "*",
+          "7dd9088a27db": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "84596b88e869": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "947a31c880dd": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a7b1e5711cdb": "*",
+          "ab2a4a696f61": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "b0e92600aaab": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "bb39cffffd5d": "*",
+          "cd89a0a19fbf": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "cee185f1e264": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d86256769e67": "*",
+          "f16ce1a6c0ee": "*",
+          "f6b05482001e": "*",
+          "fc5286dbcedf": "*",
+          "fd6165a395e5": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "maint-run-now-style",
+      "title": "Maintenance Run now renders unstyled in Vue: a raw <button class=\"dl-btn dl-btn-primary dl-btn-sm\"> outside Button.vue misses its scoped rules",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Run now\"( #\\d+)?$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:50",
+          "says": "A quick-action toolbar: **Run now** (primary, inline progress) + **Dry run** (secondary)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:142",
+          "says": "<ProgressBtn icon=\"play\" label=\"Run now\" ... sm> — .btn.primary.sm, 12px/600, padding 0 10px, radius 7px"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/MaintJobRow.vue:173-187, web/src/components/ui/button/Button.vue:49-164",
+          "says": "<button class=\"dl-btn dl-btn-primary dl-btn-sm\">; the .dl-btn rules are <style scoped> in Button.vue, so the raw button gets browser defaults: 14px/400, padding 0, radius 0, transparent background"
+        },
+        "notes": "DryRunSheet.vue:190-197 uses the same raw classes and likely renders unstyled too (not in a scenario)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Run now is the primary small button the spec and the kit draw; the raw class markup is a bug.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/MaintJobRow.vue:173-187: Run now through <Button variant=\"primary\" size=\"sm\"> keeping the inline progress; DryRunSheet.vue:190-197's raw dl-btn buttons the same way; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "maintenance": {
+          "0359ac8f8e8b": "*",
+          "0573c87b519a": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "062b12008f89": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "067ebc4db395": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "0a4ea22c4df4": "*",
+          "0e9a9de3fd09": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "123c87c96c19": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "14765f7844de": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "162ae24ae6bf": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "1726dc8d95ef": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "29d5e26c2412": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "35288212bbc4": "*",
+          "3a5be28d7edc": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "3e2ae0253648": "*",
+          "479f71d29140": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "4b01c54d7498": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "4d31bb7b159f": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "4fb2becf223e": "*",
+          "5dd37540b716": "*",
+          "5ee9894c5a91": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "6912fcb300c3": "*",
+          "734954cfc8c8": "*",
+          "79472482a74d": "*",
+          "79ea7061516f": "*",
+          "7ec46af291e0": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "91856e5542f6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "9a8b52160d88": "*",
+          "9c959cb544ec": "*",
+          "9fc26472d8f3": "*",
+          "a455b0717522": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a5a12710ee22": "*",
+          "b7b2c479fdfd": "*",
+          "c68d706dc5a0": "*",
+          "d19f4ab8a821": "*",
+          "d699245663ba": "*",
+          "d803de7f26e6": "*",
+          "d8e8e326e94b": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e33841b3b173": "*",
+          "e63fffd8adbc": "*",
+          "f65d3cba6a0d": "*",
+          "f9dcdd12709d": "*",
+          "fb0ed458f5e2": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "maint-runs-adapter",
+      "title": "Maintenance Recent runs: the demo builds nine runs from every job's history, the kit lists data.js's five maintenanceRuns",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup( > button \"Open job [^\"]+\"( > cell \"[^\"]+\")?)?$",
+        "kind": null,
+        "detail": "^(?!cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"$|button \"(View audit entries|Open job ))"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1733 (maintenanceRuns), Maintenance.jsx:215",
+          "says": "five hand-written runs (job, when, result, detail, duration)"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/maintenance.ts:254",
+          "says": "ALL_MAINT_RUNS = every job's history flattened (nine runs), so rows pair by position and cells mismatch"
+        },
+        "notes": "Once the rows line up, format differences may come back as new differences to triage: duration (kit 0:42, Vue 42s), When (kit absolute, Vue relative), Detail (kit free text, Vue runSummaryLine)."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "Recent runs in the demo are data.js's maintenanceRuns, as the kit lists them.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/maintenance.ts:254: Recent runs from DL.maintenanceRuns (job, when, result, detail, duration), resolved to the canonical job names; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "maintenance": {
+          "032c270dabd6": "*",
+          "04ee269a58f7": "*",
+          "165ef20ac184": "*",
+          "244206275894": "*",
+          "2a0215a74b8b": "*",
+          "35bda4bde8f8": "*",
+          "41220dc66e3f": "*",
+          "42f806909f13": "*",
+          "465c5dbaa37b": "*",
+          "47d1b4b7c8f5": "*",
+          "4857b3d58a9b": "*",
+          "684cecb90ef9": "*",
+          "68a23ca55154": "*",
+          "690e2e963b4d": "*",
+          "7026cc0e3976": "*",
+          "7e0e35862457": "*",
+          "8b2b41dcfdac": "*",
+          "9814d7385bb9": "*",
+          "a6c3ba6320ab": "*",
+          "b3be7c035506": "*",
+          "bc5f29b36836": "*",
+          "de14df93da06": "*",
+          "dfe8a8533a8d": "*",
+          "f17f39df501c": "*",
+          "f5de0c9c73db": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "maintenance-file-managed",
@@ -7285,6 +8006,396 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "resources-created-format",
+      "title": "Configs and Secrets Created: kit relative (\"30d ago\"), Vue browser-locale date (\"5/4/2026\")",
+      "match": {
+        "scenarios": [
+          "resources/configs",
+          "resources/secrets"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"\\d+[smhd] ago\" → \"\\d+/\\d+/\\d{4}\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:134, activity-settings.md:116-118",
+          "says": "Columns: Name, Created, ...; silent on format. Times in the user's local timezone; relative times may be shown in read-only summary contexts, absolute on hover"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:359",
+          "says": "<td data-label=\"Created\" className=\"subtle\">{s.created}</td> — \"30d ago\""
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ResourceTable.vue:194-199, web/src/pages/resources/kinds.ts:217, 257",
+          "says": "formatDateTime(createdAt, { dateOnly: true }) — \"5/4/2026\""
+        },
+        "notes": "settings-agents-times (2026-10-07) chose an ISO date (YYYY-MM-DD) for Enrolled, a join date, and a relative age for Last seen."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "Configs' and Secrets' Created is an ISO date (YYYY-MM-DD) on both sides.",
+        "rationale": "Created is a date, not an age, read as Settings Agents' Enrolled is.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ResourceTable.vue:194-199: a date cell renders the ISO date (YYYY-MM-DD), as Settings Agents' Enrolled; tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:359 and data.js configs/secrets created: ISO dates",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/configs": {
+          "490cb76b4ee0": "*",
+          "6075d2a9d628": "*",
+          "8335cd2e7ce7": "*"
+        },
+        "resources/secrets": {
+          "055ac4733b2b": "*",
+          "2e67f316cc5c": "*",
+          "4b950ac6e8a6": "*",
+          "78568e519142": "*",
+          "d45c8b23a372": "*",
+          "db0fb9e87631": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "resources-images-tab-count",
+      "title": "Resources tab strip: the Images tab reads 0 on every other tab in Vue (images fetched only while their tab is open); kit 5",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^button \"Images \\d+\" → \"Images 0\"$"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:19",
+          "says": "A tab strip across the top shows each resource type with an item count (e.g. \"Networks 12\")"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:215",
+          "says": "{r[t.id].length} for every tab, Images included"
+        },
+        "vue": {
+          "ref": "web/src/pages/ResourcesPage.vue:215-233",
+          "says": "images useQuery enabled only when activeTab === 'images'; tabCounts.images = images.length, so 0 until the tab is opened"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Every tab shows its item count, as the spec says; Images 0 on the other tabs is wrong, not merely stale.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/ResourcesPage.vue:215-233: the Images tab count is the real count whatever tab is open (the images list fetched regardless of the active tab); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/configs": {
+          "62e5128c664d": "*"
+        },
+        "resources/networks": {
+          "62e5128c664d": "*"
+        },
+        "resources/secrets": {
+          "62e5128c664d": "*"
+        },
+        "resources/volumes": {
+          "62e5128c664d": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "run-audit-link-name",
+      "title": "Run rows' jump to Activity: kit names it per run (\"View audit entries for this run of Weekly prune\"), Vue \"View in activity\" on every row",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^button \"View audit entries for (this run of|the run at) [^\"]+\" → \"View in activity\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:58-59",
+          "says": "a per-row jump (`arrow-up-right`) to the run's audit entries in Activity; silent on its name"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx, MaintenanceDetail.jsx",
+          "says": "aria-label \"View audit entries for this run of \" + job / \"View audit entries for the run at \" + time"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:236, web/src/components/maintenance/RunHistoryTable.vue",
+          "says": "\"View in activity\", the same name on every row"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Each run's jump to Activity has a name unique to its row.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:236 and web/src/components/maintenance/RunHistoryTable.vue: aria-label \"View audit entries for this run of <job>\" / \"View audit entries for the run at <time>\" (visible content unchanged); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "6cde3ab3114f": "*",
+          "af81794428e3": "*",
+          "e98006c31b2e": "*"
+        },
+        "maintenance": {
+          "7ecc8effa2e5": "*",
+          "93170ea46f75": "*",
+          "9be5915b09cf": "*",
+          "d1eac34f6a0c": "*",
+          "d8ad7a45e3f1": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "run-outcome-labels",
+      "title": "Run outcome labels: kit and spec \"OK\" / \"Warning\", Vue \"Succeeded\" / \"Partial\"",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"(OK\" → \"Succeeded|Warning\" → \"Partial)\"( \\(#\\d+\\))?$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:47",
+          "says": "outcome glyph + label (`OK / Warning / Skipped / Failed`, icon + text, never colour alone)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:30-36",
+          "says": "RUN_OUTCOME ok \"OK\", warn \"Warning\", skip \"Skipped\", fail \"Failed\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/maintenance.json:32-36",
+          "says": "outcome ok \"Succeeded\", warn \"Partial\", skip \"Skipped\", fail \"Failed\""
+        },
+        "notes": "Only the pairs that line up (OK→Succeeded, Warning→Partial); misaligned recent-runs cells belong to maint-runs-adapter, the target \"Warning\" → \"Skipped\" to the job page's adapter mapping."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "Run outcome labels are OK / Partial / Skipped / Failed on every surface.",
+        "rationale": "Keep the spec's short OK and name a partial run by the API's own word: the warn outcome only ever comes from run status partial.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "spec",
+          "what": "docs/features/ui/maintenance.md:47: `OK / Partial / Skipped / Failed`",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Maintenance.jsx:30-36: RUN_OUTCOME warn label \"Partial\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/maintenance.json:33: outcome.ok \"OK\" (warn stays \"Partial\"); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "0a724f99906e": "*",
+          "31eb35ecb46d": "*",
+          "3cf1ebaa203d": "*",
+          "a4792a5e1a79": "*"
+        },
+        "maintenance": {
+          "5928e790a1b0": "*",
+          "614b1a57d2e2": "*",
+          "ec3d2dc6805f": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "run-row-names",
+      "title": "Run rows' accessible names: kit \"Open job <name>\" (Maintenance) and \"Expand per-target results for the run at <time>\" (job page), Vue role=button rows with no name (named by their whole text)",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup$",
+        "kind": "^changed$",
+        "detail": "^button \"(Open job |Expand per-target results for the run at )"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:60",
+          "says": "Recent runs rows are clickable and open the run's job detail; history rows expand in place; silent on names"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:217-219, MaintenanceDetail.jsx:53-56",
+          "says": "role=\"button\" aria-label={\"Open job \" + rn.job}; run history rows aria-label (open ? \"Collapse\" : \"Expand\") + \" per-target results for the run at \" + run.at"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:192-199, web/src/components/maintenance/RunHistoryTable.vue:88-97",
+          "says": "<tr class=\"rowlink\" tabindex=\"0\" role=\"button\"> with no aria-label; run history <tr class=\"rowlink\" role=\"button\" aria-expanded> with no aria-label"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Run rows are named for what activating them does.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:192-199: aria-label \"Open job <name>\"; web/src/components/maintenance/RunHistoryTable.vue:88-97: aria-label \"Expand\"/\"Collapse\" + \" per-target results for the run at <time>\"; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "4e902f824283": "*",
+          "cb55c62704f3": "*",
+          "f3fb4ef37514": "*"
+        },
+        "maintenance": {
+          "2011150c8291": "*",
+          "6e1e857f33c4": "*",
+          "aa0f91be331c": "*",
+          "ac6d3170d456": "*",
+          "be33145c3e0d": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "runs-links-header",
+      "title": "Run tables' links column header: kit <th aria-label=\"Links\">, Vue <th aria-hidden>",
+      "match": {
+        "scenarios": [
+          "maintenance",
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^missing$",
+        "detail": "^columnheader \"Links\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:58",
+          "says": "silent: columns When, Job, Result, Detail, Duration, plus a per-row jump"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx, MaintenanceDetail.jsx:53-75",
+          "says": "<th aria-label=\"Links\">"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:188, web/src/components/maintenance/RunHistoryTable.vue:73-80",
+          "says": "<th aria-hidden=\"true\" />"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The links column has a header screen readers can announce.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:188 and web/src/components/maintenance/RunHistoryTable.vue:73-80: <th aria-label=\"Links\"> instead of aria-hidden; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "7d02849a4e42": "*"
+        },
+        "maintenance": {
+          "dea1d18968fa": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "settings-agents-build-marker",
@@ -12811,10 +13922,40 @@
         },
         "notes": "All eight projects. Vue's .fv caption vs text-sm differs too without changing the height."
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The workload card follows the preview card and the kit, so it matches the container card (user: keep the two cards consistent).",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/WorkloadCard.vue:801-808, 826-833: .wcard-foot padding-top var(--space-3) and .fv var(--text-sm), as the preview card and the kit; consistent with ContainerCard.vue; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "workloads": {
+          "265e135e768f": "*",
+          "3d74c153f892": "*",
+          "3fae03216d0b": "*",
+          "4d33acc8516d": "*",
+          "72cf311da85f": "*",
+          "7b59e87d4f13": "*",
+          "7dc77f4548be": "*",
+          "8b61f13f9294": "*",
+          "8e50c092ad57": "*",
+          "9328d0a6b7b6": "*",
+          "99221f65add3": "*",
+          "c1a811721826": "*",
+          "c7f4c1d91736": "*",
+          "ff36819cc0f0": "*"
+        }
+      },
       "resolution": null
     },
     {
