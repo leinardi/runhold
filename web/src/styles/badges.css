@@ -31,6 +31,7 @@
      .safe      removal-safety answer (safe / in use / unknown)
      .chip      filter chip (list-view filter toggles)
      .qa        quick-action toolbar + .iconact icon buttons
+     .run-outcome  maintenance run / target outcome tag (icon + condensed-caps label)
    ============================================================================ */
 
 /* Shared live-pulse — derives from currentColor (the chip's own status hue). */
@@ -571,3 +572,24 @@
   color: var(--fg-subtle);
   border-color: var(--border-subtle);
 }
+
+/* ---- Run outcome --------------------------------------------------------
+   A maintenance run's or target's outcome: icon + label, never colour alone,
+   set as a status tag. Shared by RunOutcome and the "Running" placeholders. */
+.run-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-family: var(--font-cond);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  white-space: nowrap;
+}
+
+.run-outcome.ok { color: var(--ok-fg); }
+.run-outcome.warn { color: var(--warn-fg); }
+.run-outcome.fail { color: var(--danger-fg); }
+.run-outcome.skip { color: var(--fg-muted); }
+.run-outcome.would { color: var(--info-fg); }

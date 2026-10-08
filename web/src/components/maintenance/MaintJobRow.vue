@@ -350,18 +350,6 @@ async function confirmRun(optIn: boolean) {
   margin-left: var(--space-1);
 }
 
-.run-outcome {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-}
-
-.run-outcome.would {
-  color: var(--info-fg);
-}
-
 .spin {
   animation: spin 1s linear infinite;
 }

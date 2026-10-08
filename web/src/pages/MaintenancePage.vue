@@ -364,18 +364,6 @@ function openJob(jobName: string) {
   width: 32px;
 }
 
-.run-outcome {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-}
-
-.run-outcome.would {
-  color: var(--info-fg);
-}
-
 .empty-cell {
   text-align: center;
   color: var(--fg-muted);

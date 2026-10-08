@@ -648,10 +648,6 @@ function goBack() {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.run-outcome.would {
-  color: var(--info-fg);
-}
-
 .not-found {
   padding: var(--space-8);
   text-align: center;

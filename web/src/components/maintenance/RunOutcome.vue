@@ -19,7 +19,8 @@
 
 <!--
   RunOutcome — shared icon+label vocabulary for maintenance run/target results.
-  Never conveys meaning via color alone (icon + label always present).
+  Never conveys meaning via color alone (icon + label always present). Styled by
+  .run-outcome in styles/badges.css, which the "Running" placeholders share.
 -->
 
 <script setup lang="ts">
@@ -60,20 +61,3 @@ const defaultLabel = computed(() => t(`maintenance.outcome.${props.outcome}`))
     {{ label ?? defaultLabel }}
   </span>
 </template>
-
-<style scoped>
-.run-outcome {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-.run-outcome.ok { color: var(--ok-fg); }
-.run-outcome.warn { color: var(--warn-fg); }
-.run-outcome.fail { color: var(--danger-fg); }
-.run-outcome.skip { color: var(--fg-muted); }
-.run-outcome.would { color: var(--info-fg); }
-</style>
