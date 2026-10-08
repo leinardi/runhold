@@ -5522,6 +5522,63 @@
       }
     },
     {
+      "id": "images-cell-typography",
+      "title": "Images table: the kit sets Registry and the digests in mono caption, Vue Registry in sans 13px and Running digest in mono 13px",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > (button|columnheader) \"(Registry|Last checked|Running digest)\"$",
+        "kind": "^width$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md § Images",
+          "says": "silent on cell typography"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:411, 425; console.css .imgtbl .dg",
+          "says": "Registry <td className=\"subtle mono\"> at caption; digests in .dg: mono caption, fg-muted, no wrap"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue",
+          "says": "Registry <td class=\"faint\"> sans 13px; Running digest <td class=\"mono faint\"> 13px"
+        },
+        "notes": "The widths are the consequence: Registry 112 vs 104, Last checked 119 vs 103, Running digest 175 vs 164."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Machine values read as machine values: Registry and the digests in mono caption.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "resources/images": {
+          "0e685a5dce41": "*",
+          "26f621005aab": "*",
+          "7218b660742d": "*",
+          "9d047eae63da": "*",
+          "a00cc25e6c90": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ImagesTable.vue: Registry mono caption subtle; Running and Remote digests mono caption muted, no wrap, as the kit’s .dg; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "images-digest-format",
       "title": "Images digest cells: kit head…tail (\"sha256:e21097bb4…44a8\"), Vue the first 19 characters (\"sha256:e21097bb4…44\")",
       "match": {
@@ -6280,6 +6337,116 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "job-card-density-padding",
+      "title": "Maintenance job card padding ignores density in Vue: 14px in both, the kit 14px comfortable and 10px compact",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Open job [^\"]+\"$",
+        "kind": "^(padding-top|padding-bottom|height)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:36",
+          "says": "silent on padding; density is the design system’s (colors_and_type.css --density-cell-padding-y)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css .maint-row",
+          "says": "padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4): 14px comfortable, 10px compact; 63 / 55px tall"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/MaintJobRow.vue .maint-row",
+          "says": "padding: var(--space-3-5) var(--space-4) in both densities; 64px tall"
+        },
+        "notes": "The 1px comfortable height difference rides along: it comes from the card’s own content and closes with the padding or stays visible under this rule."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The job card tightens with density like every other row.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "maintenance": {
+          "1210554a70c4": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "23a1e7f2bb9d": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "934e2940859f": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "95d69821639b": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "98e8628aae6b": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a3a826c810b0": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "af8a826893f6": [
+            "dark-compact-desktop",
+            "light-compact-desktop"
+          ],
+          "b82794ae5b1b": [
+            "dark-compact-desktop",
+            "light-compact-desktop"
+          ],
+          "c0c0ea9eda79": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "f7f4e65fb83d": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "fa5bde7ff6af": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/MaintJobRow.vue .maint-row: padding from --density-cell-padding-y, as the kit; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "job-display-names",
@@ -9165,6 +9332,177 @@
       "status": "done"
     },
     {
+      "id": "recent-runs-jump-size",
+      "title": "Maintenance Recent runs: Vue’s 30px .iconact jump in a fixed 32px column makes rows 4px taller and shifts every column’s width",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > (button \"Open job [^\"]+\" #\\d+|columnheader \"(When|Job|Result|Detail|Duration)\")$",
+        "kind": "^(height|width)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:59, 95-97",
+          "says": "silent on the size of the arrow-up-right jump"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css .act-jump, Maintenance.jsx Recent runs, MaintenanceDetail.jsx RunHistoryRow",
+          "says": ".act-jump: a 26×26 ghost button with a 13px arrow-up-right, in a links cell that sizes itself; rows 51px comfortable"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/RunHistoryTable.vue, web/src/pages/MaintenancePage.vue",
+          "says": ".iconact 30×30 with a 14px icon; MaintenancePage pins .col-jump to width: 32px; rows 55px, and the other columns absorb the links column’s width"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The run tables’ jump to Activity is the kit’s 26px .act-jump with a 13px icon, in a links column that sizes itself.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "maintenance": {
+          "108ba7111fdb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "110684d0782d": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "287d676bea65": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "352c22da8282": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "400fac4fee6f": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "59ef9c4ab164": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "7965ff839405": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "9f8a7e04eb5f": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "a09750cb5eb3": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a7bfabaf8c8c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b666b1770ae5": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "c0dd00797d8c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "ce1a2e3e0ec9": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "d0291e4ca827": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d91973b49725": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e0866f741d00": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e4372e1d0773": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e9924e23d72a": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "f703ccb3a162": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f7310136de15": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue: the jump as the kit’s .act-jump (26px, 13px icon), no fixed .col-jump width; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "recent-runs-when-format",
       "title": "Maintenance Recent runs When: kit absolute \"2026-06-03 02:00\" (mono), Vue relative \"12h ago\"",
       "match": {
@@ -9747,6 +10085,105 @@
           "d8ad7a45e3f1": "*"
         }
       },
+      "resolution": null
+    },
+    {
+      "id": "run-history-jump-size",
+      "title": "Job page Run history rows 4px taller in Vue: its activity jump is a 30px .iconact, the kit’s a 26px .act-jump",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > (button \"Expand per-target results[^\"]*\"( #\\d+)?|columnheader \"Result\" #2)$",
+        "kind": "^(height|width)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:59, 95-97",
+          "says": "silent on the size of the arrow-up-right jump"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css .act-jump, Maintenance.jsx Recent runs, MaintenanceDetail.jsx RunHistoryRow",
+          "says": ".act-jump: a 26×26 ghost button with a 13px arrow-up-right, in a links cell that sizes itself; rows 51px comfortable"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/RunHistoryTable.vue, web/src/pages/MaintenancePage.vue",
+          "says": ".iconact 30×30 with a 14px icon; MaintenancePage pins .col-jump to width: 32px; rows 55px, and the other columns absorb the links column’s width"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The run tables’ jump to Activity is the kit’s 26px .act-jump with a 13px icon, in a links column that sizes itself.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "job/image-check": {
+          "1a00801eebcd": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "38d51d213ba9": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "41a467584f22": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "466ba6998c84": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5cb19e533c4d": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "5f14895986dc": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "6c1b3c66f935": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "f8f9e3cf2398": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/RunHistoryTable.vue: the jump as the kit’s .act-jump (26px, 13px icon); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
       "resolution": null
     },
     {
@@ -15021,6 +15458,387 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "target-results-compact",
+      "title": "Per-target results table: the kit’s compact monospace .tgt-tbl, Vue’s standard .tbl padding, size, header colour and background",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"(Target|Node|Result|Detail)\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:92-93",
+          "says": "a per-target results table in monospace (Target · Node · Result · Detail)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx TargetResults, console.css .tgt-tbl",
+          "says": "cells 8px 12px at 12px, Target mono and no-wrap, Detail mono, its own header colour and background; rows 33.5px"
+        },
+        "vue": {
+          "ref": "web/src/components/maintenance/TargetResultsTable.vue",
+          "says": ".tbl.flip.tgt-tbl: cells 12px 14px at 13px, Detail sans subtle, the standard table header; rows 43.6px"
+        },
+        "notes": "Includes the header style entries baselined undecided since the harness was adopted, which the user knowingly decided with this cluster."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Per-target results are a compact monospace record, as the spec and the kit draw them.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "job/image-check": {
+          "18cb9bed2c97": "*",
+          "192deb4d824b": "*",
+          "1d90c7890202": "*",
+          "268c4d2e7b5f": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "269eb677bdea": "*",
+          "2b010550d43f": "*",
+          "2fe67ecbf9d1": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "3066043d3620": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "367967ef9f8f": "*",
+          "369c10997fa0": "*",
+          "381742561754": "*",
+          "3819e8b64d3b": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "390f1f1919a2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "467a9cfd9825": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "46f4144e3cfb": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "4879264679f1": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4cc8ba62ed3e": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4ffc26c205bb": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "59db8b14becb": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "59f76e865a26": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "5d2a9d53977b": "*",
+          "702f37645789": "*",
+          "71e7ee9d65bf": "*",
+          "811f27be4722": "*",
+          "829af761ead6": "*",
+          "8a5a7b8a66fc": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8c93f2c16b69": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "94adecd36104": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "96897c8b1b3a": "*",
+          "a3fb470dcf98": "*",
+          "a41eda2dde82": "*",
+          "aca8f710cab1": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b0739760fe64": "*",
+          "b2c581496a69": "*",
+          "bba5cb522177": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c47b04f727e2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d5afd516faab": "*",
+          "e1c40bb8fc86": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e6da58a8843a": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e916c753c468": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f3e698117c84": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "f469aed3a906": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "f532ba044ba3": "*",
+          "f5863e5a8e85": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/maintenance/TargetResultsTable.vue: the kit’s .tgt-tbl styles (cell padding, caption size, mono Target and Detail, header colour and background), keeping the mobile flip; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "terminal-cell-typography",
+      "title": "Settings → Terminal sessions: the kit prints Node and Shell as plain sans text, Vue a mono node-chip and a mono shell",
+      "match": {
+        "scenarios": [
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"[^\"]+\"$",
+        "kind": "^width$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md § Terminal policy",
+          "says": "silent on cell typography"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx TERMINAL_SESSIONS table",
+          "says": "<td>pollux</td>, <td>/bin/bash</td> in sans 13px"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsTerminalSection.vue",
+          "says": "NodeHostname renders a span.node-chip (mono 11px, padded); Shell <td class=\"mono\"> 12px"
+        },
+        "notes": "Every column’s width moves with these two cells (Node 72 vs 92, Shell 111 vs 100, the rest 1–2px)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A node is named by its chip, as other tables name it, and a shell is a path in mono.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "owned": {
+        "settings/terminal": {
+          "02a7068062cc": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "0dcb201242fa": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "20c16410f298": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "2ca24802871d": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "33609bd11521": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "38ef46722715": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "39fec4c92981": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "3b001fe412db": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "4c0336d91afb": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "695aabb3e304": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6cb34f138669": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "7c6d22a8ede8": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7e2a40594aae": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "94074b2a97ce": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "a3df0f0a4aaf": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a67498b749cd": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "ddbe17a74a3a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "dee43edc2562": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx Terminal sessions: Node as a node chip, Shell in mono",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the Terminal sessions cells",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "time-element",
