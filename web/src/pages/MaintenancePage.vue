@@ -195,6 +195,7 @@ function openJob(jobName: string) {
               class="rowlink"
               tabindex="0"
               role="button"
+              :aria-label="t('maintenance.page.openJobAriaLabel', { name: run.jobName })"
               @click="openJob(run.jobName)"
               @keydown.enter="openJob(run.jobName)"
             >

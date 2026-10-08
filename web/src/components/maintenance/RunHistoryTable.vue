@@ -26,6 +26,7 @@ import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/m
 import { runStatusToOutcome, triggerLabel, durationLabel } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
 import RelTime from '@/components/RelTime.vue'
+import { formatUtcStamp } from '@/composables/useTimeFormat'
 import TargetResultsTable from './TargetResultsTable.vue'
 
 const props = defineProps<{
@@ -39,6 +40,14 @@ const props = defineProps<{
 const { t } = useI18n()
 
 const expandedRunId = ref<string | null>(props.focusRunId ?? null)
+
+// A row is named for what activating it does, and which run it is.
+function rowLabel(run: MaintenanceRun): string {
+  const when = formatUtcStamp(run.startedAt)
+  return expandedRunId.value === run.runId
+    ? t('maintenance.history.collapseAriaLabel', { when })
+    : t('maintenance.history.expandAriaLabel', { when })
+}
 
 function toggle(runId: string) {
   expandedRunId.value = expandedRunId.value === runId ? null : runId
@@ -92,6 +101,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
           role="button"
           :data-run-id="run.runId"
           :aria-expanded="expandedRunId === run.runId"
+          :aria-label="rowLabel(run)"
           @click="toggle(run.runId)"
           @keydown.enter="toggle(run.runId)"
         >

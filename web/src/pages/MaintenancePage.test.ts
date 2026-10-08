@@ -143,6 +143,7 @@ describe('MaintenancePage', () => {
 
     const row = wrapper.find('tr.rowlink')
     expect(row.exists()).toBe(true)
+    expect(row.attributes('aria-label')).toBe('Open job digest-refresh')
     expect(row.text()).toContain('digest-refresh')
     expect(row.text()).toContain('2 refreshed')
     expect(row.text()).toContain('12s')

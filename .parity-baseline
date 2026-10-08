@@ -139,9 +139,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > alert	changed	text "Registry authentication is failing. Runhold can’t authenticate to ghcr.io/acme (401 Unauthorized · registry token expired), so internal-api can’t be chec…	present when the harness was adopted
 *	job/image-check	content	main > status	changed	text "A targeted node is unreachable. helios — last contact 6m ago. Offline targets are skipped on the next run and reported in the run result — never silently…	present when the harness was adopted
 *	job/image-check	content	main > status	missing	button "View node"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup	changed	button "Expand per-target results for the run at 2026-06-01 02:00" → "2d ago Scheduled Succeeded 0:40 View in activity"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup	changed	button "Expand per-target results for the run at 2026-06-02 02:00" → "1d ago Scheduled Succeeded 0:42 View in activity"	present when the harness was adopted
-*	job/image-check	content	main > table > rowgroup	changed	button "Expand per-target results for the run at 2026-06-03 02:00" → "12h ago Scheduled Failed 0:47 View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-01 02:00" → "2d ago"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-02 02:00" → "1d ago"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…"	changed	cell "2026-06-03 02:00" → "12h ago"	present when the harness was adopted

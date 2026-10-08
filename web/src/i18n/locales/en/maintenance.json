@@ -12,7 +12,8 @@
         "detail": "Detail",
         "duration": "Duration"
       },
-      "noRuns": "No maintenance runs yet."
+      "noRuns": "No maintenance runs yet.",
+      "openJobAriaLabel": "Open job {name}"
     },
     "group": {
       "digestRefresh": "Digest refresh jobs",
@@ -85,7 +86,9 @@
         "result": "Result",
         "duration": "Duration"
       },
-      "empty": "No runs yet."
+      "empty": "No runs yet.",
+      "expandAriaLabel": "Expand per-target results for the run at {when}",
+      "collapseAriaLabel": "Collapse per-target results for the run at {when}"
     },
     "dryRun": {
       "title": "Dry run · {name}",

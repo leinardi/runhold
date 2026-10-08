@@ -80,6 +80,19 @@ describe('RunHistoryTable', () => {
     expect(row.attributes('aria-expanded')).toBe('false')
   })
 
+  // A row is named for what activating it does, and which run it is, so a screen reader hears more
+  // than the row's cells read in a line.
+  it('names a row for expanding or collapsing the run at its UTC start', async () => {
+    const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:00Z', endedAt })] })
+    await flushPromises()
+
+    const row = wrapper.find('[data-run-id="r1"]')
+    expect(row.attributes('aria-label')).toBe('Expand per-target results for the run at 2026-06-03 02:00')
+
+    await row.trigger('click')
+    expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 02:00')
+  })
+
   // viewports.md: the table flips to cards at <= 768px, where the hidden column headers are replaced
   // by each cell's own data-label. The two trailing cells are the row's affordances — a jump link
   // and the expand chevron — and carry none, because there is no column name worth reading beside a

@@ -6169,9 +6169,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main(?! > table)|^main > table > rowgroup > button \"Open job [^\"]+\"$",
+        "path": "^main(?! > table)|^main > table > rowgroup( > button \"Open job [^\"]+\")?$",
         "kind": "^changed$",
-        "detail": "→ \"(Open |Actions for |More actions for )?(digest-refresh|image-scan|prune)( Digest refresh)?\"( \\(#\\d+\\))?$"
+        "detail": "→ \"(Open job |Open |Actions for |More actions for )?(digest-refresh|image-scan|prune)( Digest refresh)?\"( \\(#\\d+\\))?$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -6188,7 +6188,7 @@
           "ref": "web/src/demo/adapter/maintenance.ts:26-32, api/openapi.yaml Job.name",
           "says": "JOB_NAME_BY_FIXTURE_ID maps to the canonical names (\"canonical names/types come from JobsFromConfig\"); rows, toolbars and the job heading show job.name"
         },
-        "notes": "Extended 2026-10-08 to the Recent runs Job cells, which line up with the kit once the demo lists data.js's maintenanceRuns (maint-runs-adapter)."
+        "notes": "Extended 2026-10-08 to the Recent runs Job cells, which line up with the kit once the demo lists data.js's maintenanceRuns (maint-runs-adapter). Extended 2026-10-08 to the Recent runs rows' names (\"Open job <name>\"), once run-row-names named them."
       },
       "decision": {
         "kind": "verdict",
@@ -6219,12 +6219,17 @@
         },
         "maintenance": {
           "11fb744decca": "*",
+          "21a45325f114": "*",
           "4109cc98fe15": "*",
           "48bc4758da57": "*",
+          "6a352deca7be": "*",
           "791ff674b7fa": "*",
           "8387290c64ab": "*",
+          "97f9883dbdbd": "*",
           "a2f0ef3d67dc": "*",
           "a58bfe4bdfdf": "*",
+          "baa7f40f219c": "*",
+          "c4730e4cb5ac": "*",
           "ef0cbc317685": "*",
           "f9657584dc7b": "*",
           "fdcdb283afbd": "*"
@@ -9101,7 +9106,7 @@
         "layer": "content",
         "path": "^main > table > rowgroup$",
         "kind": "^changed$",
-        "detail": "^button \"(Open job |Expand per-target results for the run at )"
+        "detail": "^(?!button \"Open job [^\"]+\" → \"Open job (digest-refresh|image-scan|prune)\"( \\(#\\d+\\))?$)button \"(Open job |Expand per-target results for the run at )"
       },
       "type": "conflict",
       "aspect": "a11y",
@@ -9131,10 +9136,10 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenancePage.vue:192-199: aria-label \"Open job <name>\"; web/src/components/maintenance/RunHistoryTable.vue:88-97: aria-label \"Expand\"/\"Collapse\" + \" per-target results for the run at <time>\"; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "4e902f824283": "*",
@@ -9159,7 +9164,30 @@
           "d29ed170f0a6": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "f52bd63d-1db0-4fcb-94d1-934d3b9bab5a",
+          "finishedAt": "2026-10-08T15:23:26.568Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "maintenance",
+            "job/image-check"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "runs-links-header",
