@@ -25,7 +25,7 @@ import MaintJobRow from './MaintJobRow.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import { Button } from '@/components/ui/button'
-import { makeJob } from '@/test/fixtures'
+import { makeJob, makeRun } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 import type { Job } from '@/api/maintenance'
 
@@ -226,11 +226,57 @@ describe('MaintJobRow', () => {
 
     const pill = wrapper.find('.pill.warn')
     expect(pill.exists()).toBe(true)
-    expect(pill.text()).toContain('1 offline')
+    expect(pill.text()).toBe('1 target offline')
     expect(pill.attributes('title')).toContain('pollux.local')
 
     // Not all offline — Run now/Dry run must still work.
     expect(wrapper.find('button.dl-btn-primary[aria-disabled]').exists()).toBe(false)
+  })
+
+  // ui/maintenance.md: the marker reads "N targets offline", and a degraded agent — one whose Docker
+  // daemon is unreachable — cannot run a target either.
+  it('counts every target that cannot run, in the spec\'s words', () => {
+    const job = digestJob({
+      targetNodes: [
+        { nodeId: 'node-1', hostname: 'rhea', agentState: 'degraded' },
+        { nodeId: 'node-2', hostname: 'helios', agentState: 'offline' },
+        { nodeId: 'node-3', hostname: 'castor', agentState: 'online' },
+      ],
+    })
+
+    expect(mountRow(job).find('.pill.warn').text()).toBe('2 targets offline')
+  })
+
+  // ui/maintenance.md, the job row: name + schedule sub-line, a last-run line with the outcome, the
+  // run's timestamp and its one-line detail, and a next-run label.
+  it('states the schedule as its cron and what the cron means', () => {
+    const wrapper = mountRow(digestJob({ schedule: '0 2 * * *' }))
+
+    expect(wrapper.find('.sc').text()).toBe('0 2 * * * · Daily · 02:00')
+    expect(wrapper.find('.sc .mono').text()).toBe('0 2 * * * ·')
+  })
+
+  it('dates the last run in UTC beside its outcome and counts', () => {
+    const wrapper = mountRow(digestJob({
+      lastRun: makeRun({
+        status: 'failed',
+        startedAt: '2026-06-03T02:00:04Z',
+        summary: { scanned: 42, updated: 2, skipped: 39, failed: 1 },
+      }),
+    }))
+
+    expect(wrapper.find('.res').text().replace(/\s+/g, ' ')).toBe('Failed last run 2026-06-03 02:00 · 2 refreshed · 1 failed')
+  })
+
+  it('reads the next run as how far ahead it is', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-03T14:05:00Z'), toFake: ['Date'] })
+    try {
+      const wrapper = mountRow(digestJob({ nextRun: '2026-06-04T02:00:00Z' }))
+
+      expect(wrapper.find('.next').text()).toBe('next in 12h')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('renders no offline pill when every target is reachable', () => {

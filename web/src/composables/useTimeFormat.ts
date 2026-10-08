@@ -80,11 +80,22 @@ export function formatDateTimeWithZone(dateVal: string | number | Date): string 
   })
 }
 
+// A time still to come, as a schedule reads it: "in 12h". Rounded to the nearest unit, so a run due
+// in 11h55m reads "in 12h" — the hour it is due in — rather than an hour that has nearly passed.
+function formatAhead(ms: number): string {
+  const mins = Math.round(ms / 60_000)
+  if (mins < 60) return `in ${mins}m`
+  const hours = Math.round(ms / 3_600_000)
+  if (hours < 24) return `in ${hours}h`
+  return `in ${Math.round(ms / 86_400_000)}d`
+}
+
 /**
  * Relative age contract: how long before baseTime the timestamp was, in the largest whole unit.
  * Under a minute it reads "now" by default, as CLDR (Intl.RelativeTimeFormat) words a zero offset; with seconds it counts them instead ("45s ago"),
- * and a timestamp after baseTime then reads as a negative count. A missing timestamp renders as an
- * em dash.
+ * and a timestamp after baseTime then reads as a negative count. Without seconds, a timestamp a
+ * minute or more after baseTime reads as the time still to come ("in 12h"). A missing timestamp
+ * renders as an em dash.
  */
 export function formatRelative(
   timestamp: TimeInput | null | undefined,
@@ -99,6 +110,8 @@ export function formatRelative(
   const days = Math.floor(diff / 86_400_000)
   if (options.seconds) {
     if (secs < 60) return `${secs}s ago`
+  } else if (diff <= -60_000) {
+    return formatAhead(-diff)
   } else if (mins < 1) {
     return 'now'
   }

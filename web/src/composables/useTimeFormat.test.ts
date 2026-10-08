@@ -71,6 +71,19 @@ describe('useTimeFormat utility and composables', () => {
       const past = base - 2 * 24 * 3600 * 1000 // 2 days ago
       expect(formatRelative(past, base)).toBe('2d ago')
     })
+
+    // A next run is still to come: it reads as how far ahead it is, not as "now".
+    it('returns the time still to come for a future timestamp', () => {
+      const base = new Date('2026-06-07T12:00:00Z').getTime()
+      expect(formatRelative(base + 5 * 60 * 1000, base)).toBe('in 5m')
+      expect(formatRelative(base + (11 * 60 + 55) * 60 * 1000, base)).toBe('in 12h')
+      expect(formatRelative(base + 86 * 3600 * 1000, base)).toBe('in 4d')
+    })
+
+    it('still reads a timestamp under a minute ahead as "now"', () => {
+      const base = new Date('2026-06-07T12:00:00Z').getTime()
+      expect(formatRelative(base + 30 * 1000, base)).toBe('now')
+    })
   })
 
   describe('useDateTime', () => {

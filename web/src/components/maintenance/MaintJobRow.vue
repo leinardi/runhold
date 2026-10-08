@@ -31,6 +31,7 @@ import BlockedBtn from '@/components/BlockedBtn.vue'
 import { Button } from '@/components/ui/button'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import RelTime from '@/components/RelTime.vue'
+import UtcStamp from '@/components/UtcStamp.vue'
 import RunOutcome from './RunOutcome.vue'
 
 const props = defineProps<{
@@ -112,8 +113,8 @@ async function confirmRun(optIn: boolean) {
       <div class="nm">
         {{ job.name }}
       </div>
-      <div class="sc mono">
-        {{ scheduleLine }}
+      <div class="sc">
+        <span class="mono">{{ job.schedule }} · </span>{{ scheduleLine }}
       </div>
     </div>
     <span
@@ -131,7 +132,7 @@ async function confirmRun(optIn: boolean) {
         :size="11"
         aria-hidden="true"
       />
-      {{ t('maintenance.row.targetsOffline', { count: offlineTargets.length }) }}
+      {{ t('maintenance.row.targetsOffline', { count: offlineTargets.length }, offlineTargets.length) }}
     </span>
     <div class="res">
       <template v-if="job.lastRun">
@@ -143,10 +144,11 @@ async function confirmRun(optIn: boolean) {
           v-else
           class="run-outcome would"
         >{{ t('maintenance.outcome.running') }}</span>
-        <span
-          v-if="runSummaryLine(job.lastRun)"
-          class="faint"
-        > · {{ runSummaryLine(job.lastRun) }}</span>
+        <!-- The outcome is its own element, so the space before "last run" has to be written out. -->
+        <span class="faint">{{ ' ' }}{{ t('maintenance.row.lastRun') }} <UtcStamp :value="job.lastRun.startedAt" /></span>
+        <template v-if="runSummaryLine(job.lastRun)">
+          <span class="faint"> · </span>{{ runSummaryLine(job.lastRun) }}
+        </template>
       </template>
       <span
         v-else
@@ -157,9 +159,15 @@ async function confirmRun(optIn: boolean) {
       <template v-if="!job.enabled">
         {{ t('maintenance.row.paused') }}
       </template>
-      <template v-else-if="nextRunLabel">
-        <RelTime :value="nextRunLabel" />
-      </template>
+      <i18n-t
+        v-else-if="nextRunLabel"
+        keypath="maintenance.row.nextRun"
+        tag="span"
+      >
+        <template #time>
+          <RelTime :value="nextRunLabel" />
+        </template>
+      </i18n-t>
       <template v-else>
         —
       </template>

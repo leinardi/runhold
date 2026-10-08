@@ -6191,12 +6191,12 @@
           "ref": "api/openapi.yaml Job.targetNodes, Job.lastRun",
           "says": "scan: targetNodes always empty, it never dispatches to a node; lastRun is a list-level run with summary counts and no targets"
         },
-        "notes": "One harness difference per card carries all four. The card heights (78 → 64 desktop) follow from this content and are left to the width/height pass."
+        "notes": "One harness difference per card carries all four. The card heights (78 → 64 desktop) follow from this content and are left to the width/height pass. The kit's \"UTC\" and scope are not in the API: Job has no timezone (internal/config MaintenanceConfig.Timezone, default UTC) and no scope (prune targets.nodes / include_labels / exclude_labels)."
       },
       "decision": {
         "kind": "verdict",
         "winner": "new",
-        "text": "Sub-line: kit wins, \"0 2 * * * · Daily · 02:00 UTC · All workloads\" (cron in mono, its description in UTC, the scope). Offline marker: spec wording with Vue's count, \"2 targets offline\" counting every target that cannot run, none on a scan job. Last-run line: outcome, \"last run\", the UTC timestamp, then the counts line (\"Failed last run 2026-06-03 02:00 · 2 refreshed · 1 failed\"). Next run: spec and kit win, \"next in 12h\".",
+        "text": "Sub-line: the cron and its description, \"0 2 * * * · Daily · 02:00\" — everything the API has; corrected by the user the same day once it was clear the API exposes neither the server's maintenance.timezone nor a job's scope. Exposing those is a follow-up feature. Offline marker: spec wording with Vue's count, \"2 targets offline\" counting every target that cannot run, none on a scan job. Last-run line: outcome, \"last run\", the UTC timestamp, then the counts line (\"Failed last run 2026-06-03 02:00 · 2 refreshed · 1 failed\"). Next run: spec and kit win, \"next in 12h\".",
         "rationale": "The card states the schedule as configured and where it applies, names what cannot run as the backend decides it, and dates the last run with what the list-level run can say.",
         "revisit": null,
         "on": "2026-10-08"
@@ -6211,12 +6211,12 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/maintenance/MaintJobRow.vue: sub-line \"<cron> · <description in UTC> · <scope>\"; offline pill \"N targets offline\"; last-run line outcome + \"last run\" + UTC stamp + runSummaryLine; next-run label \"next in 12h\" (a future-aware relative time); i18n and tests",
-          "done": false
+          "what": "web/src/components/maintenance/MaintJobRow.vue and web/src/lib/cron.ts: sub-line \"<cron> · <description>\" with the description in the kit's words (\"Daily · 02:00\", \"Weekly · Sun 04:30\"); offline pill \"N targets offline\"; last-run line outcome + \"last run\" + UTC stamp + runSummaryLine; next-run label \"next in 12h\" (a future-aware relative time); i18n and tests",
+          "done": true
         },
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Maintenance.jsx and data.js: the offline marker counts every target that cannot run (degraded rhea too) and is absent on the scan job; \"N targets offline\"; the last-run line reads the run's counts line, not its hand-written detail",
+          "what": "docs/design_system/ui_kits/console/Maintenance.jsx and data.js: the offline marker counts every target that cannot run (degraded rhea too) and is absent on the scan job; \"N targets offline\"; the last-run line reads the run's counts line, not its hand-written detail; the sub-line drops \"UTC\" and the scope, which the API does not expose",
           "done": false
         },
         {

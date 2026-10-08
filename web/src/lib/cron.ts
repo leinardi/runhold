@@ -29,7 +29,7 @@ export function describeCron(expr: string): string {
 
   if (dom === '*' && month === '*' && dow === '*') {
     if (/^\d+$/.test(minute) && /^\d+$/.test(hour)) {
-      return `Daily at ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+      return `Daily · ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
     }
     if (minute.startsWith('*/') && hour === '*') {
       return `Every ${minute.slice(2)} minutes`
@@ -40,9 +40,9 @@ export function describeCron(expr: string): string {
   }
 
   if (/^\d+$/.test(minute) && /^\d+$/.test(hour) && dom === '*' && month === '*' && /^\d+$/.test(dow)) {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const dayName = days[Number(dow)] ?? dow
-    return `Weekly on ${dayName} at ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+    return `Weekly · ${dayName} ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
   }
 
   return expr

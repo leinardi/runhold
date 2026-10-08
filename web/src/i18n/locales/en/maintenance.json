@@ -48,7 +48,9 @@
       "scanDryRunBlocked": "Monitor-only — every scan run is already non-mutating",
       "openAriaLabel": "Open job {name}",
       "actionsAriaLabel": "Actions for {name}",
-      "targetsOffline": "{count} offline",
+      "targetsOffline": "{count} target offline | {count} targets offline",
+      "lastRun": "last run",
+      "nextRun": "next {time}",
       "targetsOfflineTooltip": "Unreachable: {hosts}",
       "allTargetsOfflineReason": "All targeted nodes are unreachable"
     },
