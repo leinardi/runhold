@@ -357,7 +357,7 @@ const {
 
 .nm {
   font-weight: var(--weight-semibold);
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
   line-height: 1.35;
   color: var(--fg);
@@ -385,8 +385,8 @@ const {
 .wcard-fields {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: var(--space-0-5) var(--space-2-5);
-  align-items: baseline;
+  gap: var(--space-2) var(--space-3-5);
+  align-items: center;
 }
 
 .fk {
@@ -400,7 +400,7 @@ const {
 }
 
 .fv {
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -408,7 +408,7 @@ const {
 }
 
 .fv.mono {
-  font-family: var(--font-mono);
+  font-size: var(--text-caption);
 }
 
 .faint {
@@ -425,7 +425,7 @@ const {
   display: flex;
   align-items: center;
   margin-top: auto;
-  padding-top: var(--space-2-5);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
 

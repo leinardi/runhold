@@ -2441,10 +2441,10 @@
         {
           "target": "vue",
           "what": "web/src/components/ContainerCard.vue:358-364, 385-390, 424-430: fields gap var(--space-2) var(--space-3-5) with align-items center, footer padding-top var(--space-3), name var(--text-sm) / 1.35 (and values text-sm), as the kit; keep it consistent with WorkloadCard.vue; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "containers": {
           "04a77d8a7eb7": "*",
@@ -2465,7 +2465,31 @@
           "eaf749cdfa4e": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "96ca1fe3-44b1-4b62-a511-a612fd5396e3",
+          "finishedAt": "2026-10-08T19:22:07.458Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "containers",
+            "node/castor",
+            "node/helios"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-values",
