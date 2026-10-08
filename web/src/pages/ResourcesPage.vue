@@ -240,11 +240,11 @@ const filteredImages = computed(() =>
   ),
 )
 
-// The release answer is nested, and the table sorts by comparing top-level values, so the status
-// is lifted to one. Rows the API answered nothing about sort together under the empty string
+// The table sorts by comparing top-level values, so the nested release status and the user count
+// are lifted to them. Rows the API answered nothing about sort together under the empty status
 // rather than pretending to a state.
 const imageRows = computed(() =>
-  filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '' })),
+  filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '', usedBy: (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) })),
 )
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())

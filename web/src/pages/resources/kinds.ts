@@ -286,8 +286,8 @@ export const SECRETS: RemovableKind<SwarmSecret> = {
   }),
 }
 
-/** The Images table's sortable columns, in the order it shows them; ImagesTable draws its headers from it. */
-export const IMAGE_SORT_KEYS = [
+/** The Images table's columns before Actions, in the order it shows them; its header draws from it. */
+export const IMAGE_COLUMNS = [
   'imageRef',
   'registry',
   'updateState',
@@ -298,9 +298,23 @@ export const IMAGE_SORT_KEYS = [
   'runningDigest',
   'remoteDigest',
   'lastCheckAt',
+  'usedBy',
 ] as const
 
-export type ImageSortKey = (typeof IMAGE_SORT_KEYS)[number]
+export type ImageColumn = (typeof IMAGE_COLUMNS)[number]
+
+// A digest is a hash: its order means nothing, so the two digest columns are the only ones that do
+// not sort.
+const UNSORTED_IMAGE_COLUMNS = ['runningDigest', 'remoteDigest'] as const
+
+type ImageSortKey = Exclude<ImageColumn, (typeof UNSORTED_IMAGE_COLUMNS)[number]>
+
+export function isImageSortKey(column: ImageColumn): column is ImageSortKey {
+  return !(UNSORTED_IMAGE_COLUMNS as readonly ImageColumn[]).includes(column)
+}
+
+/** The Images table's sortable columns, which the page validates a restored sort against. */
+const IMAGE_SORT_KEYS: readonly ImageSortKey[] = IMAGE_COLUMNS.filter(isImageSortKey)
 
 // Images have no consumer-safety verdict and are never removed from this view, so they answer only
 // what every tab does: their row id and what the search box matches.

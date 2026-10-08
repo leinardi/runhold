@@ -847,6 +847,31 @@ describe('ResourcesPage image release and size columns', () => {
       .toEqual(['900.0 MB', '1.0 GB'])
   })
 
+  // A digest is a hash with no meaningful order; every other column but Actions sorts.
+  it('sorts every column but the two digests and Actions', async () => {
+    const sortable = (await mountPage()).findAll('thead th.sortable').map((header) => header.text())
+
+    expect(sortable).toEqual([
+      'Image reference', 'Registry', 'Update state', 'Release', 'Size', 'Failure', 'Policy source',
+      'Last checked', 'Used by',
+    ])
+  })
+
+  it('sorts Used by on the count of services and containers', async () => {
+    queryItems.images = [
+      { ...imageRows[0], imageRef: 'a:1', usedByServices: ['s1', 's2'], usedByContainers: ['c1'] },
+      { ...imageRows[0], imageRef: 'b:1', usedByServices: [], usedByContainers: ['c2'] },
+    ]
+
+    const wrapper = await mountPage()
+    const usedByHeader = wrapper.findAll('thead th.sortable')
+      .find((header) => header.text() === 'Used by')!
+
+    await usedByHeader.get('button').trigger('click')
+
+    expect(wrapper.findAll('tbody td[data-label="Used by"]').map((cell) => cell.text())).toEqual(['1', '3'])
+  })
+
   it('sorts by release state', async () => {
     // Reversed on purpose: an unsorted list that already reads sorted proves nothing.
     queryItems.images = [imageRows[1]!, imageRows[0]!]
