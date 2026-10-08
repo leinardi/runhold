@@ -338,11 +338,8 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	rowheader "qbittorrent:5.1.4 linux/amd64" → "qbittorrent:5.1.4"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "Major available · 7.4" → "Major available"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	rowheader "redis:7.2 linux/amd64" → "redis:7.2"	present when the harness was adopted
-*	resources/images	style	main > button "Last checked"	height	48.0px → 34.0px	present when the harness was adopted
-*	resources/images	style	main > button "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Release"	width	190.7px → 184.0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/networks	content	main	changed	button "Images 5" → "Images 0"	present when the harness was adopted

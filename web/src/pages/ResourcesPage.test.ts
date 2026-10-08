@@ -978,6 +978,20 @@ describe('ResourcesPage image check evidence', () => {
     expect(cell.attributes('title')).toContain('registry authentication failed')
   })
 
+  // An age, as every row time is: prefixed "failed" when the last check failed, and "not checked"
+  // when no check has happened at all.
+  it('reads the last check as an age, failed or not checked', async () => {
+    queryItems.images = [...imageRows, { ...imageRows[0]!, imageRef: 'registry.example/new:1.0.0', lastCheckAt: null }]
+
+    const cells = (await mountPage()).findAll('tbody td[data-label="Last checked"] .lc')
+
+    expect(cells[0]!.find('time').attributes('datetime')).toBe('2026-09-01T10:00:00.000Z')
+    expect(cells[2]!.text()).toMatch(/^failed /)
+    expect(cells[2]!.find('time').exists()).toBe(true)
+    expect(cells[3]!.text()).toBe('not checked')
+    expect(cells[3]!.classes()).toContain('none')
+  })
+
   it('tones the last-checked time by the last check outcome, not by whether one ever succeeded', async () => {
     const cells = (await mountPage()).findAll('tbody td[data-label="Last checked"] .lc')
 

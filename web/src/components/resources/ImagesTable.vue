@@ -28,6 +28,7 @@
 import { useI18n } from 'vue-i18n'
 import { Eye, FileJson, RefreshCw, Loader, Check, Share2 } from '@lucide/vue'
 import type { Image } from '@/api/images'
+import RelTime from '@/components/RelTime.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import type { ResourceTarget } from '@/lib/runtimePanelTarget'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
@@ -256,23 +257,27 @@ function releasePillClass(status: string): string {
                     aria-hidden="true"
                   />{{ t('resources.images.checking') }}
                 </span>
-                <template v-else-if="img.lastCheckAt">
-                  <!-- Toned by the LAST check's outcome, not by whether one ever succeeded: a
-                       timestamp that reads as fresh while the check behind it failed is how an
-                       operator concludes there is no update when nobody knows. -->
-                  <div :class="['lc', { fail: !!img.failureClass }]">
-                    {{ new Date(img.lastCheckAt).toLocaleString() }}
-                  </div>
-                  <div class="last-success-sub">
-                    {{ img.lastSuccessAt
-                      ? t('resources.images.lastSuccessAtTooltip', { when: new Date(img.lastSuccessAt).toLocaleString() })
-                      : t('resources.images.lastSuccessAtNever') }}
-                  </div>
-                </template>
+                <!-- The age of the last check, toned and prefixed by its outcome: a time that reads
+                     as fresh while the check behind it failed is how an operator concludes there is
+                     no update when nobody knows. -->
+                <i18n-t
+                  v-else-if="img.lastCheckAt && img.failureClass"
+                  keypath="resources.images.lastCheckFailed"
+                  tag="span"
+                  class="lc fail"
+                >
+                  <template #time>
+                    <RelTime :value="img.lastCheckAt" />
+                  </template>
+                </i18n-t>
+                <span
+                  v-else-if="img.lastCheckAt"
+                  class="lc"
+                ><RelTime :value="img.lastCheckAt" /></span>
                 <span
                   v-else
                   class="lc none"
-                >—</span>
+                >{{ t('resources.images.notChecked') }}</span>
               </td>
               <td
                 :data-label="t('resources.images.col.usedBy')"
@@ -402,11 +407,6 @@ function releasePillClass(status: string): string {
 }
 
 .faint {
-  color: var(--fg-faint);
-}
-
-.last-success-sub {
-  font-size: var(--text-sm);
   color: var(--fg-faint);
 }
 

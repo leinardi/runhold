@@ -5438,6 +5438,7 @@
       "owned": {
         "resources/images": {
           "07d2f85ac593": "*",
+          "0d9f3b65919e": "*",
           "0fac6e03342d": "*",
           "0fcff62f9ac6": "*",
           "122be46aa021": "*",
@@ -5452,7 +5453,10 @@
           "533f0340aef4": "*",
           "5a878bf50770": "*",
           "5c244b3e8fa2": "*",
+          "5e1225c4b853": "*",
+          "6051a384f947": "*",
           "611744d1443a": "*",
+          "66249145dc62": "*",
           "68440c8633c5": "*",
           "6b3044f0435f": "*",
           "6d5d88564d45": "*",
@@ -5479,6 +5483,7 @@
           "d320a0948736": "*",
           "d4a3091eb26a": "*",
           "d87790486fa7": "*",
+          "db005bc71d8a": "*",
           "df0809c7b718": "*",
           "df98a4d2267f": "*",
           "e13fac8404cc": "*",
@@ -5611,7 +5616,7 @@
         {
           "target": "vue",
           "what": "web/src/components/resources/ImagesTable.vue Last checked: the relative age of lastCheckAt through RelTime (absolute on hover), \"failed <age>\" in the fail tone on a failed check, \"not checked\" when there is none; the \"Last successful check\" sub-line goes; i18n; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
@@ -14068,7 +14073,7 @@
         "layer": "content",
         "path": null,
         "kind": "^extra$",
-        "detail": "^time$"
+        "detail": "^(time|text \"failed\")$"
       },
       "type": "conflict",
       "aspect": "a11y",
@@ -14084,7 +14089,8 @@
         "vue": {
           "ref": "web/src/components/RelTime.vue, SettingsAgentsSection.vue, MaintJobRow.vue:155, RunHistoryTable.vue:99, MaintenancePage.vue:202, MaintenanceJobDetailPage.vue:349",
           "says": "every row time goes through RelTime: <time datetime=ISO title=full locale string>"
-        }
+        },
+        "notes": "Extended 2026-10-08 to the Images Last checked cell, a <time> in Vue since images-last-checked-format; the failed row's split \"failed\" text goes with it."
       },
       "decision": {
         "kind": "verdict",
@@ -14097,7 +14103,7 @@
       "actions": [
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Settings.jsx (Agents Last seen/Revoked, Terminal times), Maintenance.jsx and MaintenanceDetail.jsx (job and run times): render through RelTime",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx (Agents Last seen/Revoked, Terminal times), Maintenance.jsx and MaintenanceDetail.jsx (job and run times), Resources.jsx Images Last checked (\"failed \" before it on a failed check): render through RelTime",
           "done": false
         },
         {
@@ -14123,6 +14129,13 @@
           "7cad7a63da09": "*",
           "a8b8d088bcb2": "*",
           "b7f17668c6c3": "*"
+        },
+        "resources/images": {
+          "0ed11e36b557": "*",
+          "22a118f793cc": "*",
+          "2d580dfaf29d": "*",
+          "61fb98935824": "*",
+          "ab86fd92c5af": "*"
         },
         "settings/agents": {
           "09420d35570a": "*",
