@@ -57,12 +57,36 @@ const MAINT_GROUPS = [
 const JOB_TYPE_LABEL = { "digest-refresh": "Digest refresh", scan: "Image scan", prune: "Prune" };
 const JOB_TYPE_ICON = { "digest-refresh": "git-compare", scan: "scan-search", prune: "trash-2" };
 
-/* Nodes this job targets whose agent is offline — drives the per-row marker and
-   the detail signal. The job stays runnable while ANY targeted node is online;
-   offline targets are skipped and reported, never silently hidden. */
+/* Nodes this job targets that cannot run it — an agent that is offline, or one
+   whose Docker daemon is unreachable — drives the per-row marker and the detail
+   signal. The job stays runnable while ANY targeted node is online; offline
+   targets are skipped and reported, never silently hidden. A scan job targets no
+   node at all: it runs on the controller and never dispatches. */
 function offlineTargets(m, data) {
+  if (m.category === "scan") return [];
   const nodes = m.nodes || [];
-  return data.nodes.filter((n) => nodes.includes(n.id) && n.agent === "offline");
+  return data.nodes.filter((n) => nodes.includes(n.id) && n.agent !== "online");
+}
+
+/* The cadence the job card can state: the API carries the cron and nothing about
+   the server's maintenance.timezone, so the card names no zone. */
+const cadenceOf = (m) => m.schedule.replace(/ UTC$/, "");
+
+/* A run's at-a-glance line from its counts ("2 refreshed · 1 failed"), the same
+   line Recent runs shows: the changed count, then the failed, and the skipped
+   only when nothing else happened. */
+function countsLine(summary) {
+  const counts = {};
+  (summary || "").split(" · ").forEach((part) => {
+    const m = part.match(/^(\d+) (.+)$/);
+    if (m) counts[m[2]] = Number(m[1]);
+  });
+  const parts = Object.entries(counts)
+      .filter(([k, n]) => n > 0 && k !== "checked" && k !== "skipped" && k !== "failed")
+      .map(([k, n]) => n + " " + k);
+  if (counts.failed > 0) parts.push(counts.failed + " failed");
+  if (parts.length === 0 && counts.skipped > 0) parts.push(counts.skipped + " skipped");
+  return parts.join(" · ");
 }
 
 /* Per-target run results — Target · Node · Result · Detail, monospace.
@@ -116,7 +140,7 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
         <div className="m-id">
           <div className="nm">{m.name}</div>
           <div className="sc">{m.cron &&
-              <span className="mono" title={"Cron expression — " + m.schedule}>{m.cron} · </span>}{m.schedule} · {m.scope}</div>
+              <span className="mono" title={"Cron expression — " + cadenceOf(m)}>{m.cron} · </span>}{cadenceOf(m)}</div>
         </div>
         {m.enabled ? <Pill variant="ok">Enabled</Pill> : <Pill variant="neutral">Disabled</Pill>}
         {offline.length > 0 && (
@@ -126,17 +150,17 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
         </span>
         )}
         <div className="res" style={{ flex: 1 }}
-             title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + " · " + last.detail) : undefined}>
+             title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + " · " + countsLine(last.summary)) : undefined}>
           {last ? (
               <React.Fragment>
                 <RunOutcome outcome={last.outcome} />
-                <span className="res-dt"><span className="faint">last run {last.at} · </span>{last.detail}</span>
+                <span className="res-dt"><span className="faint">last run <RelTime abs={last.at} /> · </span>{countsLine(last.summary)}</span>
               </React.Fragment>
           ) : (
               <span className="faint">No runs yet — first run {m.next}.</span>
           )}
         </div>
-        <div className="next">{m.enabled ? "next " + m.next : "paused"}</div>
+        <div className="next">{m.enabled ? <React.Fragment>next <RelTime rel={m.next} abs={m.nextAt} dateTime={m.nextAt.replace(" UTC", "Z").replace(" ", "T")} /></React.Fragment> : "paused"}</div>
         {/* Canonical quick actions; everything else lives on the job detail page. */}
         <div className="qa" role="toolbar" aria-label={"Actions for " + m.name} onClick={(e) => e.stopPropagation()}>
           <ProgressBtn icon="play" label="Run now" runningLabel="Running…" doneLabel="Done"

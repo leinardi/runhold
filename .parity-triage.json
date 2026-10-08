@@ -6191,7 +6191,7 @@
           "ref": "api/openapi.yaml Job.targetNodes, Job.lastRun",
           "says": "scan: targetNodes always empty, it never dispatches to a node; lastRun is a list-level run with summary counts and no targets"
         },
-        "notes": "One harness difference per card carries all four. The card heights (78 → 64 desktop) follow from this content and are left to the width/height pass. The kit's \"UTC\" and scope are not in the API: Job has no timezone (internal/config MaintenanceConfig.Timezone, default UTC) and no scope (prune targets.nodes / include_labels / exclude_labels)."
+        "notes": "One harness difference per card carries all four. The card heights (78 → 64 desktop) follow from this content and are left to the width/height pass. The kit's \"UTC\" and scope are not in the API: Job has no timezone (internal/config MaintenanceConfig.Timezone, default UTC) and no scope (prune targets.nodes / include_labels / exclude_labels). The kit’s offline count is shared with the job page signal, which re-identifies the baselined undecided job/image-check `main > status` difference \"A targeted node is unreachable. helios — last contact 6m ago…\", now \"rhea — last contact 40s ago, helios — …\". The user approved carrying it over on 2026-10-08; it stays pending until the job-page width pass, with the other two job/image-check carry-overs."
       },
       "decision": {
         "kind": "verdict",
@@ -6217,16 +6217,69 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Maintenance.jsx and data.js: the offline marker counts every target that cannot run (degraded rhea too) and is absent on the scan job; \"N targets offline\"; the last-run line reads the run's counts line, not its hand-written detail; the sub-line drops \"UTC\" and the scope, which the API does not expose",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "docs/engineering/design-system-upstream.md: record the job card changes",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "6f2e5ac7-28e4-4448-8bc2-eeacb032839f",
+          "finishedAt": "2026-10-08T18:32:17.061Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "job-display-names",
