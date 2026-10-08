@@ -12964,27 +12964,90 @@
       },
       "decision": {
         "kind": "verdict",
-        "winner": "kit",
-        "text": null,
-        "rationale": "Vue takes the kit's description and info strip: where registries are configured, that there is no in-console editor, and that a failing registry blocks only its own images' checks.",
+        "winner": "new",
+        "text": "Description: \"Private registries Runhold authenticates to when it checks for digest updates, configured in the controller's config file — there is no in-console editor. A registry not listed here is checked anonymously.\" Info strip: \"Credentials are read from secret files or environment variables and never displayed. A failing registry only blocks update checks for its own images.\"",
+        "rationale": "The kit's structure (where registries are configured, no in-console editor, anonymous access, a failing registry's blast radius), worded true to the backend: credentials come from secret files or environment variables (configuration.md §13.4), not cluster secrets, and Runhold resolves digests rather than pulling. Revised by the user on 2026-10-08 when the kit wording turned out untrue.",
         "revisit": null,
         "on": "2026-10-08"
       },
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/i18n/locales/en/settings.json:91 and SettingsRegistriesSection.vue: the kit's description and info strip, worded true to a Host-only table and to how registry credentials are configured; tests",
-          "done": false
+          "what": "web/src/i18n/locales/en/settings.json and SettingsRegistriesSection.vue: the decided description and info strip; tests",
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx RegistriesSection: the decided description and info strip",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the Registries copy change",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/registries": {
           "46b4fb0f6b4c": "*",
           "bd7888c2096e": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "ef872445-ff04-49ef-857e-33ec39e9b8e5",
+          "finishedAt": "2026-10-08T20:58:32.631Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-registries-table",

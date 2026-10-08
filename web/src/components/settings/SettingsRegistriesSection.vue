@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { Package } from '@lucide/vue'
+import { Info, Package } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/EmptyState.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
@@ -78,8 +78,26 @@ const { t } = useI18n()
           <Package :size="20" />
         </template>
       </EmptyState>
+      <div class="scope registries-note">
+        <Info
+          :size="14"
+          aria-hidden="true"
+        />
+        <span>{{ t('settings.registries.note') }}</span>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped src="./settingsSection.css"></style>
+
+<style scoped>
+.registries-note {
+  margin-top: var(--space-3-5);
+}
+
+.registries-note > svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+}
+</style>

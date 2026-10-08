@@ -58,4 +58,17 @@ describe('SettingsRegistriesSection', () => {
     expect(wrapper.find('table').exists()).toBe(false)
     expect(wrapper.text()).toContain('No private registries configured.')
   })
+
+  // Hosts are all the table shows, so the copy says where the rest is configured and what it
+  // never shows, whether or not any host is listed.
+  it('says where registries are configured and that their credentials are never shown', () => {
+    for (const hosts of [['ghcr.io'], []]) {
+      const wrapper = mountSection(hosts)
+
+      expect(wrapper.get('.set-sechead .d').text()).toContain("configured in the controller's config file")
+      expect(wrapper.get('.scope').text()).toBe(
+        'Credentials are read from secret files or environment variables and never displayed. A failing registry only blocks update checks for its own images.',
+      )
+    }
+  })
 })

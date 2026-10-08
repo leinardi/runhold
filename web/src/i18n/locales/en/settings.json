@@ -88,8 +88,9 @@
       "revokeNodeScoped": "{lead} this revokes the credential held by {hostname} only. Other nodes' agents are unaffected."
     },
     "registries": {
-      "desc": "Registries Runhold pulls from to check for digest updates. Credentials are stored as cluster secrets and never shown — only hostnames.",
+      "desc": "Private registries Runhold authenticates to when it checks for digest updates, configured in the controller's config file — there is no in-console editor. A registry not listed here is checked anonymously.",
       "tableHost": "Host",
+      "note": "Credentials are read from secret files or environment variables and never displayed. A failing registry only blocks update checks for its own images.",
       "empty": "No private registries configured."
     },
     "audit": {
