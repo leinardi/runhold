@@ -103,7 +103,21 @@ export function pruneResultForNode(nodeSlug: string): PruneResult | undefined {
   }
 }
 
-function toTargetResult(t: DLMaintenanceTarget, index: number, jobType: Job['type'] = 'digest_refresh'): TargetResult {
+// The run report's detail for a target whose registry rejected the credential is the runner's own
+// fixed text (internal/maintenance/outcome.go registryFailureDetail); the fixture's 401 wording is
+// what the job's registryAuth signal names instead.
+const REGISTRY_AUTH_FAILED_DETAIL = 'registry auth failed'
+
+function targetDetail(t: DLMaintenanceTarget, registryAuthTarget: string | undefined): string {
+  return t.result === 'fail' && t.target === registryAuthTarget ? REGISTRY_AUTH_FAILED_DETAIL : t.detail
+}
+
+function toTargetResult(
+  t: DLMaintenanceTarget,
+  index: number,
+  jobType: Job['type'] = 'digest_refresh',
+  registryAuthTarget?: string,
+): TargetResult {
   if (jobType === 'prune') {
     const result = mapPruneTargetOutcome(t.result)
     return {
@@ -129,7 +143,7 @@ function toTargetResult(t: DLMaintenanceTarget, index: number, jobType: Job['typ
     node: nodeId(t.node),
     image: `${t.target}:latest`,
     result: mapTargetOutcome(t.result),
-    detail: t.detail,
+    detail: targetDetail(t, registryAuthTarget),
     durationMs: 400 + index * 50,
   }
 }
@@ -147,7 +161,7 @@ function toMaintenanceRun(
 ): MaintenanceRun {
   const startedAt = relativeToISO(entry.at)
   const endedAt = new Date(new Date(startedAt).getTime() + parseDurationMs(entry.duration)).toISOString()
-  const targets = entry.targets.map((t, i) => toTargetResult(t, i, jobType))
+  const targets = entry.targets.map((t, i) => toTargetResult(t, i, jobType, fx.registryAuth?.target))
   const extra = parseMoreCount(entry.more)
   const isManual = entry.trigger.startsWith('manual')
   const summary: RunSummary = {

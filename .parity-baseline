@@ -129,7 +129,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main	changed	text "Scope & targets Scope All workloads Workloads 42 across 4 nodes Nodes" → "Scope & targets Type Digest refresh Source File Resolves the latest image diges…	present when the harness was adopted
 *	job/image-check	content	main	changed	toolbar "Actions for Nightly image digest refresh" → "Actions for digest-refresh"	present when the harness was adopted
 *	job/image-check	content	main	extra	time	present when the harness was adopted
-*	job/image-check	content	main	missing	alert	present when the harness was adopted
 *	job/image-check	content	main	missing	button "/config/runhold.yaml"	Re-identified by the detail fixes of 2026-10-07 (workload-recent-activity, container-workload-signals, resource-remove-reasons, maintenance-file-managed, swarm-identity): the same undecided differences under their new text, still waiting to be triaged
 *	job/image-check	content	main	missing	button "View audit entries"	present when the harness was adopted
 *	job/image-check	content	main	missing	button "helios"	present when the harness was adopted

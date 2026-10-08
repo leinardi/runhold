@@ -5996,7 +5996,7 @@
           "ref": "web/src/demo/adapter/maintenance.ts:131, web/src/lib/maintenanceOutcome.ts:89-97",
           "says": "detail: t.detail (\"401 Unauthorized · registry token expired\"); hasRegistryAuthFailure needs detail === 'registry auth failed', so only the Last run failed alert shows and pairs with the kit's registry alert"
         },
-        "notes": "The fixture's failed-auth target should carry the controller's detail, as the backend records it."
+        "notes": "The fixture's failed-auth target should carry the controller's detail, as the backend records it. After the fix the alert pairs with the kit's; its wording is job-signal-wording's decision."
       },
       "decision": {
         "kind": "confirmation",
@@ -6010,7 +6010,7 @@
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/maintenance.ts:131: a registry-auth failure target's detail is \"registry auth failed\" (the fixture's 401 text kept only where the UI shows the error); tests",
-          "done": false
+          "done": true
         }
       ],
       "status": "decided",
@@ -6197,6 +6197,117 @@
         }
       },
       "resolution": null
+    },
+    {
+      "id": "job-signal-wording",
+      "title": "Job page state signals: spec and kit name the run, registry, error, target and fix; Vue's Last run failed and Registry auth failing are generic",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > alert$",
+        "kind": "^changed$",
+        "detail": "^text \"(Last run failed\\.|Registry authentication is failing\\.) "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:75-78",
+          "says": "Last run failed \"names the failing run and points at the per-target results below\"; Registry authentication is failing \"names the registry, the error, the affected target, and where to fix it (Settings → Registries)\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:115-124",
+          "says": "\"Last run failed. The run at 2026-06-03 02:00 finished with failures — registry auth failed for internal-api. Per-target results are in the last-run outcome below.\" / \"Registry authentication is failing. Runhold can’t authenticate to ghcr.io/acme (401 Unauthorized · registry token expired), so internal-api can’t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.\""
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenanceJobDetailPage.vue:152-157, web/src/i18n/locales/en/maintenance.json:179-186",
+          "says": "\"Last run failed\" / \"The most recent run of this job failed. Check the last run outcome below.\" and \"Registry auth failing\" / \"At least one target failed with a registry authentication error — fix credentials to restore refreshes.\""
+        },
+        "notes": "Surfaced by the job-registry-alert-adapter fix, which made the registry signal appear in the demo. The registry alert's entry stays owned by that cluster."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "A signal names what it is about: the failing run, and for a registry failure the registry, the error, the affected target and where to fix it, with the kit's wording as the model.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenanceJobDetailPage.vue signals and maintenance.json: titles \"Last run failed.\" / \"Registry authentication is failing.\"; bodies name the last run's start time and failure, and the registry (from the failing target's image), the error where the API has it, the target(s) and Settings → Registries, as the kit words them; tests",
+          "done": false
+        }
+      ],
+      "owned": {
+        "job/image-check": {
+          "b1e1656551e3": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
+    },
+    {
+      "id": "job-target-auth-detail",
+      "title": "Job page per-target result for a registry-auth failure: kit fixture \"401 Unauthorized · registry token expired\", Vue the runner's \"registry auth failed\"",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"401 Unauthorized · registry token expired\" → \"registry auth failed\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js image-check history[0] targets (internal-api)",
+          "says": "detail \"401 Unauthorized · registry token expired\""
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/maintenance.ts targetDetail, internal/maintenance/outcome.go:232-235",
+          "says": "TargetResult.detail \"registry auth failed\", the runner's fixed text, which hasRegistryAuthFailure reads"
+        },
+        "notes": "Surfaced by the job-registry-alert-adapter fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The per-target result is what the controller records; the 401 wording belongs to the job's registry signal.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js maintenance image-check history targets: internal-api's failed detail \"registry auth failed\" (registryAuth.error keeps the 401 wording)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "owned": {
+        "job/image-check": {
+          "ba0d2e9188b8": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
     },
     {
       "id": "kit-button-ua-color",
