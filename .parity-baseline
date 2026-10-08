@@ -141,42 +141,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "View audit entries for the run at 2026-06-02 02…"	changed	button "View audit entries for the run at 2026-06-02 02:00" → "View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > button "Expand per-target results for the run at 2026-0…" > cell "View audit entries for the run at 2026-06-03 02…"	changed	button "View audit entries for the run at 2026-06-03 02:00" → "View in activity"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "When Trigger Result Summary Duration Links"	missing	columnheader "Links"	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Detail"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Detail"	color	rgba(107, 113, 120, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Detail"	height	30.5px → 34.5px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Detail"	padding-bottom	8px → 10px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Detail"	padding-left	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Detail"	padding-right	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Detail"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Node"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Node"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Node"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Node"	color	rgba(107, 113, 120, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Node"	height	30.5px → 34.5px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Node"	padding-bottom	8px → 10px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Node"	padding-left	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Node"	padding-right	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Node"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Result"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Result"	color	rgba(107, 113, 120, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Result"	height	30.5px → 34.5px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Result"	padding-bottom	8px → 10px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Result"	padding-left	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Result"	padding-right	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Result"	padding-top	8px → 10px	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Target"	background-color	rgba(19, 24, 30, 255) → rgba(26, 30, 37, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Target"	background-color	rgba(251, 252, 254, 255) → rgba(255, 255, 255, 255)	present when the harness was adopted
-light-comfortable-desktop,light-comfortable-narrow,light-compact-desktop,light-compact-narrow	job/image-check	style	main > columnheader "Target"	color	rgba(107, 113, 120, 255) → rgba(140, 145, 152, 255)	present when the harness was adopted
-dark-comfortable-desktop,dark-comfortable-narrow,dark-compact-desktop,dark-compact-narrow	job/image-check	style	main > columnheader "Target"	color	rgba(107, 113, 120, 255) → rgba(81, 86, 94, 255)	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Target"	height	30.5px → 34.5px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Target"	padding-bottom	8px → 10px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Target"	padding-left	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Target"	padding-right	12px → 14px	present when the harness was adopted
-*	job/image-check	style	main > columnheader "Target"	padding-top	8px → 10px	present when the harness was adopted
 *	maintenance	content	main	changed	text "Image digest refresh jobs 1" → "Digest refresh jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Image scan / monitor-only jobs 1" → "Scan jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Prune jobs 1" → "Prune jobs"	present when the harness was adopted

@@ -70,7 +70,7 @@ function detailText(row: TargetResult): string {
           :key="row.targetId || row.serviceId || index"
         >
           <td
-            class="mono"
+            class="mono tg"
             :data-label="t('maintenance.targets.col.target')"
           >
             {{ row.targetName || row.service || row.targetId }}
@@ -85,7 +85,7 @@ function detailText(row: TargetResult): string {
             />
           </td>
           <td
-            class="subtle"
+            class="mono dt"
             :data-label="t('maintenance.targets.col.detail')"
           >
             {{ detailText(row) }}
@@ -103,7 +103,7 @@ function detailText(row: TargetResult): string {
     </table>
     <div
       v-if="hiddenCount > 0"
-      class="tgt-more"
+      class="tgt-more mono"
     >
       {{ t('maintenance.targets.more', { n: hiddenCount }) }}
     </div>
@@ -111,24 +111,56 @@ function detailText(row: TargetResult): string {
 </template>
 
 <style scoped>
+/* A compact monospace record (maintenance.md, per-target results): tighter cells and a caption
+   size than the console's standard table, inside its own bordered frame. */
 .tgt-wrap {
   overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.tgt-tbl > thead > tr > th {
+  position: static;
+  color: var(--fg-subtle);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tgt-tbl > tbody > tr > td {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-caption);
+  vertical-align: top;
+}
+
+.tgt-tbl > tbody > tr:last-child > td {
+  border-bottom: none;
+}
+
+.tgt-tbl :deep(.run-outcome) {
+  white-space: nowrap;
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: var(--text-caption);
 }
 
-.subtle {
-  color: var(--fg-subtle);
-  font-size: var(--text-caption);
+.tg {
+  font-weight: var(--weight-medium);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dt {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
 }
 
 .tgt-more {
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-micro);
+  color: var(--fg-faint);
+  background: var(--surface-1);
   border-top: 1px solid var(--border-subtle);
 }
 

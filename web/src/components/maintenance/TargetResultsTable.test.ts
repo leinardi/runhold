@@ -76,4 +76,16 @@ describe('TargetResultsTable', () => {
     expect(wrapper.findAll('tbody td').map((cell) => cell.attributes('data-label')))
       .toEqual(['Target', 'Node', 'Result', 'Detail'])
   })
+
+  // maintenance.md: a per-target results table in monospace — the target and its detail are the
+  // record's machine values.
+  it('sets the target and its detail in monospace', () => {
+    const wrapper = mountTable([
+      { serviceId: 's1', service: 'traefik', node: 'n1', image: '', result: 'updated', detail: 'refreshed', durationMs: 10 },
+    ] as TargetResult[])
+
+    const [target, , , detail] = wrapper.findAll('tbody td')
+    expect(target!.classes()).toContain('mono')
+    expect(detail!.classes()).toContain('mono')
+  })
 })
