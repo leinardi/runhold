@@ -1067,23 +1067,53 @@
       "aspect": "style",
       "evidence": {
         "spec": {
-          "ref": "docs/design_system/components/iconography.md",
-          "says": "to check before deciding"
+          "ref": "docs/design_system/components/iconography.md:22",
+          "says": "Sizes: 16 / 18 / 20 px. Use 16px for table cells and badge interiors, 18px for action bars; silent on a small button's icon"
         },
         "kit": {
           "ref": "docs/design_system/ui_kits/console/buttons.css:48, Settings.jsx:349",
-          "says": ".btn.sm { height: 28px; padding: 0 var(--space-2-5); font-size: var(--text-caption) } with <Icon name=\"key-round\" size={13} /> — a 13px icon"
+          "says": ".btn.sm { height: 28px; padding: 0 var(--space-2-5); font-size: var(--text-caption) } with <Icon name=\"key-round\" size={13} />; the kit's other small buttons draw 13 or 14px icons (one 16px)"
         },
         "vue": {
           "ref": "web/src/components/ui/button/Button.vue (.dl-btn :deep(svg))",
           "says": ".dl-btn :deep(svg) { width: var(--space-4); height: var(--space-4) } — every Button icon is 16px, overriding <KeyRound :size=\"13\" />"
         },
-        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding."
+        "notes": "Surfaced 2026-10-07 by the settings-row-action-toolbar fix, once the buttons paired by name; the 7 differences were carried over into the baseline. The rule holds only those, but the cause is every small Button with an icon: widen the rule across scenarios before deciding. Widened 2026-10-08 across every scenario: no other small icon button differs in width by the icon (workloads' Refresh digest is +2px, a different cause), so the rule already holds all of it."
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A small button draws the smaller icon the kit gives it, so the button keeps the kit's width.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/ui/button/Button.vue: the sm size no longer forces a 16px icon, so an icon's own :size (13 or 14px, as the kit) holds; Revoke credential and End session pass the kit's size; tests",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/design_system/components/iconography.md:22: name the small button's icon size (13–14px) beside the 16 / 18 / 20 px rule",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "45b907283649": "*",
+          "5c22dd1df24e": "*",
+          "982b6396cac8": "*",
+          "9e00f66f32fd": "*",
+          "ce0458246cb6": "*"
+        },
+        "settings/terminal": {
+          "403d31a44d00": "*",
+          "5af6568cf96e": "*"
+        }
+      },
       "resolution": null
     },
     {
@@ -2330,6 +2360,42 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "container-card-spacing",
+      "title": "Container cards 15px shorter in Vue: field row gap 2px vs the kit's 8px, footer padding-top 10px vs 12px, name caption vs text-sm",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Open container detail for [^\"]+\"$",
+        "kind": "^height$",
+        "detail": "^241\\.5px → 226\\.2px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:43-49, docs/design_system/components/layout.md:106-131",
+          "says": "silent on spacing: \"Header: container ID (monospace, small)\", field list content only; layout.md covers .wcard"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:3300-3305, 3369-3374, 3401-3408",
+          "says": ".wcard-fields { gap: var(--space-2) var(--space-3-5); align-items: center } ; .ccard-foot { padding-top: var(--space-3) } ; .ccard-id .nm { font-size: var(--text-sm); line-height: 1.35 }"
+        },
+        "vue": {
+          "ref": "web/src/components/ContainerCard.vue:358-364, 385-390, 424-430",
+          "says": "fields gap: var(--space-0-5) var(--space-2-5); align-items: baseline; foot padding-top: var(--space-2-5); name font-size: var(--text-caption)"
+        },
+        "notes": "12 + 2 + 1.35 = 15.35px, all eight projects (computed from CSS). Value font-size (text-sm vs caption) and header gap differ too without changing the height."
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
     },
     {
       "id": "container-card-values",
@@ -5258,6 +5324,366 @@
       }
     },
     {
+      "id": "images-adapter-fields",
+      "title": "Images rows: the demo adapter reads data.js wrongly (digests from a missing field, policy source, size, used-by, registry, last checked)",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup(?: > row \"[^\"]+\")?$",
+        "kind": null,
+        "detail": "^(?!rowheader |cell \"(Current|Check failed|(Major|Minor) available · [^\"]+)\" → )"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1420-1475, 2043-2049",
+          "says": "each image carries running, remote, policySource, size, registry (\"ghcr.io/acme\"), lastChecked; usedBy derives from consumersOf"
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/images.ts:27-70",
+          "says": "runningDigest/remoteDigest: entry.digest (absent, so —); policySource: entry.policy ? 'label' : 'default' (always label); size never mapped; usedByServices/usedByContainers []; registry derived from the ref (ghcr.io); lastCheckAt DEMO_NOW for every row, the pinned and failed ones too"
+        },
+        "notes": "Includes the five collapsed `changed row` entries, which aggregate every cell. The fix may re-pair cells and surface the Last checked format (Vue absolute + last successful check sub-line, by design) as new differences to triage."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The adapter translates data.js's image rows faithfully.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/images.ts (+ the DLImageEntry type in dataset.ts): runningDigest/remoteDigest from running/remote, policySource from policySource, sizeBytes from size, registry from entry.registry, usedByServices/usedByContainers from the fixture's consumers, lastCheckAt/lastSuccessAt from lastChecked (none for the pinned row, failed for the auth row); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "0fac6e03342d": "*",
+          "0fcff62f9ac6": "*",
+          "122be46aa021": "*",
+          "24fb4344ec30": "*",
+          "31aa505811c0": "*",
+          "37e3d07979f3": "*",
+          "4774fe926850": "*",
+          "4f10c58877cd": "*",
+          "52167e45a0f9": "*",
+          "533f0340aef4": "*",
+          "5c244b3e8fa2": "*",
+          "611744d1443a": "*",
+          "6b3044f0435f": "*",
+          "6d5d88564d45": "*",
+          "6e150fcba03f": "*",
+          "7b42822722a8": "*",
+          "8a5308ffae70": "*",
+          "99eb381a42b8": "*",
+          "9fb5c75051b2": "*",
+          "a17aea90669c": "*",
+          "a1940f53615c": "*",
+          "b3e25908a52e": "*",
+          "b4951de74438": "*",
+          "b6170b10ed7f": "*",
+          "b8747a0c30d9": "*",
+          "bbd93555dcb9": "*",
+          "c170d9f6e505": "*",
+          "c4895e35a62c": "*",
+          "c4aabd8b08ae": "*",
+          "c4f8e59d7702": "*",
+          "c66f3a725a78": "*",
+          "cd077c3e2faf": "*",
+          "d320a0948736": "*",
+          "d4a3091eb26a": "*",
+          "d87790486fa7": "*",
+          "df0809c7b718": "*",
+          "df98a4d2267f": "*",
+          "e13fac8404cc": "*",
+          "e48f4e0196af": "*",
+          "e994d74821d3": "*",
+          "edfc4e858bf5": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "images-reference-label",
+      "title": "Images first column header: kit and spec \"Reference\", Vue \"Image reference\"",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^button \"Reference\" → \"Image reference\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:148",
+          "says": "Columns: Reference, Registry, ..."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:392",
+          "says": "SortTh \"Reference\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/resources.json (col.imageRef)",
+          "says": "\"Image reference\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit name the column Reference.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/resources.json col.imageRef: \"Reference\"; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "8684ed86e6c6": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "images-release-pill",
+      "title": "Images Release cell: kit \"Major available · 17.0\", \"Current\", \"Check failed\"; Vue \"Major available\", \"No newer release\", \"Release check failed\"",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"(Current|Check failed|(Major|Minor) available · [^\"]+)\" → "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md",
+          "says": "silent on the release pill's wording"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:172-183",
+          "says": "ReleasePill: RELEASE_STATUS_LABEL[status] + \" · \" + latest when newer; none \"Current\", check-failed \"Check failed\""
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:238, web/src/i18n/locales/en/badges.json:92, 112",
+          "says": "releaseLabel(status), no version suffix; \"No newer release\", \"Release check failed\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The Release cell names the newer version after the label, in the kit's shorter wording.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ImagesTable.vue:238 and web/src/i18n/locales/en/badges.json:92, 112: label + \" · \" + latest when a newer release exists; \"Current\" and \"Check failed\" — check the other surfaces sharing releaseLabel; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "0d3485ae4c19": "*",
+          "4934b03bbdf0": "*",
+          "92057cdb5784": "*",
+          "baeb78df0da5": "*",
+          "bc7a718dc6aa": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "images-row-platform",
+      "title": "Images row header: kit prints the platform beside the reference (postgres:16.2 linux/amd64), Vue the reference alone with platforms in the multi-arch expander",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^rowheader "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:175",
+          "says": "Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest)."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:408-409",
+          "says": "{im.ref} <span class=\"im-plat\">{im.platform}</span>"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:187-200",
+          "says": "row header imageRef only; platforms through the multi-arch expander"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Platform is surfaced through the multi-arch row expansion, as the spec says, not printed beside every reference.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:408-409: drop the inline im-plat platform from the row header (keep the multi-arch expansion)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "147125cb2521": "*",
+          "401fe65ddf8c": "*",
+          "8c7cf80c2617": "*",
+          "ccbd308dbd93": "*",
+          "f4a1bb5316d3": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "images-sortable-headers",
+      "title": "Images header sort: kit sorts Reference, Registry, Size, Last checked, Used by; Vue sorts every column through Last checked but not Used by",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main > (table > rowgroup > row \"[^\"]+\" > )?columnheader \"[^\"]+\"$",
+        "kind": "^(extra|missing|padding-(top|right|bottom|left))$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:49, 148",
+          "says": "silent on which columns sort: the column sort lives in the URL; Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:392-403",
+          "says": "SortTh on Reference, Registry, Size, Last checked, Used by; plain <th> on Update state, Release, Failure, Policy source, Running digest, Remote digest"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:160-175, web/src/pages/resources/kinds.ts:290-301",
+          "says": "IMAGE_SORT_KEYS imageRef, registry, updateState, releaseStatus, sizeBytes, failureClass, policySource, runningDigest, remoteDigest, lastCheckAt; Used by a plain <th>"
+        },
+        "notes": "The header padding differences follow from sortability: a sortable th puts its padding on the inner button on both sides."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "new",
+        "text": "Sortable: Reference, Registry, Update state, Release, Size, Failure, Policy source, Last checked, Used by. Not sortable: Running digest, Remote digest, Actions.",
+        "rationale": "The user chose the union and left the column set to the agent: every column whose order means something sorts; a digest hash has no meaningful order.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/resources/kinds.ts IMAGE_SORT_KEYS and ImagesTable.vue: drop runningDigest and remoteDigest, add Used by (sorted by its count); tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:392-403: SortTh on Update state, Release, Failure and Policy source as well; Running digest and Remote digest stay plain",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/resources.md (Images columns): name the sortable columns — all but Running digest, Remote digest and Actions",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "0193fa3770fb": "*",
+          "0cb701f2e433": "*",
+          "164df6f51334": "*",
+          "1662b54e3952": "*",
+          "24248461e3cd": "*",
+          "24c85ca88cbd": "*",
+          "2bf65b69b322": "*",
+          "2ca03c7ee091": "*",
+          "2e1a4f52b9fa": "*",
+          "324bfbe1fd40": "*",
+          "4d2f6d17485a": "*",
+          "5cc62b6cb835": "*",
+          "6003a971ac5e": "*",
+          "619e14b564d5": "*",
+          "785c05ba448e": "*",
+          "81703e46f2de": "*",
+          "830d6933de7e": "*",
+          "8fcdcf12e4c9": "*",
+          "96d652ed5a79": "*",
+          "9b0d4dedf9a9": "*",
+          "9c14486f1084": "*",
+          "9c1f72af5a7f": "*",
+          "a7a54884c649": "*",
+          "a93738748ae0": "*",
+          "ace805b490af": "*",
+          "b2c16ea964b0": "*",
+          "b8deb88f2cc1": "*",
+          "bcf2ad6577bb": "*",
+          "c025e37bbb08": "*",
+          "cb3d0c857d82": "*",
+          "dbc82f982ab2": "*",
+          "e5406d4ae483": "*",
+          "eb19e51e30ed": "*",
+          "f0813b096224": "*",
+          "f7f4bffb4933": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "kit-button-ua-color",
       "title": "Kit <button>s without their own colour keep the UA buttontext (black/white); Vue's buttons inherit --fg",
       "match": {
@@ -6571,8 +6997,8 @@
       "aspect": "content",
       "evidence": {
         "spec": {
-          "ref": "docs/features/ui/",
-          "says": "to check before deciding"
+          "ref": "docs/features/ui/activity-settings.md:118, navigation.md:132",
+          "says": "Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, ...); silent under a minute (the topbar freshness tooltip alone says \"just now\")"
         },
         "kit": {
           "ref": "docs/design_system/ui_kits/console/data.js:82, Settings.jsx:169",
@@ -6580,14 +7006,34 @@
         },
         "vue": {
           "ref": "web/src/composables/useTimeFormat.ts:77 formatRelative, web/src/components/RelTime.vue",
-          "says": "mins < 1 → \"now\" unless options.seconds (\"40s ago\"), which RelTime does not pass"
+          "says": "mins < 1 → \"now\" unless options.seconds (\"40s ago\"), which RelTime does not pass; Node Detail's heartbeat (NodeDetailHeader.vue:60, NodeSummaryTiles.vue:47) already passes { seconds: true }"
         },
-        "notes": "Recorded 2026-10-07 during the settings-agents-times fix, which made rhea's Last seen go through RelTime; Terminal's Last input showed it first. Both differences are carried over in the baseline."
+        "notes": "Recorded 2026-10-07 during the settings-agents-times fix, which made rhea's Last seen go through RelTime; Terminal's Last input showed it first. Both differences are carried over in the baseline. Widened 2026-10-08 across every scenario: only these two differences."
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "An age under a minute counts its seconds, as the kit and Node Detail's heartbeat do.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/RelTime.vue / useTimeFormat.ts: Settings Agents' Last seen and Terminal's Last input read \"40s ago\" under a minute (seconds), as Node Detail already does; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "613abcd19794": "*"
+        },
+        "settings/terminal": {
+          "ea1037ae8af3": "*"
+        }
+      },
       "resolution": null
     },
     {
@@ -7778,7 +8224,7 @@
       "evidence": {
         "spec": {
           "ref": "docs/features/ui/activity-settings.md:180",
-          "says": "to check before deciding: revoked is a separate marker beside the connection status"
+          "says": "silent on layout: the row keeps its connection state and carries a separate `revoked` marker beside it"
         },
         "kit": {
           "ref": "docs/design_system/ui_kits/console/Settings.jsx:327",
@@ -7786,14 +8232,42 @@
         },
         "vue": {
           "ref": "web/src/components/settings/SettingsAgentsSection.vue (.status-cell)",
-          "says": "<td class=\"status-cell\"> with display: flex; gap: var(--space-2); flex-wrap: wrap — likely wraps the revoked pill under Offline (cause to confirm)"
+          "says": "<td class=\"status-cell\"> with display: flex; gap: var(--space-2); flex-wrap: wrap, and the revoked pill carries a 12px ShieldOff icon the kit's does not: the wider pill wraps under Offline at 1024px"
         },
         "notes": "Surfaced 2026-10-07 by the settings-agents-hostname-rowheader fix, once the row header paired; carried over into the baseline. The row header's height is the row's: iapetus 51→69px (compact) and 59→77px (comfortable) at 1024px."
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The connection pill and the revoked marker stay on one line, as in the kit.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue .status-cell: hold AgentPill and the revoked pill in one inline-flex group that does not wrap, the cell left a table cell; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/agents": {
+          "c21176b1ded0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "light-comfortable-desktop",
+            "light-comfortable-narrow"
+          ],
+          "c8c8327b6cf4": [
+            "dark-compact-desktop",
+            "dark-compact-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
       "resolution": null
     },
     {
@@ -8529,6 +9003,151 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "settings-registries-copy",
+      "title": "Settings Registries description and info strip: kit names the config file, anonymous registries and a failing registry's blast radius; Vue says credentials are never shown, only hostnames",
+      "match": {
+        "scenarios": [
+          "settings/registries"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^text "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:166",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:120, 149",
+          "says": "desc \"Registries Runhold pulls from to check for digest updates, configured via the controller's config file — there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret.\"; info strip \"Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images.\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/settings.json:91",
+          "says": "desc \"Registries Runhold pulls from to check for digest updates. Credentials are stored as cluster secrets and never shown — only hostnames.\"; no info strip"
+        },
+        "notes": "Follows from settings-registries-table: the kit's copy describes its Auth column and anonymous rows."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Vue takes the kit's description and info strip: where registries are configured, that there is no in-console editor, and that a failing registry blocks only its own images' checks.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/settings.json:91 and SettingsRegistriesSection.vue: the kit's description and info strip, worded true to a Host-only table and to how registry credentials are configured; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/registries": {
+          "46b4fb0f6b4c": "*",
+          "bd7888c2096e": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-registries-table",
+      "title": "Settings Registries table: kit Registry/Auth/Scope/Images/Status with three hosts (docker.io, dhi.io, ghcr.io/acme), Vue a single Host column over ServerInfo.registryHosts",
+      "match": {
+        "scenarios": [
+          "settings/registries"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table(?: > |$)",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:166, maintenance.md:77-78",
+          "says": "silent: Registries is only named in the Settings nav and as \"where to fix it (Settings → Registries)\"; no columns"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:110-152",
+          "says": "hardcoded REGISTRIES (not data.js): docker.io Anonymous \"Library + public\" 3 ok; dhi.io Token \"Hardened base images\" 1 ok; ghcr.io/acme PAT \"acme private\" 1 danger \"401 — token expired\". Columns Registry (th scope=row, mono) / Auth / Scope / Images / Status (Pill: Connected or the note)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsRegistriesSection.vue:50-67, web/src/demo/adapter/server.ts:107",
+          "says": "one column \"Host\", a <td class=mono> per serverInfo.registryHosts; the demo invents registryHosts ['registry.example.com', 'ghcr.io']"
+        },
+        "api": {
+          "ref": "api/openapi.yaml:2608-2630, docs/features/configuration.md:228-258",
+          "says": "ServerInfo.registryHosts: string[] \"Configured private registry hostnames (no credentials)\"; no auth type, scope, image count or status per registry; config auth.type is file|env, not Anonymous/Token/PAT"
+        },
+        "status": {
+          "ref": "docs/STATUS.md",
+          "says": "silent on the Registries settings section"
+        },
+        "notes": "Row pairing is noise on top of the column gap: the demo's hosts differ from the kit's, so \"Token\" pairs with \"ghcr.io\". A kit or new verdict also needs the adapter's hosts aligned with the kit's."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The table shows what the API reports: the configured private registry hosts. Auth kind, scope, image count and status are not reported per registry.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:110-152: Registries is a single Host column (row header, mono) over the configured private registry hosts",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md: describe Settings → Registries as a read-only list of configured private registry hosts, no credentials, edited in the config file",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/server.ts:107: registryHosts the same hosts the kit lists",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/registries": {
+          "1a862611ce1a": "*",
+          "1e1e123cf330": "*",
+          "2e979666028e": "*",
+          "334663cb3854": "*",
+          "3df8d2a52277": "*",
+          "3e5845caad7f": "*",
+          "3ec51135f747": "*",
+          "611e13cf188c": "*",
+          "6a955991d289": "*",
+          "8698d08fbd71": "*",
+          "8a7b2bcafee0": "*",
+          "c7e4be393ecd": "*",
+          "ca0bdca269da": "*",
+          "ce1e98e00cd8": "*",
+          "e52f0fa71a9b": "*",
+          "f2e85f14947c": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "settings-row-action-toolbar",
@@ -11689,6 +12308,89 @@
       }
     },
     {
+      "id": "time-element",
+      "title": "Times in Settings Agents/Terminal, Maintenance and the job page: Vue's RelTime renders a <time> with the absolute form on hover, the kit prints plain text",
+      "match": {
+        "scenarios": null,
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^extra$",
+        "detail": "^time$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:118",
+          "says": "Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts ... but absolute format must be available on hover"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:654-662, Settings.jsx:338-339, Maintenance.jsx, MaintenanceDetail.jsx",
+          "says": "RelTime renders <time dateTime title={abs}> (\"One component so the rel↔abs convention can't drift\"), but only Activity uses it (MiscViews.jsx:201); Settings Agents/Terminal, Maintenance and the job page print {a.lastSeen} and run times as plain text"
+        },
+        "vue": {
+          "ref": "web/src/components/RelTime.vue, SettingsAgentsSection.vue, MaintJobRow.vue:155, RunHistoryTable.vue:99, MaintenancePage.vue:202, MaintenanceJobDetailPage.vue:349",
+          "says": "every row time goes through RelTime: <time datetime=ISO title=full locale string>"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A row time is a <time> with its absolute form on hover, as the spec asks and as the kit's own RelTime does.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx (Agents Last seen/Revoked, Terminal times), Maintenance.jsx and MaintenanceDetail.jsx (job and run times): render through RelTime",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "43954cc041ea": "*",
+          "473be737936f": "*",
+          "a96b07109e9d": "*",
+          "f59f629af243": "*"
+        },
+        "maintenance": {
+          "227c4725bf27": "*",
+          "2c984e330dc1": "*",
+          "3a54c5eda65b": "*",
+          "6e44342c8859": "*",
+          "738c774fd7e0": "*",
+          "7cad7a63da09": "*",
+          "a8b8d088bcb2": "*",
+          "b7f17668c6c3": "*"
+        },
+        "settings/agents": {
+          "09420d35570a": "*",
+          "10e5df4e0f18": "*",
+          "2655a240a4c4": "*",
+          "2a9c34693efc": "*",
+          "49c004e3e83f": "*",
+          "695d154f4a87": "*",
+          "cb4b4aeac435": "*"
+        },
+        "settings/terminal": {
+          "32d745f1348d": "*",
+          "4138bc6ce7ea": "*",
+          "c56d02573a92": "*",
+          "d2c47fcee244": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "topbar-health-name",
       "title": "Topbar health indicator: kit name \"Controller connected\", Vue \"Controller status: Connected. Open details.\" plus an sr-only status live region",
       "match": {
@@ -12078,6 +12780,42 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workload-card-foot-padding",
+      "title": "Workload cards 2px shorter in Vue: footer padding-top 10px vs the kit's and the preview's 12px",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Open [^\"]+\"$",
+        "kind": "^height$",
+        "detail": "^241\\.0px → 239\\.0px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/preview/workload-card.html:130, 143, 164",
+          "says": ".wcard-foot { padding-top: var(--space-3) } ; fields gap var(--space-2) var(--space-3-5); .fv { font-size: var(--text-sm) }"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:3401-3408",
+          "says": ".wcard-foot { padding-top: var(--space-3) }"
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue:801-808, 826-833",
+          "says": ".wcard-foot { padding-top: var(--space-2-5) } ; .fv { font-size: var(--text-caption) }"
+        },
+        "notes": "All eight projects. Vue's .fv caption vs text-sm differs too without changing the height."
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
     },
     {
       "id": "workload-card-group-tag",
