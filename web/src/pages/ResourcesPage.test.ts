@@ -957,6 +957,18 @@ describe('ResourcesPage image check evidence', () => {
     expect(cells[1]!.classes()).toContain('diff')
   })
 
+  // The short form every digest surface uses, head and tail, so a hash reads the same everywhere.
+  it('abbreviates a full digest as head…tail in both digest columns', async () => {
+    const running = `sha256:${'1'.repeat(60)}abcd`
+    const remote = `sha256:${'2'.repeat(60)}ef01`
+    queryItems.images = [{ ...imageRows[1]!, runningDigest: running, remoteDigest: remote }]
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('tbody td[data-label="Running digest"]').text()).toBe('sha256:111111111…abcd')
+    expect(wrapper.get('tbody td[data-label="Remote digest"]').text()).toBe('sha256:222222222…ef01')
+  })
+
   // An absent answer must never read as "same": nobody knows what the registry holds.
   it('reads an absent remote digest as absent, with the reason', async () => {
     const cell = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')[2]!

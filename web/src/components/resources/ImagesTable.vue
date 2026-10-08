@@ -34,6 +34,7 @@ import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
+import { formatDigest } from '@/lib/digest'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
@@ -95,11 +96,9 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
   const differs = img.remoteDigest !== img.runningDigest
 
   return {
-    text: differs ? img.remoteDigest.slice(0, 19) : t('resources.images.remoteSame'),
+    text: differs ? formatDigest(img.remoteDigest) : t('resources.images.remoteSame'),
     cls: differs ? 'dg diff' : 'dg',
-    title: differs
-      ? t('resources.images.remoteDiffTitle')
-      : t('resources.images.remoteSameTitle'),
+    title: differs ? t('resources.images.remoteDiffTitle') : t('resources.images.remoteSameTitle'),
   }
 }
 
@@ -237,7 +236,7 @@ function releasePillClass(status: string): string {
                 :data-label="t('resources.images.col.runningDigest')"
                 class="mono faint"
               >
-                {{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}
+                {{ formatDigest(img.runningDigest) }}
               </td>
               <td :data-label="t('resources.images.col.remoteDigest')">
                 <span
@@ -356,7 +355,7 @@ function releasePillClass(status: string): string {
                     v-if="img.indexDigest"
                     class="multiarch-index mono faint"
                   >
-                    {{ t('resources.images.indexDigest') }}: {{ img.indexDigest.slice(0, 19) }}
+                    {{ t('resources.images.indexDigest') }}: {{ formatDigest(img.indexDigest) }}
                   </div>
                   <table class="multiarch-tbl">
                     <thead>
@@ -378,7 +377,7 @@ function releasePillClass(status: string): string {
                           {{ nd.nodeId.slice(0, 12) }}
                         </td>
                         <td class="mono faint">
-                          {{ nd.digest ? nd.digest.slice(0, 19) : '—' }}
+                          {{ formatDigest(nd.digest) }}
                         </td>
                       </tr>
                     </tbody>

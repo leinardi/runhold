@@ -5526,7 +5526,7 @@
         {
           "target": "vue",
           "what": "web/src/components/resources/ImagesTable.vue: running, remote, index and per-node digests through formatDigest (web/src/lib/digest.ts); tests",
-          "done": false
+          "done": true
         }
       ],
       "owned": {
@@ -5539,8 +5539,30 @@
           "c236f51a9f15": "*"
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "5f707897-f17a-4e70-9788-49deec1b5a0c",
+          "finishedAt": "2026-10-08T15:04:15.113Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "images-last-checked-format",
