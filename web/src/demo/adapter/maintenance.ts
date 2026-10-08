@@ -112,6 +112,14 @@ function targetDetail(t: DLMaintenanceTarget, registryAuthTarget: string | undef
   return t.result === 'fail' && t.target === registryAuthTarget ? REGISTRY_AUTH_FAILED_DETAIL : t.detail
 }
 
+// A refresh target's image is its workload's declared reference, so the job page can find the
+// Images record its registry and check failure are read from.
+function workloadImage(target: string): string {
+  const w = DL.workloads.find(x => x.id === target)
+  if (!w) throw new Error(`demo maintenance target ${target} has no workload`)
+  return w.image
+}
+
 function toTargetResult(
   t: DLMaintenanceTarget,
   index: number,
@@ -141,7 +149,7 @@ function toTargetResult(
     serviceId: serviceId(t.target),
     service: t.target,
     node: nodeId(t.node),
-    image: `${t.target}:latest`,
+    image: workloadImage(t.target),
     result: mapTargetOutcome(t.result),
     detail: targetDetail(t, registryAuthTarget),
     durationMs: 400 + index * 50,

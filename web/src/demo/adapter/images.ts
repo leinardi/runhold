@@ -70,7 +70,7 @@ function toImage(entry: DLImageEntry): Image {
     release: entry.release,
     policySource: entry.policySource ?? null,
     failureClass: entry.update === 'registry-auth' ? 'auth' : null,
-    failureDetail: entry.update === 'registry-auth' ? 'registry authentication failed' : null,
+    failureDetail: entry.update === 'registry-auth' ? (entry.checkError ?? null) : null,
     ...checkTimes(entry.lastChecked),
     sizeBytes: parseSize(entry.size),
     usedByServices: consumers.filter(c => c.type === 'service').map(c => c.id),

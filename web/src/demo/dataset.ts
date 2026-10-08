@@ -249,6 +249,8 @@ export interface DLImageEntry {
   remote: string
   /** "4m ago", "failed 6m ago", or "not checked". */
   lastChecked: string
+  /** Why the last check failed, as the registry answered. */
+  checkError?: string
   size?: string
   platform?: string
   usedBy?: number

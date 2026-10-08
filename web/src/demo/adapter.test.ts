@@ -556,6 +556,12 @@ describe('demo images', () => {
     expect(await imageOf('dhi.io/traefik:3')).toMatchObject({ registry: 'dhi.io', policySource: 'config' })
   })
 
+  it('carries the registry\'s answer as the failed check\'s detail', async () => {
+    expect(await imageOf('ghcr.io/acme/internal-api:2.4'))
+      .toMatchObject({ failureClass: 'auth', failureDetail: '401 — token expired for ghcr.io/acme' })
+    expect(await imageOf('redis:7.2')).toMatchObject({ failureClass: null, failureDetail: null })
+  })
+
   // A skipped check has no time at all, and a failed one has a time but no success.
   it('dates only the checks that happened, and succeeds only the ones that resolved', async () => {
     const { DEMO_NOW } = await import('./time')

@@ -184,4 +184,14 @@ describe('demo registry-auth run targets', () => {
       .toBe('registry auth failed')
     expect(hasRegistryAuthFailure(lastRun?.targets)).toBe(true)
   })
+
+  // The job page finds the Images record a failing target's registry is read from by this reference.
+  it('names each target\'s image by its workload\'s declared reference', async () => {
+    const { listJobsData, getMaintenanceRunData } = await import('@/demo/adapter/maintenance')
+    const job = listJobsData().items.find(item => item.name === 'digest-refresh')
+    const lastRun = getMaintenanceRunData(job!.lastRun!.runId)
+
+    expect(lastRun?.targets?.find(target => target.targetName === 'internal-api')?.image)
+      .toBe('ghcr.io/acme/internal-api:2.4')
+  })
 })

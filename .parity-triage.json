@@ -6564,8 +6564,23 @@
       },
       "actions": [
         {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/maintenance.ts and images.ts: a run target carries its workload’s declared image, and a failed image check’s failureDetail is data.js checkError, so the page reads the registry and error off the Images record (user’s answer of 2026-10-08: read the Images record); tests",
+          "done": true
+        },
+        {
           "target": "vue",
           "what": "web/src/pages/MaintenanceJobDetailPage.vue signals and maintenance.json: titles \"Last run failed.\" / \"Registry authentication is failing.\"; bodies name the last run's start time and failure, and the registry (from the failing target's image), the error where the API has it, the target(s) and Settings → Registries, as the kit words them; tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js: the image-check job’s registryAuth.error reads the image’s checkError, so one error string exists",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the registryAuth.error change",
           "done": false
         }
       ],
