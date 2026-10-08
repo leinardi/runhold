@@ -17,11 +17,20 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { DEMO_NOW } from '../time'
+import { relativeToISO } from '../time'
 import type { DLImageEntry } from '../dataset'
 import { DL } from '../dataset'
-import { overlayRelease, type Image, type RefreshHistoryList } from './mappers'
+import { demoConsumers, overlayRelease, parseSize, type Image, type RefreshHistoryList } from './mappers'
 import { refreshRunsOf } from './services'
+
+// data.js's lastChecked is "4m ago" for a check that resolved, "failed 6m ago" for one that did not,
+// and "not checked" where the policy skipped it. Only a resolved check is also the last success.
+function checkTimes(lastChecked: string): Pick<Image, 'lastCheckAt' | 'lastSuccessAt'> {
+  if (lastChecked === 'not checked') return { lastCheckAt: null, lastSuccessAt: null }
+  const failed = lastChecked.startsWith('failed ')
+  const at = relativeToISO(failed ? lastChecked.slice('failed '.length) : lastChecked)
+  return { lastCheckAt: at, lastSuccessAt: failed ? null : at }
+}
 
 // fallow-ignore-next-line complexity
 function toImage(entry: DLImageEntry): Image {
@@ -33,17 +42,19 @@ function toImage(entry: DLImageEntry): Image {
     monitor: 'monitor',
     'registry-auth': 'auth-failed',
   }
+  // The repository is what the reference names past its registry host; the registry column is the
+  // fixture's own, which for ghcr.io/acme includes the namespace the credential is scoped to.
   const parts = entry.ref.split('/')
-  const registry = parts.length > 1 ? parts[0] : 'docker.io'
   const repoTag = parts.length > 1 ? parts.slice(1).join('/') : parts[0]
   const [repository, tag] = repoTag.split(':')
+  const consumers = demoConsumers('image', entry.ref)
   return {
     imageRef: entry.ref,
-    registry,
+    registry: entry.registry,
     repository: repository ?? entry.ref,
     tag: tag ?? null,
-    runningDigest: entry.digest ?? null,
-    remoteDigest: entry.digest ?? null,
+    runningDigest: entry.running,
+    remoteDigest: entry.remote === '—' ? null : entry.remote,
     indexDigest: null,
     platforms: entry.platform ? [entry.platform] : [],
     // Overlaid like every other surface: the controller applies the release rule per user and then
@@ -57,16 +68,13 @@ function toImage(entry: DLImageEntry): Image {
     // derivation could only ever say major-available, and the Images tab has to report the same
     // answer for a reference that every other surface reports.
     release: entry.release,
-    policySource: entry.policy ? 'label' : 'default',
+    policySource: entry.policySource ?? null,
     failureClass: entry.update === 'registry-auth' ? 'auth' : null,
     failureDetail: entry.update === 'registry-auth' ? 'registry authentication failed' : null,
-    lastCheckAt: DEMO_NOW,
-    // Every non-auth-failure fixture represents a check that actually resolved a remote digest —
-    // a genuine success, not merely an attempt — so lastSuccessAt tracks lastCheckAt for those;
-    // the auth-failure fixture never succeeded, matching backend semantics (§9.10.4).
-    lastSuccessAt: entry.update === 'registry-auth' ? null : DEMO_NOW,
-    usedByServices: [],
-    usedByContainers: [],
+    ...checkTimes(entry.lastChecked),
+    sizeBytes: parseSize(entry.size),
+    usedByServices: consumers.filter(c => c.type === 'service').map(c => c.id),
+    usedByContainers: consumers.filter(c => c.type === 'container').map(c => c.id),
   }
 }
 

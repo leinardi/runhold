@@ -5366,7 +5366,7 @@
         "layer": "content",
         "path": "^main > table > rowgroup(?: > row \"[^\"]+\")?$",
         "kind": null,
-        "detail": "^(?!rowheader |cell \"(Current|Check failed|(Major|Minor) available · [^\"]+)\" → )"
+        "detail": "^(?!rowheader |cell \"(Current|Check failed|(Major|Minor) available · [^\"]+)\" → |cell \"sha256:[0-9a-f]{9}…[0-9a-f]{4}\" → \"sha256:[0-9a-f]{9}…[0-9a-f]{2}\"$|cell \"\\d+ MB\" → \"\\d+\\.0 MB\"$|cell \"((failed )?\\d+[smhd] ago|not checked)\" → \")"
       },
       "type": "adapter",
       "aspect": null,
@@ -5393,7 +5393,7 @@
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/images.ts (+ the DLImageEntry type in dataset.ts): runningDigest/remoteDigest from running/remote, policySource from policySource, sizeBytes from size, registry from entry.registry, usedByServices/usedByContainers from the fixture's consumers, lastCheckAt/lastSuccessAt from lastChecked (none for the pinned row, failed for the auth row); tests",
-          "done": false
+          "done": true
         }
       ],
       "status": "decided",
@@ -5405,6 +5405,7 @@
           "24fb4344ec30": "*",
           "31aa505811c0": "*",
           "37e3d07979f3": "*",
+          "4048c4176cd8": "*",
           "4774fe926850": "*",
           "4f10c58877cd": "*",
           "52167e45a0f9": "*",
@@ -5415,6 +5416,7 @@
           "6d5d88564d45": "*",
           "6e150fcba03f": "*",
           "7b42822722a8": "*",
+          "89467d4e67a8": "*",
           "8a5308ffae70": "*",
           "99eb381a42b8": "*",
           "9fb5c75051b2": "*",
@@ -5443,6 +5445,126 @@
         }
       },
       "resolution": null
+    },
+    {
+      "id": "images-digest-format",
+      "title": "Images digest cells: kit head…tail (\"sha256:e21097bb4…44a8\"), Vue the first 19 characters (\"sha256:e21097bb4…44\")",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"sha256:[0-9a-f]{9}…[0-9a-f]{4}\" → \"sha256:[0-9a-f]{9}…[0-9a-f]{2}\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:158-163, activity-settings.md:54",
+          "says": "Running/Remote digest semantics; silent on the short form. The Activity example abbreviates as sha256:8be4d1b1a…bbaa"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:236 fmtDigest, Resources.jsx Running/Remote digest cells",
+          "says": "sha256:<9 hex>…<4 hex>"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:115, 272, 391, 413",
+          "says": "digest.slice(0, 19); every other digest surface uses web/src/lib/digest.ts formatDigest, the kit's head…tail"
+        },
+        "notes": "Surfaced by the images-adapter-fields fix, which made the adapter pass data.js's digests through. The Running/Remote digest column widths follow the cell text."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "One digest form everywhere: ImagesTable uses the formatDigest helper every other Vue digest surface already uses.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ImagesTable.vue: running, remote, index and per-node digests through formatDigest (web/src/lib/digest.ts); tests",
+          "done": false
+        }
+      ],
+      "owned": {
+        "resources/images": {
+          "28e7f653b24e": "*",
+          "3f60b9f0db24": "*",
+          "91fa01ea9816": "*",
+          "9386b7934698": "*",
+          "b2319c90da1f": "*",
+          "c236f51a9f15": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
+    },
+    {
+      "id": "images-last-checked-format",
+      "title": "Images Last checked: kit relative (\"4m ago\", \"failed 6m ago\", \"not checked\"), Vue absolute locale time plus a \"Last successful check\" sub-line, — when never checked",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"((failed )?\\d+[smhd] ago|not checked)\" → \""
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:165-167, docs/features/images.md:285-286",
+          "says": "\"It carries the danger tone when the last check failed, and the age shown is of the answer being reported (lastSuccessAt), which does not advance on a failed check.\" / \"Show \\\"last successful check\\\" in the UI alongside \\\"last check\\\".\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:428-433, data.js resources.images lastChecked",
+          "says": "\"4m ago\" / \"failed 6m ago\" (fail tone, error on hover) / \"not checked\" (note on hover)"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:292-307",
+          "says": "new Date(lastCheckAt).toLocaleString() plus \"Last successful check: <absolute>\" or \"never\"; — when lastCheckAt is null"
+        },
+        "notes": "Surfaced by the images-adapter-fields fix, which dated the checks from data.js. Precedent: time-element (a row time is a <time> with its absolute form on hover)."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A row time reads as an age, as every other table does: the age of the last check, \"failed\" before it when that check failed, \"not checked\" when policy skipped it.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ImagesTable.vue Last checked: the relative age of lastCheckAt through RelTime (absolute on hover), \"failed <age>\" in the fail tone on a failed check, \"not checked\" when there is none; the \"Last successful check\" sub-line goes; i18n; tests",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/resources.md Last checked and docs/features/images.md §9.10.4 \"Show last successful check\": the cell is the age of the last check, prefixed \"failed\" in the danger tone when it failed, \"not checked\" when skipped",
+          "done": false
+        }
+      ],
+      "owned": {
+        "resources/images": {
+          "47c8264c3393": "*",
+          "6725911ef86a": "*",
+          "7b7232ab1a20": "*",
+          "aa7a21c1fc25": "*",
+          "e04e169d661e": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
     },
     {
       "id": "images-reference-label",
@@ -5612,6 +5734,68 @@
         }
       },
       "resolution": null
+    },
+    {
+      "id": "images-size-precision",
+      "title": "Images Size: kit \"184 MB\", Vue \"184.0 MB\" (formatBytes)",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^cell \"\\d+ MB\" → \"\\d+\\.0 MB\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:154-156",
+          "says": "What Size measures, and — for an unsized reference; silent on precision"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx Size cell, data.js resources.images size",
+          "says": "renders the authored string, \"184 MB\""
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:250, web/src/lib/pruneFormat.ts:28",
+          "says": "formatBytes: one decimal above B, mirroring internal/maintenance/prune.go, \"184.0 MB\""
+        },
+        "notes": "Surfaced by the images-adapter-fields fix, which mapped data.js's size into sizeBytes."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The UI and the backend never disagree on the same number: the kit's sizes read as the shared formatter writes them.",
+        "revisit": null,
+        "on": "2026-10-08"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js resources.images size: \"184.0 MB\", \"41.0 MB\", \"438.0 MB\", \"122.0 MB\", \"96.0 MB\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "owned": {
+        "resources/images": {
+          "31007da5dd70": "*",
+          "7d462b9b5755": "*",
+          "911f915b2257": "*",
+          "f9481d5e9584": "*",
+          "fb98eedb75af": "*"
+        }
+      },
+      "resolution": null,
+      "status": "decided"
     },
     {
       "id": "images-sortable-headers",

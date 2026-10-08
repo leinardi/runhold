@@ -109,7 +109,7 @@ const SIZE_UNITS: Record<string, number> = {
   TiB: 1024 ** 4,
 }
 
-function parseSize(value: string | undefined): number | null {
+export function parseSize(value: string | undefined): number | null {
   if (!value) return null
   const match = /^([\d.]+)\s*([A-Za-z]+)$/.exec(value.trim())
   const unit = match ? SIZE_UNITS[match[2]] : undefined
@@ -387,9 +387,9 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
  * every kind the demo lists it does, so data.js's `removable` (in use, system or protected) is not
  * read here.
  */
-type ConsumerKind = 'network' | 'volume' | 'config' | 'secret'
+type ConsumerKind = 'network' | 'volume' | 'config' | 'secret' | 'image'
 
-function demoConsumers(kind: ConsumerKind, resource: string): ResourceConsumer[] {
+export function demoConsumers(kind: ConsumerKind, resource: string): ResourceConsumer[] {
   return DL.consumersOf(kind, resource).map(({ w }) => {
     if (w.type === 'Swarm') return { type: 'service' as const, id: serviceId(w.id), name: w.id }
     const backing = DL.containers.find((c) => c.workload === w.id)

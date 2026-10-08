@@ -534,6 +534,50 @@ describe('demo resource consumers', () => {
   })
 })
 
+describe('demo images', () => {
+  async function imageOf(ref: string) {
+    const { listImagesData } = await import('./adapter')
+    return listImagesData().items.find(item => item.imageRef === ref)
+  }
+
+  // The running digest is always known locally; the remote one only when a check resolved it.
+  it.each([
+    ['redis:7.2', 'sha256:c4e8810ff…2a31', 'sha256:c4e8810ff…2a31'],
+    ['dhi.io/traefik:3', 'sha256:e21097bb4…44a8', 'sha256:7c1d40a9f…b0e2'],
+    ['qbittorrent:5.1.4', 'sha256:9f2a1c7b4…e4a0', null],
+    ['ghcr.io/acme/internal-api:2.4', 'sha256:6612da09f…0c5e', null],
+  ])('reads both digests of %s from data.js', async (ref, running, remote) => {
+    expect(await imageOf(ref)).toMatchObject({ runningDigest: running, remoteDigest: remote })
+  })
+
+  it('reads the registry, policy source and size data.js states', async () => {
+    expect(await imageOf('ghcr.io/acme/internal-api:2.4'))
+      .toMatchObject({ registry: 'ghcr.io/acme', policySource: 'default', sizeBytes: 96e6 })
+    expect(await imageOf('dhi.io/traefik:3')).toMatchObject({ registry: 'dhi.io', policySource: 'config' })
+  })
+
+  // A skipped check has no time at all, and a failed one has a time but no success.
+  it('dates only the checks that happened, and succeeds only the ones that resolved', async () => {
+    const { DEMO_NOW } = await import('./time')
+    const fourMinutesAgo = new Date(Date.parse(DEMO_NOW) - 4 * 60_000).toISOString()
+    const sixMinutesAgo = new Date(Date.parse(DEMO_NOW) - 6 * 60_000).toISOString()
+
+    expect(await imageOf('redis:7.2')).toMatchObject({ lastCheckAt: fourMinutesAgo, lastSuccessAt: fourMinutesAgo })
+    expect(await imageOf('qbittorrent:5.1.4')).toMatchObject({ lastCheckAt: null, lastSuccessAt: null })
+    expect(await imageOf('ghcr.io/acme/internal-api:2.4'))
+      .toMatchObject({ lastCheckAt: sixMinutesAgo, lastSuccessAt: null })
+  })
+
+  it('names the workloads data.js derives as the reference\'s users', async () => {
+    const { DL } = await import('./dataset')
+    const image = await imageOf('redis:7.2')
+    const users = DL.consumersOf('image', 'redis:7.2')
+
+    expect(users.length).toBeGreaterThan(0)
+    expect(image!.usedByServices.length + image!.usedByContainers.length).toBe(users.length)
+  })
+})
+
 describe('demo audit export', () => {
   // The demo answers the export the way the server does: the whole filtered log, in the server's
   // columns, rather than the page the list would return.

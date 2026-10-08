@@ -434,9 +434,7 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "gateway_routes"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "promtail_legacy"	width	166.8px → 160.0px	present when the harness was adopted
 dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-compact-desktop	resources/configs	style	main > columnheader "traefik_static"	width	166.8px → 160.0px	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup	changed	row "dhi.io/traefik:3 linux/amd64 dhi.io Update available Current 184 MB — config sha256:e21097bb4…44a8 sha256:7c1d40a9f…b0e2 4m ago 1 Actions for dhi.io/trae……	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup	changed	row "postgres:16.2 linux/amd64 docker.io Major available — 16.2 → 17.0 Major available · 17.0 438 MB — default sha256:5f0d7c93b…aa10 same 4m ago 1 Actions for …	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup	changed	row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned Minor available · 5.2.0 122 MB — default sha256:9f2a1c7b4…e4a0 — not checked 1 Actions for qbittorrent…" → …	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup	changed	row "redis:7.2 linux/amd64 docker.io Major available — 7.2 → 7.4 Major available · 7.4 41 MB — default sha256:c4e8810ff…2a31 same 4m ago 1 Actions for redis:7.…	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup	changed	row "…o/acme/internal-api:2.4 linux/arm64 ghcr.io/acme Registry auth failed Check failed 96 MB auth default sha256:6612da09f…0c5e — failed 6m ago 1 Actions for…	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Failure"	extra	button "Failure"	present when the harness was adopted
@@ -447,55 +445,18 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Running digest"	extra	button "Running digest"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Update state"	extra	button "Update state"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "Reference Registry Update state Release Size Fa…" > columnheader "Used by"	missing	button "Used by"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "4m ago" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "Current" → "No newer release"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "config" → "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "sha256:7c1d40a9f…b0e2" → "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	cell "sha256:e21097bb4…44a8" → "label"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	changed	rowheader "dhi.io/traefik:3 linux/amd64" → "dhi.io/traefik:3"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	extra	cell "0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "dhi.io/traefik:3 linux/amd64 dhi.io Update avai…"	missing	cell "184 MB"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: never"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "96 MB" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "Check failed" → "Release check failed"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "default" → "label"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "failed 6m ago" → "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	cell "ghcr.io/acme" → "ghcr.io"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	changed	rowheader "…io/acme/internal-api:2.4 linux/arm64" → "…io/acme/internal-api:2.4"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	extra	cell "0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "ghcr.io/acme/internal-api:2.4 linux/arm64 ghcr.…"	missing	cell "sha256:6612da09f…0c5e"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "4m ago" → "—"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "Major available · 17.0" → "Major available"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "default" → "—"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "same" → "—"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	cell "sha256:5f0d7c93b…aa10" → "label"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
 *	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	changed	rowheader "postgres:16.2 linux/amd64" → "postgres:16.2"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	extra	cell "0"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "postgres:16.2 linux/amd64 docker.io Major avail…"	missing	cell "438 MB"	re-identified by the kit's postgres major-available fixture (kit-postgres-major-overlay): the Images row renamed in the path, and the dashboard maintenance section realigned now that the kit lists postgres as Vue does
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	cell "1" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	cell "Minor available · 5.2.0" → "Minor available"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	cell "not checked" → "label"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	changed	rowheader "qbittorrent:5.1.4 linux/amd64" → "qbittorrent:5.1.4"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	extra	cell "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "122 MB"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "default"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "qbittorrent:5.1.4 linux/amd64 docker.io Pinned …"	missing	cell "sha256:9f2a1c7b4…e4a0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "1" → "6/3/2026, 2:05:00 PM Last successful check: 6/3/2026, 2:05:00 PM"	present when the harness was adopted; re-identified by the 14:05 fixture anchor (activity-fixture-times)
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "4m ago" → "—"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "Major available · 7.4" → "Major available"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "default" → "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "same" → "—"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	cell "sha256:c4e8810ff…2a31" → "label"	present when the harness was adopted
 *	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	changed	rowheader "redis:7.2 linux/amd64" → "redis:7.2"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	extra	cell "0"	present when the harness was adopted
-*	resources/images	content	main > table > rowgroup > row "redis:7.2 linux/amd64 docker.io Major available…"	missing	cell "41 MB"	present when the harness was adopted
 *	resources/images	style	main > button "Last checked"	height	48.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Last checked"	width	119.0px → 149.0px	present when the harness was adopted
-*	resources/images	style	main > button "Registry"	width	112.0px → 97.4px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Failure"	padding-bottom	10px → 0px	present when the harness was adopted
@@ -509,7 +470,6 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	style	main > columnheader "Policy source"	padding-right	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Policy source"	padding-top	10px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Policy source"	width	70.3px → 86.3px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Registry"	width	112.0px → 97.4px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Release"	padding-bottom	10px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Release"	padding-left	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Release"	padding-right	14px → 0px	present when the harness was adopted
@@ -519,12 +479,10 @@ dark-comfortable-desktop,dark-compact-desktop,light-comfortable-desktop,light-co
 *	resources/images	style	main > columnheader "Remote digest"	padding-left	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Remote digest"	padding-right	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Remote digest"	padding-top	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Remote digest"	width	175.0px → 87.3px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Running digest"	padding-bottom	10px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Running digest"	padding-left	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Running digest"	padding-right	14px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Running digest"	padding-top	10px → 0px	present when the harness was adopted
-*	resources/images	style	main > columnheader "Running digest"	width	175.0px → 93.9px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Update state"	padding-bottom	10px → 0px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Update state"	padding-left	14px → 0px	present when the harness was adopted

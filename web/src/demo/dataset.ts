@@ -242,12 +242,19 @@ export interface DLSecretEntry {
 
 export interface DLImageEntry {
   ref: string
-  digest?: string
+  registry: string
+  /** The digest the node runs; always known locally. */
+  running: string
+  /** What the reference resolves to at the registry; "—" when the check was skipped or failed. */
+  remote: string
+  /** "4m ago", "failed 6m ago", or "not checked". */
+  lastChecked: string
   size?: string
   platform?: string
   usedBy?: number
   update?: string
   policy?: string
+  policySource?: 'label' | 'inferred' | 'config' | 'default'
   from?: string
   to?: string
   release?: DLRelease
