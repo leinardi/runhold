@@ -2510,15 +2510,6 @@ button {
     color: var(--fg-faint);
 }
 
-/* Platform rides under the reference rather than taking a 13th column — the
-   product table surfaces it through multi-arch row expansion. */
-.imgtbl .im-plat {
-    display: block;
-    margin-top: 2px;
-    font-size: var(--text-nano);
-    color: var(--fg-faint);
-}
-
 .imgtbl .lc {
     display: inline-flex;
     align-items: center;

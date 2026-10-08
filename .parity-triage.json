@@ -5434,7 +5434,7 @@
           "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/images": {
           "07d2f85ac593": "*",
@@ -5497,7 +5497,29 @@
           "f5ae947eb3ba": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "f682e18a-cf91-4cc8-8771-6b096a5df109",
+          "finishedAt": "2026-10-08T15:17:48.321Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "images-digest-format",
@@ -5887,15 +5909,15 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Resources.jsx:408-409: drop the inline im-plat platform from the row header (keep the multi-arch expansion)",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/images": {
           "147125cb2521": "*",
@@ -5905,7 +5927,29 @@
           "f4a1bb5316d3": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-08",
+        "run": {
+          "runId": "f682e18a-cf91-4cc8-8771-6b096a5df109",
+          "finishedAt": "2026-10-08T15:17:48.321Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "resources/images"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "images-size-precision",
@@ -14237,7 +14281,12 @@
           "22a118f793cc": "*",
           "2d580dfaf29d": "*",
           "61fb98935824": "*",
-          "ab86fd92c5af": "*"
+          "a64a8be51835": "*",
+          "ab86fd92c5af": "*",
+          "c45ab205aa9b": "*",
+          "ccc9b19d518b": "*",
+          "ef7b393b21ad": "*",
+          "f1e4b3583d6a": "*"
         },
         "settings/agents": {
           "09420d35570a": "*",
