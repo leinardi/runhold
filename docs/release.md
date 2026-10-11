@@ -336,8 +336,10 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
    ```
 
 4. **Manage the repository in gh-leinardi-iac**: the "Immutable tags" ruleset, the default-branch
-   ruleset and its required checks (`conventional-commits`, `pre-commit-hooks`, `actionlint`,
-   `go-test`, `go-build`, `frontend`, `release-scripts`, …), private vulnerability reporting.
+   ruleset and its one required check, `ci-result` (`default_branch_required_checks =
+   ["ci-result"]`; the job needs every other job in `ci.yaml`, so requiring it requires them all),
+   and private vulnerability reporting. Confirm the check reports under exactly that name on a
+   pull request before requiring it.
 5. **Add the scheduled scan's weekly schedule** back (see [Scheduled scan](#scheduled-scan)).
 
 ## Commit messages are checked on every pull request
