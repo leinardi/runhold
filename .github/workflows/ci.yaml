@@ -52,6 +52,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The hadolint hook is language: system, so the binary has to be on PATH.
+      - name: Set up hadolint
+        uses: ./.github/actions/setup-hadolint
+
       - name: Run pre-commit hooks + reviewdog diff
         uses: leinardi/gha-pre-commit-reviewdog-actions/pre-commit-hooks@68bf8e338b79df404181ceef655ae02f1c8edb8a # v1.0.2
         with:
