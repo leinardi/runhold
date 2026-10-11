@@ -15,8 +15,13 @@ Rules derived from `.golangci.yaml` (golangci-lint v2, `default: all`) and verif
 against the existing codebase in `cmd/` and `internal/`. §1–§15 are what the linters
 enforce, §16–§19 are review rules.
 
-golangci-lint is not on `PATH` in every environment; run it through pre-commit. Never
-commit with `--no-verify` — fix the underlying issue instead.
+golangci-lint is not on `PATH` in every environment; run it through pre-commit (`make go-lint`
+runs the whole-module hook at its pin). Never commit with `--no-verify` — fix the underlying issue
+instead.
+
+`run.build-tags` is `integration` and `image`, so the linter also loads the tagged packages
+(`test/integration`, `internal/testenv`, `test/image`). Code behind those tags is linted like
+everything else; `make verify-go` vets it too (`go-vet-integration`, `go-vet-image`).
 
 Linters that are **disabled** in `.golangci.yaml`, so their rules do not apply:
 
@@ -78,7 +83,12 @@ return fmt.Errorf("inspect container %q: %w", id, err)
 Use `errors.Is`/`errors.As` (or `errors.AsType[T]`) for comparisons, never `==` on
 error values — `err113` flags that too. Docker API errors are classified with
 `github.com/containerd/errdefs` (`cerrdefs.IsNotFound`), which works because the Docker
-client maps HTTP status codes to those errors.
+client maps HTTP status codes to those errors. Prefer `errors.AsType[T]` over `errors.As` with a
+pointer to a target variable: it returns the typed value and a bool, with no variable to declare:
+
+```go
+_, tooLarge := errors.AsType[*http.MaxBytesError](err)
+```
 
 ### 2c. Errors are sentinels, detail is wrapped (`err113`)
 
@@ -144,9 +154,15 @@ Name every linter that fires, comma-separated with no spaces — `gocyclo`, `cyc
 //nolint:cyclop,gocyclo,funlen // exhaustive action-type switch: size scales with the action list, not with logic
 ```
 
-Every new suppression also moves `.suppressions-baseline`: run
-`scripts/check-suppressions.sh --update` and commit the baseline with it (AGENTS.md,
-"Suppressions are ratcheted").
+**Suppressions are ratcheted.** [`.suppressions-baseline`](../../../.suppressions-baseline) holds
+one count per rule (`nolint/<linter>`, plus the eslint, ts-directive, fallow, shellcheck and
+hadolint families). `scripts/check-suppressions.sh` runs as the `check-suppressions` pre-commit
+hook and refuses a count above its baseline, a rule the baseline does not know, a count below its
+baseline (the file must describe the tree), and a staged diff that adds a suppression line without
+also changing the baseline. Every new, moved or removed suppression therefore needs
+`scripts/check-suppressions.sh --update`, committed with the change that earned it. Raising a count
+needs a reviewer's agreement; the baseline file is what they read (AGENTS.md, "Suppressions are
+ratcheted").
 
 ---
 
