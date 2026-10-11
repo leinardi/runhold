@@ -119,6 +119,17 @@ func readWebSources(t *testing.T) {
 	}
 
 	for _, file := range files {
+		// *.* also matches a directory such as web/.cache, which the lint and typecheck runs
+		// create; only the files at the top of web/ are inputs.
+		info, statErr := fs.Stat(tree, file)
+		if statErr != nil {
+			t.Fatalf("stat web/%s: %v", file, statErr)
+		}
+
+		if info.IsDir() {
+			continue
+		}
+
 		_, err = fs.ReadFile(tree, file)
 		if err != nil {
 			t.Fatalf("read web/%s: %v", file, err)
