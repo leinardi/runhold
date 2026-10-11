@@ -5,6 +5,16 @@ on the repository side survives only once the design project carries it too. Thi
 those changes, kept outside the export tree so a re-export cannot overwrite it along with
 everything else. Remove an entry once an export arrives that carries it.
 
+Two repository-side changes apply to the mirror as a whole rather than to one entry below, so a
+re-export has to carry them or have them reapplied before `make check` passes:
+
+- Its Markdown prose is wrapped at 100 columns, as markdownlint's `line-length` requires of every
+  hand-maintained page; the export wraps at about 150.
+- Relative links that pointed at headings or files that no longer exist were repaired (the
+  `security.md`, `roadmap.md` and `accessibility.md` anchors from `features/ui/`, and the deleted
+  `ui_kits/console/REDESIGN-NOTES.md`), which `go test ./test/docs/` checks; and a bold label in
+  `features/ui/resources.md` that a stray line break kept from rendering now renders.
+
 | Change | Where in the repository | What the export does today |
 | --- | --- | --- |
 | A scrim click cancels every alert dialog variant, and Esc belongs to the dialog | `components/layout.md` § Alert dialogs, Dismissal | The kit's `ConfirmModal` already behaves this way; the contract never said so |
