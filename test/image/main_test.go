@@ -31,6 +31,8 @@ package image_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -39,9 +41,20 @@ import (
 	"time"
 )
 
-// controllerImageTag is the tag these tests build and run. Its own tag rather than the Makefile's,
-// so a test run never overwrites an image an operator built to ship.
-const controllerImageTag = "runhold-controller:image-test"
+const (
+	// imageRepository is where the test image is tagged: its own name rather than the Makefile's,
+	// so a test run never overwrites an image an operator built to ship.
+	imageRepository = "runhold-controller-image-test"
+	// imageRunLabel marks the image with the run that built it, so one a killed run left behind is
+	// findable: docker image ls --filter label=runhold.imagetest.run.
+	imageRunLabel = "runhold.imagetest.run"
+	// runIDBytes is the size of the random run ID, 8 hex characters.
+	runIDBytes = 4
+)
+
+// controllerImageTag is the tag this run built and runs: unique per run, so two runs on one daemon
+// never test each other's build, and removed when the run ends.
+var controllerImageTag string
 
 const (
 	// buildTimeout bounds the image build: a cold cache compiles the controller from scratch.
@@ -55,17 +68,60 @@ const (
 )
 
 func TestMain(testBinary *testing.M) {
-	err := buildControllerImage()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "build the controller image: %v\n", err)
-		os.Exit(1)
-	}
-
-	os.Exit(testBinary.Run())
+	os.Exit(run(testBinary))
 }
 
-// buildControllerImage builds the shipped controller image from the repository root.
-func buildControllerImage() error {
+// run builds the image under a tag of its own, runs the tests and removes the image again, before
+// TestMain exits: os.Exit skips deferred calls.
+func run(testBinary *testing.M) int {
+	runID, err := newRunID()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "generate the run ID: %v\n", err)
+
+		return 1
+	}
+
+	controllerImageTag = imageRepository + ":" + runID
+
+	defer removeControllerImage()
+
+	err = buildControllerImage(runID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "build the controller image: %v\n", err)
+
+		return 1
+	}
+
+	return testBinary.Run()
+}
+
+func newRunID() (string, error) {
+	buf := make([]byte, runIDBytes)
+
+	_, err := rand.Read(buf)
+	if err != nil {
+		return "", fmt.Errorf("read random bytes: %w", err)
+	}
+
+	return hex.EncodeToString(buf), nil
+}
+
+// removeControllerImage removes this run's image. A failure is reported, not fatal: the image is
+// labeled, so it can still be found and removed by hand.
+func removeControllerImage() {
+	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+	defer cancel()
+
+	output, err := exec.CommandContext(ctx, "docker", "image", "rm", "--force", controllerImageTag).
+		CombinedOutput()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "remove the test image %s: %v\n%s", controllerImageTag, err, output)
+	}
+}
+
+// buildControllerImage builds the shipped controller image from the repository root, labeled with
+// the run that built it.
+func buildControllerImage(runID string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 
@@ -74,6 +130,7 @@ func buildControllerImage() error {
 	cmd := exec.CommandContext(ctx, "docker", "buildx", "build",
 		"-f", "../../deployments/docker/controller.Dockerfile",
 		"-t", controllerImageTag,
+		"--label", imageRunLabel+"="+runID,
 		"--load",
 		"../..",
 	)
