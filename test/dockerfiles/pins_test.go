@@ -20,6 +20,7 @@
 package dockerfiles_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -53,20 +54,57 @@ func TestSyntaxDirectiveIsPinned(t *testing.T) {
 	}
 }
 
-// TestEveryBaseIsPinnedByDigest: every stage starts from a literal base pinned by digest, because
-// a tag alone can be repointed under a build and Dependabot updates only literal FROM lines. The
-// Go builder's tag is held to the .go-version line by test/toolchain.
-func TestEveryBaseIsPinnedByDigest(t *testing.T) {
+// dhiTagShapes is the explicit tag each dhi.io base must carry. dhi.io republishes its tags often to
+// ship security fixes, so its bases are pinned by an explicit tag and no digest, and a rebuild
+// picks the fixes up; a digest would turn every republish into a pull request. Explicit means the
+// Go line or patch for golang (never the floating "1-" major), the Node line for node, and the
+// dated tag for static. A dhi.io repository not listed here fails until it is given a shape.
+var dhiTagShapes = map[string]*regexp.Regexp{
+	"dhi.io/golang": regexp.MustCompile(`^\d+\.\d+(\.\d+)?-`),
+	"dhi.io/node":   regexp.MustCompile(`^\d+(\.\d+){0,2}-`),
+	"dhi.io/static": regexp.MustCompile(`^\d{8}(-|$)`),
+}
+
+// TestEveryBaseIsPinned: every stage starts from a literal base. A dhi.io base carries an explicit
+// tag of its repository's shape and no digest; any other base is pinned by digest, because a tag
+// alone can be repointed under a build and Dependabot updates only literal FROM lines. The Go
+// builder's tag is held to the .go-version line by test/toolchain.
+func TestEveryBaseIsPinned(t *testing.T) {
 	t.Parallel()
 
 	for _, path := range shippedDockerfiles {
 		for _, stage := range parseStages(t, path) {
-			if !dockerfiles.DigestPinned(stage.Image) {
-				t.Errorf("%s: stage %q starts from %q, which is not a literal digest-pinned "+
-					"reference", path, stage.Name, stage.Image)
+			if problem := basePinProblem(stage.Image); problem != "" {
+				t.Errorf("%s: stage %q starts from %q: %s", path, stage.Name, stage.Image, problem)
 			}
 		}
 	}
+}
+
+// basePinProblem says what is wrong with how a base reference is pinned, or nothing.
+func basePinProblem(image string) string {
+	if !strings.HasPrefix(image, "dhi.io/") {
+		if !dockerfiles.DigestPinned(image) {
+			return "not a literal digest-pinned reference"
+		}
+
+		return ""
+	}
+
+	if strings.Contains(image, "@") {
+		return "a dhi.io base is pinned by tag, not by digest (dhi.io republishes its tags with fixes)"
+	}
+
+	shape, known := dhiTagShapes[dockerfiles.Repository(image)]
+	if !known {
+		return "a dhi.io repository with no tag shape in dhiTagShapes"
+	}
+
+	if strings.Contains(image, "$") || !shape.MatchString(dockerfiles.Tag(image)) {
+		return "not an explicit tag of the shape " + shape.String()
+	}
+
+	return ""
 }
 
 // TestParseRejectsWhatTheAssertionsMustNotMiss is the negative control for the reader: each of
@@ -91,6 +129,32 @@ func TestParseRejectsWhatTheAssertionsMustNotMiss(t *testing.T) {
 
 	if !dockerfiles.DigestPinned("dhi.io/static:20250419" + digest) {
 		t.Error("a literal tag plus digest does not pass as digest-pinned")
+	}
+
+	for name, image := range map[string]string{
+		"a floating Go major":          "dhi.io/golang:1-alpine3.23-dev",
+		"a dhi.io base with a digest":  "dhi.io/golang:1.26-alpine3.23-dev" + digest,
+		"a variable Go line":           "dhi.io/golang:${GO_LINE}-alpine3.23-dev",
+		"latest":                       "dhi.io/node:latest",
+		"no tag":                       "dhi.io/static",
+		"an unknown dhi.io repository": "dhi.io/python:3.13-dev",
+		"another registry by tag only": "docker.io/library/docker:29.8.1-cli",
+	} {
+		if basePinProblem(image) == "" {
+			t.Errorf("%s (%q) passes as pinned", name, image)
+		}
+	}
+
+	for _, image := range []string{
+		"dhi.io/golang:1.26-alpine3.23-dev",
+		"dhi.io/golang:1.26.9-alpine3.23-dev",
+		"dhi.io/node:24-alpine3.23-dev",
+		"dhi.io/static:20250419",
+		"docker.io/library/docker:29.8.1-cli" + digest,
+	} {
+		if problem := basePinProblem(image); problem != "" {
+			t.Errorf("%q is refused: %s", image, problem)
+		}
 	}
 
 	stages, err := dockerfiles.Parse(

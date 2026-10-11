@@ -52,8 +52,8 @@ updates:
       - dependency-name: "node"
         versions: [">= 25"]
       # The Go builder stays on the Go line of .go-version (1.26), the one CI tests with. Take
-      # patch releases and digest moves of the current line only; move to a new minor by bumping
-      # .go-version, go.mod and every Dockerfile together, by hand. "golang" matches
+      # updates within the current line only; move to a new minor by bumping .go-version, go.mod
+      # and every Dockerfile together, by hand. "golang" matches
       # dhi.io/golang: in swarm-scheduler-exporter, whose dhi.io/golang builder carries the same
       # cap, Dependabot has offered only 1.26 updates since, with 1.27 already released.
       - dependency-name: "golang"

@@ -18,17 +18,19 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# Every FROM is pinned by digest, because a tag alone can be repointed under a build; Dependabot's
-# docker ecosystem updates the digest of a literal FROM line. The golang tag stays on the Go line of
-# .go-version (1.26), which CI tests with, so the image cannot build with a different Go; a new line
-# is moved by hand in .go-version, go.mod and every Dockerfile together (.github/dependabot.yml caps
-# it). The syntax line above pins the BuildKit frontend the same way. It is a parser directive and
-# has to be the first line; Dependabot does not update it, so it is bumped by hand.
+# The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
+# ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into
+# a pull request. The golang tag stays on the Go line of .go-version (1.26), which CI tests with, so
+# the image cannot build with a different Go; a new line is moved by hand in .go-version, go.mod and
+# every Dockerfile together (.github/dependabot.yml caps it). The node tag stays on the Node LTS
+# line, and the static base on its dated tag. Any other image is pinned by digest, and so is the
+# BuildKit frontend on the syntax line above: a parser directive that has to be the first line, and
+# that Dependabot does not update, so it is bumped by hand. test/dockerfiles holds all of this.
 
 ########################
 # build: compile static binary
 ########################
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.26-alpine3.23-dev@sha256:a9a77245af8877d4b347bfbb30c4131eb087ee25e04c53f7547ce45ce4f3547d AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.26-alpine3.23-dev AS build
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
@@ -63,7 +65,7 @@ RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 # runtime: dhi.io hardened static base (distroless-style, no shell).
 # The agent binary is CGO_ENABLED=0 so no libc is required.
 ########################
-FROM dhi.io/static:20250419@sha256:98ef7a853608577e8d66dad1d25ada75d745d782f28d84e9ecfb85dfeb1f9c98
+FROM dhi.io/static:20250419
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
