@@ -135,19 +135,25 @@ missing or stale.
 `api/` (typed modules + `types.gen.ts`), `components/`, `components/ui/` (shadcn-vue, generated),
 `composables/`, `pages/`, `router/`, `i18n/`, `demo/` (`VITE_DEMO=1`), `styles/` (token bridge).
 
-### Generated — never hand-edit
+### Generated or vendored: never hand-edit
 
 - `internal/db/sqlcgen/` — regen via `sqlc-generate` pre-commit hook.
 - `web/src/api/types.gen.ts` — regen via `make api-types` after editing `api/openapi.yaml`.
 - `web/src/components/ui/` — vendored shadcn-vue; extend by composition/variants only
   (see `design-system-guard` skill).
+- `.mk/{docker,help,go,password,pre-commit}.mk`, `.mk/.mk-common-version` and
+  `scripts/bootstrap-mk-common.sh` — fetched from make-common; refresh with
+  `make mk-common-update`, and port a change upstream instead.
+- The vendored skills listed in `skills-lock.json` — byte-exact upstream copies, checked by their
+  `computedHash`; every pre-commit hook excludes them.
 
 ## Common commands
 
 ```bash
 make go-build              # controller + agent → ./dist/
 make go-test               # go test -race ./...
-make verify-go             # go-build + go-test + go-vet
+make verify-go             # go-build + go-test + go-vet (untagged, integration, image) + go-lint
+make go-lint               # golangci-lint over the whole module, through the pre-commit hook's pin
 make verify-web            # frontend typecheck + lint + test
 make verify                # both of the above
 make check                 # pre-commit on all files
@@ -216,7 +222,8 @@ commit counts, not just the PR title. See [`docs/release.md`](docs/release.md).
 
 ## Validation matrix
 
-Run before considering an edit done:
+Run before considering an edit done. `make check` (every pre-commit hook on every file, what the
+`pre-commit-all` CI job runs) applies to every row.
 
 | You edited | Run |
 | --- | --- |
@@ -225,22 +232,40 @@ Run before considering an edit done:
 | `api/openapi.yaml` | `make api-types`, then `make verify-web` |
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
-| `deployments/docker/controller.Dockerfile` | `make go-test-image` (Docker required; only the controller image is smoke-tested, embedded UI included) |
+| `deployments/docker/*.Dockerfile`, `.hadolint.yaml`, `.dockerignore` | `go test ./test/dockerfiles/ ./test/toolchain/` (hadolint runs in `make check`); for the controller, `make go-test-image` (Docker and `dhi.io` required; only the controller image is smoke-tested, embedded UI included) |
+| `internal/testenv/**`, `test/integration/**`, `test/image/**` | `go test ./internal/testenv/...` (untagged), `make go-vet-integration go-vet-image`; `make go-test-integration` or `make go-test-image` when Docker is available |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
-| `scripts/check-suppressions.sh` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
+| `scripts/check-suppressions.sh`, `.suppressions-baseline` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
+| `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
+| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test ./test/...` (needs `web/node_modules` and golangci-lint, as the `repo-gates` CI job has), `make go-lint` |
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
-| `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` |
+| `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
 | `web/parity/**`, `web/playwright.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
 | `web/parity/triage/**`, `.parity-triage.json` | `make verify-web`, then `make demo-parity-triage` |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
 | `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
+| `.github/workflows/**`, `.github/actions/**`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files`, `go test ./test/toolchain/` (action pins, the Go and Node lines, vacuous flags) |
+| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `go test ./test/toolchain/`, `make help` |
+| `docs/**/*.md`, root `*.md` | `go test -count=1 ./test/docs/` (every relative link and its fragment resolves); lines wrap at 100 columns |
+| `.agents/skills/**` | own skills: the `docs/**` row; vendored skills (`skills-lock.json`) are never edited |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin or `allowScripts`, `web/.npmrc`, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 
 Do **not** run `make docs-screenshots` or commit regenerated PNGs under `docs/design_system/screenshots/`
 unless the user explicitly asks. Pre-release, keeping screenshots current costs time and repository
 space for no benefit; they will be refreshed deliberately before the first public release.
+
+## Source files carry the licence header
+
+Every tracked Go, shell, SQL, TypeScript, JavaScript and Vue source, Dockerfile, the Makefile and
+each repo-local `.mk` fragment starts with the Runhold GPL-3.0-or-later notice (the IntelliJ "GNU
+GPLv3" copyright profile in `.idea/copyright/` writes it). The `check-license-headers` pre-commit
+hook (`scripts/check-license-headers.sh`, also run by `go test ./test/licenseheaders/`) fails on a
+file that lacks it, or that carries a GPL-3.0-only or another project's notice. Generated code, the
+shadcn-vue components, the vendored skills, the design-system export, the make-common files and the
+MIT-licensed release helper in `.github/scripts/` are exempt; the script lists each with its reason.
+A new file takes the year of its first commit.
 
 ## Suppressions are ratcheted
 
