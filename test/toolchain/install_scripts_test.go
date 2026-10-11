@@ -86,7 +86,12 @@ func TestEveryLockedInstallScriptIsReviewed(t *testing.T) {
 
 		// A nested copy sits at node_modules/a/node_modules/b; the name is the last segment, which
 		// keeps a scope intact.
-		name := path[strings.LastIndex(path, "node_modules/")+len("node_modules/"):]
+		// A workspace or link entry has no node_modules/ in its key; it is a local folder, named by
+		// its path, and needs an allowScripts entry like any other.
+		name := path
+		if index := strings.LastIndex(path, "node_modules/"); index >= 0 {
+			name = path[index+len("node_modules/"):]
+		}
 
 		switch {
 		case hasKey(manifest.AllowScripts, name):
