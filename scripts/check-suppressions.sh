@@ -40,9 +40,14 @@
 # file -- has to stage: those leave every count where it was, so without the stamp rule 2 would
 # refuse with nothing to change.
 #
-# The five families above are the mechanisms this repository actually uses. Others exist in the
-# tools it runs -- markdownlint-disable, yamllint's disable-line, dclint's in-file directives --
-# and are not counted; there are none today, and adding one is the moment to add its family here.
+# TypeScript's @ts-ignore, @ts-expect-error and @ts-nocheck comments are counted too, as the
+# ts-directive family: they silence the vue-tsc gate as surely as an eslint directive silences
+# ESLint.
+#
+# These six families are the mechanisms this repository's tools read. Others exist --
+# markdownlint-disable, yamllint's disable-line, dclint's in-file directives, shellcheck directives
+# inside workflow run: blocks -- and are not counted; there are none today, and adding one is the
+# moment to add its family here.
 #
 # Generated and vendored trees are not scanned (see EXCLUDED_PREFIXES): a suppression nobody in
 # this repository wrote is not a decision this ratchet can hold anyone to, and regenerating a file
@@ -75,9 +80,9 @@ EXCLUDED_PREFIXES=(
 # repository has such a sentence -- is not a suppression, because the comment it sits in opens with
 # something else.
 #
-# shellcheck disable=SC2016 # the awk program below is awk's source, not this shell's: its $0 and
-# its regexes must reach awk exactly as written.
-detect_program='
+# The program is read from a quoted heredoc, so its $0 and its regexes reach awk exactly as
+# written without a single-quoted string the shell would have to be told not to expand.
+read -r -d '' detect_program <<'AWK' || true
 BEGIN { quote_rune = sprintf("%c", 39) }
 
 function emit(key) {
@@ -163,15 +168,24 @@ FNR == 1 {
 			body = substr(line, pos + 2)
 
 			if (substr(body, 1, 7) == "nolint:") {
+				# Read the list as golangci-lint does: everything up to the explanation's "//",
+				# split on commas, each name trimmed and lower-cased, so "gosec, errcheck" counts
+				# both linters it silences rather than stopping at the first space.
 				rest = substr(body, 8)
-				stop = match(rest, /[^A-Za-z0-9_,-]/)
+				explanation = index(rest, "//")
+				if (explanation > 0) {
+					rest = substr(rest, 1, explanation - 1)
+				}
+				stop = match(rest, /[^A-Za-z0-9_, \t-]/)
 				if (stop > 0) {
 					rest = substr(rest, 1, stop - 1)
 				}
 				count = split(rest, linters, ",")
 				for (i = 1; i <= count; i++) {
-					if (linters[i] != "") {
-						emit("nolint/" linters[i])
+					name = tolower(linters[i])
+					gsub(/^[ \t]+|[ \t]+$/, "", name)
+					if (name != "") {
+						emit("nolint/" name)
 					}
 				}
 			} else if (body ~ /^nolint([^A-Za-z0-9_:-]|$)/) {
@@ -242,6 +256,16 @@ FNR == 1 {
 		}
 	}
 
+	# TypeScript comment directives silence vue-tsc for a line or a whole file. Only a directive
+	# that opens its comment counts, as tsc reads it; prose that mentions one does not.
+	rest = line
+	while (match(rest, /(\/\/|\/\*+)[ \t]*@ts-(ignore|expect-error|nocheck)/)) {
+		directive = substr(rest, RSTART, RLENGTH)
+		rest = substr(rest, RSTART + RLENGTH)
+		sub(/^.*@/, "", directive)
+		emit("ts-directive/" directive)
+	}
+
 	rest = line
 	while (match(rest, /fallow-ignore-(next-line|file)[ \t]+[A-Za-z0-9_-]+/)) {
 		directive = substr(rest, RSTART, RLENGTH)
@@ -250,7 +274,7 @@ FNR == 1 {
 		emit("fallow-ignore/" directive)
 	}
 }
-'
+AWK
 
 usage() {
 	cat <<'EOF'
@@ -360,7 +384,10 @@ EOF
 		# no way out but skipping the hook. It counts reviews rather than reading the clock, so
 		# that two runs in the same second still differ.
 		printf '# reviewed %s, %s\n' "$serial" "$(date -u +%Y-%m-%d)"
-		printf '%s\n' "$counts"
+		# An empty tree writes no rows, and no blank line in their place.
+		if [[ -n $counts ]]; then
+			printf '%s\n' "$counts"
+		fi
 	} >"$BASELINE_FILE"
 
 	printf 'wrote %s\n' "$BASELINE_FILE"
@@ -372,8 +399,11 @@ compare_with_baseline() {
 	local failed=0
 	local current baseline
 
-	current="$(current_counts)"
-	baseline="$(baseline_counts)"
+	# Checked explicitly: main runs this function on the left of ||, where set -e is off, so a
+	# failure inside a command substitution would be thrown away -- and an empty tree compared
+	# with a missing baseline would then pass.
+	current="$(current_counts)" || return 1
+	baseline="$(baseline_counts)" || return 1
 
 	local key count expected
 	while IFS=$'\t' read -r key count; do

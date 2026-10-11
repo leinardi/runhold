@@ -122,6 +122,27 @@ const shellWithDisable = `#!/usr/bin/env bash
 echo $NAMES
 `
 
+// goWithSpacedList silences two linters with a space after the comma, which golangci-lint and
+// nolintlint both accept; stopping at the space would leave errcheck uncounted.
+const goWithSpacedList = `package scratch
+
+// Run does nothing in particular.
+func Run() error {
+	return nil //nolint:gosec, ErrCheck // scratch fixture
+}
+`
+
+// tsWithDirectives carries the three TypeScript comment directives, and one sentence that only
+// mentions one.
+const tsWithDirectives = `// @ts-nocheck
+// @ts-ignore
+const a: number = "x"
+/* @ts-expect-error scratch fixture */
+const b: number = "y"
+// A @ts-ignore in prose is not a directive.
+export { a, b }
+`
+
 // goWithBareNolint carries the broadest Go suppression there is: no linter named, so every one of
 // them is silenced.
 const goWithBareNolint = `package scratch
@@ -307,6 +328,17 @@ func TestCheckSuppressions(t *testing.T) {
 			wantFailure: true,
 			wantOutput:  "is missing",
 		},
+		{
+			name: "a deleted baseline is refused in a tree with no suppressions at all",
+			setUp: func(t *testing.T, dir string) {
+				t.Helper()
+
+				commitInitial(t, dir, goWithProseMention, "")
+				git(t, dir, "rm", "-q", baselineFile)
+			},
+			wantFailure: true,
+			wantOutput:  "is missing",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -377,6 +409,8 @@ func TestCheckSuppressionsCountsEveryFamily(t *testing.T) {
 	writeFile(t, dir, "Dockerfile", dockerfileWithIgnores)
 	writeFile(t, dir, "run.sh", shellWithDisable)
 	writeFile(t, dir, "bare.go", goWithBareNolint)
+	writeFile(t, dir, "spaced.go", goWithSpacedList)
+	writeFile(t, dir, "directives.ts", tsWithDirectives)
 	writeBaseline(t, dir, "")
 	git(t, dir, "add", "-A")
 	git(t, dir, "commit", "-q", "-m", "one file per family")
@@ -398,6 +432,11 @@ func TestCheckSuppressionsCountsEveryFamily(t *testing.T) {
 		"hadolint-ignore/DL3018\t1",
 		"shellcheck-disable/SC2086\t1",
 		"nolint/*\t1",
+		"nolint/gosec\t1",
+		"nolint/errcheck\t1",
+		"ts-directive/ts-nocheck\t1",
+		"ts-directive/ts-ignore\t1",
+		"ts-directive/ts-expect-error\t1",
 	}
 
 	for _, line := range want {
@@ -421,12 +460,51 @@ func TestCheckSuppressionsSkipsGeneratedTrees(t *testing.T) {
 	git(t, dir, "commit", "-q", "-m", "empty baseline")
 
 	writeFile(t, dir, "internal/db/sqlcgen/models.go", goWithGosec)
+	writeFile(t, dir, "web/src/api/types.gen.ts", tsWithFallowIgnore)
 	writeFile(t, dir, "web/src/components/ui/badge/index.ts", tsWithFallowIgnore)
+	writeFile(
+		t,
+		dir,
+		"docs/design_system/preview/app.js",
+		"// eslint-disable-next-line no-console\n",
+	)
 	git(t, dir, "add", "-A")
 
 	output, err := runRatchet(t, dir)
 	if err != nil {
 		t.Fatalf("the ratchet counted a generated file: %v\n%s", err, output)
+	}
+}
+
+// TestCheckSuppressionsCountsNeighborsOfGeneratedTrees is the negative control for the test
+// above: a file next to an excluded tree, but outside it, is counted like any other, so an
+// exclusion prefix that grew too broad would fail here.
+func TestCheckSuppressionsCountsNeighborsOfGeneratedTrees(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		"web/src/api/client.ts",
+		"web/src/components/App.vue",
+		"docs/design.js",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			initRepo(t, dir)
+
+			writeBaseline(t, dir, "")
+			git(t, dir, "add", "-A")
+			git(t, dir, "commit", "-q", "-m", "empty baseline")
+
+			writeFile(t, dir, name, tsWithFallowIgnore)
+			git(t, dir, "add", "-A")
+
+			output, err := runRatchet(t, dir)
+			if err == nil || !strings.Contains(output, "fallow-ignore/circular-dependency") {
+				t.Errorf("the ratchet did not count %s: %v\n%s", name, err, output)
+			}
+		})
 	}
 }
 
@@ -657,6 +735,13 @@ func runRatchet(t *testing.T, dir string, args ...string) (string, error) {
 	script, err := filepath.Abs(filepath.Join("..", "..", "scripts", "check-suppressions.sh"))
 	if err != nil {
 		t.Fatalf("resolve the script path: %v", err)
+	}
+
+	// Reading the script makes it part of the test cache key; a program run only through exec is
+	// not, and an edited script would otherwise replay a cached pass.
+	_, err = os.ReadFile(script)
+	if err != nil {
+		t.Fatalf("read the script: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), commandTimeout)
