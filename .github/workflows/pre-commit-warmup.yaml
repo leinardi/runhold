@@ -1,17 +1,35 @@
 name: Pre-commit Cache Warm-up
 
+# Keeps a main-branch cache of the pre-commit hook environments for pull requests to restore: the
+# pre-commit-all job in ci.yaml reads it under the same key
+# (pre-commit|<OS>|<hash of .pre-commit-config.yaml>). The weekly schedule is eviction insurance:
+# GitHub evicts a cache nobody restored for 7 days.
 on:
   push:
     branches:
       - main
     paths:
       - .pre-commit-config.yaml
+      - .github/workflows/pre-commit-warmup.yaml
+  schedule:
+    - cron: "37 3 * * 1"
   workflow_dispatch:
+
+concurrency:
+  group: pre-commit-warmup-${{ github.ref }}
+  cancel-in-progress: true
 
 # Every job reads the repository and nothing else, unless it says otherwise below.
 permissions:
   contents: read
 
 jobs:
+  # The reusable workflow's prune job keeps only the newest two pre-commit caches of this ref, so
+  # the repository cache quota is not spent on hook environments nothing uses any more. Deleting a
+  # cache needs actions: write, which only the calling job can grant: without it the prune job
+  # warns and skips.
   warm-pre-commit-cache:
-    uses: leinardi/gh-reusable-workflows/.github/workflows/pre-commit-warmup.yaml@4b8d094239089d9f91fd15b929db30fcb2a3c118 # v1.3.1
+    permissions:
+      contents: read
+      actions: write
+    uses: leinardi/gh-reusable-workflows/.github/workflows/pre-commit-warmup.yaml@ba5f6ec7596a5eb306ad2f7511a888ec8dde6d53 # v1.4.0
