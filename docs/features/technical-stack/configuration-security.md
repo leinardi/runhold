@@ -2,8 +2,9 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Configuration and Security
 
-This page covers **config mechanics**: where settings live, what YAML keys exist, and how secrets are wired in. For the security model itself (Docker
-socket risk, authentication options, authorization roles, audit), see [Security model](../security.md).
+This page covers **config mechanics**: where settings live, what YAML keys exist, and how secrets
+are wired in. For the security model itself (Docker socket risk, authentication options,
+authorization roles, audit), see [Security model](../security.md).
 
 ## Configuration Philosophy
 
@@ -35,8 +36,9 @@ Avoid initially:
 
 ## Authentication Config Mechanics
 
-This section is the canonical source for `auth` YAML shapes. [Security model — Authentication](../security.md#52-authentication) and
-[Configuration](../configuration.md) reference this page and should match these examples.
+This section is the canonical source for `auth` YAML shapes. [Security model —
+Authentication](../security.md#52-authentication) and [Configuration](../configuration.md) reference
+this page and should match these examples.
 
 `auth.mode` is required and has no default; an empty or unknown mode refuses to start. The
 implemented modes are `reverse_proxy`, `local_admin`, `api_tokens` and `none` (authentication
@@ -83,11 +85,13 @@ auth:
       token_file: /run/secrets/runhold_ci_token
 ```
 
-Reverse proxy is configured via the `auth.mode: reverse_proxy` block and trusted header settings shown in [`configuration.md`](../configuration.md).
+Reverse proxy is configured via the `auth.mode: reverse_proxy` block and trusted header settings
+shown in [`configuration.md`](../configuration.md).
 
 ## Authorization
 
-See [Security model — Authorization](../security.md#53-authorization) for the canonical 2-role definitions (`viewer`, `admin`).
+See [Security model — Authorization](../security.md#53-authorization) for the canonical 2-role
+definitions (`viewer`, `admin`).
 
 Terminal access requires `admin`. Read-only surfaces (dashboard, logs, audit) require `viewer`.
 The Prometheus metrics endpoint is the exception: when enabled it sits outside the role model

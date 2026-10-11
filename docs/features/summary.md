@@ -10,8 +10,8 @@ Intervene: Restart, remove, inspect, terminal, same-reference image digest refre
 Maintain:  Scheduled digest refresh, scheduled node prune, audit, notifications.
 ```
 
-The defining constraint: **Runhold may change runtime state, but must not change declared deployment intent.** See [Product identity](product.md)
-for the full invariant.
+The defining constraint: **Runhold may change runtime state, but must not change declared deployment
+intent.** See [Product identity](product.md) for the full invariant.
 
 ## Related
 

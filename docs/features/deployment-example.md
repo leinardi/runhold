@@ -4,8 +4,8 @@
 
 ## Example Swarm Deployment Shape
 
-This is an illustrative deployment shape for Docker Swarm. Secrets and TLS certificates must be provisioned by IaC; this example shows the expected
-mounts and variables.
+This is an illustrative deployment shape for Docker Swarm. Secrets and TLS certificates must be
+provisioned by IaC; this example shows the expected mounts and variables.
 
 There are two connectivity modes. Choose **one** and use the matching example.
 
@@ -13,7 +13,8 @@ There are two connectivity modes. Choose **one** and use the matching example.
 
 ### Direct Mode
 
-The controller dials each agent over the overlay network. Agents must be reachable from the controller.
+The controller dials each agent over the overlay network. Agents must be reachable from the
+controller.
 
 ```yaml
 services:
@@ -84,8 +85,8 @@ volumes:
 
 ### Reverse Mode
 
-Agents dial out to the controller and maintain a persistent connection. Use this when inbound connections from the controller to agents are
-impractical (firewall-restricted nodes, remote sites).
+Agents dial out to the controller and maintain a persistent connection. Use this when inbound
+connections from the controller to agents are impractical (firewall-restricted nodes, remote sites).
 
 ```yaml
 services:
@@ -160,13 +161,16 @@ volumes:
 
 ### Compose Digest Refresh
 
-Same-reference digest refresh for Compose workloads runs **on the agent**, by invoking Compose against the operator's own project files. It is opt-in
-per project and needs three things the examples above do not provide: an agent image that ships the Docker CLI and the Compose plugin, an agent
-config listing the projects, and mounts that let the agent and the Docker daemon resolve those files to the *same* files.
+Same-reference digest refresh for Compose workloads runs **on the agent**, by invoking Compose
+against the operator's own project files. It is opt-in per project and needs three things the
+examples above do not provide: an agent image that ships the Docker CLI and the Compose plugin, an
+agent config listing the projects, and mounts that let the agent and the Docker daemon resolve those
+files to the *same* files.
 
-The default `runhold-agent` image ships neither tool on purpose — an operator who has not opted into Compose refresh gets no new binaries in their
-runtime. That agent stays fully operational in every other respect and reports Compose refresh as unavailable, giving the missing CLI as the reason.
-Use `runhold-agent-compose` where refresh is wanted.
+The default `runhold-agent` image ships neither tool on purpose — an operator who has not opted into
+Compose refresh gets no new binaries in their runtime. That agent stays fully operational in every
+other respect and reports Compose refresh as unavailable, giving the missing CLI as the reason. Use
+`runhold-agent-compose` where refresh is wanted.
 
 ```yaml
 services:
@@ -209,57 +213,73 @@ compose_projects:
     profiles: []                          # optional; must match how the project is normally started
 ```
 
-An entry here is the **authority** on whether a project may be refreshed. Container labels corroborate identity during preflight but never establish
-it: anything can set a label, so a Compose workload with no entry is observed and never refreshed.
+An entry here is the **authority** on whether a project may be refreshed. Container labels
+corroborate identity during preflight but never establish it: anything can set a label, so a Compose
+workload with no entry is observed and never refreshed.
 
 #### Host and container paths must match
 
-Compose resolves bind sources itself and hands the resulting paths to the daemon, which resolves them on the **host**. A containerized agent resolves
-the same paths inside its own mount namespace. So a relocating mount — `/srv/compose/media` on the host mounted at `/app/media` in the agent — leaves
-both sides saying the same path and meaning different files.
+Compose resolves bind sources itself and hands the resulting paths to the daemon, which resolves
+them on the **host**. A containerized agent resolves the same paths inside its own mount namespace.
+So a relocating mount — `/srv/compose/media` on the host mounted at `/app/media` in the agent —
+leaves both sides saying the same path and meaning different files.
 
-The agent refuses rather than assuming: for every path a project depends on, it requires a bind mount whose source and destination are identical and
-which contains that path, and it reports the project ineligible with that reason otherwise. `working_dir` being covered is not enough — an env file
-that resolves outside it needs its own identical-path mount. An agent that cannot read its own `/proc/self` (or, on Linux, finds it missing)
-cannot tell whether it runs in a container, and is refused Compose refresh rather than assumed native.
+The agent refuses rather than assuming: for every path a project depends on, it requires a bind
+mount whose source and destination are identical and which contains that path, and it reports the
+project ineligible with that reason otherwise. `working_dir` being covered is not enough — an env
+file that resolves outside it needs its own identical-path mount. An agent that cannot read its own
+`/proc/self` (or, on Linux, finds it missing) cannot tell whether it runs in a container, and is
+refused Compose refresh rather than assumed native.
 
-This applies to the project's files only. `DOCKER_CONFIG` is read by the agent and by the process it starts, both inside the same namespace, so it
-needs no matching host path.
+This applies to the project's files only. `DOCKER_CONFIG` is read by the agent and by the process it
+starts, both inside the same namespace, so it needs no matching host path.
 
-Read-only mounts are correct: Runhold never writes to a project's files. Refresh runs `up` for one service with `--pull always` and a pinned argv, and
-never edits a Compose file, an image tag, or an environment value.
+Read-only mounts are correct: Runhold never writes to a project's files. Refresh runs `up` for one
+service with `--pull always` and a pinned argv, and never edits a Compose file, an image tag, or an
+environment value.
 
 #### Registry credentials
 
-An image the controller already resolved anonymously needs no credential on the agent. Anything else needs an **inline** entry for that registry in
-the agent's Docker config, and a missing one disables refresh for that workload — naming the registry — rather than for the project.
+An image the controller already resolved anonymously needs no credential on the agent. Anything else
+needs an **inline** entry for that registry in the agent's Docker config, and a missing one disables
+refresh for that workload — naming the registry — rather than for the project.
 
-The mounted `config.json` is validated before Compose is allowed to see it, and only a top-level `auths` map with inline-auth fields is accepted. Any
-other key — `credsStore`, `credHelpers`, `cliPluginsExtraDirs`, `proxies`, or anything this build does not recognize — makes **every** project on that
-agent unrefreshable, with the offending key named in the reason. Two consequences worth planning for:
+The mounted `config.json` is validated before Compose is allowed to see it, and only a top-level
+`auths` map with inline-auth fields is accepted. Any other key — `credsStore`, `credHelpers`,
+`cliPluginsExtraDirs`, `proxies`, or anything this build does not recognize — makes **every**
+project on that agent unrefreshable, with the offending key named in the reason. Two consequences
+worth planning for:
 
-- **Credential helpers are not supported.** They are external executables, and the image has no shell and no package manager. A registry that needs
-  one is reported as having no credential rather than being silently invoked.
-- **Do not mount a developer's `~/.docker/config.json`.** A CLI that has ever run `docker login` on a desktop writes `credsStore`, which is refused.
-  Provision a dedicated file containing only `auths`, from IaC, the way any other credential is provisioned.
+- **Credential helpers are not supported.** They are external executables, and the image has no
+  shell and no package manager. A registry that needs one is reported as having no credential rather
+  than being silently invoked.
+- **Do not mount a developer's `~/.docker/config.json`.** A CLI that has ever run `docker login` on
+  a desktop writes `credsStore`, which is refused. Provision a dedicated file containing only
+  `auths`, from IaC, the way any other credential is provisioned.
 
-Credentials are never logged, never persisted, and never copied to a second file — the mounted directory is used where it is. The agent advertises
-only the set of registry hosts it holds a credential for; no usernames and no secret material cross the wire.
+Credentials are never logged, never persisted, and never copied to a second file — the mounted
+directory is used where it is. The agent advertises only the set of registry hosts it holds a
+credential for; no usernames and no secret material cross the wire.
 
 #### The Docker endpoint
 
-A refresh runs a child process, and that process is pinned to the **same daemon the agent itself is connected to**: `DOCKER_HOST` is set explicitly
-on the child from the endpoint the agent's own Docker client resolved. Dropping it would leave the child on the default socket while the agent talks
-to another one — mutating a different engine than the one Runhold inspected — and comparing daemon identities afterwards is not possible through the
-allowlisted Compose subcommands, none of which reports one.
+A refresh runs a child process, and that process is pinned to the **same daemon the agent itself is
+connected to**: `DOCKER_HOST` is set explicitly on the child from the endpoint the agent's own
+Docker client resolved. Dropping it would leave the child on the default socket while the agent
+talks to another one — mutating a different engine than the one Runhold inspected — and comparing
+daemon identities afterwards is not possible through the allowlisted Compose subcommands, none of
+which reports one.
 
-**Only a `unix://` endpoint is supported.** An agent reaching its daemon over TCP, TLS, or a Docker context reports **every** configured project as
-refresh-ineligible with that reason — in its capability report, so the console shows the action as unavailable rather than offering one that fails
-after it is dispatched. Reconstructing a remote endpoint and its material for a child process is later work.
+**Only a `unix://` endpoint is supported.** An agent reaching its daemon over TCP, TLS, or a Docker
+context reports **every** configured project as refresh-ineligible with that reason — in its
+capability report, so the console shows the action as unavailable rather than offering one that
+fails after it is dispatched. Reconstructing a remote endpoint and its material for a child process
+is later work.
 
-The rest of the child's environment is **constructed, not inherited**. `COMPOSE_FILE` and `COMPOSE_PROFILES` in the agent's own environment would
-silently redirect the operation to another project or another set of services, and `DOCKER_CONTEXT` would send it to another daemon; none of them
-reaches the child. `PATH` is fixed, and `DOCKER_CONFIG` is passed through as configured.
+The rest of the child's environment is **constructed, not inherited**. `COMPOSE_FILE` and
+`COMPOSE_PROFILES` in the agent's own environment would silently redirect the operation to another
+project or another set of services, and `DOCKER_CONTEXT` would send it to another daemon; none of
+them reaches the child. `PATH` is fixed, and `DOCKER_CONFIG` is passed through as configured.
 
 #### What a refresh does about time
 
@@ -270,39 +290,48 @@ reaches the child. `PATH` is fixed, and `DOCKER_CONFIG` is passed through as con
 | Reap wait after SIGKILL | 5 s |
 | Post-kill quiescence window | 60 s, judged over 3 consecutive 5 s samples |
 
-The whole process **group** is signalled, not just the plugin process: Compose does its work through descendants, and signalling the parent alone can
-leave a `compose up` still pulling and recreating.
+The whole process **group** is signalled, not just the plugin process: Compose does its work through
+descendants, and signalling the parent alone can leave a `compose up` still pulling and recreating.
 
-A forced termination always reports **unknown**, never "failed". Killing the client does not stop the daemon — a pull already in flight and a create
-already queued carry on — and a container sample that looks stable only shows that nothing has changed *yet*. The quiescence window therefore bounds
-how long the agent waits and nothing more; it never upgrades a forced kill into a known outcome. An unknown outcome quarantines that workload until an
-operator acknowledges it, because retrying into an operation that may still be running is how one ambiguous timeout becomes two concurrent mutations.
+A forced termination always reports **unknown**, never "failed". Killing the client does not stop
+the daemon — a pull already in flight and a create already queued carry on — and a container sample
+that looks stable only shows that nothing has changed *yet*. The quiescence window therefore bounds
+how long the agent waits and nothing more; it never upgrades a forced kill into a known outcome. An
+unknown outcome quarantines that workload until an operator acknowledges it, because retrying into
+an operation that may still be running is how one ambiguous timeout becomes two concurrent
+mutations.
 
-Compose's own error text is never logged, sanitized or otherwise: it is arbitrary and can quote the very values that must not escape — an interpolated
-environment value, a registry URL with embedded credentials. It is read once in memory, reduced to a fixed classification (`registry-auth`,
-`image-not-found`, `registry-unreachable`, `service-not-found`, `daemon-unreachable`, `timeout`, `unclassified`), and dropped. The classification and
-the exit code are what an operator sees.
+Compose's own error text is never logged, sanitized or otherwise: it is arbitrary and can quote the
+very values that must not escape — an interpolated environment value, a registry URL with embedded
+credentials. It is read once in memory, reduced to a fixed classification (`registry-auth`,
+`image-not-found`, `registry-unreachable`, `service-not-found`, `daemon-unreachable`, `timeout`,
+`unclassified`), and dropped. The classification and the exit code are what an operator sees.
 
 #### Config changes require a restart
 
-`compose_projects` is read once, at startup. Editing it has no effect until the agent process restarts, and the agent honestly reports on the
-configuration it is actually running with rather than on a file it has not read. What *is* re-evaluated on every heartbeat is runtime capability
-against that configuration: whether the CLI is still there, whether the files are still readable, whether the mounts prove path identity. The agent's
-own mounts are read once per process, the first time it establishes its environment completely: a container's mounts are fixed when it is created, so
-changing them already forces a recreate, which starts a new agent process.
+`compose_projects` is read once, at startup. Editing it has no effect until the agent process
+restarts, and the agent honestly reports on the configuration it is actually running with rather
+than on a file it has not read. What *is* re-evaluated on every heartbeat is runtime capability
+against that configuration: whether the CLI is still there, whether the files are still readable,
+whether the mounts prove path identity. The agent's own mounts are read once per process, the first
+time it establishes its environment completely: a container's mounts are fixed when it is created,
+so changing them already forces a recreate, which starts a new agent process.
 
 #### Native (non-containerized) agents
 
-An agent running as a host binary has nothing to prove about paths: it and the daemon share one filesystem view, so the path-identity check passes
-trivially and no mounts are involved. A Compose plugin installed or replaced on the host is noticed on the next heartbeat. Two things still apply:
+An agent running as a host binary has nothing to prove about paths: it and the daemon share one
+filesystem view, so the path-identity check passes trivially and no mounts are involved. A Compose
+plugin installed or replaced on the host is noticed on the next heartbeat. Two things still apply:
 
-- Compose must be installed somewhere the agent resolves **itself**: the pinned plugin path the container image uses
-  (`/usr/local/lib/docker/cli-plugins/docker-compose`), one of the standard system plugin directories, or `docker-compose` on `PATH`. It is never
-  resolved through `docker compose`, because plugin resolution consults `$DOCKER_CONFIG/cli-plugins` and honors `cliPluginsExtraDirs` from the config
-  file there — which would let that file choose the binary this agent runs as root with the Docker socket. A user-local install under
-  `~/.docker/cli-plugins` is in that same operator-config territory and is not searched: install it system-wide.
-- `DOCKER_CONFIG` should still be set explicitly in the service unit, for the same reason as above and so the agent and the operator agree on which
-  credentials are in play.
+- Compose must be installed somewhere the agent resolves **itself**: the pinned plugin path the
+  container image uses (`/usr/local/lib/docker/cli-plugins/docker-compose`), one of the standard
+  system plugin directories, or `docker-compose` on `PATH`. It is never resolved through
+  `docker compose`, because plugin resolution consults `$DOCKER_CONFIG/cli-plugins` and honors
+  `cliPluginsExtraDirs` from the config file there — which would let that file choose the binary
+  this agent runs as root with the Docker socket. A user-local install under `~/.docker/cli-plugins`
+  is in that same operator-config territory and is not searched: install it system-wide.
+- `DOCKER_CONFIG` should still be set explicitly in the service unit, for the same reason as above
+  and so the agent and the operator agree on which credentials are in play.
 
 ---
 
@@ -319,16 +348,20 @@ In reverse mode the agent dials out to the controller and does not listen on por
 
 - The agent has Docker socket access and is highly privileged.
 - The controller port must not be exposed to the WAN. Use an internal reverse proxy.
-- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#54-agent-authentication).
-- The controller image runs unprivileged: UID/GID `65532`, with `/data` owned by that user, declared as a `VOLUME`, and `RUNHOLD_DB__PATH` set to
-  `/data/runhold.db` inside the image. Mounting a volume at `/data` is all a deployment has to do; setting `RUNHOLD_DB__PATH` is only for moving the
-  database elsewhere, and whatever path it names must be a directory that user can write to — the controller creates its database, never the
-  directories above it.
+- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security
+  model](security.md#54-agent-authentication).
+- The controller image runs unprivileged: UID/GID `65532`, with `/data` owned by that user, declared
+  as a `VOLUME`, and `RUNHOLD_DB__PATH` set to `/data/runhold.db` inside the image. Mounting a
+  volume at `/data` is all a deployment has to do; setting `RUNHOLD_DB__PATH` is only for moving the
+  database elsewhere, and whatever path it names must be a directory that user can write to — the
+  controller creates its database, never the directories above it.
 - Secrets blocks are shown as `external: true` — create them with `docker secret create` from IaC.
-- The controller must run on a Swarm manager node for cluster-level operations (service updates, `node ls`). The `deploy.placement.constraints` shown
-  above enforces this. See [Swarm operation dispatch](architecture.md#48-swarm-operation-dispatch).
-- Compose refresh needs the `runhold-agent-compose` image, project mounts at identical host and container paths, and an agent restart after any
-  `compose_projects` change. See [Compose digest refresh](#compose-digest-refresh).
+- The controller must run on a Swarm manager node for cluster-level operations (service updates,
+  `node ls`). The `deploy.placement.constraints` shown above enforces this. See [Swarm operation
+  dispatch](architecture.md#48-swarm-operation-dispatch).
+- Compose refresh needs the `runhold-agent-compose` image, project mounts at identical host and
+  container paths, and an agent restart after any `compose_projects` change. See [Compose digest
+  refresh](#compose-digest-refresh).
 
 ## Volume Ownership
 

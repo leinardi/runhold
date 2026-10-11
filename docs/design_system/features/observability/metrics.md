@@ -4,7 +4,8 @@
 
 ## 7.8 Prometheus Metrics
 
-Runhold should expose a Prometheus metrics endpoint for runtime health, maintenance outcomes, and agent state.
+Runhold should expose a Prometheus metrics endpoint for runtime health, maintenance outcomes, and
+agent state.
 
 Canonical metrics:
 

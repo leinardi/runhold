@@ -2,10 +2,12 @@
 
 [Feature index](../README.md) / [UI](README.md) / Navigation and Layout
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) — open the prototype, navigate the sidebar.
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) —
+> open the prototype, navigate the sidebar.
 >
-> **Visual contracts:** app shell → [`components/layout.md`](../../design_system/components/layout.md),
-> badges → [`components/badges.md`](../../design_system/components/badges.md).
+> **Visual contracts:** app shell →
+> [`components/layout.md`](../../design_system/components/layout.md), badges →
+> [`components/badges.md`](../../design_system/components/badges.md).
 
 ---
 
@@ -24,13 +26,15 @@ Activity
 Settings
 ```
 
-The most important page should be **Workloads**, not Containers, because users normally think in terms of applications like `traefik`, `prometheus`,
-`qbittorrent`, `jellyfin`, and `grafana`, not individual task container IDs.
+The most important page should be **Workloads**, not Containers, because users normally think in
+terms of applications like `traefik`, `prometheus`, `qbittorrent`, `jellyfin`, and `grafana`, not
+individual task container IDs.
 
 ### Attention-count badges
 
-Sidebar items may carry a small numeric badge that surfaces the number of items on that page that currently need operator attention. The badge is
-exception-first, not inventory: it counts problems and opportunities, never totals.
+Sidebar items may carry a small numeric badge that surfaces the number of items on that page that
+currently need operator attention. The badge is exception-first, not inventory: it counts problems
+and opportunities, never totals.
 
 Eligible items and what each badge counts:
 
@@ -45,13 +49,15 @@ Eligible items and what each badge counts:
 Rules:
 
 - The badge is hidden when the count is zero. Do not render a `0` badge.
-- The badge uses the `status.warning` token by default. Promote to `status.error` if any counted item is itself at error severity (for example, a
-  failed task on the Dashboard).
-- The badge is purely informational; clicking the sidebar item navigates to the page as normal, where the operator sees the underlying rows.
-- The number reflects live state, refreshed on the same cadence as the page it represents. It must agree with the count rendered inside that page when
-  the user lands there.
-- The accessible name of the sidebar link includes the count (for example, `Dashboard, 4 items need attention`) so screen readers do not read the
-  badge as a bare number. The badge element itself is `aria-hidden`, or the number would be announced twice.
+- The badge uses the `status.warning` token by default. Promote to `status.error` if any counted
+  item is itself at error severity (for example, a failed task on the Dashboard).
+- The badge is purely informational; clicking the sidebar item navigates to the page as normal,
+  where the operator sees the underlying rows.
+- The number reflects live state, refreshed on the same cadence as the page it represents. It must
+  agree with the count rendered inside that page when the user lands there.
+- The accessible name of the sidebar link includes the count (for example,
+  `Dashboard, 4 items need attention`) so screen readers do not read the badge as a bare number. The
+  badge element itself is `aria-hidden`, or the number would be announced twice.
 
 Implemented in `web/src/layouts/Sidebar.vue`. Where each count comes from:
 
@@ -63,10 +69,12 @@ Implemented in `web/src/layouts/Sidebar.vue`. Where each count comes from:
 
 ## Global Layout
 
-The shell is a two-column CSS grid: a **236px fixed sidebar** and the main content column. Layout and
-responsive reflow: [`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
+The shell is a two-column CSS grid: a **236px fixed sidebar** and the main content column. Layout
+and responsive reflow:
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
 
-Prototype implementation: [`ui_kits/console/Shell.jsx`](../../design_system/ui_kits/console/Shell.jsx).
+Prototype implementation:
+[`ui_kits/console/Shell.jsx`](../../design_system/ui_kits/console/Shell.jsx).
 
 Sidebar contents (top to bottom):
 
@@ -74,30 +82,32 @@ Sidebar contents (top to bottom):
 - Vertical nav list (8 items: Dashboard through Settings).
 - Keyboard shortcut hint pinned at the bottom.
 
-The topbar spans the full content column. Page content scrolls inside `.content` with **24px padding** on all sides.
+The topbar spans the full content column. Page content scrolls inside `.content` with **24px
+padding** on all sides.
 
 Inside pages, avoid excessive tabs. Prefer cards, sections, drawers, and split panes.
 
 ## List State in the URL
 
-The list pages — Workloads, Containers, Nodes, Resources and Activity — keep their search, filters and
-sort in the URL query, with every control at its default omitted. Browser Back, a reload and a shared
-link therefore restore the list as it was. A filter edit replaces the current history entry rather
-than adding one, so Back leaves the list instead of stepping through its edits. On Resources the tab
-stays part of the path, and switching tabs starts the new tab unfiltered.
+The list pages — Workloads, Containers, Nodes, Resources and Activity — keep their search, filters
+and sort in the URL query, with every control at its default omitted. Browser Back, a reload and a
+shared link therefore restore the list as it was. A filter edit replaces the current history entry
+rather than adding one, so Back leaves the list instead of stepping through its edits. On Resources
+the tab stays part of the path, and switching tabs starts the new tab unfiltered.
 
 A link to a list — the sidebar, a keyboard shortcut, the inventory strip, the command palette, a
-toast's action — opens it as the link names it, even when it is the page already showing: the sidebar
-link resets the list to its defaults, and a toast's **View in activity** re-scopes an Activity page
-that is already open. A link to the page already showing keeps the scroll position, and when it
-names exactly the URL already showing it adds no history entry, so the next Back leaves the list.
+toast's action — opens it as the link names it, even when it is the page already showing: the
+sidebar link resets the list to its defaults, and a toast's **View in activity** re-scopes an
+Activity page that is already open. A link to the page already showing keeps the scroll position,
+and when it names exactly the URL already showing it adds no history entry, so the next Back leaves
+the list.
 
 A detail page's **Back** — on Workload, Container and Node Detail — and the redirect after removing
 the workload or container it showed return to the list as it was left, search, filters, sort and
 scroll position included, also after the detail page was reloaded. When the detail page was not
 opened from that list (a shared link, another detail page), Back opens the list as it was last left
-in this session, or the bare list when it was not visited. **View containers on this node** is a link
-that names its list, not a Back: it opens Containers scoped to the node.
+in this session, or the bare list when it was not visited. **View containers on this node** is a
+link that names its list, not a Back: it opens Containers scoped to the node.
 
 **Stated exception.** Browsers rate-limit history writes. A search typed in the last ~0.4 s before
 leaving with the **browser's** Back button, or edits made past ~40 in 30 s, may be missing from the
@@ -105,57 +115,68 @@ URL the list is restored from. Leaving through a link or a card is not affected.
 
 ## Viewports
 
-The layout described above is the desktop default. On smaller screens the sidebar collapses to an icon rail (≤ 1024 px) or hides behind a hamburger
-button (≤ 768 px), and panels and tables reflow accordingly. See [Viewports and responsive design](viewports.md) for the full breakpoint table and
+The layout described above is the desktop default. On smaller screens the sidebar collapses to an
+icon rail (≤ 1024 px) or hides behind a hamburger button (≤ 768 px), and panels and tables reflow
+accordingly. See [Viewports and responsive design](viewports.md) for the full breakpoint table and
 the degradation rules.
 
 ## Top Bar
 
 The topbar holds exactly five elements:
 
-- **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable),
-  with `degraded` on warn tokens: the controller is answering while something behind it is not, which is a different thing from an outage and must
-  not be painted like one.
-  As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`, Esc closes and returns focus) opening the controller diagnostics
-  popover, which states the facts the indicator is derived from: **Controller readiness** (database, version, uptime, audit sinks), **Event stream**
-  (state, last heartbeat, retry countdown while backing off), **Cached data** (the same freshness the refresh tooltip shows, from one computation),
-  **Agents** (counts only, plus a separate line for revoked agents when there are any — they have left the fleet the other numbers describe, and
-  without that line the total would simply shrink on a revocation with nothing saying where the host went) and **Last scan**.
-  The popover renders the controller probe's last answer (polled every 60 s while healthy, 10 s while suspect). Opening the popover, a manual
-  refresh and an `agent.status_changed` or `agent.revoked` stream event each re-probe immediately, so its counts never trail the Dashboard by a poll
-  interval.
-  It never restates which agent is offline: that is the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
-- **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
-  [Command palette and search](command-search.md).
-- **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an operator-initiated read-only re-sync of the cached
-  controller state — never mutates declared or IaC intent. Disabled when the controller is unreachable or a refresh is already in flight.
-  The tooltip shows the freshness of the last successful pull (`updated just now / Nm ago / Nh ago`). Hidden on the Settings screen (nothing to
-  re-sync there) and while the logs / terminal / inspect panel is open (that panel owns its own streaming refresh).
-- **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System` over the same persisted preference controlled by
-  `Settings → Appearance`; the full labelled selector remains in Settings.
+- **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller
+  status (connected / degraded / unreachable), with `degraded` on warn tokens: the controller is
+  answering while something behind it is not, which is a different thing from an outage and must not
+  be painted like one. As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`,
+  Esc closes and returns focus) opening the controller diagnostics popover, which states the facts
+  the indicator is derived from: **Controller readiness** (database, version, uptime, audit sinks),
+  **Event stream** (state, last heartbeat, retry countdown while backing off), **Cached data** (the
+  same freshness the refresh tooltip shows, from one computation), **Agents** (counts only, plus a
+  separate line for revoked agents when there are any — they have left the fleet the other numbers
+  describe, and without that line the total would simply shrink on a revocation with nothing saying
+  where the host went) and **Last scan**. The popover renders the controller probe's last answer
+  (polled every 60 s while healthy, 10 s while suspect). Opening the popover, a manual refresh and
+  an `agent.status_changed` or `agent.revoked` stream event each re-probe immediately, so its counts
+  never trail the Dashboard by a poll interval. It never restates which agent is offline: that is
+  the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
+- **Search / command palette trigger** — a combined input that opens both global search and the
+  command palette. See [Command palette and search](command-search.md).
+- **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an
+  operator-initiated read-only re-sync of the cached controller state — never mutates declared or
+  IaC intent. Disabled when the controller is unreachable or a refresh is already in flight. The
+  tooltip shows the freshness of the last successful pull (`updated just now / Nm ago / Nh ago`).
+  Hidden on the Settings screen (nothing to re-sync there) and while the logs / terminal / inspect
+  panel is open (that panel owns its own streaming refresh).
+- **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System`
+  over the same persisted preference controlled by `Settings → Appearance`; the full labelled
+  selector remains in Settings.
 - **User chip** — current user name, role, and session controls.
 
 ### Operator-initiated refresh
 
-The refresh button triggers a global re-fetch of all cached controller data (TanStack Query `invalidateQueries()`). It is read-only: it pulls the
-latest controller state into the UI without modifying any declared service spec, Compose file, image tag, or runtime configuration. Operators use it
-when they suspect that the displayed state is stale due to a delayed event-stream update or a recent action taken outside the console.
+The refresh button triggers a global re-fetch of all cached controller data (TanStack Query
+`invalidateQueries()`). It is read-only: it pulls the latest controller state into the UI without
+modifying any declared service spec, Compose file, image tag, or runtime configuration. Operators
+use it when they suspect that the displayed state is stale due to a delayed event-stream update or a
+recent action taken outside the console.
 
 The button is disabled (and shows a tooltip) in two situations:
 
 - **Controller unreachable** — there is nothing to pull.
 - **Refresh in flight** — a previous click has not resolved yet; the icon spins while waiting.
 
-On success a toast notifies the operator that data is in sync. The freshness label in the tooltip resets to "just now" and then ages in 20 s
-increments
-without triggering a full re-render of the shell.
+On success a toast notifies the operator that data is in sync. The freshness label in the tooltip
+resets to "just now" and then ages in 20 s increments without triggering a full re-render of the
+shell.
 
 ### Agent-offline banner
 
-Agent connectivity state is **not** surfaced inside the topbar. When one or more agents are offline, a full-width informational banner renders
-**below** the topbar — spanning the content column — until all agents are back online. See
-[Notifications and toasts](notifications-and-toasts.md#banners) for the banner spec and
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#agent-offline) for the visual contract.
+Agent connectivity state is **not** surfaced inside the topbar. When one or more agents are offline,
+a full-width informational banner renders **below** the topbar — spanning the content column — until
+all agents are back online. See [Notifications and toasts](notifications-and-toasts.md#banners) for
+the banner spec and
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#agent-offline)
+for the visual contract.
 
 > A cluster selector slot is reserved for future multi-cluster support; see
 > [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled). It is not part of the current shell.

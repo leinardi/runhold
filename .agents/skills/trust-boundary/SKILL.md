@@ -41,7 +41,8 @@ already, so that branch is unreachable in practice — which is exactly why it m
 second lock, for the day a new construction path skips validation.
 
 - [ ] Every new mode-like switch denies in its default branch.
-- [ ] A test asserts the empty value and an unknown value both deny (`internal/server/auth_middleware_test.go`).
+- [ ] A test asserts the empty value and an unknown value both deny
+      (`internal/server/auth_middleware_test.go`).
 
 ## 2. Validate every enum-like config value
 
@@ -115,8 +116,8 @@ is no state in which a credential is withdrawn without a record of who withdrew 
 
 - [ ] Withdrawing a credential also terminates or fences whatever is already using it.
 - [ ] The mutation and its audit row share a transaction.
-- [ ] A race test drives revoke against an in-flight connect (`internal/server/agent_revocation_test.go`,
-      `internal/transport/hub/revoke_test.go`).
+- [ ] A race test drives revoke against an in-flight connect
+      (`internal/server/agent_revocation_test.go`, `internal/transport/hub/revoke_test.go`).
 
 ## 8. Public endpoints: size limit, strict decode, rate limit
 

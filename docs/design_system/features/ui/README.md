@@ -2,21 +2,27 @@
 
 [Feature index](../README.md) / UI
 
-**Canonical UI source of truth:** [`ui_kits/console/`](../../design_system/ui_kits/console/index.html) — the working prototype for current visual
-appearance and interaction flows. The prototype defines the current interaction behavior; these markdown specs define the durable product contract.
-When they disagree, reconcile the mismatch before implementation rather than letting either source drift silently.
+**Canonical UI source of truth:**
+[`ui_kits/console/`](../../design_system/ui_kits/console/index.html) — the working prototype for
+current visual appearance and interaction flows. The prototype defines the current interaction
+behavior; these markdown specs define the durable product contract. When they disagree, reconcile
+the mismatch before implementation rather than letting either source drift silently.
 
-**Visual foundations:** [`docs/design_system/`](../../design_system/README.md) — tokens, component contracts, brand assets, preview cards.
+**Visual foundations:** [`docs/design_system/`](../../design_system/README.md) — tokens, component
+contracts, brand assets, preview cards.
 
 **Screenshots:** the committed screenshots under `docs/design_system/screenshots/` are not kept in
 sync with every change to tokens, component contracts, preview cards, UI-kit screens or copy before
 the first public release. Regenerate them with `make docs-screenshots` only when explicitly asked.
 
-**Scope:** `ui/` documents **surfaces, navigation, and actions** — what the user sees and can do. Each `ui/<entity>.md` page ends with a "Data fields"
-reference that points to the corresponding `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers live
-here, not in `observability/`. Visual rules (colours, tokens, badge anatomy, skeleton patterns) live in `docs/design_system/`.
+**Scope:** `ui/` documents **surfaces, navigation, and actions** — what the user sees and can do.
+Each `ui/<entity>.md` page ends with a "Data fields" reference that points to the corresponding
+`observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers
+live here, not in `observability/`. Visual rules (colours, tokens, badge anatomy, skeleton patterns)
+live in `docs/design_system/`.
 
-Runhold should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
+Runhold should use an object-centric, context-preserving UI. It should not separate monitoring from
+operations into unrelated feature pages.
 
 Core principle:
 

@@ -2,8 +2,9 @@
 
 [Feature index](../README.md) / [UI](README.md) / Resources
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Resources.
-> Implemented in [`ui_kits/console/Resources.jsx`](../../design_system/ui_kits/console/Resources.jsx).
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> Resources. Implemented in
+> [`ui_kits/console/Resources.jsx`](../../design_system/ui_kits/console/Resources.jsx).
 >
 > **Visual contracts:**
 > layout → [`components/layout.md`](../../design_system/components/layout.md),
@@ -11,20 +12,22 @@
 
 ---
 
-Resources groups Docker objects that are not primary workloads: Networks, Volumes, Configs, Secrets, and Images. Observation and actions remain
-together on the same surface.
+Resources groups Docker objects that are not primary workloads: Networks, Volumes, Configs, Secrets,
+and Images. Observation and actions remain together on the same surface.
 
 ## Layout
 
-A tab strip across the top shows each resource type with an item count (e.g. "Networks 12"). Tabs: **Networks / Volumes / Configs / Secrets / Images
-**.
+A tab strip across the top shows each resource type with an item count (e.g. "Networks 12"). Tabs:
+**Networks / Volumes / Configs / Secrets / Images**.
 
-Below the tab strip, a filter bar appears (see [Filter Bar](#filter-bar) below). Below the filter bar, the data renders inside a single `.card` as
-a `.tbl` table. Every `<td>` carries a `data-label` attribute for the mobile `.tbl.flip` behaviour — see
-[Viewports — Tables → Cards](viewports.md#tables--cards).
+Below the tab strip, a filter bar appears (see [Filter Bar](#filter-bar) below). Below the filter
+bar, the data renders inside a single `.card` as a `.tbl` table. Every `<td>` carries a `data-label`
+attribute for the mobile `.tbl.flip` behaviour — see [Viewports — Tables →
+Cards](viewports.md#tables--cards).
 
-The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a Remove button gated by the safe-to-remove
-status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
+The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a
+Remove button gated by the safe-to-remove status. The Remove button is disabled with an explanatory
+tooltip when the resource is still in use.
 
 > **Implementation availability:** Show consumers and Remove are both live as of v0.6 Phase 3.
 > A decided "in use" disables Remove, and the tooltip names the consumers. Otherwise Remove opens
@@ -32,8 +35,8 @@ status. The Remove button is disabled with an explanatory tooltip when the resou
 > Runhold does not support removing, its Blocked? verdict states the reason and no override is
 > offered (see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs)).
 
-A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks *inside* the preflight, where an admin can read what
-they would be overriding and turn on an
+A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks
+*inside* the preflight, where an admin can read what they would be overriding and turn on an
 explicit switch. Hiding the action instead would leave the operator with no way to learn why, and
 the override is audited (`prune.protect_override`) precisely so that it can be offered.
 
@@ -55,20 +58,21 @@ dropped from a URL that names it:
 ```
 
 - **Search** — live substring match against resource name. The `✕` button clears the input.
-- **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs,
-  secrets, or
-  dangling images). Hidden on the **Images** tab. Live count reflects the filtered result.
+- **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current
+  consumers (unused networks, volumes, configs, secrets, or dangling images). Hidden on the
+  **Images** tab. Live count reflects the filtered result.
 - **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
-  references whose last update check failed. The failure is a state of the Update badge and its own **Failure** column, never a third verdict; this
-  chip is how an operator finds those rows across a
+  references whose last update check failed. The failure is a state of the Update badge and its own
+  **Failure** column, never a third verdict; this chip is how an operator finds those rows across a
   long list. These two stay loose toggles rather than a segmented group precisely because they are
   independent narrowings, not one axis.
 - **No facet menus** — so the rule the other list views follow, that a selected value the menu no
   longer offers is shown as itself, has nothing to apply to here.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
-- **Empty state** — when a filter narrows the tab to nothing, show a "Clear filters" link; with no filter set, show
-  the tab's unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the tab to nothing, show a "Clear filters" link; with no
+  filter set, show the tab's unfiltered empty state with no CTA. See [Error, empty, and loading
+  states](error-empty-loading-states.md).
 
 > **Implementation availability:** live as of v0.6. The **Safe to remove** chip shows only
 > resources whose consumer answer is `safe`; `unknown` is excluded, since it means the evidence
@@ -78,16 +82,17 @@ dropped from a URL that names it:
 
 Every tab's Actions column offers the same read-only pair, plus removal where the tab supports it:
 
-- **Inspect** and **Show consumers** open the **same bottom runtime panel** in resource mode, as two tabs (**Consumers | Inspect**). Both are
-  read-only, so neither is confirmed and neither is audited.
-    - **Consumers** answers "what breaks if I remove this" *before* Remove is reached: one row per
+- **Inspect** and **Show consumers** open the **same bottom runtime panel** in resource mode, as two
+  tabs (**Consumers | Inspect**). Both are read-only, so neither is confirmed and neither is
+  audited.
+  - **Consumers** answers "what breaks if I remove this" *before* Remove is reached: one row per
       workload that declares the object, saying how it declares it (attached / mounted at a path /
       config source / secret source / declared reference) and on which node, each row opening that
       workload. It is the same projection behind the **Used by** count and the **Safe to remove?**
       verdict, so the panel and the row that opened it cannot disagree. When the answer is
       `unknown` the list is still shown, marked as possibly incomplete — a stale list beside an
       explicit warning is more use than no list.
-    - **Inspect** prints the object's raw `docker <kind> inspect` JSON. Secrets stay
+  - **Inspect** prints the object's raw `docker <kind> inspect` JSON. Secrets stay
       metadata-only: Docker never returns a secret's value, so there is nothing there to leak.
 - **Remove** is gated on the consumer verdict and routes through the dangerous-action preflight. A
   blocked Remove names *which* refusal it is: "in use" is a decided answer, while an `unknown`
@@ -125,9 +130,9 @@ Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim 
 
 Actions: Inspect · Show consumers · Remove if unused — see [Shared actions](#shared-actions).
 
-Volume removal should be heavily guarded. See
-[Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) for the canonical preflight requirements that apply to volume,
-network, config, and secret removal.
+Volume removal should be heavily guarded. See [Actions and edge
+cases](actions-and-edge-cases.md#dangerous-action-preflight) for the canonical preflight
+requirements that apply to volume, network, config, and secret removal.
 
 ## Configs and Secrets
 
@@ -138,24 +143,30 @@ Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
 > they declare. Config and secret objects are Swarm-only, so that reference set is the complete
 > answer. Missing or stale reference data renders safety as **Unknown**, never as safe.
 >
-> **Metadata only** — secret values are never shown or stored by Runhold. See [Security](../security.md).
+> **Metadata only** — secret values are never shown or stored by Runhold. See
+> [Security](../security.md).
 
 Actions: Inspect (metadata only) · Show consumers · Remove if unused — see
 [Shared actions](#shared-actions).
 
 ## Images
 
-Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions.
-Every column sorts except Running digest, Remote digest and Actions: a digest is a hash, and its order means nothing. Release sorts on its
-status, Used by on its count.
+Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest,
+Remote digest, Last checked, Used by, Actions. Every column sorts except Running digest, Remote
+digest and Actions: a digest is a hash, and its order means nothing. Release sorts on its status,
+Used by on its count.
 
-**Release** and **Update state** answer different questions and are deliberately separate columns: the update state says whether the tag this
-reference already runs has moved, the release state whether a newer version exists behind a different tag. Only the first is something Runhold can
-act on, so the release pill is violet (`--release`) when it names a newer version and neutral when it explains why there is none.
+**Release** and **Update state** answer different questions and are deliberately separate columns:
+the update state says whether the tag this reference already runs has moved, the release state
+whether a newer version exists behind a different tag. Only the first is something Runhold can act
+on, so the release pill is violet (`--release`) when it names a newer version and neutral when it
+explains why there is none.
 
-**Size** is the download size the registry declares for the platform behind the reported digest — the config blob plus every layer, compressed as the
-registry stores them. It is not the space the image occupies on a node, where layers are decompressed and shared between images. An unsized
-reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty image.
+**Size** is the download size the registry declares for the platform behind the reported digest —
+the config blob plus every layer, compressed as the registry stores them. It is not the space the
+image occupies on a node, where layers are decompressed and shared between images. An unsized
+reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty
+image.
 
 **Running digest** is read from the node, so it is always known. **Remote digest** is the
 registry's answer to the same reference, and it has three renderings, because "the same digest",
@@ -170,17 +181,20 @@ check reads "failed 6m ago" in the danger tone, so a fresh time never vouches fo
 not answer; an image no check has reached reads "not checked".
 
 **Re-check** is a per-row action in the Actions column. A check is monitor-only — it reads the
-registry and mutates nothing — so it is not confirmed and not audited, and its progress is **inline on the button** (idle → checking… → done ✓), never
-a modal. A failed check returns the
-button to idle so it can be retried and reports why in a toast that links to registry settings. A
-note above the table states the guarantee: re-checking never changes what is running.
+registry and mutates nothing — so it is not confirmed and not audited, and its progress is **inline
+on the button** (idle → checking… → done ✓), never a modal. A failed check returns the button to
+idle so it can be retried and reports why in a toast that links to registry settings. A note above
+the table states the guarantee: re-checking never changes what is running.
 
-Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest).
+Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node
+platform and digest).
 
-Images belong under Resources, but workload image/update panels should be the primary way users encounter image status. The Images tab supports
-cross-resource investigations by image reference, digest, registry failure, platform, and policy.
+Images belong under Resources, but workload image/update panels should be the primary way users
+encounter image status. The Images tab supports cross-resource investigations by image reference,
+digest, registry failure, platform, and policy.
 
-The **Safe to remove** chip is hidden on the Images tab; use the Used by column and Policy column to assess removability.
+The **Safe to remove** chip is hidden on the Images tab; use the Used by column and Policy column to
+assess removability.
 
 Actions: Re-check · Inspect · Show consumers — see [Shared actions](#shared-actions). Images have no
 Remove action. Their Inspect tab shows Runhold's own image record rather than a `docker image

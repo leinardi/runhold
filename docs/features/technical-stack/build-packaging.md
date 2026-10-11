@@ -31,7 +31,8 @@ cd web && npm run build
 
 Preferred deployment artifact:
 
-- Controller image containing the Go controller binary and embedded or copied frontend static assets.
+- Controller image containing the Go controller binary and embedded or copied frontend static
+  assets.
 - Agent image containing the Go agent binary.
 
 Alternative:

@@ -28,8 +28,9 @@ Show:
 - Recent tasks.
 - Failed tasks.
 - Last update time.
-- Update/rollback state, with the intermediate rollout phases it passed through: `service_update_transitions` holds them, and since v0.7 the
-  forensics panel renders that history rather than only the current state, so an operator can see how a rollout reached where it is.
+- Update/rollback state, with the intermediate rollout phases it passed through:
+  `service_update_transitions` holds them, and since v0.7 the forensics panel renders that history
+  rather than only the current state, so an operator can see how a rollout reached where it is.
 - Runtime condition badges.
 - Event timeline.
 
@@ -52,13 +53,15 @@ Do not support:
 Heads-up:
 
 - Restarting a Swarm service is usually implemented as a forced service update that recreates tasks.
-- This does not change the service configuration, but Docker will still represent it as an update event.
+- This does not change the service configuration, but Docker will still represent it as an update
+  event.
 - Removing a service is destructive but IaC can recreate it.
 - Removing a service may remove the active runtime instance even if the IaC source still exists.
 
 ### 7.3.1 Update and Rollback Forensics
 
-Each Swarm service should have a dedicated update state panel that turns Docker service inspection data into an operator-friendly forensic view.
+Each Swarm service should have a dedicated update state panel that turns Docker service inspection
+data into an operator-friendly forensic view.
 
 Required fields:
 
@@ -72,12 +75,13 @@ Required fields:
 | Task failure timeline | Shows exactly which task and node failed. |
 | Rollback detected badge | Makes rollback state obvious instead of buried in raw JSON. |
 
-This panel is observability, not deployment authoring. It should not expose arbitrary service update controls beyond the runtime actions already
-allowed by Runhold.
+This panel is observability, not deployment authoring. It should not expose arbitrary service update
+controls beyond the runtime actions already allowed by Runhold.
 
 ### 7.3.2 Event Timeline
 
-Each service should show a timeline that combines Docker events, task state changes, Runhold operations, notifications, and audit entries.
+Each service should show a timeline that combines Docker events, task state changes, Runhold
+operations, notifications, and audit entries.
 
 Example timeline entries:
 

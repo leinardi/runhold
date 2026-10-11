@@ -34,7 +34,8 @@ Avoid initially:
 - Promoting/demoting managers.
 - Editing node labels.
 
-Those actions modify cluster scheduling behavior and are better left to IaC or explicit Docker administration.
+Those actions modify cluster scheduling behavior and are better left to IaC or explicit Docker
+administration.
 
 ## Related
 

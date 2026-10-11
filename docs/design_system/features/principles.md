@@ -6,14 +6,16 @@
 
 ### 2.1 IaC Is the Source of Truth
 
-Runhold assumes services and containers are deployed by external IaC. The UI must not become a second source of truth.
+Runhold assumes services and containers are deployed by external IaC. The UI must not become a
+second source of truth.
 
-The tool should therefore avoid any feature that would cause long-term divergence between the running Docker state and the declarative deployment
-source.
+The tool should therefore avoid any feature that would cause long-term divergence between the
+running Docker state and the declarative deployment source.
 
 ### 2.2 Runtime Interventions Are Allowed
 
-Runtime interventions are allowed when they are operational in nature and do not redefine the application configuration.
+Runtime interventions are allowed when they are operational in nature and do not redefine the
+application configuration.
 
 Examples:
 
@@ -40,7 +42,8 @@ Examples:
 
 ### 2.4 New Release Detection Is Informational Only
 
-Runhold may show that newer minor, patch, or major releases exist. This is a visual or notification feature only.
+Runhold may show that newer minor, patch, or major releases exist. This is a visual or notification
+feature only.
 
 It must not automatically upgrade to a different tag.
 

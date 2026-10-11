@@ -2,30 +2,35 @@
 
 [Feature index](../README.md) / [UI](README.md) / Accessibility
 
-Runhold's accessibility target is **WCAG 2.2 level AA**. The console is a power-user tool that must be operable by anyone whose role includes
-acknowledging notifications and acting on Docker runtime state — including users relying on keyboard-only input, screen readers, or non-default
-colour/motion settings.
+Runhold's accessibility target is **WCAG 2.2 level AA**. The console is a power-user tool that must
+be operable by anyone whose role includes acknowledging notifications and acting on Docker runtime
+state — including users relying on keyboard-only input, screen readers, or non-default colour/motion
+settings.
 
 ## Keyboard-Only Operation
 
 Every action reachable by mouse must also be reachable by keyboard. This includes:
 
-- Action-bar items on every resource (see [Actions and edge cases](actions-and-edge-cases.md#action-bar-pattern)).
-- Row selection and detail navigation (see [Keyboard shortcuts](keyboard-shortcuts.md#list-navigation)).
+- Action-bar items on every resource (see [Actions and edge
+  cases](actions-and-edge-cases.md#action-bar-pattern)).
+- Row selection and detail navigation (see [Keyboard
+  shortcuts](keyboard-shortcuts.md#list-navigation)).
 - Panel and drawer dismissal (`Esc`).
 - Multi-replica terminal selection.
 - Filter chips on Workloads, Containers, Activity, and Maintenance.
 
-The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverability) is the canonical discoverability surface for keyboard users.
+The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverability) is the
+canonical discoverability surface for keyboard users.
 
 ## Focus Management
 
 - Tab order follows DOM order; visible focus rings on every interactive element.
-- Opening a panel moves focus to the panel; closing returns focus to the originating element. The runtime panel does not trap focus — it pushes the
-  page, which stays reachable by Tab.
+- Opening a panel moves focus to the panel; closing returns focus to the originating element. The
+  runtime panel does not trap focus — it pushes the page, which stays reachable by Tab.
 - Modal/sheet content traps focus until dismissed.
-- An alert dialog places initial focus by its tone. A danger dialog focuses **Cancel**, so a stray `Enter` never confirms a destructive action; a
-  primary dialog focuses its confirm button. A blocked confirm stays focusable with `aria-disabled` and points at the reason with
+- An alert dialog places initial focus by its tone. A danger dialog focuses **Cancel**, so a stray
+  `Enter` never confirms a destructive action; a primary dialog focuses its confirm button. A
+  blocked confirm stays focusable with `aria-disabled` and points at the reason with
   `aria-describedby`. Closing a dialog returns focus to the control that opened it.
 - Skip-to-content link on every page for screen readers and keyboard users.
 
@@ -64,17 +69,20 @@ Example pairings:
 ```
 
 Colour-blind-safe palette: the badge component owns colour tokens from
-[`docs/design_system/tokens.md`](../../design_system/tokens.md). Contrast against the badge background must meet AA (≥ 4.5:1 for text, ≥ 3:1 for
-icons and UI components).
+[`docs/design_system/tokens.md`](../../design_system/tokens.md). Contrast against the badge
+background must meet AA (≥ 4.5:1 for text, ≥ 3:1 for icons and UI components).
 
 ## Live Regions
 
-- Log streams and terminal output are visually live but should **not** announce continuously to screen readers. They are wrapped in a non-live
-  region by default; a `Mute / Announce` toggle near the panel header lets users opt into announcements.
-- Action results that surface as toasts use `status` (polite) for success and `alert` (assertive) for failure.
+- Log streams and terminal output are visually live but should **not** announce continuously to
+  screen readers. They are wrapped in a non-live region by default; a `Mute / Announce` toggle near
+  the panel header lets users opt into announcements.
+- Action results that surface as toasts use `status` (polite) for success and `alert` (assertive)
+  for failure.
 - Connection-lost and agent-offline banners use `alert`.
 
-Live-region visual implementation: [`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
+Live-region visual implementation:
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
 
 ## Motion and Reduced Motion
 

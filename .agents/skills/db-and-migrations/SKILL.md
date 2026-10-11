@@ -63,7 +63,8 @@ then runs `Down`.
 ## Checklist
 
 - [ ] New migration `NNN_*.sql` with working Up **and** Down; old migrations untouched
-- [ ] Up and Down exercised by a step-wise `TestMigrate_NNN_*` test (`UpTo(N-1)` → `UpTo(N)` → `Down`)
+- [ ] Up and Down exercised by a step-wise `TestMigrate_NNN_*` test (`UpTo(N-1)` → `UpTo(N)` →
+      `Down`)
 - [ ] Queries via sqlc annotations; no SQL strings in handlers/services
 - [ ] `sqlcgen/` regenerated (hook), never edited
 - [ ] `make verify-go` green; fix and re-run until it is

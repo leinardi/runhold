@@ -45,22 +45,26 @@ Suggested route structure:
 /settings
 ```
 
-Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources (`/resources/*`) are grouped under a shared prefix matching the
-Resources nav entry.
+Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources
+(`/resources/*`) are grouped under a shared prefix matching the Resources nav entry.
 
 ## Visual Source of Truth
 
 Components must consume tokens from [`docs/design_system/tokens.md`](../../design_system/tokens.md)
-and visually match the prototype at [`ui_kits/console/`](../../design_system/ui_kits/console/index.html).
-Visual contracts (badge anatomy, skeleton, layout grids, iconography) live in
+and visually match the prototype at
+[`ui_kits/console/`](../../design_system/ui_kits/console/index.html). Visual contracts (badge
+anatomy, skeleton, layout grids, iconography) live in
 [`docs/design_system/components/`](../../design_system/components/).
 
-Production UI components use shadcn-vue with Reka UI primitives and Tailwind utility classes. Generated shadcn-vue components live under
-`web/src/components/ui/`; product-specific components compose those primitives rather than forking generated component internals. Runhold semantic
-tokens remain the source of truth, and `web/src/styles/tokens.css` maps them to the CSS variables expected by shadcn-vue.
+Production UI components use shadcn-vue with Reka UI primitives and Tailwind utility classes.
+Generated shadcn-vue components live under `web/src/components/ui/`; product-specific components
+compose those primitives rather than forking generated component internals. Runhold semantic tokens
+remain the source of truth, and `web/src/styles/tokens.css` maps them to the CSS variables expected
+by shadcn-vue.
 
 Use `lucide-vue-next` for icons, with the stroke and sizing rules in
-[`docs/design_system/components/iconography.md`](../../design_system/components/iconography.md). Use `vue-sonner` for toast notifications.
+[`docs/design_system/components/iconography.md`](../../design_system/components/iconography.md). Use
+`vue-sonner` for toast notifications.
 
 ## Component Strategy
 
@@ -88,10 +92,14 @@ Keep business logic in composables and API modules rather than large page compon
 Page and component implementation conventions:
 
 - Pages orchestrate data fetching, route state, filter state, and layout.
-- Reusable components render UI and receive explicit props for runtime state, disabled reasons, and ownership metadata.
-- Generated `components/ui/*` files provide low-level primitives; Runhold components own product-specific behavior and copy.
-- Overlays, drawers, dialogs, tooltips, buttons, inputs, badges, skeletons, and toast mounting use shadcn-vue/vue-sonner primitives.
-- Do not introduce a full Nuxt application, Nuxt routing, SSR, GraphQL, or class-based Vue components.
+- Reusable components render UI and receive explicit props for runtime state, disabled reasons, and
+  ownership metadata.
+- Generated `components/ui/*` files provide low-level primitives; Runhold components own
+  product-specific behavior and copy.
+- Overlays, drawers, dialogs, tooltips, buttons, inputs, badges, skeletons, and toast mounting use
+  shadcn-vue/vue-sonner primitives.
+- Do not introduce a full Nuxt application, Nuxt routing, SSR, GraphQL, or class-based Vue
+  components.
 
 ## TanStack Query Usage
 
@@ -116,7 +124,8 @@ Examples:
 After mutations:
 
 - Restart workload -> invalidate workload, workload-instances, activity.
-- Refresh image -> invalidate workload, workload-instances, resources/images, maintenance-job history.
+- Refresh image -> invalidate workload, workload-instances, resources/images, maintenance-job
+  history.
 - Prune node -> invalidate node disk usage, resources/images, containers, maintenance-job history.
 - Remove resource -> invalidate corresponding resource list and activity, and remove (not
   invalidate) the removed object's cached inspect.
@@ -145,8 +154,9 @@ when a task moves.**
 
 ## UI Principles
 
-The UI should be dense enough for operators, polished enough to feel modern, explicit about dangerous actions, transparent about why updates are
-allowed or blocked, focused on runtime truth, and not optimized for creating deployments.
+The UI should be dense enough for operators, polished enough to feel modern, explicit about
+dangerous actions, transparent about why updates are allowed or blocked, focused on runtime truth,
+and not optimized for creating deployments.
 
 Important UI concepts:
 
@@ -168,7 +178,8 @@ Features:
 
 - Configurable idle timeout.
 - Reconnect support if feasible.
-- Explicit end-session action (Runhold stops managing the session; it does not terminate the process).
+- Explicit end-session action (Runhold stops managing the session; it does not terminate the
+  process).
 - Shell fallback from `/bin/bash` to `/bin/sh`.
 - Clear message for distroless images.
 - Audit metadata for terminal open/close.

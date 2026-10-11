@@ -18,7 +18,8 @@ Node agents
 Local Docker Engine socket
 ```
 
-For transports, deployment topologies, and the agent API surface, see [Implementation architecture](technical-stack/architecture.md).
+For transports, deployment topologies, and the agent API surface, see [Implementation
+architecture](technical-stack/architecture.md).
 
 ### 4.2 Controller
 
@@ -54,12 +55,14 @@ The agent is responsible for:
 
 For Swarm, the agent should be deployable as a global service.
 
-For standalone Docker/Compose, the agent should be runnable as a normal container or systemd service.
+For standalone Docker/Compose, the agent should be runnable as a normal container or systemd
+service.
 
 ### 4.4 Why Agents Are Required
 
-A Swarm manager can inspect cluster-level Swarm state, but container terminals, local logs, image inspection, volume details, and node-local pruning
-must happen against the Docker Engine that actually owns the container or resource.
+A Swarm manager can inspect cluster-level Swarm state, but container terminals, local logs, image
+inspection, volume details, and node-local pruning must happen against the Docker Engine that
+actually owns the container or resource.
 
 Therefore, full multi-node support requires agents.
 
@@ -88,8 +91,9 @@ Good for:
 - Remote nodes.
 - Environments where inbound connections to agents are undesirable.
 
-Implemented as a persistent authenticated channel (REST/ConnectRPC over HTTPS with mTLS or token auth; WebSocket for streaming surfaces).
-See [Implementation architecture](technical-stack/architecture.md) for transport details.
+Implemented as a persistent authenticated channel (REST/ConnectRPC over HTTPS with mTLS or token
+auth; WebSocket for streaming surfaces). See [Implementation
+architecture](technical-stack/architecture.md) for transport details.
 
 ### 4.6 Database
 
@@ -141,8 +145,9 @@ Configuration should be possible through:
 
 ### 4.8 Swarm Operation Dispatch
 
-For Swarm clusters, operation routing depends on operation kind. At least one Runhold component (controller **or** agent) must run on a Swarm
-manager node. The recommended layout constrains the controller to managers and deploys the agent globally.
+For Swarm clusters, operation routing depends on operation kind. At least one Runhold component
+(controller **or** agent) must run on a Swarm manager node. The recommended layout constrains the
+controller to managers and deploys the agent globally.
 
 | Operation kind | Owner | Dispatch path |
 | --- | --- | --- |
@@ -151,8 +156,9 @@ manager node. The recommended layout constrains the controller to managers and d
 | Node-local mutations (terminal, prune, container restart/remove) | Agent on the owning node | Same as above; never executed remotely by a manager component. |
 | No manager reachable | — | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](ui/error-empty-loading-states.md). |
 
-Required deployment constraint: the controller should run with `deploy.placement.constraints: [node.role == manager]` in the Swarm stack file.
-See [Deployment example](deployment-example.md) for the annotated stack.
+Required deployment constraint: the controller should run with
+`deploy.placement.constraints: [node.role == manager]` in the Swarm stack file. See [Deployment
+example](deployment-example.md) for the annotated stack.
 
 ## Related
 

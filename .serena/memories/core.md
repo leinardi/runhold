@@ -33,22 +33,27 @@ deployments/docker/       agent.Dockerfile, controller.Dockerfile
 
 ## Key invariants
 
-- IaC safety: never edit service specs, Compose files, image tags, env vars, mounts, labels, networks, secrets, configs.
+- IaC safety: never edit service specs, Compose files, image tags, env vars, mounts, labels,
+  networks, secrets, configs.
 - Every mutating action → audit event.
 - Persistence must go through explicit interface (sqlc-generated) — no inline raw SQL.
 - Never log/store/export secret values, registry credentials, or terminal session contents.
-- Docker SDK (`github.com/docker/docker/…` and `github.com/moby/moby/…`) importable only by `internal/dockerclient`, `internal/agent/collector`, and test infra (`internal/testenv`, `test/integration`) — depguard.
+- Docker SDK (`github.com/docker/docker/…` and `github.com/moby/moby/…`) importable only by
+  `internal/dockerclient`, `internal/agent/collector`, and test infra (`internal/testenv`,
+  `test/integration`) — depguard.
 
 ## Docs
 
 `docs/features/` has the full product spec. Key files:
 
 - `architecture.md` — transport, deployment modes
-- `technical-stack/decisions.md` — LOCKED decisions: REST+OpenAPI via chi (ConnectRPC rejected), goose, sqlc, reverse agent connectivity, agent tokens (mTLS deferred to v0.8)
+- `technical-stack/decisions.md` — LOCKED decisions: REST+OpenAPI via chi (ConnectRPC rejected),
+  goose, sqlc, reverse agent connectivity, agent tokens (mTLS deferred to v0.8)
 - `technical-stack/testing.md` — test tiers
 - `open-questions.md` — product open questions
 - `roadmap.md` — versioned roadmap
-- `docs/features/{principles.md,product.md,ui,observability}` are SYMLINKS into `docs/design_system/features/`
+- `docs/features/{principles.md,product.md,ui,observability}` are SYMLINKS into
+  `docs/design_system/features/`
 
 ## Related memories
 

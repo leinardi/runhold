@@ -46,8 +46,8 @@ Sidebar contents (top → bottom):
 2. Vertical nav list — 8 items, `role="navigation"`, labelled `Main`.
 3. Keyboard shortcut hint pinned at bottom.
 
-Topbar holds four elements: controller health indicator, search/palette trigger,
-quick theme cycle, user chip. See [navigation.md — Top Bar](../../features/ui/navigation.md#top-bar).
+Topbar holds four elements: controller health indicator, search/palette trigger, quick theme cycle,
+user chip. See [navigation.md — Top Bar](../../features/ui/navigation.md#top-bar).
 
 The agent-offline banner renders **below** the topbar, full-width over the
 content column. See [states.md — Agent offline](states.md#agent-offline).
@@ -194,8 +194,10 @@ Desktop is the implicit default (no media query). Two override breakpoints:
 Sidebar reflow:
 
 - **Desktop:** 236px, logo, nav labels, keyboard hint.
-- **Tablet (≤ 1024 px):** 60px icon rail; labels, wordmark, hint hidden; badge repositions to icon top-right.
-- **Mobile (≤ 768 px):** off-canvas (`translateX(-100%)`); hamburger in topbar; nav items 44px tall with labels.
+- **Tablet (≤ 1024 px):** 60px icon rail; labels, wordmark, hint hidden; badge repositions to icon
+  top-right.
+- **Mobile (≤ 768 px):** off-canvas (`translateX(-100%)`); hamburger in topbar; nav items 44px tall
+  with labels.
 
 ## Alert dialogs
 
@@ -248,7 +250,8 @@ Copy rules:
   Action-specific context (policy untouched, workloads skipped) goes in the note.
 - A "discouraged" steer lives in the warn note, not the body; the body stays factual.
 
-See [actions-and-edge-cases.md](../../features/ui/actions-and-edge-cases.md#dangerous-action-preflight)
+See
+[actions-and-edge-cases.md](../../features/ui/actions-and-edge-cases.md#dangerous-action-preflight)
 for the behavioral requirements.
 
 ## Corner radii

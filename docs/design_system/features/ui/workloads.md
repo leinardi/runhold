@@ -2,15 +2,16 @@
 
 [Feature index](../README.md) / [UI](README.md) / Workloads
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Workloads.
-> Implemented in [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) (list)
-> and [`ui_kits/console/WorkloadDetail.jsx`](../../design_system/ui_kits/console/WorkloadDetail.jsx) (detail).
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> Workloads. Implemented in
+> [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) (list) and
+> [`ui_kits/console/WorkloadDetail.jsx`](../../design_system/ui_kits/console/WorkloadDetail.jsx)
+> (detail).
 >
-> **Visual contracts:**
-> badges → [`components/badges.md`](../../design_system/components/badges.md),
-> states → [`components/states.md`](../../design_system/components/states.md),
-> layout → [`components/layout.md`](../../design_system/components/layout.md),
-> workload card anatomy → [`preview/workload-card.html`](../../design_system/preview/workload-card.html).
+> **Visual contracts:** badges → [`components/badges.md`](../../design_system/components/badges.md),
+> states → [`components/states.md`](../../design_system/components/states.md), layout →
+> [`components/layout.md`](../../design_system/components/layout.md), workload card anatomy →
+> [`preview/workload-card.html`](../../design_system/preview/workload-card.html).
 
 ---
 
@@ -24,47 +25,59 @@ A workload represents a user-recognizable runtime unit:
 | Compose service | `prometheus/node-exporter` | [`Container`](../observability/containers.md) (grouped by Compose label) |
 | Standalone container | `open-speed-test` | [`Container`](../observability/containers.md) |
 
-"Workload" is a **UI-layer abstraction**: it groups the underlying Service/Task/Container observability objects into a single user-recognisable unit
-so operators don't have to care upfront whether something is Swarm, Compose, or standalone Docker. The `observability/` pages document the raw Docker
-objects; this page documents the unified surface.
+"Workload" is a **UI-layer abstraction**: it groups the underlying Service/Task/Container
+observability objects into a single user-recognisable unit so operators don't have to care upfront
+whether something is Swarm, Compose, or standalone Docker. The `observability/` pages document the
+raw Docker objects; this page documents the unified surface.
 
 **Data fields:** see the linked observability pages above for each underlying object's field schema.
 
 ## Workload List
 
-The list is a card grid, not a table. Cards are arranged in a `repeat(auto-fill, minmax(340px, 1fr))` CSS grid; each `.wcard` is interactive and
-keyboard-navigable. This grid is breakpoint-free — it gives 3–4 columns on a wide desktop, 2 on tablet, and 1 on phone without any media query on
-the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards).
+The list is a card grid, not a table. Cards are arranged in a
+`repeat(auto-fill, minmax(340px, 1fr))` CSS grid; each `.wcard` is interactive and
+keyboard-navigable. This grid is breakpoint-free — it gives 3–4 columns on a wide desktop, 2 on
+tablet, and 1 on phone without any media query on the grid itself. See [Viewports — Tables →
+Cards](viewports.md#tables--cards).
 
 `.wcard` anatomy (top to bottom):
 
-- **Header:** icon tile + workload name + replica sub-line + type chip (Swarm / Compose / Standalone). The name line is
-  breadcrumbed with the workload's **project** when it has one — `edge / traefik` — recessive grey with a faint slash, so the
-  workload name stays the primary identifier. Project is the unit operators reason in ("is `edge` healthy?") and a bare name
-  does not carry it; it was already searchable and a facet, so the card was the one place it could not be seen. Capped and
-  truncated so a long project can never squeeze the name, and absent — not blank — for standalone workloads. It is *not* folded
-  into the type chip: that chip is shared vocabulary with container cards, where no project exists. `runhold.group` stays off
-  the card (see the status row) — it is sparse, opaque to Runhold, and deliberately cross-cuts projects, so it cannot locate a
-  workload the way a project does.
-- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`), and (v0.7)
-  the [`runhold.group`](../labels.md) tag when the workload declares one. The tag is styled quieter than the badges beside it — it is a
-  label an operator declared, not a condition needing attention — and is absent, not blank, when there is no group.
-- **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node (s) (node chips).
-- **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
-  Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available — for a Swarm service and, since
-  v0.6 Phase 6, for a Compose service too, which confirms through the command its node reported before anything is dispatched.
+- **Header:** icon tile + workload name + replica sub-line + type chip (Swarm / Compose /
+  Standalone). The name line is breadcrumbed with the workload's **project** when it has one —
+  `edge / traefik` — recessive grey with a faint slash, so the workload name stays the primary
+  identifier. Project is the unit operators reason in ("is `edge` healthy?") and a bare name does
+  not carry it; it was already searchable and a facet, so the card was the one place it could not be
+  seen. Capped and truncated so a long project can never squeeze the name, and absent — not blank —
+  for standalone workloads. It is *not* folded into the type chip: that chip is shared vocabulary
+  with container cards, where no project exists. `runhold.group` stays off the card (see the status
+  row) — it is sparse, opaque to Runhold, and deliberately cross-cuts projects, so it cannot locate
+  a workload the way a project does.
+- **Status row:** status badge (with pulse animation on transitional states) + stale marker +
+  condition badges (e.g. `rollback-detected`), and (v0.7) the [`runhold.group`](../labels.md) tag
+  when the workload declares one. The tag is styled quieter than the badges beside it — it is a
+  label an operator declared, not a condition needing attention — and is absent, not blank, when
+  there is no group.
+- **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node (s) (node
+  chips).
+- **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect /
+  Terminal / Copy ID / Force refresh / Stop / Remove). A primary **"Refresh digest"** button appears
+  conditionally in the footer when an update is available — for a Swarm service and, since v0.6
+  Phase 6, for a Compose service too, which confirms through the command its node reported before
+  anything is dispatched.
 
-Use badges instead of plain text for states such as Running, Update available, Rollback detected, Registry auth failed, Agent offline, Monitor
-only, and Pinned. Major available is a v0.7 state (release detection) — not present in v0.2.
+Use badges instead of plain text for states such as Running, Update available, Rollback detected,
+Registry auth failed, Agent offline, Monitor only, and Pinned. Major available is a v0.7 state
+(release detection) — not present in v0.2.
 
-When a workload's node agent is offline, Logs, Terminal, Restart, Refresh digest, and Remove are disabled on that workload card. See
-[Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix. For loading, empty, and stale-data rendering,
-see [Error, empty, and loading states](error-empty-loading-states.md).
+When a workload's node agent is offline, Logs, Terminal, Restart, Refresh digest, and Remove are
+disabled on that workload card. See [Nodes — Agent status](nodes.md#agent-status) for the canonical
+Online/Degraded/Offline matrix. For loading, empty, and stale-data rendering, see [Error, empty, and
+loading states](error-empty-loading-states.md).
 
 ### Progressive enrichment — placeholders
 
-The card surfaces every pill and field that its data layer can populate. Until later milestones ship the
-underlying signals, the following placeholders are used:
+The card surfaces every pill and field that its data layer can populate. Until later milestones ship
+the underlying signals, the following placeholders are used:
 
 | Field / pill | v0.1 behaviour | Ships in |
 | --- | --- | --- |
@@ -80,37 +93,40 @@ underlying signals, the following placeholders are used:
 
 **Filter chip definitions at v0.1 vs. target state:**
 
-- **Needs attention** — `status === 'failed' || a rollback is still in progress`. At v0.1 the rollback signal is
-  not emitted, so the count reflects only failed services; the full definition is reached in v0.5.
-  A *finished* rollback (`rollback_completed`) does not count: the `rollback-detected` badge is raised
-  for it too, so counting the badge would keep a service that recovered hours ago in this chip until
-  Docker happened to overwrite the field. The chip counts `rollback_started` and `rollback_paused`.
+- **Needs attention** — `status === 'failed' || a rollback is still in progress`. At v0.1 the
+  rollback signal is not emitted, so the count reflects only failed services; the full definition is
+  reached in v0.5. A *finished* rollback (`rollback_completed`) does not count: the
+  `rollback-detected` badge is raised for it too, so counting the badge would keep a service that
+  recovered hours ago in this chip until Docker happened to overwrite the field. The chip counts
+  `rollback_started` and `rollback_paused`.
 - **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
-  `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
+  `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live
+  automatically.
 - **New releases** (v0.7) — workloads whose repository publishes a newer version, from the projected
   `release` object rather than from `updateState`: a newer minor or patch never changes the update
   state, so counting only `major-available` would undercount the chip.
 
 ### Filter Bar
 
-A shared filter bar sits above the grid. Every list view in the console uses the
-same bar, with four control roles in a fixed order — see the **Filter bar** spec
-card. The bar's search, filters and sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
+A shared filter bar sits above the grid. Every list view in the console uses the same bar, with four
+control roles in a fixed order — see the **Filter bar** spec card. The bar's search, filters and
+sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ⇅ Attention first ▾   ✕ Clear filters   7 of 14
 ```
 
-- **Search** (role 1) — live substring match against name, image reference, and node name. The `✕` button clears the input.
+- **Search** (role 1) — live substring match against name, image reference, and node name. The `✕`
+  button clears the input.
 - **Quick filters** (role 2) — the page's one exclusive axis: mutually exclusive status filters,
   segmented in a single track with live counts:
-    - **All** — no filter applied.
-    - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
+  - **All** — no filter applied.
+  - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
       above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
       no rollback does not count).
-    - **Updates available** — workloads with a same-reference digest available (update-available
+  - **Updates available** — workloads with a same-reference digest available (update-available
       state). Digest-only: a newer *version* is the New releases chip's, not this one's.
-    - **New releases** (v0.7) — workloads whose repository publishes a newer version. Separate from
+  - **New releases** (v0.7) — workloads whose repository publishes a newer version. Separate from
       Updates available because the two mean different things: one offers an action Runhold can
       perform, the other reports something only an IaC change can adopt.
 - **Type** (role 3, v0.6) — single-select facet menu: `All types` / `Swarm` / `Compose` /
@@ -132,17 +148,17 @@ card. The bar's search, filters and sort live in the URL ([List state in the URL
   the chip keeps naming the filter it applies. A selected value the menu no longer offers at all — a
   project that is gone, reached through a link — is shown as itself, and the chip stays selected.
 - **Clear filters** — appears the moment any control leaves its default.
-- **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts, sorting
-  and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a
-  client cannot filter, count or order what pagination never sent it.
+- **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts,
+  sorting and pagination are all evaluated server-side (`GET /api/workloads`) — the list is
+  paginated, and a client cannot filter, count or order what pagination never sent it.
 - **Load more** — appears while more matches remain, and fetches the next page at a fixed page size
   by offset. The window is deliberately not grown instead: the server clamps `limit`, so a growing
   window would stop growing at that clamp while the button kept offering more. A page that comes
   back empty ends the list whatever the total said. Changing any filter starts again from the first
   page.
-- **Empty state** — when a filter narrows the grid to nothing, the `<Empty>` component replaces the grid entirely with a
-  "Clear filters" link; with no filter set, it shows the unfiltered empty state instead. See
-  [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the grid to nothing, the `<Empty>` component replaces the
+  grid entirely with a "Clear filters" link; with no filter set, it shows the unfiltered empty state
+  instead. See [Error, empty, and loading states](error-empty-loading-states.md).
 
 ### Sort (v0.8)
 
@@ -168,8 +184,9 @@ sorting by status.
 **CPU and memory are absent for a harder reason.** Neither is carried per workload on the list
 payload — CPU/Mem is sampled on demand from the open detail page, and a card grid cannot fan out a
 sample per workload on every render (see Progressive enrichment above, where the card's CPU figure
-is listed as *not planned* and removed from the card). Ordering is server-side, and the server cannot
-order by a figure it never sampled. The same rule keeps CPU and memory off the Containers sort.
+is listed as *not planned* and removed from the card). Ordering is server-side, and the server
+cannot order by a figure it never sampled. The same rule keeps CPU and memory off the Containers
+sort.
 
 #### Attention tiers
 
@@ -196,13 +213,14 @@ Tier 3 sits *above* tier 4 for that last reason: `updating` clears itself, a sta
 not.
 
 Every input to the tier — status, `flags`, `updateState`, agent reachability — is a server-side
-field, so the tier is computed server-side with the rest of the ordering (`GET /api/workloads?sort=`), consistent with filtering, counting and
-pagination. A client cannot
+field, so the tier is computed server-side with the rest of the ordering
+(`GET /api/workloads?sort=`), consistent with filtering, counting and pagination. A client cannot
 order what pagination never sent it.
 
 ## Quick Actions
 
-Each workload card exposes common safe actions in the footer action bar. The overflow menu (`⋯`) is the canonical home for destructive actions:
+Each workload card exposes common safe actions in the footer action bar. The overflow menu (`⋯`) is
+the canonical home for destructive actions:
 
 ```text
 Logs
@@ -223,16 +241,19 @@ Terminal
   traefik.2 on pollux
 ```
 
-The overflow menu (`⋯`) is the canonical home for destructive actions — Remove, Stop (standalone only), and Force refresh against policy. Clicking
-any destructive action from the overflow menu opens the dangerous-action preflight panel; see
-[Actions and edge cases — Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight).
+The overflow menu (`⋯`) is the canonical home for destructive actions — Remove, Stop (standalone
+only), and Force refresh against policy. Clicking any destructive action from the overflow menu
+opens the dangerous-action preflight panel; see [Actions and edge cases — Dangerous-action
+preflight](actions-and-edge-cases.md#dangerous-action-preflight).
 
-This avoids forcing the user into a detail page for common actions while keeping Remove out of the accidental-click path.
+This avoids forcing the user into a detail page for common actions while keeping Remove out of the
+accidental-click path.
 
 ### Restart vs Refresh digest vs Force refresh against policy
 
-Three actions that sound similar and are not. The distinction rests on one fact: **an image tag is a label, not the image.**
-`qbittorrent:5.1.4` can point at different bits this month than last, because a publisher may re-push the same tag.
+Three actions that sound similar and are not. The distinction rests on one fact: **an image tag is a
+label, not the image.** `qbittorrent:5.1.4` can point at different bits this month than last,
+because a publisher may re-push the same tag.
 
 | Action | What it does | Do the running bits change? |
 | --- | --- | --- |
@@ -240,20 +261,26 @@ Three actions that sound similar and are not. The distinction rests on one fact:
 | **Refresh digest** | Re-resolves the declared tag to the digest the registry serves **now** and redeploys. Offered when policy already permits it, so it is a plain primary action. | Possibly |
 | **Force refresh against policy** | The same re-resolve and redeploy, but run **against a standing policy that declines to do it** — a semver-pinned or monitor-only workload. A one-time override. | Possibly |
 
-What "override" does and does not mean: it applies to **that run only**. The declared IaC is not edited and the standing policy is not
-changed, so the next scheduled check behaves exactly as before. That is why it is a runtime action rather than a configuration change — and why
-it still goes through the dangerous-action preflight: it moves production bits in defiance of a rule someone set deliberately.
+What "override" does and does not mean: it applies to **that run only**. The declared IaC is not
+edited and the standing policy is not changed, so the next scheduled check behaves exactly as
+before. That is why it is a runtime action rather than a configuration change — and why it still
+goes through the dangerous-action preflight: it moves production bits in defiance of a rule someone
+set deliberately.
 
-It is a *same-reference* refresh in all three cases, which is what makes the exclusions in the table above follow: a newer **version** lives
-behind a different tag, so no amount of forcing will adopt it — that is an IaC change (see the New release axis).
+It is a *same-reference* refresh in all three cases, which is what makes the exclusions in the table
+above follow: a newer **version** lives behind a different tag, so no amount of forcing will adopt
+it — that is an IaC change (see the New release axis).
 
 ## Workload Detail
 
-Clicking a workload opens the service/application-level detail. The V0.1 implementation uses a **single-scroll page** divided into three layers:
+Clicking a workload opens the service/application-level detail. The V0.1 implementation uses a
+**single-scroll page** divided into three layers:
 
 1. **Sticky identity + action band** (`.detail-band`) — always visible as the operator scrolls.
-2. **Signal banner stack** (`.signal-stack`) — zero or more inline alert/status banners, ordered most-urgent first.
-3. **Section grid** (`.wd-grid`) — a 12-column responsive grid of `.card` section tiles, collapsing to single-column on narrow viewports.
+2. **Signal banner stack** (`.signal-stack`) — zero or more inline alert/status banners, ordered
+   most-urgent first.
+3. **Section grid** (`.wd-grid`) — a 12-column responsive grid of `.card` section tiles, collapsing
+   to single-column on narrow viewports.
 
 Workload Detail covers Swarm services at V0.1; Compose service grouping is deferred to v0.6.
 
@@ -261,10 +288,11 @@ Workload Detail covers Swarm services at V0.1; Compose service grouping is defer
 
 #### Sticky Band
 
-Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip, `StatusBadge`, replica count, `UpdateBadge`, stale
-marker, node chips populated from `listTasks`. Below that line, when the workload declares one, the
-[`runhold.description`](../labels.md) label verbatim (v0.7) — prose beside the name it describes, rather than a KV row. Read-only: the declaration
-owns it, so no affordance here edits it.
+Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip,
+`StatusBadge`, replica count, `UpdateBadge`, stale marker, node chips populated from `listTasks`.
+Below that line, when the workload declares one, the [`runhold.description`](../labels.md) label
+verbatim (v0.7) — prose beside the name it describes, rather than a KV row. Read-only: the
+declaration owns it, so no affordance here edits it.
 
 Right side action bar (`role="toolbar"`), in render order:
 
@@ -282,7 +310,8 @@ Right side action bar (`role="toolbar"`), in render order:
 
 #### Signal Stack
 
-Banners emitted in priority order, highest urgency first. Every signal pairs an icon + title + body so the state is never conveyed by color alone:
+Banners emitted in priority order, highest urgency first. Every signal pairs an icon + title + body
+so the state is never conveyed by color alone:
 
 | Signal | Variant | Trigger |
 | --- | --- | --- |
@@ -317,20 +346,22 @@ Eleven section cards arranged in `.wd-grid` (12-column, responsive):
 
 The **Update & rollback forensics** section is fully wired to real Swarm data: the agent collects
 `swarm.Service.UpdateStatus`/`PreviousSpec` directly, so requested ref, resolved digest, previous
-spec, update state, update/rollback window, rollback-phase badge, and the per-task failure
-timeline all reflect the actual rollout rather than a supplied runtime record. Since v0.7 the panel also shows the
-sequence behind that state: `GET /api/services/{id}` carries the ten most recent rows of the
-`service_update_transitions` history table as `forensics.transitions`, newest first, and the panel
-renders them as a compact list — so a pause the rollout has since resumed from is still visible
-after the service's current-state columns have moved on. The list endpoint deliberately omits them:
-one query per service for a panel only the detail page renders. The **Event timeline** section below
-still carries the same transitions in its swarm lane, merged with the other four lanes.
+spec, update state, update/rollback window, rollback-phase badge, and the per-task failure timeline
+all reflect the actual rollout rather than a supplied runtime record. Since v0.7 the panel also
+shows the sequence behind that state: `GET /api/services/{id}` carries the ten most recent rows of
+the `service_update_transitions` history table as `forensics.transitions`, newest first, and the
+panel renders them as a compact list — so a pause the rollout has since resumed from is still
+visible after the service's current-state columns have moved on. The list endpoint deliberately
+omits them: one query per service for a panel only the detail page renders. The **Event timeline**
+section below still carries the same transitions in its swarm lane, merged with the other four
+lanes.
 
-The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live CPU% and memory from
-`GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open (polled
-every 5 s, paused when the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no history behind these
-tiles. When some replicas cannot be sampled the section says so rather than silently reporting a low figure; a service with no running replica reads
-`—`.
+The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live
+CPU% and memory from `GET /api/services/{id}/stats`. That endpoint samples the service's running
+task containers through their owning agents while the page is open (polled every 5 s, paused when
+the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no
+history behind these tiles. When some replicas cannot be sampled the section says so rather than
+silently reporting a low figure; a service with no running replica reads `—`.
 
 The **Event timeline** section no longer reads audit events directly: it consumes
 `GET /api/services/{id}/timeline`, which merges five lanes time-ordered — audit (Runhold
@@ -401,8 +432,9 @@ empty page.
 | Recent activity | Docker service/task events, Runhold actions, notifications, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
 | Last action | Most recent Runhold action and result | Most recent Runhold action and result | Most recent Runhold action and result |
 
-Do not show secret values, registry credentials, terminal session contents, or environment variable values. Secret/config references are metadata
-only. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather than guessed.
+Do not show secret values, registry credentials, terminal session contents, or environment variable
+values. Secret/config references are metadata only. Any field that is unavailable from the Docker
+API or not yet collected should be omitted or rendered as unknown rather than guessed.
 
 ### Required Actions
 
@@ -422,8 +454,9 @@ action bar can offer one at all only when exactly one container backs the worklo
 resolves Logs, Terminal, Inspect, Restart, Stop and Remove that way. Nothing here promises a
 workload-level aggregate across several instances.
 
-Action availability must follow [Actions and edge cases](actions-and-edge-cases.md). Runtime actions, logs, and terminal must be disabled for
-resources on offline agents; read-only inventory remains visible and marked stale.
+Action availability must follow [Actions and edge cases](actions-and-edge-cases.md). Runtime
+actions, logs, and terminal must be disabled for resources on offline agents; read-only inventory
+remains visible and marked stale.
 
 ### State Handling
 
@@ -443,8 +476,9 @@ resources on offline agents; read-only inventory remains visible and marked stal
 
 ### Instances
 
-Workload Detail must include a concise instances view showing the runtime instances behind the workload. It should contain enough information to
-debug common cases without forcing a jump to Container Detail, but it should stay compact: use at most six data columns.
+Workload Detail must include a concise instances view showing the runtime instances behind the
+workload. It should contain enough information to debug common cases without forcing a jump to
+Container Detail, but it should stay compact: use at most six data columns.
 
 Recommended columns:
 
@@ -459,24 +493,29 @@ Recommended columns:
 
 Instances interaction rules:
 
-- Clicking or keyboard-opening an instance with a known container ID opens Container Detail for that container.
-- Clicking a Swarm task that failed before a container ID existed opens task inspect/details rather than Container Detail.
-- Instance-scoped Logs and Terminal actions, when present, open the runtime panel already scoped to that instance.
-- Offline-agent instances stay visible, are marked stale, and have runtime actions disabled with an explanatory reason.
-- Failed or recently replaced instances remain visible long enough to support update/rollback forensics, following the task retention policy.
+- Clicking or keyboard-opening an instance with a known container ID opens Container Detail for that
+  container.
+- Clicking a Swarm task that failed before a container ID existed opens task inspect/details rather
+  than Container Detail.
+- Instance-scoped Logs and Terminal actions, when present, open the runtime panel already scoped to
+  that instance.
+- Offline-agent instances stay visible, are marked stale, and have runtime actions disabled with an
+  explanatory reason.
+- Failed or recently replaced instances remain visible long enough to support update/rollback
+  forensics, following the task retention policy.
 
 ### Instance Actions (v0.6)
 
 Actions on a container-backed workload are **instance-scoped by default**. Each instance row carries
-Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container (`/api/containers/{id}/…`), with the runtime panel opening on
-that instance rather than the
-workload. Restart, Stop and Remove are **confirmed exactly as the same action on a container is**
-— scope does not change the rule that state-changing actions are confirmed, and a single misclick
-must not be able to destroy a running container. Restart, which loses nothing, is a primary
-confirm; Stop and Remove go through the
-[dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Stopping or
-removing a Compose instance states that Compose or the IaC may recreate it on the next apply; a
-standalone one, that nothing reconciles it back.
+Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container
+(`/api/containers/{id}/…`), with the runtime panel opening on that instance rather than the
+workload. Restart, Stop and Remove are **confirmed exactly as the same action on a container is** —
+scope does not change the rule that state-changing actions are confirmed, and a single misclick must
+not be able to destroy a running container. Restart, which loses nothing, is a primary confirm; Stop
+and Remove go through the [dangerous-action
+preflight](actions-and-edge-cases.md#dangerous-action-preflight). Stopping or removing a Compose
+instance states that Compose or the IaC may recreate it on the next apply; a standalone one, that
+nothing reconciles it back.
 
 Every action's outcome is reported: the row does not change until inventory catches up, so a success
 and a failure each surface as a toast, and a multi-instance run also keeps its per-instance table on
@@ -498,13 +537,15 @@ blast radii, and an operator who meant one must not get the other. Its rules:
 | Lifetime | The run is a loop **in the browser**. Closing or reloading the tab stops it where it stands; the confirmation says so rather than implying Runhold will finish on its own |
 
 Offline-agent instances stay visible, marked stale, with their actions disabled and the reason
-shown. Eligibility reads the **agent's status**, not only the `agent-offline` badge: a degraded agent
-is connected and cannot reach Docker, so every dispatch to it fails. The page's own reachability
-verdict — which includes "reachability unknown" after a failed join — disables them too.
+shown. Eligibility reads the **agent's status**, not only the `agent-offline` badge: a degraded
+agent is connected and cannot reach Docker, so every dispatch to it fails. The page's own
+reachability verdict — which includes "reachability unknown" after a failed join — disables them
+too.
 
 ### Relationship To Container Detail
 
-Workload Detail is the parent application/service view; Container Detail is the instance view. The two surfaces must link both ways:
+Workload Detail is the parent application/service view; Container Detail is the instance view. The
+two surfaces must link both ways:
 
 | From | To | Rule |
 | --- | --- | --- |
@@ -516,14 +557,17 @@ Workload Detail is the parent application/service view; Container Detail is the 
 
 ### Docker Metadata Limits
 
-Runhold should classify a workload as Swarm, Compose, or standalone using Docker API data and standard Docker/Compose labels. Do not invent a fourth
-ownership category unless Docker metadata or an explicit Runhold policy can support that classification reliably. When ownership cannot be derived,
-treat the object conservatively as standalone/unknown runtime state and avoid making claims about IaC ownership.
+Runhold should classify a workload as Swarm, Compose, or standalone using Docker API data and
+standard Docker/Compose labels. Do not invent a fourth ownership category unless Docker metadata or
+an explicit Runhold policy can support that classification reliably. When ownership cannot be
+derived, treat the object conservatively as standalone/unknown runtime state and avoid making claims
+about IaC ownership.
 
 ## Image and Update Information
 
-Workload Detail must include image intelligence for the running workload. The UI may choose the layout and component structure, but the operator must
-be able to understand both the current image state and why an update action is allowed, blocked, skipped, informational, or unknown.
+Workload Detail must include image intelligence for the running workload. The UI may choose the
+layout and component structure, but the operator must be able to understand both the current image
+state and why an update action is allowed, blocked, skipped, informational, or unknown.
 
 For an available same-reference digest refresh:
 

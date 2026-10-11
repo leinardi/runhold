@@ -255,13 +255,12 @@ the judgement in step 2 stay by hand.
 4. **Believing one reading.** Idle cost on a shared developer machine moves by a factor of two
    between windows. Median and range, or nothing.
 
-One more that is not a pitfall of method but of accounting: a process that forks a child pays for
-it in `cutime`/`cstime`, not `utime`/`stime`, and only once the child is reaped. The agent's
-heartbeat forks the Compose plugin binary itself (`<plugin> version --short`, not
-`docker compose version`) whenever that binary changed or an hour has passed, and the declarations
-loop forks it for a project whose files or plugin changed, at least hourly for every project, and on
-every cycle for a project the Compose file scan refuses, so those two fields belong in any reading of
-the agent.
+One more that is not a pitfall of method but of accounting: a process that forks a child pays for it
+in `cutime`/`cstime`, not `utime`/`stime`, and only once the child is reaped. The agent's heartbeat
+forks the Compose plugin binary itself (`<plugin> version --short`, not `docker compose version`)
+whenever that binary changed or an hour has passed, and the declarations loop forks it for a project
+whose files or plugin changed, at least hourly for every project, and on every cycle for a project
+the Compose file scan refuses, so those two fields belong in any reading of the agent.
 
 ---
 

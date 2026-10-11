@@ -23,8 +23,9 @@ Heads-up:
 - Docker may expose this as a service update operation.
 - The UI should make clear that the service definition is not being semantically changed.
 - A service whose spec still attaches networks through the deprecated top-level `Spec.Networks`
-  field is refused with `service_update_unsupported` (409) before anything is sent: an update
-  would drop those networks. See [edge cases §15.15](edge-cases.md#1515-services-with-legacy-top-level-networks).
+  field is refused with `service_update_unsupported` (409) before anything is sent: an update would
+  drop those networks. See [edge cases
+  §15.15](edge-cases.md#1515-services-with-legacy-top-level-networks).
 
 ### 8.2 Swarm Service Remove
 
@@ -43,7 +44,8 @@ Heads-up:
 
 - This is destructive runtime state removal.
 - IaC may recreate the service on the next deployment run.
-- Removing a service does not remove external volumes/data unless Docker or the app does so separately.
+- Removing a service does not remove external volumes/data unless Docker or the app does so
+  separately.
 
 ### 8.3 Container Restart
 

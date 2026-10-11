@@ -14,10 +14,11 @@ Runhold should include a maintenance engine with three first-class scheduled job
 
 This should be configured declaratively, ideally through a mounted config file managed by IaC.
 
-The UI should show schedules and results, but should not initially be the source of truth for schedule definitions.
+The UI should show schedules and results, but should not initially be the source of truth for
+schedule definitions.
 
-Maintenance jobs should be predefined in IaC-managed Runhold configuration. The UI and API may trigger configured jobs, but must not become an
-arbitrary command runner.
+Maintenance jobs should be predefined in IaC-managed Runhold configuration. The UI and API may
+trigger configured jobs, but must not become an arbitrary command runner.
 
 ### 10.2 Scheduler Requirements
 
@@ -47,7 +48,8 @@ Recommended:
 
 Purpose:
 
-- Periodically refresh eligible services/containers to the newest digest behind the same image reference.
+- Periodically refresh eligible services/containers to the newest digest behind the same image
+  reference.
 
 Recommended config example:
 
@@ -114,7 +116,8 @@ Heads-up:
 
 Purpose:
 
-- Check image state, update eligibility, registry failures, and release availability without changing runtime state.
+- Check image state, update eligibility, registry failures, and release availability without
+  changing runtime state.
 
 Recommended config example:
 
@@ -203,7 +206,8 @@ Heads-up:
 
 ### 10.6 Prune Plan Preview
 
-Before scheduled or manual prune runs, Runhold should be able to calculate and display what would be removed.
+Before scheduled or manual prune runs, Runhold should be able to calculate and display what would be
+removed.
 
 Example:
 
@@ -278,11 +282,13 @@ could only name services would have to leave it anonymous. Reports and history r
 services keep carrying `serviceId` alongside the generic identity, so existing consumers are
 unaffected.
 
-Reports should be visible in the UI, available through the API, and linked from related audit entries.
+Reports should be visible in the UI, available through the API, and linked from related audit
+entries.
 
 ### 10.8 Scoped Maintenance Policies
 
-Maintenance jobs should support label-based scopes so different resource classes can run on different schedules.
+Maintenance jobs should support label-based scopes so different resource classes can run on
+different schedules.
 
 Recommended config:
 
@@ -313,10 +319,11 @@ maintenance:
         runhold.scope: "edge"
 ```
 
-See [Labels](labels.md) for the canonical label catalog including `runhold.managed`, `runhold.scope`, `runhold.update`, and
-`runhold.prune.protect`.
+See [Labels](labels.md) for the canonical label catalog including `runhold.managed`,
+`runhold.scope`, `runhold.update`, and `runhold.prune.protect`.
 
-Scopes should only filter configured maintenance behavior. They must not imply that Runhold owns deployment intent.
+Scopes should only filter configured maintenance behavior. They must not imply that Runhold owns
+deployment intent.
 
 ### 10.9 HTTP and CLI Job Triggers
 
@@ -410,8 +417,9 @@ This keeps audit, notifications, and UI history consistent.
 
 ### 10.13 Internal Normalized Form
 
-At startup Runhold converts the dedicated-key config schema (`maintenance.digest_refresh`, `maintenance.prune`, `maintenance.image_scan`) into a
-flat `jobs[]` list internally so the scheduler can enumerate all job types uniformly. This internal form is not something operators configure
+At startup Runhold converts the dedicated-key config schema (`maintenance.digest_refresh`,
+`maintenance.prune`, `maintenance.image_scan`) into a flat `jobs[]` list internally so the scheduler
+can enumerate all job types uniformly. This internal form is not something operators configure
 directly. Canonical configuration always uses the dedicated keys shown in §10.3–§10.5.
 
 ## Related

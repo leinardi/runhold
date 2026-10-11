@@ -2,9 +2,11 @@
 
 [Feature index](../README.md) / [UI](README.md) / Activity and Settings
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Activity / Settings.
-> Activity implemented in [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) — `<Activity>`.
-> Settings implemented in [`ui_kits/console/Settings.jsx`](../../design_system/ui_kits/console/Settings.jsx).
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> Activity / Settings. Activity implemented in
+> [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) —
+> `<Activity>`. Settings implemented in
+> [`ui_kits/console/Settings.jsx`](../../design_system/ui_kits/console/Settings.jsx).
 >
 > **Visual contracts:**
 > layout → [`components/layout.md`](../../design_system/components/layout.md),
@@ -31,16 +33,17 @@ URL ([List state in the URL](navigation.md#list-state-in-the-url)):
 ```
 
 Six single-select facet menus: All resources / All nodes / All action types / All results / All
-triggers / Any time. Each shows the chosen value once set and turns selected, so an active filter
-is never invisible. They are **applied server-side** — the audit log is unbounded and paginated, and
-a filter that only narrowed the page already fetched would answer a different question than the one
-asked. Every menu except the time range shows a per-value count, taken server-side (`facets=true`
-on `GET /api/audit`) over the whole matching log with every other filter applied but its own; a
-value with no matching events is left out. A selected value the menu no longer offers is shown as
-itself, and the chip stays selected. The free-text search narrows the loaded page only, so
-the counts do not reflect it. **Clear filters** appears the moment any control leaves its default, followed by the
-"X of Y events" tally: the events loaded against every event the filters match, as a paged list
-counts (the search narrows X only). On a phone the facets collapse into the filter bottom sheet ([Viewports](viewports.md)).
+triggers / Any time. Each shows the chosen value once set and turns selected, so an active filter is
+never invisible. They are **applied server-side** — the audit log is unbounded and paginated, and a
+filter that only narrowed the page already fetched would answer a different question than the one
+asked. Every menu except the time range shows a per-value count, taken server-side (`facets=true` on
+`GET /api/audit`) over the whole matching log with every other filter applied but its own; a value
+with no matching events is left out. A selected value the menu no longer offers is shown as itself,
+and the chip stays selected. The free-text search narrows the loaded page only, so the counts do not
+reflect it. **Clear filters** appears the moment any control leaves its default, followed by the "X
+of Y events" tally: the events loaded against every event the filters match, as a paged list counts
+(the search narrows X only). On a phone the facets collapse into the filter bottom sheet
+([Viewports](viewports.md)).
 
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 
@@ -67,9 +70,9 @@ no free text in the column there is nothing in it to redact.
 
 When an event carries no outcome — an action whose own name is the whole phrase
 (`inventory.refresh`, and the historical `inspect.*` rows written while inspects were still
-audited), a row written before outcomes existed, or a stored value that failed validation on read — the cell falls back to the error the action reported, and then to the target
-type and trigger. The free-text search reads the same three rungs, so what an operator can see is
-what they can find.
+audited), a row written before outcomes existed, or a stored value that failed validation on read —
+the cell falls back to the error the action reported, and then to the target type and trigger. The
+free-text search reads the same three rungs, so what an operator can see is what they can find.
 
 `terminal.start` records that the controller **accepted** a session, not that a shell was opened:
 the row is written before anything is dispatched, so an agent that refuses the start would still
@@ -83,12 +86,14 @@ detail route — a registry, a maintenance job with no run — the cell is left 
 rendering a control that goes nowhere. The **dashboard compact variant** of ActivityRows omits the
 jump icon — see [Dashboard — Recent Activity](dashboard.md#recent-activity).
 
-At ≤ 768 px, `.act-row` drops the 7-column grid and collapses to a 2-column layout (icon | stacked text); the jump button is hidden.
+At ≤ 768 px, `.act-row` drops the 7-column grid and collapses to a 2-column layout (icon | stacked
+text); the jump button is hidden.
 
 ### Action Icons
 
-Audit `action` is an open string in the API, so the UI owns a known-action icon mapping and falls back to a neutral dot for unknown actions.
-Known actions may use either dotted API names or legacy snake_case aliases while the backend/frontend contract settles.
+Audit `action` is an open string in the API, so the UI owns a known-action icon mapping and falls
+back to a neutral dot for unknown actions. Known actions may use either dotted API names or legacy
+snake_case aliases while the backend/frontend contract settles.
 
 | Action(s) | Icon | Notes |
 | --- | --- | --- |
@@ -114,19 +119,20 @@ Different surfaces show timestamps at different granularities. Use the following
 | Workload timeline tab | `HH:MM:SS` | Sub-minute ordering matters when a rollback spans multiple events within the same minute. |
 | Runtime panel log lines | `HH:MM:SS.mmm` | Log lines need millisecond precision for debugging performance and race conditions. |
 
-All times are displayed in the user's local timezone unless the user is explicitly viewing a UTC-sourced field (e.g., a scheduled job's cron
-expression). Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
+All times are displayed in the user's local timezone unless the user is explicitly viewing a
+UTC-sourced field (e.g., a scheduled job's cron expression). Relative times (`14m ago`, `3h ago`)
+may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
 prune) but absolute format must be available on hover.
 
 This page matters because Runhold has privileged access to Docker.
 
-Every in-app result toast persists into this log — see
-[Notifications and toasts](notifications-and-toasts.md#toast-results) for the toast → activity-row linkage.
+Every in-app result toast persists into this log — see [Notifications and
+toasts](notifications-and-toasts.md#toast-results) for the toast → activity-row linkage.
 
 ### Ordering — time only, no column sorting
 
-The tail carries one ordering control: **Newest first** (default) / **Oldest first**. Oldest-first is
-what you want when reconstructing an incident — you read forward through a cascade rather than
+The tail carries one ordering control: **Newest first** (default) / **Oldest first**. Oldest-first
+is what you want when reconstructing an incident — you read forward through a cascade rather than
 backward out of it. The "load" button and end-of-list state follow the direction ("Load older" /
 "Beginning of log" vs "Load newer" / "End of log"), because a pager that says *older* while showing
 oldest-first is lying about which way the window grows.
@@ -134,8 +140,8 @@ oldest-first is lying about which way the window grows.
 The log loads 20 events at a time. The tail reads "1–N of M" — the events loaded against the whole
 matching log — beside a **Load older** (or **Load newer**) button with the history icon. Once the
 last page is in, the button gives way to a flag and "Beginning of log · first entry <time>" ("End of
-log · latest entry <time>" oldest-first), the time of the last row loaded in the browser's local date
-and time.
+log · latest entry <time>" oldest-first), the time of the last row loaded in the browser's local
+date and time.
 
 Activity deliberately does **not** get the per-column sorting that [Resources](resources.md) has.
 Three reasons, and they are about the kind of surface this is:
@@ -160,95 +166,124 @@ apply to it — but the reason it is not a table is the reason above, not the ot
 
 Settings should be boring and not used daily.
 
-The Settings page uses a two-column `.settings-grid` layout: a **232px** left nav (vertical list of section buttons) and a right pane (a single
-`.card`).
+The Settings page uses a two-column `.settings-grid` layout: a **232px** left nav (vertical list of
+section buttons) and a right pane (a single `.card`).
 
-Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance config source, Terminal policy, Audit sinks,
-Appearance.
+Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance
+config source, Terminal policy, Audit sinks, Appearance.
 
 ### Agents
 
-The enrolment and fleet surface — **not** a second agent-health page. Agent health is read on [Nodes](nodes.md#agent-status); this section is keyed
-by *enrolled agent*, which is what lets it show things the Nodes page structurally cannot:
+The enrolment and fleet surface — **not** a second agent-health page. Agent health is read on
+[Nodes](nodes.md#agent-status); this section is keyed by *enrolled agent*, which is what lets it
+show things the Nodes page structurally cannot:
 
-- **An agent bound to no node.** An agent can be enrolled before it joins the Swarm, or outlive the node it ran on — either way it still holds a
-  credential, so it is listed and counted rather than hidden. The Nodes page is keyed by node and drops that row entirely. The topbar diagnostics
+- **An agent bound to no node.** An agent can be enrolled before it joins the Swarm, or outlive the
+  node it ran on — either way it still holds a credential, so it is listed and counted rather than
+  hidden. The Nodes page is keyed by node and drops that row entirely. The topbar diagnostics
   roll-up counts this same list, so the two can never disagree.
-- **Build skew** against the controller's target agent build. Skew is only visible on a fleet view. It is rendered as a quiet neutral marker, never
-  the warn family: an out-of-date agent is an upgrade Runhold has not been told to make, not a fault.
+- **Build skew** against the controller's target agent build. Skew is only visible on a fleet view.
+  It is rendered as a quiet neutral marker, never the warn family: an out-of-date agent is an
+  upgrade Runhold has not been told to make, not a fault.
 
-- **A revoked agent.** Revocation withdraws a credential without deleting the row, so the history attached to it stays readable. It is a fact of its
-  own, never a status: the row keeps reporting the connection state it had (offline, since revoking ends the session) and carries a separate
-  `revoked` marker beside it. The fleet counts in the topbar diagnostics exclude revoked agents and report them as their own number, so a retired
-  host never reads as a permanent outage.
+- **A revoked agent.** Revocation withdraws a credential without deleting the row, so the history
+  attached to it stays readable. It is a fact of its own, never a status: the row keeps reporting
+  the connection state it had (offline, since revoking ends the session) and carries a separate
+  `revoked` marker beside it. The fleet counts in the topbar diagnostics exclude revoked agents and
+  report them as their own number, so a retired host never reads as a permanent outage.
 
-Columns: Hostname, Node (or a `not bound` pill — absent, not blank), Status (the same `AgentPill` vocabulary as Nodes, plus the `revoked` marker
-where it applies), Build, Enrolled, Last seen, Last error, and — for an admin only — Actions. Being an inventory rather than an event stream, this table is a candidate for per-column sorting — see the ordering note under
-[Activity](#activity) for why that distinction matters.
+Columns: Hostname, Node (or a `not bound` pill — absent, not blank), Status (the same `AgentPill`
+vocabulary as Nodes, plus the `revoked` marker where it applies), Build, Enrolled, Last seen, Last
+error, and — for an admin only — Actions. Being an inventory rather than an event stream, this table
+is a candidate for per-column sorting — see the ordering note under [Activity](#activity) for why
+that distinction matters.
 
-**Last error** is a verbatim daemon or transport message of arbitrary length (e.g. `docker info: Cannot connect to the Docker daemon at
-unix:///var/run/docker.sock. Is the docker daemon running?`). The cell shows one truncated line as a disclosure button; activating it expands a row
-beneath with the full message in a monospace block plus a copy control. It is deliberately **not** a `.has-tip` tooltip: that pattern is
-`white-space: nowrap` and would run the message off the viewport, it is unreachable for a value an operator wants to paste into a terminal, and a
-hover-only affordance would hide the diagnostic from keyboard users. Messages are reported **verbatim, never rewritten** — the exact text is the
-diagnostic.
+**Last error** is a verbatim daemon or transport message of arbitrary length (e.g.
+`docker info: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker
+daemon running?`).
+The cell shows one truncated line as a disclosure button; activating it expands a row beneath with
+the full message in a monospace block plus a copy control. It is deliberately **not** a `.has-tip`
+tooltip: that pattern is `white-space: nowrap` and would run the message off the viewport, it is
+unreachable for a value an operator wants to paste into a terminal, and a hover-only affordance
+would hide the diagnostic from keyboard users. Messages are reported **verbatim, never rewritten** —
+the exact text is the diagnostic.
 
-The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this section configures is the one Nodes renders
-— the same single-source rule that applies to the disk-pressure verdict.
+The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold
+this section configures is the one Nodes renders — the same single-source rule that applies to the
+disk-pressure verdict.
 
-**Revoke** is the one action this section carries, admin-only and behind the [dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight).
-The confirmation names the host, scopes the action to that node, and states the consequences in the order an operator needs them: the session ends
-and the token stops working, so logs, terminals and node-local actions on that host become unavailable; what the agent last reported stays listed
-but stops being updated; **nothing on the host is changed** — its containers and services keep running exactly as declared, and only the
-controller's trust in what it reports is withdrawn; enrolling the same hostname again reuses this agent and issues a new token, so its history stays
-attached; and the revocation is recorded in the audit log. An already-revoked agent shows when it was revoked in place of the action: there is
-nothing left to withdraw. The outcome is a toast with a link to Activity, never a dialog left hanging over the table, and the list is refetched
-either way — a revocation refused because someone else got there first is answered by the list, not by this client's guess.
+**Revoke** is the one action this section carries, admin-only and behind the [dangerous-action
+preflight](actions-and-edge-cases.md#dangerous-action-preflight). The confirmation names the host,
+scopes the action to that node, and states the consequences in the order an operator needs them: the
+session ends and the token stops working, so logs, terminals and node-local actions on that host
+become unavailable; what the agent last reported stays listed but stops being updated; **nothing on
+the host is changed** — its containers and services keep running exactly as declared, and only the
+controller's trust in what it reports is withdrawn; enrolling the same hostname again reuses this
+agent and issues a new token, so its history stays attached; and the revocation is recorded in the
+audit log. An already-revoked agent shows when it was revoked in place of the action: there is
+nothing left to withdraw. The outcome is a toast with a link to Activity, never a dialog left
+hanging over the table, and the list is refetched either way — a revocation refused because someone
+else got there first is answered by the list, not by this client's guess.
 
-**Enrolment is not built yet, and no button offers it.** The flow is: mint a one-time join token with a TTL, show the copy-ready
-`docker run … -v /var/run/docker.sock … --token <JOIN_TOKEN>` install command once, and add the row immediately. Two things must land with it — it
-is admin-only, because enrolling an agent grants privileged access to a host's Docker daemon; and it needs a **`pending`** value in the shared
-agent-status vocabulary, since a freshly enrolled agent is *enrolled, not bound, never seen* and is none of online / degraded / offline. Rendering
-it as `offline` would be a lie: nothing is wrong with it, it simply has not called home. A pending agent has no node, so Nodes is unaffected —
-which is again why this surface exists separately. Until that ships the section offers no enrolment affordance rather than carrying a button that
-does nothing; revoke, which needs no new flow, is live.
+**Enrolment is not built yet, and no button offers it.** The flow is: mint a one-time join token
+with a TTL, show the copy-ready `docker run … -v /var/run/docker.sock … --token <JOIN_TOKEN>`
+install command once, and add the row immediately. Two things must land with it — it is admin-only,
+because enrolling an agent grants privileged access to a host's Docker daemon; and it needs a
+**`pending`** value in the shared agent-status vocabulary, since a freshly enrolled agent is
+*enrolled, not bound, never seen* and is none of online / degraded / offline. Rendering it as
+`offline` would be a lie: nothing is wrong with it, it simply has not called home. A pending agent
+has no node, so Nodes is unaffected — which is again why this surface exists separately. Until that
+ships the section offers no enrolment affordance rather than carrying a button that does nothing;
+revoke, which needs no new flow, is live.
 
-Only the **Appearance** section is wired up in the kit. In the product, Appearance, **Registries** and **Terminal policy** (below) are live;
-the remaining sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).
+Only the **Appearance** section is wired up in the kit. In the product, Appearance, **Registries**
+and **Terminal policy** (below) are live; the remaining sections render a placeholder empty state —
+see [Error, empty, and loading states](error-empty-loading-states.md).
 
-At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a horizontally wrapping row of buttons.
+At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a
+horizontally wrapping row of buttons.
 
 ### Appearance
 
-The Appearance section renders `.set-row` rows. Each row has a label + help text on the left and a control on the right:
+The Appearance section renders `.set-row` rows. Each row has a label + help text on the left and a
+control on the right:
 
-- **Theme** — segmented button group: System / Light / Dark. See [Theming and i18n](theming-and-i18n.md#dark-mode).
-- **Reduce motion** — toggle switch. See [Accessibility — Motion and Reduced Motion](accessibility.md#motion-and-reduced-motion).
-- **Density** — segmented button group: Comfortable / Compact. See [Theming and i18n — Density](theming-and-i18n.md#density).
+- **Theme** — segmented button group: System / Light / Dark. See [Theming and
+  i18n](theming-and-i18n.md#dark-mode).
+- **Reduce motion** — toggle switch. See [Accessibility — Motion and Reduced
+  Motion](accessibility.md#motion-and-reduced-motion).
+- **Density** — segmented button group: Comfortable / Compact. See [Theming and i18n —
+  Density](theming-and-i18n.md#density).
 
 ### Registries
 
-A read-only list of the configured private registry hosts (`ServerInfo.registryHosts`), one **Host** column in monospace. Hostnames only: the
-credentials behind them are never shown, and the API reports no auth kind, scope, image count or status per registry. Registries are edited in
-the controller's config file (`registries:`, [Configuration § Registry Credentials](../configuration.md)); there is no in-console editor. A
-registry that is failing shows where it matters — on the images it blocks and on the jobs that refresh them — not here.
+A read-only list of the configured private registry hosts (`ServerInfo.registryHosts`), one **Host**
+column in monospace. Hostnames only: the credentials behind them are never shown, and the API
+reports no auth kind, scope, image count or status per registry. Registries are edited in the
+controller's config file (`registries:`, [Configuration § Registry
+Credentials](../configuration.md)); there is no in-console editor. A registry that is failing shows
+where it matters — on the images it blocks and on the jobs that refresh them — not here.
 
 ### Terminal policy
 
-Terminal policy itself is file-defined and read at startup, so this section has nothing to edit. What it shows instead is the live sessions
-that policy produced: one `.tbl.flip` row per session with container (linking to Container Detail), node, owner, shell, a state pill (`starting` /
-`attached` / `detached` / `ending`), started, and last input. `detached` is neutral, not a warning — a session nobody is
-attached to is the resting state of a resumable session.
+Terminal policy itself is file-defined and read at startup, so this section has nothing to edit.
+What it shows instead is the live sessions that policy produced: one `.tbl.flip` row per session
+with container (linking to Container Detail), node, owner, shell, a state pill (`starting` /
+`attached` / `detached` / `ending`), started, and last input. `detached` is neutral, not a warning —
+a session nobody is attached to is the resting state of a resumable session.
 
-Each row carries one action, **End session**, behind the same danger confirm as the terminal panel's: it stops Runhold managing the session
-and asks the node agent to detach, which is not the same as terminating the container process. Any admin may see and end a session; only the
-identity that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and shows an empty state when
-nothing is running.
+Each row carries one action, **End session**, behind the same danger confirm as the terminal
+panel's: it stops Runhold managing the session and asks the node agent to detach, which is not the
+same as terminating the container process. Any admin may see and end a session; only the identity
+that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and
+shows an empty state when nothing is running.
 
-The API lists only running sessions, so a session ended here would vanish on the refetch that follows. Instead its row stays, as it looked
-when End was pressed, with a danger `ended` pill and "Session ended" where the button was. The snapshot replaces any live row with the same
-session, so a refetch that still reports it as `ending` never shows it twice, and the table stays while only ended rows remain. Snapshots last
-while the section is open; they are the browser's own record, not something the controller remembers.
+The API lists only running sessions, so a session ended here would vanish on the refetch that
+follows. Instead its row stays, as it looked when End was pressed, with a danger `ended` pill and
+"Session ended" where the button was. The snapshot replaces any live row with the same session, so a
+refetch that still reports it as `ending` never shows it twice, and the table stays while only ended
+rows remain. Snapshots last while the section is open; they are the browser's own record, not
+something the controller remembers.
 
 ## Related
 

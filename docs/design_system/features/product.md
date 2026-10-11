@@ -14,8 +14,9 @@ Runhold
 
 ### 1.3 Longer Description
 
-Runhold is a node-aware Docker runtime console for IaC-managed environments. It provides runtime truth, container terminals, full logs, safe runtime
-actions, same-reference image digest refreshes, scheduled maintenance, pruning, notifications, update forensics, maintenance reporting, and
+Runhold is a node-aware Docker runtime console for IaC-managed environments. It provides runtime
+truth, container terminals, full logs, safe runtime actions, same-reference image digest refreshes,
+scheduled maintenance, pruning, notifications, update forensics, maintenance reporting, and
 auditability while deliberately avoiding deployment-authoring features.
 
 ### 1.4 Core Promise
@@ -31,7 +32,8 @@ In practical terms:
 - It must not change `traefik:3` to `traefik:3.1`.
 - It must not change `traefik:3` to `traefik:4`.
 - It must not scale services.
-- It must not edit service specs, Compose files, environment variables, mounts, labels, networks, secrets, or configs.
+- It must not edit service specs, Compose files, environment variables, mounts, labels, networks,
+  secrets, or configs.
 
 ## Related
 

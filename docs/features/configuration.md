@@ -178,7 +178,8 @@ whichever mode protects the console. Empty (the default) trusts no peer.
   untrusted hop is the client and anything to its left is ignored.
 - In `reverse_proxy` auth mode the user header is accepted only from a trusted peer, and the list
   must not be empty.
-- As an env var the list is comma-separated: `RUNHOLD_SERVER__TRUSTED_PROXIES=10.0.9.2/32,fd00::2/128`.
+- As an env var the list is comma-separated:
+  `RUNHOLD_SERVER__TRUSTED_PROXIES=10.0.9.2/32,fd00::2/128`.
 
 Keep the networks as narrow as the proxies themselves. Anything else that can connect to the
 controller from inside a trusted network can forge the headers — see
@@ -257,7 +258,8 @@ registries:
 
 Credential values are never logged, stored in audit events, or exposed via the API.
 
-Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`, `RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
+Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`,
+`RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
 
 ### 13.5 Image Update Policy (v0.2+)
 
@@ -278,7 +280,8 @@ image:
 
 Environment variable override: `RUNHOLD_IMAGE__UPDATE_POLICY`.
 
-Example — opt all services into monitor-only by default, with individual services opting in via label:
+Example — opt all services into monitor-only by default, with individual services opting in via
+label:
 
 ```yaml
 image:
@@ -354,7 +357,8 @@ This applies only to agents advertising `hello.protocolVersion >= 2`, i.e. v0.7 
 agent is never probed at all, and its half-open sockets are still detected only when the read loop
 errors — a pre-v0.7 agent discards the unknown `ping` exactly as the protocol tells it to, and
 closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial
-loop during a controller-first upgrade. See [Wire protocol — Versioning](wire-protocol.md#versioning).
+loop during a controller-first upgrade. See [Wire protocol —
+Versioning](wire-protocol.md#versioning).
 
 Agent side:
 
@@ -452,7 +456,8 @@ percentage itself, so retuning a threshold moves every surface at once. See
 Use Docker secrets or mounted secret files for:
 
 - Registry credentials.
-- OIDC client secrets (planned — see [Keys that are planned, not read](#keys-that-are-planned-not-read)).
+- OIDC client secrets (planned — see [Keys that are planned, not
+  read](#keys-that-are-planned-not-read)).
 - SMTP passwords.
 - Webhook tokens.
 - Agent tokens.

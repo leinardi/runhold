@@ -29,13 +29,13 @@ Heads-up:
 #### Opening a session
 
 - The UI opens `GET /api/stream/terminal?containerId=...&cols=...&rows=...&cmd=...` directly (a
-  dedicated WebSocket, not the shared browser event stream logs use). Admin role required (`rbac.RequireRole(identity.RoleAdmin)`);
-  `terminal.enabled: false` also returns 403.
-- Shell selection: with no `cmd`, the agent tries `terminal.default_shells` candidates in order
-  over `ContainerExecCreate`/attach (TTY); the first that starts wins. Every candidate failing (missing binary, exit 126/127) ends the session with
-  `shell_not_found` and the tried list — this
-  is the shell-less/distroless case. Passing `cmd` runs a literal command (split on whitespace, no
-  shell wrapping) as a single attempt, recovering a session in a container with no shell at all.
+  dedicated WebSocket, not the shared browser event stream logs use). Admin role required
+  (`rbac.RequireRole(identity.RoleAdmin)`); `terminal.enabled: false` also returns 403.
+- Shell selection: with no `cmd`, the agent tries `terminal.default_shells` candidates in order over
+  `ContainerExecCreate`/attach (TTY); the first that starts wins. Every candidate failing (missing
+  binary, exit 126/127) ends the session with `shell_not_found` and the tried list — this is the
+  shell-less/distroless case. Passing `cmd` runs a literal command (split on whitespace, no shell
+  wrapping) as a single attempt, recovering a session in a container with no shell at all.
 - The probe trace reaches the browser as `tried`, a list of `{path, found}` in probe order, on the
   `started` and `attached` frames and on the `shell_not_found` error frame. Every candidate that
   failed to start is `found: false`; on success the last entry is the winner with `found: true`,
@@ -57,17 +57,17 @@ reloading the page or losing the network **detaches**; the PTY on the node keeps
 - **States**: `starting` → `attached` ⇄ `detached` → `ending` → ended. One session actor goroutine
   owns every transition, so ordering between input, attachment replacement and end is decided at a
   single point.
-- **Replay**: each session keeps a **256 KiB in-memory ring** of recent output. On attach the
-  buffer is replayed, followed by a resize nudge, after which full-screen programs usually redraw (the ring tail cannot restore terminal mode or
-  scrollback). The buffer is
-  memory-only: it is never persisted, logged, audited, exported, served over REST, or published on
-  the event bus, and it reaches a browser only through an authenticated owner attachment. When
-  output overran the ring, the attach frame carries `replayTruncated` and the UI says so.
+- **Replay**: each session keeps a **256 KiB in-memory ring** of recent output. On attach the buffer
+  is replayed, followed by a resize nudge, after which full-screen programs usually redraw (the ring
+  tail cannot restore terminal mode or scrollback). The buffer is memory-only: it is never
+  persisted, logged, audited, exported, served over REST, or published on the event bus, and it
+  reaches a browser only through an authenticated owner attachment. When output overran the ring,
+  the attach frame carries `replayTruncated` and the UI says so.
 - **Attach fencing**: exactly one attachment at a time. An attach that names the live attachment as
   `previousAttachmentId` is the same client reconnecting and replaces it silently; any other attach
   needs `takeover=true` ("Resume here"), and the displaced socket is told `superseded`. The session
-  remembers the last aborted attachment ID and why, so a retry that names it gets that reason (`superseded`, `slow_client`) instead of an attachment —
-  which is what makes takeover loops
+  remembers the last aborted attachment ID and why, so a retry that names it gets that reason
+  (`superseded`, `slow_client`) instead of an attachment — which is what makes takeover loops
   impossible.
 - **Ownership** is `(identity source, identity actor)`. Only the owner may attach; any admin may
   see a session and end it. **Caveat**: every local-admin login shares the identity
@@ -87,8 +87,8 @@ reloading the page or losing the network **detaches**; the PTY on the node keeps
   carrying its session and previous attachment ID, after revalidating `/api/me`; a panel reopen or
   page reload offers a "Session still running — Resume / New session" prompt from `sessionStorage`.
   There is no cross-tab auto-takeover and no list-based auto-discovery.
-- **Background tabs**: the server drops an attachment whose socket has sent nothing for 120 s (`read_deadline`). A throttled background tab can trip
-  this; the consequence is a detach, not a
+- **Background tabs**: the server drops an attachment whose socket has sent nothing for 120 s
+  (`read_deadline`). A throttled background tab can trip this; the consequence is a detach, not a
   dead PTY, and the tab resumes when it comes back.
 
 #### Ending a session

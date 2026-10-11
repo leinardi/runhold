@@ -83,15 +83,15 @@ excerpt:
   decision (winner `new` with its `text`) or a deferral.
 - You may recommend an option, with a reason. **Never record a choice the user did not make.**
 - Afterwards, for each answer:
-    - record the `decision` (`verdict` with its winner, or `deferral`) with the user's rationale
+  - record the `decision` (`verdict` with its winner, or `deferral`) with the user's rationale
       and today's date;
-    - derive the actions: every source that disagrees with the winner gets one. A `kit` action
+  - derive the actions: every source that disagrees with the winner gets one. A `kit` action
       also gets an `upstream` action for `docs/engineering/design-system-upstream.md`. A silent
       spec gets an action only for a `behavior` or `feature` conflict;
-    - set the status: `decided` for spec, kit, vue or new; `accepted` for keep; `deferred` for a
+  - set the status: `decided` for spec, kit, vue or new; `accepted` for keep; `deferred` for a
       deferral;
-    - run `snapshot <id>`, and `admit <id>` for an accepted cluster;
-    - run `status`.
+  - run `snapshot <id>`, and `admit <id>` for an accepted cluster;
+  - run `status`.
 - Commit the ledger and the baseline together as `test(parity): triage <n> clusters`.
 
 ## Fix

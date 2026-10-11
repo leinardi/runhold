@@ -6,8 +6,8 @@
 
 ### 5.1 Docker Socket Is Highly Privileged
 
-Any component with access to the Docker socket should be treated as highly privileged. In many practical deployments, Docker socket access is
-equivalent to host-root-level power.
+Any component with access to the Docker socket should be treated as highly privileged. In many
+practical deployments, Docker socket access is equivalent to host-root-level power.
 
 Security expectations:
 
@@ -27,7 +27,8 @@ Recommended options:
 - Local admin user as a bootstrap/simple mode.
 - API tokens for automation.
 
-OIDC should be supported as the preferred multi-user authentication integration after the bootstrap/simple mode.
+OIDC should be supported as the preferred multi-user authentication integration after the
+bootstrap/simple mode.
 
 Authentication fails closed. `auth.mode` has no default: an empty or unknown mode is a startup
 error, and the router grants the anonymous admin identity only for the explicit `none` mode —
@@ -74,8 +75,9 @@ grants; otherwise it is refused with 403 `csrf_header_required`. The log-stream 
 are covered like any other. Bearer API tokens, mode `none` and the agent enroll/connect endpoints
 are exempt. The web UI sends the header on every request.
 
-Recommended OIDC configuration shape (canonical schema is in
-[Configuration and Security — Authentication Config Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
+Recommended OIDC configuration shape (canonical schema is in [Configuration and Security —
+Authentication Config
+Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
 
 ```yaml
 auth:
@@ -120,7 +122,8 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 | Configure notifications |  | ✓ |
 | View settings |  | ✓ |
 
-OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at issuance.
+OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at
+issuance.
 
 The Prometheus metrics endpoint (§7.8 of [Metrics](observability/metrics.md)) sits outside this
 role model entirely: it is not mounted under `/api` and carries no auth check of its own — when an
@@ -205,7 +208,8 @@ record, a log line or a sink.
 
 ### 5.7 External Audit Sinks
 
-Audit events should be exportable to external systems because Docker socket access is highly privileged.
+Audit events should be exportable to external systems because Docker socket access is highly
+privileged.
 
 Recommended sinks:
 
@@ -229,7 +233,8 @@ Requirements:
 - Failed sink delivery must not block the original runtime operation.
 - Delivery failures should be visible in health/status pages.
 - Secrets and terminal contents must never be exported.
-- Exported events should include operation IDs so external logs can be correlated with Runhold UI history.
+- Exported events should include operation IDs so external logs can be correlated with Runhold UI
+  history.
 
 **Delivery semantics (as implemented):** best-effort, at-most-once. Each event gets a single
 delivery attempt through a bounded per-sink queue; there is no retry, no outbox, and no replay —

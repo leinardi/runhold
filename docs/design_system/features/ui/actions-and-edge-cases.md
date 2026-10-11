@@ -2,25 +2,28 @@
 
 [Feature index](../README.md) / [UI](README.md) / Actions and Edge Cases
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → open any workload → action bar; overflow `⋯` →
-> dangerous actions → preflight.
-> Preflight implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) — `<ConfirmModal>`.
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> open any workload → action bar; overflow `⋯` → dangerous actions → preflight. Preflight
+> implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx)
+> — `<ConfirmModal>`.
 >
-> **Visual contracts:**
-> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs),
-> states → [`components/states.md`](../../design_system/components/states.md).
+> **Visual contracts:** preflight modal →
+> [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs), states →
+> [`components/states.md`](../../design_system/components/states.md).
 
 ---
 
-This page defines the action-bar pattern, the preflight requirements for dangerous actions, and the ownership- and policy-aware edge cases that
-affect how actions are surfaced. It is the canonical source for action behaviour — other pages should link here rather than restate these rules.
+This page defines the action-bar pattern, the preflight requirements for dangerous actions, and the
+ownership- and policy-aware edge cases that affect how actions are surfaced. It is the canonical
+source for action behaviour — other pages should link here rather than restate these rules.
 
 ## Action Bar Pattern
 
 Every resource detail page should have a fixed or sticky contextual action bar.
 
-This solves the observable-vs-actionable problem by placing safe actions next to the runtime truth that justifies them. Common safe actions remain
-visible; dangerous or rare actions may sit behind a confirmation menu, but never behind a sub-page.
+This solves the observable-vs-actionable problem by placing safe actions next to the runtime truth
+that justifies them. Common safe actions remain visible; dangerous or rare actions may sit behind a
+confirmation menu, but never behind a sub-page.
 
 ### Examples
 
@@ -59,8 +62,8 @@ Action-bar items also drive contextual keyboard shortcuts — see
 
 ## Dangerous-Action Preflight
 
-Any action that removes or replaces runtime state must show a preflight panel before the user confirms. This is the canonical block — other pages
-link here rather than restate it.
+Any action that removes or replaces runtime state must show a preflight panel before the user
+confirms. This is the canonical block — other pages link here rather than restate it.
 
 ```text
 Used by
@@ -76,31 +79,38 @@ Targets that require preflight:
 - Remove or stop a container that backs declared state.
 - Run prune on a node.
 - Force a digest refresh against policy.
-- Revoke an agent's credential (Settings → Agents). It removes no runtime state at all — that is the point of the panel: the preflight says what
-  stops (the session, and every node-local action that depends on it), what does not (everything the host is actually running), and what undoes it
+- Revoke an agent's credential (Settings → Agents). It removes no runtime state at all — that is the
+  point of the panel: the preflight says what stops (the session, and every node-local action that
+  depends on it), what does not (everything the host is actually running), and what undoes it
   (enrolling the same hostname again, which keeps the agent's identity).
 
 ### Blocked verdict
 
-The preflight's last row answers **Blocked?**. When the answer is yes it states the reason and a remedy, the line that says what would unblock
-the action. The confirm button stays on screen and focusable but unavailable (`aria-disabled`), and the footer says why, so an operator never
-meets a button that silently does nothing. Two kinds of block are kept apart:
+The preflight's last row answers **Blocked?**. When the answer is yes it states the reason and a
+remedy, the line that says what would unblock the action. The confirm button stays on screen and
+focusable but unavailable (`aria-disabled`), and the footer says why, so an operator never meets a
+button that silently does nothing. Two kinds of block are kept apart:
 
-- **Hard block** — removal is not supported for the kind, the resource is in use, or Runhold cannot tell whether it is safe. Nothing in the dialog
-  clears it: a hard-blocked dialog offers no override at all, whether or not the resource is also protected. A decided "in use" does not reach the
+- **Hard block** — removal is not supported for the kind, the resource is in use, or Runhold cannot
+  tell whether it is safe. Nothing in the dialog clears it: a hard-blocked dialog offers no override
+  at all, whether or not the resource is also protected. A decided "in use" does not reach the
   dialog; the Remove button carries the reason in its tooltip instead.
-- **Protect label** — the target carries `runhold.prune.protect`. An admin may override it with an explicit checkbox inside the preflight. Ticking
-  it flips the verdict to "Overridden" and enables the confirm, and the override is recorded in the audit event. The checkbox starts unticked
-  every time the dialog opens.
+- **Protect label** — the target carries `runhold.prune.protect`. An admin may override it with an
+  explicit checkbox inside the preflight. Ticking it flips the verdict to "Overridden" and enables
+  the confirm, and the override is recorded in the audit event. The checkbox starts unticked every
+  time the dialog opens.
 
-Where nothing is blocked, the same checkbox can serve as an opt-in for a wider effect, such as including protected objects in a manual prune.
+Where nothing is blocked, the same checkbox can serve as an opt-in for a wider effect, such as
+including protected objects in a manual prune.
 
 ### Discouraged actions
 
-An action that is allowed but rarely right, such as restarting, stopping or removing a Swarm task's container, keeps a factual body and carries
-the steer in a warn note above the scope line: what the operator probably wants instead, and why. The action stays available.
+An action that is allowed but rarely right, such as restarting, stopping or removing a Swarm task's
+container, keeps a factual body and carries the steer in a warn note above the scope line: what the
+operator probably wants instead, and why. The action stays available.
 
-On mobile the preflight is rendered as a bottom sheet — see [Viewports](viewports.md#dangerous-action-preflight).
+On mobile the preflight is rendered as a bottom sheet — see
+[Viewports](viewports.md#dangerous-action-preflight).
 
 Anatomy, variants, copy rules and dismissal:
 [`components/layout.md` — Alert dialogs](../../design_system/components/layout.md#alert-dialogs).
@@ -110,8 +120,9 @@ Visual contract (modal anatomy, IaC-safety reassurance line):
 
 ## Ownership-Aware Actions
 
-Container-level actions depend on what owns the container. The action bar copy and confirmation wording must reflect ownership so the user is never
-surprised by Swarm or Compose reconciling their change away.
+Container-level actions depend on what owns the container. The action bar copy and confirmation
+wording must reflect ownership so the user is never surprised by Swarm or Compose reconciling their
+change away.
 
 For a Swarm task container:
 
@@ -134,8 +145,10 @@ Actions apply directly to this container.
 
 ### Container Action Matrix
 
-The action bar must vary availability, confirmation copy, and post-action expectation by owner. This is the canonical matrix; Container Detail
-([`ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx)) drives its ownership signal and confirmation wording from it.
+The action bar must vary availability, confirmation copy, and post-action expectation by owner. This
+is the canonical matrix; Container Detail
+([`ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx)) drives its
+ownership signal and confirmation wording from it.
 
 | Owner | Restart | Stop | Remove | Post-action expectation |
 | --- | --- | --- | --- | --- |
@@ -143,15 +156,17 @@ The action bar must vary availability, confirmation copy, and post-action expect
 | **Compose** | Allowed, recreate hint | Allowed, recreate hint | Allowed, recreate hint | Compose/IaC may recreate the container later |
 | **Standalone** | Allowed (direct) | Allowed (direct) | Allowed with preflight | No reconciliation — action applies directly |
 
-For Swarm and Compose containers the ownership signal banner and the confirmation copy steer the operator toward the service-level action; for
-standalone containers nothing is discouraged. Every dangerous path still runs the preflight and reassures that the declared IaC / source definition
-is **not** edited. See [Containers](containers.md#ownership-behaviour) for the full per-ownership behaviour table.
+For Swarm and Compose containers the ownership signal banner and the confirmation copy steer the
+operator toward the service-level action; for standalone containers nothing is discouraged. Every
+dangerous path still runs the preflight and reassures that the declared IaC / source definition is
+**not** edited. See [Containers](containers.md#ownership-behaviour) for the full per-ownership
+behaviour table.
 
 ## Disabled-With-Reason Tooltip
 
-An action a surface knows about but cannot run right now must stay **visible but disabled** with a tooltip naming the reason — never hidden, never
-silently inert. Hiding it loses the affordance; an unexplained disabled button looks like a bug. The tooltip states the cause and, where relevant,
-when
+An action a surface knows about but cannot run right now must stay **visible but disabled** with a
+tooltip naming the reason — never hidden, never silently inert. Hiding it loses the affordance; an
+unexplained disabled button looks like a bug. The tooltip states the cause and, where relevant, when
 the action becomes available.
 
 | Disabled because | Tooltip reason |
@@ -164,8 +179,10 @@ the action becomes available.
 | Digest-pinned, nothing to refresh to | `No same-reference digest to refresh to` |
 | Permission denied | `Required role: <role>` (rendered inline, see error states) |
 
-The disabled state is presentational only — it must not look like a failure or a missing feature. Logs/terminal driver and shell reasons are framed as
-expected conditions, not Runhold errors. See [Error, empty, and loading states](error-empty-loading-states.md#logs-support-and-shell-availability).
+The disabled state is presentational only — it must not look like a failure or a missing feature.
+Logs/terminal driver and shell reasons are framed as expected conditions, not Runhold errors. See
+[Error, empty, and loading
+states](error-empty-loading-states.md#logs-support-and-shell-availability).
 
 ## Restart-Is-Technically-an-Update
 
@@ -175,14 +192,16 @@ For Swarm services, the button label should remain:
 Restart
 ```
 
-The confirmation text must spell out that this is a rolling task recreation, not a definition change:
+The confirmation text must spell out that this is a rolling task recreation, not a definition
+change:
 
 ```text
 This will force a rolling task recreation using the existing service definition.
 It does not change the declared image, replicas, mounts, labels, or networks.
 ```
 
-This keeps the user's mental model intact (they pressed Restart) while honouring the IaC-safety invariant in the wording.
+This keeps the user's mental model intact (they pressed Restart) while honouring the IaC-safety
+invariant in the wording.
 
 ## Update-Availability Framing
 
@@ -206,7 +225,8 @@ New major available
 Informational only: automatic major upgrades are disabled
 ```
 
-This separation makes the difference between an action Runhold can take and information it can only surface unambiguous.
+This separation makes the difference between an action Runhold can take and information it can only
+surface unambiguous.
 
 ## Related
 

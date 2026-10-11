@@ -2,8 +2,9 @@
 
 [Feature index](../README.md) / [UI](README.md) / Dashboard
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Dashboard (first screen).
-> Implemented in [`ui_kits/console/Dashboard.jsx`](../../design_system/ui_kits/console/Dashboard.jsx).
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> Dashboard (first screen). Implemented in
+> [`ui_kits/console/Dashboard.jsx`](../../design_system/ui_kits/console/Dashboard.jsx).
 >
 > **Visual contracts:**
 > badges → [`components/badges.md`](../../design_system/components/badges.md),
@@ -12,14 +13,16 @@
 
 ---
 
-The dashboard is **exception-first**: its primary purpose is surfacing problems and maintenance opportunities, not summarising totals.
+The dashboard is **exception-first**: its primary purpose is surfacing problems and maintenance
+opportunities, not summarising totals.
 
 It should answer:
 
 > What needs my attention right now?
 
-The page has a header (H1 "Dashboard" + subtitle with last-check timestamp). Below the header, top to bottom: the inventory strip, Problems,
-Available Maintenance, Recent Activity. There are no filters or search on this page.
+The page has a header (H1 "Dashboard" + subtitle with last-check timestamp). Below the header, top
+to bottom: the inventory strip, Problems, Available Maintenance, Recent Activity. There are no
+filters or search on this page.
 
 ## Inventory strip
 
@@ -32,17 +35,19 @@ A single horizontal row (`.inv-strip`) shows four bare numbers for quick orienta
 - **Nodes** — total Swarm/standalone nodes.
 - **Workloads** — total tracked workloads.
 - **Healthy containers** — running count / total count.
-- **Agents online** — online agent count / total enrolled agent count. Only `online` counts: a degraded agent is
-  connected but cannot reach its Docker daemon, so one degraded agent out of one reads `0/1`.
+- **Agents online** — online agent count / total enrolled agent count. Only `online` counts: a
+  degraded agent is connected but cannot reach its Docker daemon, so one degraded agent out of one
+  reads `0/1`.
 
-Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes,
-Workloads → Workloads, Healthy containers → Containers, and Agents online → Settings → Agents. Agents
-have no page of their own, and Settings → Agents is the one list with a row for every agent the tile
-counts — status and last error included — where Nodes cannot show an agent that never bound to a node. The tile's accessible name carries the
-figure and the destination ("Nodes: 4 · View all nodes"), and a chevron appears on hover and focus
-so the affordance is visible before the click.
+Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes, Workloads →
+Workloads, Healthy containers → Containers, and Agents online → Settings → Agents. Agents have no
+page of their own, and Settings → Agents is the one list with a row for every agent the tile counts
+— status and last error included — where Nodes cannot show an agent that never bound to a node. The
+tile's accessible name carries the figure and the destination ("Nodes: 4 · View all nodes"), and a
+chevron appears on hover and focus so the affordance is visible before the click.
 
-The strip carries **no other actions**: it orients, it does not act. Beyond the strip, counts serve exceptions, not totals.
+The strip carries **no other actions**: it orients, it does not act. Beyond the strip, counts serve
+exceptions, not totals.
 
 ## Problems
 
@@ -69,16 +74,17 @@ page disagreeing with each other about the same host.
 
 ### Signal availability
 
-Problem rows must be backed by current runtime data; the demo must not invent signals that
-the production API cannot return. Every kind the list names is available — twelve problem kinds, the last of them (`agent_degraded`) added after v0.7:
+Problem rows must be backed by current runtime data; the demo must not invent signals that the
+production API cannot return. Every kind the list names is available — twelve problem kinds, the
+last of them (`agent_degraded`) added after v0.7:
 
 - Replica deficits, active rollback phases, failed tasks, offline agents, registry/image failures,
   and failed or partial prune runs.
-- Degraded agents, as their own kind (`agent_degraded`) rather than a variant of `agent_offline`: the
-  agent is connected but cannot reach its local Docker daemon, and the row's detail carries the daemon
-  error (credentials in a `DOCKER_HOST` URL redacted). Its container rows and disk reading are not
-  reported, for the same reason an offline agent's are not: its collector has stopped, so they are
-  frozen. The row has no `since` — nothing records when the agent became degraded.
+- Degraded agents, as their own kind (`agent_degraded`) rather than a variant of `agent_offline`:
+  the agent is connected but cannot reach its local Docker daemon, and the row's detail carries the
+  daemon error (credentials in a `DOCKER_HOST` URL redacted). Its container rows and disk reading
+  are not reported, for the same reason an offline agent's are not: its collector has stopped, so
+  they are frozen. The row has no `since` — nothing records when the agent became degraded.
 - Unhealthy and restarting containers, from the health verdict and restart counter the agent's
   inventory now reports. Only a container the engine is currently running is read: Docker keeps a
   stopped container's last verdict, and reporting that would raise a danger row from a health check
@@ -98,19 +104,20 @@ the production API cannot return. Every kind the list names is available — twe
 - Failed-task reasons may be shown from service forensics when Docker reports one. `OOMKilled`
   is detail text, not a separately guaranteed condition.
 
-The section has a header row — icon + "Problems" label + danger count badge. If there are problems, they render inside a single `.card` as clickable
-`.prob-row` rows. Each row contains:
+The section has a header row — icon + "Problems" label + danger count badge. If there are problems,
+they render inside a single `.card` as clickable `.prob-row` rows. Each row contains:
 
 - A coloured icon tile (danger or warn severity).
 - A name and detail line.
 - A categorical tag pill (e.g., "Swarm service", "Node", "Image refresh").
 - A right chevron (`›`).
 
-Clicking a row navigates directly to the affected workload, container, node, or job. For offline- and degraded-agent rows, the link targets the
-affected node
-detail, or Settings → Agents when the agent is bound to no node (Docker unreachable since its first start); node-local actions (logs, terminal, prune)
-remain disabled until the agent reconnects (offline) or reaches its Docker daemon again (degraded). See
-[Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix.
+Clicking a row navigates directly to the affected workload, container, node, or job. For offline-
+and degraded-agent rows, the link targets the affected node detail, or Settings → Agents when the
+agent is bound to no node (Docker unreachable since its first start); node-local actions (logs,
+terminal, prune) remain disabled until the agent reconnects (offline) or reaches its Docker daemon
+again (degraded). See [Nodes — Agent status](nodes.md#agent-status) for the canonical
+Online/Degraded/Offline matrix.
 
 When the Problems section has no rows, the empty-state copy is defined in
 [Error, empty, and loading states](error-empty-loading-states.md#empty).
@@ -141,16 +148,18 @@ controller's own `ui-only` release notification shows. Adopting a major means ch
 image reference, which is the deployment's change to make. Only `major-available` earns a row: a
 newer minor or patch is reported on the image and workload surfaces, not raised here.
 
-The section uses the same card pattern as Problems, but rows are **not clickable**. Each is a `.maint-opp` row containing:
+The section uses the same card pattern as Problems, but rows are **not clickable**. Each is a
+`.maint-opp` row containing:
 
 - An icon tile.
 - A name and explanation line.
-- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** / **"Preview & run prune"** depending on opportunity type.
+- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** / **"Preview
+  & run prune"** depending on opportunity type.
 
 ## Recent Activity
 
-Show the last 5 activity entries rendered using the shared **ActivityRows** component inside a `.card`. A **"View all"** link at the bottom of the
-card navigates to the full Activity page.
+Show the last 5 activity entries rendered using the shared **ActivityRows** component inside a
+`.card`. A **"View all"** link at the bottom of the card navigates to the full Activity page.
 
 Examples:
 

@@ -74,8 +74,8 @@ WS /api/stream/events
 WS /api/stream/terminal
 ```
 
-Browser log viewers create and stop streams with REST. Log chunks are delivered as `logs.chunk` / `logs.end` events on `/api/stream/events`.
-Terminal sessions use WebSockets.
+Browser log viewers create and stop streams with REST. Log chunks are delivered as `logs.chunk` /
+`logs.end` events on `/api/stream/events`. Terminal sessions use WebSockets.
 
 ## CLI Companion
 
@@ -93,7 +93,8 @@ runhold job run nightly-image-refresh
 runhold prune plan node-1
 ```
 
-The CLI should use the same API, authentication model, authorization checks, and audit path as the web UI.
+The CLI should use the same API, authentication model, authorization checks, and audit path as the
+web UI.
 
 ## Persistence
 
@@ -119,7 +120,8 @@ Avoid storing:
 
 ## Registry Integration
 
-Registry logic should support Docker Hub, GHCR, Quay, GitLab Registry, private registries, and Docker-compatible OCI registries.
+Registry logic should support Docker Hub, GHCR, Quay, GitLab Registry, private registries, and
+Docker-compatible OCI registries.
 
 Core features:
 
@@ -152,14 +154,16 @@ Reasons:
 
 The scheduler uses robfig/cron (5-field standard cron) and runs inside the controller process.
 
-See [Maintenance](../maintenance.md) for the canonical scheduler configuration schema, job types, and YAML examples. The backend wires
-`maintenance.digest_refresh`, `maintenance.prune`, and the generic `maintenance.jobs` list into this runner.
+See [Maintenance](../maintenance.md) for the canonical scheduler configuration schema, job types,
+and YAML examples. The backend wires `maintenance.digest_refresh`, `maintenance.prune`, and the
+generic `maintenance.jobs` list into this runner.
 
 ## Metrics
 
 Expose Prometheus metrics from the controller.
 
-See [Prometheus Metrics](../observability/metrics.md) for the canonical metric list. Key controller-side metrics:
+See [Prometheus Metrics](../observability/metrics.md) for the canonical metric list. Key
+controller-side metrics:
 
 ```text
 runhold_agent_connected

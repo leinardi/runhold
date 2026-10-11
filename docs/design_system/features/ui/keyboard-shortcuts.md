@@ -2,38 +2,46 @@
 
 [Feature index](../README.md) / [UI](README.md) / Keyboard Shortcuts
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → press `?` anywhere for the contextual overlay.
-> Implemented in [`ui_kits/console/App.jsx`](../../design_system/ui_kits/console/App.jsx) — global keyboard handler.
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> press `?` anywhere for the contextual overlay. Implemented in
+> [`ui_kits/console/App.jsx`](../../design_system/ui_kits/console/App.jsx) — global keyboard
+> handler.
 
 ---
 
-Runhold is an operations console for power users. Common navigation and contextual actions must be reachable from the keyboard so operators do not
-need to leave the home row. Shortcuts are desktop and tablet (with attached keyboard) only; mobile uses the gestures defined in
+Runhold is an operations console for power users. Common navigation and contextual actions must be
+reachable from the keyboard so operators do not need to leave the home row. Shortcuts are desktop
+and tablet (with attached keyboard) only; mobile uses the gestures defined in
 [Viewports](viewports.md#touch-targets-and-gestures).
 
 ## Discoverability
 
-Pressing `?` anywhere in the app opens a contextual overlay that lists every shortcut available in the current view. This is mandatory — shortcuts
-that are not discoverable hurt new users. The overlay groups shortcuts by category and reflects the current row/detail context (e.g. when a workload
-row is focused, the overlay shows `L` Logs, `T` Terminal, etc.).
+Pressing `?` anywhere in the app opens a contextual overlay that lists every shortcut available in
+the current view. This is mandatory — shortcuts that are not discoverable hurt new users. The
+overlay groups shortcuts by category and reflects the current row/detail context (e.g. when a
+workload row is focused, the overlay shows `L` Logs, `T` Terminal, etc.).
 
 ## Conflict Rule
 
-Shortcuts must never fire while a text input, textarea, code editor, or terminal pane is focused. Use the standard `Esc` to drop focus before
-issuing a shortcut.
+Shortcuts must never fire while a text input, textarea, code editor, or terminal pane is focused.
+Use the standard `Esc` to drop focus before issuing a shortcut.
 
-Two further cases follow from the same principle — a shortcut may not take a key its target already owns:
+Two further cases follow from the same principle — a shortcut may not take a key its target already
+owns:
 
-- **While a dialog, drawer or overlay is open**, the contextual keys (`j`/`k`/`Enter`/`Esc`, the letter actions, `F`) reach only that dialog. The
-  surface behind it does not move, open, or act — an `x` read off the shortcut overlay must not open a removal preflight the operator cannot see.
-- **`Enter` belongs to whatever is focused.** With a button, link, tab or menu item focused, `Enter` activates it; only when focus is on the row
-  itself (or nowhere in particular) does `Enter` open the focused row.
+- **While a dialog, drawer or overlay is open**, the contextual keys (`j`/`k`/`Enter`/`Esc`, the
+  letter actions, `F`) reach only that dialog. The surface behind it does not move, open, or act —
+  an `x` read off the shortcut overlay must not open a removal preflight the operator cannot see.
+- **`Enter` belongs to whatever is focused.** With a button, link, tab or menu item focused, `Enter`
+  activates it; only when focus is on the row itself (or nowhere in particular) does `Enter` open
+  the focused row.
 
-- **`Esc` in an alert dialog belongs to the dialog.** It cancels the dialog and reaches nothing behind it: the dialog takes the key before any
-  other handler sees it, so one press never also steps the runtime panel down or gives up row focus.
+- **`Esc` in an alert dialog belongs to the dialog.** It cancels the dialog and reaches nothing
+  behind it: the dialog takes the key before any other handler sees it, so one press never also
+  steps the runtime panel down or gives up row focus.
 
-The `?` overlay is sampled the moment before it opens, so it lists what a key would have reached: with a drawer or a confirmation already on screen
-it shows that surface's keys, not the page's.
+The `?` overlay is sampled the moment before it opens, so it lists what a key would have reached:
+with a drawer or a confirmation already on screen it shows that surface's keys, not the page's.
 
 ## Global Navigation
 
@@ -70,8 +78,8 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 ## Row and Detail Actions
 
 When a row or detail view is focused, these keys trigger the matching action-bar items defined in
-[Actions and edge cases](actions-and-edge-cases.md#examples). The set surfaced depends on the resource type; the contextual overlay (`?`) lists
-the actual bindings.
+[Actions and edge cases](actions-and-edge-cases.md#examples). The set surfaced depends on the
+resource type; the contextual overlay (`?`) lists the actual bindings.
 
 | Key | Action |
 | --- | --- |

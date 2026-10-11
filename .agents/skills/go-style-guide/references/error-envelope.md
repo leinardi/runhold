@@ -43,11 +43,11 @@ The two mappers that fall through to a 500, `apierr.WriteDispatchError` and
 different shapes because they fail at different moments:
 
 - `WriteDispatchError` reports an action that was sent, so its action is always
-  `"dispatch " + string(...)` with the `wire.ActionType` being sent — `"dispatch container.restart"`.
-  Do not hand-write English there: the log line, the audit row and the agent must all spell the
-  action the same way. Take the constant from whoever owns the dispatch — a handler that reports on
-  a dispatch another package issues references that package's constant rather than repeating its
-  value.
+  `"dispatch " + string(...)` with the `wire.ActionType` being sent —
+  `"dispatch container.restart"`. Do not hand-write English there: the log line, the audit row and
+  the agent must all spell the action the same way. Take the constant from whoever owns the dispatch
+  — a handler that reports on a dispatch another package issues references that package's constant
+  rather than repeating its value.
 - `WriteRouteError` fails while deciding *which agent* should receive the action, before any
   dispatch exists, so there is no `wire.ActionType` to name. Its action is an ordinary verb phrase
   for the routing — `"route volume removal"`, `"route config inspect to a manager"`.

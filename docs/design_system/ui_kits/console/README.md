@@ -1,14 +1,14 @@
 # Runhold Console — UI kit
 
 High-fidelity, interactive recreation of the **Runhold runtime console**. This is a cosmetic
-prototype (mock data, no real Docker connection) that demonstrates the product's screens, components,
-and signature safe-action flows so they can be translated into the production Vue 3 + Vite stack using
-shadcn-vue components on Reka UI primitives.
+prototype (mock data, no real Docker connection) that demonstrates the product's screens,
+components, and signature safe-action flows so they can be translated into the production Vue 3 +
+Vite stack using shadcn-vue components on Reka UI primitives.
 
 ## Run it
 
-Open `index.html`. It loads React 18 + Babel from CDN, Lucide for icons, the design-system tokens (`../../colors_and_type.css`), and the kit styles
-(`console.css`).
+Open `index.html`. It loads React 18 + Babel from CDN, Lucide for icons, the design-system tokens
+(`../../colors_and_type.css`), and the kit styles (`console.css`).
 
 ## Try the flows
 
@@ -17,53 +17,57 @@ Resources · Nodes · Maintenance · Activity · Settings** (no Docs item; docs 
 targets only).
 
 - **Dashboard** is exception-first: a small inventory strip, then **Problems** (clickable rows that
-  jump to the affected workload/node), **Available maintenance** (digest refreshes + configured prune
-  previews, plus the new-major row that shipped in v0.7), and a compact **Recent activity**
+  jump to the affected workload/node), **Available maintenance** (digest refreshes + configured
+  prune previews, plus the new-major row that shipped in v0.7), and a compact **Recent activity**
   stream. Shows a **loading skeleton** on first paint. The inventory strip's tiles are entry points:
-  each navigates to the list view that owns that resource (Agents → Nodes, which is where agent state
-  is a column).
-- **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status badges, an **Update** column that always discloses the
-  policy outcome, node chips, and the canonical quick-action
-  toolbar (Logs / Restart / Refresh digest / ⋯).
-- **Open a workload** → detail with the canonical action bar, an **Image & update** panel (declared /
-  running / remote digest + framing), and **Update & rollback** forensics (open `traefik`).
-- **Refresh a digest** → a dangerous-action **preflight** names the new digest target and the rolling-
-  restart cost, reassures IaC is untouched → status resolves with a *View in activity* toast (the action
-  is recorded in the Activity log, not surfaced as a runtime condition badge).
+  each navigates to the list view that owns that resource (Agents → Nodes, which is where agent
+  state is a column).
+- **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status
+  badges, an **Update** column that always discloses the policy outcome, node chips, and the
+  canonical quick-action toolbar (Logs / Restart / Refresh digest / ⋯).
+- **Open a workload** → detail with the canonical action bar, an **Image & update** panel (declared
+  / running / remote digest + framing), and **Update & rollback** forensics (open `traefik`).
+- **Refresh a digest** → a dangerous-action **preflight** names the new digest target and the
+  rolling- restart cost, reassures IaC is untouched → status resolves with a *View in activity*
+  toast (the action is recorded in the Activity log, not surfaced as a runtime condition badge).
 - **Containers** — instance-scoped escape hatch with a full **Actions** column (Logs / Terminal /
   Restart / Inspect; disabled on offline-agent rows). Owner uses the canonical workload-type label.
-- **Resources** — Networks / Volumes / Configs / Secrets / Images; removals open the dangerous-action **preflight**. Secrets show metadata only.
-  Images follow the column contract in `features/ui/resources.md` — identity (reference · registry) →
-  verdict (update state · release) → weight and failure (size · failure) → governance (policy source) →
-  evidence (running digest · remote digest) → freshness (last checked) → blast radius (used by) →
-  actions. **Release** and **Update state** stay separate columns: one says whether the tag already
-  running has moved, the other whether a newer version exists behind a different tag, and only the
-  first is something Runhold can act on. **Re-check** is monitor-only with inline button progress, and
-  a **Check failed** chip finds the failed rows across a long list. **Inspect** and **Show consumers**
-  are the same read-only pair on every tab: both open the shared runtime panel in resource mode (**Consumers | Inspect**) — Inspect prints
-  `docker <kind> inspect` JSON (secrets stay metadata-only),
-  Consumers lists the workloads that declare the object, derived from the workload specs (networks /
-  volume mounts / configs / secrets / image ref), each row opening that workload. **Safe to remove?**
-  has three states: an offline or incomplete consumer inventory reports **Unknown**, never safe.
+- **Resources** — Networks / Volumes / Configs / Secrets / Images; removals open the
+  dangerous-action **preflight**. Secrets show metadata only. Images follow the column contract in
+  `features/ui/resources.md` — identity (reference · registry) → verdict (update state · release) →
+  weight and failure (size · failure) → governance (policy source) → evidence (running digest ·
+  remote digest) → freshness (last checked) → blast radius (used by) → actions. **Release** and
+  **Update state** stay separate columns: one says whether the tag already running has moved, the
+  other whether a newer version exists behind a different tag, and only the first is something
+  Runhold can act on. **Re-check** is monitor-only with inline button progress, and a **Check
+  failed** chip finds the failed rows across a long list. **Inspect** and **Show consumers** are the
+  same read-only pair on every tab: both open the shared runtime panel in resource mode
+  (**Consumers | Inspect**) — Inspect prints `docker <kind> inspect` JSON (secrets stay
+  metadata-only), Consumers lists the workloads that declare the object, derived from the workload
+  specs (networks / volume mounts / configs / secrets / image ref), each row opening that workload.
+  **Safe to remove?** has three states: an offline or incomplete consumer inventory reports
+  **Unknown**, never safe.
 - **Nodes → a row** → node detail with **agent status** + expandable **prune preview**. `helios` is
-  offline: its detail, the `redis-cache` / `rabbitmq` workloads, and instance rows show **stale** markers
-  and **disabled** actions with reason tooltips.
-- **Agent-offline banner** is always shown under the top bar while an agent is unreachable (assertive),
-  with *View node →*. **Connection lost** — use the sidebar **Demo state** switch (kit-only debug
-  scaffolding, not a product control) to toggle the controller-unreachable banner. The top-bar health
-  indicator opens a **diagnostics dropdown** (controller readiness, event stream, cached-data
-  freshness, agent roll-up, last scan) — read-only detail behind the one-word summary.
-- **Command palette** — `Ctrl+K` / `⌘K` or `/`; destructive commands are tagged *confirm* and open the same
-  preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
+  offline: its detail, the `redis-cache` / `rabbitmq` workloads, and instance rows show **stale**
+  markers and **disabled** actions with reason tooltips.
+- **Agent-offline banner** is always shown under the top bar while an agent is unreachable
+  (assertive), with *View node →*. **Connection lost** — use the sidebar **Demo state** switch
+  (kit-only debug scaffolding, not a product control) to toggle the controller-unreachable banner.
+  The top-bar health indicator opens a **diagnostics dropdown** (controller readiness, event stream,
+  cached-data freshness, agent roll-up, last scan) — read-only detail behind the one-word summary.
+- **Command palette** — `Ctrl+K` / `⌘K` or `/`; destructive commands are tagged *confirm* and open
+  the same preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and
+  `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
-  unavailable** state) and a resumable **terminal/exec** session — the shell is **auto-detected** by probing
-  the policy candidates in order (read-out, not a picker), with a custom-command override and a **no shell found** recovery state listing every
-  candidate tried. Drive all three from *Demo state →
-  Terminal shell detection*.
-- **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
-  detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
-- **Settings → Appearance** owns the full **theme** selector (**System / Light / Dark**) and reduce-motion;
-  the top bar includes a quick theme-cycle button that uses the same theme state.
+  unavailable** state) and a resumable **terminal/exec** session — the shell is **auto-detected** by
+  probing the policy candidates in order (read-out, not a picker), with a custom-command override
+  and a **no shell found** recovery state listing every candidate tried. Drive all three from *Demo
+  state → Terminal shell detection*.
+- **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a
+  result detail column; filters include Resource / Node / Action type / Result / Trigger / Time
+  range.
+- **Settings → Appearance** owns the full **theme** selector (**System / Light / Dark**) and
+  reduce-motion; the top bar includes a quick theme-cycle button that uses the same theme state.
 
 > **Bundle note:** `docs/design_system/_ds_bundle.js` is an upstream Claude Design export, not built
 > from this directory by any repo script. Edits made to the `.jsx` sources here reach `index.html`
@@ -110,7 +114,8 @@ targets only).
 
 ## Detail pages & state coverage
 
-Workload, Container, and Maintenance-job detail share one **single-scroll pattern**: a sticky identity
+Workload, Container, and Maintenance-job detail share one **single-scroll pattern**: a sticky
+identity
 
 - canonical action band → only the state signals that apply right now (most-urgent first, always
   icon + text, never color alone) → a grid of grouped spec sections, activity/timeline last. Unknown
@@ -124,21 +129,23 @@ Workload, Container, and Maintenance-job detail share one **single-scroll patter
   directly. Runtime actions disable on offline agents (inventory stays read-only + stale-marked).
 - **Maintenance:** one verb — **Dry run** (never "preview"); scans have no dry run (already
   non-mutating). `file`-configured jobs disable Enable/Edit/Delete with a reason tooltip; `ui` jobs
-  are fully editable. Run progress is inline on the button (`Run now → Running… → Done ✓`), not modal.
+  are fully editable. Run progress is inline on the button (`Run now → Running… → Done ✓`), not
+  modal.
 - **State galleries:** `preview/detail-states.html` (all detail states incl. offline, failed,
   rollback, registry-auth, distroless/no-shell, unsupported-logging-driver, digest-pinned) and
   `preview/maintenance-job.html` (job spec card).
 
 ## Notes for production
 
-- The **pickers** (`DatePicker` / `TimePicker` / `RangePicker`) are styled in `pickers.css`, entirely
-  on design-system tokens. `RangePicker` portals its popover to `<body>` so it never clips against the
-  runtime panel; it composes the other two rather than reimplementing date/time logic. A standalone gallery of
-  all three (states, formats, presets, inline/popover) lives in `preview/pickers.html`.
-- Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
-  real ES modules / SFCs.
-- Icons are Lucide; in Vue use `@lucide/vue` with `stroke-width="1.75"`. `index.html` pins the Lucide version `web/`
-  resolves for `@lucide/vue`; bump both together.
+- The **pickers** (`DatePicker` / `TimePicker` / `RangePicker`) are styled in `pickers.css`,
+  entirely on design-system tokens. `RangePicker` portals its popover to `<body>` so it never clips
+  against the runtime panel; it composes the other two rather than reimplementing date/time logic. A
+  standalone gallery of all three (states, formats, presets, inline/popover) lives in
+  `preview/pickers.html`.
+- Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production,
+  use real ES modules / SFCs.
+- Icons are Lucide; in Vue use `@lucide/vue` with `stroke-width="1.75"`. `index.html` pins the
+  Lucide version `web/` resolves for `@lucide/vue`; bump both together.
 - Components are intentionally cosmetic — wire real state to TanStack Query and the Runhold API.
-- All destructive actions route through `ConfirmModal` with an explicit blast-radius description and an
-  IaC-safety reassurance line. Keep that pattern.
+- All destructive actions route through `ConfirmModal` with an explicit blast-radius description and
+  an IaC-safety reassurance line. Keep that pattern.

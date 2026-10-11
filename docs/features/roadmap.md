@@ -28,41 +28,47 @@
 - SQLite persistence + schema migrations (migration tool: decide `goose` vs `atlas` during early
   implementation; see [Technical stack — Decisions](technical-stack/decisions.md)).
 - mTLS or agent-token auth, agent enrollment.
-- Reverse connection mode (agent dials controller). Direct mode (controller → agent) is explicitly out of scope for v0.1; reverse-only is the default.
+- Reverse connection mode (agent dials controller). Direct mode (controller → agent) is explicitly
+  out of scope for v0.1; reverse-only is the default.
 - Integration-test harness: two-tier DinD (default, CI) + Multipass (high-fidelity local). See
   [Technical stack — Testing](technical-stack/testing.md).
 
 **UI shell (ships with v0.1):**
 
-- Navigation: sidebar (Dashboard / Workloads / Containers / Resources / Nodes / Maintenance / Activity
-  / Settings), top bar (global search, command palette entry, user/session controls, optional health
-  indicator). See [UI — Navigation](ui/navigation.md).
+- Navigation: sidebar (Dashboard / Workloads / Containers / Resources / Nodes / Maintenance /
+  Activity / Settings), top bar (global search, command palette entry, user/session controls,
+  optional health indicator). See [UI — Navigation](ui/navigation.md).
 - Dashboard (exception-first: problems, available maintenance, recent activity). See
   [UI — Dashboard](ui/dashboard.md).
-- Workloads abstraction page (Swarm service + standalone container grouping; Compose grouping deferred
-  to v0.6). See [UI — Workloads](ui/workloads.md). The Workloads card renders prototype-faithful
-  placeholders for cpu, node chips (task-join), drift badges, and update-policy pills that become live in
-  later milestones. The "Updates available" filter chip is wired now and reports 0 until v0.2.
+- Workloads abstraction page (Swarm service + standalone container grouping; Compose grouping
+  deferred to v0.6). See [UI — Workloads](ui/workloads.md). The Workloads card renders
+  prototype-faithful placeholders for cpu, node chips (task-join), drift badges, and update-policy
+  pills that become live in later milestones. The "Updates available" filter chip is wired now and
+  reports 0 until v0.2.
 - Containers page.
 - Nodes page.
-- Resources page: networks, volumes, configs, secrets, images. See [UI — Resources](ui/resources.md).
-  Images table columns: Reference, Registry, Update state, Failure, Policy source, Running digest,
-  Remote digest, Last checked, Used by, Actions. Platform is surfaced via multi-arch row expansion.
-  Image Size column is not part of v0.1 — it requires an extra registry manifest round-trip per
-  image — and shipped in v0.7 (see [§16.7](#167-version-07-release-detection--done)).
+- Resources page: networks, volumes, configs, secrets, images. See [UI —
+  Resources](ui/resources.md). Images table columns: Reference, Registry, Update state, Failure,
+  Policy source, Running digest, Remote digest, Last checked, Used by, Actions. Platform is surfaced
+  via multi-arch row expansion. Image Size column is not part of v0.1 — it requires an extra
+  registry manifest round-trip per image — and shipped in v0.7 (see
+  [§16.7](#167-version-07-release-detection--done)).
 - Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
-- Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
-  See [UI — Activity and settings](ui/activity-settings.md).
-- Panels and overlays: runtime drawer (logs, terminal, inspect tabs), full-screen workspace, contextual inspect
-  (Pretty | Raw JSON | Diff). See [UI — Panels and overlays](ui/panels-and-overlays.md).
+- Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side
+  editing). See [UI — Activity and settings](ui/activity-settings.md).
+- Panels and overlays: runtime drawer (logs, terminal, inspect tabs), full-screen workspace,
+  contextual inspect (Pretty | Raw JSON | Diff). See [UI — Panels and
+  overlays](ui/panels-and-overlays.md).
 - Action bar + dangerous-action preflight (used-by / protected labels / last-seen-used /
-  what-will-happen / blocked reason). See [UI — Actions and edge cases](ui/actions-and-edge-cases.md).
+  what-will-happen / blocked reason). See [UI — Actions and edge
+  cases](ui/actions-and-edge-cases.md).
 - Command palette (Ctrl+K / Cmd+K) and global search. See
   [UI — Command palette and search](ui/command-search.md).
 - Keyboard-shortcuts overlay (`?`) + Gmail-style `g`-chord global navigation. See
   [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
-- Dark mode / theme selector (System / Light / Dark), persisted per browser (localStorage); per-account server-side preferences deferred until a user-preferences schema lands. See
-  [UI — Theming](ui/theming-and-i18n.md).
+- Dark mode / theme selector (System / Light / Dark), persisted per browser (localStorage);
+  per-account server-side preferences deferred until a user-preferences schema lands. See [UI —
+  Theming](ui/theming-and-i18n.md).
 - In-app notifications substrate: toasts, banners, inline indicators. See
   [UI — Notifications and toasts](ui/notifications-and-toasts.md).
 - Error, empty, and loading states: skeletons, stale-data badges, connection-lost banner,
@@ -75,22 +81,25 @@
 
 **Frontend detail screens (ported to Vue 3 with v0.1 data):**
 
-- **Workload Detail** (`WorkloadDetailPage.vue`) — single-scroll page with sticky identity + action band,
-  Signal banner stack, and 10-section 12-column grid. Wired: `getService`, `inspectService`, `listTasks`,
-  `listAuditEvents`, `listAgents`, `listNodes`. Fields deferred at the time were badged `[vX.Y]`; each has since shipped:
-    - Update forensics section (declared/resolved/previous digest, rollback phase, failed tasks) → v0.2.
-    - Refresh digest action → v0.2.
-    - Runtime metrics (CPU% / Mem) → v0.5.
-    - Terminal action → v0.3.
-    - Compose service grouping → v0.6.
-- **Container Detail** (`ContainerDetailPage.vue`) — single-scroll page with sticky identity + action band,
-  always-on ownership Signal (Swarm / Compose / Standalone), state-driven Signal stack, and 14-section
-  12-column grid. Wired: `getContainer`, `inspectContainer`, `listAuditEvents`, `listAgents`, `listNodes`,
-  `getService` (lazy), `listContainers` (lazy), `listTasks` (lazy). Deferred fields:
-    - Registry-update / drift markers → v0.2.
-    - Terminal action → v0.3.
-    - Live CPU% / Mem metrics → v0.5.
-    - Compose sibling grouping → v0.6.
+- **Workload Detail** (`WorkloadDetailPage.vue`) — single-scroll page with sticky identity + action
+  band, Signal banner stack, and 10-section 12-column grid. Wired: `getService`, `inspectService`,
+  `listTasks`, `listAuditEvents`, `listAgents`, `listNodes`. Fields deferred at the time were badged
+  `[vX.Y]`; each has since shipped:
+  - Update forensics section (declared/resolved/previous digest, rollback phase, failed tasks) →
+    v0.2.
+  - Refresh digest action → v0.2.
+  - Runtime metrics (CPU% / Mem) → v0.5.
+  - Terminal action → v0.3.
+  - Compose service grouping → v0.6.
+- **Container Detail** (`ContainerDetailPage.vue`) — single-scroll page with sticky identity +
+  action band, always-on ownership Signal (Swarm / Compose / Standalone), state-driven Signal stack,
+  and 14-section 12-column grid. Wired: `getContainer`, `inspectContainer`, `listAuditEvents`,
+  `listAgents`, `listNodes`, `getService` (lazy), `listContainers` (lazy), `listTasks` (lazy).
+  Deferred fields:
+  - Registry-update / drift markers → v0.2.
+  - Terminal action → v0.3.
+  - Live CPU% / Mem metrics → v0.5.
+  - Compose sibling grouping → v0.6.
 
 See [Architecture](architecture.md) and [Deployment example](deployment-example.md) for the binary /
 container topology.
@@ -114,13 +123,13 @@ Features:
 - Update operation history.
 - Registry auth basics.
 - Dashboard surfacing of image-refresh failures and registry auth failures.
-- Workloads card update-policy pills (Current / Update available / Semver-pinned / Pinned / Monitor /
-  Registry auth failed) become live; the "Force refresh against policy" overflow action becomes visible
-  for Semver-pinned and Monitor states (resolves registry digest against the tag and dispatches,
-  bypassing the policy gate). Digest-only pinned refs (`repo/img@sha256:…`) display as a read-only
-  Pinned badge — no force refresh because there is no mutable tag to resolve. Major detection and its
-  pill landed in v0.7 (§16.7). Registry failure states (auth-failed, forbidden, registry-error,
-  manifest-mismatch) are not override-eligible — they display as read-only badges.
+- Workloads card update-policy pills (Current / Update available / Semver-pinned / Pinned / Monitor
+  / Registry auth failed) become live; the "Force refresh against policy" overflow action becomes
+  visible for Semver-pinned and Monitor states (resolves registry digest against the tag and
+  dispatches, bypassing the policy gate). Digest-only pinned refs (`repo/img@sha256:…`) display as a
+  read-only Pinned badge — no force refresh because there is no mutable tag to resolve. Major
+  detection and its pill landed in v0.7 (§16.7). Registry failure states (auth-failed, forbidden,
+  registry-error, manifest-mismatch) are not override-eligible — they display as read-only badges.
 - Registry interop: generic OCI client via go-containerregistry (Docker Hub, GHCR, GitLab Registry,
   Quay, private registries); unit-tested. Live cross-registry integration tests deferred.
 
@@ -155,12 +164,14 @@ minimum gate; OIDC is not required. See [Security](security.md#53-authorization)
 - Job locking: no concurrent digest refresh (scheduled/manual triggers arbitrate through the same
   lock; the loser is skipped and recorded, never queued). Scan never conflicts — it is read-only.
   No-concurrent-same-node-prune and prune-blocked-while-refresh-running are deferred to v0.4b; the
-  lock matrix's conflict check is already the extension seam for it. See [Maintenance](maintenance.md).
+  lock matrix's conflict check is already the extension seam for it. See
+  [Maintenance](maintenance.md).
 - Durable maintenance run reports (per-run summary + per-resource detail; separate from audit log;
-  linked from Activity). See [Maintenance](maintenance.md) and [UI — Maintenance](ui/maintenance.md).
-- Complete dynamic command-palette candidate registry: generated navigation commands, runtime objects,
-  shared action-bar actions, audit/event targets, digest-refresh opportunities, and maintenance jobs.
-  See [UI — Command palette and search](ui/command-search.md).
+  linked from Activity). See [Maintenance](maintenance.md) and [UI —
+  Maintenance](ui/maintenance.md).
+- Complete dynamic command-palette candidate registry: generated navigation commands, runtime
+  objects, shared action-bar actions, audit/event targets, digest-refresh opportunities, and
+  maintenance jobs. See [UI — Command palette and search](ui/command-search.md).
 
 **v0.4b — Prune:** ✅ **Done**
 
@@ -170,22 +181,23 @@ minimum gate; OIDC is not required. See [Security](security.md#53-authorization)
   `POST /api/nodes/{id}/prune/plan`. CLI (`runhold prune plan <node>`) deferred to the broader admin
   CLI; the API it would call ships now.
 - `runhold.prune.protect` label enforcement — protected resources blocked from scheduled prune;
-  manual override requires admin role + dangerous-action preflight; produces `prune.protect_override`
-  audit event. See [Labels](labels.md).
+  manual override requires admin role + dangerous-action preflight; produces
+  `prune.protect_override` audit event. See [Labels](labels.md).
 - Volume-prune opt-in: disabled by default; requires explicit acknowledgement string. See
   [Maintenance](maintenance.md) and [Edge cases](edge-cases.md).
 
 **v0.4c — Scoped policies + notifications:** ✅ **Done**
 
 - Scoped maintenance policies (`runhold.scope` label) for digest refresh and prune (node-scope).
-- Initial notification channels: Email, Webhook, Gotify, Apprise. See [Notifications](notifications.md).
+- Initial notification channels: Email, Webhook, Gotify, Apprise. See
+  [Notifications](notifications.md).
 - Canonical event names registered: `digest_refresh.applied/skipped/failed`, `image_scan.completed`,
   `release.major_available`, `release.minor_patch_available`,
   `prune.completed/threshold_exceeded/failed`, `service.update_failed`, `service.rolled_back`,
   `agent.offline`, `node.unhealthy`. Emitters ship only for events with an existing runtime signal
   (`digest_refresh.*`, `image_scan.completed`, `prune.*`, `agent.offline`, `node.unhealthy`);
-  `service.update_failed`/`service.rolled_back` emitters landed with v0.5 drift detection, `release.*`
-  with v0.7 (§16.7). See [Notifications](notifications.md).
+  `service.update_failed`/`service.rolled_back` emitters landed with v0.5 drift detection,
+  `release.*` with v0.7 (§16.7). See [Notifications](notifications.md).
 - Notification deduplication + throttling: default 15-minute dedup window; `agent.offline`
   flap-suppression window (default 5 min). See [Notifications](notifications.md).
 - Notification routing config, including explicit suppression (`send_to: []`).
@@ -209,10 +221,11 @@ Features:
 - External audit sinks (Webhook, Syslog). See [Security](security.md).
 - Workloads card drift badges (image-digest-drift, rollback-detected, unmanaged-resource,
   orphaned-compose-container, agent-offline) become live as the runtime drift signals arrive. The
-  "Needs attention" filter chip reaches its full definition (`status === 'failed' || rollback-detected`).
-  The header CPU figure stays `r/d · —` by design — CPU/Mem sampling is on-demand only (per-request,
-  detail pages), not a per-service Prometheus gauge, so a card grid cannot fan out one sample per
-  workload per render. See [UI — Workloads](ui/workloads.md).
+  "Needs attention" filter chip reaches its full definition
+  (`status === 'failed' || rollback-detected`). The header CPU figure stays `r/d · —` by design —
+  CPU/Mem sampling is on-demand only (per-request, detail pages), not a per-service Prometheus
+  gauge, so a card grid cannot fan out one sample per workload per render. See [UI —
+  Workloads](ui/workloads.md).
 
 Note: sections in `observability/services.md` covering rollback forensics, event timeline, and drift
 badges are v0.5 features — do not implement before this milestone.
@@ -231,44 +244,47 @@ Features:
   with last-used and protection metadata. This enables the Resources table's
   **Used by** and **Safe to remove?** columns, safe-only filter, and Show consumers action. Stale,
   incomplete, or offline-agent inventory reports removal safety as **Unknown**, never safe.
-- **Resource removal** for networks, volumes, configs, and secrets. **Landed (Phase 3)** — admin-only, audited, and
-  re-validated server-side at execution time (the client's `safeToRemove` is advisory, and
-  **Unknown** never permits removal). Removability is an explicit allowlist: built-in network
-  drivers at `local`/`swarm` scope, `local`-driver volumes at `local` scope, and Swarm configs and
-  secrets. Everything else — plugin drivers, `global` scope, the Swarm ingress network, Docker's
-  predefined `bridge`/`host`/`none` — stays observable with the removal action disabled and the
-  reason shown. Dispatch is routed by Docker **scope**, not by the inventory row's `agent_id`,
-  which names only the last agent to report the object: `local`-scope networks and volumes run on
-  the owning node, `swarm`-scope objects on a confirmed manager. A volume is addressed, leased,
-  quarantined and audited by `(node, name)`, since the same name routinely names different data on
-  different nodes. Manual removal may override `runhold.prune.protect` with an admin confirmation,
-  which emits a `prune.protect_override` audit event — the same rule that already governed
-  scheduled prune, now enforced (and recorded) for container and service removal too.
+- **Resource removal** for networks, volumes, configs, and secrets. **Landed (Phase 3)** —
+  admin-only, audited, and re-validated server-side at execution time (the client's `safeToRemove`
+  is advisory, and **Unknown** never permits removal). Removability is an explicit allowlist:
+  built-in network drivers at `local`/`swarm` scope, `local`-driver volumes at `local` scope, and
+  Swarm configs and secrets. Everything else — plugin drivers, `global` scope, the Swarm ingress
+  network, Docker's predefined `bridge`/`host`/`none` — stays observable with the removal action
+  disabled and the reason shown. Dispatch is routed by Docker **scope**, not by the inventory row's
+  `agent_id`, which names only the last agent to report the object: `local`-scope networks and
+  volumes run on the owning node, `swarm`-scope objects on a confirmed manager. A volume is
+  addressed, leased, quarantined and audited by `(node, name)`, since the same name routinely names
+  different data on different nodes. Manual removal may override `runhold.prune.protect` with an
+  admin confirmation, which emits a `prune.protect_override` audit event — the same rule that
+  already governed scheduled prune, now enforced (and recorded) for container and service removal
+  too.
 - Compose container actions (restart, stop, remove). **Landed (Phase 4)** — instance-scoped by
   default, each behind the canonical dangerous-action preflight, with "all instances" as a separate
   confirmed sequential run whose rules (up-front refusal, frozen target set, continue-on-failure,
   abort on 401/403, `vanished` classification, no rollback, transient client-side lifetime) are in
   [ui/workloads.md](ui/workloads.md#instance-actions-v06).
 - Compose image status and automated digest refresh. **Landed (Phases 5 and 6.)** Gated on an
-  **explicit `compose_projects` entry in the agent's configuration** — the sole identity gate. The entry names the project, its absolute
-  working directory, its config and env files, and its profiles. Compose's own
-  `com.docker.compose.project.working_dir` and `.config_files` labels are not a substitute: they are
-  self-asserted by whatever set them, so they cannot authorize a mutation, cannot grant the agent
-  permission to read those paths, and record neither env files nor profiles. Labels corroborate during
-  preflight: the container's `com.docker.compose.project` and `com.docker.compose.service` must match
-  the configured entry, and a mismatch refuses. An unconfigured project stays fully observable, with
-  image status informational-only and the refresh action disabled with its reason.
+  **explicit `compose_projects` entry in the agent's configuration** — the sole identity gate. The
+  entry names the project, its absolute working directory, its config and env files, and its
+  profiles. Compose's own `com.docker.compose.project.working_dir` and `.config_files` labels are
+  not a substitute: they are self-asserted by whatever set them, so they cannot authorize a
+  mutation, cannot grant the agent permission to read those paths, and record neither env files nor
+  profiles. Labels corroborate during preflight: the container's `com.docker.compose.project` and
+  `com.docker.compose.service` must match the configured entry, and a mismatch refuses. An
+  unconfigured project stays fully observable, with image status informational-only and the refresh
+  action disabled with its reason.
 - Compose logs. **Landed (Phase 4)** — per instance, through the existing container log stream.
 - Compose terminal. **Landed (Phase 4)** — per instance, through the existing container exec stream.
-- **Registry credential resolution hardening** (see [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)).
-  **Landed (Phase 1).** Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
-    - Normalize registry hosts on both sides of credential lookup (scheme, case, trailing slash,
+- **Registry credential resolution hardening** (see [Image Intelligence
+  §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)). **Landed (Phase 1).**
+  Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
+  - Normalize registry hosts on both sides of credential lookup (scheme, case, trailing slash,
     Docker Hub aliases), and reject an unparseable `registries[].host` at config load. Today
     `CredentialStore.AuthFor` falls back to `authn.Anonymous` on any lookup miss, so a mistyped
     host silently disables authentication for that registry.
-    - Distinguish *"no credential configured for `<host>`"* from a genuine 401 in the failure
+  - Distinguish *"no credential configured for `<host>`"* from a genuine 401 in the failure
     taxonomy (§9.9), and name the host in the operator-facing message.
-    - Emit `image_scan.failed` when a scan run contains failures, and `image_check.stale` when an
+  - Emit `image_scan.failed` when a scan run contains failures, and `image_check.stale` when an
     image exceeds a configurable no-successful-check threshold, reading the already-persisted
     `image_checks.last_success_at`. Today `classifyRunReport` maps every scan run to
     `image_scan.completed` regardless of `Summary.Failed`, so a permanently failing registry is
@@ -282,9 +298,9 @@ image scan builds a check target for every distinct container image, platform an
 the projection reads the same cached checks under the same key. What a standalone container does not
 get is a refresh action — knowing an image moved is not the same as having somewhere to apply it —
 and where no check has run the field stays unpopulated rather than defaulting to "current", because
-"no answer" and "up to date" are different facts. Stop, restart and remove remain instance actions, living on the
-workload's Instances section rather than on the card, whose remaining actions dispatch to
-service-scoped endpoints. Refresh digest is the exception: as of Phase 6 a Compose service's
+"no answer" and "up to date" are different facts. Stop, restart and remove remain instance actions,
+living on the workload's Instances section rather than on the card, whose remaining actions dispatch
+to service-scoped endpoints. Refresh digest is the exception: as of Phase 6 a Compose service's
 refresh is a workload-scoped action on both the card and the detail action bar, confirmed through a
 preflight that shows the exact command the owning node will run. The detail action bar gains a
 second exception in v0.8 — Logs, Terminal and Inspect resolving to the sole backing container when
@@ -321,12 +337,13 @@ work, promoted into this milestone:
 - **Images table Size column** — the extra registry manifest round-trip per image that v0.1 declined
   (see §16.1 above and [UI — Resources](ui/resources.md)).
 - **Per-node Run prune** — a real per-node trigger with its own dangerous-action preflight,
-  replacing the permanently disabled action bar entry. See [UI — Nodes](ui/nodes.md#operational-actions).
-  It applies the prune job's own policy to one node and records the run in the same history, so
-  prune history stays one story; it takes the prune job-type lock cluster-wide, which a per-node key
-  could narrow later. See [Maintenance §10.6.1](maintenance.md).
-- **Agent ping/pong liveness + configurable `heartbeat_interval`** — the reserved `ping` surface gets
-  a `pong` counterpart and a hub-side liveness loop, and the agent's 30 s heartbeat becomes
+  replacing the permanently disabled action bar entry. See [UI —
+  Nodes](ui/nodes.md#operational-actions). It applies the prune job's own policy to one node and
+  records the run in the same history, so prune history stays one story; it takes the prune job-type
+  lock cluster-wide, which a per-node key could narrow later. See [Maintenance
+  §10.6.1](maintenance.md).
+- **Agent ping/pong liveness + configurable `heartbeat_interval`** — the reserved `ping` surface
+  gets a `pong` counterpart and a hub-side liveness loop, and the agent's 30 s heartbeat becomes
   configurable. See [Wire protocol](wire-protocol.md). The existing heartbeat already satisfies
   v0.1; this is an enhancement on top of it.
 - **`agents.display_name`** — the operator-facing agent name the data model records as planned. See
@@ -340,15 +357,16 @@ work, promoted into this milestone:
 meet, all closed in this milestone:
 
 - **Full keyboard shortcut set** — `/`, `j`/`k`/`Enter`/`Esc`, `L`/`T`/`I`/`R`/`D`/`X`, `F`, and the
-  contextual group in the shortcuts overlay. See [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
+  contextual group in the shortcuts overlay. See [UI — Keyboard
+  shortcuts](ui/keyboard-shortcuts.md).
 - **Sidebar attention badges** on Workloads and Maintenance, with the count in the accessible name.
   See [UI — Navigation](ui/navigation.md).
 - **Three-state topbar health**, including `degraded`. See [UI — Navigation](ui/navigation.md).
 - **`.tbl.flip` on dense tables** — Instances, run history and target results. See
   [UI — Viewports](ui/viewports.md).
-- **Registry backoff and batch-by-registry** — a 429 was classified but nothing throttled. Backoff is
-  now keyed by (host, operation class), and batch-by-registry is a per-host concurrency gate shared
-  by both classes. See [Edge cases §15.6](edge-cases.md).
+- **Registry backoff and batch-by-registry** — a 429 was classified but nothing throttled. Backoff
+  is now keyed by (host, operation class), and batch-by-registry is a per-host concurrency gate
+  shared by both classes. See [Edge cases §15.6](edge-cases.md).
 - **Service forensics rollout transitions** — `service_update_transitions` holds the intermediate
   phases the panel drops. See [Observability — Services](observability/services.md).
 - **Dashboard image-failure resolution semantics**, via a controller-side current-problems
@@ -397,10 +415,11 @@ Items that sibling docs acknowledge as future work, with no committed version:
 - **Compose project detail page** — a page for the project itself, above its services. Dropped from
   v0.7 during planning; the project is reachable today through its services' detail pages. See
   [UI — Containers](ui/containers.md).
-- **YAML anchors in refreshable Compose projects** — the Compose file scan refuses anchors, aliases and
-  merge keys outright, so a project that shares blocks through `x-` fragments is observable but not
-  refreshable. Support means expanding them within the scan's limits and proving the result matches
-  the pinned Compose plugin. See [Edge cases §15.8](edge-cases.md#known-limitation-yaml-anchors-aliases-and-merge-keys).
+- **YAML anchors in refreshable Compose projects** — the Compose file scan refuses anchors, aliases
+  and merge keys outright, so a project that shares blocks through `x-` fragments is observable but
+  not refreshable. Support means expanding them within the scan's limits and proving the result
+  matches the pinned Compose plugin. See [Edge cases
+  §15.8](edge-cases.md#known-limitation-yaml-anchors-aliases-and-merge-keys).
 - **Custom release feeds** — release detection reads repository tag lists and nothing else. Vendor
   feeds, changelog sources and non-tag release channels have no committed version. See
   [Images §9.2](images.md) and [Open questions](open-questions.md).

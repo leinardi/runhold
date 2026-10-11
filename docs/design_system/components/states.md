@@ -70,10 +70,12 @@ the per-surface stale triggering rules.
 Empty states are not errors. Visual contract:
 
 - Icon + heading + body copy + optional CTA (link or button).
-- Icon: 46px tile (`--surface-3`, `1px --border-subtle`, `--radius-lg`) with a 20px Lucide glyph in `--fg-subtle`.
+- Icon: 46px tile (`--surface-3`, `1px --border-subtle`, `--radius-lg`) with a 20px Lucide glyph in
+  `--fg-subtle`.
 - Heading: `--text-lg 500 --fg`.
 - Body: `--text-sm --fg-muted`.
-- CTA: secondary small button (`--surface-3`, `--border-default`, `--text-caption 600`); never primary.
+- CTA: secondary small button (`--surface-3`, `--border-default`, `--text-caption 600`); never
+  primary.
 - Card shell: `--surface-2` background, `1px --border-subtle`, `--radius-lg`.
 - Never use coloured status backgrounds for empty states.
 
@@ -198,7 +200,8 @@ underlying condition resolves.
 
 Visual contract:
 
-- Background: `--warn-bg` (agent offline, connection-lost) or `--info-bg` (maintenance window, upgrade notice).
+- Background: `--warn-bg` (agent offline, connection-lost) or `--info-bg` (maintenance window,
+  upgrade notice).
 - Border-bottom: 1px `--warn-border` / `--info-border`.
 - `role="alert"` (assertive live region).
 - Left icon: Lucide `triangle-alert` (warn) or `info` (info), 16px.

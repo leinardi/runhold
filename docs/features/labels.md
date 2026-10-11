@@ -2,7 +2,8 @@
 
 [Feature index](README.md) / Labels
 
-This is the canonical label catalog for Runhold. All other docs that reference Runhold labels link here.
+This is the canonical label catalog for Runhold. All other docs that reference Runhold labels link
+here.
 
 ## Recommended Labels
 
@@ -29,7 +30,8 @@ runhold.update=disabled
 
 ## Scope Label
 
-`runhold.scope` assigns a service to a named maintenance scope, allowing different schedules per group:
+`runhold.scope` assigns a service to a named maintenance scope, allowing different schedules per
+group:
 
 ```yaml
 labels:
@@ -108,8 +110,9 @@ With labels:
 Protection labels such as `runhold.prune.protect=true` enforce the following rules:
 
 - Scheduled prune and scheduled digest refresh never override `runhold.prune.protect=true`.
-- Manual remove/prune actions may override the label only when the actor has the `admin` role and confirms via the dangerous-action preflight; the
-  override produces a `prune.protect_override` audit event.
+- Manual remove/prune actions may override the label only when the actor has the `admin` role and
+  confirms via the dangerous-action preflight; the override produces a `prune.protect_override`
+  audit event.
 - The override never edits IaC; removing the label permanently is an IaC change.
 
 ## Related

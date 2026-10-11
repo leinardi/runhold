@@ -39,7 +39,8 @@ Actions:
 
 Heads-up:
 
-- For Swarm-managed containers, direct container stop/remove may conflict with Swarm reconciliation, because Swarm may recreate the task.
+- For Swarm-managed containers, direct container stop/remove may conflict with Swarm reconciliation,
+  because Swarm may recreate the task.
 - The UI should warn when a container belongs to a Swarm service.
 - For Swarm services, prefer service-level restart/remove actions.
 - For Compose containers, direct container actions are usually acceptable runtime interventions.

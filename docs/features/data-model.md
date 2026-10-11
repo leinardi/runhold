@@ -100,9 +100,9 @@ nothing on a host nobody asked.
 other agent-reported string that reaches an API response. `collected_at` is replaced with the
 arrival time when the agent reports none or reports one more than five minutes in the future: the
 column exists so a consumer can tell how old a reading is, and a time that cannot be true would make
-a stale reading look permanently fresh. Both readers — the problems feed and the nodes API — judge it by the
-controller's `telemetry.disk.stale_after`: an older row raises no disk-pressure problem and is
-omitted from the node, so a row left by an agent that stopped sampling does not stay current.
+a stale reading look permanently fresh. Both readers — the problems feed and the nodes API — judge
+it by the controller's `telemetry.disk.stale_after`: an older row raises no disk-pressure problem
+and is omitted from the node, so a row left by an agent that stopped sampling does not stay current.
 
 An agent with **no row** has never reported a reading — it has not sampled yet, or was configured
 not to (`telemetry.disk_interval: 0`). That is a different fact from a row with
@@ -863,13 +863,13 @@ Signed handoff (an agent proving continuity with its predecessor) is post-v0.6.
   kind actually completed this cycle. Distinct from the pre-existing `kinds` field, which marks
   authority to prune, not collection success. As of v0.6 Phase 2 every snapshot the agent actually
   sends has full coverage of the kinds it declares (a failed kind-list aborts the whole send rather
-  than reaching the wire partially populated — see `collector.go`'s `sendSnapshot`/`buildFullSnapshot`),
-  so `completeness` is currently always true wherever `kinds` is true from *this* agent — but the
-  controller still enforces it as a real gate (`Hub.kindComplete`), not merely advisory metadata: an
-  kind that does not resolve to complete has its prune/tombstone/node-membership-removal decision
-  suppressed for this snapshot (whatever records it did include are still upserted normally), so a
-  future agent that adopts partial-kind-continue behavior is safe to introduce without a
-  corresponding hub change.
+  than reaching the wire partially populated — see `collector.go`'s
+  `sendSnapshot`/`buildFullSnapshot`), so `completeness` is currently always true wherever `kinds`
+  is true from *this* agent — but the controller still enforces it as a real gate
+  (`Hub.kindComplete`), not merely advisory metadata: an kind that does not resolve to complete has
+  its prune/tombstone/node-membership-removal decision suppressed for this snapshot (whatever
+  records it did include are still upserted normally), so a future agent that adopts
+  partial-kind-continue behavior is safe to introduce without a corresponding hub change.
 
   Resolution is exactly one rule, and only the whole map is a backward-compatibility escape:
   a `nil`/absent `completeness` map (an agent, or a message, that predates this field, which never
@@ -1060,13 +1060,13 @@ evidence, like a Swarm service's references rather than a live attachment.
   because only a whole set can express *disappearance*: a project removed from an agent's
   configuration simply stops being enumerated, and no per-project message could ever retract what it
   last said. The envelope carries no agent and no session — the hub injects both from the
-  authenticated connection, as it does everywhere else. The agent publishes it every 5 minutes (60 seconds after an
-  incomplete one) and re-enumerates a project's sets only when its config files, env files,
-  implicit `.env` or resolved plugin change, and at least hourly.
+  authenticated connection, as it does everywhere else. The agent publishes it every 5 minutes (60
+  seconds after an incomplete one) and re-enumerates a project's sets only when its config files,
+  env files, implicit `.env` or resolved plugin change, and at least hourly.
 - **Storage is migration 033**: `compose_project_declarations` (one row per agent and project) and
   `compose_declaration_coverage` (one row per agent, recording whether the set was whole). A
-  *complete* envelope atomically replaces that agent's whole set, so a vanished project disappears by
-  absence; an *incomplete* one writes what it carries, **deletes nothing**, and marks coverage
+  *complete* envelope atomically replaces that agent's whole set, so a vanished project disappears
+  by absence; an *incomplete* one writes what it carries, **deletes nothing**, and marks coverage
   unknown.
 - **Fencing is by session**, exactly as inventory coverage is: a generation is monotonic within one
   connection and meaningless across connections, so a snapshot is compared only against a generation
@@ -1075,18 +1075,19 @@ evidence, like a Swarm service's references rather than a live attachment.
 - **Coverage gates it** on the same clauses as every other reported set — complete, current session,
   agent online, fresher than `inventory.completeness_stale_after`. An agent that *publishes*
   declarations (it says so through its advertised protocol version) but has no usable set makes its
-  own networks and volumes **unknown** rather than safe: nothing can then tell "this project declares
-  nothing" from "we could not ask". An agent that predates declaration publishing is unaffected.
+  own networks and volumes **unknown** rather than safe: nothing can then tell "this project
+  declares nothing" from "we could not ask". An agent that predates declaration publishing is
+  unaffected.
 - **Declarations are project-level.** `config --hash` cannot yield per-service membership, and the
   only way to get exact per-service edges is to render the full config — which resolves environment
-  values and file-backed secrets Runhold has no business reading. Over-reporting which consumer holds
-  a resource is acceptable; a false `safe` is not.
+  values and file-backed secrets Runhold has no business reading. Over-reporting which consumer
+  holds a resource is acceptable; a false `safe` is not.
 - **Matching is by Compose's labels, never by name.** `config --networks` and `--volumes` return
   Compose *model keys*, and Compose maps a key to a real Docker name by prefixing the project —
   except for a `name:` or `external:` resource, where it does not. A declared key whose real object
   cannot be proven through `com.docker.compose.project` plus `com.docker.compose.network` /
-  `.volume` attributes nothing, and turns to `unknown` exactly the resources that could be the one it
-  means: **unlabelled, otherwise-unused** resources of that kind on that agent. The trigger is
+  `.volume` attributes nothing, and turns to `unknown` exactly the resources that could be the one
+  it means: **unlabelled, otherwise-unused** resources of that kind on that agent. The trigger is
   ordinary rather than exotic — `external:` resources are never labelled by Compose, a downed
   project's `default` network no longer exists, and a declared-but-unused volume is never created —
   so the penalty is scoped rather than blanket: it applies only to resources of that kind, on that
@@ -1095,14 +1096,14 @@ evidence, like a Swarm service's references rather than a live attachment.
   `in-use` by the time this applies, so a labelled resource reaching it is one nothing matched — a
   leftover whose key was renamed out of a file, say — and its labels then say nothing about whether
   another project adopted it through `external:`. Excluding it would produce a confident `safe` over
-  a network the fleet routes through. A swarm-scoped network is
-  matched cluster-wide instead of per agent, since its `agent_id` names only the last agent to report
-  it, and both the coverage requirement and the unresolved-declaration check there are fleet-wide for
-  the same reason: any node's project could be the one that declared it.
+  a network the fleet routes through. A swarm-scoped network is matched cluster-wide instead of per
+  agent, since its `agent_id` names only the last agent to report it, and both the coverage
+  requirement and the unresolved-declaration check there are fleet-wide for the same reason: any
+  node's project could be the one that declared it.
 - **Caps**, all of which degrade to `complete: false` rather than truncating into something that
-  reads as authoritative: 64 projects per envelope, 256 services and 128 networks and 128 volumes per
-  project, 256 bytes per name, and 1 MiB per encoded envelope — a quarter of the 4 MiB wire limit,
-  since both ends read-limit there and an oversized envelope drops the connection rather than
+  reads as authoritative: 64 projects per envelope, 256 services and 128 networks and 128 volumes
+  per project, 256 bytes per name, and 1 MiB per encoded envelope — a quarter of the 4 MiB wire
+  limit, since both ends read-limit there and an oversized envelope drops the connection rather than
   arriving short.
 
 **Still to come.** A Compose project with no `compose_projects` entry declares nothing Runhold can

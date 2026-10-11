@@ -11,18 +11,22 @@ Token definitions and CSS variable names live in the canonical token reference:
 
 ## Dark Mode
 
-Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
+Dark mode ships in v0.1. See [Roadmap
+§16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
 
 - Theme is user-selectable: `System` (default — follows `prefers-color-scheme`), `Light`, `Dark`.
-- The full labelled selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
-- The top bar includes a quick theme-cycle button before the user chip. It cycles `System → Light → Dark → System` and writes the same preference as
-  the Settings selector.
+- The full labelled selector lives under `Settings → Appearance` (see [Activity and
+  settings](activity-settings.md#settings)).
+- The top bar includes a quick theme-cycle button before the user chip. It cycles
+  `System → Light → Dark → System` and writes the same preference as the Settings selector.
 - The user's choice is persisted per browser/user in `localStorage` (no server-side storage).
-- Apply `data-theme="light"` on the root element to activate the paper theme. Dark is `:root` default.
+- Apply `data-theme="light"` on the root element to activate the paper theme. Dark is `:root`
+  default.
 
 ### Token convention
 
-Frontend code must not hard-code hex values for colours. Reference semantic tokens only. Token groups:
+Frontend code must not hard-code hex values for colours. Reference semantic tokens only. Token
+groups:
 
 ```text
 surface.background    surface.elevated    surface.muted
@@ -38,18 +42,23 @@ Each group resolves to a different value per theme. Full mapping (dot-notation �
 
 ### Status tokens
 
-Status tokens drive the badges defined in [Accessibility](accessibility.md#status-colours-and-badges) and the severity colours in
-[Notifications and toasts](notifications-and-toasts.md#severity-colour-and-icons). The same severity uses the same token group across surfaces so a
-`Failed` badge, a failed-action toast, and a connection-lost banner read as the same colour family.
+Status tokens drive the badges defined in
+[Accessibility](accessibility.md#status-colours-and-badges) and the severity colours in
+[Notifications and toasts](notifications-and-toasts.md#severity-colour-and-icons). The same severity
+uses the same token group across surfaces so a `Failed` badge, a failed-action toast, and a
+connection-lost banner read as the same colour family.
 
-Visual contract for each badge family: [`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
+Visual contract for each badge family:
+[`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
 
 ### Density
 
-Density is user-selectable alongside theme and lives in the same `Settings → Appearance` subsection. Two levels:
+Density is user-selectable alongside theme and lives in the same `Settings → Appearance` subsection.
+Two levels:
 
 - `Comfortable` (default) — standard row height and spacing; suitable for most desktop use.
-- `Compact` — reduced row height and tighter padding; fits more rows on screen for users who prefer information-dense views.
+- `Compact` — reduced row height and tighter padding; fits more rows on screen for users who prefer
+  information-dense views.
 
 Token convention for density-sensitive values:
 
@@ -59,35 +68,40 @@ density.cell-padding-y      (default: 12px comfortable, 8px compact)
 density.section-gap         (default: 24px comfortable, 16px compact)
 ```
 
-All list tables, card grids, and timeline feeds must consume these tokens; hard-coded pixel values for row height or cell padding are not allowed.
-Drawers, modals, and the top bar are not density-sensitive — they use fixed sizing.
+All list tables, card grids, and timeline feeds must consume these tokens; hard-coded pixel values
+for row height or cell padding are not allowed. Drawers, modals, and the top bar are not
+density-sensitive — they use fixed sizing.
 
 The user's choice is persisted per browser/user in `localStorage` alongside the theme preference.
 
 ### Reduced motion
 
-Independent of theme, the frontend honours `prefers-reduced-motion`. See [Accessibility](accessibility.md#motion-and-reduced-motion).
+Independent of theme, the frontend honours `prefers-reduced-motion`. See
+[Accessibility](accessibility.md#motion-and-reduced-motion).
 
 ---
 
 ## Internationalisation
 
-The product ships in English only. i18n localisation is unscheduled; see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
+The product ships in English only. i18n localisation is unscheduled; see [Roadmap
+§16.9](../roadmap.md#169-beyond-v08--unscheduled).
 
-Frontend code must still wrap every user-visible string in the project's i18n helper from day one (v0.1). This means a future i18n rollout is a
-string-table swap, not a codebase-wide refactor.
+Frontend code must still wrap every user-visible string in the project's i18n helper from day one
+(v0.1). This means a future i18n rollout is a string-table swap, not a codebase-wide refactor.
 
 ### Wrapping convention
 
 - Every user-visible string goes through `t('key')` (or the project's equivalent helper).
-- Keys are namespaced by surface: `workloads.list.columns.name`, `actions.preflight.confirm`, `errors.connection.lost`, etc.
-- Date, time, and number formatting goes through the i18n helper as well, even though the default locale is `en` — this prevents `toLocaleString()`
-  drift between components.
+- Keys are namespaced by surface: `workloads.list.columns.name`, `actions.preflight.confirm`,
+  `errors.connection.lost`, etc.
+- Date, time, and number formatting goes through the i18n helper as well, even though the default
+  locale is `en` — this prevents `toLocaleString()` drift between components.
 - Pluralisation and gender are handled by the helper; do not concatenate strings.
 
 ### What does **not** need wrapping
 
-- Identifiers that are user-supplied or Docker-supplied (workload names, image digests, container IDs, node labels).
+- Identifiers that are user-supplied or Docker-supplied (workload names, image digests, container
+  IDs, node labels).
 - Code blocks and `<pre>` content.
 - Developer-only debug surfaces.
 

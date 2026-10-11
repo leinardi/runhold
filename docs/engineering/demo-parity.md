@@ -30,9 +30,9 @@ A run takes about 20 seconds by default and about two minutes for the full matri
 
 ## What it compares
 
-Each scenario (`web/parity/scenarios.ts`) runs its steps on both sides. Steps name `data.js` fixtures;
-how each side reaches them lives in `web/parity/drivers.ts`. Before reading anything, both pages are
-put in the same state: clock frozen at the fixture's anchor (`FIXTURE_NOW` in
+Each scenario (`web/parity/scenarios.ts`) runs its steps on both sides. Steps name `data.js`
+fixtures; how each side reaches them lives in `web/parity/drivers.ts`. Before reading anything, both
+pages are put in the same state: clock frozen at the fixture's anchor (`FIXTURE_NOW` in
 `web/src/demo/time.ts`), UTC, en-US, reduced motion, the project's colour scheme and density. Then
 the harness waits until no skeleton is left and the DOM has stopped changing.
 
@@ -96,8 +96,8 @@ The HTML report (`make demo-parity-report`) holds, per test:
 ## The baseline
 
 `.parity-baseline` is tab-separated, one line per difference:
-`projects  scenario  layer  path  kind  detail  reason`. In the projects column, `*` means all eight.
-The harness writes the file; never edit it by hand.
+`projects  scenario  layer  path  kind  detail  reason`. In the projects column, `*` means all
+eight. The harness writes the file; never edit it by hand.
 
 - A normal run fails on a difference the baseline does not list, on a listed one that is gone, and
   on an entry naming a scenario or project that no longer exists.
@@ -133,7 +133,8 @@ npm --prefix web exec --no -- playwright-cli -s=vue snapshot
 ```
 
 The prototype has no URLs, so it is navigated with the g-chords. Send both keys in one `run-code`:
-two separate CLI calls outlast the chord's timeout. Close everything with `playwright-cli close-all`.
+two separate CLI calls outlast the chord's timeout. Close everything with
+`playwright-cli close-all`.
 
 ## Triage
 

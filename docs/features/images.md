@@ -54,12 +54,14 @@ repo/image:tag@sha256:abc...
 Heads-up:
 
 - Docker Swarm often resolves tags internally to `tag@sha256:digest`.
-- A tool may not always know whether the digest was intentionally declared by the user or resolved by Swarm.
+- A tool may not always know whether the digest was intentionally declared by the user or resolved
+  by Swarm.
 - Optional labels can make the intended policy explicit.
 
 ### 9.4 Image Policy Labels
 
-See [Labels](labels.md) for the canonical label catalog, including all `runhold.*` keys, possible values, and policy rules.
+See [Labels](labels.md) for the canonical label catalog, including all `runhold.*` keys, possible
+values, and policy rules.
 
 Key labels for image policy:
 
@@ -88,10 +90,10 @@ value below is part of that wire vocabulary; all but `disabled` are also persist
 
 Two statuses an earlier draft of this list carried live elsewhere, because they are not facts about
 what a repository publishes. A same-reference digest refresh being available is an *update state*
-(§9.2). "Image appears abandoned/stale" is **check staleness**, not a release status: it is about how
-long ago Runhold last managed to check, tracked on `image_checks.last_success_at` and reported as the
-`image_check.stale` notification (§9.10.4). Keeping it here as well would have made one condition
-answerable two ways.
+(§9.2). "Image appears abandoned/stale" is **check staleness**, not a release status: it is about
+how long ago Runhold last managed to check, tracked on `image_checks.last_success_at` and reported
+as the `image_check.stale` notification (§9.10.4). Keeping it here as well would have made one
+condition answerable two ways.
 
 Heads-up:
 
@@ -117,7 +119,8 @@ Examples:
 | Skipped | Label disabled update checks |
 | Unsafe | Image is digest-pinned with an immutable reference |
 
-The explanation should include the policy source where possible: inferred, label, config, or default.
+The explanation should include the policy source where possible: inferred, label, config, or
+default.
 
 ### 9.7 Multi-Architecture Images
 
@@ -158,7 +161,8 @@ Support credentials for:
 - Generic OCI registries.
 - Private registries.
 
-Sensitive registry credentials should be provided through secrets or environment variables, not stored casually in the UI.
+Sensitive registry credentials should be provided through secrets or environment variables, not
+stored casually in the UI.
 
 Credential source abstraction should support file-backed secrets.
 
@@ -190,7 +194,8 @@ Recommended user-facing diagnostics:
 | TLS error | Registry certificate not trusted |
 | Manifest mismatch | No image for this node platform |
 
-Unknown should be reserved for failures that cannot be classified after inspecting registry response details.
+Unknown should be reserved for failures that cannot be classified after inspecting registry response
+details.
 
 ### 9.10 Credential Resolution and Silent-Failure Hazards
 
@@ -239,11 +244,11 @@ attributed to the registry.
 Required:
 
 - Track whether a credential was actually matched for the host, and classify accordingly:
-    - no credential matched, registry accepted anonymous → succeed, but record the image as
+  - no credential matched, registry accepted anonymous → succeed, but record the image as
     anonymously resolved.
-    - no credential matched, registry rejected → report *"no credential configured for
+  - no credential matched, registry rejected → report *"no credential configured for
     `<host>`"*, **not** *"registry auth failed"*.
-    - credential matched, registry rejected → *"registry auth failed"* (a genuine 401).
+  - credential matched, registry rejected → *"registry auth failed"* (a genuine 401).
 - The operator-facing message must name the host, so the fix is obvious from the message
   alone.
 

@@ -26,17 +26,20 @@ Actions:
 
 ## Reached From The Instances Table
 
-A Swarm task can fail *before* a container is ever created — a rejected, unschedulable, or otherwise pre-container task has `containerId: null` and so
-has no Container Detail to open. The [Workload Detail Instances table](../ui/workloads.md#instances) handles this by routing such a row to **task
+A Swarm task can fail *before* a container is ever created — a rejected, unschedulable, or otherwise
+pre-container task has `containerId: null` and so has no Container Detail to open. The [Workload
+Detail Instances table](../ui/workloads.md#instances) handles this by routing such a row to **task
 inspect** (this view) instead of Container Detail:
 
-- Instance row **with** a container ID → opens [Container Detail](../ui/containers.md#container-detail).
-- Instance row for a task that failed **before** a container existed (`containerId: null`) → opens task inspect here, surfacing the desired/current
-  state, error, and exit code that explain why no container was produced.
+- Instance row **with** a container ID → opens [Container
+  Detail](../ui/containers.md#container-detail).
+- Instance row for a task that failed **before** a container existed (`containerId: null`) → opens
+  task inspect here, surfacing the desired/current state, error, and exit code that explain why no
+  container was produced.
 
-This keeps the failure visible and diagnosable without implying an instance page exists where there is none. See
-[Workloads — Instances](../ui/workloads.md#instances)
-and [Workloads — Relationship to Container Detail](../ui/workloads.md#relationship-to-container-detail).
+This keeps the failure visible and diagnosable without implying an instance page exists where there
+is none. See [Workloads — Instances](../ui/workloads.md#instances) and [Workloads — Relationship to
+Container Detail](../ui/workloads.md#relationship-to-container-detail).
 
 ## Related
 

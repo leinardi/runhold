@@ -13,8 +13,8 @@ Required features:
 - Search/filter text.
 - Per-container logs.
 - Per-service aggregated logs, each line prefixed with the task and node that wrote it.
-- Per-task logs. A service's Logs tab can stream one task instead of the aggregate: the task's lines come
-  through its container's stream (`POST /api/containers/{id}/logs`), so they carry no prefix.
+- Per-task logs. A service's Logs tab can stream one task instead of the aggregate: the task's lines
+  come through its container's stream (`POST /api/containers/{id}/logs`), so they carry no prefix.
 - Preserve timestamps where available.
 - Download logs if practical.
 - Show the lines oldest first or newest first. The order is display-only and never restarts the
@@ -39,38 +39,39 @@ Current browser streaming flow:
   the connected agent currently claiming Swarm leadership. The claim need not be confirmed yet,
   because this is a read and the worst a stale claim does is an error from that node; a removal
   waits for a confirmed manager. A service's logs aggregate every task of the service. Each line
-  carries the `task`, replica `slot` and `node` hostname that wrote it. The Logs tab prefixes it the way `docker service logs` does:
-  `<service>.<slot>@<node> |` (the first 12 characters of the task ID stand in for a slot that a
-  global service's task does not have). Container, task and agent lines have no prefix.
+  carries the `task`, replica `slot` and `node` hostname that wrote it. The Logs tab prefixes it the
+  way `docker service logs` does: `<service>.<slot>@<node> |` (the first 12 characters of the task
+  ID stand in for a slot that a global service's task does not have). Container, task and agent
+  lines have no prefix.
 - `until` is honored for a service too. The Engine ignores it for service logs, so the agent drops
   every line stamped after it, and a followed stream ends by itself shortly after `until` passes.
 - Two unsupported states end a stream with `reason: "unsupported"`, and the tab shows both the same
   way. With no lines, the reason replaces the empty viewer. After lines have arrived, it appears
   at the live edge (below them, or above them when the tab shows newest first), and the received
   lines are never hidden.
-    - `log_driver_unsupported`: the logging driver cannot be read back. For a service with no
+  - `log_driver_unsupported`: the logging driver cannot be read back. For a service with no
       explicit driver this can arrive mid-stream, once the stream reaches a task on a node whose
       default driver cannot be read. The daemon's own text is shown.
-    - `service_logs_unsupported`: the service has no container (a plugin or network-attachment
+  - `service_logs_unsupported`: the service has no container (a plugin or network-attachment
       runtime), so it has no logs to read.
 - ANSI escape sequences in a line are interpreted by the Logs tab, never passed through. Log output
   is untrusted, and the agent forwards it unchanged.
-    - SGR renders: the 16 colours, bold, dim, italic, underline, strikethrough, overline and
+  - SGR renders: the 16 colours, bold, dim, italic, underline, strikethrough, overline and
       reverse. 256-colour and truecolour show as the nearest of the 16. An empty or `0` parameter
       resets. A malformed extended colour is ignored.
-    - Every other escape or control sequence is removed whole, in 7-bit or 8-bit (C1) form, and so
+  - Every other escape or control sequence is removed whole, in 7-bit or 8-bit (C1) form, and so
       is its payload.
-    - Hidden text is shown.
-    - Colour state does not carry from one line to the next.
-    - Search and download see the line without its escapes.
+  - Hidden text is shown.
+  - Colour state does not carry from one line to the next.
+  - Search and download see the line without its escapes.
 - Text search/filter and log download are client-side, over the buffered lines already delivered,
   and both see a line exactly as it is shown, prefix included.
-- Closing the runtime panel or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers. Resizing the panel or
-  switching it to full screen does not touch the stream.
+- Closing the runtime panel or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes
+  local stream handlers. Resizing the panel or switching it to full screen does not touch the
+  stream.
 
-The controller still routes log collection through the responsible agent and local Docker Engine. Log lines share the browser event WebSocket;
-terminal
-sessions use their own WebSocket stream.
+The controller still routes log collection through the responsible agent and local Docker Engine.
+Log lines share the browser event WebSocket; terminal sessions use their own WebSocket stream.
 
 Heads-up:
 

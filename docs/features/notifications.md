@@ -24,7 +24,8 @@ agent.offline                 — agent not seen for longer than the flap-suppre
 node.unhealthy                — node reported degraded status
 ```
 
-Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
+Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job
+notification config.
 
 All 15 names above are registered (valid in `notifications.routes[].match.event`), and as of v0.7
 every one of them has a runtime emitter: `digest_refresh.*`, `image_scan.*`, `image_check.stale`,
@@ -79,9 +80,10 @@ Recommended defaults:
 To prevent notification storms:
 
 - Deduplicate by `(event_type, resource_id)` within a configurable window (default: 15 minutes).
-- Batch `digest_refresh.*` and `prune.*` events into a single run-summary notification per job execution.
-- For `agent.offline`: suppress notification until the agent has been offline for at least the configured `flap_suppression_window` (default: 5
-  minutes). Do not fire on brief reconnects.
+- Batch `digest_refresh.*` and `prune.*` events into a single run-summary notification per job
+  execution.
+- For `agent.offline`: suppress notification until the agent has been offline for at least the
+  configured `flap_suppression_window` (default: 5 minutes). Do not fire on brief reconnects.
 
 ## Notification Routing
 
@@ -140,13 +142,17 @@ The 15-minute dedup window still applies on top, for burst suppression within a 
 
 ## Security
 
-**Configuration**: notification routing is an admin-only action. See [Security model — Authorization](security.md#53-authorization).
+**Configuration**: notification routing is an admin-only action. See [Security model —
+Authorization](security.md#53-authorization).
 
 **Payload content**:
 
-- Must never include secret values, registry credentials, terminal session contents, or raw log data.
-- May include resource identifiers (service name, node name), event type, result summary, and a link to the relevant UI detail page.
-- Audit webhook tokens used by notification channels must be provided via Docker secrets, not in the config file.
+- Must never include secret values, registry credentials, terminal session contents, or raw log
+  data.
+- May include resource identifiers (service name, node name), event type, result summary, and a link
+  to the relevant UI detail page.
+- Audit webhook tokens used by notification channels must be provided via Docker secrets, not in the
+  config file.
 
 ## Related
 

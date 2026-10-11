@@ -117,11 +117,11 @@ A fork has no such secrets, so:
 - [ ] A fork cannot build any image. `make docker-build`, `make go-test-image` and the release
       workflow all fail on a `docker pull` a contributor cannot authorize.
 - [ ] Decide before going public which it is to be:
-    - keep the hardened bases and document plainly that image builds are maintainer-only, so an
+  - keep the hardened bases and document plainly that image builds are maintainer-only, so an
     outside contributor is not left debugging an authentication failure that is by design; or
-    - offer a public base as an alternative build path, accepting that what a contributor builds is
+  - offer a public base as an alternative build path, accepting that what a contributor builds is
     not byte-for-byte what is released; or
-    - move to a public hardened base and give the guarantee up.
+  - move to a public hardened base and give the guarantee up.
 - [ ] Whichever is chosen, `test/image` has to keep working somewhere a contributor can run it, or
       stop being part of what a contributor is asked to run.
 

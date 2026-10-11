@@ -2,9 +2,11 @@
 
 [Feature index](../README.md) / [UI](README.md) / Containers
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Containers.
-> List implemented in [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) — `<Containers>` / `<ContainerCard>`.
-> Detail implemented in [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> Containers. List implemented in
+> [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) —
+> `<Containers>` / `<ContainerCard>`. Detail implemented in
+> [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
 >
 > **Visual contracts:**
 > badges → [`components/badges.md`](../../design_system/components/badges.md),
@@ -13,22 +15,25 @@
 
 ---
 
-The Containers page exposes the raw runtime instances behind the workload abstraction. It is **secondary to Workloads** — most operators should
-spend their time on the Workloads page and reach Containers only when an instance-level concern surfaces.
+The Containers page exposes the raw runtime instances behind the workload abstraction. It is
+**secondary to Workloads** — most operators should spend their time on the Workloads page and reach
+Containers only when an instance-level concern surfaces.
 
 ## When To Use Containers vs Workloads
 
-Use Workloads when reasoning about an application (`traefik`, `prometheus`, `qbittorrent`). Use Containers when the question is genuinely about
-a single runtime instance:
+Use Workloads when reasoning about an application (`traefik`, `prometheus`, `qbittorrent`). Use
+Containers when the question is genuinely about a single runtime instance:
 
 - Terminal into one specific replica of a Swarm service.
-- Node-local debugging (a single container on `pollux` is misbehaving while its peers on `castor` are fine).
+- Node-local debugging (a single container on `pollux` is misbehaving while its peers on `castor`
+  are fine).
 - Inspecting a task that failed before reaching the workload's healthy state.
 - Looking up the local image ID actually loaded on the node.
 - Restarting a single standalone container that is not part of any service or Compose stack.
 
-If the question is "is this application healthy / what's its status / restart it", stay on Workloads. The Containers page does not try to be a
-substitute for Workloads; it is the escape hatch when instance-level detail matters.
+If the question is "is this application healthy / what's its status / restart it", stay on
+Workloads. The Containers page does not try to be a substitute for Workloads; it is the escape hatch
+when instance-level detail matters.
 
 ## Container List
 
@@ -38,54 +43,65 @@ Container cards are instance-scoped, not application-scoped. The page subtitle i
 Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces
 ```
 
-The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(340px, 1fr))`) as Workloads, with `.ccard` cards.
+The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(340px, 1fr))`) as
+Workloads, with `.ccard` cards.
 
 `.ccard` anatomy (top to bottom):
 
-- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle (`workload · Uptime 12h`); workload type chip (`Swarm` /
-  `Compose` / `Standalone`) rendered on the right side of the header row.
-- Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is unreachable (replaces the generic stale marker).
-- Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip).
-- Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar (`role="toolbar"`).
+- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle
+  (`workload · Uptime 12h`); workload type chip (`Swarm` / `Compose` / `Standalone`) rendered on the
+  right side of the header row.
+- Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is
+  unreachable (replaces the generic stale marker).
+- Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node
+  (monospace chip).
+- Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar
+  (`role="toolbar"`).
 
-The whole card is keyboard-focusable and opens Container Detail on click, Enter, or Space. Action buttons stop propagation so Logs, Terminal,
-Restart, and Inspect never trigger card navigation. Container Detail links back to the owning workload when Docker metadata can derive one.
+The whole card is keyboard-focusable and opens Container Detail on click, Enter, or Space. Action
+buttons stop propagation so Logs, Terminal, Restart, and Inspect never trigger card navigation.
+Container Detail links back to the owning workload when Docker metadata can derive one.
 
-**Owner** classifies the runtime origin of the container: `Swarm`, `Compose`, or `Standalone`. This drives the ownership-aware confirmation copy and
-the post-action expectation documented in [§ Ownership behaviour](#ownership-behaviour) below. It is also useful on this page because Containers is
-the
-cross-type flat list; without an Owner label the user cannot tell at a glance whether a restart will propagate back to a Swarm service or act directly
-on the container.
+**Owner** classifies the runtime origin of the container: `Swarm`, `Compose`, or `Standalone`. This
+drives the ownership-aware confirmation copy and the post-action expectation documented in [§
+Ownership behaviour](#ownership-behaviour) below. It is also useful on this page because Containers
+is the cross-type flat list; without an Owner label the user cannot tell at a glance whether a
+restart will propagate back to a Swarm service or act directly on the container.
 
-**Uptime** shows how long the container has been in its current state (e.g., `14m`, `3h`, `9d`). Display `—` when the container is stopped,
-failed, or its state is stale and the start time is unknown. Uptime is informational only; do not use it as a threshold for automated actions.
+**Uptime** shows how long the container has been in its current state (e.g., `14m`, `3h`, `9d`).
+Display `—` when the container is stopped, failed, or its state is stale and the start time is
+unknown. Uptime is informational only; do not use it as a threshold for automated actions.
 
-Quick actions on each card follow the canonical icon action-bar pattern — see
-[Actions and edge cases](actions-and-edge-cases.md#examples). Keyboard shortcuts for those actions are listed in
+Quick actions on each card follow the canonical icon action-bar pattern — see [Actions and edge
+cases](actions-and-edge-cases.md#examples). Keyboard shortcuts for those actions are listed in
 [Keyboard shortcuts](keyboard-shortcuts.md#row-and-detail-actions).
 
 Action behavior:
 
 - **Logs** opens the runtime panel on the Logs tab and starts a log stream.
-- **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is
-  unreachable, or `Docker daemon unreachable — action unavailable` when the agent is degraded.
-- **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit log.
+- **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason
+  `Agent offline — action unavailable` when the node agent is unreachable, or
+  `Docker daemon unreachable — action unavailable` when the agent is degraded.
+- **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit
+  log.
 - **Inspect** opens the runtime panel on the Inspect tab with Pretty and Raw JSON views.
-- **Agent offline** disables runtime actions for containers on that node; the tooltip reads `Agent offline — action unavailable`, and the card shows
-  the stale marker.
-- **Agent degraded** (connected but cannot reach its local Docker daemon) disables the same runtime actions; the tooltip reads
-  `Docker daemon unreachable — action unavailable`.
+- **Agent offline** disables runtime actions for containers on that node; the tooltip reads
+  `Agent offline — action unavailable`, and the card shows the stale marker.
+- **Agent degraded** (connected but cannot reach its local Docker daemon) disables the same runtime
+  actions; the tooltip reads `Docker daemon unreachable — action unavailable`.
 
 ### Filter Bar
 
 A shared filter bar sits above the grid — the same bar every list view uses, with the four control
-roles in their fixed order (see the **Filter bar** spec card). The bar's search, filters and sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
+roles in their fixed order (see the **Filter bar** spec card). The bar's search, filters and sort
+live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83
 ```
 
-- **Search** — live substring match against container ID/name, owning workload, image reference, and node name. The `✕` button clears the input.
+- **Search** — live substring match against container ID/name, owning workload, image reference, and
+  node name. The `✕` button clears the input.
 - **Quick filters** (role 2) — the page's one exclusive axis, segmented with live counts: All,
   Running, Not running.
 - **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
@@ -101,42 +117,51 @@ roles in their fixed order (see the **Filter bar** spec card). The bar's search,
   finished job (desired `shutdown`, state `complete`) is a normal end state, not a fault, so it
   stays steady. *Implementation limit:* the list payload carries the Engine state only — task
   desired/current state is not projected onto a container — so `rejected` and `complete` cannot be
-  told apart from other exits: every `exited`/`dead` container takes the failed tier, a finished
-  job included, matching the card's `failed` badge. There is no CPU or memory option — those are sampled on the open detail page, not
-  carried per instance on the list payload, and a card grid cannot fan out a sample per container.
+  told apart from other exits: every `exited`/`dead` container takes the failed tier, a finished job
+  included, matching the card's `failed` badge. There is no CPU or memory option — those are sampled
+  on the open detail page, not carried per instance on the list payload, and a card grid cannot fan
+  out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
-- **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button; with no filter set,
-  show the unfiltered empty state with no CTA. See [Error, empty, and loading states](error-empty-loading-states.md).
+- **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button;
+  with no filter set, show the unfiltered empty state with no CTA. See [Error, empty, and loading
+  states](error-empty-loading-states.md).
 
 ### Log Panel
 
-The Logs action opens the shared runtime panel at the bottom of the workspace. It keeps the operator on the Containers page — the card grid stays
-above it, full width and still clickable — while streaming lines in a monospace region.
+The Logs action opens the shared runtime panel at the bottom of the workspace. It keeps the operator
+on the Containers page — the card grid stays above it, full width and still clickable — while
+streaming lines in a monospace region.
 
 Current behavior:
 
 - Create stream: `POST /api/containers/{id}/logs`.
-- Consume stream: `logs.chunk` / `logs.end` events from `/api/stream/events` for the returned stream ID.
+- Consume stream: `logs.chunk` / `logs.end` events from `/api/stream/events` for the returned stream
+  ID.
 - Close panel: `DELETE /api/streams/{streamId}` and unsubscribe from local stream handlers.
-- No search, download, or live-tail toggle when opened from a card; those controls belong to the full logs surface.
+- No search, download, or live-tail toggle when opened from a card; those controls belong to the
+  full logs surface.
 
 ## Container Detail
 
-Container Detail is the instance-level runtime/debug screen. It opens from the Containers page, a node container view, or the Instances section of
-Workload Detail. The V0.1 implementation uses the same three-layer layout as Workload Detail:
+Container Detail is the instance-level runtime/debug screen. It opens from the Containers page, a
+node container view, or the Instances section of Workload Detail. The V0.1 implementation uses the
+same three-layer layout as Workload Detail:
 
 1. **Sticky identity + action band** (`.detail-band`) — always visible.
-2. **Signal banner stack** (`.signal-stack`) — ownership banner always first, followed by state-driven signals.
+2. **Signal banner stack** (`.signal-stack`) — ownership banner always first, followed by
+   state-driven signals.
 3. **Section grid** (`.wd-grid`) — 14 section cards in a responsive 12-column grid.
 
 ### Layout
 
 #### Sticky Band
 
-Left side: back breadcrumb → `/containers`, parent workload button (visible when the container has a parent workload: its Swarm service, its Compose service — prefixed with the
-project, as the workloads list breadcrumbs it — or, for a standalone container, its own workload; never for a `docker compose run` one-off), container name (heading), short ID,
-`StatusBadge`, node chip, agent pill.
+Left side: back breadcrumb → `/containers`, parent workload button (visible when the container has a
+parent workload: its Swarm service, its Compose service — prefixed with the project, as the
+workloads list breadcrumbs it — or, for a standalone container, its own workload; never for a
+`docker compose run` one-off), container name (heading), short ID, `StatusBadge`, node chip, agent
+pill.
 
 Right side action bar (`role="toolbar"`), in render order:
 
@@ -154,7 +179,8 @@ Right side action bar (`role="toolbar"`), in render order:
 
 #### Signal Stack
 
-The **ownership signal** always renders first. Variant is conveyed with an icon + title, never color alone:
+The **ownership signal** always renders first. Variant is conveyed with an icon + title, never color
+alone:
 
 | Owner type | Variant | Icon | Copy |
 | --- | --- | --- | --- |
@@ -197,21 +223,25 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 
 #### Available in v0.2
 
-Registry-update markers and condition badges for containers are deferred to v0.2 alongside the image intelligence milestone.
+Registry-update markers and condition badges for containers are deferred to v0.2 alongside the image
+intelligence milestone.
 
 #### Available in v0.5
 
-The **Runtime status** section renders live CPU% and memory rows from `GET /api/containers/{id}/stats`, sampled through the owning agent while the
-page is open (polled every 5 s, paused when the tab is backgrounded). Nothing is collected on a timer and nothing is stored. A container that is not
-running is never polled and reads `—`; a running container the agent could not sample reads `—` with a note saying so. The **Resource limits**
-section keeps showing the declared CPU/memory limits from `inspectContainer.HostConfig` — those are configuration, not usage.
+The **Runtime status** section renders live CPU% and memory rows from
+`GET /api/containers/{id}/stats`, sampled through the owning agent while the page is open (polled
+every 5 s, paused when the tab is backgrounded). Nothing is collected on a timer and nothing is
+stored. A container that is not running is never polled and reads `—`; a running container the agent
+could not sample reads `—` with a note saying so. The **Resource limits** section keeps showing the
+declared CPU/memory limits from `inspectContainer.HostConfig` — those are configuration, not usage.
 
 #### Sibling instances
 
-**Sibling instances** covers Swarm tasks (from `listContainers({serviceId})`) and, since v0.6, Compose siblings scoped to the project — a
-container-backed workload links back to its Compose parent by the same encoded identity. There is no Compose *project* detail page: it was dropped
-from v0.7 during planning and is unscheduled (see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled)). A project is reached through its
-services.
+**Sibling instances** covers Swarm tasks (from `listContainers({serviceId})`) and, since v0.6,
+Compose siblings scoped to the project — a container-backed workload links back to its Compose
+parent by the same encoded identity. There is no Compose *project* detail page: it was dropped from
+v0.7 during planning and is unscheduled (see [Roadmap
+§16.9](../roadmap.md#169-beyond-v08--unscheduled)). A project is reached through its services.
 
 ### Required Information
 
@@ -231,8 +261,9 @@ services.
 | Logs support | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported |
 | Recent activity | Container/task events, Runhold actions, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
 
-Do not show secret values, registry credentials, terminal session contents, or environment variable values. Environment variable names are allowed;
-values are redacted by default. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather
+Do not show secret values, registry credentials, terminal session contents, or environment variable
+values. Environment variable names are allowed; values are redacted by default. Any field that is
+unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather
 than inferred.
 
 ### Required Actions
@@ -248,9 +279,10 @@ than inferred.
 | Open parent workload | Opens the parent Swarm service Workload Detail | Opens the Compose service Workload Detail | Opens the standalone workload detail for this container |
 | Open node | Opens the node detail when node metadata exists | Opens the node detail when node metadata exists | Opens the node detail when node metadata exists |
 
-Runtime actions must be disabled when the node agent is offline. Read-only inventory remains visible and is marked stale. Permission-denied and
-preflight-blocked states follow [Error, empty, and loading states](error-empty-loading-states.md) and
-[Actions and edge cases](actions-and-edge-cases.md).
+Runtime actions must be disabled when the node agent is offline. Read-only inventory remains visible
+and is marked stale. Permission-denied and preflight-blocked states follow [Error, empty, and
+loading states](error-empty-loading-states.md) and [Actions and edge
+cases](actions-and-edge-cases.md).
 
 ### State Handling
 
@@ -270,7 +302,8 @@ preflight-blocked states follow [Error, empty, and loading states](error-empty-l
 
 ### Relationship To Workload Detail
 
-Container Detail is the child/instance view of Workload Detail. The two surfaces must link both ways where Docker metadata supports it:
+Container Detail is the child/instance view of Workload Detail. The two surfaces must link both ways
+where Docker metadata supports it:
 
 | From | To | Rule |
 | --- | --- | --- |
@@ -283,16 +316,18 @@ Container Detail is the child/instance view of Workload Detail. The two surfaces
 The parent workload link must be based on Docker metadata:
 
 - Swarm ownership comes from task/service metadata.
-- Compose ownership comes from standard Compose labels such as `com.docker.compose.project` and `com.docker.compose.service`.
+- Compose ownership comes from standard Compose labels such as `com.docker.compose.project` and
+  `com.docker.compose.service`.
 - Standalone means no Swarm or Compose ownership metadata is available from Docker.
 
-Do not introduce a fourth ownership class unless Docker metadata or an explicit Runhold policy can support that classification reliably. If
-ownership cannot be derived, treat the container conservatively as standalone/unknown runtime state and avoid claims about IaC ownership.
+Do not introduce a fourth ownership class unless Docker metadata or an explicit Runhold policy can
+support that classification reliably. If ownership cannot be derived, treat the container
+conservatively as standalone/unknown runtime state and avoid claims about IaC ownership.
 
 ## Ownership Behaviour
 
-Container-level actions behave differently depending on what owns the container. Available actions, confirmation copy, and post-action expectations
-must reflect ownership. The canonical copy lives in
+Container-level actions behave differently depending on what owns the container. Available actions,
+confirmation copy, and post-action expectations must reflect ownership. The canonical copy lives in
 [Actions and edge cases](actions-and-edge-cases.md#ownership-aware-actions).
 
 | Owner | Restart | Stop | Remove | Notes |
@@ -303,8 +338,9 @@ must reflect ownership. The canonical copy lives in
 
 ## Mobile and Responsive
 
-Container list and detail surfaces must remain usable on tablet and phone. Terminal launches as a full-screen sheet — see
-[Viewports](viewports.md#dense-surface-notes). Detailed layout decisions are intentionally left to the design pass.
+Container list and detail surfaces must remain usable on tablet and phone. Terminal launches as a
+full-screen sheet — see [Viewports](viewports.md#dense-surface-notes). Detailed layout decisions are
+intentionally left to the design pass.
 
 ## Related
 

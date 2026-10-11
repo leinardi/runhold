@@ -68,13 +68,13 @@ do not exist; if one seems needed, stop and ask.
 
 Allowed runtime mutations: **restart, stop, remove, prune, same-reference digest refresh**.
 
-Never write to declared deployment intent. Forbidden in any Docker API call: service spec
-fields (image tag/name, env, mounts, labels, networks, secrets, configs, replicas, placement,
-update config), Compose files, stack definitions. `ServiceUpdate` is called **only** with the
-inspected spec unchanged except `TaskTemplate.ForceUpdate` (`RestartService`) or the image digest
-(`RefreshServiceImageDigest`, the same-reference digest refresh).
-depguard blocks Docker SDK imports (`github.com/docker/docker/…` and `github.com/moby/moby/…`) outside
-`internal/dockerclient` — do not work around it.
+Never write to declared deployment intent. Forbidden in any Docker API call: service spec fields
+(image tag/name, env, mounts, labels, networks, secrets, configs, replicas, placement, update
+config), Compose files, stack definitions. `ServiceUpdate` is called **only** with the inspected
+spec unchanged except `TaskTemplate.ForceUpdate` (`RestartService`) or the image digest
+(`RefreshServiceImageDigest`, the same-reference digest refresh). depguard blocks Docker SDK imports
+(`github.com/docker/docker/…` and `github.com/moby/moby/…`) outside `internal/dockerclient` — do not
+work around it.
 
 ## 4. API contract
 

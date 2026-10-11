@@ -325,15 +325,15 @@ handling as `heartbeat` below).
 #### `heartbeat`
 
 Sent by the agent every `controller.heartbeat_interval` (default 30 s, minimum 5 s; see
-[Configuration §13.6](configuration.md#136-agent-liveness-v07)). It reports what the agent
-currently sees — Docker health, node identity, Compose capability, host disk — and is deliberately separate
+[Configuration §13.6](configuration.md#136-agent-liveness-v07)). It reports what the agent currently
+sees — Docker health, node identity, Compose capability, host disk — and is deliberately separate
 from the controller's `ping`: one says "here is what I see", the other asks "is this socket still
-carrying messages", and a half-open connection answers the first and not the second. The Compose
-CLI version in the capability is re-probed only when the resolved plugin binary changes, and at
-least hourly; the plugin is resolved and stamped on every heartbeat. The controller updates
-`last_seen_at` on every heartbeat, but writes the node binding, the sanitized Compose capability and
-the disk row only when they differ from what the same session last wrote, so each is written once
-per connection and then on change.
+carrying messages", and a half-open connection answers the first and not the second. The Compose CLI
+version in the capability is re-probed only when the resolved plugin binary changes, and at least
+hourly; the plugin is resolved and stamped on every heartbeat. The controller updates `last_seen_at`
+on every heartbeat, but writes the node binding, the sanitized Compose capability and the disk row
+only when they differ from what the same session last wrote, so each is written once per connection
+and then on change.
 
 ```json
 {
@@ -395,10 +395,11 @@ node record to hang the answer on.
   is counted once). It is reported independently of `available` — either half can answer when the
   other cannot — and it is **absent**, not zero, when the engine did not answer: zero means a prune
   would free nothing, absence means nobody knows. The controller stores an absent object as NULL
-  across all five columns. Its `volumes` figure is a lower bound (unused volumes the engine could size) measured
-  on its own cadence: at most `telemetry.volume_interval` old when the sample is taken, so at most
-  `volume_interval + disk_interval` old to a reader. A present object always carries a measured
-  volume figure; with `volume_interval: 0`, or after a failed volume measurement, the object is absent.
+  across all five columns. Its `volumes` figure is a lower bound (unused volumes the engine could
+  size) measured on its own cadence: at most `telemetry.volume_interval` old when the sample is
+  taken, so at most `volume_interval + disk_interval` old to a reader. A present object always
+  carries a measured volume figure; with `volume_interval: 0`, or after a failed volume measurement,
+  the object is absent.
 - `collectedAt` is when the sample was taken, which is *not* when the heartbeat carrying it was
   sent. Sampling has its own cadence, so one reading rides several heartbeats and a reader must be
   able to tell how old it has become. The controller substitutes the arrival time when this is
@@ -800,11 +801,11 @@ a stale claim does is an error from that node, where a removal waits for a confi
   history retention. A task or node the engine no longer knows keeps its ID with no slot, and a
   hostname outside `[A-Za-z0-9._-]{1,253}` falls back to the node ID. Every other detail, including
   `--log-opt` labels and env values, is dropped on the agent and never crosses the wire.
-- **Framing fails closed.** A non-TTY service's stream is multiplexed on every API version: API
-  1.42 changed only the `Content-Type` that announces it. A TTY service's stream is raw. The daemon
+- **Framing fails closed.** A non-TTY service's stream is multiplexed on every API version: API 1.42
+  changed only the `Content-Type` that announces it. A TTY service's stream is raw. The daemon
   splits a line longer than its copy buffer into partial messages, and the manager interleaves
-  tasks, so one scanned line can hold several `<timestamp> <details> <message>` messages. Each is cut
-  at its own prefix: a continuation of the same task is joined onto its line, and another task's
+  tasks, so one scanned line can hold several `<timestamp> <details> <message>` messages. Each is
+  cut at its own prefix: a continuation of the same task is joined onto its line, and another task's
   message becomes a line of its own. A line of any other shape ends the stream with `error` rather
   than being forwarded, because it could hold a details token nobody parsed.
 - **One task's read error ends the whole stream.** A multiplexed stream forces this, because the
@@ -815,17 +816,17 @@ a stale claim does is an error from that node, where a removal waits for a confi
 `agentlogs.start` streams the agent's own log output rather than a container's. Its one param,
 `start`, is a JSON-encoded `AgentLogsStartPayload`: `streamId`, `tail` (how many of the retained
 lines to send first; `0` sends all of them; the REST endpoint defaults it to 500) and `follow`.
-There is no `since`/`until`/`timestamps`: the agent retains its last ~1 MiB of output in memory
-(8 KiB per line at most), redacted of URL credentials exactly as its stdout is, and sends those
-lines as `logs.chunk` frames of at most 256 KiB of text, then — when following — every new line.
-It is stopped with `logs.stop` like any other stream. An agent serves at most four such readers at
-once; past that it answers with a `logs.end` whose `reason` is `refused` and whose `code` is
+There is no `since`/`until`/`timestamps`: the agent retains its last ~1 MiB of output in memory (8
+KiB per line at most), redacted of URL credentials exactly as its stdout is, and sends those lines
+as `logs.chunk` frames of at most 256 KiB of text, then — when following — every new line. It is
+stopped with `logs.stop` like any other stream. An agent serves at most four such readers at once;
+past that it answers with a `logs.end` whose `reason` is `refused` and whose `code` is
 `too_many_streams`. A reader that falls 256 lines behind the logger is dropped and its stream ends
-with `reason` `overflow`. The controller refuses to dispatch it to a session whose hello
-advertised a protocol version below 3, and caps agent log streams at four per agent and 32 overall.
-Each agent log stream is held on a 90-second lease that the viewing browser renews
-(`POST /api/streams/{streamId}/keepalive`); one nobody renewed is reclaimed the next time a stream is
-asked for, and the controller sends its agent `logs.stop` so the agent's own reader slot is freed
+with `reason` `overflow`. The controller refuses to dispatch it to a session whose hello advertised
+a protocol version below 3, and caps agent log streams at four per agent and 32 overall. Each agent
+log stream is held on a 90-second lease that the viewing browser renews
+(`POST /api/streams/{streamId}/keepalive`); one nobody renewed is reclaimed the next time a stream
+is asked for, and the controller sends its agent `logs.stop` so the agent's own reader slot is freed
 too. The agent frees that slot synchronously on `logs.stop`, so a stop followed at once by a new
 `agentlogs.start` finds it free.
 
@@ -983,13 +984,13 @@ Controller → agent: requests a TTY size change for an active session.
 
 #### `terminal.end`
 
-Sent by the agent when a terminal session has terminated. `reason` is one of `eof` (the exec
-process exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (every
-candidate in `terminal.start`'s `candidates` failed to start — or the custom `cmd` failed).
-When `reason` is `shell_not_found`, `code` carries `shell_not_found`, `message` lists the
-candidates tried, and `tried` carries the same candidates as `{path, found: false}` entries in probe
-order (omitted for a custom `cmd`, and by an agent that predates it). `exitCode` is present only when the exec process actually started and has
-exited (absent for `shell_not_found`).
+Sent by the agent when a terminal session has terminated. `reason` is one of `eof` (the exec process
+exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (every candidate in
+`terminal.start`'s `candidates` failed to start — or the custom `cmd` failed). When `reason` is
+`shell_not_found`, `code` carries `shell_not_found`, `message` lists the candidates tried, and
+`tried` carries the same candidates as `{path, found: false}` entries in probe order (omitted for a
+custom `cmd`, and by an agent that predates it). `exitCode` is present only when the exec process
+actually started and has exited (absent for `shell_not_found`).
 
 ```json
 {

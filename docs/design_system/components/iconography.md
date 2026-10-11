@@ -88,7 +88,8 @@ held between two open brackets, with a live runtime line passing through.
 - `logomark-mono.svg` — `currentColor`; works in any surface.
 - `favicon.svg` — tab icon; bolder rails hugging a larger object, line dropped for 16px legibility.
 
-Wordmark: *Run* in `--fg`, *hold* in `--primary`, IBM Plex Sans 600 — one word, subtle two-tone split.
+Wordmark: *Run* in `--fg`, *hold* in `--primary`, IBM Plex Sans 600 — one word, subtle two-tone
+split.
 
 The mark embodies the product promise: the brackets are safe operational **boundaries**, the centre
 block is a **runtime object** (service, container, node…), and the line is **live runtime flow**
@@ -116,4 +117,5 @@ Key conventions:
 - [Preview: `iconography.html`](../preview/iconography.html)
 - [Prototype: `icons.jsx`](../ui_kits/console/icons.jsx)
 - [Badges](badges.md)
-- [Accessibility — Status Colours and Badges](../../features/ui/accessibility.md#status-colours-and-badges)
+- [Accessibility — Status Colours and
+  Badges](../../features/ui/accessibility.md#status-colours-and-badges)

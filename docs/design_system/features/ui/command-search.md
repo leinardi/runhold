@@ -2,8 +2,10 @@
 
 [Feature index](../README.md) / [UI](README.md) / Command Palette and Search
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → press `Ctrl+K` or `⌘K`.
-> Implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) — `<CommandPalette>`.
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
+> press `Ctrl+K` or `⌘K`. Implemented in
+> [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) —
+> `<CommandPalette>`.
 >
 > **Visual contracts:**
 > layout → [`components/layout.md`](../../design_system/components/layout.md),
@@ -13,7 +15,8 @@
 
 ## Command Palette
 
-The command palette ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
+The command palette ships in v0.1. See [Roadmap
+§16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
 
 Example:
 
@@ -55,10 +58,10 @@ Candidate groups:
 
 Candidate rules:
 
-- A command must only appear when its target data is loaded and the current user is allowed to see or
-  invoke it.
-- Disabled or blocked mutating actions should either be omitted or shown with the same blocked reason
-  used by the action bar; they must never execute directly.
+- A command must only appear when its target data is loaded and the current user is allowed to see
+  or invoke it.
+- Disabled or blocked mutating actions should either be omitted or shown with the same blocked
+  reason used by the action bar; they must never execute directly.
 - Destructive commands (`restart`, `remove`, `prune`, `refresh digest`) navigate to the shared
   confirmation or preflight surface before doing anything.
 - Search matches both labels and hints, so queries such as image names, node addresses, digests,
@@ -68,13 +71,14 @@ Candidate rules:
 
 ### Palette Safety
 
-Destructive palette commands (`restart`, `remove`, `prune`, `refresh digest`) must open the same review and confirmation surfaces as the
-action-bar buttons — they never execute directly on Enter. The palette navigates the user to the relevant preflight panel; see
-[Actions and edge cases — Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Bypassing the preflight from the
-palette is not allowed.
+Destructive palette commands (`restart`, `remove`, `prune`, `refresh digest`) must open the same
+review and confirmation surfaces as the action-bar buttons — they never execute directly on Enter.
+The palette navigates the user to the relevant preflight panel; see [Actions and edge cases —
+Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Bypassing the
+preflight from the palette is not allowed.
 
-See [Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the chord-style global navigation and row-action
-keys.
+See [Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the
+chord-style global navigation and row-action keys.
 
 ## Global Search
 
