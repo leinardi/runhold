@@ -1,4 +1,11 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+
+# Every FROM is pinned by digest, because a tag alone can be repointed under a build; Dependabot's
+# docker ecosystem updates the digest of a literal FROM line. The golang tag stays on the Go line of
+# .go-version (1.26), which CI tests with, so the image cannot build with a different Go; a new line
+# is moved by hand in .go-version, go.mod and every Dockerfile together (.github/dependabot.yml caps
+# it). The syntax line above pins the BuildKit frontend the same way. It is a parser directive and
+# has to be the first line; Dependabot does not update it, so it is bumped by hand.
 
 # The agent, plus the Docker CLI and the Compose v2 plugin it shells out to for a Compose digest
 # refresh (v0.6 Phase 5/6). It is a separate image rather than tooling added to `agent.Dockerfile`
@@ -13,26 +20,14 @@
 #     up without registry access still has exactly the tools this image claims.
 #   * The two tool images are pinned by digest. A tag can be repointed; a digest names the bytes
 #     that were verified, which is what makes "the CLI in this image" a statement about a specific
-#     build. The Go builder and the runtime base are the same floating tags `agent.Dockerfile` and
-#     `controller.Dockerfile` use — pinning them here alone would build the agent from a different
-#     base than the default image and quietly break "same binary".
-
-########################
-# deps: cache modules
-########################
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1-alpine3.23-dev AS deps
-WORKDIR /src
-RUN --mount=type=cache,target=/var/cache/apk \
-	apk add --no-cache git
-COPY go.mod go.sum ./
-# Use a named cache so we can reuse it in the build stage (no COPY needed)
-RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
-	go mod download
+#     build. The Go builder and the runtime base are pinned to the same digests `agent.Dockerfile`
+#     and `controller.Dockerfile` use — a different pin here alone would build the agent from a
+#     different base than the default image and quietly break "same binary".
 
 ########################
 # build: compile static binary
 ########################
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1-alpine3.23-dev AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.26-alpine3.23-dev@sha256:a9a77245af8877d4b347bfbb30c4131eb087ee25e04c53f7547ce45ce4f3547d AS build
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
@@ -46,6 +41,12 @@ ENV CGO_ENABLED=0 \
     GOARCH=${TARGETARCH}
 
 WORKDIR /src
+
+# Modules first, so a source change does not refetch them. This used to be a separate deps stage,
+# which nothing referenced: BuildKit builds only the stages the target needs, so it never ran.
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
+	go mod download
 
 # Bring in source
 COPY . .
@@ -130,12 +131,17 @@ RUN set -eu; \
 # runtime: dhi.io hardened static base (distroless-style, no shell).
 # The agent binary is CGO_ENABLED=0, and both tools are static Go builds, so no libc is required.
 ########################
-FROM dhi.io/static:20250419
+FROM dhi.io/static:20250419@sha256:98ef7a853608577e8d66dad1d25ada75d745d782f28d84e9ecfb85dfeb1f9c98
+ARG VERSION="dev"
+ARG COMMIT="none"
+ARG DATE="unknown"
 
-# hadolint ignore=DL3050
 LABEL org.opencontainers.image.title="runhold-agent-compose" \
 	org.opencontainers.image.description="IaC-safe Docker Swarm and Compose runtime console — node agent with the Docker CLI and Compose v2 plugin" \
 	org.opencontainers.image.source="https://github.com/leinardi/runhold" \
+	org.opencontainers.image.version="${VERSION}" \
+	org.opencontainers.image.revision="${COMMIT}" \
+	org.opencontainers.image.created="${DATE}" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
 
 COPY --from=build /out/agent /usr/local/bin/agent

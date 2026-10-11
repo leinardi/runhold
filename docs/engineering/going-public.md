@@ -108,7 +108,7 @@ verifies either claim mechanically.
 
 ## 7. Docker Hardened Images block fork builds
 
-All three Dockerfiles build from `dhi.io/golang:1-alpine3.23-dev` and run on `dhi.io/static`.
+All three Dockerfiles build from `dhi.io/golang:1.26-alpine3.23-dev` and run on `dhi.io/static`.
 Those are Docker Hardened Images, pulled from a **private** registry with credentials `release.yaml`
 takes from the repository's configuration (`vars.DHI_USERNAME`, `secrets.DHI_TOKEN`).
 

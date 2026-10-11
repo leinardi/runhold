@@ -144,10 +144,10 @@ created outside this workflow, falls back to the current versions with a warning
 published ones, the asset check stops the run for a human.
 
 The images are not byte-reproducible: their provenance records the build itself, so two builds of the same commit have different
-index digests. That is why a recovery never compares a rebuilt index with a published one. The `dhi.io` base images in
-`deployments/docker/*.Dockerfile` are pinned by tag, not by digest: dhi.io republishes its tags often to ship security fixes, so a
-recovery rebuild can use newer bases than the first attempt did, and it is scanned like any other build. Dependabot moves the
-version tags forward through reviewed pull requests.
+index digests. That is why a recovery never compares a rebuilt index with a published one. Every base image in
+`deployments/docker/*.Dockerfile` is pinned by digest, the `# syntax` frontend included, and the Go builder's tag stays on the Go
+line of `.go-version`. dhi.io republishes its tags often to ship security fixes; Dependabot moves the digests forward through
+reviewed pull requests, grouped into one a month, and the syntax digest is moved by hand.
 
 ## Dry runs
 
@@ -275,7 +275,7 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
    After a dry run confirms the environment works, remove the repository-level `DHI_TOKEN` secret and `DHI_USERNAME` variable,
    which every workflow could otherwise read.
 3. **Give Dependabot its own `dhi.io` token**, which the `dhi` registry in
-   [`.github/dependabot.yml`](../.github/dependabot.yml) reads to update the `dhi.io` base image tags (Dependabot does not see
+   [`.github/dependabot.yml`](../.github/dependabot.yml) reads to update the digest-pinned `dhi.io` base images (Dependabot does not see
    Actions secrets). This one is needed while the repository is still private too:
 
    ```bash

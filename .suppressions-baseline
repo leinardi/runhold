@@ -6,7 +6,7 @@
 # changing this file, so raising a count is a visible act rather than a side effect.
 #
 # Regenerate with: scripts/check-suppressions.sh --update
-# reviewed 25, 2026-10-08
+# reviewed 26, 2026-10-11
 eslint-disable/@intlify/vue-i18n/no-dynamic-keys	23
 eslint-disable/@intlify/vue-i18n/no-raw-text	4
 eslint-disable/@typescript-eslint/no-empty-object-type	1
@@ -17,7 +17,6 @@ fallow-ignore/complexity	66
 fallow-ignore/unused-export	6
 fallow-ignore/unused-type	1
 hadolint-ignore/DL3002	2
-hadolint-ignore/DL3050	3
 nolint/bodyclose	28
 nolint/containedctx	12
 nolint/contextcheck	22
