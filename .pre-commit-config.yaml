@@ -148,7 +148,7 @@ repos:
         pass_filenames: false
         require_serial: true
         files: ^web/package(-lock)?\.json$
-      # Compares the package map in AGENTS.md against `go list` over internal/, and fails on a
+      # Compares the package map in AGENTS.md against `go list` over the module, and fails on a
       # package with no row as well as on a row naming a package that is gone. Reads the tree
       # rather than a file list, so it takes no filenames.
       #

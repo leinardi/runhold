@@ -23,15 +23,21 @@ package packagemap_test
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/leinardi/runhold/test/internal/toolgate"
 )
 
-const docFile = "PACKAGES.md"
+const (
+	docFile    = "PACKAGES.md"
+	scriptPath = "scripts/check-package-map.sh"
+)
 
 const commandTimeout = 2 * time.Minute
 
@@ -48,43 +54,69 @@ func TestPackageMap(t *testing.T) {
 	}{
 		{
 			name:     "a row for every package passes",
-			packages: []string{"alpha", "beta/gamma"},
-			rows:     []string{"alpha", "beta/gamma"},
+			packages: []string{"internal/alpha", "internal/beta/gamma", "cmd/delta"},
+			rows:     []string{"internal/alpha", "internal/beta/gamma", "cmd/delta"},
 		},
 		{
 			name:     "a subtree row covers the packages under it",
-			packages: []string{"beta/gamma", "beta/delta"},
-			rows:     []string{"beta/*"},
+			packages: []string{"internal/beta/gamma", "internal/beta/delta"},
+			rows:     []string{"internal/beta/*"},
 		},
 		{
 			name:     "a package with no row fails",
-			packages: []string{"alpha", "beta/gamma"},
-			rows:     []string{"alpha"},
+			packages: []string{"internal/alpha", "internal/beta/gamma"},
+			rows:     []string{"internal/alpha"},
 			wantErr:  true,
 			want:     "internal/beta/gamma: no row",
 		},
 		{
-			name:     "a row for a package that is gone fails",
-			packages: []string{"alpha"},
-			rows:     []string{"alpha", "beta/gamma"},
+			name:     "a package outside internal needs a row too",
+			packages: []string{"internal/alpha", "web"},
+			rows:     []string{"internal/alpha"},
 			wantErr:  true,
-			want:     "beta/gamma: row in the package map covers no package",
+			want:     "web: no row",
+		},
+		{
+			name:     "a row for a package that is gone fails",
+			packages: []string{"internal/alpha"},
+			rows:     []string{"internal/alpha", "internal/beta/gamma"},
+			wantErr:  true,
+			want:     "internal/beta/gamma: row in the package map covers no package",
 		},
 		{
 			name:     "a subtree row that covers nothing fails",
-			packages: []string{"alpha"},
-			rows:     []string{"alpha", "beta/*"},
+			packages: []string{"internal/alpha"},
+			rows:     []string{"internal/alpha", "internal/beta/*"},
 			wantErr:  true,
-			want:     "beta/*: row in the package map covers no package",
+			want:     "internal/beta/*: row in the package map covers no package",
 		},
 		{
 			// A subtree row does not stand in for the package at its own root: internal/beta is
-			// a package of its own, and beta/* says nothing about it.
+			// a package of its own, and internal/beta/* says nothing about it.
 			name:     "a subtree row does not cover its own root package",
-			packages: []string{"beta", "beta/gamma"},
-			rows:     []string{"beta/*"},
+			packages: []string{"internal/beta", "internal/beta/gamma"},
+			rows:     []string{"internal/beta/*"},
 			wantErr:  true,
 			want:     "internal/beta: no row",
+		},
+		{
+			name:     "the test tree is not mapped",
+			packages: []string{"internal/alpha", "test/sdkboundary", "test/internal/toolgate"},
+			rows:     []string{"internal/alpha"},
+		},
+		{
+			// The scratch go.mod has no ignore directive, so this is the script's own exclusion.
+			name:     "go source shipped inside node_modules is not mapped",
+			packages: []string{"internal/alpha", "web/node_modules/flatted/golang/pkg/flatted"},
+			rows:     []string{"internal/alpha"},
+		},
+		{
+			// test/ is excluded as a tree, not as a prefix: a product package called testing is not.
+			name:     "a package merely starting with test is mapped",
+			packages: []string{"internal/alpha", "testing"},
+			rows:     []string{"internal/alpha"},
+			wantErr:  true,
+			want:     "testing: no row",
 		},
 	}
 
@@ -119,8 +151,8 @@ func TestPackageMapSkipsExcludedPackages(t *testing.T) {
 
 	dir := scratchModule(
 		t,
-		[]string{"alpha", "db/sqlcgen", "logtest", "testsync"},
-		[]string{"alpha"},
+		[]string{"internal/alpha", "internal/db/sqlcgen", "internal/logtest", "internal/testsync"},
+		[]string{"internal/alpha"},
 	)
 
 	output, err := runChecker(t, dir)
@@ -129,12 +161,41 @@ func TestPackageMapSkipsExcludedPackages(t *testing.T) {
 	}
 }
 
+// TestPackageMapSeesTaggedPackages pins the build tag: a package that only builds under the
+// integration tag, as internal/testenv does, is still a package, and still needs a row.
+func TestPackageMapSeesTaggedPackages(t *testing.T) {
+	t.Parallel()
+
+	dir := scratchModule(t, []string{"internal/alpha"}, []string{"internal/alpha"})
+	writeFile(t, dir, filepath.Join("internal", "tagged", "tagged.go"),
+		"//go:build integration\n\npackage tagged\n")
+
+	output, err := runChecker(t, dir)
+	if err == nil || !strings.Contains(output, "internal/tagged: no row") {
+		t.Errorf("a package behind the integration tag was not seen: %v\n%s", err, output)
+	}
+}
+
+// TestPackageMapFailsWhenGoListFails pins that a module go cannot list fails rather than reading
+// as a module whose every package is gone.
+func TestPackageMapFailsWhenGoListFails(t *testing.T) {
+	t.Parallel()
+
+	dir := scratchModule(t, []string{"internal/alpha"}, []string{"internal/alpha"})
+	writeFile(t, dir, filepath.Join("internal", "alpha", "broken.go"), "package other\n")
+
+	output, err := runChecker(t, dir)
+	if err == nil || !strings.Contains(output, "go list failed") {
+		t.Fatalf("a module go list cannot load passed: %v\n%s", err, output)
+	}
+}
+
 // TestPackageMapNeedsItsMarkers pins that a document without the markers fails rather than
 // quietly checking an empty table and passing.
 func TestPackageMapNeedsItsMarkers(t *testing.T) {
 	t.Parallel()
 
-	dir := scratchModule(t, []string{"alpha"}, []string{"alpha"})
+	dir := scratchModule(t, []string{"internal/alpha"}, []string{"internal/alpha"})
 	writeFile(t, dir, docFile, "# no markers here\n")
 
 	output, err := runChecker(t, dir)
@@ -149,7 +210,7 @@ func TestPackageMapNeedsItsMarkers(t *testing.T) {
 func TestPackageMapNeedsRowsBetweenItsMarkers(t *testing.T) {
 	t.Parallel()
 
-	dir := scratchModule(t, []string{"alpha"}, nil)
+	dir := scratchModule(t, []string{"internal/alpha"}, nil)
 
 	output, err := runChecker(t, dir)
 	if err == nil {
@@ -168,14 +229,14 @@ func TestPackageMapNeedsRowsBetweenItsMarkers(t *testing.T) {
 func TestPackageMapNeedsBackquotedPaths(t *testing.T) {
 	t.Parallel()
 
-	dir := scratchModule(t, []string{"alpha", "beta"}, []string{"alpha", "beta"})
+	dir := scratchModule(t, []string{"internal/alpha", "internal/beta"}, nil)
 	writeFile(t, dir, docFile, strings.Join([]string{
 		"<!-- package-map start -->",
 		"",
 		"| Package | Responsibility |",
 		"| --- | --- |",
-		"| alpha | no backquotes |",
-		"| `beta` | a row as this table writes them |",
+		"| internal/alpha | no backquotes |",
+		"| `internal/beta` | a row as this table writes them |",
 		"",
 		"<!-- package-map end -->",
 		"",
@@ -192,22 +253,50 @@ func TestPackageMapNeedsBackquotedPaths(t *testing.T) {
 }
 
 // TestRepositoryPackageMapIsCurrent runs the checker over this repository, which is what the hook
-// does. It is here so a package added or deleted without touching AGENTS.md fails `make go-test`.
+// does, so a package added without a row in AGENTS.md fails make go-test too.
 func TestRepositoryPackageMapIsCurrent(t *testing.T) {
 	t.Parallel()
 
-	root, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatalf("resolve the repository root: %v", err)
-	}
+	root := toolgate.RepoRoot(t)
+	touchInputs(t, root)
 
-	output, runErr := runChecker(t, root, "AGENTS.md")
-	if runErr != nil {
-		t.Fatalf("the package map and internal/ disagree: %v\n%s", runErr, output)
+	output, err := runChecker(t, root, "AGENTS.md")
+	if err != nil {
+		t.Fatalf("the package map and the module disagree: %v\n%s", err, output)
 	}
 }
 
-// scratchModule builds a module with one Go package per named path under internal/, and a document
+// touchInputs reads the map and lists every directory of the module, so that a new package or an
+// edited map is part of the test cache key: the script reads both only through exec, which the
+// cache does not see, and a stale pass would otherwise be replayed.
+func touchInputs(t *testing.T, root string) {
+	t.Helper()
+
+	_, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("read the package map: %v", err)
+	}
+
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		name := entry.Name()
+		if entry.IsDir() && path != root &&
+			(strings.HasPrefix(name, ".") || name == "node_modules" || name == "testdata") {
+			return filepath.SkipDir
+		}
+
+		// Walking reads every directory listing, which is what records a new package's files.
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("list the module: %v", err)
+	}
+}
+
+// scratchModule builds a module with one Go package per named module-relative path, and a document
 // carrying the map between its markers.
 func scratchModule(t *testing.T, packages, rows []string) string {
 	t.Helper()
@@ -217,12 +306,8 @@ func scratchModule(t *testing.T, packages, rows []string) string {
 	writeFile(t, dir, "go.mod", "module example.com/scratch\n\ngo 1.26\n")
 
 	for _, path := range packages {
-		name := path
-		if index := strings.LastIndex(path, "/"); index >= 0 {
-			name = path[index+1:]
-		}
-
-		writeFile(t, dir, filepath.Join("internal", path, name+".go"), "package "+name+"\n")
+		name := filepath.Base(path)
+		writeFile(t, dir, filepath.Join(path, name+".go"), "package "+name+"\n")
 	}
 
 	const framing = 7 // four header lines, and three closing the document
@@ -250,27 +335,36 @@ func scratchModule(t *testing.T, packages, rows []string) string {
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 
-	path := filepath.Join(dir, name)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatalf("open %s: %v", dir, err)
+	}
 
-	err := os.MkdirAll(filepath.Dir(path), 0o750)
+	defer func() { _ = root.Close() }()
+
+	err = root.MkdirAll(filepath.Dir(name), 0o750)
 	if err != nil {
 		t.Fatalf("create the directory for %s: %v", name, err)
 	}
 
-	err = os.WriteFile(path, []byte(content), 0o600)
+	err = root.WriteFile(name, []byte(content), 0o600)
 	if err != nil {
 		t.Fatalf("write %s: %v", name, err)
 	}
 }
 
-// runChecker runs the script inside a module, against the named document (the scratch one by
+// runChecker runs the repository's script inside dir against document (the scratch one by
 // default), and returns its combined output.
 func runChecker(t *testing.T, dir string, document ...string) (string, error) {
 	t.Helper()
 
-	script, err := filepath.Abs(filepath.Join("..", "..", "scripts", "check-package-map.sh"))
+	script := filepath.Join(toolgate.RepoRoot(t), scriptPath)
+
+	// Reading the script makes it part of the test cache key; a program run only through exec is
+	// not, and an edited script would otherwise replay a cached pass.
+	_, err := os.ReadFile(script)
 	if err != nil {
-		t.Fatalf("resolve the script path: %v", err)
+		t.Fatalf("read the script: %v", err)
 	}
 
 	target := docFile
