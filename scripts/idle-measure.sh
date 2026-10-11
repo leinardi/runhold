@@ -21,7 +21,8 @@
 # it reads /proc, lists and inspects through the Docker API, and writes nothing but its own
 # temporary directory.
 #
-#   idle-measure.sh windows   CPU windows for the named processes, each with its own event census
+#   idle-measure.sh windows   CPU and resident memory of the named processes over idle windows,
+#                             each window with its own Docker event census
 #   idle-measure.sh bench     what one call of each endpoint Runhold uses costs dockerd
 #
 # Inputs, all from the environment (make idle-measure and make idle-bench export them):
@@ -39,9 +40,15 @@
 #   BENCH_*_CALLS  bench mode: calls per batch for one endpoint (defaults below)
 #
 # CPU comes from utime+stime ("own") and cutime+cstime ("children": reaped forks, which the own
-# fields never show) in /proc/<pid>/stat, reported as percent of one core.
+# fields never show) in /proc/<pid>/stat, reported as percent of one core. Memory comes from
+# /proc/<pid>/status: VmRSS at the end of each window, and VmHWM (the peak resident set since the
+# process started) once at the end. A process that exits, turns zombie or has its PID recycled
+# during a run stops the run: its counters would otherwise read as idle.
 
 set -euo pipefail
+# Most readings run inside a command substitution, which does not inherit errexit by default: a
+# process that vanished would then die only in the subshell and be read as an empty value.
+shopt -s inherit_errexit
 
 # EPOCHREALTIME, printf, awk and sort -g all follow the locale's decimal separator; a comma would
 # turn every elapsed time into a whole number of seconds.
@@ -75,11 +82,13 @@ usage() {
 
 workdir=$(mktemp -d)
 
+# The background jobs are this script's own docker events listeners; the array is not named pids,
+# which is the global list of measured processes.
 cleanup() {
-  local -a pids
-  mapfile -t pids < <(jobs -p)
-  if ((${#pids[@]} > 0)); then
-    kill "${pids[@]}" 2>/dev/null || true
+  local -a jobs_left
+  mapfile -t jobs_left < <(jobs -p)
+  if ((${#jobs_left[@]} > 0)); then
+    kill "${jobs_left[@]}" 2>/dev/null || true
   fi
 
   rm -rf "${workdir}"
@@ -99,9 +108,11 @@ require_count() {
   ((value >= minimum)) || die "${name} must be at least ${minimum}, got ${value}"
 }
 
-# names[i] and pids[i] are the processes to read, parsed from IDLE_PIDS.
+# names[i], pids[i] and starts[i] are the processes to read, parsed from IDLE_PIDS; starts[i] is
+# the process start time, so a PID recycled during a run is not read in place of the original.
 names=()
 pids=()
+starts=()
 
 parse_pids() {
   local pair
@@ -109,23 +120,58 @@ parse_pids() {
   read -r -a pairs <<<"${IDLE_PIDS:-}"
   ((${#pairs[@]} > 0)) || die "IDLE_PIDS is empty; name each process as name=PID"
 
+  local name pid seen rest
+  local -a fields
   for pair in "${pairs[@]}"; do
     [[ ${pair} =~ ^([A-Za-z][A-Za-z0-9_-]*)=([0-9]+)$ ]] || die "IDLE_PIDS entry '${pair}' is not name=PID"
-    [[ -r /proc/${BASH_REMATCH[2]}/stat ]] || die "no process ${BASH_REMATCH[2]} (${BASH_REMATCH[1]})"
-    names+=("${BASH_REMATCH[1]}")
-    pids+=("${BASH_REMATCH[2]}")
+    name=${BASH_REMATCH[1]}
+    pid=${BASH_REMATCH[2]}
+    for seen in "${names[@]}"; do
+      [[ ${seen} != "${name}" ]] || die "IDLE_PIDS names ${name} twice"
+    done
+    [[ -r /proc/${pid}/stat ]] || die "no process ${pid} (${name})"
+    rest=$(stat_fields "${pid}")
+    read -r -a fields <<<"${rest}"
+    [[ ${fields[0]} != [ZX] ]] || die "process ${pid} (${name}) is gone"
+    names+=("${name}")
+    pids+=("${pid}")
+    starts+=("${fields[19]}")
   done
 }
 
-# ticks PID prints "own children" in clock ticks. The command name is field 2 and may hold spaces
-# and parentheses, so the fields are counted from after its closing parenthesis.
-ticks() {
-  local stat rest
-  local -a fields
+# stat_fields PID prints /proc/PID/stat from field 3 (the state) on. The command name is field 2
+# and may hold spaces and parentheses, so the fields are counted from after its closing parenthesis.
+stat_fields() {
+  local stat
   stat=$(<"/proc/$1/stat") || die "process $1 is gone"
-  rest=${stat##*) }
+  echo "${stat##*) }"
+}
+
+# ticks I prints "own children" of process I in clock ticks: utime+stime, then cutime+cstime. A
+# zombie or dead process, or one whose start time no longer matches (the PID was recycled), is
+# gone: its counters would read as idle.
+ticks() {
+  local rest
+  local -a fields
+  rest=$(stat_fields "${pids[$1]}")
   read -r -a fields <<<"${rest}"
+  [[ ${fields[0]} != [ZX] ]] || die "process ${pids[$1]} (${names[$1]}) is gone"
+  [[ ${fields[19]} == "${starts[$1]}" ]] || die "process ${pids[$1]} (${names[$1]}) was replaced"
   echo "$((fields[11] + fields[12])) $((fields[13] + fields[14]))"
+}
+
+# status_kib I FIELD prints FIELD (VmRSS, VmHWM) of process I's /proc/PID/status in KiB. Callers
+# assign it on its own line, so a failure here stops the run instead of reading as 0.
+status_kib() {
+  local value
+  value=$(awk -v f="$2:" '$1 == f { print $2; found = 1 } END { exit !found }' "/proc/${pids[$1]}/status") ||
+    die "process ${pids[$1]} (${names[$1]}) is gone or has no $2"
+  echo "${value}"
+}
+
+# mib KIB prints KIB in MiB.
+mib() {
+  awk -v k="$1" 'BEGIN { printf "%.2f", k / 1024 }'
 }
 
 # percent TICKS SECONDS prints TICKS as percent of one core over SECONDS.
@@ -158,14 +204,18 @@ run_windows() {
   require_count WINDOW_S "${window_s}" 1
   require_count WARMUP_S "${warmup_s}" 0
   parse_pids
+  # The census is part of every window, so an engine that does not answer stops the run here
+  # rather than reading as a window that saw no events.
+  docker info >/dev/null 2>&1 || die "no Docker engine answers 'docker info'; the event census needs one"
 
   population
   echo "warm-up: ${warmup_s}s, then ${windows} windows of ${window_s}s"
+  echo "each window: name, cpu own/children in percent of one core, rss at the window's end"
   sleep "${warmup_s}"
 
-  local w i started elapsed events_pid total
+  local w i started elapsed events_pid events_status total kib
   local -a b a
-  local -a before after own kids
+  local -a before after own kids rss
   for ((w = 1; w <= windows; w++)); do
     # Started first, so the census covers the whole CPU window; the Action is cut at its first
     # colon, because an exec event's action carries the command it ran.
@@ -173,17 +223,21 @@ run_windows() {
     events_pid=$!
 
     for i in "${!pids[@]}"; do
-      before[i]=$(ticks "${pids[i]}")
+      before[i]=$(ticks "${i}")
     done
     started=${EPOCHREALTIME}
 
     sleep "${window_s}"
 
     for i in "${!pids[@]}"; do
-      after[i]=$(ticks "${pids[i]}")
+      after[i]=$(ticks "${i}")
     done
     elapsed=$(awk -v a="${started}" -v b="${EPOCHREALTIME}" 'BEGIN { print b - a }')
-    wait "${events_pid}" || true
+    # timeout answers 124 when it ended the listener, which is the normal end of a window; anything
+    # else means the census stopped early and the count would understate the window.
+    events_status=0
+    wait "${events_pid}" || events_status=$?
+    ((events_status == 124)) || die "docker events ended early (status ${events_status}); window ${w} has no complete census"
 
     printf 'window %d/%d (%.0fs):' "${w}" "${windows}" "${elapsed}"
     for i in "${!pids[@]}"; do
@@ -191,9 +245,12 @@ run_windows() {
       read -r -a a <<<"${after[i]}"
       own[i]=$(percent $((a[0] - b[0])) "${elapsed}")
       kids[i]=$(percent $((a[1] - b[1])) "${elapsed}")
+      kib=$(status_kib "${i}" VmRSS)
+      rss[i]=$(mib "${kib}")
       echo "${own[i]}" >>"${workdir}/own.${names[i]}"
       echo "${kids[i]}" >>"${workdir}/kids.${names[i]}"
-      printf ' %s %s/%s' "${names[i]}" "${own[i]}" "${kids[i]}"
+      echo "${rss[i]}" >>"${workdir}/rss.${names[i]}"
+      printf ' %s %s/%s%% %s MiB' "${names[i]}" "${own[i]}" "${kids[i]}" "${rss[i]}"
     done
 
     total=$(wc -l <"${workdir}/events.${w}")
@@ -203,10 +260,15 @@ run_windows() {
   done
 
   echo
-  echo "percent of one core, median (range) over ${windows} windows of ${window_s}s:"
+  echo "median (range) over ${windows} windows of ${window_s}s; cpu in percent of one core:"
+  local peak
   for i in "${!names[@]}"; do
-    printf '  %-12s own %s  children %s\n' "${names[i]}" \
-      "$(median_range <"${workdir}/own.${names[i]}")" "$(median_range <"${workdir}/kids.${names[i]}")"
+    ticks "${i}" >/dev/null
+    kib=$(status_kib "${i}" VmHWM)
+    peak=$(mib "${kib}")
+    printf '  %-12s cpu own %s  children %s  rss %s MiB  peak rss %s MiB\n' "${names[i]}" \
+      "$(median_range <"${workdir}/own.${names[i]}")" "$(median_range <"${workdir}/kids.${names[i]}")" \
+      "$(median_range <"${workdir}/rss.${names[i]}")" "${peak}"
   done
   printf '  %-12s %s events/s\n' "events" "$(median_range <"${workdir}/rate")"
   population
@@ -237,7 +299,7 @@ run_calls() {
 # dockerd_ticks prints the daemon's own ticks; its children are containerd shims, not API work.
 dockerd_ticks() {
   local -a t
-  read -r -a t <<<"$(ticks "${pids[0]}")"
+  read -r -a t <<<"$(ticks 0)"
   echo "${t[0]}"
 }
 
