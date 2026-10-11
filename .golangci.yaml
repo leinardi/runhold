@@ -132,7 +132,9 @@ linters:
         - name: unused-receiver
 
   exclusions:
-    generated: lax # skip files containing "Code generated" magic comment
+    # strict: only the standard "// Code generated ... DO NOT EDIT." line marks a file generated (sqlc
+    # writes it), so prose that merely mentions generated code cannot exempt a file from linting.
+    generated: strict
     presets:
       - comments
       - std-error-handling
