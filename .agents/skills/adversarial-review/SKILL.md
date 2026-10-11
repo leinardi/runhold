@@ -54,6 +54,12 @@ Also read `git log --oneline` for the range and any linked issue/PR body — the
 **intent** is what you check the code against. A change that works but does something other
 than what it claims is a finding.
 
+So is a commit type that ships the wrong version. `svu` derives the release from the Conventional
+Commits since the last tag (`AGENTS.md`, `docs/release.md`): a change to the binaries, images or
+web UI that users should receive typed `chore`, `docs` or `refactor` never ships, tooling typed
+`fix` cuts a release nobody needs, and a stray `!` cuts a major. A word ending in `feat` or `fix`
+right before a colon (`prefix:`) counts as that type wherever it sits in the subject.
+
 Read every changed file in full, not just the hunks. A hunk looks correct in isolation and
 wrong against the 40 lines above it that git didn't show you. For non-trivial changes, also
 read the callers, implementations, tests and docs of what changed — found with a reference
@@ -144,7 +150,7 @@ For every suspected defect, run this loop:
 
 ## 5. Always-on passes
 
-The passes above are shaped by the diff. These five run on **every** review, whatever changed,
+The passes above are shaped by the diff. These six run on **every** review, whatever changed,
 because each names a way this repository has actually lost something without anyone noticing.
 
 ### (a) Trust boundary
@@ -213,6 +219,17 @@ Two contracts in this repository are written down twice and can disagree silentl
 - **API.** A route or schema change needs `api/openapi.yaml` in the same commit and
   `make api-types` run. The parity tests catch a missing route; they do not catch a description
   that no longer matches the behavior, so read the spec prose against the handler.
+
+### (f) A meta-test that can no longer fail
+
+The tests under `test/` (and the script-driving ones beside them) guard claims the compiler cannot
+check: the suppression ratchet, the file budgets, the package map, the license headers, the SDK
+boundary, the fallow gate, the Dockerfile pins. Try to make the guarded thing go wrong and see
+whether the test still notices. A test that passes because its input is empty, its rule never ran,
+its tool was skipped (a missing tool skips locally and fails only under `RUNHOLD_REQUIRE_TOOLS=1`,
+as the `repo-gates` CI job sets), or its cached result was replayed after the script it drives
+changed, is a false pass and a finding. So is a scratch-repository test whose git calls do not run
+under `gitenv.Isolated()`: inside the commit hook they write into the real index.
 
 ## 6. Verify before you trust (don't hand-wave the gates)
 
