@@ -176,6 +176,16 @@ repos:
         always_run: true
         # always_run makes a hook eligible at every installed stage, and commit-msg is one.
         stages: [pre-commit]
+      # Every source file carries the Runhold GPL-3.0-or-later header. Reads the whole tree, so it
+      # always runs; pinned to one stage because always_run makes a hook eligible at every
+      # installed stage, and commit-msg is one of them.
+      - id: check-license-headers
+        name: licence headers
+        entry: scripts/check-license-headers.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       # Always runs: the ratchet reads the whole tree and the staged diff, and a commit that
       # touches no source at all can still delete the baseline out from under it.
       - id: check-suppressions
