@@ -24,12 +24,16 @@ go.work.sum
 # Vendoring (if you ever run go mod vendor)
 vendor/
 
-# IDE/editor (optional to add)
+# Other editors
 .vscode/
 *.code-workspace
+*.swp
+*~
 
-# macOS cruft
+# OS files
 .DS_Store
+Thumbs.db
+desktop.ini
 
 # Node — any node_modules/ anywhere in the repo (e.g. scripts/node_modules auto-installed by
 # make docs-screenshots, or a stray one from running an npm/vitest command from the wrong cwd)
@@ -41,4 +45,13 @@ scripts/package-lock.json
 runhold.db
 runhold.db-shm
 runhold.db-wal
+
+# Tool caches
+.cache/
 .fallow/
+
+# Claude Code: the shared settings and the skills symlink are tracked; local settings
+# (settings.local.json) and session state never are.
+.claude/*
+!.claude/settings.json
+!.claude/skills
