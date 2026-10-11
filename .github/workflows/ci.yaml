@@ -1,7 +1,12 @@
 name: CI
 
+# The authoritative checks run on every pull request and every push to main; the reviewdog jobs only
+# annotate pull requests. ci-result at the bottom stands for all of them as the one required check.
 on:
   pull_request:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -13,6 +18,66 @@ permissions:
   contents: read
 
 jobs:
+  # The authoritative lint gate: every pre-commit hook over every file. Skipped here, because a
+  # dedicated job runs each of them: go-test-repo-mod (go-test, with -race), audit-deps-go and
+  # audit-deps-web (audit), sqlc-generate (go-build's drift check), and api-types-generate,
+  # frontend-eslint, frontend-typecheck and frontend-test (frontend).
+  pre-commit-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # The fallow hook runs the binary pinned in web/package.json from web/node_modules.
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.x"
+
+      - name: Install pre-commit
+        run: pip install --no-cache-dir pre-commit==4.6.2
+
+      - name: Set up hadolint
+        uses: ./.github/actions/setup-hadolint
+
+      # Restore only: pre-commit-warmup.yaml saves the entry on main under the same key.
+      - name: Restore the pre-commit cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit|${{ runner.os }}|${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Run every pre-commit hook on every file
+        env:
+          SKIP: go-test-repo-mod,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,frontend-eslint,frontend-typecheck,frontend-test
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      # pre-commit fails a hook that modifies a tracked file, which covers the auto-fixing hooks
+      # (prettier, golangci-lint fmt, dclint); this also fails on a file a hook creates, which its
+      # diff check does not see, so no fix can pass silently.
+      - name: Fail if a hook modified a file
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
   actionlint:
     # Reports inline PR review comments over a diff range; a manual dispatch has
     # neither a pull request to comment on nor a base ref to diff against.
@@ -168,6 +233,45 @@ jobs:
           from-ref: ${{ github.event.pull_request.base.sha }}
           to-ref: ${{ github.event.pull_request.head.sha }}
 
+  # The meta-tests under test/, with the tools they drive: a missing golangci-lint, ESLint or fallow
+  # fails here (RUNHOLD_REQUIRE_TOOLS=1) instead of skipping, as it does on a developer machine
+  # and in the go-test job, which has neither web/node_modules nor golangci-lint.
+  repo-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      # The version is the golangci-lint rev in .pre-commit-config.yaml.
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          install-only: true
+          version: v2.14.0
+
+      - name: Run the repository meta-tests
+        env:
+          RUNHOLD_REQUIRE_TOOLS: "1"
+        run: go test ./test/...
+
   # The release workflow's scripts, tested with a stub gh: no network, no token.
   release-scripts:
     runs-on: ubuntu-latest
@@ -265,3 +369,79 @@ jobs:
     uses: ./.github/workflows/frontend.yaml
     permissions:
       contents: read
+
+  # govulncheck over every Go package, tests included, and npm audit of web/: the same make target
+  # the dependency-change hooks run, on every pull request and push, so an advisory published
+  # against a dependency nobody has touched since fails here too.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Audit the dependencies
+        run: make audit-deps
+
+  # The one required check that stands for the rest: GitHub counts a skipped required job as
+  # passing, so this job always runs and decides. On a pull request every needed job must succeed;
+  # on a push or a dispatch the pull-request-only jobs are skipped and the others must succeed.
+  ci-result:
+    if: always()
+    needs:
+      - pre-commit-all
+      - actionlint
+      - pre-commit-hooks
+      - markdownlint
+      - shellcheck
+      - yamllint
+      - conventional-commits
+      - repo-gates
+      - release-scripts
+      - go-test
+      - go-build
+      - compose-tool-pins
+      - frontend
+      - audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check the needed jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          failed="$(jq -r --arg event "${EVENT}" '
+            ["actionlint", "pre-commit-hooks", "markdownlint", "shellcheck", "yamllint",
+             "conventional-commits"] as $pr_only
+            | to_entries[]
+            | select(.value.result != "success")
+            | select(
+                (
+                  $event != "pull_request"
+                  and (.key | IN($pr_only[]))
+                  and .value.result == "skipped"
+                ) | not
+              )
+            | "\(.key): \(.value.result)"
+          ' <<<"${NEEDS}")"
+          if [[ -n "${failed}" ]]; then
+            echo "::error::Needed jobs did not succeed:"
+            echo "${failed}"
+            exit 1
+          fi
+          echo "Every needed job succeeded."
