@@ -24,42 +24,23 @@ requests. The moment a fork can open one, direct push has to stop being the norm
 
 ## 2. CI runs the whole pre-commit set
 
-`ci.yaml` runs a named subset through reviewdog: `check-merge-conflict`, `end-of-file-fixer`,
-`trailing-whitespace`, `check-yaml`, `check-json`, `check-toml`, `check-added-large-files`,
-`dclint`, `hadolint`, and the three `golangci-lint` hooks, plus `actionlint`, `markdownlint-cli2`,
-`shellcheck` and `yamllint` in their own jobs. `frontend.yaml` covers lint, typecheck, test, build
-and the generated OpenAPI types; `go-test.yaml` covers the unit tests.
+Done. The `pre-commit-all` job in `ci.yaml` runs every hook over every file, on every pull request
+and every push to `main`, and fails on any file a hook modified or created. It skips only the hooks
+a dedicated job runs: `go-test-repo-mod` (`go-test`), `audit-deps-go` and `audit-deps-web`
+(`audit`), `sqlc-generate` (`go-build`'s drift check), and `api-types-generate`, `frontend-eslint`,
+`frontend-typecheck` and `frontend-test` (`frontend`). The reviewdog jobs stay as pull request
+annotations; `ci-result` needs every job and is the one check to require.
 
-Two generated-output hooks are already covered and need nothing: `api-types-generate` by
-`frontend.yaml`'s OpenAPI-type drift step, and `sqlc-generate` by the `go-build` job's sqlc drift
-step. Everything else is enforced **only** on a contributor's machine, by a hook they may not have
-installed:
-
-- [ ] `frontend-fallow` — the dead-code gate and its two baselines.
-- [ ] `check-suppressions` — the suppression ratchet.
-- [ ] `check-file-budgets` — the frontend line ceiling and per-file budgets.
-- [ ] `check-package-map` — the `AGENTS.md` package map against `go list`.
-- [ ] `checkmake` — Makefile lint. Cheap and unconditional; there is no reason it is not in the
-      `pre-commit-hooks` job's list beyond nobody having added it.
-- [ ] `prettier-yaml` — YAML formatting. Same. Note it rewrites files, so in CI it has to run in a
-      check mode or fail on a dirty tree rather than silently fixing and passing.
-- [ ] `conventional-pre-commit` — commit message shape, with `--force-scope`. It runs at
-      `commit-msg`, so CI cannot simply run the hook: it has to check the pull request's commits,
-      or its title if squash-merging is the rule. Decide which before the first outside pull
-      request arrives with a message nobody agreed to.
-- [ ] `audit-deps-go` and `audit-deps-web` — the dependency-change scans (§3). They are the
-      slowest and the only ones that need the network, so a pull request that touches no
-      dependency file should not pay for them; scope them in CI the way the hooks are scoped
-      locally, to changes in `go.mod`, `go.sum` and `web/package*.json`.
-
-A fork's pull request that trips none of these locally and trips all of them in review is the
-failure mode; the checks belong in CI before the repository is public, not after the first one.
+- [ ] `conventional-pre-commit` runs at `commit-msg`; the `conventional-commits` job checks a pull
+      request's commits, and squash merging is disabled, so a title never becomes a commit. Confirm
+      that still holds once outside pull requests arrive.
 
 ## 3. Scheduled security scanning
 
-`make audit-deps` exists and is a deliberate local run (AGENTS.md, "Dependency vulnerabilities").
-The commit hooks fire only when the dependency files change, so a CVE disclosed next week against a
-dependency nobody touches is seen by nothing.
+`make audit-deps` is a deliberate local run (AGENTS.md, "Dependency vulnerabilities"), and the
+`audit` job in `ci.yaml` runs the same Go and web scans on every pull request and every push to
+`main`, so a CVE disclosed against a dependency nobody touches is seen by the next run. A quiet
+week still sees nothing, which is what the schedule below is for.
 
 - [ ] **Run `make audit-deps` and triage every finding before the repository is made public.** This
       is the one-time gate, not a future job: whatever the scan reports on the day the repository
@@ -97,11 +78,13 @@ length. Whether to add a limit — and what it would be — is open.
 
 ## 6. License check
 
-The project is GPL-3.0-or-later (`LICENSE`), every source file carries the header, and nothing
-verifies either claim mechanically.
+The project is GPL-3.0-or-later (`LICENSE`), and every source file carries the header.
 
-- [ ] A header check, so a new file without the GPL header fails rather than being noticed in
-      review.
+- [x] A header check, so a new file without the GPL header fails rather than being noticed in
+      review: `scripts/check-license-headers.sh`, the `check-license-headers` hook (AGENTS.md,
+      "Source files carry the licence header").
+- [ ] The images' `org.opencontainers.image.licenses` label says `GPL-3.0-only`, while `LICENSE`
+      and every header grant "or any later version". Decide which is meant and make them agree.
 - [ ] A dependency-license check. GPL-3.0 constrains what may be linked in, and a transitive
       dependency under an incompatible license is a problem that gets much more expensive after
       the first release.
@@ -125,23 +108,10 @@ A fork has no such secrets, so:
 - [ ] Whichever is chosen, `test/image` has to keep working somewhere a contributor can run it, or
       stop being part of what a contributor is asked to run.
 
-## 8. `ci.yaml` cannot simply be given a push trigger
+## 8. `ci.yaml` runs on push too
 
-Five of `ci.yaml`'s jobs — `actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck` and
-`yamllint` — pass `from-ref: ${{ github.event.pull_request.base.sha }}` and
-`to-ref: ${{ github.event.pull_request.head.sha }}` to the reviewdog actions, and the workflow's
-concurrency group reads `github.event.pull_request.head.label`. On a `push` event those fields are
-empty: the reviewdog actions get an empty diff range, and the concurrency group collapses to the
-fallback. The other jobs — `go-test`, `go-build` with its sqlc drift check, `compose-tool-pins` and
-`frontend` — take no ref inputs and would run normally.
-
-So **adding `push:` to `ci.yaml` gives a run in which all five reviewdog jobs quietly check
-nothing** while the build and test jobs pass, which looks like a green run over `main` and is not
-one. If checks on `main` are wanted (they are, once protection exists and the branch is what gets
-released from):
-
-- [ ] Give them a dedicated workflow that runs the hooks over the whole tree rather than over a
-      diff range, and leave `ci.yaml` on `pull_request`.
-- [ ] `go-test.yaml` and `frontend.yaml` are already reusable workflows called from both
-      `ci.yaml` and the cache-warmup workflows — a push workflow can call the same ones, and
-      should, rather than growing a second copy of the same jobs.
+Done. `ci.yaml` runs on every push to `main` as well as on pull requests. The five reviewdog jobs
+(`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`) need a pull request's
+diff range, so they run on pull requests only, and on a push `pre-commit-all` runs the same hooks
+over the whole tree instead. `ci-result` accepts those jobs, and `conventional-commits`, as skipped
+off pull requests and nothing else.

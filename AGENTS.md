@@ -230,8 +230,8 @@ See [`docs/release.md`](docs/release.md).
 
 ## Validation matrix
 
-Run before considering an edit done. `make check` (every pre-commit hook on every file, what the
-`pre-commit-all` CI job runs) applies to every row.
+Run before considering an edit done. `make check` (every pre-commit hook on every file; the
+`pre-commit-all` CI job runs the same, minus the hooks a dedicated job runs) applies to every row.
 
 | You edited | Run |
 | --- | --- |

@@ -41,8 +41,9 @@ make check           # runs the full pre-commit suite (golangci-lint, hadolint, 
 make check-stage     # same, but only on staged files
 ```
 
-CI runs the same checks on every pull request via `golangci-lint-full` in
-`.github/workflows/ci.yaml`.
+CI runs the same hooks over every file on every pull request and every push to `main` (the
+`pre-commit-all` job in `.github/workflows/ci.yaml`), and `ci-result` stands for every job as the
+one required check.
 
 ## Branch and PR conventions
 
