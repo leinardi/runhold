@@ -1,14 +1,15 @@
 # runhold — Task Completion
 
-After each change, include a one-line commit message describing what was done in the final response.
+After each change, include a one-line commit message describing what was done in the final response:
+a Conventional Commit with a scope, `type(scope): subject`, whose type matches whether the change
+ships (`feat`/`fix` only for what users should receive; AGENTS.md, "Commit messages").
 
 After any code change:
 
 ```bash
 make go-tidy          # keep go.mod/go.sum clean
-make go-vet           # vet errors
-make go-test          # unit tests with race detector
-make check            # full pre-commit (golangci-lint + all hooks)
+make verify-go        # build, race tests, vet (untagged, integration, image), golangci-lint
+make check            # full pre-commit (all hooks, license headers and ratchets included)
 ```
 
 For integration changes:
