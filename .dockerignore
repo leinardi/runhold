@@ -3,8 +3,11 @@
 .gitignore
 .gitattributes
 
-# CI / docs / misc
+# CI, docs, tests and agent tooling: none of it is an input of an image
 .github
+.claude
+.agents
+.serena
 docs
 examples
 test
@@ -32,3 +35,4 @@ web/dist/*
 !web/dist/.gitkeep
 web/dist-demo
 web/.cache
+.fallow
