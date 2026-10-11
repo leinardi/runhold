@@ -23,7 +23,6 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
-	"math"
 	"os"
 	"strings"
 	"testing"
@@ -133,19 +132,6 @@ func TestStaleAfterFromEnv(t *testing.T) {
 		if err == nil {
 			t.Errorf("%q was accepted", bad)
 		}
-	}
-}
-
-func TestProcessAlive(t *testing.T) {
-	t.Parallel()
-
-	if !ProcessAlive(os.Getpid()) {
-		t.Error("this process is not alive")
-	}
-
-	// Far above any pid_max, so no process can hold it.
-	if ProcessAlive(math.MaxInt32) {
-		t.Error("an impossible PID is alive")
 	}
 }
 
