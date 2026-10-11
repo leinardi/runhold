@@ -31,7 +31,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"gopkg.in/yaml.v3"
 
 	"github.com/leinardi/runhold/test/internal/toolgate"
 )
