@@ -27,6 +27,8 @@ package filebudgets_test
 
 import (
 	"context"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -320,6 +322,38 @@ func TestFileBudgetsWithoutABudgetFile(t *testing.T) {
 	}
 }
 
+// TestFileBudgetsReadsOnlyTheCeilingDeclaration pins how the ceiling is found: the first
+// "# ceiling <number>" line, never prose that happens to start a line with the word, and a budget
+// file with no declaration fails rather than checking against nothing.
+func TestFileBudgetsReadsOnlyTheCeilingDeclaration(t *testing.T) {
+	t.Parallel()
+
+	t.Run("prose that starts a line with ceiling is not the ceiling", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		writeFile(t, dir, budgetFile, "# held under the\n# ceiling below.\n# ceiling 10\n")
+		writeSource(t, dir, "web/src/pages/Test.vue", 12)
+
+		output, err := runBudgets(t, dir)
+		if err == nil || !strings.Contains(output, "over the ceiling of 10") {
+			t.Fatalf("the ceiling was not read from its declaration: %v\n%s", err, output)
+		}
+	})
+
+	t.Run("no ceiling fails", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		writeFile(t, dir, budgetFile, "# scratch budgets with no ceiling\n")
+
+		output, err := runBudgets(t, dir)
+		if err == nil || !strings.Contains(output, "declares no") {
+			t.Fatalf("a budget file with no ceiling passed: %v\n%s", err, output)
+		}
+	})
+}
+
 // TestRepositoryMatchesItsBudgets runs the script over this repository, which is what the commit
 // hook does. It is here so that a frontend edit that outgrows a budget fails a Go test too, rather
 // than waiting for the hook.
@@ -331,9 +365,45 @@ func TestRepositoryMatchesItsBudgets(t *testing.T) {
 		t.Fatalf("resolve the repository root: %v", err)
 	}
 
+	readGovernedTree(t, root)
+
 	output, runErr := runBudgets(t, root)
 	if runErr != nil {
 		t.Fatalf("the repository disagrees with %s: %v\n%s", budgetFile, runErr, output)
+	}
+}
+
+// readGovernedTree reads the budget file and every file under web/src. The script reads them
+// through exec, which the test cache cannot see; reading them here makes a frontend edit
+// invalidate a cached pass.
+func readGovernedTree(t *testing.T, root string) {
+	t.Helper()
+
+	readFile(t, filepath.Join(root, budgetFile))
+
+	source, err := os.OpenRoot(filepath.Join(root, "web", "src"))
+	if err != nil {
+		t.Fatalf("open web/src: %v", err)
+	}
+
+	defer source.Close()
+
+	tree := source.FS()
+
+	err = fs.WalkDir(tree, ".", func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+
+		_, readErr := fs.ReadFile(tree, path)
+		if readErr != nil {
+			return fmt.Errorf("read %s: %w", path, readErr)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read web/src: %v", err)
 	}
 }
 
@@ -397,6 +467,13 @@ func runBudgets(t *testing.T, dir string, args ...string) (string, error) {
 	script, err := filepath.Abs(filepath.Join("..", "..", "scripts", "check-file-budgets.sh"))
 	if err != nil {
 		t.Fatalf("resolve the script path: %v", err)
+	}
+
+	// Reading the script makes it part of the test cache key; a program run only through exec is
+	// not, and an edited script would otherwise replay a cached pass.
+	_, err = os.ReadFile(script)
+	if err != nil {
+		t.Fatalf("read the script: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), commandTimeout)

@@ -126,7 +126,10 @@ read_ceiling() {
 		return 1
 	fi
 
-	ceiling="$(awk '$1 == "#" && $2 == "ceiling" { print $3; exit }' "$BUDGET_FILE")"
+	# The first "# ceiling <number>" line, the same line eslint.config.ts reads; prose in the header
+	# that happens to start a line with the word ceiling is not a declaration.
+	ceiling="$(awk '$1 == "#" && $2 == "ceiling" && $3 ~ /^[0-9]+$/ && NF == 3 { print $3; exit }' \
+		"$BUDGET_FILE")"
 
 	if [[ ! $ceiling =~ ^[0-9]+$ ]]; then
 		printf '%s declares no "# ceiling <lines>" line, so nothing can be checked.\n' \
