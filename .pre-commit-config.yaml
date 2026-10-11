@@ -1,5 +1,10 @@
 default_install_hook_types: [pre-commit, commit-msg]
 
+# The upstream skills are vendored byte for byte: skills-lock.json records the hash of each folder
+# as upstream ships it, so no hook may rewrite them (whitespace, end of file, markdown fixes). The
+# skills this repository writes itself, beside them under .agents/skills, are linted as usual.
+exclude: '^\.agents/skills/(create-adaptable-composable|fallow|vue-best-practices|vue-debug-guides|vue-router-best-practices|vue-testing-best-practices)/'
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -34,35 +39,28 @@ repos:
       - id: markdownlint-cli2
         additional_dependencies:
           - markdownlint-rule-table-format@1.0.3
-  - repo: local
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
-        name: shellcheck
-        entry: shellcheck
-        language: system
-        types: [shell]
         args: ["-x"]
       - id: shellcheck
         alias: shellcheck-diff-output
         name: shellcheck (diff output)
-        entry: shellcheck
-        language: system
-        types: [shell]
         args: ["-f", "diff", "-x"]
         stages: [manual]
       - id: shellcheck
         alias: shellcheck-json-output
         name: shellcheck (json output)
-        entry: shellcheck
-        language: system
-        types: [shell]
         args: ["-f", "json", "-x"]
         stages: [manual]
+  - repo: local
+    hooks:
       - id: prettier-yaml
         name: prettier-yaml
         entry: prettier
         language: node
-        additional_dependencies: ["prettier@3.7.4"]
+        additional_dependencies: ["prettier@3.9.9"]
         files: \.(yml|yaml)$
         args: ["--write"]
       - id: sqlc-generate
