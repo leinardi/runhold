@@ -176,6 +176,16 @@ repos:
         always_run: true
         # always_run makes a hook eligible at every installed stage, and commit-msg is one.
         stages: [pre-commit]
+      # The offline documentation check: every relative link in a tracked Markdown file, and its
+      # fragment, resolves. -count=1 because the file list comes from git ls-files, which the test
+      # cache cannot see; always_run because deleting a linked page passes no file to the hook.
+      - id: docs-links
+        name: docs links
+        entry: go test -count=1 ./test/docs/
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       # Every source file carries the Runhold GPL-3.0-or-later header. Reads the whole tree, so it
       # always runs; pinned to one stage because always_run makes a hook eligible at every
       # installed stage, and commit-msg is one of them.
