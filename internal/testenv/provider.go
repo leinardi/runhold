@@ -19,16 +19,6 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package testenv provides integration test infrastructure for spinning up
-// real multi-node Docker Swarm clusters. Two providers are available:
-//
-//   - dind (default): privileged Docker-in-Docker containers on the host daemon.
-//     Fast, works on GitHub ubuntu-latest runners, no nested virtualisation.
-//   - multipass: real Ubuntu VMs via the multipass CLI. High-fidelity, requires
-//     Multipass to be installed on the host (macOS or Linux).
-//
-// Select the provider with RUNHOLD_TEST_PROVIDER. Cluster topology is
-// controlled via RUNHOLD_TEST_MANAGERS and RUNHOLD_TEST_WORKERS.
 package testenv
 
 import (

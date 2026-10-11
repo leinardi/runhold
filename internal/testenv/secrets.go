@@ -36,6 +36,9 @@ type AgentToken string
 // String returns a safe placeholder preventing accidental log leakage via fmt verbs.
 func (AgentToken) String() string { return "[agent-token]" }
 
+// GoString returns the placeholder for %#v as well, which would otherwise print the token.
+func (AgentToken) GoString() string { return "[agent-token]" }
+
 // Raw returns the actual token value. Call only where the value must be
 // written (e.g., creating a Swarm Secret). Never pass to loggers.
 func (t AgentToken) Raw() string { return string(t) }

@@ -27,7 +27,9 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/moby/moby/api/types/container"
@@ -43,7 +45,6 @@ const (
 	swarmManagePort  = "2377"
 	daemonReadyWait  = 30 * time.Second
 	swarmReadyWait   = 60 * time.Second
-	sweepMaxAge      = time.Hour
 	// dindPollInterval is how often readiness is re-checked: the daemons are local containers, so
 	// polling them is cheap and a tighter interval takes seconds off every suite bring-up. The
 	// Multipass provider polls far more slowly (see pollInterval there), because each of its polls
@@ -103,17 +104,30 @@ func (p *DinDProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr er
 		}
 	}()
 
-	// Best-effort GC of leaked envids from prior panics.
-	p.Sweep(ctx, sweepMaxAge, log)
-
-	networkName := ResourceName(spec.EnvID, "net")
-
-	err := p.ensureImage(ctx, p.dindImage, log)
+	// Fail closed before anything is created: a typo in the stale-after window must not shorten it.
+	rules, err := DefaultRules(spec.EnvID)
 	if err != nil {
 		return nil, err
 	}
 
-	netID, err := p.createBridgeNetwork(ctx, networkName, spec.EnvID)
+	owner, err := CurrentOwner()
+	if err != nil {
+		return nil, err
+	}
+
+	labels := envLabels(&spec, owner, rules.Now)
+
+	// Best-effort GC of the environments earlier runs leaked when they panicked or were killed.
+	p.Sweep(ctx, rules, log)
+
+	networkName := ResourceName(spec.EnvID, "net")
+
+	err = p.ensureImage(ctx, p.dindImage, log)
+	if err != nil {
+		return nil, err
+	}
+
+	netID, err := p.createBridgeNetwork(ctx, networkName, labels)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +138,7 @@ func (p *DinDProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr er
 		slog.String("id", netID),
 	)
 
-	nodes, err := p.provisionNodes(ctx, &spec, networkName)
+	nodes, err := p.provisionNodes(ctx, &spec, networkName, labels)
 	if err != nil {
 		return nil, err
 	}
@@ -178,38 +192,106 @@ func (p *DinDProvider) Down(ctx context.Context, cluster *Cluster) error {
 	return nil
 }
 
-// Sweep removes DinD containers and networks from environments older than maxAge.
-// It is called at the start of Up to GC leaks from previous panics.
-func (p *DinDProvider) Sweep(ctx context.Context, maxAge time.Duration, log *slog.Logger) {
-	args := make(dockerclient.Filters).Add("label", LabelEnvID)
-
-	listed, err := p.hostClient.ContainerList(
-		ctx,
-		dockerclient.ContainerListOptions{All: true, Filters: args},
-	)
+// Sweep removes the DinD containers and networks of every other environment the rules find
+// abandoned: stale, not kept, and owned by a process on this host that no longer exists (see
+// SweepRules). Age alone is not enough, because a concurrent suite on the same daemon can be old
+// too. It is called at the start of Up, and logs what it kept and why.
+func (p *DinDProvider) Sweep(ctx context.Context, rules SweepRules, log *slog.Logger) {
+	envs, err := p.listEnvs(ctx)
 	if err != nil {
-		log.Warn("sweep: list containers", slog.String("err", err.Error()))
+		log.Warn("sweep: list environments", slog.String("err", err.Error()))
 
 		return
 	}
 
-	containers := listed.Items
-	now := time.Now()
-	leakedIDs := make(map[string]bool)
+	for _, env := range envs {
+		verdict := rules.Decide(env)
+		if !verdict.Remove {
+			log.Debug(
+				"sweep: keeping env",
+				slog.String("envid", env.ID),
+				slog.String("reason", verdict.Reason),
+			)
 
-	for idx := range containers {
-		ctr := &containers[idx]
-
-		envID := ctr.Labels[LabelEnvID]
-		if now.Sub(time.Unix(ctr.Created, 0)) > maxAge {
-			leakedIDs[envID] = true
+			continue
 		}
+
+		log.Info(
+			"sweep: cleaning leaked env",
+			slog.String("envid", env.ID),
+			slog.String("reason", verdict.Reason),
+		)
+		p.cleanup(ctx, env.ID, log)
+	}
+}
+
+// listEnvs finds every environment with a container or a network on the host daemon, from their
+// labels. A network can outlive its containers, so both are read.
+func (p *DinDProvider) listEnvs(ctx context.Context) ([]Found, error) {
+	args := make(dockerclient.Filters).Add("label", LabelEnvID)
+
+	containers, err := p.hostClient.ContainerList(
+		ctx,
+		dockerclient.ContainerListOptions{All: true, Filters: args},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
 	}
 
-	for envID := range leakedIDs {
-		log.Info("sweep: cleaning leaked env", slog.String("envid", envID))
-		p.cleanup(ctx, envID, log)
+	nets, err := p.hostClient.NetworkList(ctx, dockerclient.NetworkListOptions{Filters: args})
+	if err != nil {
+		return nil, fmt.Errorf("list networks: %w", err)
 	}
+
+	byID := map[string]*Found{}
+	add := func(labels map[string]string) {
+		envID := labels[LabelEnvID]
+		if envID == "" {
+			return
+		}
+
+		found, ok := byID[envID]
+		if !ok {
+			found = &Found{ID: envID, Owner: labels[LabelOwner], Started: labels[LabelStarted]}
+			byID[envID] = found
+		}
+
+		found.Keep = found.Keep || labels[LabelKeep] == labelTrue
+	}
+
+	for idx := range containers.Items {
+		add(containers.Items[idx].Labels)
+	}
+
+	for idx := range nets.Items {
+		add(nets.Items[idx].Labels)
+	}
+
+	envs := make([]Found, 0, len(byID))
+	for _, found := range byID {
+		envs = append(envs, *found)
+	}
+
+	slices.SortFunc(envs, func(a, b Found) int { return strings.Compare(a.ID, b.ID) })
+
+	return envs, nil
+}
+
+// envLabels returns the labels every resource of an environment carries: its envid, the process
+// that owns it and when it came up, which the sweep reads, and the keep label for a KeepOnFailure
+// run, whose resources a failure leaves behind on purpose.
+func envLabels(spec *Spec, owner Owner, started time.Time) map[string]string {
+	labels := map[string]string{
+		LabelEnvID:   spec.EnvID,
+		LabelOwner:   owner.String(),
+		LabelStarted: started.UTC().Truncate(time.Second).Format(time.RFC3339),
+	}
+
+	if spec.KeepOnFailure {
+		labels[LabelKeep] = labelTrue
+	}
+
+	return labels
 }
 
 // --- internal helpers ---
@@ -227,11 +309,12 @@ func (*DinDProvider) normalizeSpec(spec *Spec) {
 
 func (p *DinDProvider) createBridgeNetwork(
 	ctx context.Context,
-	name, envID string,
+	name string,
+	labels map[string]string,
 ) (string, error) {
 	resp, err := p.hostClient.NetworkCreate(ctx, name, dockerclient.NetworkCreateOptions{
 		Driver: "bridge",
-		Labels: map[string]string{LabelEnvID: envID},
+		Labels: labels,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create bridge network %q: %w", name, err)
@@ -244,6 +327,7 @@ func (p *DinDProvider) provisionNodes(
 	ctx context.Context,
 	spec *Spec,
 	networkName string,
+	labels map[string]string,
 ) ([]*dindNode, error) {
 	total := spec.Managers + spec.Workers
 	nodes := make([]*dindNode, 0, total)
@@ -251,7 +335,7 @@ func (p *DinDProvider) provisionNodes(
 	for idx := range spec.Managers {
 		nodeName := ResourceName(spec.EnvID, fmt.Sprintf("manager-%d", idx))
 
-		node, err := p.startOneNode(ctx, spec.EnvID, networkName, nodeName, RoleManager)
+		node, err := p.startOneNode(ctx, labels, networkName, nodeName, RoleManager)
 		if err != nil {
 			return nil, fmt.Errorf("start manager-%d: %w", idx, err)
 		}
@@ -262,7 +346,7 @@ func (p *DinDProvider) provisionNodes(
 	for idx := range spec.Workers {
 		nodeName := ResourceName(spec.EnvID, fmt.Sprintf("worker-%d", idx))
 
-		node, err := p.startOneNode(ctx, spec.EnvID, networkName, nodeName, RoleWorker)
+		node, err := p.startOneNode(ctx, labels, networkName, nodeName, RoleWorker)
 		if err != nil {
 			return nil, fmt.Errorf("start worker-%d: %w", idx, err)
 		}
@@ -275,14 +359,15 @@ func (p *DinDProvider) provisionNodes(
 
 func (p *DinDProvider) startOneNode(
 	ctx context.Context,
-	envID, networkName, name string,
+	labels map[string]string,
+	networkName, name string,
 	role NodeRole,
 ) (*dindNode, error) {
 	portSpec := network.MustParsePort(dindDaemonPort)
 	cfg := &container.Config{
 		Image:        p.dindImage,
 		Env:          []string{"DOCKER_TLS_CERTDIR="},
-		Labels:       map[string]string{LabelEnvID: envID},
+		Labels:       labels,
 		ExposedPorts: network.PortSet{portSpec: struct{}{}},
 	}
 	hostCfg := &container.HostConfig{

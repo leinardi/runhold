@@ -64,7 +64,11 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 	  $(if $(RUN),-run $(RUN),) \
 	  $(INTEGRATION_PKG)
 
+# Up already sweeps on its own, but only what is provably abandoned: older than
+# RUNHOLD_TEST_STALE_AFTER (default 1h), not kept by RUNHOLD_TEST_KEEP_ON_FAILURE, and owned by a
+# process on this host that is gone. This target is the unconditional version: every labelled
+# container and network goes, kept ones and a running suite's included.
 .PHONY: sweep-test-leaks
-sweep-test-leaks: ## Remove leaked DinD containers and networks from prior test panics
+sweep-test-leaks: ## Remove every DinD container and network the integration tests created (kept and running ones too)
 	docker ps -a --filter "label=runhold.it.envid" --format "{{.ID}}" | xargs -r docker rm -f; \
 	docker network ls --filter "label=runhold.it.envid" --format "{{.ID}}" | xargs -r docker network rm; true

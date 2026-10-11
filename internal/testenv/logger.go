@@ -1,5 +1,3 @@
-//go:build integration
-
 /*
  * This file is part of Runhold.
  *
@@ -24,6 +22,7 @@ package testenv
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 )
@@ -33,14 +32,21 @@ import (
 type Secret string
 
 // String returns a safe placeholder to prevent accidental logging via fmt verbs.
-func (Secret) String() string { return "[redacted]" }
+func (Secret) String() string { return redactedPlaceholder }
+
+// GoString returns the placeholder for %#v as well, which would otherwise print the value.
+func (Secret) GoString() string { return redactedPlaceholder }
 
 const redactedPlaceholder = "[redacted]"
 
-// NewLogger returns a *slog.Logger that replaces any attribute whose key is
-// "secret" or whose value is of type Secret with a safe placeholder.
+// NewLogger returns a *slog.Logger on stderr that replaces any attribute whose key is "secret" or
+// whose value is of type Secret with a safe placeholder, inside groups as well.
 func NewLogger() *slog.Logger {
-	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug})
+	return newLogger(os.Stderr)
+}
+
+func newLogger(out io.Writer) *slog.Logger {
+	handler := slog.NewTextHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug})
 
 	return slog.New(&redactingHandler{inner: handler})
 }
@@ -86,6 +92,19 @@ func (h *redactingHandler) WithGroup(name string) slog.Handler {
 func redactAttr(attr slog.Attr) slog.Attr {
 	if attr.Key == "secret" {
 		return slog.String("secret", redactedPlaceholder)
+	}
+
+	// A group's members are attributes of their own, and a secret one inside slog.Group would
+	// otherwise reach the output untouched.
+	if attr.Value.Kind() == slog.KindGroup {
+		members := attr.Value.Group()
+		cleaned := make([]any, len(members))
+
+		for idx, member := range members {
+			cleaned[idx] = redactAttr(member)
+		}
+
+		return slog.Group(attr.Key, cleaned...)
 	}
 
 	if _, isSecret := attr.Value.Any().(Secret); isSecret {
