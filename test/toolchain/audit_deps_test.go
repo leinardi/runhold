@@ -107,8 +107,9 @@ func TestAuditDepsCoversBothEcosystems(t *testing.T) {
 	}{
 		{
 			target: "audit-deps-go",
-			want:   "\t$(GO) run $(GOVULNCHECK) ./...",
-			why:    "govulncheck has to be run over every package, not over one entry point",
+			want:   "\t$(GO) run $(GOVULNCHECK) -test ./...",
+			why: "govulncheck has to be run over every package, tests included, not over " +
+				"one entry point",
 		},
 		{
 			target: "audit-deps-web",

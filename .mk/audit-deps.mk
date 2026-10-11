@@ -46,8 +46,10 @@ NPM_AUDIT_LEVEL ?= high
 audit-deps: audit-deps-go audit-deps-web audit-deps-scripts ## Scan Go and frontend dependencies for known vulnerabilities (network required)
 
 .PHONY: audit-deps-go
-audit-deps-go: ## Run the pinned govulncheck over every Go package
-	$(GO) run $(GOVULNCHECK) ./...
+# -test: test packages are entry points too, so a vulnerable API reached only from a test is still
+# reported.
+audit-deps-go: ## Run the pinned govulncheck over every Go package, tests included
+	$(GO) run $(GOVULNCHECK) -test ./...
 
 .PHONY: audit-deps-web
 audit-deps-web: ## Run npm audit for the web workspace

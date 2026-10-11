@@ -282,9 +282,9 @@ new long file instead of splitting it.
 
 ## Dependency vulnerabilities
 
-`make audit-deps` runs a pinned `govulncheck` over every Go package and `npm audit
---audit-level=high` for `web/` and for the gitignored local `scripts/` npm root when it is
-installed. It needs the network. Run it as a mandatory step of the milestone health audit
+`make audit-deps` runs a pinned `govulncheck -test` over every Go package, tests included, and
+`npm audit --audit-level=high` for `web/` and for the gitignored local `scripts/` npm root when it
+is installed. It needs the network. Run it as a mandatory step of the milestone health audit
 ([`docs/engineering/health-audit.md`](docs/engineering/health-audit.md)) and before going public
 ([`docs/engineering/going-public.md`](docs/engineering/going-public.md)), not only when something
 looks wrong.
