@@ -129,6 +129,28 @@ is rate limited.
 - [ ] Unauthenticated route is rate limited, with the limits above.
 - [ ] Failure responses say nothing about why a credential was rejected.
 
+## 8a. A WebSocket upgrade checks `Origin` and caps reads before the first byte
+
+A browser sends its cookies and its ambient credentials with a cross-site WebSocket handshake, and
+the same-origin policy does not apply to the upgrade: the server's `Origin` check is the only thing
+standing between another site and a socket opened in the operator's name. `coder/websocket`'s
+`websocket.Accept` rejects an `Origin` whose host differs from the request's `Host` unless
+`AcceptOptions` widens it, and every upgrade here keeps that default
+(`internal/api/stream/handler.go`, `internal/api/terminal/handler.go`,
+`internal/transport/hub/session.go`).
+
+A cap only protects what has not been read yet, so each is set before the first read: the agent
+hub and the terminal call `conn.SetReadLimit(wire.MaxMessageBytes)` straight after `Accept`, and
+the browser event stream relies on the library's 32 KiB default read limit. A message over the
+limit closes the connection rather than being buffered.
+
+- [ ] No `InsecureSkipVerify: true` and no `OriginPatterns` wider than an exact, configured origin.
+- [ ] A new upgrade sets its read limit right after `Accept`, before the first `Read`, with a named
+      constant (or says in a comment why the library default is the right cap).
+- [ ] A test sends a foreign `Origin` and an over-limit message.
+- [ ] Ticket, auth and rate-limit checks run before `Accept`, so a refused client never gets a
+      socket.
+
 ## 9. The spec and the implementation say the same thing
 
 A route that exists only in code cannot be reviewed against the contract, and one that exists only
@@ -172,5 +194,6 @@ built image and asserts the process is not root (`make go-test-image`).
 - [ ] Limiters bounded, keyed on a provable client
 - [ ] Revocation fences live sessions; mutation and audit share a transaction
 - [ ] Public endpoints: size limit, strict decode, rate limit, opaque failures
+- [ ] WebSocket upgrades keep the `Origin` check and cap reads before the first byte
 - [ ] Spec and routes agree; `make api-types` run
 - [ ] Images stay unprivileged and carry no secrets
