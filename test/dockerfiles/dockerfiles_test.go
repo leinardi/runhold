@@ -31,6 +31,7 @@ import (
 	"testing"
 
 	"github.com/leinardi/runhold/internal/composeprobe"
+	"github.com/leinardi/runhold/test/dockerfiles"
 )
 
 const (
@@ -43,8 +44,8 @@ const (
 )
 
 // TestAgentImagesShareTheSameBuild: `agent-compose` is the agent image plus two tools, and the
-// milestone requires it to ship *the same* agent binary. Nothing enforced that: the module-download
-// and compile stages are duplicated across two files, so a base bump or an added ldflag in one of
+// milestone requires it to ship *the same* agent binary. Nothing enforced that: the build stage,
+// module download and compile, is duplicated across two files, so a base bump or an added ldflag in one of
 // them would leave the two images shipping different binaries while both still claimed otherwise.
 //
 // The comparison ignores comments, because those describe each file's own context and diverge on
@@ -56,7 +57,7 @@ func TestAgentImagesShareTheSameBuild(t *testing.T) {
 	compose := buildInstructions(t, agentComposeDockerfile)
 
 	if len(base) == 0 {
-		t.Fatalf("%s: no deps/build instructions found — has the file been restructured?",
+		t.Fatalf("%s: no build stage found — has the file been restructured?",
 			filepath.Base(agentDockerfile))
 	}
 
@@ -76,15 +77,15 @@ func TestAgentImagesShareTheSameBuild(t *testing.T) {
 func TestAgentComposePinsItsToolsByDigest(t *testing.T) {
 	t.Parallel()
 
-	froms := fromLines(t, agentComposeDockerfile)
+	froms := baseImages(t, agentComposeDockerfile)
 
 	// Matched by pattern rather than by the exact string written today: `docker.io/library/docker:`
 	// and the short `docker:` form are the same image, and a needle that only knew one of them
 	// would stop matching the moment the reference was rewritten.
 	tools := map[string]*regexp.Regexp{
-		// Preceded by a space or a slash, so the short `docker:28-cli` form and the fully
+		// At the start or after a slash, so the short `docker:28-cli` form and the fully
 		// qualified `docker.io/library/docker:28-cli` are both matched.
-		"the Docker CLI":     regexp.MustCompile(`[\s/]docker:\S+`),
+		"the Docker CLI":     regexp.MustCompile(`(^|/)docker:\S+`),
 		"the Compose plugin": regexp.MustCompile(`compose-bin:\S+`),
 	}
 
@@ -98,7 +99,7 @@ func TestAgentComposePinsItsToolsByDigest(t *testing.T) {
 
 			matched++
 
-			if !strings.Contains(line, "@sha256:") {
+			if !dockerfiles.DigestPinned(line) {
 				t.Errorf("%s is not pinned by digest: %s", want, line)
 			}
 		}
@@ -107,7 +108,7 @@ func TestAgentComposePinsItsToolsByDigest(t *testing.T) {
 		// otherwise match nothing and leave this test passing while checking nothing, which is
 		// exactly how a mechanical guard stops guarding without anyone noticing.
 		if matched == 0 {
-			t.Errorf("no FROM line references %s; the digest check no longer covers it:\n%s",
+			t.Errorf("no stage is based on %s; the digest check no longer covers it:\n%s",
 				want, strings.Join(froms, "\n"))
 		}
 	}
@@ -131,25 +132,32 @@ func TestAgentComposeRuntimeHasNoShell(t *testing.T) {
 	}
 }
 
-// runtimeFrom returns the FROM line of the stage the image actually ships.
-//
-// Identified by having no `AS <alias>` — an intermediate stage exists to be copied from and is
-// therefore named; the final one is not. Taking the last FROM positionally would quietly follow any
-// stage appended after it, leaving these assertions pointed at something else while still passing.
+// runtimeFrom returns the base image of the stage the image actually ships.
 func runtimeFrom(t *testing.T, path string) string {
 	t.Helper()
 
-	var found []string
+	return runtimeStageOf(t, path).Image
+}
 
-	for _, line := range fromLines(t, path) {
-		if !strings.Contains(strings.ToUpper(line), " AS ") {
-			found = append(found, line)
+// runtimeStageOf returns the stage the image actually ships.
+//
+// Identified by having no `AS <alias>` — an intermediate stage exists to be copied from and is
+// therefore named; the final one is not. Taking the last stage positionally would quietly follow
+// any stage appended after it, leaving these assertions pointed at something else while still
+// passing.
+func runtimeStageOf(t *testing.T, path string) dockerfiles.Stage {
+	t.Helper()
+
+	var found []dockerfiles.Stage
+
+	for _, stage := range parseStages(t, path) {
+		if stage.Name == "" {
+			found = append(found, stage)
 		}
 	}
 
 	if len(found) != 1 {
-		t.Fatalf("%s: expected exactly one unnamed (runtime) stage, found %d: %v",
-			path, len(found), found)
+		t.Fatalf("%s: expected exactly one unnamed (runtime) stage, found %d", path, len(found))
 	}
 
 	return found[0]
@@ -372,72 +380,65 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// buildInstructions returns the instructions of the deps and build stages, comments and blank lines
-// removed. Those two stages are the ones that decide which binary an image ships.
+// buildInstructions returns the build stage, its base included, one instruction per entry: the
+// stage that downloads the modules and compiles the binary, and so decides which binary an image
+// ships. Comments are not instructions, so they may differ.
 func buildInstructions(t *testing.T, path string) []string {
 	t.Helper()
 
-	var (
-		result    []string
-		collected bool
-		inStage   bool
-	)
-
-	for _, line := range readLines(t, path) {
-		trimmed := strings.TrimSpace(line)
-
-		if strings.HasPrefix(trimmed, "#") || trimmed == "" {
+	for _, stage := range parseStages(t, path) {
+		if stage.Name != "build" {
 			continue
 		}
 
-		if strings.HasPrefix(trimmed, "FROM ") {
-			// The deps and build stages are the two that start from the Go builder; everything
-			// after them is what makes each image what it is, and is expected to differ.
-			inStage = strings.Contains(trimmed, "dhi.io/golang")
-			if !inStage && collected {
-				break
-			}
-		}
+		result := make([]string, 0, len(stage.Instructions)+1)
+		result = append(result, "FROM --platform="+stage.Platform+" "+stage.Image)
 
-		if !inStage {
-			continue
-		}
+		return append(result, instructionLines(stage)...)
+	}
 
-		collected = true
+	return nil
+}
 
-		result = append(result, trimmed)
+// baseImages returns the base image of every stage, as written.
+func baseImages(t *testing.T, path string) []string {
+	t.Helper()
+
+	stages := parseStages(t, path)
+
+	result := make([]string, 0, len(stages))
+	for _, stage := range stages {
+		result = append(result, stage.Image)
 	}
 
 	return result
 }
 
-func fromLines(t *testing.T, path string) []string {
+// parseStages reads one Dockerfile into its stages, failing the test on a file the reader cannot
+// take apart rather than asserting on a guess.
+func parseStages(t *testing.T, path string) []dockerfiles.Stage {
 	t.Helper()
 
-	var result []string
-
-	for _, line := range readLines(t, path) {
-		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "FROM ") {
-			result = append(result, trimmed)
-		}
+	stages, err := dockerfiles.Parse(readFile(t, path))
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
 	}
 
-	if len(result) == 0 {
+	if len(stages) == 0 {
 		t.Fatalf("%s: no FROM instructions found", path)
 	}
 
-	return result
+	return stages
 }
 
-func readLines(t *testing.T, path string) []string {
-	t.Helper()
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
+// instructionLines renders a stage's instructions, its FROM excluded, one per line.
+func instructionLines(stage dockerfiles.Stage) []string {
+	lines := make([]string, 0, len(stage.Instructions))
+	for _, instruction := range stage.Instructions {
+		lines = append(lines, instruction.Keyword+" "+instruction.Args)
 	}
 
-	return strings.Split(string(data), "\n")
+	return lines
 }
 
 // TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt binds the image to the constant the
@@ -467,17 +468,14 @@ func TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt(t *testing.T) {
 func TestDefaultAgentShipsNoComposeTooling(t *testing.T) {
 	t.Parallel()
 
-	tooling := regexp.MustCompile(`[\s/]docker:\S+|compose-bin:\S+|cli-plugins`)
+	tooling := regexp.MustCompile(`(^|[\s/])docker:\S+|compose-bin:\S+|cli-plugins`)
 
-	for _, line := range readLines(t, agentDockerfile) {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") || trimmed == "" {
-			continue
-		}
-
-		if tooling.MatchString(trimmed) {
-			t.Errorf("the default agent image references Compose tooling, which belongs only to "+
-				"agent-compose: %s", trimmed)
+	for _, stage := range parseStages(t, agentDockerfile) {
+		for _, line := range append([]string{"FROM " + stage.Image}, instructionLines(stage)...) {
+			if tooling.MatchString(line) {
+				t.Errorf("the default agent image references Compose tooling, which belongs only "+
+					"to agent-compose: %s", line)
+			}
 		}
 	}
 }
@@ -511,39 +509,11 @@ func TestBothArchitecturesArePinCheckedInCI(t *testing.T) {
 	}
 }
 
-// runtimeStage returns the instructions of the stage the image ships, comments removed.
+// runtimeStage returns the instructions of the stage the image ships, its FROM excluded.
 func runtimeStage(t *testing.T, path string) []string {
 	t.Helper()
 
-	var (
-		result  []string
-		inStage bool
-	)
-
-	for _, line := range readLines(t, path) {
-		trimmed := strings.TrimSpace(line)
-
-		if strings.HasPrefix(trimmed, "#") || trimmed == "" {
-			continue
-		}
-
-		if strings.HasPrefix(trimmed, "FROM ") {
-			// Identified by having no alias, for the same reason runtimeFrom does: taking the last
-			// stage positionally would quietly follow anything appended after it.
-			inStage = !strings.Contains(strings.ToUpper(trimmed), " AS ")
-			result = nil
-		}
-
-		if inStage {
-			result = append(result, trimmed)
-		}
-	}
-
-	if len(result) == 0 {
-		t.Fatalf("%s: no runtime stage found", path)
-	}
-
-	return result
+	return instructionLines(runtimeStageOf(t, path))
 }
 
 // TestEveryBuildStampsBuildinfo: the controller and the agent report their build from
