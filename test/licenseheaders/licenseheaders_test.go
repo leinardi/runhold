@@ -143,6 +143,7 @@ func TestHeaderCases(t *testing.T) {
 		"generated sqlc code":             {map[string]string{"internal/db/sqlcgen/db.go": "package sqlcgen\n"}, true},
 		"upstream make fragment":          {map[string]string{".mk/docker.mk": "x:\n", ".mk/help.mk": "y:\n"}, true},
 		"bootstrap script":                {map[string]string{"scripts/bootstrap-mk-common.sh": "#!/bin/sh\n"}, true},
+		"shared release helper":           {map[string]string{".github/scripts/binary-attestation-status.sh": "#!/bin/sh\n"}, true},
 		"generated api types":             {map[string]string{"web/src/api/types.gen.ts": "export {}\n"}, true},
 		"shadcn component":                {map[string]string{"web/src/components/ui/button/Button.vue": "<template/>\n"}, true},
 		"vendored skill":                  {map[string]string{".agents/skills/fallow/x.sh": "echo\n"}, true},

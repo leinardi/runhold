@@ -26,11 +26,11 @@
 #
 # Governed: Go, shell, SQL, TypeScript, JavaScript and Vue sources, Dockerfiles, the Makefile and
 # the repo-local .mk fragments. Exempt, each for a stated reason: the make-common files the
-# bootstrap fetches (upstream, named in the Makefile's MK_COMMON_FILES, and the bootstrap script
-# itself), generated code (sqlc's internal/db/sqlcgen, the OpenAPI types), the shadcn-vue
-# components (generated from upstream templates), the six vendored skills pinned in
-# skills-lock.json and the design-system export under docs/design_system. Runhold's own skills are
-# governed like any source.
+# bootstrap fetches (upstream, named in the Makefile's MK_COMMON_FILES) and the bootstrap script
+# itself, the MIT-licensed release helper shared with sibling repositories, generated code (sqlc's
+# internal/db/sqlcgen, the OpenAPI types), the shadcn-vue components (generated from upstream
+# templates), the six vendored skills pinned in skills-lock.json and the design-system export
+# under docs/design_system. Runhold's own skills are governed like any source.
 
 set -euo pipefail
 
@@ -73,7 +73,11 @@ EXEMPT_PREFIXES=(
 	"internal/db/sqlcgen/"
 	"web/src/components/ui/"
 )
+# The release helper and its test are shared with sibling repositories and carry their own MIT
+# notice, so they are another project's file as much as the make-common fetches are.
 EXEMPT_PATHS=(
+	".github/scripts/binary-attestation-status.sh"
+	".github/scripts/binary-attestation-status.test.sh"
 	"scripts/bootstrap-mk-common.sh"
 	"web/src/api/types.gen.ts"
 )
