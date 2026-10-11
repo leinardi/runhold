@@ -1,23 +1,5 @@
 #!/usr/bin/env bash
 #
-# This file is part of Runhold.
-#
-# Copyright (c) 2026 Roberto Leinardi
-#
-# Runhold is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-#
-# Runhold is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
-#
-#
 # MIT License
 #
 # Copyright (c) 2025 Roberto Leinardi
@@ -224,6 +206,29 @@ check "a network error fails" fail "" "$network"
 check "malformed JSON fails" fail "" "$malformed"
 check "one absent and one present: only the absent one is printed" 0 "$absent" "$present" "$absent"
 check "no file arguments is a usage error" 2 ""
+
+# A release's own files: two binaries, one attested by an earlier run and one not, and the
+# checksums.txt that covers both. The script looks up exactly the digests checksums.txt records.
+release="$work/dist"
+mkdir "$release"
+printf 'amd64 build\n' >"$release/example-linux-amd64"
+printf 'arm64 build\n' >"$release/example-linux-arm64"
+(cd "$release" && sha256sum example-linux-amd64 example-linux-arm64 >checksums.txt)
+amd64_digest=$(digest_of "$release/example-linux-amd64")
+arm64_digest=$(digest_of "$release/example-linux-arm64")
+STUB_MODES+=" $amd64_digest=present $arm64_digest=absent"
+
+check "release binaries: only the unattested one is printed" 0 "$release/example-linux-arm64" \
+	"$release/example-linux-amd64" "$release/example-linux-arm64"
+
+looked_up=$(sed -n 's|^api repos/'"$repo"'/attestations/sha256:||p' "$STUB_LOG" | sort)
+recorded=$(cut -d' ' -f1 "$release/checksums.txt" | sort)
+if [ "$looked_up" = "$recorded" ]; then
+	echo "ok   the digests looked up are the ones checksums.txt records"
+else
+	echo "FAIL the digests looked up [$looked_up] are not the ones checksums.txt records [$recorded]"
+	failures=$((failures + 1))
+fi
 
 if [ "$failures" -ne 0 ]; then
 	echo "$failures case(s) failed" >&2
