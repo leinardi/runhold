@@ -181,6 +181,46 @@ func Targets(line string) []string {
 	return targets
 }
 
+// wrapWindow is how many following lines a link that starts on one line may continue onto: prose
+// wrapped at 100 columns splits a link's text across lines, rarely across more than two.
+const wrapWindow = 2
+
+// WrappedTargets returns the targets of the inline links that start on lines[index] and end on one
+// of the next wrapWindow lines of the same paragraph: soft-wrapped link text that a line-by-line
+// scan cannot see. Code spans are blanked first, keeping every offset in place.
+func WrappedTargets(lines []string, index int) []string {
+	boundary := len(lines[index])
+	parts := []string{lines[index]}
+
+	for next := index + 1; next < len(lines) && next <= index+wrapWindow; next++ {
+		if strings.TrimSpace(lines[next]) == "" {
+			break
+		}
+
+		parts = append(parts, strings.TrimSpace(lines[next]))
+	}
+
+	if len(parts) == 1 {
+		return nil
+	}
+
+	joined := strings.Join(parts, " ")
+
+	blanked := codeSpan.ReplaceAllStringFunc(joined, func(span string) string {
+		return strings.Repeat(" ", len(span))
+	})
+
+	var targets []string
+
+	for _, match := range inlineLink.FindAllStringSubmatchIndex(blanked, -1) {
+		if match[0] < boundary && match[1] > boundary {
+			targets = append(targets, strings.Trim(blanked[match[2]:match[3]], "<>"))
+		}
+	}
+
+	return targets
+}
+
 // Checker resolves links against a repository root.
 type Checker struct {
 	Root    string
@@ -203,8 +243,9 @@ func (c *Checker) CheckFile(rel string) ([]Problem, error) {
 
 	var problems []Problem
 
-	for i, line := range Lines(string(data)) {
-		for _, target := range Targets(line) {
+	lines := Lines(string(data))
+	for i, line := range lines {
+		for _, target := range append(Targets(line), WrappedTargets(lines, i)...) {
 			msg := c.checkTarget(rel, target)
 			if msg != "" {
 				problems = append(problems, Problem{File: rel, Line: i + 1, Msg: msg})

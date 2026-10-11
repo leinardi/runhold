@@ -104,6 +104,9 @@ func TestCheckerFindsBrokenLinks(t *testing.T) {
 		"```text",
 		"[in a fence](missing-three.md)",
 		"```",
+		"A link whose text wraps: [broken",
+		"wrapped](missing-wrapped.md) and [fine",
+		"wrapped](b.md).",
 	}, "\n"))
 	writeFixture(t, dir, "b.md", "# Heading Two\n")
 
@@ -120,6 +123,7 @@ func TestCheckerFindsBrokenLinks(t *testing.T) {
 	want := []string{
 		`a.md:4: link "missing.md": missing.md does not exist`,
 		`a.md:4: link "b.md#nope": b.md has no heading or anchor #nope`,
+		`a.md:8: link "missing-wrapped.md": missing-wrapped.md does not exist`,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("problems = %q, want %q", got, want)
