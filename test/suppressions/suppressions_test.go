@@ -33,6 +33,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/leinardi/runhold/test/internal/gitenv"
 )
 
 // baselineFile is the name the script looks for, relative to the repository it is run in.
@@ -640,6 +642,7 @@ func git(t *testing.T, dir string, args ...string) {
 
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
+	cmd.Env = gitenv.Isolated()
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -661,6 +664,7 @@ func runRatchet(t *testing.T, dir string, args ...string) (string, error) {
 
 	cmd := exec.CommandContext(ctx, script, args...)
 	cmd.Dir = dir
+	cmd.Env = gitenv.Isolated()
 
 	output, runErr := cmd.CombinedOutput()
 
