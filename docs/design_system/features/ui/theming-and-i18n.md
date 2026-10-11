@@ -11,7 +11,7 @@ Token definitions and CSS variable names live in the canonical token reference:
 
 ## Dark Mode
 
-Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).
+Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
 
 - Theme is user-selectable: `System` (default — follows `prefers-color-scheme`), `Light`, `Dark`.
 - The full labelled selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).

@@ -34,7 +34,7 @@ Resolved and removed:
   set them, grant no permission to read the paths they name, and record neither env files nor profiles — so labels corroborate identity during
   preflight and never establish it. Unconfigured projects keep full observability with image
   status informational-only. Resolved during v0.6 Phase 6. See [Environments §3.2](environments.md#32-docker-compose),
-  [Edge cases §15.8](edge-cases.md#158-compose-update-safety) and [Roadmap §16.6](roadmap.md#166-version-06-compose-runtime-support).
+  [Edge cases §15.8](edge-cases.md#158-compose-update-safety) and [Roadmap §16.6](roadmap.md#166-version-06-compose-runtime-support--done).
 - _Should scheduled digest refresh require explicit `runhold.managed` labels, or should it default to inferred eligibility?_ **Inferred eligibility,
   all services by default** — the scheduled `digest_refresh` job runs against every service through the existing v0.2 policy engine (pinned/semver
   /monitor/registry-failure services are still skipped by policy gates); optional `include_labels`/`exclude_labels` narrow the target set. No

@@ -140,7 +140,7 @@ The 15-minute dedup window still applies on top, for burst suppression within a 
 
 ## Security
 
-**Configuration**: notification routing is an admin-only action. See [Security model — Authorization](security.md#authorization).
+**Configuration**: notification routing is an admin-only action. See [Security model — Authorization](security.md#53-authorization).
 
 **Payload content**:
 

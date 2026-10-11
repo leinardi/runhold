@@ -319,7 +319,7 @@ In reverse mode the agent dials out to the controller and does not listen on por
 
 - The agent has Docker socket access and is highly privileged.
 - The controller port must not be exposed to the WAN. Use an internal reverse proxy.
-- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#agent-authentication).
+- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#54-agent-authentication).
 - The controller image runs unprivileged: UID/GID `65532`, with `/data` owned by that user, declared as a `VOLUME`, and `RUNHOLD_DB__PATH` set to
   `/data/runhold.db` inside the image. Mounting a volume at `/data` is all a deployment has to do; setting `RUNHOLD_DB__PATH` is only for moving the
   database elsewhere, and whatever path it names must be a directory that user can write to — the controller creates its database, never the

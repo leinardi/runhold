@@ -140,7 +140,7 @@ Features:
 - Terminal audit records.
 
 Note: terminal in v0.3 requires admin role. Reverse-proxy or local admin auth (from v0.1) is the
-minimum gate; OIDC is not required. See [Security](security.md#authorization).
+minimum gate; OIDC is not required. See [Security](security.md#53-authorization).
 
 ### 16.4 Version 0.4: Scheduled Maintenance
 

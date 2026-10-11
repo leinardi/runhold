@@ -65,8 +65,7 @@ maintenance job rows wrap; the result line and action toolbar each go full-width
 
 ## Job detail
 
-Each job has a detail page. It follows the **detail-redesign pattern**
-([`ui_kits/console/REDESIGN-NOTES.md`](../../design_system/ui_kits/console/REDESIGN-NOTES.md)) — a **single scrollable
+Each job has a detail page. It follows the **detail-redesign pattern** — a **single scrollable
 page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
 
 1. **Sticky identity + canonical action band** — back link, job name + type chip (`Digest refresh` / `Image scan` /
@@ -142,4 +141,3 @@ Run reports use the loading, empty, and error patterns defined in
 - [Activity and settings](activity-settings.md)
 - [Error, empty, and loading states](error-empty-loading-states.md)
 - [Notifications and toasts](notifications-and-toasts.md)
-- [Detail-screen redesign notes](../../design_system/ui_kits/console/REDESIGN-NOTES.md)

@@ -13,7 +13,7 @@
 
 ## Command Palette
 
-The command palette ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).
+The command palette ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core--done).
 
 Example:
 

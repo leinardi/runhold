@@ -57,7 +57,7 @@ The open action chooses the initial tab; switching tabs must not lose the curren
 - It **pushes** the page rather than covering it: the page above shrinks vertically, keeps its **full width**, and stays **interactive and
   scrollable**. An operator can read a log line and click a row on the same screen.
 - Therefore **no scrim and no blur**, and the panel is not `aria-modal`. It is a non-modal `complementary` region (see
-  [Accessibility](accessibility.md#semantics)); the page keeps its own scroll position.
+  [Accessibility](accessibility.md#aria-roles)); the page keeps its own scroll position.
 - While the panel is open the page scrolls inside the content column, so the top bar and banners stay pinned. The top bar's **Refresh** button is
   hidden while a panel is open — logs, terminal and inspect own their own streaming refresh (see [Navigation](navigation.md#top-bar)).
 
