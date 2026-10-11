@@ -20,13 +20,15 @@
 package toolchain_test
 
 import (
-	"context"
-	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/leinardi/runhold/test/internal/toolgate"
 )
 
 // budgetFile is the committed ceiling and exemption list, at the repository root.
@@ -38,35 +40,32 @@ const budgetFile = ".file-budgets"
 func TestFileBudgetsHookReadsTheWholeTree(t *testing.T) {
 	t.Parallel()
 
-	block := hookBlock(t, readRepoFile(t, ".pre-commit-config.yaml"), "check-file-budgets")
-
-	wants := []struct {
-		fragment string
-		why      string
-	}{
-		{
-			fragment: "entry: scripts/check-file-budgets.sh",
-			why:      "the hook has to run the script that holds the budgets",
-		},
-		{
-			fragment: "pass_filenames: false",
-			why:      "the script scans the tree; a file list would be read as arguments",
-		},
-		{
-			fragment: "always_run: true",
-			why:      "a commit that only deletes a budgeted file must still reach the hook",
-		},
-		{
-			fragment: "stages: [pre-commit]",
-			why:      "always_run makes a hook eligible at commit-msg too, where it means nothing",
-		},
+	hooks := preCommitHooks(t)["check-file-budgets"]
+	if len(hooks) != 1 {
+		t.Fatalf(".pre-commit-config.yaml has %d check-file-budgets hooks, want one", len(hooks))
 	}
 
-	for _, want := range wants {
-		if !strings.Contains(block, want.fragment) {
-			t.Errorf("the check-file-budgets hook does not carry %q: %s\n%s",
-				want.fragment, want.why, block)
+	hook := hooks[0]
+
+	for _, want := range []struct {
+		key   string
+		value any
+		why   string
+	}{
+		{"entry", "scripts/check-file-budgets.sh", "the hook has to run the script that holds the budgets"},
+		{"pass_filenames", false, "the script scans the tree; a file list would be read as arguments"},
+		{"always_run", true, "a commit that only deletes a budgeted file must still reach the hook"},
+	} {
+		if hook[want.key] != want.value {
+			t.Errorf("the check-file-budgets hook has %s: %v, want %v: %s",
+				want.key, hook[want.key], want.value, want.why)
 		}
+	}
+
+	stages, _ := hook["stages"].([]any)
+	if !slices.Equal(stages, []any{"pre-commit"}) {
+		t.Errorf("the check-file-budgets hook runs at stages %v, want [pre-commit]: always_run "+
+			"makes a hook eligible at commit-msg too, where it means nothing", hook["stages"])
 	}
 }
 
@@ -79,39 +78,40 @@ func TestEslintTakesItsCeilingFromTheBudgetFile(t *testing.T) {
 	config := readRepoFile(t, "web", "eslint.config.ts")
 
 	if !strings.Contains(config, "'../.file-budgets'") {
-		t.Fatalf("eslint.config.ts does not read %s, so the ceiling exists twice:\n%s",
-			budgetFile, config)
+		t.Fatalf("web/eslint.config.ts does not read %s, so the ceiling exists twice", budgetFile)
 	}
 
 	if !strings.Contains(config, "max: maxLines") {
-		t.Errorf("eslint.config.ts does not take max-lines from the budget file's ceiling")
+		t.Error("web/eslint.config.ts does not take max-lines from the budget file's ceiling")
 	}
 
 	if !strings.Contains(config, "...budgetedFiles") {
-		t.Errorf("eslint.config.ts does not exempt the budgeted files the budget file lists")
+		t.Error("web/eslint.config.ts does not exempt the files the budget file lists")
 	}
 
 	// Counted the same way on both sides, or a file passes one mechanism and fails the other for
 	// reasons nobody can see in its source.
 	for _, option := range []string{"skipBlankLines: false", "skipComments: false"} {
 		if !strings.Contains(config, option) {
-			t.Errorf("eslint.config.ts does not set %q, so it counts lines differently from "+
+			t.Errorf("web/eslint.config.ts does not set %q, so it counts lines differently from "+
 				"scripts/check-file-budgets.sh", option)
 		}
 	}
 }
 
-// TestEslintEnforcesTheCeiling is the behavioral half: the config could stop applying the rule
-// and every string assertion above would still pass. Both extensions are probed, because most of
-// the budgeted files are single-file components and a rule that quietly failed to reach a .vue --
-// counting only its script block, or not firing on it at all -- would be a ceiling in name only.
+// TestEslintEnforcesTheCeiling is the behavioral half: the config could stop applying the rule and
+// every string assertion above would still pass. Both extensions are probed, because a rule that
+// quietly failed to reach a .vue -- counting only its script block, or not firing on it at all --
+// would be a ceiling in name only.
 //
 // The probes are linted through standard input under a filename that never exists on disk. An
 // oversized file written into web/src would be seen by anything else reading the tree at that
 // moment, the repository's own budget check included, and a killed test run would leave it there.
 func TestEslintEnforcesTheCeiling(t *testing.T) {
 	t.Parallel()
-	requireInstalledESLint(t)
+
+	eslint := toolgate.Lookup(t, toolgate.ESLint)
+	readWebSources(t)
 
 	ceiling := committedCeiling(t)
 
@@ -126,7 +126,7 @@ func TestEslintEnforcesTheCeiling(t *testing.T) {
 		t.Run(probe.name, func(t *testing.T) {
 			t.Parallel()
 
-			output, err := lintSource(t, probe.filename, probe.source(ceiling+1))
+			output, err := lintSource(t, eslint, probe.filename, probe.source(ceiling+1))
 			if err == nil {
 				t.Fatalf("%d lines passed a ceiling of %d:\n%s", ceiling+1, ceiling, output)
 			}
@@ -136,7 +136,7 @@ func TestEslintEnforcesTheCeiling(t *testing.T) {
 			}
 
 			// One line shorter has to pass, or the ceiling is not the number it says it is.
-			output, err = lintSource(t, probe.filename, probe.source(ceiling))
+			output, err = lintSource(t, eslint, probe.filename, probe.source(ceiling))
 			if err != nil {
 				t.Fatalf("exactly %d lines failed the ceiling: %v\n%s", ceiling, err, output)
 			}
@@ -144,22 +144,28 @@ func TestEslintEnforcesTheCeiling(t *testing.T) {
 	}
 }
 
-// TestEslintExemptsTheBudgetedFiles pins the other side of the same wiring. Each budgeted path is
-// linted with source that is over the ceiling, so a run that reported max-lines would mean the
-// exemption is no longer being read from the budget file -- and the whole frontend would fail to
-// lint, since every budgeted file is over the ceiling today.
-func TestEslintExemptsTheBudgetedFiles(t *testing.T) {
+// TestEslintExemptsWhatTheScriptExempts pins the other side of the same wiring: every file the
+// budget file lists, and every kind of file scripts/check-file-budgets.sh leaves out of scope
+// (generated, vendored and test code), is linted with source over the ceiling, and a run that
+// reported max-lines would mean ESLint holds a file to a ceiling the script does not.
+func TestEslintExemptsWhatTheScriptExempts(t *testing.T) {
 	t.Parallel()
-	requireInstalledESLint(t)
+
+	eslint := toolgate.Lookup(t, toolgate.ESLint)
+	readWebSources(t)
 
 	ceiling := committedCeiling(t)
-	budgeted := budgetedPaths(t)
 
-	if len(budgeted) == 0 {
-		t.Skip("no file is budgeted, so there is no exemption to check")
+	outOfScope := []string{
+		"web/src/api/types.gen.ts",
+		"web/src/components/ui/button/Button.vue",
+		"web/src/demo/fixtures.ts",
+		"web/src/test/render.ts",
+		"web/src/lib/ceiling-probe.test.ts",
+		"web/src/lib/ceiling-probe.spec.ts",
 	}
 
-	for _, path := range budgeted {
+	for _, path := range slices.Concat(outOfScope, budgetedPaths(t)) {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
 
@@ -168,9 +174,9 @@ func TestEslintExemptsTheBudgetedFiles(t *testing.T) {
 				source = componentOfLength
 			}
 
-			output, _ := lintSource(t, strings.TrimPrefix(path, "web/"), source(ceiling+1))
+			output, _ := lintSource(t, eslint, strings.TrimPrefix(path, "web/"), source(ceiling+1))
 			if strings.Contains(output, "max-lines") {
-				t.Errorf("%s is budgeted but ESLint still holds it to the ceiling:\n%s",
+				t.Errorf("%s is out of the ceiling's scope but ESLint still holds it to it:\n%s",
 					path, output)
 			}
 		})
@@ -199,11 +205,11 @@ func componentOfLength(lines int) string {
 	return strings.Join(head, "\n") + "\n" + body + strings.Join(tail, "\n") + "\n"
 }
 
-// committedCeiling returns the ceiling the budget file declares.
+// committedCeiling returns the ceiling the budget file declares, read as the script reads it.
 func committedCeiling(t *testing.T) int {
 	t.Helper()
 
-	found := regexp.MustCompile(`(?m)^#\s*ceiling\s+(\d+)\s*$`).
+	found := regexp.MustCompile(`(?m)^\s*#\s+ceiling\s+(\d+)\s*$`).
 		FindStringSubmatch(readRepoFile(t, budgetFile))
 	if found == nil {
 		t.Fatalf("%s declares no ceiling", budgetFile)
@@ -224,7 +230,8 @@ func budgetedPaths(t *testing.T) []string {
 	var paths []string
 
 	for line := range strings.SplitSeq(readRepoFile(t, budgetFile), "\n") {
-		if line == "" || strings.HasPrefix(line, "#") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
 
@@ -239,31 +246,22 @@ func budgetedPaths(t *testing.T) []string {
 	return paths
 }
 
-// requireInstalledESLint skips the behavioral tests when the workspace has not been installed:
-// such a run can say nothing about the ceiling, and failing it would only report a missing install.
-func requireInstalledESLint(t *testing.T) {
-	t.Helper()
-
-	_, err := os.Stat(repoRelative(t, "web", "node_modules", ".bin", "eslint"))
-	if err != nil {
-		t.Skipf("web/node_modules/.bin/eslint is not installed (run npm --prefix web ci): %v", err)
-	}
-}
-
 // lintSource lints source text as though it were the named file inside the web workspace. ESLint
 // resolves the flat config from that name, so the rules are the ones that path would really get,
 // while nothing is written to the tree. The cache the npm script uses is off: the same name
 // carries different text between runs.
-func lintSource(t *testing.T, filename, source string) (string, error) {
+func lintSource(t *testing.T, eslint, filename, source string) (string, error) {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(t.Context(), commandTimeout)
-	defer cancel()
-
-	binary := repoRelative(t, "web", "node_modules", ".bin", "eslint")
-
-	cmd := exec.CommandContext(ctx, binary, "--no-cache", "--stdin", "--stdin-filename", filename)
-	cmd.Dir = repoRelative(t, "web")
+	cmd := exec.CommandContext(
+		t.Context(),
+		eslint,
+		"--no-cache",
+		"--stdin",
+		"--stdin-filename",
+		filename,
+	)
+	cmd.Dir = filepath.Join(toolgate.RepoRoot(t), "web")
 	cmd.Stdin = strings.NewReader(source)
 
 	output, err := cmd.CombinedOutput()

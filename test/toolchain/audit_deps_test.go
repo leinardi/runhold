@@ -153,48 +153,35 @@ func TestAuditDepsWebLeavesTheLocalScriptsRootAlone(t *testing.T) {
 func TestAuditDepsHooksFireOnDependencyChanges(t *testing.T) {
 	t.Parallel()
 
-	config := readRepoFile(t, ".pre-commit-config.yaml")
+	for id, files := range map[string]string{
+		"audit-deps-go":  `^go\.(mod|sum)$`,
+		"audit-deps-web": `^web/package(-lock)?\.json$`,
+	} {
+		hook := singleHook(t, id)
 
-	cases := []struct {
-		hook  string
-		entry string
-		files string
-	}{
-		{
-			hook:  "audit-deps-go",
-			entry: "entry: make audit-deps-go",
-			files: `files: ^go\.(mod|sum)$`,
-		},
-		{
-			hook:  "audit-deps-web",
-			entry: "entry: make audit-deps-web",
-			files: `files: ^web/package(-lock)?\.json$`,
-		},
-	}
-
-	for _, testCase := range cases {
-		block := hookBlock(t, config, testCase.hook)
-
-		if !strings.Contains(block, testCase.entry) {
-			t.Errorf("the %s hook does not run its make target:\n%s", testCase.hook, block)
+		if hook["entry"] != "make "+id {
+			t.Errorf("the %s hook runs %v, want make %s", id, hook["entry"], id)
 		}
 
-		if !strings.Contains(block, testCase.files) {
-			t.Errorf("the %s hook watches the wrong files, so a dependency change could pass "+
-				"unscanned:\n%s", testCase.hook, block)
+		if hook["files"] != files {
+			t.Errorf("the %s hook watches %v, want %q, so a dependency change could pass "+
+				"unscanned", id, hook["files"], files)
 		}
 
 		// The trigger is the only thing keeping these off every commit: the targets themselves
 		// are the full scan. always_run would make the hook eligible whatever changed, and
 		// passing filenames would hand make a file list it would take for targets.
-		if strings.Contains(block, "always_run") {
-			t.Errorf("the %s hook always runs, which puts a full network scan on every "+
-				"commit:\n%s", testCase.hook, block)
+		if _, set := hook["always_run"]; set {
+			t.Errorf("the %s hook sets always_run, which can put a full network scan on every "+
+				"commit", id)
 		}
 
-		if !strings.Contains(block, "pass_filenames: false") {
-			t.Errorf("the %s hook passes filenames to make, which would read them as "+
-				"targets:\n%s", testCase.hook, block)
+		if hook["pass_filenames"] != false {
+			t.Errorf("the %s hook passes filenames to make, which would read them as targets", id)
 		}
+	}
+
+	if !strings.Contains(readRepoFile(t, "Makefile"), " audit-deps.mk") {
+		t.Errorf("the Makefile does not include %s, so the targets do not exist", auditDepsSnippet)
 	}
 }

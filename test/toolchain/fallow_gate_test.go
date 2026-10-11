@@ -17,14 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package toolchain_test asserts the properties of the checks this repository runs on itself that
-// are otherwise kept only by hand.
-//
+package toolchain_test
+
 // The fallow gate is three artifacts that have to agree -- a pinned dependency, a hook that runs
 // that exact binary, and a baseline written by it. Each is editable on its own, and every way they
 // can drift apart ends the same way: a hook that still reports Passed while gating something other
 // than what anybody agreed to.
-package toolchain_test
 
 import (
 	"context"
@@ -37,35 +35,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/leinardi/runhold/test/internal/toolgate"
 )
-
-// repoRelative resolves a path against the repository root, which is two directories up.
-func repoRelative(t *testing.T, parts ...string) string {
-	t.Helper()
-
-	parts = append([]string{"..", ".."}, parts...)
-
-	path, err := filepath.Abs(filepath.Join(parts...))
-	if err != nil {
-		t.Fatalf("resolve %v: %v", parts, err)
-	}
-
-	return path
-}
-
-// readRepoFile reads one file from the repository root.
-func readRepoFile(t *testing.T, parts ...string) string {
-	t.Helper()
-
-	path := repoRelative(t, parts...)
-
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
-
-	return string(content)
-}
 
 // pinnedFallowVersion returns the version web/package.json pins, failing when it is a range.
 //
@@ -103,9 +75,11 @@ func pinnedFallowVersion(t *testing.T) string {
 func TestFallowHookRunsThePinnedBinary(t *testing.T) {
 	t.Parallel()
 
-	config := readRepoFile(t, ".pre-commit-config.yaml")
-
-	entry := fallowHookEntry(t, config)
+	// A plain multi-line YAML scalar folds its line breaks into spaces, so this is one line.
+	entry, ok := fallowHook(t)["entry"].(string)
+	if !ok {
+		t.Fatalf("the frontend-fallow hook has no entry")
+	}
 
 	wants := []struct {
 		fragment string
@@ -192,10 +166,16 @@ func TestFallowBaselineMatchesThePinnedVersion(t *testing.T) {
 func TestFallowHookAlwaysRuns(t *testing.T) {
 	t.Parallel()
 
-	block := fallowHookBlock(t, readRepoFile(t, ".pre-commit-config.yaml"))
-	if !strings.Contains(block, "always_run: true") {
+	hook := fallowHook(t)
+	if hook["always_run"] != true {
 		t.Errorf("the fallow hook does not set always_run, so deleting its baseline would go "+
-			"ungated:\n%s", block)
+			"ungated: %v", hook)
+	}
+
+	// always_run makes a hook eligible at every installed stage, and commit-msg is one of them.
+	stages, _ := hook["stages"].([]any)
+	if len(stages) != 1 || stages[0] != "pre-commit" {
+		t.Errorf("the fallow hook runs at stages %v, want only pre-commit", hook["stages"])
 	}
 }
 
@@ -206,16 +186,11 @@ func TestFallowHookAlwaysRuns(t *testing.T) {
 func TestFallowGateRunsThePinnedBinaryFromTheWorkspace(t *testing.T) {
 	t.Parallel()
 
-	requireInstalledFallow(t)
+	binary := requireInstalledFallow(t)
 
 	pinned := pinnedFallowVersion(t)
 
-	local := runCommand(
-		t,
-		repoRelative(t),
-		repoRelative(t, "web", "node_modules", ".bin", "fallow"),
-		"--version",
-	)
+	local := runCommand(t, repoRelative(t), binary, "--version")
 	if !strings.Contains(local, pinned) {
 		t.Errorf("web/node_modules/.bin/fallow reports %q, want the pinned %s", local, pinned)
 	}
@@ -318,7 +293,7 @@ func runFallow(t *testing.T, project string, args ...string) (string, error) {
 
 	full := append([]string{"--quiet", "--skip", "dupes", "--skip", "health"}, args...)
 
-	binary := repoRelative(t, "web", "node_modules", ".bin", "fallow")
+	binary := requireInstalledFallow(t)
 
 	cmd := exec.CommandContext(ctx, binary, full...)
 	cmd.Dir = project
@@ -392,6 +367,14 @@ func TestFallowGateAcceptsTheCommittedBaselines(t *testing.T) {
 	t.Parallel()
 
 	requireInstalledFallow(t)
+
+	// fallow reads all of this through exec, which the test cache cannot see; reading it here makes
+	// an edit to any of it invalidate a cached pass.
+	for _, file := range []string{".fallowrc.json", baselineFile, regressionBaselineFile} {
+		readRepoFile(t, file)
+	}
+
+	readWebSources(t)
 
 	output, err := runGateIn(t, repoRelative(t),
 		repoRelative(t, baselineFile), repoRelative(t, regressionBaselineFile))
@@ -547,67 +530,26 @@ func runCommand(t *testing.T, dir, name string, args ...string) string {
 	return string(output)
 }
 
-// requireInstalledFallow skips the behavioral tests when the workspace has not been installed:
-// those runs cannot say anything about the gate, and failing them would only report a missing
-// npm install as a broken guardrail.
-func requireInstalledFallow(t *testing.T) {
+// requireInstalledFallow resolves the pinned binary from the workspace. Without it the behavioral
+// runs cannot say anything about the gate, so a missing install is a skip locally and a failure
+// where RUNHOLD_REQUIRE_TOOLS=1 is set.
+func requireInstalledFallow(t *testing.T) string {
 	t.Helper()
 
-	_, err := os.Stat(repoRelative(t, "web", "node_modules", ".bin", "fallow"))
-	if err != nil {
-		t.Skipf("web/node_modules/.bin/fallow is not installed (run npm --prefix web ci): %v", err)
-	}
+	return toolgate.Lookup(t, toolgate.Fallow)
 }
 
-// fallowHookBlock returns the frontend-fallow hook's YAML block, from its id to the next one.
-func fallowHookBlock(t *testing.T, config string) string {
+// fallowHook returns the frontend-fallow hook's mapping.
+func fallowHook(t *testing.T) preCommitHook {
 	t.Helper()
 
-	return hookBlock(t, config, "frontend-fallow")
-}
-
-// hookBlock returns one hook's YAML block, from its id to the next hook's.
-func hookBlock(t *testing.T, config, id string) string {
-	t.Helper()
-
-	marker := "- id: " + id
-
-	_, rest, found := strings.Cut(config, marker)
-	if !found {
-		t.Fatalf(".pre-commit-config.yaml has no %s hook", id)
+	hooks := preCommitHooks(t)["frontend-fallow"]
+	if len(hooks) != 1 {
+		t.Fatalf(
+			".pre-commit-config.yaml defines the frontend-fallow hook %d times, want once",
+			len(hooks),
+		)
 	}
 
-	block, _, _ := strings.Cut(rest, "- id: ")
-
-	return block
-}
-
-// fallowHookEntry returns that hook's entry as one line, with the YAML line folding undone.
-func fallowHookEntry(t *testing.T, config string) string {
-	t.Helper()
-
-	block := fallowHookBlock(t, config)
-
-	_, entry, found := strings.Cut(block, "entry:")
-	if !found {
-		t.Fatalf("the frontend-fallow hook has no entry:\n%s", block)
-	}
-
-	// The entry ends at the next key of the mapping; its own continuation lines carry no key.
-	var parts []string
-
-	for line := range strings.SplitSeq(entry, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			break
-		}
-
-		if len(parts) > 0 && !strings.HasPrefix(trimmed, "-") && strings.Contains(trimmed, ": ") {
-			break
-		}
-
-		parts = append(parts, trimmed)
-	}
-
-	return strings.Join(parts, " ")
+	return hooks[0]
 }
