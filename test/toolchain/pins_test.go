@@ -115,8 +115,8 @@ func TestGoLineIsOneValue(t *testing.T) {
 
 // TestNodeLineIsOneValue: the Node major is one value everywhere it is written: the controller's
 // web stage, the Node types, the release workflow's NODE_LINE and every setup-node step, which
-// must write it as a literal major (or, in the release workflow, as NODE_LINE). Dependabot's cap
-// sits one line above it.
+// must write it as a literal major (or, in the release workflow, as NODE_LINE). Dependabot's caps
+// on the node image and on the Node types sit one line above it.
 func TestNodeLineIsOneValue(t *testing.T) {
 	t.Parallel()
 
@@ -140,20 +140,29 @@ func TestNodeLineIsOneValue(t *testing.T) {
 		{file: pinsReleaseYAML, pattern: regexp.MustCompile(`(?m)^\s*NODE_LINE:\s*"?(\d+)"?\s*$`)},
 	}, values[pinsSetupNode])
 
-	capped := regexp.MustCompile(`dependency-name: "node"\s+versions: \[">= (\d+)"\]`).
-		FindStringSubmatch(pinsReadFile(t, ".github/dependabot.yml"))
-	if capped == nil {
-		t.Fatal(".github/dependabot.yml no longer caps the node image")
-	}
-
 	major, err := strconv.Atoi(nodeLine[1])
 	if err != nil {
 		t.Fatalf("NODE_LINE %q: %v", nodeLine[1], err)
 	}
 
-	if want := strconv.Itoa(major + 1); capped[1] != want {
-		t.Errorf("Dependabot caps node at >= %s, want >= %s (one above the Node line %s)",
-			capped[1], want, nodeLine[1])
+	dependabot := pinsReadFile(t, ".github/dependabot.yml")
+
+	for _, name := range []string{"node", "@types/node"} {
+		capped := regexp.MustCompile(`dependency-name: "` + regexp.QuoteMeta(name) +
+			`"\s+versions: \[">= (\d+)"\]`).FindStringSubmatch(dependabot)
+		if capped == nil {
+			t.Errorf(
+				".github/dependabot.yml does not cap %s, so it can move off the Node line",
+				name,
+			)
+
+			continue
+		}
+
+		if want := strconv.Itoa(major + 1); capped[1] != want {
+			t.Errorf("Dependabot caps %s at >= %s, want >= %s (one above the Node line %s)",
+				name, capped[1], want, nodeLine[1])
+		}
 	}
 }
 

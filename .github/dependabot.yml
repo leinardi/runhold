@@ -98,9 +98,16 @@ updates:
     # peers on typescript ^5.x and typescript-eslint on <6.1.0, so a newer
     # major makes npm ci fail with ERESOLVE and blocks the whole web group.
     # Raise this cap once both accept the newer line.
+    #
+    # The Node types follow the Node line too, for the same reason as the node
+    # image above: a newer major types APIs the Node the build runs on does not
+    # have, and test/toolchain holds them to the one Node line. Raise this cap
+    # with the node one.
     ignore:
       - dependency-name: "typescript"
         versions: [">= 6"]
+      - dependency-name: "@types/node"
+        versions: [">= 25"]
     groups:
       web:
         patterns:
