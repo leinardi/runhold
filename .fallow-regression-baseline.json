@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "fallow_version": "3.30.0",
-  "timestamp": "2026-10-01T10:59:02Z",
-  "git_sha": "e7acbf82d9cbe7dcce6c9837d47cdc8fa844c786",
+  "fallow_version": "3.32.0",
+  "timestamp": "2026-10-12T08:05:55Z",
+  "git_sha": "932fa20879787858dad1342a3a391db04ffbd8e6",
   "analysis_identity": {
     "mode": "syntactic",
     "semantic_schema_version": 1,
@@ -25,6 +25,7 @@
     "unprovided_injects": 0,
     "unrendered_components": 0,
     "unused_component_props": 0,
+    "absent_component_props": 0,
     "unused_component_emits": 0,
     "unused_component_inputs": 0,
     "unused_component_outputs": 0,
@@ -36,6 +37,7 @@
     "duplicate_exports": 0,
     "circular_dependencies": 0,
     "re_export_cycles": 0,
+    "package_cycles": 0,
     "type_only_dependencies": 0,
     "test_only_dependencies": 0,
     "dev_dependencies_in_production": 0,

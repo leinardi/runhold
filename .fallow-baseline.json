@@ -8,6 +8,7 @@
     "backend_family": "",
     "completeness": "complete"
   },
+  "identity": "dc1",
   "unused_files": [],
   "unused_exports": [],
   "unused_types": [],
@@ -17,29 +18,29 @@
   "unused_dev_dependencies": [],
   "circular_dependencies": [],
   "re_export_cycles": [],
+  "package_cycles": [],
   "unused_optional_dependencies": [],
   "unused_enum_members": [],
   "unused_class_members": [],
   "unused_store_members": [],
   "unprovided_injects": [],
   "unrendered_components": [
-    "web/src/components/ui/alert-dialog/AlertDialogTrigger.vue:AlertDialogTrigger",
-    "web/src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
-    "web/src/components/ui/dropdown-menu/DropdownMenuLabel.vue:DropdownMenuLabel",
-    "web/src/components/ui/dropdown-menu/DropdownMenuRadioGroup.vue:DropdownMenuRadioGroup",
-    "web/src/components/ui/dropdown-menu/DropdownMenuRadioItem.vue:DropdownMenuRadioItem",
-    "web/src/components/ui/dropdown-menu/DropdownMenuShortcut.vue:DropdownMenuShortcut",
-    "web/src/components/ui/dropdown-menu/DropdownMenuSub.vue:DropdownMenuSub",
-    "web/src/components/ui/dropdown-menu/DropdownMenuSubContent.vue:DropdownMenuSubContent",
-    "web/src/components/ui/dropdown-menu/DropdownMenuSubTrigger.vue:DropdownMenuSubTrigger",
-    "web/src/components/ui/sheet/SheetClose.vue:SheetClose",
-    "web/src/components/ui/sheet/SheetDescription.vue:SheetDescription",
-    "web/src/components/ui/sheet/SheetFooter.vue:SheetFooter"
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuLabel.vue:DropdownMenuLabel",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuRadioGroup.vue:DropdownMenuRadioGroup",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuRadioItem.vue:DropdownMenuRadioItem",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuShortcut.vue:DropdownMenuShortcut",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSub.vue:DropdownMenuSub",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubContent.vue:DropdownMenuSubContent",
+    "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubTrigger.vue:DropdownMenuSubTrigger",
+    "unrendered-component:web/src/components/ui/sheet/SheetClose.vue:SheetClose",
+    "unrendered-component:web/src/components/ui/sheet/SheetDescription.vue:SheetDescription",
+    "unrendered-component:web/src/components/ui/sheet/SheetFooter.vue:SheetFooter"
   ],
   "unused_component_props": [
-    "web/src/components/detail/ContainerWorkloadDetail.vue:blocked",
-    "web/src/components/detail/ContainerWorkloadDetail.vue:blockedReason"
+    "unused-component-prop:web/src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:blockedReason"
   ],
+  "absent_component_props": [],
   "unused_component_emits": [],
   "unused_component_inputs": [],
   "unused_component_outputs": [],
@@ -57,9 +58,9 @@
   "boundary_call_violations": [],
   "policy_violations": [],
   "stale_suppressions": [
-    "stale-suppression:web/src/api/images.ts:45",
-    "stale-suppression:web/src/api/workloads.ts:94",
-    "stale-suppression:web/src/lib/statusMap.ts:51"
+    "stale-suppression:web/src/api/images.ts:comment:unused-export:line",
+    "stale-suppression:web/src/api/workloads.ts:comment:unused-export:line",
+    "stale-suppression:web/src/lib/statusMap.ts:comment:unused-export:line"
   ],
   "unused_catalog_entries": [],
   "empty_catalog_groups": [],
