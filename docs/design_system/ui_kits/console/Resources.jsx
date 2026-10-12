@@ -306,7 +306,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Driver" className="subtle">{v.driver}</td>
                             <td data-label="Mountpoint" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{v.mountpoint || "—"}</td>
                             <td data-label="Used by" className="num">{v.usedBy}</td>
-                            <td data-label="Last seen used" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{v.lastUsed}</td>
+                            <td data-label="Last seen used" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}><RelTime rel={v.lastUsed} /></td>
                             <td data-label="Protected?">{v.protected ? <span className="safe no"><Icon name="shield" size={13} />Protected</span> :
                                 <span className="subtle">—</span>}</td>
                             <td data-label="Reclaim candidate?">{v.reclaim ?
