@@ -2287,6 +2287,62 @@
       }
     },
     {
+      "id": "container-card-compose-name",
+      "title": "Container card owner for a Compose container: kit names the service (jellyfin), Vue project/service (media/jellyfin), unlike its own Workloads page",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\" > button \"Open container detail for [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^text \"(infra|media|messaging|monitoring)-\\w+-1 (\\w+) · Uptime \\S+ Compose\" → \"\\1-\\w+-1 \\1/\\2 Uptime "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:50-52",
+          "says": "owning workload name with uptime in the subtitle (workload · Uptime 12h)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:322",
+          "says": "{c.workload} · Uptime … → \"jellyfin · Uptime 2d\" (the Workloads page names it jellyfin too)"
+        },
+        "vue": {
+          "ref": "web/src/composables/useContainerWorkloads.ts:97-105",
+          "says": "id: `${project}/${service}` → \"media/jellyfin\"; Vue's Workloads page shows \"jellyfin\""
+        },
+        "notes": "The texts also carry the aria-hidden separator of container-card-subline-separator; it goes with that fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The card names the owning workload as the Workloads page does; the Compose chip already says what kind it is.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/composables/useContainerWorkloads.ts:97-105: a Compose container's owner reads the workload's name as the Workloads page shows it (jellyfin), not project/service, as NodeDetail.jsx:322",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "04682eea163c": "*",
+          "662836f01d0b": "*",
+          "804eaea515da": "*",
+          "cc0f18e248d6": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "container-card-compose-update",
       "title": "Container cards: a Compose container shows \"—\" for Update; the kit shows its workload's update pill",
       "match": {
@@ -2492,6 +2548,184 @@
       }
     },
     {
+      "id": "container-card-standalone-update",
+      "title": "Container card Update for a standalone container: kit shows the workload's Monitor only, Vue — (while Vue's own Workloads page shows Monitor only)",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\" > button \"Open container detail for open-speed-test\"$",
+        "kind": "^changed$",
+        "detail": "Update Monitor only Node castor\" → \".*Update — Node castor\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:56; docs/STATUS.md:35",
+          "says": "Update (via UpdateBadge; — for standalone containers); STATUS (v0.6 Phase 6): a Compose workload and a standalone container now carry updateState like a Swarm service does"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:333-335; data.js:459",
+          "says": "wl ? <UpdateBadge update={wl.update}/> : — ; open-speed-test update: \"monitor\" → Monitor only"
+        },
+        "vue": {
+          "ref": "web/src/composables/useContainerWorkloads.ts:59-60, :115",
+          "says": "a standalone container has none to show (containers.md: \"—\" for standalone) → { id, type: 'standalone' } with no update; WorkloadCard for open-speed-test shows Monitor only"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A standalone container carries its workload's update state since v0.6 Phase 6, and Vue's own Workloads page already shows it; the spec's — for standalone predates that.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/composables/useContainerWorkloads.ts:59-60, :115: a standalone container's card shows its workload's update state (Monitor only for open-speed-test), as NodeDetail.jsx:333-335 and the Workloads page",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/containers.md:56: Update shows the owning workload's UpdateBadge for every owner kind, standalone included, since a standalone container carries updateState (docs/STATUS.md:35); — only when no update state is known",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "eef4416674d1": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "container-card-status",
+      "title": "Container card status: kit shows the task states Starting and Complete, Vue the engine state, which falls back to Pending for both and reorders the attention sort",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\"( > button \"Open container detail for [^\"]+\" > status)?$",
+        "kind": null,
+        "detail": "^(button \"Open container detail for api-gateway\\.1\\.g1a7e3\"|text \"(Starting|Complete)\" → \"Pending\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:112-122",
+          "says": "Implementation limit: the list payload carries the Engine state only — task desired/current state is not projected onto a container — so rejected and complete cannot be told apart from other exits: every exited/dead container takes the failed tier, a finished job included, matching the card's failed badge"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1160, :1320; NodeDetail.jsx:327",
+          "says": "api-gateway.2.g2b8f4 state: \"starting\" (health starting) → Starting; backup-runner.1.b1k2u3 state: \"complete\" → Complete"
+        },
+        "vue": {
+          "ref": "web/src/lib/containerStatus.ts:29-38; web/src/demo/adapter/mappers.ts:336-338, :361",
+          "says": "running → running, exited/dead → failed, paused, restarting, anything else → pending; the adapter passes the kit's task states through, which an engine never reports"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "A container card shows the engine's state; the kit's Starting and Complete are task states no engine reports, so a finished job reads Failed as the spec says.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js:1160, :1320 and NodeDetail.jsx:327: container fixtures carry engine states — api-gateway.2.g2b8f4 running with health starting, backup-runner.1.b1k2u3 exited — and the card renders an exited container as Failed, as containers.md:112-122",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js container-state and NodeDetail.jsx ContainerCard badge changes in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "05a6c8dab278": "*",
+          "1f6b969467f9": "*",
+          "6488c5a19fd0": "*",
+          "91573b7c5f84": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "container-card-subline-separator",
+      "title": "Container card subline separator: kit's middle dot is read out (api-gateway · Uptime 9d), Vue hides it from assistive technology",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\" > button \"Open container detail for [^\"]+\"$",
+        "kind": "^changed$",
+        "detail": "^text \"[^\"]* ([\\w-]+) · Uptime (\\d+[mhd]|—) (Swarm|Standalone)\" → \"[^\"]* \\1 Uptime \\2 \\3\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:50-52",
+          "says": "silent on the separator's accessibility: (workload · Uptime 12h)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:322",
+          "says": "<div className=\"sub\">{c.workload} · Uptime <span className=\"mono\">{c.since}</span></div>"
+        },
+        "vue": {
+          "ref": "web/src/components/ContainerCard.vue:204",
+          "says": "{{ workload.id }} <span aria-hidden=\"true\">·</span> {{ t('common.field.uptime') }} — the only aria-hidden middle dot in web/src"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The middle dot is plain text everywhere else in the console; this one aria-hidden separator is the exception.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/ContainerCard.vue:204: the middle dot between the workload and Uptime is plain text, not aria-hidden, as NodeDetail.jsx:322 and every other separator in web/src",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "15961add3e28": "*",
+          "16cf0e77d87a": "*",
+          "1e25f795b8de": "*",
+          "4140fe17177d": "*",
+          "4c677c8cc24d": "*",
+          "5a78023d4936": "*",
+          "77cd038bd082": "*",
+          "c84b058b20b4": "*",
+          "e367cec1197e": "*",
+          "f0f79949e6b5": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "container-card-values",
       "title": "Container detail cards: kit and spec have copyable IDs, a Name row, a node link and agent and state pills; Vue shows plain text",
       "match": {
@@ -2643,6 +2877,135 @@
       }
     },
     {
+      "id": "container-detail-ports-limits",
+      "title": "Container detail exposed ports and resource limits: kit and spec list exposed ports beside published bindings and CPU and memory reservations beside the limits (2 GiB); Vue shows published bindings only and Mem limit 2.0GB",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "container/open-speed-test"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"(Exposed ports \\d+/tcp Published bindings\" → \"Published\"$|…e limits CPU limit — Memory limit )"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:235-237",
+          "says": "Network: Networks, IP addresses, exposed ports, published port bindings; Resource limits: CPU/memory limits and reservations when available"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:295-299, :322-329",
+          "says": "Exposed ports [8096/tcp] · Published bindings; CPU limit — Memory limit 2 GiB CPU reservation — Mem reservation —"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerNetworkSection.vue:45-47; web/src/composables/useContainerDetailRows.ts:99",
+          "says": "Published (table only); CPU limit — Mem limit 2.0GB (no reservations)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree: exposed ports beside the published bindings, and reservations beside the limits.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/ContainerNetworkSection.vue:45-47 and web/src/composables/useContainerDetailRows.ts:99: Network lists the exposed ports beside the published bindings, and Resource limits shows CPU limit, Memory limit (binary units, 2 GiB), CPU reservation and Mem reservation, as containers.md:235-237 and ContainerDetail.jsx:295-299, :322-329",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "10259b0c5e11": "*",
+          "c6f02b1045e4": "*"
+        },
+        "container/open-speed-test": {
+          "d9bdbca9612d": "*",
+          "f1b32e9d6708": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "container-detail-runtime-cards",
+      "title": "Container detail Runtime status, Timing and Image cards: labels (Restart count/Restarts, Reference/Image, Networks/Network), timestamp format, Started equal to Created in the demo, and Vue's live CPU and Memory rows",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "container/open-speed-test"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"Health healthy Restart count 0 Timing "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:211-214, :228-235",
+          "says": "Runtime status: state badge, health badge, restart count, exit code …; live CPU% and memory rows since v0.5. Timing: created, started, finished. Image: image ref, image ID, platform, repo digests. Network: ports table + Networks table"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:255-282",
+          "says": "Health healthy Restart count 0 · Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d · Image Reference jellyfin/jellyfin:10.9 … · Network Networks; no CPU or Memory rows"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/ContainerRuntimeSection.vue:65-89; ContainerTimingSection.vue:43-47; web/src/demo/adapter/mappers.ts:367-370",
+          "says": "Health healthy Restarts 0 CPU 8.7% Memory 172.0 MB / 2.1 GB · Timing Created 10/10/2026, 20:28:32 Started 10/10/2026, 20:28:32 (formatDateTime, locale form; the adapter derives both from data.js since) · Image Image jellyfin/jellyfin:10.9 … · Network Network"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec has the live CPU and memory rows since v0.5, which Vue shows and the kit lacks; the labels and absolute timestamps follow the kit, which already matches the spec there, and a container's start is its own time.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/ContainerRuntimeSection.vue:83, ContainerTimingSection.vue:43-47 and the Image and Network cards: labels read Restart count, Reference and Networks, and Created/Started/Finished use the console's absolute YYYY-MM-DD HH:MM:SS form instead of the locale form, as ContainerDetail.jsx:255-282; the live CPU and Memory rows stay",
+          "done": false
+        },
+        {
+          "target": "adapter",
+          "what": "web/src/demo/adapter/mappers.ts:367-370: createdAt and startedAt are distinct when data.js gives both (a container starts after it is created), so Started is not a copy of Created",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/ContainerDetail.jsx:255-262: Runtime status carries live CPU and Memory rows for a running container (— when not running), as containers.md:228-235",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the ContainerDetail.jsx Runtime status CPU and Memory rows in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "479b552c7df3": "*"
+        },
+        "container/open-speed-test": {
+          "721b6bc4e8c5": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "container-instance-fields",
       "title": "Demo container instances: no running digest, and an unknown start read as just now",
       "match": {
@@ -2754,6 +3117,67 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "container-ownership-signal",
+      "title": "Container detail ownership signal: kit and spec say Compose may recreate the container on the next apply and a standalone one is not reconciled, Vue says removing a Compose container will not re-create it and all actions are available",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "container/open-speed-test"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > status$",
+        "kind": "^changed$",
+        "detail": "^text \"(Compose-managed|Standalone) container\\. "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/actions-and-edge-cases.md:134-144",
+          "says": "Compose: \"Stop/restart/remove is acceptable, but Compose/IaC may recreate it later.\" Standalone: \"Actions apply directly to this container.\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:82-95",
+          "says": "\"Compose-managed container.\" Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched. / \"Standalone container.\" No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back."
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/containers.json:82-89",
+          "says": "\"Managed by Compose\" This container is part of a Compose project. Removing it here will not re-create it — recreate via your Compose deployment. / \"Standalone container\" This container is not part of a Swarm service or Compose project. All actions are available."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit says what the spec means in full: Compose may recreate the container on the next apply, and nothing reconciles a standalone one; Vue's Compose copy says the opposite.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/containers.json:82-89: the Compose signal reads \"Compose-managed container.\" Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched.; the standalone one \"Standalone container.\" No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back. (ContainerDetail.jsx:82-95)",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/actions-and-edge-cases.md:134-144: the Compose and standalone text blocks carry the kit's wording (ContainerDetail.jsx:82-95)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "ea635993848d": "*"
+        },
+        "container/open-speed-test": {
+          "a7f3f62be3ea": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "container-parent-workload-link",
@@ -2999,6 +3423,125 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "container-sibling-instances",
+      "title": "Container detail Sibling instances: kit lists every instance with its state and node and marks this one, a standalone container included (1); Vue marks this one Current without state or node, and a standalone container has none",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "container/open-speed-test"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > button \"media-jellyfin-1 pollux this instance\")?$",
+        "kind": null,
+        "detail": "(this instance|^status$|^text \"Sibling instances 1\"|^text \"Metadata Labels No labels)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:222, :241-246",
+          "says": "Sibling instances: other containers/tasks for the same parent service; chip click → Container Detail; Compose siblings scoped to the project since v0.6"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/ContainerDetail.jsx:59-64, :338-360",
+          "says": "Sibling instances 1 — [Running] media-jellyfin-1 pollux this instance (disabled); open-speed-test castor this instance for the standalone one"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/SiblingList.vue:44-55; ContainerDetailSections.vue:113-130",
+          "says": "[media-jellyfin-1 Current] with no state badge or node; a standalone container queries no siblings → \"Sibling instances 0 No sibling instances.\""
+        },
+        "notes": "The open-speed-test Metadata text is the same run of text the sibling list sits in, so it goes with this fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The list shows every instance of the workload with its state and node and marks this one; a standalone container lists itself, as Vue already does for a Compose one.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/SiblingList.vue:44-55 and ContainerDetailSections.vue:113-130: each sibling shows its state badge, name and node, this one marked \"this instance\" and disabled, and a standalone container lists itself, as ContainerDetail.jsx:338-360",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/containers.md:222: Sibling instances lists every container/task of the same parent workload with its state and node, this one marked and not clickable; a standalone container lists itself",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "6e603c807861": "*",
+          "c4ad3519e59c": "*",
+          "f4e81853c0a6": "*"
+        },
+        "container/open-speed-test": {
+          "11d448996e7a": "*",
+          "41263f77218e": "*",
+          "8a125997c127": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "container-uptime-seconds",
+      "title": "Container card uptime under a minute: kit reads 38s, Vue 0m",
+      "match": {
+        "scenarios": [
+          "containers"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Containers\" > button \"Open container detail for api-gateway\\.2\\.g2b8f4\"$",
+        "kind": "^changed$",
+        "detail": "Uptime 38s Swarm\" → .*Uptime 0m Swarm\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:70-73",
+          "says": "Uptime shows how long the container has been in its current state (e.g., 14m, 3h, 9d) — silent below a minute"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1160-1162; NodeDetail.jsx:322",
+          "says": "since: \"38s\" → \"Uptime 38s\""
+        },
+        "vue": {
+          "ref": "web/src/components/ContainerCard.vue:100; web/src/composables/useTimeFormat.ts:124-146",
+          "says": "formatUptime(startedAt, { future: 'minutes' }) — minutes are the smallest unit unless seconds is set → \"0m\""
+        },
+        "notes": "The text also carries the separator of container-card-subline-separator; it goes with that fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "0m reads like zero; an uptime under a minute counts seconds, as the kit shows and formatUptime already supports.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/ContainerCard.vue:100: the card's uptime counts seconds under a minute (\"38s\"), as data.js:1160-1162",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "containers": {
+          "1aa2e72c4277": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "container-workload-restart",
@@ -3355,6 +3898,122 @@
       }
     },
     {
+      "id": "controller-lost-hover",
+      "title": "Controller-lost at narrow widths: the pointer left over the page after the Demo state menu click hovers a different problem row on each side",
+      "match": {
+        "scenarios": [
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(redis-cache|traefik)",
+        "kind": "^background-color$",
+        "detail": null
+      },
+      "type": "harness",
+      "aspect": null,
+      "evidence": {
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:2030-2032",
+          "says": ".prob-row:hover { background: var(--surface-1) } — traefik row highlighted"
+        },
+        "vue": {
+          "ref": "web/src/components/ProblemRow.vue:89-91",
+          "says": ".prob-row:hover { background: var(--surface-1) } — redis-cache row highlighted"
+        },
+        "notes": "web/parity/drivers.ts:209-218 setControllerLost clicks the menu item and leaves the pointer there; at 1024 px a different row sits under it on each side. Same hover style on both."
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The pointer left over the page after the Demo state menu click hovers whichever row lies under it, a different one on each side.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "harness",
+          "what": "web/parity/drivers.ts:209-218: setControllerLost moves the pointer off the page content (page.mouse.move(0, 0)) once the menu has closed",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "state/controller-lost": {
+          "0132d3df6e12": [
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "1723aa4b899e": [
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2b548dd9b951": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow"
+          ],
+          "3ab43f742447": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "controller-lost-retry-countdown",
+      "title": "Demo controller-lost state schedules no retry, so Vue's RetryCountdown (retry in Ns · attempt N) never shows",
+      "match": {
+        "scenarios": [
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^shell-alerts > alert$",
+        "kind": "^changed$",
+        "detail": "Reconnecting… retry in <n>s · attempt <n> cached data shown"
+      },
+      "type": "adapter",
+      "aspect": null,
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/error-empty-loading-states.md:78-87",
+          "says": "Lost connection to the controller. Reconnecting…"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:727-735, App.jsx:787",
+          "says": "<RetryCountdown/> — \"retry in 4s · attempt 3\", backoff doubling per attempt, capped at 16s"
+        },
+        "vue": {
+          "ref": "web/src/layouts/AppShell.vue:103-107; web/src/demo/connectivity.ts:40-58",
+          "says": "<RetryCountdown v-if=\"isReconnecting && retryAt !== null\"/>; setDemoControllerLost sets isReconnecting but never calls scheduleRetry, so retryAt stays null"
+        }
+      },
+      "decision": {
+        "kind": "confirmation",
+        "winner": null,
+        "text": null,
+        "rationale": "The demo's controller loss sets isReconnecting without scheduling a retry, so the RetryCountdown Vue already has never renders; the kit shows it.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "adapter",
+          "what": "web/src/demo/connectivity.ts:40-58: setDemoControllerLost(true) schedules a retry through useConnectionState's scheduleRetry, rescheduling when it falls due while the loss lasts, and setDemoControllerLost(false) calls resetRetry, so the banner shows retry in Ns · attempt N",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "state/controller-lost": {
+          "40921ced681c": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "dashboard-compose-digest-row",
       "title": "Dashboard Available maintenance: kit offers the Compose jellyfin digest refresh, Vue lists Swarm services only",
       "match": {
@@ -3418,6 +4077,70 @@
         "state/controller-lost": {
           "75b0281e828e": "*",
           "c18dfb8d2850": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-last-checked",
+      "title": "Dashboard subtitle last checked: kit reads a literal 4m ago, Vue the age of its own last fetch (now); the heading's width follows the subtitle",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main( > heading \"Dashboard\")?$",
+        "kind": "^(changed|width)$",
+        "detail": "^(text \"…ttention · last checked 4m ago\" → \"…ttention · last checked now\"|284\\.0px → 265\\.0px)$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:191",
+          "says": "<div className=\"sub\">What needs your attention · last checked 4m ago</div> — a literal"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:188-200",
+          "says": "useRelativeTime(dataUpdatedAt) → \"last checked now\" right after load, ageing while the page stays open"
+        },
+        "notes": "The h1 is a block in a content-sized flex item, so its width is the subtitle's: the heading width differences go with the text."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Vue's last checked is real, the age of the last fetch; the kit's 4m ago is a literal.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx:191: last checked is the age of the page's last data load (now right after it loads), not the literal 4m ago, as DashboardPage.vue:188-200",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Dashboard.jsx last checked change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "985ad5ec5f01": "*",
+          "b165b0d26b9b": "*"
+        },
+        "state/controller-lost": {
+          "985ad5ec5f01": "*",
+          "b165b0d26b9b": "*"
         }
       },
       "resolution": null
@@ -3900,6 +4623,64 @@
           "89492c591658": "*",
           "e90fdf9ca11e": "*",
           "f245c59730ce": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-workloads-tile",
+      "title": "Dashboard Workloads tile: kit counts every tracked workload (14), Vue the Swarm services (9)",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main( > button \"Workloads: 14 · View all workloads\")?$",
+        "kind": "^changed$",
+        "detail": "^(button \"Workloads: 14 · View all workloads\" → \"Workloads: 9 · View all workloads\"|text \"Workloads 14\" → \"Workloads 9\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:31-36",
+          "says": "Workloads — total tracked workloads."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx (inventory tiles)",
+          "says": "\"Workloads: 14 · View all workloads\" — Swarm, Compose and standalone"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:207",
+          "says": ":workload-count=\"services.length\" → 9 (Swarm services only)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree: the tile counts every tracked workload, Compose and standalone included.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/DashboardPage.vue:207: the Workloads tile counts every tracked workload (Swarm, Compose and standalone — the Workloads list total), not services.length, as dashboard.md:36",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "343b30b5e941": "*",
+          "e78bf520ac70": "*"
+        },
+        "state/controller-lost": {
+          "343b30b5e941": "*",
+          "e78bf520ac70": "*"
         }
       },
       "resolution": null
@@ -7316,6 +8097,121 @@
       }
     },
     {
+      "id": "job-detail-sections",
+      "title": "Job detail sections: kit's Scope & targets (scope, workload count, node chips, policy exclusions, what a refresh is), config file path and last-run header/footer; Vue shows type, source and a scope note, and moves the audit link",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": null,
+        "detail": "^(button \"|text \"(Scope & targets|36 more targets|Policy exclusions|UI editing disabled))"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:91-105",
+          "says": "Scope & targets (col-8) — scope, workload/node counts, clickable node chips (offline nodes carry a wifi-off mark), policy exclusions …; Schedule — … config source: … the config file path with \"UI editing disabled — this file is the source of truth.\"; Last run outcome — outcome + timestamp + trigger + duration in the header; the run's summary count line …, a trailing \"N more targets · no change\" line and a \"View audit entries →\" link"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:137-199, :264-290",
+          "says": "Scope All workloads · Workloads 42 across 4 nodes · Nodes [castor][pollux][rhea⚠][helios⚠] · Policy exclusions · What a refresh is; Config source [/config/runhold.yaml] UI editing disabled — this file is the source of truth.; Last run outcome header Failed 2026-06-03 02:00 · scheduled · 0:47, summary line, \"36 more targets · digest current · no change\", footer View audit entries"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenanceJobDetailPage.vue:174-197, :452-509; api Job has no scope, workload count or config path",
+          "says": "Scope & targets: Type Digest refresh · Source File · scope note paragraph; Schedule: Cadence · Cron · Next run · Overlap · Config source File; Last run outcome: \"View audit entries →\" link in the section header, then the target table only"
+        },
+        "notes": "docs/STATUS.md:26 — Scheduled maintenance is Done (v0.4a): file-defined jobs only. The Job API (web/src/api/types.gen.ts Job) carries no scope, workload count or config file path, so the kit's Scope rows and config path need API fields first."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree on the job detail's grouped sections; Vue implements them, adding what the Job API lacks.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenanceJobDetailPage.vue:174-197, :452-509 (and the Job API where a field is missing): Scope & targets shows scope, the workload count across the target nodes, clickable node chips with a wifi-off mark on offline nodes, policy exclusions and what a run does; Schedule shows the on-failure behaviour and the config file path with 'UI editing disabled — this file is the source of truth.'; Last run outcome carries outcome · time · trigger · duration in its header, the summary count line, the 'N more targets · no change' line and a 'View audit entries' footer link (maintenance.md:91-105)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "574a71ef06ca": "*",
+          "75d9bd770b6a": "*",
+          "77c892a03931": "*",
+          "8a77a6ca17e5": "*",
+          "9393a953868f": "*",
+          "9aac6d1119c6": "*",
+          "9c82f6f1b80e": "*",
+          "b4222475bdf9": "*",
+          "d4cdb7e7e98d": "*",
+          "daf00a0d8551": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "job-detail-substatus",
+      "title": "Job detail substatus: kit reads cadence · next run · outcome · last run at its absolute time, Vue reads the cron expression · outcome · a relative time and no next run",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main(?: > time)?$",
+        "kind": "^changed$",
+        "detail": "^text \"(Enabled · |2026-06-03 02:00\")"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:78-80",
+          "says": "substatus (schedule pill · cadence · next run · last-run outcome, all mono where machine-truthful)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:215-227",
+          "says": "Enabled · {m.schedule} · next {m.next} · <RunOutcome> last run <RelTime abs={last.at}/> — \"Enabled · Daily · 02:00 UTC · next in 12h · Failed last run 2026-06-03 02:00\""
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenanceJobDetailPage.vue:288-303",
+          "says": "pill · <span class=\"mono\">{{ job.schedule }}</span> · <RunOutcome> <RelTime :value=\"job.lastRun.startedAt\"/> — \"Enabled · 0 2 * * * · Failed 12h ago\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree on cadence · next run · last-run outcome; Vue already has the human schedule line and nextRun, so it follows them.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenanceJobDetailPage.vue:288-303: the substatus reads the human cadence (scheduleLine), next run, the last-run outcome and 'last run' at its absolute time, as maintenance.md:78-80 and the kit",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "98ac18ff3152": "*",
+          "9b4e1edb8cb6": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "job-display-names",
       "title": "Maintenance job names: kit \"Nightly image digest refresh\" / \"Scan images (monitor-only)\" / \"Weekly prune\", Vue the canonical config names digest-refresh / image-scan / prune",
       "match": {
@@ -7453,6 +8349,59 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "job-offline-signal",
+      "title": "Job detail offline-target signal: kit names each node with its last contact and always offers View node, Vue lists the hostnames and offers View node only for a single offline node",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > status$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:87-89",
+          "says": "A targeted node is unreachable (warn, wifi-off) — names the node (s) + last contact, states that offline targets are skipped and reported, with a \"View node\" CTA"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx:129-135",
+          "says": "\"A targeted node is unreachable.\" rhea — last contact 40s ago, helios — last contact 6m ago. Offline targets are skipped on the next run and reported in the run result — never silently hidden. [View node → offline[0]]"
+        },
+        "vue": {
+          "ref": "web/src/composables/useJobSignals.ts:93-103, web/src/i18n/locales/en/maintenance.json:205-206",
+          "says": "\"Targeted node unreachable\" Unreachable right now: rhea, helios. A run would fail or skip these until they reconnect. actionTo only when offline.length === 1"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree: the signal names each offline node with its last contact, says offline targets are skipped and reported, and always offers View node.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/composables/useJobSignals.ts:93-103 and en/maintenance.json:205-206: 'A targeted node is unreachable.' names each node with its last contact, states that offline targets are skipped on the next run and reported, and offers View node for the first offline node whatever their number (maintenance.md:87-89); last contact needs the node's last-seen time, from the job's target nodes or the nodes query",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "357941ded507": "*",
+          "a09aa14bf3db": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "job-registry-alert-adapter",
@@ -8235,6 +9184,63 @@
       "status": "done"
     },
     {
+      "id": "job-target-offline-result",
+      "title": "Job last-run target skipped because its agent was offline: kit labels it Partial, Vue Skipped",
+      "match": {
+        "scenarios": [
+          "job/image-check"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"redis-cache ",
+        "kind": "^changed$",
+        "detail": "^cell \"Partial\" → \"Skipped\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:48-50, :87-88",
+          "says": "Offline targets are skipped and reported — never silently hidden"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js:1574, Maintenance.jsx:32",
+          "says": "{ target: \"redis-cache\", node: \"helios\", result: \"warn\", detail: \"skipped: agent offline at run time\" }; warn renders as \"Partial\""
+        },
+        "vue": {
+          "ref": "web/src/demo/adapter/maintenance.ts:40-45",
+          "says": "default: return 'skipped' // 'skip' | 'warn' (offline/unreachable) — no direct equivalent"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A target skipped because its agent was offline is skipped, as the backend reports it and the row's own detail says; the kit fixture's warn result renders it as Partial.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js:1574: the redis-cache target skipped because its agent was offline carries result \"skip\", not \"warn\", so it renders Skipped",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the data.js digest-refresh redis-cache target result change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "job/image-check": {
+          "65e38f305e87": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "kit-button-ua-color",
       "title": "Kit <button>s without their own colour keep the UA buttontext (black/white); Vue's buttons inherit --fg",
       "match": {
@@ -8876,6 +9882,58 @@
       }
     },
     {
+      "id": "logs-support-copy",
+      "title": "Logs support for an unsupported driver: kit reads Not supported by this driver and explains rotation and the IaC route (not a Runhold failure), Vue Unsupported and suggests switching drivers",
+      "match": {
+        "scenarios": [
+          "workload/rabbitmq"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "Docker API log reads Not supported by this driver The syslog driver doesn’t expose container logs"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/error-empty-loading-states.md:145-160",
+          "says": "This container uses the \"<driver>\" logging driver, which does not expose logs to the Docker API. This is a configuration of the container, not a Runhold failure. … Logs-support section stating driver name and availability"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:247-259",
+          "says": "Docker API log reads: Not supported by this driver — The syslog driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure."
+        },
+        "vue": {
+          "ref": "web/src/components/detail/LogsSupport.vue; en/detail.json:25-29",
+          "says": "Docker API log reads: Unsupported — Driver \"syslog\" is not supported for log streaming. Switch to json-file, journald, or local to enable logs."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit says the driver is a container configuration, not a Runhold failure, and points at the IaC rather than prescribing a driver.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/detail.json:27-29: availability reads Not supported by this driver, and the note The {driver} driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure. (DetailParts.jsx:247-259)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "workload/rabbitmq": {
+          "2b044a5ea95a": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "maint-dry-run-button",
       "title": "Maintenance Dry run: kit a labelled secondary small button with a flask icon; Vue an icon-only iconact with a search icon, unnamed on the scan job",
       "match": {
@@ -9493,6 +10551,60 @@
       }
     },
     {
+      "id": "maintenance-group-titles",
+      "title": "Maintenance job group headers: kit titles Image digest refresh jobs / Image scan / monitor-only jobs / Prune jobs with a count, Vue Digest refresh jobs / Scan jobs / Prune jobs without one",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"(Image digest refresh|Image scan / monitor-only|Prune) jobs 1\" → "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/maintenance.md:31-35",
+          "says": "three separate .card blocks, each with a card header (icon + title + count): Image digest refresh jobs · Image scan / monitor-only jobs · Prune jobs"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:45",
+          "says": "title: \"Image digest refresh jobs\" … with the group's count"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:55-57, :133; web/src/i18n/locales/en/maintenance.json:21-22",
+          "says": "\"Digest refresh jobs\", \"Scan jobs\", \"Prune jobs\"; no count"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree on the group titles and the count in each card header.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/MaintenancePage.vue:55-57, :133 and en/maintenance.json:21-22: the group cards are titled Image digest refresh jobs, Image scan / monitor-only jobs and Prune jobs, each with its job count, as maintenance.md:31-35",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "maintenance": {
+          "15d760ac5e2a": "*",
+          "44af7ad56e82": "*",
+          "ad03ac91d85e": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "maintenance-new-job-size",
       "title": "Maintenance \"New job\": kit default secondary button (34px), Vue size=\"sm\" (28px)",
       "match": {
@@ -9601,6 +10713,63 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "maintenance-recent-runs-utc",
+      "title": "Maintenance Recent runs header: Vue adds a UTC badge, the kit has none",
+      "match": {
+        "scenarios": [
+          "maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"Recent runs\" → \"Recent runs UTC\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/layout.md:165-169; docs/features/ui/maintenance.md:64-67",
+          "says": "A .tz-badge (“UTC”) sits beside timestamp-dense toolbars; Recent runs: When, Job, Result, Detail, Duration (silent on the badge)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Maintenance.jsx:221-226",
+          "says": "<span className=\"t\">Recent runs</span> — the kit's only tz-badge is on the log viewer (Overlays.jsx:416)"
+        },
+        "vue": {
+          "ref": "web/src/pages/MaintenancePage.vue:175",
+          "says": "<span class=\"tz-badge right\">{{ t('common.utc') }}</span> beside the absolute When timestamps"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Recent runs shows absolute timestamps, and layout.md puts a tz-badge beside timestamp-dense surfaces.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Maintenance.jsx:221-226: the Recent runs card header carries a .tz-badge UTC on the right, as MaintenancePage.vue:175",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Maintenance.jsx Recent runs UTC badge in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "maintenance": {
+          "a3685969966f": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "major-update-range",
@@ -9920,6 +11089,609 @@
       "owned": {
         "resources/networks": {
           "cababb94bcc4": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "node-apostrophes",
+      "title": "Node detail prune copy: kit writes the typographic apostrophe (castor’s agent), Vue the straight one (castor's)",
+      "match": {
+        "scenarios": [
+          "node/castor",
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"…(yet\\. Runhold asks castor’s|unavailable while helios ’s) agent"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:33, :87, :147",
+          "says": "<span className=\"mono\">{node.id}</span>’s agent …; This node’s agent is unreachable."
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/nodes.json:117-118",
+          "says": "\"Prune preview is unavailable while {hostname}'s agent is offline.\", \"Runhold asks {hostname}'s agent for a dry run …\" (other en strings already use ’: workloads.json:238, maintenance.json:196)"
+        },
+        "notes": "The space in \"helios ’s\" is the snapshot joining the kit's mono span to the next text node, not a character in the kit."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Copy uses the typographic apostrophe, as the kit and several of Vue's own strings already do.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/nodes.json:117-118 and the offline banner string: {hostname}’s agent and This node’s agent use the typographic apostrophe, as NodeDetail.jsx:33, :87, :147",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "69ea63c02632": "*"
+        },
+        "node/helios": {
+          "9024cdd99464": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "node-figures",
+      "title": "Node card and detail figures: kit shows disk as used / total GB, memory in GiB and a pressure tag from reclaimable > 5 GB; Vue shows disk used %, memory in decimal GB and pressure from the problems projection",
+      "match": {
+        "scenarios": [
+          "nodes",
+          "node/castor",
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main(?: > list \"Nodes\" > button \"Open node \\w+\")?$",
+        "kind": "^changed$",
+        "detail": "^(text \"…(\\d\\d · | · worker Degraded |es 5 containers|active Capacity)|heading \"castor Online leader Disk pressure\")"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:31-42, :114, :127-131",
+          "says": "Disk section: gauge … with labels for used percentage and reclaimable amount. A \"pressure\" tag appears when the controller's problems projection reports node_disk_pressure … Reclaimable space is never pressure evidence. Stats: CPU count (`8 vCPU`) + total memory (`32 GiB RAM`). Detail: reclaimable tile … with used-of-total as its sub-line"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:33-66, :111; NodeDetail.jsx:103, :205",
+          "says": "parseFloat(n.disk.used) + \" / \" + n.disk.total → \"64 / 120 GB\"; nodePressure = parseFloat(n.disk.reclaimable) > 5; \"32 GiB RAM\"; detail \"64 of 120 GB used\""
+        },
+        "vue": {
+          "ref": "web/src/components/NodeCard.vue:140, :197; web/src/lib/pruneFormat.ts:28-37; web/src/demo/problems.ts:52-53, :216-231",
+          "says": "\"Disk 53% used\"; formatBytes(node.memBytes) → \"34.4 GB RAM\"; pressure only at diskUsedPercent ≥ 85; detail \"64.0 GB of 120.0 GB used\""
+        },
+        "notes": "The node/castor and node/helios capacity texts also carry the workload count (9 vs 8, 2 vs 1), which node-workloads-table owns the fix of."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec decides each figure: disk as used percentage on the card with used-of-total on the detail, memory in GiB, and the pressure tag from the problems projection's verdict — reclaimable space is never pressure evidence.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/NodeCard.vue:197 and web/src/components/detail/NodeSummaryTiles.vue: total memory reads in binary units (32 GiB RAM), and the detail's used-of-total sub-line reads like the spec's \"64 of 120 GB used\" rather than \"64.0 GB of 120.0 GB used\" (nodes.md:42, :127-131)",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/MiscViews.jsx:33-66, :111 and NodeDetail.jsx:101-129: the card's disk label reads the used percentage (\"53% used\"), and the pressure tag and badge come from the used share crossing the 85% threshold — the fixture stand-in for node_disk_pressure — never from reclaimable > 5 GB (nodes.md:31-39)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the MiscViews.jsx and NodeDetail.jsx disk-percentage and pressure-verdict changes in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "74bb06e15f39": "*",
+          "fa7d94824b40": "*"
+        },
+        "node/helios": {
+          "fb31df263e18": "*"
+        },
+        "nodes": {
+          "2fce8723f972": "*",
+          "3bfdaca80014": "*",
+          "983787a60cf3": "*",
+          "afdbd3dc1066": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "node-recent-events",
+      "title": "Node detail Recent node events: kit hardcodes three sample events for every online node, Vue lists the node's audit events and shows No events recorded for this node",
+      "match": {
+        "scenarios": [
+          "node/castor"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"Recent node events "
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:160-162",
+          "says": "\"Recent node events\" — a vertical timeline card (silent on the source)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:266-283",
+          "says": "[{ t: \"13:58\", text: \"Health probe ok · all containers reporting\" }, { t: \"11:20\", text: \"Prune completed · reclaimed 1.84 GB\" }, { t: \"09:02\", text: \"Image pull \" + node.id + \" · 2 layers\" }] — the same literal rows for every online node"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/NodeEventsCard.vue:43-93",
+          "says": "listAuditEvents({ targetId: nodeId }) → \"No events recorded for this node.\" (the demo has no audit event targeting castor)"
+        },
+        "notes": "docs/STATUS.md:29: Docker events are persisted (docker_events) and merged into the service timeline; no node-scoped timeline exists."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The kit's three rows are literal placeholders, the same on every online node; the card shows the node's real events, or says there are none.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/NodeDetail.jsx:266-283: Recent node events lists the fixture's events that target this node and, when there are none, says \"No events recorded for this node.\", instead of three literal rows shared by every online node",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the NodeDetail.jsx Recent node events change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/nodes.md:160-162: Recent node events lists the audit events that target this node, newest first, with an empty state when there are none and the offline statement when the agent is unreachable",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "8bd369858893": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "node-subline-reclaimable",
+      "title": "Node detail meta line: kit carries the reclaimable figure (8.2 GB reclaimable, — on an offline node) between Docker and heartbeat, Vue omits it",
+      "match": {
+        "scenarios": [
+          "node/castor",
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"… ?(manager|worker) · Docker 27\\.3 · \\S+( GB)? reclaimable · "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:107-114",
+          "says": "silent: H1 with node name + agent pill + optional leader pill + optional disk pressure badge; no meta line described"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:133-141",
+          "says": "Swarm manager · Docker 27.3 · <mono>{node.disk.reclaimable}</mono> reclaimable · heartbeat now"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/NodeDetailHeader.vue:93-99",
+          "says": "Swarm manager · Docker 27.3 · heartbeat now"
+        },
+        "notes": "The helios text also carries the This node’s / node's apostrophe of node-apostrophes; it goes with this fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The reclaimable figure has its own summary tile just below the header; the meta line does not repeat it.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/NodeDetail.jsx:133-141: the meta line reads role · Docker version · heartbeat, without the reclaimable figure the Disk reclaimable tile already shows",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the NodeDetail.jsx meta-line change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "197d4d9ec5fa": "*"
+        },
+        "node/helios": {
+          "91aedced035b": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "node-workloads-table",
+      "title": "Node detail Workloads on this node: kit lists every workload (Compose and standalone too) with its own state and a stale mark on an offline node; Vue lists Swarm services only, Running or Failed from the replica count",
+      "match": {
+        "scenarios": [
+          "node/castor",
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main > (table > rowgroup|columnheader \"(Image|Replicas|State|Workload)\")",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:139-145",
+          "says": "\"Workloads on this node\" — a .tbl.flip table. Rows are clickable and open that workload's detail page (silent on which workload kinds and the state shown)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:214-247",
+          "says": "locals.map(s => … <StatusBadge status={s.status}/> {offline && <Stale since={node.lastSeen}/>}) — open-speed-test (standalone) on castor, rabbitmq (Compose) on helios; Updating / Update paused / Complete"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/NodeWorkloadsCard.vue:44-81, :137-141",
+          "says": "services whose tasks run on the node; <StatusBadge :status=\"replicasRunning === replicasDesired ? 'running' : 'failed'\"/>, no stale mark"
+        },
+        "notes": "The column widths follow from the rows and state text; they are owned here so they go with the content fix."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The table lists every workload on the node, Compose and standalone too, with the workload's own state and a stale mark while the agent is offline; Running or Failed from a replica count loses the rollout state.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/NodeWorkloadsCard.vue: list every workload with an instance on this node (Swarm services, Compose services and standalone containers), show the workload's own state badge (Updating, Update paused, Complete, …) and a stale mark beside it while the node's agent is offline, and count those rows in the section header, as NodeDetail.jsx:214-247",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "068dcd2ad4c0": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "15c2008eb283": "*",
+          "59f52f505b27": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "69baad390251": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6e8b69bc7e53": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae9b6353a304": "*",
+          "bbda752a8457": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e141708a83e6": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e603f00778b3": "*",
+          "eedb1675898f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f5fc3386535f": "*",
+          "f928810eeeb1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "node/helios": {
+          "0b2ceb254b63": "*",
+          "1f7d2e1f9ae8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "2c5d279e8ea1": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "358a0633792b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "3795623cac1b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "461cfa8e136d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "6b8ddc756eec": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b0c1a301ef33": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bb7348b91925": "*",
+          "dcbace2b3902": "*",
+          "f44cd19c3dd9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "nodes-card-spacing",
+      "title": "Node card is 7px shorter in Vue: disk gauge gap space-1 vs the kit's space-1-5, footer padding space-2-5 vs space-3",
+      "match": {
+        "scenarios": [
+          "nodes"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Open node \\w+\"$",
+        "kind": "^height$",
+        "detail": "^249\\.0px → 242\\.0px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:28-55",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:3392-3418",
+          "says": ".ncard-foot { gap: var(--space-2); padding-top: var(--space-3) } .ncard-disk .bar-row { gap: var(--space-1-5) }"
+        },
+        "vue": {
+          "ref": "web/src/components/NodeCard.vue:330-334, :410-417",
+          "says": ".bar-row { gap: var(--space-1) } .ncard-foot { gap: var(--space-1); padding-top: var(--space-2-5) }"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The node card takes the kit's spacing, the same rhythm as the workload and container cards.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/NodeCard.vue:330-334, :410-417: the disk bar-row gap is var(--space-1-5) and the footer has gap var(--space-2) and padding-top var(--space-3), as console.css:3392-3418",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "nodes": {
+          "0414315e6013": "*",
+          "8c1a58b661ec": "*",
+          "a212fcabf3e5": "*",
+          "fc43c08490e2": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "nodes-inspect-name",
+      "title": "Node card Inspect button: kit names it after its node (Inspect castor), Vue only Inspect",
+      "match": {
+        "scenarios": [
+          "nodes"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Nodes\" > button \"Open node \\w+\" > toolbar \"Actions for \\w+\"$",
+        "kind": "^changed$",
+        "detail": "^button \"Inspect \\w+\" → \"Inspect\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:54, :182",
+          "says": "silent on the accessible name: Footer: Inspect + Prune icon buttons in a .qa quick-action toolbar"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/MiscViews.jsx:83-94",
+          "says": "<div role=\"toolbar\" aria-label={\"Actions for \" + n.id}> <button title=\"Inspect\" aria-label={\"Inspect \" + n.id}> … <button title=\"Prune\" aria-label=\"Prune\">"
+        },
+        "vue": {
+          "ref": "web/src/components/NodeCard.vue:212-217",
+          "says": ":aria-label=\"t('nodes.card.action.inspect')\" → \"Inspect\", inside toolbar \"Actions for castor\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A button named after its node tells a screen reader which node it acts on, as the settings row actions already do.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/NodeCard.vue:212-217: the Inspect button's accessible name carries the node (\"Inspect castor\"), as MiscViews.jsx:88",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "nodes": {
+          "1e7b174c3aa4": "*",
+          "3c5774786dee": "*",
+          "5b2600d24a97": "*",
+          "d116ad581245": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "problem-row-detail-wrap",
+      "title": "Dashboard problem row detail: kit wraps a long detail onto a second line, Vue truncates it to one line with an ellipsis",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"(rhea|tethys)docker daemon unreachable: ",
+        "kind": "^height$",
+        "detail": "^79\\.0px → 64\\.0px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:68-70",
+          "says": "GET /api/problems returns one row per problem — kind, severity, title, one line of detail (the data, silent on wrapping)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:2056-2071",
+          "says": ".prob-main .dt { font-size: var(--text-caption); color: var(--fg-subtle) } — wraps: docker daemon unreachable: docker info: Cannot connect … Is the docker daemon running? on two lines at 1024 px"
+        },
+        "vue": {
+          "ref": "web/src/components/ProblemRow.vue:128-143",
+          "says": ".prob-main__nm, .prob-main__dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } with no title, so the cut-off end of the error is not readable"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A problem's detail wraps rather than being cut off: truncated with no title, the actionable end of an error is unreadable.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/ProblemRow.vue:128-143: the detail line wraps instead of nowrap + ellipsis, as console.css:2068-2071",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "386687f906b7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eadfb3d06f77": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "state/controller-lost": {
+          "386687f906b7": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eadfb3d06f77": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
         }
       },
       "resolution": null
@@ -13980,6 +15752,70 @@
       }
     },
     {
+      "id": "settings-audit-sinks",
+      "title": "Settings Audit sinks: kit shows No audit sinks configured with an Add sink button, Vue a statement that every mutating action is audited with Go to Activity; neither lists the file-configured sinks",
+      "match": {
+        "scenarios": [
+          "settings/audit"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^(button \"Add sink\" → \"Go to Activity\"|text \"Audit sinks Forward the audit log)"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:172-173",
+          "says": "silent beyond the section name"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:411-419",
+          "says": "Audit sinks — Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks. [No audit sinks configured … Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint.] [Add sink]"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAuditSection.vue; en/settings.json:97-99",
+          "says": "Every mutating action is written to the audit log. Audit log — All mutating actions are written to the audit log. View the full history on the Activity page. [Go to Activity]"
+        },
+        "notes": "docs/STATUS.md:29: external audit sinks landed as file config (audit.sinks[], type webhook|syslog), with per-sink health on /readyz; there is no in-console editor and no S3 sink."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Audit sinks are file configuration (webhook or syslog); an Add sink button and an S3 sink promise an editor and a sink type that do not exist.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:411-419: Audit sinks says every mutating action is written to the audit log and links to Activity, with no Add sink button or S3 sink, as SettingsAuditSection.vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Settings.jsx Audit sinks change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md: an Audit sinks subsection — every mutating action is written to the audit log, the section links to Activity, and external sinks are file configuration (audit.sinks[], webhook or syslog) with no in-console editor",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/audit": {
+          "33f708ee10d9": "*",
+          "356a85ca2eff": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "settings-grid-tablet",
       "title": "Settings at 1024px: the spec and the kit stack the section nav above the panel (a wrapped row), Vue keeps the 232px side nav until 768px",
       "match": {
@@ -14590,6 +16426,129 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "settings-notifications-copy",
+      "title": "Settings Notifications copy: kit reads Where Runhold sends operational alerts … with dedup and per-job routing, Vue repeats there is no in-console editor and drops dedup and routing",
+      "match": {
+        "scenarios": [
+          "settings/notifications"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^text \"Notifications Where Runhold sends operational alerts\\. "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:373-380",
+          "says": "Where Runhold sends operational alerts. Channels and routing are file-defined configuration — there is no in-console editor. / File-defined configuration: Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing."
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsNotificationsSection.vue:33-43; en/settings.json:103",
+          "says": "Notification channels and routing are file-defined configuration — there is no in-console editor. / … Email, Webhook, Gotify, and Apprise channels. No in-console editor yet."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit says what the section is for and names dedup and per-job routing, which shipped, without repeating that there is no editor.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/settings.json:103 and the futureNote: Where Runhold sends operational alerts. Channels and routing are file-defined configuration — there is no in-console editor. / Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing. (Settings.jsx:373-380)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/notifications": {
+          "3891db3cded7": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "settings-placeholder-sections",
+      "title": "Settings Authentication, RBAC and Maintenance config source: the kit renders placeholders, Vue the real read-only sections (auth mode and token files, role table, file-defined jobs)",
+      "match": {
+        "scenarios": [
+          "settings/authentication",
+          "settings/rbac",
+          "settings/maintenance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^(changed|extra)$",
+        "detail": "^(text \"(…intenance config source|Authentication|RBAC) Part of the settings information architecture|table$)"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:172-173",
+          "says": "Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance config source, Terminal policy, Audit sinks, Appearance (no per-section content for these three)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:30, :420-428",
+          "says": "\"Part of the settings information architecture from the spec — a placeholder for the real configuration surface.\""
+        },
+        "vue": {
+          "ref": "web/src/components/settings/Settings{Authentication,Rbac,Maintenance}Section.vue; en/settings.json:22, :36, :108",
+          "says": "Authentication: How the controller authenticates incoming requests. Auth mode … API tokens (bearer token files); RBAC: Role assignments derived from the configured auth mode + Actor / token name · Role table; Maintenance config source: Where scheduled maintenance jobs are defined. File-defined configuration"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Vue has the real read-only sections; the kit's placeholders document nothing.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:420-428: Authentication (auth mode, API token files), RBAC (actor / token name · role table) and Maintenance config source (file-defined configuration) render the read-only sections Vue shows instead of the placeholder",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Settings.jsx Authentication, RBAC and Maintenance config source sections in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/activity-settings.md: a subsection each for Authentication (the configured auth mode and API token files, read-only), RBAC (role per actor or token, derived from the auth mode) and Maintenance config source (jobs are file-defined; no in-console editor)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/authentication": {
+          "cf84d3c9bddb": "*"
+        },
+        "settings/maintenance": {
+          "43404beb782c": "*"
+        },
+        "settings/rbac": {
+          "3b4d9fd3c730": "*",
+          "8f570014751f": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "settings-registries-copy",
@@ -20725,6 +22684,63 @@
       }
     },
     {
+      "id": "workload-rollout-status",
+      "title": "Workload card status: kit shows the rollout state (Updating, Update paused, Complete), Vue the replica-derived status (Pending, Failed), which also reorders the attention sort",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Workloads\"( > button \"Open api-gateway\" > status)?$",
+        "kind": null,
+        "detail": "^(button \"Open (backup-runner|payments)\"|text \"Updating\" → \"Pending\")$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:55, :203-212, :319-323",
+          "says": "Status row: status badge (with pulse animation on transitional states); attention tiers: 0 status = failed · 2 status = update-paused · 4 status = updating; Update in progress: service.status === 'updating'; Job completed: mode === 'job' && status === 'complete'"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js (workloads[].status)",
+          "says": "api-gateway Updating · payments Update paused · backup-runner Complete"
+        },
+        "vue": {
+          "ref": "web/src/components/WorkloadCard.vue:104; web/src/demo/adapter/workloads.ts:43-51; web/src/api/types.gen.ts Workload.status",
+          "says": "status: running | restarting | paused | pending | exited | failed, from replicas (running < desired → pending, 0 → failed); Workload.rolloutState carries Docker's rollout state but the badge does not read it → api-gateway Pending · payments Pending · backup-runner Failed"
+        },
+        "notes": "Same question as node-workloads-table (decided: the workload's own state) for the Workloads page."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree: the workload badge shows the rollout state (Updating, Update paused, Complete) and the attention tiers rank on it; the API already carries rolloutState.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/WorkloadCard.vue:104 and the Workloads attention sort: the status badge and tier read the rollout state — updating, update-paused, and complete for a finished job — over the replica-derived status, as workloads.md:55, :203-212, :319-323, the same state node-workloads-table shows",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "workloads": {
+          "56c1185233a6": "*",
+          "bcfff642f89e": "*",
+          "d82a826164cb": "*",
+          "f759c77f16bc": "*",
+          "fd72565b18ae": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "workloads-facet-names",
       "title": "Workloads facet chips: kit \"Type: All types\", Vue \"Filter workloads by type: All types\"",
       "match": {
@@ -20800,6 +22816,60 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "workloads-subtitle",
+      "title": "Workloads page subtitle: kit reads · grouped from Swarm services, Compose services, and standalone containers, Vue drops grouped from; the heading width follows the subtitle",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main( > heading \"Workloads\")?$",
+        "kind": "^(changed|width)$",
+        "detail": "^(text \"…ng across the cluster · grouped from Swarm services|681\\.0px → 599\\.0px$)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Workloads.jsx:275",
+          "says": "Applications running across the cluster · grouped from Swarm services, Compose services, and standalone containers"
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/workloads.json:5",
+          "says": "Applications running across the cluster · Swarm services, Compose services, and standalone containers"
+        },
+        "notes": "The h1 is a block in a content-sized flex item, so its width is the subtitle's; folded in with the user's confirmation on 2026-10-12."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit is the copy source, and \"grouped from\" says a workload groups those runtime objects.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/workloads.json:5: the subtitle reads \"Applications running across the cluster · grouped from Swarm services, Compose services, and standalone containers\", as Workloads.jsx:275",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "workloads": {
+          "1f44f6b3ee98": "*",
+          "c495c12b8614": "*"
+        }
+      },
+      "resolution": null
     }
   ]
 }
