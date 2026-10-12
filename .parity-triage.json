@@ -3355,6 +3355,137 @@
       }
     },
     {
+      "id": "dashboard-compose-digest-row",
+      "title": "Dashboard Available maintenance: kit offers the Compose jellyfin digest refresh, Vue lists Swarm services only",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > region \"Available maintenance\"$",
+        "kind": "^missing$",
+        "detail": "^(text \"jellyfin · Digest refresh available.*|button \"Refresh digest\")$"
+      },
+      "type": "conflict",
+      "aspect": "feature",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:129, :133; docs/STATUS.md:30",
+          "says": "one row per service with an available same-reference digest / STATUS: \"a Compose service's digest refresh is offered on the card and in the detail action bar through the workload-scoped endpoint\" (not on the dashboard)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:177",
+          "says": "data.workloads.filter((w) => w.update === \"available\") — any workload type"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:61, :118-121",
+          "says": "listServices (Swarm) → filter updateState === 'update-available'"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A same-reference digest refresh is an opportunity whatever the workload type; Compose refresh already ships on the card and the detail action bar.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/DashboardPage.vue:61, :118-121: Available maintenance also offers a Compose service whose image has an update available and that Runhold may refresh, with Refresh digest through the workload-scoped endpoint the card uses; tests",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/dashboard.md:129, :133 say a digest row is offered for a Swarm or a Compose service, and docs/STATUS.md:22, :30 list the dashboard among the Compose refresh surfaces",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the other Available maintenance differences of these scenarios only if they re-identify when the jellyfin row appears (the prune → postgres pairing is alignment)",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "75b0281e828e": "*",
+          "c18dfb8d2850": "*"
+        },
+        "state/controller-lost": {
+          "75b0281e828e": "*",
+          "c18dfb8d2850": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-major-wording",
+      "title": "Dashboard newer-major row: kit \"Future informational signal: Runhold will not upgrade…\", Vue \"Informational: Runhold will not upgrade…\"",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > region \"Available maintenance\"$",
+        "kind": "^(changed|missing)$",
+        "detail": "Future informational signal"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:145-147",
+          "says": "The newer-major row is informational … and says so: it names both versions … states that Runhold will not upgrade"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:261",
+          "says": "\"Future informational signal: Runhold will not upgrade. Update your IaC to adopt.\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/dashboard.json:43",
+          "says": "\"Informational: Runhold will not upgrade. Update your IaC to adopt.\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The newer-major signal shipped in v0.7, so \"Future … signal\" is placeholder copy; \"Informational:\" says what the spec asks.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx:261: \"Informational: Runhold will not upgrade. Update your IaC to adopt.\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Dashboard.jsx newer-major wording change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "1a8287964ed0": "*",
+          "31df94e57697": "*"
+        },
+        "state/controller-lost": {
+          "1a8287964ed0": "*",
+          "31df94e57697": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "dashboard-problem-count",
       "title": "Problem count: the kit has no failed-tasks problem, so it counts 8 where Vue's projection counts 9 (traefik)",
       "match": {
@@ -3492,6 +3623,286 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "dashboard-problem-since",
+      "title": "Dashboard problem detail: kit appends when it started (\"agent offline · last contact 6m ago\", \"… · 10h ago\"), Vue receives since but does not show it",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > region \"Problems\"$",
+        "kind": "^changed$",
+        "detail": "(last contact \\d+\\w ago|· \\d+h ago) "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:107-110, api/openapi.yaml:1283",
+          "says": "Each row contains … A name and detail line. / detail: \"Never carries a formatted timestamp; `since` does, and only the client knows the reader's locale.\""
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:89, :129",
+          "says": "detail: \"agent offline · last contact \" + n.lastSeen; prune: … + ` · ${run.age || run.at}`"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:271, demo/problems.ts:205-209",
+          "says": ":detail=\"p.detail\" only; the problem carries since (agent lastSeenAt, run startedAt) but no row renders it"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The API keeps timestamps out of detail so the client formats since; a row shows when its problem started, as the kit's agent-offline and prune rows do.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/DashboardPage.vue:271 (and the problem row it renders): a problem that carries since appends it to the detail line as a relative time with the absolute form on hover, \"· last contact <relative>\" for agent_offline and \"· <relative>\" otherwise, as the kit; i18n; tests",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over these rows while dashboard-problem-tag-case is undone: they also carry the tag text, so they come back under a new identity once the detail matches",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "3bd43a297f3c": "*",
+          "53fcd4afda83": "*"
+        },
+        "state/controller-lost": {
+          "3bd43a297f3c": "*",
+          "53fcd4afda83": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-problem-tag-case",
+      "title": "Dashboard problem tag pill: kit the kind in lower case (\"replica deficit\", \"rollback paused\", \"registry auth failed\"), Vue a sentence-case label (\"Replica deficit\", \"Rollback\", \"Registry auth\")",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > region \"Problems\"$",
+        "kind": "^changed$",
+        "detail": "^button \".*(docker unreachable|rollback paused|replica deficit|task failed|registry auth failed)\" → "
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:110",
+          "says": "A categorical tag pill (e.g., \"Swarm service\", \"Node\", \"Image refresh\")."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:216",
+          "says": "{p.tag || p.kind.replace(/-/g, \" \")} → \"replica deficit\", \"task failed\", \"rollback paused\""
+        },
+        "vue": {
+          "ref": "web/src/composables/useProblems.ts:69, i18n en/dashboard.json:12-25",
+          "says": "\"Replica deficit\", \"Failed tasks\", \"Rollback\", \"Agent offline\", \"Docker unreachable\", \"Registry auth\", \"Prune failure\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The tag pill is a sentence-case category label, as the spec's examples (\"Swarm service\", \"Node\", \"Image refresh\") and Vue's labels are.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx:216 (and the tag fields above it): the problem tag pill shows a sentence-case label per kind, Vue's labels from i18n en/dashboard.json problemKind (\"Replica deficit\", \"Failed tasks\", \"Rollback\", \"Agent offline\", \"Docker unreachable\", \"Registry auth\", \"Prune failure\", …) instead of the raw kind",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Dashboard.jsx problem tag labels change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the two dashboard-problem-since rows in each scenario (helios agent offline, the prune failure): they also carry the tag text, so they come back under a new identity once the tags match",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "04ebe43091fb": "*",
+          "1238e3cb0017": "*",
+          "12d60b1101d9": "*",
+          "5103958ef458": "*",
+          "6399a1642b56": "*",
+          "91d53c06d73d": "*",
+          "c379f3d8e561": "*"
+        },
+        "state/controller-lost": {
+          "04ebe43091fb": "*",
+          "1238e3cb0017": "*",
+          "12d60b1101d9": "*",
+          "5103958ef458": "*",
+          "6399a1642b56": "*",
+          "91d53c06d73d": "*",
+          "c379f3d8e561": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-prune-row",
+      "title": "Dashboard prune opportunity: kit describes the job with a ghost <button>, Vue states the reclaimable total (\"≈ 13.7 GB reclaimable across 3 nodes\") with a link to the job's dry run",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > region \"Available maintenance\"$",
+        "kind": "^(changed|extra|missing)$",
+        "detail": "^(link \"Preview & run prune\"|button \"Preview & run prune\"|text \"prune · Prune preview available.*)$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:136-142, :154-155",
+          "says": "The prune row states what a prune would free … `≈ 10.3 GB reclaimable across 2 nodes` … When no node has reported one, the row describes the job instead / ghost \"Preview & run prune\" button"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:250-252",
+          "says": "\"Review configured targets and protected resources before running prune.\" + <button className=\"btn ghost sm\" onClick={() => onNav(\"maintenance\")}>"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:386-405",
+          "says": "reclaimable total when nodes reported, else the description; <RouterLink :to=\"/maintenance/<job>?confirm=dryrun\" class=\"mo-btn\">"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The row states what a prune would free when nodes reported it, as the spec asks; the action navigates to the job's dry run, so it is a link styled as the ghost button.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx:245-253: the prune row states \"≈ <size> reclaimable across <n> nodes\" from the online nodes' reported reclaimable (the description only when none reported), and its action is a link styled as the ghost button to the job's dry run",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Dashboard.jsx prune opportunity change in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/dashboard.md:154-155: \"Preview & run prune\" is a link, styled as a ghost button, to the job's dry run",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "061887ba2d12": "*",
+          "584dda34bb65": "*",
+          "842567c73fc3": "*",
+          "910a81d6f01a": "*"
+        },
+        "state/controller-lost": {
+          "061887ba2d12": "*",
+          "584dda34bb65": "*",
+          "842567c73fc3": "*",
+          "910a81d6f01a": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "dashboard-view-all-padding",
+      "title": "Dashboard Recent activity View all: the kit's <button> keeps the UA padding (6px) and line box, Vue's link has none",
+      "match": {
+        "scenarios": [
+          "dashboard",
+          "state/controller-lost"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"View all\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/dashboard.md:162",
+          "says": "A \"View all\" link at the bottom of the card navigates to the full Activity page."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Dashboard.jsx:276, console.css:1996-2006",
+          "says": "<button className=\"dash-link\"> with no padding rule → UA 1px 6px"
+        },
+        "vue": {
+          "ref": "web/src/pages/DashboardPage.vue:446-449, :533-545",
+          "says": "<RouterLink class=\"dash-link\"> (no padding)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The 6px is the browser's default button padding, an accident of the kit's reset like kit-button-ua-color; the spec calls View all a link.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Dashboard.jsx:276 and console.css:1996-2006: View all draws no UA button padding or line box (a link, or padding: 0 on .dash-link)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Dashboard.jsx / console.css View all change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "dashboard": {
+          "524072e28b8f": "*",
+          "89492c591658": "*",
+          "e90fdf9ca11e": "*",
+          "f245c59730ce": "*"
+        },
+        "state/controller-lost": {
+          "524072e28b8f": "*",
+          "89492c591658": "*",
+          "e90fdf9ca11e": "*",
+          "f245c59730ce": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "demo-container-id",
@@ -4914,6 +5325,225 @@
       }
     },
     {
+      "id": "detail-open-logs-button",
+      "title": "Logs support Open logs: kit a secondary action button (34px, bordered, semibold), Vue a full-width accent text link-btn",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "container/open-speed-test",
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Open logs\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/containers.md:201, workloads.md:340",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:262",
+          "says": "<ActionBtn icon=\"scroll-text\" label=\"Open logs\" … reason=\"Agent offline — log stream unavailable\" />"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/LogsSupport.vue:88-94",
+          "says": "<button v-if=\"logStatus !== 'unsupported' && !blocked\" class=\"link-btn\">Open logs</button>"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit is the visual reference and the spec is silent: Open logs is the kit's secondary action button, as the other detail actions are (detail-action-button-size).",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/LogsSupport.vue:88-94: Open logs renders as the kit's ActionBtn (secondary action button with the scroll-text icon) instead of a full-width link-btn (design-system-guard); its hidden-when-blocked behaviour is not part of this decision; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "158066a935ff": "*",
+          "34f191fe845f": "*",
+          "3bbd6675ae15": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "409686c8ea2d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5098c243bd5d": "*",
+          "55c4be5f7f47": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "7e59a528e10a": "*",
+          "9eb072e52908": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "aa050af8775f": "*",
+          "ae7fac51781b": "*",
+          "af6368c42087": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b3cedbc59790": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b72715525eb0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "c6ed0ec1d093": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "container/open-speed-test": {
+          "158066a935ff": "*",
+          "34f191fe845f": "*",
+          "3bbd6675ae15": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "409686c8ea2d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5098c243bd5d": "*",
+          "55c4be5f7f47": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "7e59a528e10a": "*",
+          "9eb072e52908": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "aa050af8775f": "*",
+          "ae7fac51781b": "*",
+          "af6368c42087": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b3cedbc59790": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b72715525eb0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "c6ed0ec1d093": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "workload/traefik": {
+          "158066a935ff": "*",
+          "34f191fe845f": "*",
+          "3bbd6675ae15": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "409686c8ea2d": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5098c243bd5d": "*",
+          "55c4be5f7f47": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "7e59a528e10a": "*",
+          "9eb072e52908": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "aa050af8775f": "*",
+          "ae7fac51781b": "*",
+          "af6368c42087": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "b72715525eb0": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "c6ed0ec1d093": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "cb79dd68ec0c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "detail-toolbar-reason-copy",
       "title": "Workload detail toolbar refusal copy: kit per-action reasons, Vue generic or server text",
       "match": {
@@ -6114,10 +6744,29 @@
           "says": "the Size cell is class=\"num\", its header a plain sortable th (text-align left)"
         }
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Numeric columns are right-aligned, header included, as the design system says and the kit draws; Vue's Size cells already are.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ImagesTable.vue: the Size header is a numeric sortable header (th num, the sort button justified to the end) over its right-aligned cells; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/images": {
+          "11ad5c75c811": "*",
+          "71adbe32164b": "*",
+          "e25de42f66ca": "*"
+        }
+      },
       "resolution": null
     },
     {
@@ -9194,10 +9843,32 @@
           "says": "return row.safeToRemove === 'unknown' ? '—' : String(row.usedBy.length) (an em dash, \"let the popover carry the detail\")"
         }
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "An em dash is the console's no-value glyph, and the Safe to remove? cell beside it already says Unknown.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:280: an unknown Used by renders \"—\" (subtle) instead of \"?\"",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Resources.jsx unknown Used by change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/networks": {
+          "cababb94bcc4": "*"
+        }
+      },
       "resolution": null
     },
     {
@@ -16346,6 +17017,294 @@
       }
     },
     {
+      "id": "spec-table-mono-size",
+      "title": "Mounts and Ports tables: Vue sets the mono cells in caption (12px), the kit leaves them at text-sm (13px), so every column width shifts",
+      "match": {
+        "scenarios": [
+          "container/media-jellyfin-1",
+          "workload/jellyfin",
+          "workload/rabbitmq",
+          "workload/traefik"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"(Type|Source|Destination|Mode|Proto|Published|Target)\"$",
+        "kind": "^width$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:340",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/DetailParts.jsx:208-209, console.css:4272-4277",
+          "says": "<td className=\"mono wrap\"> in .spectbl td { font-size: var(--text-sm) } → 13px"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/MountsTable.vue:73, PortsTable.vue:68",
+          "says": ".mono { font-family: var(--font-mono); font-size: var(--text-caption); } → 12px"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Mono cells in the Mounts and Ports tables keep the table's text-sm, as the kit draws them beside the sans cells of the same rows.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/MountsTable.vue:73 and PortsTable.vue:68: the scoped .mono sets only the mono font family, no caption size, so the cells keep .spectbl td's text-sm",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "container/media-jellyfin-1": {
+          "30240c9bdcb1": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "4c2b92c73f72": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7745d161fff1": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "9d5954eb177b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a40f8e06be36": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c7152f06096e": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "cf9e62531598": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f3af84b2c253": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "workload/jellyfin": {
+          "2dcd83557157": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "5b5927b2a159": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8330fcda2c11": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "87b08d5aa830": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "88f92a401146": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "a181820cf7b5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b7f23c4dcbd5": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "f7ea29f5aa83": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "workload/rabbitmq": {
+          "0cf6132b28cd": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "11cfe8e84b9b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "129ee1f2f7ef": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "3be4deb85200": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "697179e0a7b3": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6a337d01c31b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "8365de825ffe": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "9b81d0f5aac3": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "afe81a3fa4b0": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b1b00074899f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b735edabb7e4": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "c563c1840635": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d20bf072a246": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d7ee8a3a1a9d": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        },
+        "workload/traefik": {
+          "51e1ef962840": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "573d4ff74d5a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "67cb8c8b9613": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "708bd4881f58": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ae29e7cd5bd0": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bcf9903c721f": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "cfaaa80b3c2e": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e6105ee427da": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "swarm-created",
       "title": "Swarm workload Identity & ownership Created row: kit shows the creation date 2026-04-02, Vue the collection time as a locale date and time",
       "match": {
@@ -18304,10 +19263,32 @@
           "says": "return row.safeToRemove === 'safe'"
         }
       },
-      "decision": null,
-      "actions": [],
-      "status": "open",
-      "owned": {},
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The chip means no current consumers, as the spec defines it and Vue does; protection has its own column and the removal preflight enforces it.",
+        "revisit": null,
+        "on": "2026-10-12"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:184-185: the Volumes Safe to remove chip counts and filters volumes with no consumers (known, zero Used by), protected or not, as resources.md:61 and Vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Resources.jsx Safe to remove chip change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/volumes": {
+          "970a08f05a27": "*"
+        }
+      },
       "resolution": null
     },
     {
