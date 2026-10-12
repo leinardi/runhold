@@ -10803,10 +10803,15 @@
         {
           "target": "vue",
           "what": "web/src/components/resources/ResourceTable.vue:138: the Actions header takes the kit's 132px width (design-system-guard: a token or a scoped class, no arbitrary value); if the Configs header wrap at 1024px remains, find its cause under this cluster",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the four Volumes width differences (Used by header and button, Last seen used, Reclaim candidate?): the 132px Actions column narrows them by about 2px while Vue still draws the Scope column, so only Vue's px changes; volumes-scope-column is extended to own them (decided 2026-10-12)",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/configs": {
           "01943e0363f3": [
@@ -11337,7 +11342,60 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-12",
+        "run": {
+          "runId": "65478efc-0f4d-4010-b5ee-0b3ceda238de",
+          "finishedAt": "2026-10-12T13:45:38.566Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "resource-inspect-label",
@@ -19401,6 +19459,18 @@
       "status": "decided",
       "owned": {
         "resources/volumes": {
+          "01c87de0f9aa": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "05379293346a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "0a160821d23e": [
             "dark-comfortable-narrow",
             "dark-compact-narrow",
@@ -19556,6 +19626,12 @@
             "light-comfortable-desktop",
             "light-compact-desktop"
           ],
+          "b6aef21faaef": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "b867d2e17989": [
             "dark-comfortable-narrow",
             "dark-compact-narrow",
@@ -19600,6 +19676,12 @@
             "light-compact-narrow"
           ],
           "dddf79090a83": "*",
+          "ee6ef542cc74": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "ef6daa67f94a": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",

@@ -135,7 +135,7 @@ function canAttemptRemoval(row: RemovableRow): boolean {
               </SortTh>
               <th
                 v-else-if="col.cell === 'actions'"
-                class="col-actions"
+                class="col-actions actions-h"
               >
                 {{ col.label(t) }}
               </th>
@@ -340,6 +340,12 @@ function canAttemptRemoval(row: RemovableRow): boolean {
 
 .resource-table-card {
   overflow: hidden;
+}
+
+/* The pinned Actions column keeps the console's fixed width (Resources.jsx), so a long resource
+   name widens the data columns rather than the three icon buttons beside them. */
+.actions-h {
+  width: 132px;
 }
 
 .label-chip {
