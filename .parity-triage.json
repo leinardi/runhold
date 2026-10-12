@@ -19501,17 +19501,23 @@
         {
           "target": "vue",
           "what": "web/src/pages/resources/kinds.ts:170: drop the Volumes Scope column and its i18n key resources.table.volumes.scope (resources.md:124 is the spec line that leaves it out); removalScope stays; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the four Volumes rows: they also carry the Last seen used text (volumes-last-seen-format) and the toolbar name (resource-row-actions-name), so they come back under a new identity once Scope is gone",
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Close together with volumes-last-seen-format: on the four narrow projects the Last seen used header (56.2px kit, 94.0px Vue) and the header row height (62.5px, 58.5px) come from the Last seen used text, not from Scope, and so do the four carried-over rows; they are expected to go with that fix (decided 2026-10-12)",
           "done": false
         }
       ],
       "status": "decided",
       "owned": {
         "resources/volumes": {
+          "0090f763c4a6": "*",
           "01c87de0f9aa": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
@@ -19618,6 +19624,7 @@
             "light-comfortable-desktop",
             "light-compact-desktop"
           ],
+          "6d3027eaf581": "*",
           "766ade06255a": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
@@ -19703,6 +19710,7 @@
             "light-comfortable-desktop",
             "light-compact-desktop"
           ],
+          "c34c4b818e07": "*",
           "c4bb3a3646f4": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
@@ -19710,6 +19718,7 @@
             "light-compact-desktop"
           ],
           "cbb136c2f4d3": "*",
+          "cec06443778a": "*",
           "d4f7f9623493": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",

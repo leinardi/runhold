@@ -167,7 +167,6 @@ export const VOLUMES: RemovableKind<Volume> = {
   columns: [
     { cell: 'rowhead', label: (t) => t('resources.table.volumes.name'), sortKey: 'volumeName', text: (row) => row.volumeName },
     { cell: 'text', label: (t) => t('resources.table.volumes.driver'), text: (row) => row.driver, class: 'subtle' },
-    { cell: 'text', label: (t) => t('resources.table.volumes.scope'), text: (row) => row.scope, class: 'subtle' },
     { cell: 'text', label: (t) => t('resources.table.volumes.mountpoint'), text: (row) => row.mountPoint ?? '—', class: 'subtle mono res-path' },
     // Volumes carry no separate safety column (Protected? and Reclaim candidate? are their safety
     // surface), so the Unknown state has to be explicit in Used by or it would be indistinguishable

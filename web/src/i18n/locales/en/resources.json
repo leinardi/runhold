@@ -27,7 +27,6 @@
       "volumes": {
         "name": "Name",
         "driver": "Driver",
-        "scope": "Scope",
         "mountpoint": "Mountpoint",
         "usedBy": "Used by",
         "lastSeenUsed": "Last seen used",

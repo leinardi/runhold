@@ -419,9 +419,10 @@ describe('ResourcesPage consumer safety', () => {
     const headers = wrapper.findAll('thead th').map((header) => header.text())
 
     // Volumes carry their own safety surface — Protected? and Reclaim candidate? — so the generic
-    // "Safe to remove?" column is deliberately absent here (Resources.jsx, resources.md).
+    // "Safe to remove?" column is deliberately absent here (Resources.jsx, resources.md). So is
+    // Scope: a volume is node-scoped by identity, (name, agent), which no column needs to repeat.
     expect(headers).toEqual([
-      'Name', 'Driver', 'Scope', 'Mountpoint', 'Used by',
+      'Name', 'Driver', 'Mountpoint', 'Used by',
       'Last seen used', 'Protected?', 'Reclaim candidate?', 'Actions',
     ])
 
