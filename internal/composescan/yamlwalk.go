@@ -177,6 +177,11 @@ func (s *scanner) inspectTopLevel(doc *yaml.Node, rel string) error {
 			// would move content that the dispatch binding, the credential check, the audit record
 			// and the postcondition all fail to account for.
 			return refuse("`models:` declares an image source this refresh does not account for")
+		case "jobs":
+			// Run-to-completion containers, each with the full container definition a service has,
+			// its own `image:` included: a second image source like `models:`, and containers the
+			// refresh would neither start nor verify. Refused whole, as `pre_start:` is.
+			return refuse("`jobs:` declares containers this refresh does not account for")
 		case "services":
 			err := s.inspectServices(entry.value)
 			if err != nil {
