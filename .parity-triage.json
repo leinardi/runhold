@@ -6086,6 +6086,41 @@
       }
     },
     {
+      "id": "images-size-header-align",
+      "title": "Images Size header: kit right-aligns it as a numeric column (th.num), Vue left-aligns the header over right-aligned cells",
+      "match": {
+        "scenarios": [
+          "resources/images"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > (button|columnheader) \"Size\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/layout.md:136",
+          "says": "right-aligned numeric columns"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:406, common.jsx:706",
+          "says": "<SortTh label=\"Size\" k=\"size\" num …/> → <th className=\"sortable num\">, the button justify-content: flex-end"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ImagesTable.vue:212-216",
+          "says": "the Size cell is class=\"num\", its header a plain sortable th (text-align left)"
+        }
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
+    },
+    {
       "id": "images-size-precision",
       "title": "Images Size: kit \"184 MB\", Vue \"184.0 MB\" (formatBytes)",
       "match": {
@@ -9131,6 +9166,41 @@
       }
     },
     {
+      "id": "networks-unknown-usedby",
+      "title": "Networks Used by with unknown evidence (helios_default): kit \"?\", Vue \"—\"",
+      "match": {
+        "scenarios": [
+          "resources/networks"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"\\?\" → \"—\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:113-115",
+          "says": "Missing, stale, or offline-agent inventory renders safety as **Unknown**, never as safe. (silent on the Used by cell)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:280",
+          "says": "{n.usedBy == null ? <span className=\"subtle\">?</span> : n.usedBy}"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ResourceTable.vue:56-61",
+          "says": "return row.safeToRemove === 'unknown' ? '—' : String(row.usedBy.length) (an em dash, \"let the popover carry the detail\")"
+        }
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
+    },
+    {
       "id": "proto-density-state",
       "title": "Compact projects: the prototype's Density control still shows Comfortable, because the harness sets data-density without its React state",
       "match": {
@@ -10020,6 +10090,585 @@
       }
     },
     {
+      "id": "resource-actions-column-width",
+      "title": "Networks, Configs and Secrets tables: kit pins the Actions column at 132px, Vue lets it size itself, so every other column is 2-16px narrower",
+      "match": {
+        "scenarios": [
+          "resources/configs",
+          "resources/networks",
+          "resources/secrets"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": null,
+        "kind": "^(width|height)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:111-139",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:271,334,363",
+          "says": "<th className=\"col-actions\" style={{ width: 132 }}>Actions</th>"
+        },
+        "vue": {
+          "ref": "web/src/styles/tables.css:90-96, ResourceTable.vue:138",
+          "says": "th.col-actions has white-space: nowrap and no width: 145-196px on desktop; at 1024px the Configs header row is one line (39.5px) where the kit wraps it (58.5px)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "text": null,
+        "revisit": null,
+        "on": "2026-10-12",
+        "winner": "kit",
+        "rationale": "The kit is the visual reference and the spec is silent: the Actions column keeps the kit's fixed 132px and the data columns keep their width."
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ResourceTable.vue:138: the Actions header takes the kit's 132px width (design-system-guard: a token or a scoped class, no arbitrary value); if the Configs header wrap at 1024px remains, find its cause under this cluster",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/configs": {
+          "01943e0363f3": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "12bd07fb553b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "216caa2653cc": [
+            "dark-comfortable-narrow",
+            "light-comfortable-narrow"
+          ],
+          "286b7c45a5f1": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2c4e2eb82488": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "2f0bc90df292": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "48b277a6030a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "48ffc9f0dde0": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "547a06c2440c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "61aafa8f0dcd": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6364b0e8b893": [
+            "dark-comfortable-narrow",
+            "light-comfortable-narrow"
+          ],
+          "7c7c3788a9da": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "80b756f4bc65": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "82517ca6a7f0": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9b99998f3a84": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "9d9453271c01": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "a3dbfb98a4bd": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ad3eb460a46c": [
+            "dark-compact-narrow",
+            "light-compact-narrow"
+          ],
+          "b2a285963e8c": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "babca399956a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "bc8afa6ca6b5": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d072d6f52c8a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d95a95e7b963": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e43611b4e539": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "ee8499e87968": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "eff966d8798a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f60e409b8c5a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f760fe8c64c3": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "fd1b6d785d33": [
+            "dark-comfortable-narrow",
+            "light-comfortable-narrow"
+          ]
+        },
+        "resources/networks": {
+          "0486e1eff742": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "063432d804c5": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "10b06e93aee2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "150a957552a8": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "1a40ee08ea80": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "1d6f34d22f86": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "29bf8b6e4f84": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "371184031ef4": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "3e467f151da2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "426a07aa87b3": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "46a36da66565": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "525eebc37450": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "53a93d38eb3c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "60d3c7e657f6": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "66cd59f69ad7": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6dd296f0bc3f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "752f3094b959": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7a6f665cf7a4": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "7bcc701cf33b": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "7c846b5e16ee": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7e156f81f480": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7f8c0f4cfec2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "80d6a19a98da": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "aa355e2e98b2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b1672b681060": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b4f4b7b8f86a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c8894e77b713": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cb627c7bfa80": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d2d0b6aed630": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "dab40b717c64": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "e708539cf61a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "f6fdaa3ce83f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ]
+        },
+        "resources/secrets": {
+          "186c86f81367": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "1c2b0bdbad5e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "2061f5871a9c": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "223e43b516d7": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "3d440e7added": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "40ada7e851ed": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "41f4d365a4a6": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "47fb984a18e5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "51bac67be06e": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "65fea603b588": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6df3ae2575f8": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6fd39dda52a9": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "79999454eb09": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9823e5b9d46c": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "a772856a6934": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b0f012c5c535": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b7762dc8ff26": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "c043543d4b29": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "ccd45e8be1b3": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "cf0d37e5f8bf": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d08860d3a266": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d0c247ddd2e5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "d2be5714fa56": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d32e2d0d4bb3": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "dda22eada992": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "f02f235c98b5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f13f6e2ef1c5": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "f3c20f1776cc": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "resource-inspect-label",
       "title": "Resource row Inspect icon button: kit names it \"Inspect JSON\", Vue \"Inspect\"",
       "match": {
@@ -10268,6 +10917,118 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "resource-row-actions-name",
+      "title": "Networks, Volumes, Configs and Secrets row toolbar: kit names it per row (\"Actions for core_default\"), Vue \"Resource actions\" on every row",
+      "match": {
+        "scenarios": [
+          "resources/*"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^(cell|toolbar|row) \".*Actions for [^\"]+\" → \".*Resource actions\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:28",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:71",
+          "says": "<div className=\"qa\" role=\"toolbar\" aria-label={\"Actions for \" + label}>"
+        },
+        "vue": {
+          "ref": "web/src/components/resources/ResourceTable.vue:272, i18n en/resources.json:17",
+          "says": ":aria-label=\"t('resources.table.actionsAriaLabel')\" → \"Resource actions\"; ImagesTable.vue:290 already says \"Actions for {name}\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "text": null,
+        "revisit": null,
+        "on": "2026-10-12",
+        "winner": "kit",
+        "rationale": "A per-row name tells the row toolbars apart, as decided for the overflow button and the settings rows; Vue's Images table already names its toolbar per row."
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/resources/ResourceTable.vue:272: name the row toolbar \"Actions for {name}\" through resources.actionsForAriaLabel (as ImagesTable.vue:290), drop resources.table.actionsAriaLabel from i18n en/resources.json; tests",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the networks helios_default row: it also carries the \"?\" → \"—\" Used by text (networks-unknown-usedby), so it comes back under a new identity once the toolbar name matches",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/configs": {
+          "039764433f3f": "*",
+          "489ea838f1b3": "*",
+          "4964dfccd984": "*",
+          "566eeb843c6c": "*",
+          "5c06517d272b": "*",
+          "80123a318bae": "*",
+          "811c9396aaa2": "*",
+          "8a64b0074f59": "*",
+          "fa16155ffbfe": "*"
+        },
+        "resources/networks": {
+          "05854232b48f": "*",
+          "0602eb76d9f9": "*",
+          "061a4d9f5591": "*",
+          "1d0e33f8adac": "*",
+          "349a20398a3d": "*",
+          "49898bf8279f": "*",
+          "4acd738e3fad": "*",
+          "4b17980ea820": "*",
+          "4c0b263b1549": "*",
+          "4f012d47025c": "*",
+          "5da4920795bb": "*",
+          "d1744ba6b63d": "*",
+          "e3bd077f753d": "*",
+          "f49b3a5d49b2": "*",
+          "fde1a778d4d9": "*"
+        },
+        "resources/secrets": {
+          "051467581255": "*",
+          "0517f4513000": "*",
+          "056ffd26ee76": "*",
+          "0718b485477d": "*",
+          "0bbefc447857": "*",
+          "0d2f93426ae0": "*",
+          "28056551bda3": "*",
+          "4e1fc366f8bb": "*",
+          "6e720eae68a2": "*",
+          "736f12b4a58d": "*",
+          "8fa0c7c060a6": "*",
+          "9d828543bdb6": "*",
+          "b3953b77ec94": "*",
+          "b6f8ed9687ba": "*",
+          "c3370a45966d": "*",
+          "dc684bdc4171": "*",
+          "dd9cecc09188": "*",
+          "fc9750c67a01": "*"
+        },
+        "resources/volumes": {
+          "19db9a51695b": "*",
+          "1b3c936af102": "*",
+          "3a410c76df12": "*",
+          "4d006af41ef7": "*",
+          "96355845c620": "*",
+          "b8e5655585b6": "*",
+          "d18b52ad2131": "*",
+          "fe1f04d7c087": "*"
+        }
+      },
+      "resolution": null
     },
     {
       "id": "resources-created-format",
@@ -17448,6 +18209,363 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "volumes-last-seen-format",
+      "title": "Volumes Last seen used: kit relative (\"now\", \"94d ago\"), Vue browser-locale date (\"6/3/2026\")",
+      "match": {
+        "scenarios": [
+          "resources/volumes"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^cell \"(now|\\d+d ago)\" → \"\\d+/\\d+/\\d+\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:124",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:309, data.js:1391-1395",
+          "says": "<td className=\"subtle mono\" style={{ fontSize: \"var(--text-caption)\" }}>{v.lastUsed}</td> with \"now\", \"94d ago\", \"212d ago\""
+        },
+        "vue": {
+          "ref": "web/src/pages/resources/kinds.ts:176, ResourceTable.vue:194-199",
+          "says": "{ cell: 'date' } → formatDateTime(…, { dateOnly: true }) → \"6/3/2026\""
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "text": null,
+        "revisit": null,
+        "on": "2026-10-12",
+        "winner": "kit",
+        "rationale": "Last seen used is an age, so it reads relative like the console's other row times, with the absolute form on hover (time-element); Created stays an ISO date because it is a date, not an age."
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/resources/kinds.ts:176 and ResourceTable.vue: Volumes Last seen used renders through RelTime (relative, absolute on hover) in the kit's mono caption; tests",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Resources.jsx:309: render lastUsed through <RelTime rel={v.lastUsed} />, as the time-element decision does for the kit's other row times, so both sides draw a <time>",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Resources.jsx Last seen used change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/volumes": {
+          "03e0bd11ea0d": "*",
+          "46a10231087b": "*",
+          "e0a63f0a196c": "*",
+          "f77c85a80d9a": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
+      "id": "volumes-safe-count",
+      "title": "Volumes Safe to remove chip: kit counts reclaim candidates that are not protected (1), Vue counts every volume with no consumers (2, the protected pg_backup_2025 too)",
+      "match": {
+        "scenarios": [
+          "resources/volumes"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": null,
+        "kind": "^changed$",
+        "detail": "^button \"Safe to remove \\d+\" → \"Safe to remove \\d+\"$"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:61, :77",
+          "says": "toggle chip that, when active, shows only resources with no current consumers / shows only resources whose consumer answer is `safe`"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:184-185",
+          "says": "t === \"volumes\" ? (x.reclaim && !x.protected) : …"
+        },
+        "vue": {
+          "ref": "web/src/pages/ResourcesPage.vue:255",
+          "says": "return row.safeToRemove === 'safe'"
+        }
+      },
+      "decision": null,
+      "actions": [],
+      "status": "open",
+      "owned": {},
+      "resolution": null
+    },
+    {
+      "id": "volumes-scope-column",
+      "title": "Volumes table: Vue adds a Scope column (\"local\") the kit and the spec column list leave out",
+      "match": {
+        "scenarios": [
+          "resources/volumes"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": null,
+        "kind": "^(extra|changed|width|height)$",
+        "detail": "^(columnheader \"Scope\"|cell \"local\"|row .*|[0-9.]+px → [0-9.]+px)$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/resources.md:124-126",
+          "says": "Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim candidate?, Actions. / Scope is retained because volumes are node-scoped; identity is (name, agent)."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Resources.jsx:294-302",
+          "says": "Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim candidate?, Actions (no Scope)"
+        },
+        "vue": {
+          "ref": "web/src/pages/resources/kinds.ts:170",
+          "says": "{ cell: 'text', label: … volumes.scope, text: (row) => row.scope }"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "text": null,
+        "revisit": null,
+        "on": "2026-10-12",
+        "winner": "spec",
+        "rationale": "The spec's Volumes column list has no Scope; \"Scope is retained\" there is the identity model, (name, agent), not a column. The kit already follows it."
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/pages/resources/kinds.ts:170: drop the Volumes Scope column and its i18n key resources.table.volumes.scope (resources.md:124 is the spec line that leaves it out); removalScope stays; tests",
+          "done": false
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the four Volumes rows: they also carry the Last seen used text (volumes-last-seen-format) and the toolbar name (resource-row-actions-name), so they come back under a new identity once Scope is gone",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "resources/volumes": {
+          "0a160821d23e": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "0a64cfa74b55": "*",
+          "192ded1eb102": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "1a0296d85842": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "1cfdcdfbd19c": "*",
+          "280a2ea76806": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "2ba64bb6a111": "*",
+          "329f7e7e0541": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "331359b67223": "*",
+          "33b3e94cfb9d": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "36e45125783d": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "403d8f849e46": "*",
+          "42ac0f1f3194": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "5797a52ea32c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "58362bc61b9a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "59ae71f072ac": "*",
+          "5cb83c5b21c6": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "61819a3854e6": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "6563dbcca3d1": "*",
+          "68f174a40133": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "69e5d1c842f2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "766ade06255a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "76850de69910": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "78c9d25ba181": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "7a2d2df53b14": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "870a4ecc14ba": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "88cb9c610139": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "9bae01e00e26": "*",
+          "9c69da669ea1": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "a3baf2f42aaa": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "a4d8f7e3942c": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "ab80c11145d2": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "b867d2e17989": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "b9859da0a29c": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "c06e478a66da": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "c4bb3a3646f4": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d4f7f9623493": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d5dc02923076": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "da4698adbc55": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "dddf79090a83": "*",
+          "ef6daa67f94a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ]
+        }
+      },
+      "resolution": null
     },
     {
       "id": "workload-card-foot-padding",
