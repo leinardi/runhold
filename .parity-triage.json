@@ -19379,7 +19379,7 @@
         {
           "target": "vue",
           "what": "web/src/pages/resources/kinds.ts:176 and ResourceTable.vue: Volumes Last seen used renders through RelTime (relative, absolute on hover) in the kit's mono caption; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",

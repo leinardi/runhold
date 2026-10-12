@@ -58,7 +58,7 @@ export type ResourceColumn<Row> = ColumnBase & (
   | { cell: 'text'; sortKey?: string; text(row: Row): string; class: string }
   | { cell: 'yesNo'; flag(row: Row): boolean }
   | { cell: 'usedBy'; sortKey: string; unknownInCell?: boolean }
-  | { cell: 'date'; date(row: Row): string | null | undefined }
+  | { cell: 'age'; date(row: Row): string | null | undefined }
   | { cell: 'utcDate'; date(row: Row): string | null | undefined }
   | { cell: 'labels'; labels(row: Row): string[] }
   | { cell: 'safeToRemove' }
@@ -172,7 +172,7 @@ export const VOLUMES: RemovableKind<Volume> = {
     // surface), so the Unknown state has to be explicit in Used by or it would be indistinguishable
     // from a genuinely unused volume.
     { cell: 'usedBy', label: (t) => t('resources.table.volumes.usedBy'), sortKey: 'usedBy', unknownInCell: true },
-    { cell: 'date', label: (t) => t('resources.table.volumes.lastSeenUsed'), date: (row) => row.lastSeenUsedAt },
+    { cell: 'age', label: (t) => t('resources.table.volumes.lastSeenUsed'), date: (row) => row.lastSeenUsedAt },
     { cell: 'protected', label: (t) => t('resources.table.volumes.protected'), flag: (row) => !!row.protected },
     { cell: 'reclaim', label: (t) => t('resources.table.volumes.reclaimCandidate'), flag: (row) => !!row.reclaimCandidate },
     { ...actions, label: (t) => t('resources.table.volumes.actions') },

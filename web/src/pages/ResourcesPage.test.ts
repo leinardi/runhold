@@ -431,6 +431,24 @@ describe('ResourcesPage consumer safety', () => {
     expect(wrapper.get('tbody td[data-label="Protected?"]').text()).toBe('—')
   })
 
+  // Last seen used is an age, so it reads relative with the absolute form on hover, as the
+  // console's other row times do; a volume never seen in use has no age to show.
+  it('reads a volume\'s last use as an age', async () => {
+    startTab = 'volumes'
+    queryItems.volumes = [
+      { ...resourceFixtures.volumes[0], volumeName: 'used', lastSeenUsedAt: '2026-01-02T00:00:00Z' },
+      { ...resourceFixtures.volumes[0], volumeName: 'never', lastSeenUsedAt: null },
+    ]
+
+    const cells = (await mountPage()).findAll('tbody td[data-label="Last seen used"]')
+
+    const time = cells[0]!.get('time')
+    expect(time.attributes('datetime')).toBe('2026-01-02T00:00:00.000Z')
+    expect(time.attributes('title')).toBeTruthy()
+    expect(time.text()).toMatch(/ ago$/)
+    expect(cells[1]!.text()).toBe('—')
+  })
+
   it('renders the Protected chip with the globally-defined safety classes', async () => {
     startTab = 'volumes'
     queryItems.volumes = [{ ...resourceFixtures.volumes[0], protected: true }]

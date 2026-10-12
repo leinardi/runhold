@@ -31,9 +31,10 @@ import SafeToRemoveCell from '@/components/SafeToRemoveCell.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
+import RelTime from '@/components/RelTime.vue'
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useSession } from '@/composables/useSession'
-import { formatDateTime, formatUtcDate } from '@/composables/useTimeFormat'
+import { formatUtcDate } from '@/composables/useTimeFormat'
 import type { SortDir } from '@/lib/sortRows'
 import type { RemovableKind, RemovableRow } from '@/pages/resources/kinds'
 
@@ -191,11 +192,11 @@ function canAttemptRemoval(row: RemovableRow): boolean {
                 </template>
               </td>
               <td
-                v-else-if="col.cell === 'date'"
+                v-else-if="col.cell === 'age'"
                 :data-label="col.label(t)"
-                class="subtle"
+                class="subtle mono res-age"
               >
-                {{ formatDateTime(col.date(row), { dateOnly: true }) }}
+                <RelTime :value="col.date(row)" />
               </td>
               <td
                 v-else-if="col.cell === 'utcDate'"
@@ -359,7 +360,8 @@ function canAttemptRemoval(row: RemovableRow): boolean {
   margin-right: var(--space-1);
 }
 
-.res-path {
+.res-path,
+.res-age {
   font-size: var(--text-caption);
 }
 </style>
