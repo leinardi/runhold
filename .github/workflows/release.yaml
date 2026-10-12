@@ -148,7 +148,7 @@ jobs:
           cache: true
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_LINE }}
 
@@ -199,7 +199,7 @@ jobs:
 
       - name: Set up Node
         id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_LINE }}
           cache: npm
@@ -417,7 +417,7 @@ jobs:
       - name: Switch to the tag's Node version
         # setup-node reports its version with the leading v; the tag output has none.
         if: format('v{0}', steps.tag.outputs.node_version) != steps.node.outputs.node-version
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ steps.tag.outputs.node_version }}
 
@@ -561,7 +561,7 @@ jobs:
       # fail the re-run before its recovery publishing starts.
       - name: Upload build artifacts (for debugging)
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binaries-${{ steps.version.outputs.version }}-${{ github.run_attempt }}
           path: dist
@@ -876,7 +876,7 @@ jobs:
       # collide with the first attempt's upload.
       - name: Upload the unpublished artifacts for inspection
         if: inputs.dry_run
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dry-run-${{ steps.version.outputs.version }}-${{ github.run_attempt }}
           path: dist
