@@ -5367,10 +5367,10 @@
         {
           "target": "vue",
           "what": "web/src/components/detail/LogsSupport.vue:88-94: Open logs renders as the kit's ActionBtn (secondary action button with the scroll-text icon) instead of a full-width link-btn (design-system-guard); its hidden-when-blocked behaviour is not part of this decision; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "container/media-jellyfin-1": {
           "158066a935ff": "*",
@@ -5541,7 +5541,60 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-12",
+        "run": {
+          "runId": "a7724e54-b538-4cbc-ad87-60bd6989ff2c",
+          "finishedAt": "2026-10-12T15:09:11.919Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "detail-toolbar-reason-copy",

@@ -254,9 +254,9 @@ describe('ContainerWorkloadDetail logs support', () => {
     })
     await flushPromises()
 
-    // .link-btn is LogsSupport's own "open logs" control, asserted by class so the check does not
+    // .ls-open is LogsSupport's own "open logs" control, asserted by class so the check does not
     // depend on the label's wording.
-    expect(wrapper.find('.logsupport .link-btn').exists()).toBe(false)
+    expect(wrapper.find('.logsupport .ls-open').exists()).toBe(false)
     expect(wrapper.text()).toContain('Instances section')
   })
 })

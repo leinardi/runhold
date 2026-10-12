@@ -35,7 +35,7 @@ describe('LogsSupport availability', () => {
 
     expect(wrapper.find('.ls-no').exists()).toBe(false)
     expect(wrapper.find('.ls-yes').exists()).toBe(false)
-    expect(wrapper.find('.link-btn').exists()).toBe(true)
+    expect(wrapper.find('.ls-open').exists()).toBe(true)
   })
 
   it('names its rows as the spec does', () => {
@@ -51,10 +51,24 @@ describe('LogsSupport availability', () => {
     const wrapper = mountLogs({ driver: 'awslogs' })
 
     expect(wrapper.find('.ls-no').exists()).toBe(true)
-    expect(wrapper.find('.link-btn').exists()).toBe(false)
+    expect(wrapper.find('.ls-open').exists()).toBe(false)
+  })
+
+  // The console draws Open logs as a secondary action button, as the other detail actions are,
+  // not as a link across the column.
+  it('offers Open logs as a secondary action button', async () => {
+    const wrapper = mountLogs({ driver: 'json-file' })
+    const button = wrapper.get('button.ls-open')
+
+    expect(button.text()).toBe('Open logs')
+    expect(button.classes()).toContain('act-btn')
+    expect(button.find('svg').exists()).toBe(true)
+
+    await button.trigger('click')
+    expect(wrapper.emitted('open-logs')).toHaveLength(1)
   })
 
   it('offers no logs button while blocked', () => {
-    expect(mountLogs({ driver: 'json-file', blocked: true }).find('.link-btn').exists()).toBe(false)
+    expect(mountLogs({ driver: 'json-file', blocked: true }).find('.ls-open').exists()).toBe(false)
   })
 })

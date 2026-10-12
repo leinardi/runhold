@@ -20,7 +20,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CheckCircle, AlertCircle } from '@lucide/vue'
+import { CheckCircle, AlertCircle, ScrollText } from '@lucide/vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
 
 // available is `boolean | null` rather than an optional boolean on purpose: Vue casts an absent
 // Boolean-typed prop to false, so a caller that simply does not know — every one of them, since
@@ -85,16 +86,22 @@ const logStatus = computed<'available' | 'unsupported' | 'unknown'>(() => {
     >
       {{ t('detail.logs.unsupportedNote', { driver }) }}
     </p>
-    <button
+    <ActionBtn
       v-if="logStatus !== 'unsupported' && !blocked"
-      class="link-btn"
+      class="ls-open"
+      :icon="ScrollText"
+      :label="t('detail.logs.open')"
       @click="emit('open-logs')"
-    >
-      {{ t('detail.logs.open') }}
-    </button>
+    />
   </div>
 </template>
 
 <style scoped>
 .mono { font-family: var(--font-mono); font-size: var(--text-caption); }
+
+/* A secondary action under the facts, at its own width rather than stretched across the column. */
+.ls-open {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}
 </style>
