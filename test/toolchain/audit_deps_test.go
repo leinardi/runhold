@@ -113,8 +113,10 @@ func TestAuditDepsCoversBothEcosystems(t *testing.T) {
 		},
 		{
 			target: "audit-deps-web",
-			want:   "\tnpm --prefix \"$(REPO_ROOT)/web\" audit --audit-level=$(NPM_AUDIT_LEVEL)",
-			why:    "the web workspace is audited at the configured level",
+			want: "\tnode \"$(REPO_ROOT)/scripts/npm-audit.mjs\" \"$(REPO_ROOT)/web\" " +
+				"$(NPM_AUDIT_LEVEL) \"$(NPM_AUDIT_EXCEPTIONS)\"",
+			why: "the web workspace is audited at the configured level, with only the " +
+				"committed exceptions applied",
 		},
 		{
 			target: "audit-deps-scripts",
@@ -141,8 +143,10 @@ func TestAuditDepsWebLeavesTheLocalScriptsRootAlone(t *testing.T) {
 
 	snippet := readRepoFile(t, auditDepsSnippet)
 
+	// The script that applies the exceptions lives in scripts/ too, and naming it is not auditing
+	// the scripts root.
 	body := makeRecipe(t, snippet, "audit-deps-web")
-	if strings.Contains(body, "scripts") {
+	if strings.Contains(strings.ReplaceAll(body, "/scripts/npm-audit.mjs", ""), "scripts") {
 		t.Errorf("audit-deps-web reaches into the local scripts root, so the commit hook that "+
 			"runs it gates on untracked state:\n%s", body)
 	}
@@ -156,7 +160,7 @@ func TestAuditDepsHooksFireOnDependencyChanges(t *testing.T) {
 
 	for id, files := range map[string]string{
 		"audit-deps-go":  `^go\.(mod|sum)$`,
-		"audit-deps-web": `^web/package(-lock)?\.json$`,
+		"audit-deps-web": `^(web/package(-lock)?\.json|\.npm-audit-exceptions|scripts/npm-audit\.mjs)$`,
 	} {
 		hook := singleHook(t, id)
 

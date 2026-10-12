@@ -1,0 +1,26 @@
+# npm advisories the web/ audit (`make audit-deps-web`) accepts, one GitHub advisory ID per line
+# (AGENTS.md, "Dependency vulnerabilities").
+#
+# The audit fails on any high or critical advisory, fixed upstream or not. An entry here is the only
+# exception, and scripts/npm-audit.mjs refuses one that lacks any of these:
+#
+#   - on the comment line directly above it, the reason: why the advisory cannot reach anything
+#     Runhold ships or runs on untrusted input, and why it cannot be fixed yet;
+#   - an expiry date, at most 92 days ahead, after which the advisory fails the audit again and the
+#     entry is re-checked, then renewed with a new date or removed;
+#   - a finding to cover: an entry for an advisory the audit no longer reports fails the run, so a
+#     fixed advisory leaves nothing behind;
+#   - dev-only reach: an advisory that a production dependency reaches (`npm audit --omit=dev`) can
+#     never be excepted.
+#
+#   # Only reachable through <devDependency>, on input from this repository.
+#   GHSA-xxxx-xxxx-xxxx exp:2026-12-31
+
+# braces <= 3.0.3 (every release; no patched version exists): stack exhaustion on deeply nested
+# brace patterns. It is reached only through fast-glob -> micromatch, from two devDependencies:
+# @intlify/unplugin-vue-i18n (the Vite plugin that precompiles the locale files at build time) and
+# @vue/eslint-config-typescript. Both expand only the glob patterns written in this repository's own
+# vite and ESLint configuration, never a pattern from a user or the network, and nothing of braces
+# is bundled into the web UI. Re-check for a patched braces, or for both packages dropping fast-glob
+# (unplugin-vue-i18n 12, in alpha, moves to tinyglobby).
+GHSA-vfj7-8cjw-p6xm exp:2026-12-31

@@ -38,7 +38,8 @@ make audit-deps
 ```
 
 That is the source-aware `govulncheck` over every Go package, plus `npm audit --audit-level=high`
-for `web/` and for the gitignored local `scripts/` root when it is installed. The commit hooks run
+for `web/` (with the exceptions of `.npm-audit-exceptions` applied) and for the gitignored local
+`scripts/` root when it is installed. The commit hooks run
 the same targets, but only when a dependency file changes, so they say nothing about a CVE
 disclosed against a dependency nobody has touched. This run is the one that does.
 
@@ -48,6 +49,11 @@ written into the audit file's dependency-triage table:
 - upgraded, with the commit;
 - no fix published, recorded with the advisory ID and what the exposure actually is;
 - not applicable, with the reason — not "looks unrelated".
+
+An advisory accepted in `.npm-audit-exceptions` (AGENTS.md, "Dependency vulnerabilities") passes
+the web audit until its expiry, at most 92 days out, and is still triaged here: re-check whether a
+fix has been published, then remove the entry, or renew it with a new date and the reason still
+true. An expired entry fails `make audit-deps` and every CI run until that is done.
 
 One caveat that produces a false alarm otherwise: `govulncheck` reports standard-library findings
 against the **locally installed** Go toolchain, not against the `go` directive. A wall of

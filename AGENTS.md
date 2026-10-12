@@ -243,6 +243,7 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | `deployments/docker/*.Dockerfile`, `.hadolint.yaml`, `.dockerignore` | `go test ./test/dockerfiles/ ./test/toolchain/` (hadolint runs in `make check`); for the controller, `make go-test-image` (Docker and `dhi.io` required; only the controller image is smoke-tested, embedded UI included) |
 | `internal/testenv/**`, `test/integration/**`, `test/image/**` | `go test ./internal/testenv/...` (untagged), `make go-vet-integration go-vet-image`; `make go-test-integration` or `make go-test-image` when Docker is available |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
+| `.npm-audit-exceptions`, `scripts/npm-audit.mjs` | `go test ./test/npmaudit/ ./test/toolchain/`, `make audit-deps-web` (network required) |
 | `scripts/check-suppressions.sh`, `.suppressions-baseline` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
 | `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
 | `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test ./test/...` (needs `web/node_modules` and golangci-lint, as the `repo-gates` CI job has), `make go-lint` |
@@ -332,6 +333,19 @@ and because they never fire on a `.go` change they do not see new code reaching 
 already-vulnerable API. Widening the trigger is not the fix — it would put that scan on every Go
 commit. Neither hook runs the `scripts/` audit: that root is gitignored and machine-local, so an
 advisory in it would refuse a commit no committed file can fix.
+
+`npm audit` cannot accept a single advisory, so `audit-deps-web` runs it through
+`scripts/npm-audit.mjs`, which applies `.npm-audit-exceptions` and nothing else (the `scripts/`
+root keeps the plain `npm audit`). An entry is one GitHub advisory ID, with its reason on the line
+above and an expiry at most 92 days ahead. The script refuses an entry without a reason, an expired
+or too-distant one, one for an advisory the audit no longer reports, and one for an advisory that a
+production dependency reaches (`npm audit --omit=dev`), so only build and test tooling can be
+excepted. An exception is the last resort, for an advisory with no fix: an upgrade, an npm
+`overrides` entry or dropping the dependency come first. `go test ./test/npmaudit/` drives the
+script. **Accepted today:** `GHSA-vfj7-8cjw-p6xm` (`braces`, every release vulnerable, no patched
+version), reached only through `fast-glob` in the devDependencies `@intlify/unplugin-vue-i18n` and
+`@vue/eslint-config-typescript`, on glob patterns from this repository's own configuration;
+re-check by 2026-12-31, when the entry expires.
 
 `govulncheck` reports standard-library findings against the toolchain that is installed locally,
 not against the `go` directive. A wall of `Found in: net/http@go1.x.y` means the local Go is

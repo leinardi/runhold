@@ -42,6 +42,11 @@ GOVULNCHECK        ?= golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 # a build-time devDependency is not worth failing a commit over.
 NPM_AUDIT_LEVEL ?= high
 
+# The advisories the web audit accepts: each one by ID, with its reason and an expiry, for build and
+# test tooling only. npm audit cannot accept a single advisory, so scripts/npm-audit.mjs runs it and
+# applies this file; the file header lists everything the script refuses.
+NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
+
 .PHONY: audit-deps
 audit-deps: audit-deps-go audit-deps-web audit-deps-scripts ## Scan Go and frontend dependencies for known vulnerabilities (network required)
 
@@ -52,8 +57,8 @@ audit-deps-go: ## Run the pinned govulncheck over every Go package, tests includ
 	$(GO) run $(GOVULNCHECK) -test ./...
 
 .PHONY: audit-deps-web
-audit-deps-web: ## Run npm audit for the web workspace
-	npm --prefix "$(REPO_ROOT)/web" audit --audit-level=$(NPM_AUDIT_LEVEL)
+audit-deps-web: ## Run npm audit for the web workspace, with the accepted advisories applied
+	node "$(REPO_ROOT)/scripts/npm-audit.mjs" "$(REPO_ROOT)/web" $(NPM_AUDIT_LEVEL) "$(NPM_AUDIT_EXCEPTIONS)"
 
 # Kept out of the commit hooks on purpose. scripts/ is a gitignored npm root that exists only once
 # the Playwright screenshot tooling has been installed locally, so its advisories are machine-local

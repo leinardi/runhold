@@ -147,7 +147,9 @@ repos:
         language: system
         pass_filenames: false
         require_serial: true
-        files: ^web/package(-lock)?\.json$
+        # The accepted advisories and the script applying them decide the verdict as much as the
+        # lockfile does, so a change to either is a dependency change too.
+        files: ^(web/package(-lock)?\.json|\.npm-audit-exceptions|scripts/npm-audit\.mjs)$
       # Compares the package map in AGENTS.md against `go list` over the module, and fails on a
       # package with no row as well as on a row naming a package that is gone. Reads the tree
       # rather than a file list, so it takes no filenames.
