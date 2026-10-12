@@ -23,7 +23,7 @@
 # That half is a human reading of the pinned plugin's schema, and this file is where that reading is
 # recorded so the next person can check it rather than re-derive it.
 #
-# What keeps that human half from silently rotting is testdata/plugin-schema-v5.5.1.yaml: the key
+# What keeps that human half from silently rotting is testdata/plugin-schema-v5.6.0.yaml: the key
 # list of the pinned build, checked in beside this file and diffed against it in both directions. A
 # key the plugin has and this file does not is a key nobody classified — which is how `models`, an
 # image source neither the deny set nor the image-mount check would have caught, would have entered
@@ -52,16 +52,20 @@
 # record and the postcondition would all miss. `provider` names a service materialised by an
 # external binary Runhold neither ships nor reasons about, and which names no image to refresh.
 # `pre_start` (new in the v5 plugin) declares init containers `up` runs before the service, each of
-# which may name its own `image:` — the same second-image-source problem as `models`.
+# which may name its own `image:` — the same second-image-source problem as `models`. Top-level
+# `jobs` (new in the v5.6.0 plugin) declares run-to-completion containers, each carrying the whole
+# container definition a service does, `image:` and `build:` included: another image source, and
+# containers the refresh would neither start, account for nor verify.
 
 plugin:
-  version: v5.5.1
+  version: v5.6.0
   image: docker.io/docker/compose-bin
-  digest: sha256:14162382692aae43977f79effa64a499d61de19d4645461881daaf88773f7e74
+  digest: sha256:db34ebea4a1acd4b130e9abc305cdb51b3fe53b9116a6c2ac268a451eb308bed
 
 topLevel:
   include: deny
   models: deny
+  jobs: deny
   services: accept
   configs: accept
   secrets: accept
