@@ -209,6 +209,21 @@ describe('ResourcesPage tables', () => {
     },
   )
 
+  // A per-row name tells the row toolbars apart for a screen reader, as on the Images tab.
+  it.each([
+    ['networks', 'network-a'],
+    ['volumes', 'volume-a'],
+    ['configs', 'config-a'],
+    ['secrets', 'secret-a'],
+  ] as const)('names the %s row toolbar after its resource', async (tab, name) => {
+    startTab = tab
+    queryItems[tab] = resourceFixtures[tab]
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('tbody [role="toolbar"]').attributes('aria-label')).toBe(`Actions for ${name}`)
+  })
+
   // The canonical prototype marks Used by sortable (numeric) on every non-image tab.
   it.each([
     ['volumes', ['Name', 'Used by']],

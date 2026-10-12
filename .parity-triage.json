@@ -11630,15 +11630,20 @@
         {
           "target": "vue",
           "what": "web/src/components/resources/ResourceTable.vue:272: name the row toolbar \"Actions for {name}\" through resources.actionsForAriaLabel (as ImagesTable.vue:290), drop resources.table.actionsAriaLabel from i18n en/resources.json; tests",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the networks helios_default row: it also carries the \"?\" → \"—\" Used by text (networks-unknown-usedby), so it comes back under a new identity once the toolbar name matches",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the four Volumes rows: they also carry the Scope column (volumes-scope-column) and the Last seen used text (volumes-last-seen-format), so they come back under a new identity once the toolbar name matches; volumes-scope-column is extended to own them (decided 2026-10-12)",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "resources/configs": {
           "039764433f3f": "*",
@@ -11699,7 +11704,60 @@
           "fe1f04d7c087": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-12",
+        "run": {
+          "runId": "f0bb41a8-f632-4fa9-a17a-9dc1c45d0645",
+          "finishedAt": "2026-10-12T13:18:47.936Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "resources-created-format",
@@ -19363,12 +19421,14 @@
             "light-compact-desktop"
           ],
           "1cfdcdfbd19c": "*",
+          "22a0f6bd5bff": "*",
           "280a2ea76806": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
             "light-comfortable-desktop",
             "light-compact-desktop"
           ],
+          "284da1ba8d57": "*",
           "2ba64bb6a111": "*",
           "329f7e7e0541": [
             "dark-comfortable-desktop",
@@ -19409,6 +19469,7 @@
             "light-compact-narrow"
           ],
           "59ae71f072ac": "*",
+          "5a25b0b7ae95": "*",
           "5cb83c5b21c6": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
@@ -19519,6 +19580,7 @@
             "light-comfortable-desktop",
             "light-compact-desktop"
           ],
+          "cbb136c2f4d3": "*",
           "d4f7f9623493": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",

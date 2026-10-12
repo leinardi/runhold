@@ -269,7 +269,7 @@ function canAttemptRemoval(row: RemovableRow): boolean {
                 <div
                   class="qa"
                   role="toolbar"
-                  :aria-label="t('resources.table.actionsAriaLabel')"
+                  :aria-label="t('resources.actionsForAriaLabel', { name: kind.drawerTarget(row).name })"
                 >
                   <button
                     class="iconact"
