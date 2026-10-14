@@ -28,7 +28,7 @@ api/openapi.yaml          public API contract (REST + OpenAPI 3)
 web/                      Vue 3 SPA; src/api/types.gen.ts GENERATED from openapi.yaml
 web/embed.go              go:embed of web/dist into controller
 deployments/docker/       agent.Dockerfile, controller.Dockerfile
-.mk/                      Makefile snippets (make-common + local: run, web, sqlc, docs, integration)
+.mk/                      Makefile snippets (make-common incl. web and parity + local: run, sqlc, docs, integration)
 ```
 
 ## Key invariants

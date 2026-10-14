@@ -25,10 +25,10 @@ MK_COMMON_VERSION ?= v1
 MK_COMMON_DIR := $(REPO_ROOT)/.mk
 
 # Shared snippets coming from make-common
-MK_COMMON_FILES := docker.mk help.mk go.mk password.mk pre-commit.mk
+MK_COMMON_FILES := docker.mk help.mk go.mk password.mk pre-commit.mk web.mk parity.mk
 
 # Repo-local snippets that are NOT in make-common
-MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk audit-deps.mk sqlc.mk docs.mk web.mk run.mk verify.mk clean.mk lab.mk parity.mk
+MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk audit-deps.mk sqlc.mk docs.mk run.mk verify.mk clean.mk lab.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 
@@ -76,6 +76,9 @@ DOCKERFILE_agent-compose   := deployments/docker/agent-compose.Dockerfile
 # --load puts the host-platform images into the local daemon, where docker-run and a plain docker run
 # find what docker-build produced.
 DOCKER_BUILD_CMD ?= docker buildx build --load
+
+# The design-system page make demo-parity-servers points at.
+PARITY_PROTOTYPE_PAGE := ui_kits/console/index.html
 
 # Drop-in runtime defaults for `make go-run` / `make docker-run-*`
 ARGS ?=

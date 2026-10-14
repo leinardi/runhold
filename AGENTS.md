@@ -142,7 +142,7 @@ missing or stale.
 - `web/src/api/types.gen.ts` — regen via `make api-types` after editing `api/openapi.yaml`.
 - `web/src/components/ui/` — vendored shadcn-vue; extend by composition/variants only
   (see `design-system-guard` skill).
-- `.mk/{docker,help,go,password,pre-commit}.mk`, `.mk/.mk-common-version` and
+- `.mk/{docker,help,go,password,pre-commit,web,parity}.mk`, `.mk/.mk-common-version` and
   `scripts/bootstrap-mk-common.sh` — fetched from make-common; refresh with
   `make mk-common-update`, and port a change upstream instead.
 - The vendored skills listed in `skills-lock.json` — byte-exact upstream copies, checked by their
