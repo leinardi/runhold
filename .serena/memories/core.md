@@ -26,9 +26,9 @@ internal/testenv/         integration-test cluster provisioning (DinD / Multipas
 test/integration/         //go:build integration tests against live Docker
 api/openapi.yaml          public API contract (REST + OpenAPI 3)
 web/                      Vue 3 SPA; src/api/types.gen.ts GENERATED from openapi.yaml
-web/static.go             go:embed of web/dist into controller
+web/embed.go              go:embed of web/dist into controller
 deployments/docker/       agent.Dockerfile, controller.Dockerfile
-.mk/                      Makefile snippets (make-common + local: run, frontend, sqlc, docs, integration)
+.mk/                      Makefile snippets (make-common + local: run, web, sqlc, docs, integration)
 ```
 
 ## Key invariants

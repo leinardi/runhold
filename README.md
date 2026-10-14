@@ -25,12 +25,12 @@ state, but it must not change declared deployment intent.**
 Prerequisites: Go 1.26+, Node.js, Docker, [`pre-commit`](https://pre-commit.com/).
 
 ```bash
-make frontend-install   # install web dependencies
-make run                # build frontend + binaries, start controller + agent
+make web-install        # install web dependencies
+make run                # build the web UI + binaries, start controller + agent
 ```
 
 Then open <http://localhost:8080>. A frontend-only demo with fixture data:
-`make frontend-demo` (<http://localhost:5173>).
+`make web-demo` (<http://localhost:5173>).
 
 `make docker-run` starts the same stack from the container images instead, on
 <http://127.0.0.1:8080> only; Ctrl+C removes what it created, and `make docker-run-clean` removes

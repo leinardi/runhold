@@ -20,18 +20,18 @@ make docker-build    # builds multi-arch container images for both binaries
 ## Running locally
 
 ```bash
-make frontend-install   # once: npm install in web/
+make web-install        # once: npm ci in web/ (the other web targets also install when the lockfile changes)
 make run                # controller + agent dev stack on http://localhost:8080
-make frontend-dev       # Vite dev server only (http://localhost:5173)
-make frontend-demo      # Vite dev server with fixture data (VITE_DEMO=1)
+make web-dev            # Vite dev server only (http://localhost:5173)
+make web-demo           # Vite dev server with fixture data (VITE_DEMO=1)
 ```
 
 ## Testing
 
 ```bash
 make go-test                          # go test -race ./...
-npm --prefix web run test             # frontend unit tests (Vitest)
-npm --prefix web run typecheck        # vue-tsc
+make web-test                         # web unit tests (Vitest)
+make web-lint                         # ESLint, then vue-tsc
 ```
 
 ## Linting

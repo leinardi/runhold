@@ -16,13 +16,13 @@ make sweep-test-leaks      # GC leaked DinD containers/VMs from prior panics
 
 ```bash
 make run                   # build all + start controller+agent dev stack on :8080
-make frontend-install      # npm install in web/
-make frontend-dev          # Vite dev server (http://localhost:5173)
-make frontend-demo         # Vite dev server with demo fixtures (VITE_DEMO=1)
-make frontend-build        # production SPA build → web/dist/
+make web-install           # npm ci in web/
+make web-dev               # Vite dev server (http://localhost:5173)
+make web-demo              # Vite dev server with demo fixtures (VITE_DEMO=1)
+make web-build             # production SPA build → web/dist/
 make api-types             # regen web/src/api/types.gen.ts from api/openapi.yaml
-make build                 # production: frontend + controller (SPA embedded)
-npm --prefix web run typecheck && npm --prefix web run lint && npm --prefix web run test
+make build                 # production: web-build, then go-build (SPA embedded)
+make verify-web            # web-lint (ESLint, vue-tsc) + web-test
 ```
 
 ## Docs

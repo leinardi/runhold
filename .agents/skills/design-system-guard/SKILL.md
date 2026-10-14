@@ -173,7 +173,7 @@ Design-system change:
    content. The markdown spec and the JSX prototype must remain live.
 7. **Validate.** Run every row of the validation matrix in `AGENTS.md` that matches the changed
    paths — for `web/src/**` that is `make verify-web`, then `scripts/check-file-budgets.sh`. Fix
-   and re-run until clean. Then run `make frontend-dev` (or `make frontend-demo`) and check both
+   and re-run until clean. Then run `make web-dev` (or `make web-demo`) and check both
    themes (`data-theme="light"`) and both densities.
 8. **Summarize reconciliation** — note which file was stale, what changed, what (if
    anything) remains as a follow-up.

@@ -14,7 +14,7 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 - **controller** (`cmd/controller/`) — REST API, auth, inventory, audit log, agent hub, embedded web
   UI.
 - **agent** (`cmd/agent/`) — per Docker node, local Engine socket, dials controller via WebSocket.
-- **web UI** (`web/`) — Vue 3 SPA, embedded via `web/static.go` (`go:embed` of `web/dist/`).
+- **web UI** (`web/`) — Vue 3 SPA, embedded via `web/embed.go` (`go:embed` of `web/dist/`).
 
 ### Package map
 
@@ -155,17 +155,21 @@ make go-build              # controller + agent → ./dist/
 make go-test               # go test -race ./...
 make verify-go             # go-build + go-test + go-vet (untagged, integration, image) + go-lint
 make go-lint               # golangci-lint over the whole module, through the pre-commit hook's pin
-make verify-web            # frontend typecheck + lint + test
+make verify-web            # web-lint (ESLint, vue-tsc) + web-test (Vitest)
 make verify                # both of the above
 make check                 # pre-commit on all files
 make check-stage           # pre-commit on staging area only
 make run                   # dev stack (controller+agent) on :8080
 make docker-run            # same stack from the container images, on 127.0.0.1:8080 (DOCKER_RUN_AGENT_IMAGE=agent|agent-compose)
 make docker-run-clean      # remove the containers and network a killed docker-run left behind
-make build                 # production: frontend + controller (SPA embedded)
-make frontend-install      # npm install in web/
-make frontend-dev          # Vite dev server :5173
-make frontend-demo         # Vite dev server with demo fixtures
+make build                 # production: web-build, then go-build (SPA embedded in the controller)
+make web-install           # npm ci in web/ (the other web targets run it when the lockfile changes)
+make web-dev               # Vite dev server :5173
+make web-demo              # Vite dev server with demo fixtures
+make web-build             # vite build into web/dist
+make web-build-demo        # the demo SPA into web/dist-demo, which never ships
+make web-test              # Vitest
+make web-lint              # ESLint, then vue-tsc
 make demo-parity           # compare the console prototype with the Vue demo against .parity-baseline (SCENARIO=, MATRIX=full)
 make demo-parity-full      # the same over all eight theme × density × viewport projects
 make demo-parity-update    # drop baseline entries a complete run no longer finds (demo-parity-accept REASON= adds)
@@ -251,7 +255,7 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
 | `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
-| `web/parity/**`, `web/playwright.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
+| `web/parity/**`, `web/playwright.parity.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
 | `web/parity/triage/**`, `.parity-triage.json` | `make verify-web`, then `make demo-parity-triage` |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
 | `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
@@ -353,7 +357,7 @@ behind; upgrade it rather than looking for something to change in the repository
 
 ## Frontend dead-code gate
 
-`fallow` is pinned to an exact version in `web/package.json` and run by the `frontend-fallow`
+`fallow` is pinned to an exact version in `web/package.json` and run by the `web-fallow`
 pre-commit hook through `npm --prefix web exec --no --`: the findings depend on the version, so a
 binary of some other version would gate against baselines it never saw. Install the workspace
 (`npm --prefix web ci`) before relying on the hook — `--no` keeps npm from fetching a missing

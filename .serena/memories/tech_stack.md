@@ -20,7 +20,7 @@
 - Generated: `src/api/types.gen.ts` (from `api/openapi.yaml`, `make api-types`);
   `src/components/ui/` (shadcn-vue, extend by composition)
 - Tests: Vitest + Vue Test Utils (jsdom); lint: eslint 9 + vue-tsc
-- Demo mode: `VITE_DEMO=1` (`npm run dev:demo`, `make frontend-demo`)
+- Demo mode: `VITE_DEMO=1` (`npm run dev:demo`, `make web-demo`)
 
 ## API
 
@@ -35,7 +35,7 @@
   go:embed)
 - Docker images via `make docker-build` (buildx)
 - Pre-commit hooks: golangci-lint, actionlint, markdownlint, shellcheck, yamllint, hadolint,
-  sqlc-generate, frontend eslint/typecheck/test/fallow
+  sqlc-generate, web-eslint/typecheck/test/fallow
 
 ## Key tooling versions
 

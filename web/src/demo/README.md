@@ -6,7 +6,7 @@ UI can be compared side-by-side with the design-system reference.
 ## Start
 
 ```
-make frontend-demo
+make web-demo
 ```
 
 Opens the Vite dev server at `http://localhost:5173` with demo data. A **DEMO
@@ -18,7 +18,7 @@ drives both through the same scenarios and holds the known differences in a ratc
 
 ## How it works
 
-- `VITE_DEMO=1` is set by the `frontend-demo` Makefile target.
+- `VITE_DEMO=1` is set by the `web-demo` Makefile target.
 - `apiFetch` in `web/src/api/client.ts` detects the flag and routes every call
   through `web/src/demo/index.ts` instead of hitting the real API.
 - The demo module reads `docs/design_system/ui_kits/console/data.js` at
