@@ -29,12 +29,9 @@ MK_LOCAL_VERIFY_INCLUDED := 1
 verify-go: go-build go-test go-vet go-vet-integration go-vet-image go-lint ## Verify backend: build + unit tests (race) + vet (untagged, integration, image) + lint
 
 .PHONY: verify-web
-verify-web: ## Verify frontend: typecheck + lint + unit tests
-	npm --prefix "$(REPO_ROOT)/web" run typecheck
-	npm --prefix "$(REPO_ROOT)/web" run lint
-	npm --prefix "$(REPO_ROOT)/web" run test
+verify-web: web-lint web-test ## Verify the web code (ESLint, vue-tsc, Vitest)
 
 .PHONY: verify
-verify: verify-go verify-web ## Verify everything: backend + frontend
+verify: verify-go verify-web ## Verify everything: backend + web
 
 endif  # MK_LOCAL_VERIFY_INCLUDED

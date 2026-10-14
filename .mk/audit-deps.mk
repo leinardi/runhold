@@ -48,7 +48,7 @@ NPM_AUDIT_LEVEL ?= high
 NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
 
 .PHONY: audit-deps
-audit-deps: audit-deps-go audit-deps-web audit-deps-scripts ## Scan Go and frontend dependencies for known vulnerabilities (network required)
+audit-deps: audit-deps-go audit-deps-web audit-deps-scripts ## Scan Go and web dependencies for known vulnerabilities (network required)
 
 .PHONY: audit-deps-go
 # -test: test packages are entry points too, so a vulnerable API reached only from a test is still

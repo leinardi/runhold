@@ -16,6 +16,10 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
+
+ifndef MK_LOCAL_DOCKER_RUN_INCLUDED
+MK_LOCAL_DOCKER_RUN_INCLUDED := 1
+
 # Local snippet (NOT part of make-common): run runhold controller or agent
 # containers locally for development / smoke testing.
 #
@@ -82,8 +86,8 @@ docker-run-agent: ## Run the agent image locally (mounts Docker socket)
 # Every input reaches the script through export, never as recipe text, and the script validates
 # each one before creating anything. Exported only when docker-run is being made, so no other
 # recipe sees them. The tag is fixed once here and exported too, so the build sub-make tags exactly
-# the reference the script then runs. --load because a bare buildx build under a non-default driver
-# leaves the image in BuildKit's cache, where docker run cannot find it.
+# the reference the script then runs. The build loads the images into the local daemon through the
+# Makefile's DOCKER_BUILD_CMD, so docker run finds them.
 ifneq ($(filter docker-run,$(MAKECMDGOALS)),)
 export IMAGE_TAG := $(IMAGE_TAG)
 export DOCKER_RUN_CONTROLLER_IMAGE := $(IMAGE_NAME_controller):$(IMAGE_TAG)
@@ -98,7 +102,7 @@ endif
 
 .PHONY: docker-run
 docker-run: ## Build the controller and agent images and run them as a dev stack on loopback (Ctrl+C stops both)
-	@$(MAKE) --no-print-directory docker-build-controller docker-build-$(DOCKER_RUN_AGENT_IMAGE) DOCKER_BUILD_CMD="docker buildx build --load"
+	@$(MAKE) --no-print-directory docker-build-controller docker-build-$(DOCKER_RUN_AGENT_IMAGE)
 	@"$(REPO_ROOT)/scripts/docker-run.sh"
 
 # Removes the fixed names make docker-run uses, whoever created them; absence is not an error.
@@ -106,3 +110,5 @@ docker-run: ## Build the controller and agent images and run them as a dev stack
 docker-run-clean: ## Remove the containers and network a killed make docker-run left behind
 	-@docker rm -f -v runhold-dev-agent runhold-dev-controller >/dev/null 2>&1
 	-@docker network rm runhold-dev >/dev/null 2>&1
+
+endif  # MK_LOCAL_DOCKER_RUN_INCLUDED

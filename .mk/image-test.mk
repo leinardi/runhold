@@ -16,6 +16,10 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
+
+ifndef MK_LOCAL_IMAGE_TEST_INCLUDED
+MK_LOCAL_IMAGE_TEST_INCLUDED := 1
+
 # Local snippet (NOT part of make-common): run the shipped container images and assert what they
 # do once started. Tests carry //go:build image and drive the docker CLI.
 #
@@ -43,3 +47,5 @@ go-test-image: ## Build the shipped images and smoke-test them (requires Docker)
 .PHONY: go-vet-image
 go-vet-image: ## Static checks for the image-tagged package
 	$(GO) vet -tags=image $(IMAGE_TEST_PKG)
+
+endif  # MK_LOCAL_IMAGE_TEST_INCLUDED

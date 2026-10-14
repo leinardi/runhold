@@ -27,7 +27,7 @@ DEV_BOOTSTRAP_TOKEN ?= dev-bootstrap-token
 AGENT_ARGS ?=
 
 .PHONY: run
-run: frontend-build go-build ## Build frontend + controller + agent and start the dev stack (Ctrl+C stops both)
+run: build ## Build the SPA, the controller and the agent, then start the dev stack (Ctrl+C stops both)
 	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
 	DATA_DIR="$${TMPDIR:-/tmp}/runhold-agent-dev"; \
 	CTRL_DATA_DIR="$${TMPDIR:-/tmp}/runhold-controller-dev"; \
