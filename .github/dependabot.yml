@@ -43,7 +43,7 @@ updates:
     open-pull-requests-limit: 5
     labels: ["dependencies", "ci"]
     # The controller's web stage stays on a Node LTS line, in step with
-    # NODE_LINE in release.yaml, frontend.yaml and scheduled-scan.yaml, which
+    # NODE_LINE in release.yaml, web.yaml and scheduled-scan.yaml, which
     # Dependabot does not move. It cannot tell an LTS line from a Current one,
     # so the line is capped here: once a newer even line reaches LTS, move all
     # four by hand and raise this cap with them. The tag floats within its

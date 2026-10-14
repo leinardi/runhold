@@ -1,4 +1,4 @@
-name: Frontend checks
+name: Web checks
 
 # Reusable: CI calls it for pull requests (restore only) and web-cache-warmup calls it on main
 # (restore and save). GitHub only lets a pull request read caches saved on its own ref or on the
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  frontend:
+  web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        id: setup-node
+        id: setup
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -43,17 +43,21 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: web/.cache
-          key: web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
+          key: web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
           restore-keys: |
-            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-
-            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-
+            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-
+            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup.outputs.node-version }}-
             web-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Check OpenAPI TypeScript types are up to date
+      # web/src/api/types.gen.ts is generated from api/openapi.yaml and committed; a stale copy
+      # means the SPA is typed against a contract the server no longer has. The npm script is
+      # the one make api-types runs.
+      - name: Check the generated API types are current
         run: |
-          (cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts)
-          git diff --exit-code web/src/api/types.gen.ts
+          npm --prefix web run api-types
+          git diff --exit-code -- web/src/api/types.gen.ts
 
+      # The npm scripts make web-lint and make web-test run, so CI and the local gate agree.
       - name: Lint
         run: npm --prefix web run lint
 
@@ -63,9 +67,10 @@ jobs:
       - name: Test
         run: npm --prefix web run test
 
-      # Not `run build`: that reruns vue-tsc, which the typecheck step above already did.
+      # vite build only, as make web-build and the controller image run it; the typecheck is the
+      # step above.
       - name: Build
-        run: npm --prefix web run build:vite
+        run: npm --prefix web run build
 
       - name: Save lint and typecheck cache
         if: ${{ inputs.save-cache && !cancelled() && steps.restore.outputs.cache-hit != 'true' }}

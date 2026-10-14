@@ -18,7 +18,7 @@
  */
 
 // Package web embeds the compiled Vue SPA assets from web/dist/.
-// Run `make frontend-build` before `make go-build` to populate dist/.
+// Run `make build` (or `make web-build` before `make go-build`) to populate dist/.
 package web
 
 import "embed"

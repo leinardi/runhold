@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["parity/**/*.ts", "playwright.config.ts"]
+  "include": ["parity/**/*.ts", "playwright.parity.config.ts"]
 }

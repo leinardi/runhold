@@ -8,6 +8,7 @@
   "entry": [
     "web/parity/*.parity.ts",
     "web/parity/reporter.ts",
+    "web/parity/globalSetup.ts",
     "web/parity/triage/cli.ts"
   ],
   "ignorePatterns": [

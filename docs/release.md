@@ -16,7 +16,7 @@ of a GitHub Free account neither is available. Before the first dispatch, dry ru
 - Four static binaries, `controller-linux-amd64`, `controller-linux-arm64`, `agent-linux-amd64` and
   `agent-linux-arm64`, built with `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false` and the version,
   commit and commit date compiled into `internal/buildinfo`, plus `checksums.txt` over all four. The
-  controller binary embeds the web UI, built with `npm run build:vite` just before it. All five
+  controller binary embeds the web UI, built with `npm run build` just before it. All five
   files are attached to the GitHub release, and each binary has a [build provenance
   attestation](https://docs.github.com/actions/security-guides/using-artifact-attestations) from the
   release workflow.

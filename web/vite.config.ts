@@ -76,7 +76,7 @@ function demoDataPlugin(): Plugin {
   }
 }
 
-// Recreates the tracked `.gitkeep` that `emptyOutDir` wipes on every build. `web/static.go` embeds
+// Recreates the tracked `.gitkeep` that `emptyOutDir` wipes on every build. `web/embed.go` embeds
 // `all:dist`, which fails to compile when dist/ is missing, so a clean checkout (the CI go-test job
 // builds without the frontend) depends on the placeholder staying committed.
 function keepOutDirPlugin(): Plugin {

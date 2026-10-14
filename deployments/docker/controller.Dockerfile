@@ -30,8 +30,8 @@
 ########################
 # web: build the SPA the controller embeds
 # Built here rather than copied from the builder's web/dist, so an image always carries a UI built
-# from the same source tree as its binary — never a stale or missing one. build:vite rather than
-# build: type-checking is a CI gate, not a packaging step. Node 24 matches the frontend workflow.
+# from the same source tree as its binary — never a stale or missing one. The build is vite build
+# only: type-checking is a CI gate, not a packaging step. Node 24 matches the web workflow.
 ########################
 FROM --platform=$BUILDPLATFORM dhi.io/node:24-alpine3.23-dev AS web
 WORKDIR /src/web
@@ -39,7 +39,7 @@ COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,id=npmcache \
 	npm ci --no-audit --no-fund
 COPY web/ ./
-RUN npm run build:vite
+RUN npm run build
 
 ########################
 # build: compile static binary

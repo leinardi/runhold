@@ -87,7 +87,7 @@ env:
   # Pinned by hand, like SVU_VERSION: setup-trivy installs whatever it is given.
   # scheduled-scan.yaml scans with the same version; bump both together.
   TRIVY_VERSION: v0.74.0
-  # The Node line the web UI is built with, as in frontend.yaml and the
+  # The Node line the web UI is built with, as in web.yaml and the
   # controller Dockerfile's web stage.
   NODE_LINE: "24"
 
@@ -118,16 +118,16 @@ jobs:
 
   # The verify jobs are the ones ci.yaml runs, called again rather than trusted
   # from whichever pull request last ran CI: the Go tests with the race detector,
-  # and the frontend's lint, typecheck and tests.
+  # and the web UI's lint, typecheck and tests.
   go-test:
     needs: guard
     uses: ./.github/workflows/go-test.yaml
     permissions:
       contents: read
 
-  frontend:
+  web:
     needs: guard
-    uses: ./.github/workflows/frontend.yaml
+    uses: ./.github/workflows/web.yaml
     permissions:
       contents: read
 
@@ -162,7 +162,7 @@ jobs:
     needs:
       - guard
       - go-test
-      - frontend
+      - web
       - audit
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -530,12 +530,12 @@ jobs:
 
       # The controller serves the web UI from web/dist through go:embed, so the
       # UI is built first; the controller image builds it the same way in its web
-      # stage. The typecheck and the lint already ran in the frontend job.
+      # stage. The typecheck and the lint already ran in the web job.
       - name: Build the web UI
         run: |
           set -euo pipefail
           npm ci --prefix web --no-audit --no-fund
-          npm --prefix web run build:vite
+          npm --prefix web run build
 
       - name: Build static binaries (linux/amd64, linux/arm64)
         env:

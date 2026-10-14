@@ -36,7 +36,7 @@ import { ALL_PROJECTS, DEFAULT_PROJECT, selectionFromEnv, type ParityProject } f
 import { openSide, waitForSettled } from './settle.ts'
 
 const test = base.extend<{ project: ParityProject }>({
-  // Overridden per project by playwright.config.ts.
+  // Overridden per project by playwright.parity.config.ts.
   project: [ALL_PROJECTS.find((p) => p.name === DEFAULT_PROJECT) as ParityProject, { option: true }],
 })
 

@@ -74,7 +74,7 @@ describe('assertNoPlaywrightFilters', () => {
 
   it('lets through flags that change how tests run', () => {
     expect(run()).not.toThrow()
-    expect(run('--headed', '--workers', '2', '--trace=on', '-c', 'playwright.config.ts')).not.toThrow()
+    expect(run('--headed', '--workers', '2', '--trace=on', '-c', 'playwright.parity.config.ts')).not.toThrow()
   })
 
   it('refuses anything that would change which tests run', () => {

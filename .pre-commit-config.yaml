@@ -71,24 +71,24 @@ repos:
         files: ^(internal/db/(queries|migrations)/.*\.sql|sqlc\.yaml)$
       - id: api-types-generate
         name: openapi typescript types
-        entry: bash -c 'cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts'
+        entry: npm --prefix web run api-types
         language: system
         pass_filenames: false
         files: ^(api/openapi\.yaml|web/src/api/types\.gen\.ts|web/package(-lock)?\.json)$
-      - id: frontend-eslint
-        name: frontend eslint
+      - id: web-eslint
+        name: web eslint
         entry: npm --prefix web run lint
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.config\.ts|eslint\.config\.ts|package(-lock)?\.json)$
-      - id: frontend-typecheck
-        name: frontend typecheck
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|[^/]*\.config\.ts|package(-lock)?\.json)$
+      - id: web-typecheck
+        name: web typecheck
         entry: npm --prefix web run typecheck
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.config\.ts|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
-      - id: frontend-test
-        name: frontend test
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.parity\.config\.ts|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
+      - id: web-test
+        name: web test
         entry: npm --prefix web run test
         language: system
         pass_filenames: false
@@ -110,8 +110,8 @@ repos:
       # severity; --fail-on-regression compares the issue total left after that against the counts
       # baseline, which is why the counts file is saved with the findings baseline applied. Both
       # only ever forgive: a finding neither file covers fails the commit.
-      - id: frontend-fallow
-        name: frontend fallow
+      - id: web-fallow
+        name: web fallow
         entry: npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health
           --baseline .fallow-baseline.json
           --fail-on-regression --regression-baseline .fallow-regression-baseline.json
@@ -142,7 +142,7 @@ repos:
         require_serial: true
         files: ^go\.(mod|sum)$
       - id: audit-deps-web
-        name: frontend dependency audit
+        name: web dependency audit
         entry: make audit-deps-web
         language: system
         pass_filenames: false
@@ -171,7 +171,7 @@ repos:
       # list, and always runs for the same reason the ratchet below does: deleting a budgeted file
       # leaves an entry behind, and pre-commit drops deleted paths from the list.
       - id: check-file-budgets
-        name: frontend file budgets
+        name: web file budgets
         entry: scripts/check-file-budgets.sh
         language: system
         pass_filenames: false
