@@ -385,6 +385,13 @@
   background: var(--surface-2);
 }
 
+/* The confirm verb's icon draws at 14px, as the kit's does. The Button sizes every svg in a
+   default-size button to 16px, so this has to outrank its .dl-btn:not(.dl-btn-sm) rule. */
+.modal .mf .dl-btn svg.mf-icon {
+  width: var(--space-3-5);
+  height: var(--space-3-5);
+}
+
 .modal .mf-hint {
   margin-right: auto;
   font-size: var(--text-caption);

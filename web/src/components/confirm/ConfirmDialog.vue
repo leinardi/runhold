@@ -286,6 +286,7 @@ function onConfirm() {
               <component
                 :is="confirmIcon ?? icon"
                 :size="14"
+                class="mf-icon"
                 aria-hidden="true"
               />
               {{ confirmLabel }}
