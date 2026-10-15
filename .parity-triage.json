@@ -930,6 +930,58 @@
       }
     },
     {
+      "id": "appearance-reduce-motion-name",
+      "title": "Settings Appearance Reduce motion switch: the kit's switch is named \"Reduce motion\", Vue's has no accessible name",
+      "match": {
+        "scenarios": [
+          "settings/appearance"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^changed$",
+        "detail": "^switch \"Reduce motion\" → \"\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:253, ui/accessibility.md:101",
+          "says": "Reduce motion — toggle switch; Pair every input with a programmatically associated label."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:99",
+          "says": "<Switch label=\"Reduce motion\" checked={reducedMotion} .../> (aria-label from label)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAppearanceSection.vue:103-111",
+          "says": "<button role=\"switch\" :aria-checked=\"reducedMotion\" class=\"switch\"> with only a knob span: no aria-label, no aria-labelledby to the set-label beside it"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "An unnamed switch is an accessibility defect: every control is programmatically labelled (accessibility.md:101).",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/appearance": {
+          "2c3c28e24b3e": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAppearanceSection.vue:103-111: the role=switch button is named \"Reduce motion\" (aria-labelledby the set-label, or the label's i18n key as aria-label), as Settings.jsx:99; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "appearance-segmented-button-size",
       "title": "Settings → Appearance segmented buttons: kit padding 14px and text-sm, Vue padding 12px and text-caption",
       "match": {
@@ -11038,7 +11090,7 @@
     },
     {
       "id": "networks-unknown-usedby",
-      "title": "Networks Used by with unknown evidence (helios_default): kit \"?\", Vue \"—\"",
+      "title": "Networks Used by with unknown evidence (helios_default): kit \"?\", Vue \"—\", in the cell and in the row's text",
       "match": {
         "scenarios": [
           "resources/networks"
@@ -11047,7 +11099,7 @@
         "layer": "content",
         "path": null,
         "kind": "^changed$",
-        "detail": "^cell \"\\?\" → \"—\"$"
+        "detail": "^(cell \"\\?\" → \"—\"|row \"…ult bridge local Yes No \\? Unknown Actions for hel…\" → \"…ult bridge local Yes No — Unknown Actions for hel…\")$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -11063,7 +11115,8 @@
         "vue": {
           "ref": "web/src/components/resources/ResourceTable.vue:56-61",
           "says": "return row.safeToRemove === 'unknown' ? '—' : String(row.usedBy.length) (an em dash, \"let the popover carry the detail\")"
-        }
+        },
+        "notes": "The row-level difference of the same cell was folded in with the user's confirmation on 2026-10-15."
       },
       "decision": {
         "kind": "verdict",
@@ -11088,7 +11141,8 @@
       "status": "decided",
       "owned": {
         "resources/networks": {
-          "cababb94bcc4": "*"
+          "cababb94bcc4": "*",
+          "e11276f72d98": "*"
         }
       },
       "resolution": null
@@ -11616,6 +11670,64 @@
           "d116ad581245": "*"
         }
       },
+      "resolution": null
+    },
+    {
+      "id": "palette-dialog-role",
+      "title": "Command palette roles: the kit's overlay is a role=combobox container labelled by its input, Vue's is a modal dialog \"Command palette\" whose input is the combobox",
+      "match": {
+        "scenarios": [
+          "state/palette"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs$",
+        "kind": "^(missing|extra)$",
+        "detail": "^(combobox|dialog \"Command palette\")$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/command-search.md",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Overlays.jsx:204-216",
+          "says": "<div className=\"modal-wrap\"><div className=\"palette\" role=\"combobox\" aria-expanded aria-haspopup=\"listbox\"><input aria-label=\"Command palette\" .../> ... <div role=\"listbox\"> (the ARIA 1.1 container pattern, no dialog)"
+        },
+        "vue": {
+          "ref": "web/src/components/CommandPalette.vue:107-145",
+          "says": "Reka DialogContent aria-label \"Command palette\" (role dialog, aria-modal) holding <input role=\"combobox\" aria-label=\"Search commands\" aria-controls=\"pal-list\"> and the listbox (the ARIA 1.2 pattern: the input is the combobox)"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "Vue follows the ARIA 1.2 combobox pattern: the palette is a modal dialog, and its input is the combobox.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/palette": {
+          "9b746b4cbc2f": "*",
+          "ca0b4db249fe": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Overlays.jsx:204-216: the palette is a role=dialog aria-modal labelled \"Command palette\", its input carries role=combobox, aria-expanded, aria-haspopup=listbox and aria-label \"Search commands\", and the .palette container drops role=combobox, as CommandPalette.vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Overlays.jsx command palette role change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
       "resolution": null
     },
     {
@@ -14820,6 +14932,75 @@
       }
     },
     {
+      "id": "settings-agents-cell-type",
+      "title": "Settings Agents column widths: Vue's AgentPill is caption (12px) against the kit pill's micro (11px), its Node and Build mono text caption against the kit's text-sm, and its revoked pill carries a ShieldOff icon where the kit has a dot",
+      "match": {
+        "scenarios": [
+          "settings/agents"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > (columnheader \"(Status|Build|Last error|Actions)\"|button \"Show last error for [a-z]+\")$",
+        "kind": "^width$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:195-196",
+          "says": "Status (the same `AgentPill` vocabulary as Nodes, plus the `revoked` marker where it applies) (silent on type size)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:261-268, badges.css:61-75, Settings.jsx:316-327",
+          "says": "AgentPill is a .pill: font-size var(--text-micro) (11px), dot 6px; Node and Build are <span className=\"mono\"> in a .tbl td (13px); the revoked marker is <Pill variant=\"danger\">revoked</Pill> with a dot"
+        },
+        "vue": {
+          "ref": "web/src/components/AgentPill.vue:61-73, components/settings/settingsSection.css:91-94, SettingsAgentsSection.vue:184-196",
+          "says": ".agent-pill font-size var(--text-caption) (12px), dot 7px; .mono { font-size: var(--text-caption) } for Node and Build; the revoked pill holds a 12px ShieldOff icon"
+        },
+        "notes": "Measured at 1280px with playwright-cli: online pill 72.1px (kit) against 76.8px (Vue), Node mono 46.8 against 43.2, Build mono 39.0 against 36.0. The harness compares no style on the cell contents; the column and Last error button widths are what they move. AgentPill also renders on node cards, node detail and container detail, so a type change reaches those surfaces too. The settings-agents-status-wrap carry-over named these same undecided pill differences."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "Pills are set in micro type and mono table cells keep the table's text-sm, as spec-table-mono-size and run-outcome-typography decided for their surfaces.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/agents": {
+          "49fca3187f73": "*",
+          "6067a05cdbca": "*",
+          "73a32c9b5d48": "*",
+          "9940f071fed3": "*",
+          "ad48ba940247": "*",
+          "b236cf7cb3ca": "*",
+          "cb0c9b6a42dc": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/AgentPill.vue:61-73: font-size var(--text-micro) and a 6px dot, as the kit's .pill (badges.css:61-80); this reaches every AgentPill surface (node cards, node detail, container detail), so run the full matrix",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue: Node and Build mono spans keep the table cell's text-sm (settingsSection.css .mono sets only the family here, or a section-local rule), as Settings.jsx:316-327",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue:184-196: the revoked marker is the kit's danger pill with its dot (<span class=\"d\" />) instead of the ShieldOff icon; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "settings-agents-header-style",
       "title": "Settings Agents table headers: kit uses the shared .tbl (10px 14px, faint caps on the header surface), Vue a local .set-tbl (6px 8px, muted, transparent)",
       "match": {
@@ -16952,6 +17133,117 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "settings-terminal-container-link",
+      "title": "Settings Terminal rows: Vue links each session's container to Container Detail, the kit's row header is plain text",
+      "match": {
+        "scenarios": [
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup > row \"[^\"]+\" > rowheader \"[^\"]+\"$",
+        "kind": "^extra$",
+        "detail": "^link \""
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:270-271",
+          "says": "one `.tbl.flip` row per session with container (linking to Container Detail), node, owner, shell, a state pill"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:199",
+          "says": "<th scope=\"row\" className=\"rowhead\">{s.container}</th>"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsTerminalSection.vue:183-187",
+          "says": "<th class=\"rowhead\"><RouterLink :to=\"`/containers/${session.containerId}`\">"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec has each session's container link to Container Detail, as Vue does.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/terminal": {
+          "72c6e2beb147": "*",
+          "9cdced48f598": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Settings.jsx:199: the row header's container name is a link to the container's detail, as SettingsTerminalSection.vue:183-187",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Settings.jsx terminal session container link in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "settings-terminal-copy",
+      "title": "Settings Terminal copy: the kit's description ends \"Admin-only.\" and a closing note says who may attach, see and end a session; Vue drops both",
+      "match": {
+        "scenarios": [
+          "settings/terminal"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main$",
+        "kind": "^(changed|missing)$",
+        "detail": "^text \"(…l access to containers\\. Admin-only\\.|Only the identity that started a session)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md:275-278",
+          "says": "Each row carries one action, End session ... it stops Runhold managing the session and asks the node agent to detach, which is not the same as terminating the container process. Any admin may see and end a session; only the identity that started one may attach to it. (silent on the section's own copy)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx:178, 224-228",
+          "says": "desc \"Governs in-browser shell access to containers. Admin-only.\"; info note: \"Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the node agent to detach — it does not terminate the container process. Session contents are never recorded.\""
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/settings.json:113-114",
+          "says": "desc \"Governs in-browser shell access to containers.\"; no closing note. A non-admin gets an adminOnly empty state instead of the table (\"Terminal sessions are admin-only\")."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The kit is the copy source, and its closing note states on the page the attach and end rule the spec gives.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/terminal": {
+          "1ba4d703e393": "*",
+          "fe53c292d0c7": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/settings.json:113 and SettingsTerminalSection.vue: the description reads \"Governs in-browser shell access to containers. Admin-only.\", and a closing info note under the table reads the kit's text from Settings.jsx:224-228 (\"Only the identity that started a session may attach to it; …Session contents are never recorded.\"); tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "settings-terminal-rowheader-wrap",
@@ -22738,6 +23030,59 @@
           "fd72565b18ae": "*"
         }
       },
+      "resolution": null
+    },
+    {
+      "id": "workload-swarm-restart-confirm",
+      "title": "Swarm workload Restart in the action bar: the kit opens a \"Restart traefik?\" confirmation, Vue restarts at once",
+      "match": {
+        "scenarios": [
+          "state/restart-confirm"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs$",
+        "kind": "^missing$",
+        "detail": "^dialog \"Restart traefik\\?\"$"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:303, ui/accessibility.md:52",
+          "says": "| Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. | — a primary-tone confirm is a `dialog`, aria-modal"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/WorkloadDetail.jsx:518",
+          "says": "ActionBtn Restart onClick={() => onRestart(w)} opens the ConfirmModal \"Restart traefik?\" (force a rolling task recreation using the existing service definition)"
+        },
+        "vue": {
+          "ref": "web/src/composables/useWorkloadDetailActions.ts:185-188, 199-202",
+          "says": "restartWorkload(): sole instance → the instance row's confirm, else `void handleRestart()` (dispatches immediately); only the R shortcut and ?confirm=restart deep link confirm (\"The keyboard and deep-link path always confirms, a Swarm restart included\")"
+        },
+        "notes": "Vue has dispatched a Swarm restart unconfirmed from the action bar since the page was written (4324ee78); the ConfirmDialog with the kit's title already exists for the shortcut path. In the demo the scenario's click performs the restart."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit agree that Restart is a confirmed action; the button confirms as the R shortcut and the deep link already do.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/restart-confirm": {
+          "966093eb0290": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/composables/useWorkloadDetailActions.ts:185-188: restartWorkload() on a Swarm workload opens the existing restart ConfirmDialog (showRestartConfirm) instead of dispatching, as confirmRestartFirst does; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
       "resolution": null
     },
     {
