@@ -53,7 +53,7 @@ function NodeCard({ n, onOpenNode, onInspect }) {
           <div className="bar-row">
             <div className="lab">
               <span>Disk{pressure && <span className="pressure-tag" title="Above the disk-pressure threshold">pressure</span>}</span>
-              <span className="mono">{offline ? "unknown" : parseFloat(n.disk.used) + " / " + n.disk.total}</span>
+              <span className="mono">{offline ? "unknown" : usedPct + "% used"}</span>
             </div>
             <div className="gauge" aria-hidden="true">
               <i style={{ width: usedPct + "%", background: "var(--fg-subtle)" }} />
@@ -102,13 +102,14 @@ function NodeCard({ n, onOpenNode, onInspect }) {
 }
 
 /* Nodes are few, so ordering matters less here than consistency with the other
-   grids — but an offline agent should still never sit below a healthy node.
-   Disk pressure reuses NodeCard's own >5 GB reclaimable threshold. */
-/* The pressure tier reads the SAME verdict NodeCard's pressure tag renders, so
-   a card's position always agrees with the badge it shows. Both are the
-   fixture stand-in for the controller's `node_disk_pressure` projection
-   (nodes.md § Disk section) — they must not drift into two thresholds. */
-const nodePressure = (n) => !!n.disk && parseFloat(n.disk.reclaimable) > 5;
+   grids — but an offline agent should still never sit below a healthy node. */
+/* The pressure tier reads the SAME verdict NodeCard's pressure tag and Node
+   Detail's badge render, so a card's position always agrees with the badge it
+   shows. It is the fixture stand-in for the controller's `node_disk_pressure`
+   projection: the used share crossing its threshold (nodes.md § Disk section).
+   Reclaimable space is never pressure evidence. */
+const DISK_PRESSURE_PCT = 85;
+const nodePressure = (n) => !!n.disk && nodeDiskPct(n) >= DISK_PRESSURE_PCT;
 const N_TIER = (n) => n.agent === "offline" ? 0 : n.agent !== "online" ? 1 : (nodePressure(n) ? 2 : 3);
 /* An offline node's disk reading is frozen, not zero — it sorts last. */
 const nodeDiskPct = (n) => (n.agent === "offline" || !n.disk.total || n.disk.used === "\u2014")

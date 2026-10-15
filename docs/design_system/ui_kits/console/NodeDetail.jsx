@@ -100,7 +100,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
   const offline = node.agent === "offline";
   // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
   // surface it as a header badge, not only via the reclaimable tile colour.
-  const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
+  const pressure = !offline && nodePressure(node);
   /* Name A-Z: an inventory of one node, read in a predictable order rather
      than the dataset's. */
   const locals = data.workloads.filter((s) => s.nodes.includes(node.id))
@@ -128,7 +128,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
               {node.leader && <Pill variant="neutral">leader</Pill>}
               {pressure && (
                   <span className="badge agent"
-                        title={node.disk.reclaimable + " reclaimable of " + node.disk.total + " — above the disk-pressure threshold"}>
+                        title={parseFloat(node.disk.used) + " of " + node.disk.total + " used — above the disk-pressure threshold"}>
                 <Icon name="hard-drive" size={12} />Disk pressure
               </span>
               )}
