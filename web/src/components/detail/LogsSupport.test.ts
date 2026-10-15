@@ -54,6 +54,19 @@ describe('LogsSupport availability', () => {
     expect(wrapper.find('.ls-open').exists()).toBe(false)
   })
 
+  // error-empty-loading-states.md, logs: the driver is a configuration of the container, not a
+  // Runhold failure, and the fix is in IaC.
+  it('explains an unsupported driver as configuration, not a Runhold failure', () => {
+    const wrapper = mountLogs({ driver: 'syslog' })
+
+    expect(wrapper.get('.ls-no').text()).toBe('Not supported by this driver')
+    expect(wrapper.get('.ls-note .mono').text()).toBe('syslog')
+    expect(wrapper.get('.ls-note').text()).toBe(
+      'The syslog driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or '
+      + 'shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure.',
+    )
+  })
+
   // The console draws Open logs as a secondary action button, as the other detail actions are,
   // not as a link across the column.
   it('offers Open logs as a secondary action button', async () => {

@@ -80,12 +80,16 @@ const logStatus = computed<'available' | 'unsupported' | 'unknown'>(() => {
         class="ls-v"
       >—</span>
     </div>
-    <p
+    <i18n-t
       v-if="logStatus === 'unsupported' && driver"
+      keypath="detail.logs.unsupportedNote"
+      tag="p"
       class="ls-note"
     >
-      {{ t('detail.logs.unsupportedNote', { driver }) }}
-    </p>
+      <template #driver>
+        <span class="mono">{{ driver }}</span>
+      </template>
+    </i18n-t>
     <ActionBtn
       v-if="logStatus !== 'unsupported' && !blocked"
       class="ls-open"

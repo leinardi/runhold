@@ -27,9 +27,9 @@
       "driver": "Logging driver",
       "available": "Docker API log reads",
       "yes": "Supported",
-      "no": "Unsupported",
+      "no": "Not supported by this driver",
       "open": "Open logs",
-      "unsupportedNote": "Driver \"{driver}\" is not supported for log streaming. Switch to json-file, journald, or local to enable logs."
+      "unsupportedNote": "The {driver} driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure."
     },
     "siblings": {
       "current": "this instance",
