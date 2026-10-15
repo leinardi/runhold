@@ -21,6 +21,7 @@
 import { ExternalLink } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { Button } from '@/components/ui/button'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -47,39 +48,15 @@ const router = useRouter()
           {{ t('settings.audit.body') }}
         </div>
       </div>
-      <button
-        class="set-link-btn"
+      <Button
+        variant="secondary"
         @click="router.push('/activity')"
       >
-        <ExternalLink :size="14" />
+        <ExternalLink :size="16" />
         {{ t('settings.audit.activityLink') }}
-      </button>
+      </Button>
     </div>
   </div>
 </template>
 
 <style scoped src="./settingsSection.css"></style>
-
-<style scoped>
-.set-link-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 0 var(--space-3);
-  height: 32px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface-1);
-  color: var(--fg);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  white-space: nowrap;
-  flex: none;
-}
-
-.set-link-btn:hover {
-  background: var(--surface-2);
-  border-color: var(--border-subtle);
-}
-</style>
