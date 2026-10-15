@@ -23,7 +23,7 @@ import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ContainerCard from '@/components/ContainerCard.vue'
-import { composeWorkloadId } from '@/lib/workloadId'
+import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { mountWithI18n } from '@/test/mount'
 import { routerAt, urlOf } from '@/test/router'
 import { makeContainer } from '@/test/fixtures'
@@ -440,8 +440,8 @@ describe('ContainersPage URL state', () => {
   })
 })
 
-// The Update field shows the owning workload's answer. A Compose workload has carried its own
-// update state since v0.6 Phase 6, so its containers show it rather than the standalone dash.
+// The Update field shows the owning workload's answer. Compose and standalone workloads have
+// carried their own update state since v0.6 Phase 6, so their containers show it.
 describe('ContainersPage update state', () => {
   afterEach(() => {
     queryData.workloads = { items: [] }
@@ -469,7 +469,25 @@ describe('ContainersPage update state', () => {
     })
   })
 
-  it('leaves a standalone container without one', async () => {
+  // A standalone container is its own workload, which carries an update state like any other.
+  it('gives a standalone container its workload\u2019s update state', async () => {
+    const solo = { ...container('ctr-s', 'open-speed-test'), agentId: 'agent-1' }
+    queryData.containers = { items: [solo] }
+    queryData.workloads = {
+      items: [{ id: standaloneWorkloadId('agent-1', 'ctr-s'), updateState: 'monitor' }],
+    }
+
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ContainerCard).props('workload')).toEqual({
+      id: 'open-speed-test',
+      type: 'standalone',
+      update: { updateStatus: 'monitor', decision: undefined, reason: undefined, release: undefined },
+    })
+  })
+
+  it('leaves a standalone container without one when its workload has none', async () => {
     queryData.containers = { items: [container('ctr-s', 'open-speed-test')] }
 
     const wrapper = await mountPage()

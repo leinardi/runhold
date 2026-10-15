@@ -25,7 +25,7 @@ import type { Container } from '@/api/containers'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import type { UpdateBadgeProps } from '@/components/UpdateBadge.vue'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
-import { composeWorkloadId } from '@/lib/workloadId'
+import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 
 // Strip Swarm-task suffix: "service.slot.taskid" → "service"
 const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
@@ -56,12 +56,17 @@ export function useContainerWorkloads() {
     queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
   })
 
-  // Compose workloads carry their own update state since v0.6 Phase 6; a Swarm task reads its
-  // service's, and a standalone container has none to show (containers.md: "—" for standalone).
+  // Compose and standalone workloads carry their own update state since v0.6 Phase 6; a Swarm
+  // task reads its service's.
   const composeParams = { type: 'compose', limit: 500 } as const
   const { data: composeData } = useQuery({
     queryKey: workloadKeys.list(composeParams),
     queryFn: ({ signal }) => listWorkloads(composeParams, signal),
+  })
+  const standaloneParams = { type: 'standalone', limit: 500 } as const
+  const { data: standaloneData } = useQuery({
+    queryKey: workloadKeys.list(standaloneParams),
+    queryFn: ({ signal }) => listWorkloads(standaloneParams, signal),
   })
 
   // One map per source, keyed the way a container names its owner. The service itself is the
@@ -75,14 +80,18 @@ export function useContainerWorkloads() {
     return byId
   })
 
-  const composeById = computed(() => {
+  const workloadById = computed(() => {
     const byId = new Map<string, Workload>()
-    for (const workload of composeData.value?.items ?? []) {
+    for (const workload of [...(composeData.value?.items ?? []), ...(standaloneData.value?.items ?? [])]) {
       byId.set(workload.id, workload)
     }
 
     return byId
   })
+
+  function ownUpdate(workload: Workload | undefined): UpdateBadgeProps | undefined {
+    return cardUpdate(workload?.updateState, workload?.updateDecision, workload?.updateReason, workload?.release)
+  }
 
   function swarmWorkload(serviceId: string): CardWorkload {
     const svc = serviceById.value.get(serviceId)
@@ -95,15 +104,11 @@ export function useContainerWorkloads() {
   }
 
   function composeWorkload(container: Container, project: string, service: string): CardWorkload {
-    const workload = composeById.value.get(composeWorkloadId(container.agentId, project, service))
+    const workload = workloadById.value.get(composeWorkloadId(container.agentId, project, service))
 
     // A Compose workload is named after its service, as the Workloads page shows it; the card's
     // Compose chip already says what kind it is.
-    return {
-      id: service,
-      type: 'compose',
-      update: cardUpdate(workload?.updateState, workload?.updateDecision, workload?.updateReason, workload?.release),
-    }
+    return { id: service, type: 'compose', update: ownUpdate(workload) }
   }
 
   function workloadFor(container: Container): CardWorkload {
@@ -116,7 +121,9 @@ export function useContainerWorkloads() {
       return composeWorkload(container, container.composeProject, container.composeService)
     }
 
-    return { id: baseWorkloadName(container.name), type: 'standalone' }
+    const workload = workloadById.value.get(standaloneWorkloadId(container.agentId, container.containerId))
+
+    return { id: baseWorkloadName(container.name), type: 'standalone', update: ownUpdate(workload) }
   }
 
   return { serviceById, workloadFor }

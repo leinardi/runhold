@@ -4,7 +4,6 @@
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
-*	containers	content	main > list "Containers" > button "Open container detail for open-speed-test"	changed	text "…speedtest/latest Update Monitor only Node castor" → "…speedtest/latest Update — Node castor"	present when the harness was adopted
 *	job/image-check	content	main	changed	button "castor" → "View audit entries →"	present when the harness was adopted
 *	job/image-check	content	main	changed	text "Scope & targets Scope All workloads Workloads 42 across 4 nodes Nodes" → "Scope & targets Type Digest refresh Source File Resolves the latest image diges…	present when the harness was adopted
 *	job/image-check	content	main	missing	button "/config/runhold.yaml"	Re-identified by the detail fixes of 2026-10-07 (workload-recent-activity, container-workload-signals, resource-remove-reasons, maintenance-file-managed, swarm-identity): the same undecided differences under their new text, still waiting to be triaged
