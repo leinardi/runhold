@@ -185,12 +185,8 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/controller-lost	style	main > button "View all"	padding-left	6px → 0px	present when the harness was adopted
 *	state/controller-lost	style	main > button "View all"	padding-right	6px → 0px	present when the harness was adopted
 *	state/controller-lost	style	main > button "View all"	width	75.0px → 63.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow	state/controller-lost	style	main > button "redis-cache0/1 replicas running · task exited ·…"	background-color	rgba(0, 0, 0, 0) → rgba(19, 24, 30, 255)	present when the harness was adopted
-light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "redis-cache0/1 replicas running · task exited ·…"	background-color	rgba(0, 0, 0, 0) → rgba(251, 252, 254, 255)	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "rheadocker daemon unreachable: docker info: Can…"	height	79.0px → 64.0px	present when the harness was adopted
 dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "tethysdocker daemon unreachable: docker info: C…"	height	79.0px → 64.0px	present when the harness was adopted
-dark-comfortable-narrow,dark-compact-narrow	state/controller-lost	style	main > button "traefiktasks failing · task rejected · health c…"	background-color	rgba(19, 24, 30, 255) → rgba(0, 0, 0, 0)	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
-light-comfortable-narrow,light-compact-narrow	state/controller-lost	style	main > button "traefiktasks failing · task rejected · health c…"	background-color	rgba(251, 252, 254, 255) → rgba(0, 0, 0, 0)	carried over by dashboard-problem-count: the Problems rows pair one-to-one now, so their own wording is re-identified; inherited kit button colour on the new traefik row and the user chip
 *	state/controller-lost	style	main > heading "Dashboard"	width	284.0px → 265.0px	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
 *	state/palette	content	dialogs	extra	dialog "Command palette"	present when the harness was adopted
 *	state/palette	content	dialogs	missing	combobox	present when the harness was adopted

@@ -3987,10 +3987,10 @@
         {
           "target": "harness",
           "what": "web/parity/drivers.ts:209-218: setControllerLost moves the pointer off the page content (page.mouse.move(0, 0)) once the menu has closed",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "state/controller-lost": {
           "0132d3df6e12": [
@@ -4011,7 +4011,29 @@
           ]
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "19460941-1bd0-480e-b038-aca7c0cb8184",
+          "finishedAt": "2026-10-15T07:40:29.171Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "state/controller-lost"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "controller-lost-retry-countdown",

@@ -219,6 +219,9 @@ export async function setControllerLost(driver: SideDriver, page: Page): Promise
   // While a menu is open the demo hides the rest of the page from the accessibility tree; read the
   // page only once it has closed.
   await page.getByRole('menu').waitFor({ state: 'hidden' })
+  // The click leaves the pointer where the menu item was, over whichever page row lies beneath it,
+  // a different one on each side; park it in the corner so neither side captures a hover.
+  await page.mouse.move(0, 0)
   await page.getByRole('alert').filter({ hasText: 'Lost connection to the controller' }).first().waitFor()
 }
 
