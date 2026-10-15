@@ -76,8 +76,15 @@ func TestResolveJobTargets_Scan_AlwaysEmpty(t *testing.T) {
 		t.Fatal("expected an entry for the scan job")
 	}
 
-	if len(scanTargets) != 0 {
-		t.Errorf("scan targetNodes = %+v, want empty — scan never dispatches", scanTargets)
+	if len(scanTargets.Nodes) != 0 {
+		t.Errorf("scan targetNodes = %+v, want empty — scan never dispatches", scanTargets.Nodes)
+	}
+
+	if scanTargets.WorkloadCount != nil {
+		t.Errorf(
+			"scan WorkloadCount = %d, want nil — a scan has no workload set",
+			*scanTargets.WorkloadCount,
+		)
 	}
 }
 
@@ -128,7 +135,7 @@ func TestResolveJobTargets_Prune_LabelFiltered(t *testing.T) {
 		t.Fatalf("ResolveJobTargets: %v", err)
 	}
 
-	pruneTargets := targets[maintenance.JobNamePrune]
+	pruneTargets := targets[maintenance.JobNamePrune].Nodes
 	if len(pruneTargets) != 1 {
 		t.Fatalf("prune targetNodes = %+v, want exactly the edge-labeled node", pruneTargets)
 	}
@@ -171,7 +178,7 @@ func TestResolveJobTargets_Prune_NoAgentEnrolled_IsAgentStateNone(t *testing.T) 
 		t.Fatalf("ResolveJobTargets: %v", err)
 	}
 
-	pruneTargets := targets[maintenance.JobNamePrune]
+	pruneTargets := targets[maintenance.JobNamePrune].Nodes
 	if len(pruneTargets) != 1 {
 		t.Fatalf("prune targetNodes = %+v, want exactly one node", pruneTargets)
 	}
@@ -223,13 +230,19 @@ func TestResolveJobTargets_DigestRefresh_NodesHostingFilteredServices(t *testing
 		t.Fatalf("ResolveJobTargets: %v", err)
 	}
 
-	digestTargets := targets[maintenance.JobNameDigestRefresh]
+	digestTargets := targets[maintenance.JobNameDigestRefresh].Nodes
 	if len(digestTargets) != 1 {
 		t.Fatalf("digest-refresh targetNodes = %+v, want exactly node-included", digestTargets)
 	}
 
 	if digestTargets[0].NodeID != "node-included" {
 		t.Errorf("NodeID = %q, want node-included", digestTargets[0].NodeID)
+	}
+
+	// The label filter that drops a node drops its workload from the count too.
+	count := targets[maintenance.JobNameDigestRefresh].WorkloadCount
+	if count == nil || *count != 1 {
+		t.Errorf("WorkloadCount = %v, want 1", count)
 	}
 }
 
@@ -243,16 +256,17 @@ func TestResolveJobTargets_DigestRefresh_ByTargetKind(t *testing.T) {
 	t.Parallel()
 
 	for _, testCase := range []struct {
-		name    string
-		swarm   bool
-		compose bool
-		want    []string
+		name          string
+		swarm         bool
+		compose       bool
+		want          []string
+		wantWorkloads int
 	}{
-		{name: "swarm only", swarm: true, want: []string{"node-swarm"}},
-		{name: "compose only", compose: true, want: []string{"agent-standalone"}},
+		{name: "swarm only", swarm: true, want: []string{"node-swarm"}, wantWorkloads: 1},
+		{name: "compose only", compose: true, want: []string{"agent-standalone"}, wantWorkloads: 1},
 		{
 			name: "both kinds", swarm: true, compose: true,
-			want: []string{"node-swarm", "agent-standalone"},
+			want: []string{"node-swarm", "agent-standalone"}, wantWorkloads: 2,
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -296,8 +310,8 @@ func TestResolveJobTargets_DigestRefresh_ByTargetKind(t *testing.T) {
 			// Whichever identity the target carries: a Swarm node has a node ID, a plain Docker host
 			// has only its agent, and the two are deliberately different fields so a client never
 			// resolves one as the other.
-			seen := make([]string, 0, len(targets[maintenance.JobNameDigestRefresh]))
-			for _, node := range targets[maintenance.JobNameDigestRefresh] {
+			seen := make([]string, 0, len(targets[maintenance.JobNameDigestRefresh].Nodes))
+			for _, node := range targets[maintenance.JobNameDigestRefresh].Nodes {
 				if node.NodeID != "" {
 					seen = append(seen, node.NodeID)
 
@@ -315,6 +329,13 @@ func TestResolveJobTargets_DigestRefresh_ByTargetKind(t *testing.T) {
 				if !containsString(seen, wanted) {
 					t.Errorf("target nodes = %v, want it to include %q", seen, wanted)
 				}
+			}
+
+			// The workloads a run would evaluate: one per enabled kind here, counted the way the
+			// run counts them, so the job page and a run's scanned count agree.
+			count := targets[maintenance.JobNameDigestRefresh].WorkloadCount
+			if count == nil || *count != testCase.wantWorkloads {
+				t.Errorf("WorkloadCount = %v, want %d", count, testCase.wantWorkloads)
 			}
 		})
 	}

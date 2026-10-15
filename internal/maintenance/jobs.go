@@ -45,6 +45,14 @@ const (
 	JobNamePrune         = "prune"
 )
 
+// Each job's key in the controller's config file. A file-managed job names its key rather than the
+// file's path, so the API never tells a viewer where the controller keeps its configuration.
+const (
+	configKeyDigestRefresh = "maintenance.digest_refresh"
+	configKeyImageScan     = "maintenance.image_scan"
+	configKeyPrune         = "maintenance.prune"
+)
+
 // jobSourceFile is the only JobDefinition.Source value — jobs are file-defined only through
 // v0.4b; UI-authored jobs are a later milestone.
 const jobSourceFile = "file"
@@ -76,6 +84,7 @@ type JobDefinition struct {
 	Concurrency  int
 	DryRun       bool
 	Source       string
+	ConfigKey    string                    // the job's key in the config file, e.g. maintenance.prune
 	Jitter       time.Duration             // prune only; scheduler start-delay upper bound
 	PruneTargets config.PruneTargetsConfig // prune only
 	PrunePolicy  config.PrunePolicyConfig  // prune only
@@ -106,6 +115,7 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Concurrency: concurrency,
 			DryRun:      cfg.DigestRefresh.DryRun,
 			Source:      jobSourceFile,
+			ConfigKey:   configKeyDigestRefresh,
 			Notify: NotifyPolicy{
 				OnSuccess: cfg.DigestRefresh.Notify.OnSuccess,
 				OnChange:  cfg.DigestRefresh.Notify.OnChange,
@@ -113,12 +123,13 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			},
 		},
 		{
-			Name:     JobNameImageScan,
-			Type:     JobTypeScan,
-			Enabled:  cfg.ImageScan.Enabled,
-			Schedule: cfg.ImageScan.Schedule,
-			Location: loc,
-			Source:   jobSourceFile,
+			Name:      JobNameImageScan,
+			Type:      JobTypeScan,
+			Enabled:   cfg.ImageScan.Enabled,
+			Schedule:  cfg.ImageScan.Schedule,
+			Location:  loc,
+			Source:    jobSourceFile,
+			ConfigKey: configKeyImageScan,
 			Notify: NotifyPolicy{
 				OnSuccess: cfg.ImageScan.Notify.OnSuccess,
 				OnFailure: cfg.ImageScan.Notify.OnFailure,
@@ -134,6 +145,7 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Concurrency:  concurrencyPerNode,
 			DryRun:       cfg.Prune.DryRun,
 			Source:       jobSourceFile,
+			ConfigKey:    configKeyPrune,
 			Jitter:       cfg.Prune.Jitter,
 			PruneTargets: cfg.Prune.Targets,
 			PrunePolicy:  cfg.Prune.Policy,

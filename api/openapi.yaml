@@ -2330,7 +2330,7 @@ components:
 
     Job:
       type: object
-      required: [name, type, source, enabled, schedule, targetNodes]
+      required: [name, type, source, configKey, enabled, schedule, notifyOnFailure, scope, targetNodes]
       properties:
         name:
           type: string
@@ -2344,6 +2344,13 @@ components:
           description: >
             v0.4a supports file-defined jobs only — configured via maintenance.* in the
             server config, read-only through the API.
+        configKey:
+          type: string
+          example: maintenance.digest_refresh
+          description: >
+            The job's key in the controller's config file. The file's path is never exposed: it
+            would tell every signed-in user, viewers included, where the controller keeps its
+            configuration.
         enabled:
           type: boolean
         schedule:
@@ -2359,6 +2366,18 @@ components:
             - $ref: "#/components/schemas/MaintenanceRun"
           nullable: true
           description: Most recent run for this job, if any; never includes targets.
+        notifyOnFailure:
+          type: boolean
+          description: Whether a failed run sends a notification (the job's notify.on_failure).
+        scope:
+          $ref: "#/components/schemas/JobScope"
+        workloadCount:
+          type: integer
+          nullable: true
+          description: >
+            digest_refresh only: the workloads a run would evaluate right now, through the same
+            discovery and label filters the run applies, so it matches a run's scanned count.
+            Absent for scan and prune, which have no workload set.
         prunePolicy:
           allOf:
             - $ref: "#/components/schemas/PrunePolicy"
@@ -2375,6 +2394,55 @@ components:
             prune: the resolved node list itself. digest_refresh: nodes hosting the
             label-filtered service set. scan: always empty — scan is controller-side and
             read-only, it never dispatches to a node.
+
+    JobScope:
+      type: object
+      description: >
+        What the job is configured to act on, as the config file selects it. digest_refresh sets
+        swarmServices and/or composeContainers, one per target kind it enables; prune sets nodes;
+        scan sets nothing — it checks every tracked image reference.
+      properties:
+        swarmServices:
+          $ref: "#/components/schemas/JobLabelSelector"
+        composeContainers:
+          $ref: "#/components/schemas/JobLabelSelector"
+        nodes:
+          $ref: "#/components/schemas/JobNodeSelector"
+
+    JobLabelSelector:
+      type: object
+      required: [includeLabels, excludeLabels]
+      properties:
+        includeLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Every key=value pair must match. Empty matches everything.
+        excludeLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Any matching key=value pair excludes the target.
+
+    JobNodeSelector:
+      type: object
+      required: [all, nodeIds, includeLabels, excludeLabels]
+      properties:
+        all:
+          type: boolean
+          description: "True for `nodes: all`; nodeIds is then empty."
+        nodeIds:
+          type: array
+          items:
+            type: string
+        includeLabels:
+          type: object
+          additionalProperties:
+            type: string
+        excludeLabels:
+          type: object
+          additionalProperties:
+            type: string
 
     JobTargetNode:
       type: object

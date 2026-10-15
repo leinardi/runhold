@@ -58,7 +58,7 @@ type runner interface {
 		jobName string,
 		opts maintenance.RunOptions,
 	) (maintenance.RunReport, error)
-	ResolveJobTargets(ctx context.Context) (map[string][]maintenance.JobTargetNode, error)
+	ResolveJobTargets(ctx context.Context) (map[string]maintenance.JobTargets, error)
 }
 
 type jobRunRequestJSON struct {
@@ -71,13 +71,18 @@ type jobRunAcceptedJSON struct {
 }
 
 type jobJSON struct {
-	Name     string              `json:"name"`
-	Type     string              `json:"type"`
-	Source   string              `json:"source"`
-	Enabled  bool                `json:"enabled"`
-	Schedule string              `json:"schedule"`
-	NextRun  *string             `json:"nextRun,omitempty"`
-	LastRun  *maintenanceRunJSON `json:"lastRun,omitempty"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Source    string `json:"source"`
+	ConfigKey string `json:"configKey"`
+	Enabled   bool   `json:"enabled"`
+	Schedule  string `json:"schedule"`
+	// NotifyOnFailure answers the job page's "On failure" row from the job's notify.on_failure.
+	NotifyOnFailure bool                `json:"notifyOnFailure"`
+	Scope           jobScopeJSON        `json:"scope"`
+	WorkloadCount   *int                `json:"workloadCount,omitempty"`
+	NextRun         *string             `json:"nextRun,omitempty"`
+	LastRun         *maintenanceRunJSON `json:"lastRun,omitempty"`
 	// PrunePolicy echoes the configured policy for the prune job (maintenance.md §10.6: policy
 	// keys must be visible on the job's own page, not only in a run/preview report). Only set for
 	// JobTypePrune; unlike MaintenanceRun.PrunePolicy this is the static config, always present.
@@ -85,6 +90,26 @@ type jobJSON struct {
 	// TargetNodes is the node set this job would currently target, with live agent
 	// reachability — always [] for scan (never dispatches).
 	TargetNodes []jobTargetNodeJSON `json:"targetNodes"`
+}
+
+// jobScopeJSON is what a job is configured to act on: one selector per target kind a
+// digest-refresh job enables, the node selector for prune, nothing for scan.
+type jobScopeJSON struct {
+	SwarmServices     *labelSelectorJSON `json:"swarmServices,omitempty"`
+	ComposeContainers *labelSelectorJSON `json:"composeContainers,omitempty"`
+	Nodes             *nodeSelectorJSON  `json:"nodes,omitempty"`
+}
+
+type labelSelectorJSON struct {
+	IncludeLabels map[string]string `json:"includeLabels"`
+	ExcludeLabels map[string]string `json:"excludeLabels"`
+}
+
+type nodeSelectorJSON struct {
+	All           bool              `json:"all"`
+	NodeIDs       []string          `json:"nodeIds"`
+	IncludeLabels map[string]string `json:"includeLabels"`
+	ExcludeLabels map[string]string `json:"excludeLabels"`
 }
 
 type jobTargetNodeJSON struct {
@@ -193,8 +218,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			prunePolicy = &policy
 		}
 
-		targetNodes := make([]jobTargetNodeJSON, 0, len(targetsByJob[def.Name]))
-		for _, node := range targetsByJob[def.Name] {
+		targets := targetsByJob[def.Name]
+
+		targetNodes := make([]jobTargetNodeJSON, 0, len(targets.Nodes))
+		for _, node := range targets.Nodes {
 			targetNodes = append(targetNodes, jobTargetNodeJSON{
 				NodeID:     node.NodeID,
 				AgentID:    node.AgentID,
@@ -204,19 +231,79 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		}
 
 		items = append(items, jobJSON{
-			Name:        def.Name,
-			Type:        string(def.Type),
-			Source:      def.Source,
-			Enabled:     def.Enabled,
-			Schedule:    def.Schedule,
-			NextRun:     nextRun,
-			LastRun:     lastRun,
-			PrunePolicy: prunePolicy,
-			TargetNodes: targetNodes,
+			Name:            def.Name,
+			Type:            string(def.Type),
+			Source:          def.Source,
+			ConfigKey:       def.ConfigKey,
+			Enabled:         def.Enabled,
+			Schedule:        def.Schedule,
+			NotifyOnFailure: def.Notify.OnFailure,
+			Scope:           jobScope(def),
+			WorkloadCount:   targets.WorkloadCount,
+			NextRun:         nextRun,
+			LastRun:         lastRun,
+			PrunePolicy:     prunePolicy,
+			TargetNodes:     targetNodes,
 		})
 	}
 
 	apierr.WriteJSON(resp, "encode response", jobListJSON{Items: items, Total: len(items)})
+}
+
+// jobScope reports the selectors a job's config sets, per job type.
+func jobScope(def *maintenance.JobDefinition) jobScopeJSON {
+	switch def.Type {
+	case maintenance.JobTypeDigestRefresh:
+		var scope jobScopeJSON
+
+		if def.Targets.SwarmServices.Enabled {
+			scope.SwarmServices = labelSelector(
+				def.Targets.SwarmServices.IncludeLabels,
+				def.Targets.SwarmServices.ExcludeLabels,
+			)
+		}
+
+		if def.Targets.ComposeContainers.Enabled {
+			scope.ComposeContainers = labelSelector(
+				def.Targets.ComposeContainers.IncludeLabels,
+				def.Targets.ComposeContainers.ExcludeLabels,
+			)
+		}
+
+		return scope
+	case maintenance.JobTypePrune:
+		nodes := &nodeSelectorJSON{
+			All:           def.PruneTargets.IsAll(),
+			NodeIDs:       []string{},
+			IncludeLabels: nonNilLabels(def.PruneTargets.IncludeLabels),
+			ExcludeLabels: nonNilLabels(def.PruneTargets.ExcludeLabels),
+		}
+		if !nodes.All {
+			nodes.NodeIDs = append(nodes.NodeIDs, def.PruneTargets.Nodes...)
+		}
+
+		return jobScopeJSON{Nodes: nodes}
+	case maintenance.JobTypeScan:
+	}
+
+	return jobScopeJSON{}
+}
+
+func labelSelector(include, exclude map[string]string) *labelSelectorJSON {
+	return &labelSelectorJSON{
+		IncludeLabels: nonNilLabels(include),
+		ExcludeLabels: nonNilLabels(exclude),
+	}
+}
+
+// nonNilLabels keeps an unset selector an empty object on the wire rather than null, which the
+// contract does not allow.
+func nonNilLabels(labelMap map[string]string) map[string]string {
+	if labelMap == nil {
+		return map[string]string{}
+	}
+
+	return labelMap
 }
 
 // Run handles POST /api/jobs/{jobName}/run.

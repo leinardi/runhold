@@ -4589,6 +4589,11 @@ export interface components {
              * @enum {string}
              */
             source: "file";
+            /**
+             * @description The job's key in the controller's config file. The file's path is never exposed: it would tell every signed-in user, viewers included, where the controller keeps its configuration.
+             * @example maintenance.digest_refresh
+             */
+            configKey: string;
             enabled: boolean;
             /** @description 5-field standard cron expression. */
             schedule: string;
@@ -4599,10 +4604,42 @@ export interface components {
             nextRun?: string | null;
             /** @description Most recent run for this job, if any; never includes targets. */
             lastRun?: components["schemas"]["MaintenanceRun"] | null;
+            /** @description Whether a failed run sends a notification (the job's notify.on_failure). */
+            notifyOnFailure: boolean;
+            scope: components["schemas"]["JobScope"];
+            /** @description digest_refresh only: the workloads a run would evaluate right now, through the same discovery and label filters the run applies, so it matches a run's scanned count. Absent for scan and prune, which have no workload set. */
+            workloadCount?: number | null;
             /** @description The job's configured policy (maintenance.md §10.6). Only set when type is prune; always present for a prune job regardless of whether it has ever run, unlike MaintenanceRun.prunePolicy which only appears on a live dry-run report. */
             prunePolicy?: components["schemas"]["PrunePolicy"];
             /** @description The node set this job would currently target, with live agent reachability. prune: the resolved node list itself. digest_refresh: nodes hosting the label-filtered service set. scan: always empty — scan is controller-side and read-only, it never dispatches to a node. */
             targetNodes: components["schemas"]["JobTargetNode"][];
+        };
+        /** @description What the job is configured to act on, as the config file selects it. digest_refresh sets swarmServices and/or composeContainers, one per target kind it enables; prune sets nodes; scan sets nothing — it checks every tracked image reference. */
+        JobScope: {
+            swarmServices?: components["schemas"]["JobLabelSelector"];
+            composeContainers?: components["schemas"]["JobLabelSelector"];
+            nodes?: components["schemas"]["JobNodeSelector"];
+        };
+        JobLabelSelector: {
+            /** @description Every key=value pair must match. Empty matches everything. */
+            includeLabels: {
+                [key: string]: string;
+            };
+            /** @description Any matching key=value pair excludes the target. */
+            excludeLabels: {
+                [key: string]: string;
+            };
+        };
+        JobNodeSelector: {
+            /** @description True for `nodes: all`; nodeIds is then empty. */
+            all: boolean;
+            nodeIds: string[];
+            includeLabels: {
+                [key: string]: string;
+            };
+            excludeLabels: {
+                [key: string]: string;
+            };
         };
         JobTargetNode: {
             /** @description The Swarm node this target runs on, empty when its host is not one — a plain Docker host has no node. `agentId` names the host in that case, and exactly one of the two is set, so an agent ID is never handed to a client that would resolve it as a node. */

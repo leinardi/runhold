@@ -35,6 +35,12 @@ const JOB_TYPE_BY_FIXTURE_ID: Record<string, Job['type']> = {
   'image-scan': 'scan',
   prune: 'prune',
 }
+// Each job's key in the controller's config file, as internal/maintenance names it.
+const CONFIG_KEY_BY_TYPE: Record<Job['type'], string> = {
+  digest_refresh: 'maintenance.digest_refresh',
+  scan: 'maintenance.image_scan',
+  prune: 'maintenance.prune',
+}
 
 function mapTargetOutcome(result: string): TargetResult['result'] {
   switch (result) {
@@ -213,13 +219,28 @@ function jobTargetNodes(fx: DLMaintenanceJob): JobTargetNode[] {
   }))
 }
 
+// The demo's jobs are configured with no label filters: the digest refresh takes both target kinds
+// whole, and prune every node.
+function jobScope(type: Job['type']): Job['scope'] {
+  const everything = { includeLabels: {}, excludeLabels: {} }
+  if (type === 'digest_refresh') return { swarmServices: everything, composeContainers: everything }
+  if (type === 'prune') return { nodes: { all: true, nodeIds: [], ...everything } }
+  return {}
+}
+
 function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
+  const type = JOB_TYPE_BY_FIXTURE_ID[fx.id]!
   return {
     name: JOB_NAME_BY_FIXTURE_ID[fx.id]!,
-    type: JOB_TYPE_BY_FIXTURE_ID[fx.id]!,
+    type,
     source: 'file',
+    configKey: CONFIG_KEY_BY_TYPE[type],
     enabled: fx.enabled,
     schedule: fx.cron,
+    notifyOnFailure: true,
+    scope: jobScope(type),
+    // Every Swarm service and Compose workload; a standalone container is no digest-refresh target.
+    workloadCount: type === 'digest_refresh' ? DL.workloads.filter(w => w.type !== 'Standalone').length : undefined,
     nextRun: fx.enabled ? relativeToISO(fx.nextAt) : null,
     lastRun: runs[0] ? stripTargets(runs[0]) : null,
     prunePolicy: fx.category === 'prune' && fx.policy ? toPrunePolicy(fx.policy) : undefined,

@@ -48,7 +48,7 @@ type fakeRunner struct {
 	runErr      error
 	asyncReport maintenance.RunReport
 	asyncErr    error
-	targetNodes map[string][]maintenance.JobTargetNode
+	targetNodes map[string]maintenance.JobTargets
 	targetsErr  error
 }
 
@@ -56,7 +56,7 @@ func (f *fakeRunner) Jobs() []maintenance.JobDefinition { return f.jobs }
 
 func (f *fakeRunner) ResolveJobTargets(
 	_ context.Context,
-) (map[string][]maintenance.JobTargetNode, error) {
+) (map[string]maintenance.JobTargets, error) {
 	return f.targetNodes, f.targetsErr
 }
 
@@ -197,10 +197,18 @@ func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 				Source:   "file",
 			},
 		},
-		targetNodes: map[string][]maintenance.JobTargetNode{
-			"digest-refresh": {{NodeID: "node-1", Hostname: "node-1.local", AgentState: "online"}},
-			"image-scan":     {},
-			"prune":          {{NodeID: "node-2", Hostname: "node-2.local", AgentState: "offline"}},
+		targetNodes: map[string]maintenance.JobTargets{
+			"digest-refresh": {
+				Nodes: []maintenance.JobTargetNode{
+					{NodeID: "node-1", Hostname: "node-1.local", AgentState: "online"},
+				},
+			},
+			"image-scan": {Nodes: []maintenance.JobTargetNode{}},
+			"prune": {
+				Nodes: []maintenance.JobTargetNode{
+					{NodeID: "node-2", Hostname: "node-2.local", AgentState: "offline"},
+				},
+			},
 		},
 	}
 	sched := &fakeScheduler{}
@@ -243,6 +251,90 @@ func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
 	require.Len(t, prune.TargetNodes, 1)
 	assert.Equal(t, "node-2", prune.TargetNodes[0].NodeID)
 	assert.Equal(t, "offline", prune.TargetNodes[0].AgentState)
+}
+
+// The job page states what each job acts on and where it is configured: the config key, never the
+// config file's path, which would tell every viewer where the controller keeps its configuration.
+func TestList_ReturnsScopeConfigKeyAndWorkloadCount(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		DigestRefresh: config.DigestRefreshJobConfig{
+			Schedule: "0 2 * * *",
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{
+					Enabled:       true,
+					IncludeLabels: map[string]string{"runhold.scope": "core"},
+				},
+			},
+			Notify: config.DigestRefreshNotifyConfig{OnFailure: true},
+		},
+		ImageScan: config.ImageScanJobConfig{Schedule: "30 8 * * *"},
+		Prune: config.PruneJobConfig{
+			Schedule: "30 4 * * 0",
+			Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		},
+	})
+	require.NoError(t, err)
+
+	workloads := 42
+	rnr := &fakeRunner{
+		jobs: jobs,
+		targetNodes: map[string]maintenance.JobTargets{
+			maintenance.JobNameDigestRefresh: {
+				Nodes:         []maintenance.JobTargetNode{},
+				WorkloadCount: &workloads,
+			},
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	apiJobs.New(rnr, &fakeScheduler{}, queries).List(
+		rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/jobs", http.NoBody))
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	body := apitest.Decode[struct {
+		Items []map[string]any `json:"items"`
+	}](t, rec)
+
+	byName := make(map[string]map[string]any, len(body.Items))
+	for _, item := range body.Items {
+		name, isString := item["name"].(string)
+		require.True(t, isString, "name = %v", item["name"])
+
+		byName[name] = item
+	}
+
+	digest := byName[maintenance.JobNameDigestRefresh]
+	assert.Equal(t, "maintenance.digest_refresh", digest["configKey"])
+	assert.Equal(t, true, digest["notifyOnFailure"])
+	assert.InDelta(t, 42, digest["workloadCount"], 0)
+	assert.Equal(t, map[string]any{
+		"swarmServices": map[string]any{
+			"includeLabels": map[string]any{"runhold.scope": "core"},
+			"excludeLabels": map[string]any{},
+		},
+	}, digest["scope"])
+
+	scan := byName[maintenance.JobNameImageScan]
+	assert.Equal(t, "maintenance.image_scan", scan["configKey"])
+	assert.Equal(t, map[string]any{}, scan["scope"])
+	assert.NotContains(t, scan, "workloadCount")
+
+	prune := byName[maintenance.JobNamePrune]
+	assert.Equal(t, "maintenance.prune", prune["configKey"])
+	assert.Equal(t, map[string]any{
+		"nodes": map[string]any{
+			"all":           true,
+			"nodeIds":       []any{},
+			"includeLabels": map[string]any{},
+			"excludeLabels": map[string]any{},
+		},
+	}, prune["scope"])
 }
 
 func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {

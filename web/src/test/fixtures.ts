@@ -151,8 +151,11 @@ export function makeJob(overrides: Partial<Schemas['Job']> = {}): Schemas['Job']
     name: 'digest-refresh',
     type: 'digest_refresh',
     source: 'file',
+    configKey: 'maintenance.digest_refresh',
     enabled: true,
     schedule: '0 4 * * *',
+    notifyOnFailure: false,
+    scope: { swarmServices: { includeLabels: {}, excludeLabels: {} } },
     targetNodes: [],
     ...overrides,
   }

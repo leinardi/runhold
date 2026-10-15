@@ -44,7 +44,17 @@ type JobTargetNode struct {
 	AgentState string
 }
 
-// ResolveJobTargets returns the current target node set for every configured job, keyed by job
+// JobTargets is what a job would currently act on: the nodes it reaches and, for a job that acts on
+// workloads, how many of them.
+type JobTargets struct {
+	Nodes []JobTargetNode
+	// WorkloadCount is the number of workloads a digest-refresh run would evaluate right now — the
+	// same discovery and label filters the run applies, so it matches a run's scanned count. Nil for
+	// a job that acts on nodes (prune) or reads registries (scan): neither has a workload set.
+	WorkloadCount *int
+}
+
+// ResolveJobTargets returns the current targets for every configured job, keyed by job
 // name. It fetches nodes/services/agents once regardless of how many jobs exist — reused against
 // each job's own filters — rather than letting each job's resolution re-query independently.
 //
@@ -54,7 +64,7 @@ type JobTargetNode struct {
 //     node, Compose workloads owned by an agent, or both. A kind that is disabled contributes no
 //     nodes, because the job will never dispatch to them.
 //   - prune: the resolved node list itself (discoverPruneTargets).
-func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string][]JobTargetNode, error) {
+func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string]JobTargets, error) {
 	nodes, err := rn.queries.ListNodes(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list nodes: %w", err)
@@ -101,18 +111,20 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string][]JobTarget
 		}
 	}
 
-	result := make(map[string][]JobTargetNode, len(rn.jobs))
+	result := make(map[string]JobTargets, len(rn.jobs))
 
 	for name := range rn.jobs {
 		job := rn.jobs[name]
 
 		switch job.Type {
 		case JobTypeScan:
-			result[name] = []JobTargetNode{}
+			result[name] = JobTargets{Nodes: []JobTargetNode{}}
 		case JobTypePrune:
-			result[name] = pruneTargetNodes(filterPruneTargets(nodes, &job), agentStatus)
+			result[name] = JobTargets{
+				Nodes: pruneTargetNodes(filterPruneTargets(nodes, &job), agentStatus),
+			}
 		case JobTypeDigestRefresh:
-			result[name] = digestRefreshNodes(
+			result[name] = digestRefreshTargets(
 				&job, services, containers, agentByID, nodeByAgentID, agentStatus)
 		}
 	}
@@ -159,54 +171,72 @@ func pruneTargetNodes(nodes []db.Node, agentStatus map[string]string) []JobTarge
 	return targets
 }
 
-// digestRefreshNodes is the node set a digest-refresh job would act on, from the kinds it enables.
+// digestRefreshTargets is the node set a digest-refresh job would act on, and how many workloads,
+// from the kinds it enables.
 //
 // Both halves are gated, because a job that names one kind must not be reported as targeting the
 // other's nodes: a Compose-only job shown as covering every Swarm-service node would describe work
 // it will never do, and the nodes its Compose targets actually live on would be missing.
-func digestRefreshNodes(
+func digestRefreshTargets(
 	job *JobDefinition,
 	services []db.Service,
 	containers []db.Container,
 	agents map[string]*db.Agent,
 	nodeByAgentID map[string]*db.Node,
 	agentStatus map[string]string,
-) []JobTargetNode {
+) JobTargets {
 	targets := []JobTargetNode{}
 	seen := map[string]bool{}
+	workloads := 0
 
 	if job.Targets.SwarmServices.Enabled {
-		targets = appendTargetNodes(targets, seen, digestRefreshTargetNodes(
-			filterDigestRefreshTargets(services, job), nodeByAgentID, agentStatus))
+		inScope := filterDigestRefreshTargets(services, job)
+		workloads += len(inScope)
+		targets = appendTargetNodes(
+			targets,
+			seen,
+			digestRefreshTargetNodes(inScope, nodeByAgentID, agentStatus),
+		)
 	}
 
 	if job.Targets.ComposeContainers.Enabled {
+		inScope := composeTargetsInScope(job, containers)
+		workloads += len(inScope)
 		targets = appendTargetNodes(targets, seen,
-			composeTargetNodes(job, containers, agents, nodeByAgentID, agentStatus))
+			composeTargetNodes(inScope, agents, nodeByAgentID, agentStatus))
 	}
 
-	return targets
+	return JobTargets{Nodes: targets, WorkloadCount: &workloads}
 }
 
-// composeTargetNodes is the nodes this job's Compose workloads run on.
+// composeTargetsInScope is the Compose workloads this job's label filters admit — every one of
+// them is a line in a run, whether or not its host can be resolved.
+func composeTargetsInScope(job *JobDefinition, containers []db.Container) []composeTarget {
+	candidates := composeTargets(containers)
+	inScope := make([]composeTarget, 0, len(candidates))
+
+	for idx := range candidates {
+		if matchesLabels(labels.DecodeJSON(candidates[idx].labels),
+			job.Targets.ComposeContainers.IncludeLabels,
+			job.Targets.ComposeContainers.ExcludeLabels) {
+			inScope = append(inScope, candidates[idx])
+		}
+	}
+
+	return inScope
+}
+
+// composeTargetNodes is the nodes the given Compose workloads run on.
 func composeTargetNodes(
-	job *JobDefinition,
-	containers []db.Container,
+	candidates []composeTarget,
 	agents map[string]*db.Agent,
 	nodeByAgentID map[string]*db.Node,
 	agentStatus map[string]string,
 ) []JobTargetNode {
-	candidates := composeTargets(containers)
 	targets := make([]JobTargetNode, 0, len(candidates))
 
 	for idx := range candidates {
 		target := &candidates[idx]
-
-		if !matchesLabels(labels.DecodeJSON(target.labels),
-			job.Targets.ComposeContainers.IncludeLabels,
-			job.Targets.ComposeContainers.ExcludeLabels) {
-			continue
-		}
 
 		node, bound := nodeByAgentID[target.agentID]
 		if bound {
