@@ -9197,17 +9197,80 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenanceJobDetailPage.vue:288-303: the substatus reads the human cadence (scheduleLine), next run, the last-run outcome and 'last run' at its absolute time, as maintenance.md:78-80 and the kit",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx header substatus: the cadence through cadenceOf(m), \"Daily · 02:00\", as the job card reads it; decided by the user on 2026-10-15 when the Vue fix left the kit's \"UTC\" as the only difference, following the job-card-content ruling that the API exposes no timezone",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the header cadence without a time zone",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "98ac18ff3152": "*",
           "9b4e1edb8cb6": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "e3cc3caa-6973-49f0-bfda-9d2c582c943a",
+          "finishedAt": "2026-10-15T19:03:46.534Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "job-display-names",

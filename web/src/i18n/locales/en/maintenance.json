@@ -110,6 +110,7 @@
       "actionsAriaLabel": "Actions for {name}",
       "fileManagedReason": "Configured by file — UI editing disabled",
       "notFound": "Job not found.",
+      "schedulePaused": "schedule paused",
       "viewAuditEntries": "View audit entries →",
       "runNotFound": "The linked run ({runId}) could not be found for this job.",
       "action": {

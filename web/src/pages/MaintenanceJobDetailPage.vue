@@ -43,7 +43,7 @@ import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { useJobSignals } from '@/composables/useJobSignals'
 import { describeCron } from '@/lib/cron'
-import { runStatusToOutcome, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
+import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
@@ -52,9 +52,8 @@ import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import Pager from '@/components/Pager.vue'
-import RelTime from '@/components/RelTime.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
-import RunOutcome from '@/components/maintenance/RunOutcome.vue'
+import JobSubstatus from '@/components/maintenance/JobSubstatus.vue'
 import TargetResultsTable from '@/components/maintenance/TargetResultsTable.vue'
 import RunHistoryTable from '@/components/maintenance/RunHistoryTable.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
@@ -281,28 +280,7 @@ function goBack() {
             <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
             <span class="typechip lg">{{ t(`maintenance.type.${job.type}`) }}</span>
           </h1>
-          <div class="wl-substatus">
-            <span
-              class="pill"
-              :class="job.enabled ? 'ok' : 'neutral'"
-            >
-              {{ job.enabled ? t('maintenance.row.enabled') : t('maintenance.row.disabled') }}
-            </span>
-            <span class="sep">·</span>
-            <span class="mono">{{ job.schedule }}</span>
-            <template v-if="job.lastRun">
-              <span class="sep">·</span>
-              <RunOutcome
-                v-if="job.lastRun.status !== 'running'"
-                :outcome="runStatusToOutcome(job.lastRun.status)"
-              />
-              <span
-                v-else
-                class="run-outcome would"
-              >{{ t('maintenance.outcome.running') }}</span>
-              <RelTime :value="job.lastRun.startedAt" />
-            </template>
-          </div>
+          <JobSubstatus :job="job" />
         </div>
         <div
           v-else-if="jobsPending"
@@ -600,15 +578,6 @@ function goBack() {
   margin-left: var(--space-2);
   vertical-align: middle;
 }
-
-.sep {
-  color: var(--fg-faint);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
 
 .item-danger {
   color: var(--danger-fg);
