@@ -17641,20 +17641,20 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx:420-428: Authentication (auth mode, API token files), RBAC (actor / token name · role table) and Maintenance config source (file-defined configuration) render the read-only sections Vue shows instead of the placeholder",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Settings.jsx Authentication, RBAC and Maintenance config source sections in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/activity-settings.md: a subsection each for Authentication (the configured auth mode and API token files, read-only), RBAC (role per actor or token, derived from the auth mode) and Maintenance config source (jobs are file-defined; no in-console editor)",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/authentication": {
           "cf84d3c9bddb": "*"
@@ -17667,7 +17667,194 @@
           "8f570014751f": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "d87c0df3-e7cc-4c55-881a-d0c57ed4b68d",
+          "finishedAt": "2026-10-15T16:34:14.502Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "settings-rbac-table",
+      "title": "Settings RBAC table: the kit draws it as the shared .tbl (10/14px header padding, surface header background, subtle header colour); Vue as the one-off .set-tbl (6/8px, transparent, muted)",
+      "match": {
+        "scenarios": [
+          "settings/rbac"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > columnheader \"(Actor / token name|Role)\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md § RBAC",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx RbacSection",
+          "says": "<div className=\"tbl-wrap\"><table className=\"tbl\">, roles as Pill (info for Admin, neutral for Viewer)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsRbacSection.vue:52, :74; settingsSection.css .set-tbl",
+          "says": "<table class=\"set-tbl\">, the only table on .set-tbl; Registries and Terminal policy already use .tbl"
+        },
+        "notes": "Surfaced when settings-placeholder-sections gave the kit its real RBAC section."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The RBAC table is a table like every other in the console: the shared .tbl, as Registries and Terminal policy already are; .set-tbl is a one-off.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsRbacSection.vue: both role tables are .tbl inside .tbl-wrap, as Settings.jsx RbacSection; the .set-tbl rules in settingsSection.css go with their last user",
+          "done": false
+        }
+      ],
+      "owned": {
+        "settings/rbac": {
+          "18bf53ab830b": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "325b901c513d": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "373f33ea2ec2": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "44afbcaf0f36": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "4d5813a6a660": "*",
+          "5c194cdd8c78": "*",
+          "5c5c5d3f1b27": "*",
+          "6bffd801cdd4": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "8220f399bb4d": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "860bdf2ad305": "*",
+          "876234499d68": "*",
+          "967f011c3311": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "992a73ae0ee7": "*",
+          "a389867d842f": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "adf685e868f6": "*",
+          "d0df270935e4": "*",
+          "dd35048fcd4f": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "e2a360e30ce0": "*",
+          "e39d8a9919e5": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "e8627fd15408": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "f12c5ffc7345": "*",
+          "fb595a18b943": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "resolution": null,
+      "status": "decided"
     },
     {
       "id": "settings-registries-copy",

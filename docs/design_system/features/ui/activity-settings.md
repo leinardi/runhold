@@ -172,6 +172,26 @@ section buttons) and a right pane (a single `.card`).
 Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance
 config source, Terminal policy, Audit sinks, Appearance.
 
+### Authentication
+
+Read-only: one `.set-row` with the configured **Auth mode** (`ServerInfo.authMode`) — reverse proxy
+(trusted header), local admin (bcrypt password file), API tokens (bearer token files) or none
+(development only). In reverse-proxy mode a second row names the trusted header that carries the
+username. The mode is set in the controller's config file ([Configuration § Authentication
+Mode](../configuration.md#1311-authentication-mode-authmode)); there is no in-console editor.
+
+### RBAC
+
+Read-only: the role each actor holds, derived from the auth mode — one row per API token name in
+`api_tokens` mode, one per role-map actor in `reverse_proxy` mode, each with an Admin or Viewer
+role. A mode with no role assignments shows an empty state instead of an empty table.
+
+### Maintenance config source
+
+Maintenance jobs are file-defined configuration (`maintenance:` in the controller's config file,
+[Configuration § Config File First](../configuration.md#131-config-file-first)), so the section is
+an empty state saying so; there is no in-console job editor.
+
 ### Agents
 
 The enrolment and fleet surface — **not** a second agent-health page. Agent health is read on
@@ -236,9 +256,8 @@ has no node, so Nodes is unaffected — which is again why this surface exists s
 ships the section offers no enrolment affordance rather than carrying a button that does nothing;
 revoke, which needs no new flow, is live.
 
-Only the **Appearance** section is wired up in the kit. In the product, Appearance, **Registries**
-and **Terminal policy** (below) are live; the remaining sections render a placeholder empty state —
-see [Error, empty, and loading states](error-empty-loading-states.md).
+Every section renders its real content in both the kit and the product; none is a placeholder.
+Empty states follow [Error, empty, and loading states](error-empty-loading-states.md).
 
 At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a
 horizontally wrapping row of buttons.

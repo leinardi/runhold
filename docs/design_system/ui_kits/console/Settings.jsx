@@ -367,6 +367,66 @@ function AgentsSection({ data, onRevokeAgent }) {
   );
 }
 
+/* ---- Authentication, RBAC, Maintenance config source — read-only views of
+   what the controller's config file says. Auth mode, tokens and jobs are all
+   file-defined, so none of these sections offers an edit. The fixture runs in
+   api_tokens mode with two bearer-token files. */
+const API_TOKENS = [
+  { name: "admin-token", role: "admin" },
+  { name: "ci-viewer", role: "viewer" },
+];
+
+function AuthenticationSection() {
+  return (
+      <div>
+        <SecHead title="Authentication" desc="How the controller authenticates incoming requests." />
+        <SetRow label="Auth mode" help="How the controller authenticates incoming requests.">
+          <span style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)", whiteSpace: "nowrap" }}>
+            API tokens (bearer token files)
+          </span>
+        </SetRow>
+      </div>
+  );
+}
+
+/* Role per token name, as the auth mode derives it; reverse_proxy lists its
+   role map's actors the same way. */
+function RbacSection() {
+  return (
+      <div>
+        <SecHead title="RBAC" desc="Role assignments derived from the configured auth mode." />
+        <div className="tbl-wrap" style={{ marginTop: "var(--space-3)" }}>
+          <table className="tbl">
+            <thead>
+            <tr>
+              <th>Actor / token name</th>
+              <th>Role</th>
+            </tr>
+            </thead>
+            <tbody>
+            {API_TOKENS.map((tok) => (
+                <tr key={tok.name}>
+                  <td>{tok.name}</td>
+                  <td><Pill variant={tok.role === "admin" ? "info" : "neutral"}>{tok.role === "admin" ? "Admin" : "Viewer"}</Pill></td>
+                </tr>
+            ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+  );
+}
+
+function MaintenanceSourceSection() {
+  return (
+      <div>
+        <SecHead title="Maintenance config source" desc="Where scheduled maintenance jobs are defined." />
+        <SetEmpty icon="git-branch" title="File-defined configuration"
+                  body="Maintenance jobs are file-defined configuration. A UI job editor arrives in a future release." />
+      </div>
+  );
+}
+
 /* ---- Notifications — file-defined config, no in-console editor ----------- */
 function NotificationsSection() {
   return (
@@ -393,7 +453,6 @@ function SetEmpty({ icon, title, body, cta }) {
 
 function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
-  const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
 
   function renderSection() {
     switch (section) {
@@ -405,6 +464,12 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
         return <AgentsSection data={data} onRevokeAgent={onRevokeAgent} />;
       case "terminal":
         return <TerminalSection onEndSession={onEndSession} />;
+      case "authentication":
+        return <AuthenticationSection />;
+      case "rbac":
+        return <RbacSection />;
+      case "maintenance":
+        return <MaintenanceSourceSection />;
       case "notifications":
         return <NotificationsSection />;
       case "audit":
@@ -418,14 +483,7 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
             </div>
         );
       default:
-        return (
-            <div>
-              <SecHead title={meta.label}
-                       desc="Part of the settings information architecture from the spec." />
-              <SetEmpty icon={meta.icon} title={meta.label}
-                        body="Part of the settings information architecture from the spec — a placeholder for the real configuration surface." />
-            </div>
-        );
+        return null;
     }
   }
 
