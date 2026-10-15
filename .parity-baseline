@@ -54,10 +54,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	node/castor	content	main	changed	text "…yet. Runhold asks castor’s agent for a dry run of…" → "…yet. Runhold asks castor's agent for a dry run of…"	present when the harness was adopted
 *	node/helios	content	main	changed	text "… worker · Docker 27.3 · — reclaimable · heartbeat 6m ago This node’s agent is unreachable. …" → "… worker · Docker 27.3 · heartbeat 6m ago This node's a…	present when the harness was adopted
 *	node/helios	content	main	changed	text "…unavailable while helios ’s agent is offline. Rece…" → "…unavailable while helios's agent is offline. Rece…"	present when the harness was adopted
-*	nodes	style	main > button "Open node castor"	height	249.0px → 242.0px	present when the harness was adopted
-*	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted
-*	nodes	style	main > button "Open node pollux"	height	249.0px → 242.0px	present when the harness was adopted
-*	nodes	style	main > button "Open node rhea"	height	249.0px → 242.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	height	39.0px → 34.0px	present when the harness was adopted
 *	resources/images	style	main > button "Size"	width	74.2px → 68.2px	present when the harness was adopted
 *	resources/images	style	main > columnheader "Size"	width	74.2px → 68.2px	present when the harness was adopted

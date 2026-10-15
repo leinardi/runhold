@@ -330,7 +330,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .bar-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
 }
 
 .lab {
@@ -410,9 +410,9 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .ncard-foot {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-2-5);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
 
