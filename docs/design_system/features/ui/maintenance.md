@@ -95,8 +95,10 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
       policy keys in mono with a plain-language gloss (`until=168h`, `volumes=false`,
       `all_images=false`) and a "Never touched" line.
     - **Schedule** (col-4) — cadence, next run (absolute, mono), overlap rule, on-failure behaviour,
-      and **config source**: either *"Created in Runhold by \<actor\>"* (UI-managed) or the config
-      file path with *"UI editing disabled — this file is the source of truth."* File-managed jobs
+      and **config source**: either *"Created in Runhold by \<actor\>"* (UI-managed) or the job's
+      config key (`maintenance.digest_refresh`) with *"UI editing disabled — this file is the source
+      of truth."* — never the config file's path, which would tell every signed-in user, viewers
+      included, where the controller keeps its configuration. File-managed jobs
       disable Enable/Disable, Edit schedule, and Delete with that reason; Run now and Dry run remain
       available.
     - **Last run outcome** (col-12) — outcome + timestamp + trigger + duration in the header; the
