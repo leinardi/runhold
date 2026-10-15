@@ -2003,6 +2003,9 @@ button {
     color: var(--fg-subtle);
     background: none;
     border: none;
+    /* A link in all but element: no UA button padding or line box. */
+    padding: 0;
+    line-height: inherit;
 }
 
 .dash-link:hover {
