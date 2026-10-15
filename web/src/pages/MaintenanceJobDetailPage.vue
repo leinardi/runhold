@@ -23,8 +23,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import {
-  GitCompare,
-  ScanSearch,
   Trash2,
   Play,
   Loader2,
@@ -33,8 +31,6 @@ import {
   Power,
   PenLine,
   Copy,
-  Clock,
-  Layers,
   History,
   Server,
 } from '@lucide/vue'
@@ -42,19 +38,19 @@ import { maintenanceKeys, listJobs, listMaintenanceRuns, getMaintenanceRun, type
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { useJobSignals } from '@/composables/useJobSignals'
-import { describeCron } from '@/lib/cron'
 import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
 import Section from '@/components/detail/Section.vue'
-import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import Pager from '@/components/Pager.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import JobSubstatus from '@/components/maintenance/JobSubstatus.vue'
-import TargetResultsTable from '@/components/maintenance/TargetResultsTable.vue'
+import JobScopeSection from '@/components/maintenance/JobScopeSection.vue'
+import JobScheduleSection from '@/components/maintenance/JobScheduleSection.vue'
+import JobLastRunSection from '@/components/maintenance/JobLastRunSection.vue'
 import RunHistoryTable from '@/components/maintenance/RunHistoryTable.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
@@ -82,8 +78,6 @@ const { data: jobsData, isPending: jobsPending } = useQuery({
 })
 
 const job = computed<Job | undefined>(() => jobsData.value?.items.find(j => j.name === jobName.value))
-
-const TYPE_ICON = { digest_refresh: GitCompare, scan: ScanSearch, prune: Trash2 } as const
 
 // Full report for the job's last run (list-level Job.lastRun never includes per-target detail).
 const { data: lastRunFull, isPending: lastRunPending } = useQuery({
@@ -134,67 +128,6 @@ const pinnedRun = computed(() => {
 const displayRuns = computed(() => (pinnedRun.value ? [pinnedRun.value, ...historyRuns.value] : historyRuns.value))
 
 const signals = useJobSignals(job, lastRunFull)
-
-const scheduleLine = computed(() => (job.value ? describeCron(job.value.schedule) : ''))
-
-// Policy keys shown in the config file's own spelling (snake_case), not the camelCase JSON
-// field name — operators read these against maintenance.yaml, not the API response.
-const POLICY_BOOL_KEYS = [
-  ['containers', 'containers'],
-  ['networks', 'networks'],
-  ['images', 'images'],
-  ['buildCache', 'build_cache'],
-  ['allImages', 'all_images'],
-  ['volumes', 'volumes'],
-] as const
-
-// fallow-ignore-next-line complexity
-function prunePolicyRows(policy: Job['prunePolicy']) {
-  if (!policy) return []
-  const rows: { k: string; v: string; mono: boolean }[] = [
-    {
-      k: t('maintenance.detail.policy.until.label'),
-      v: policy.until
-        ? `until=${policy.until} — ${t('maintenance.detail.policy.until.onGloss', { value: policy.until })}`
-        : `until=— — ${t('maintenance.detail.policy.until.offGloss')}`,
-      mono: true,
-    },
-  ]
-  for (const [field, configKey] of POLICY_BOOL_KEYS) {
-    const value = policy[field]
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    const label = t(`maintenance.detail.policy.${field}.label`)
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    const gloss = t(`maintenance.detail.policy.${field}.${value ? 'onGloss' : 'offGloss'}`)
-    rows.push({ k: label, v: `${configKey}=${value} — ${gloss}`, mono: true })
-  }
-  return rows
-}
-
-const scopeRows = computed(() => {
-  if (!job.value) return []
-  const rows = [
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    { k: t('maintenance.detail.fields.type'), v: t(`maintenance.type.${job.value.type}`) },
-    { k: t('maintenance.detail.fields.source'), v: t('maintenance.detail.fields.sourceFile'), mono: true },
-  ]
-  if (job.value.type === 'prune') {
-    rows.push(...prunePolicyRows(job.value.prunePolicy))
-    rows.push({ k: t('maintenance.detail.fields.neverTouched'), v: t('maintenance.detail.fields.neverTouchedValue'), mono: false })
-  }
-  return rows
-})
-
-const scheduleRows = computed(() => {
-  if (!job.value) return []
-  return [
-    { k: t('maintenance.detail.fields.cadence'), v: scheduleLine.value },
-    { k: t('maintenance.detail.fields.cron'), v: job.value.schedule, mono: true },
-    { k: t('maintenance.detail.fields.nextRun'), v: job.value.enabled ? (job.value.nextRun ?? '—') : t('maintenance.row.paused'), mono: true },
-    { k: t('maintenance.detail.fields.overlap'), v: t('maintenance.detail.fields.overlapValue') },
-    { k: t('maintenance.detail.fields.configSource'), v: t('maintenance.detail.fields.sourceFile') },
-  ]
-})
 
 // Run now / dry run / admin gating
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
@@ -427,64 +360,19 @@ function goBack() {
 
       <div class="wd-grid">
         <div class="col-8">
-          <Section :title="t('maintenance.detail.sections.scope')">
-            <template #icon>
-              <Layers :size="16" />
-            </template>
-            <KV :rows="scopeRows" />
-            <p class="scope-note">
-              <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-              {{ t(`maintenance.detail.scopeNote.${job.type}`) }}
-            </p>
-          </Section>
+          <JobScopeSection :job="job" />
         </div>
 
         <div class="col-4">
-          <Section :title="t('maintenance.detail.sections.schedule')">
-            <template #icon>
-              <Clock :size="16" />
-            </template>
-            <KV :rows="scheduleRows" />
-          </Section>
+          <JobScheduleSection :job="job" />
         </div>
 
         <div class="col-12">
-          <Section :title="t('maintenance.detail.sections.lastRunOutcome')">
-            <template #icon>
-              <component
-                :is="TYPE_ICON[job.type]"
-                :size="16"
-              />
-            </template>
-            <template #right>
-              <router-link
-                :to="
-                  (lastRunFull ?? job.lastRun)
-                    ? { path: '/activity', query: { runId: (lastRunFull ?? job.lastRun)!.runId } }
-                    : '/activity'
-                "
-                class="view-audit-link"
-              >
-                {{ t('maintenance.detail.viewAuditEntries') }}
-              </router-link>
-            </template>
-            <div
-              v-if="lastRunPending"
-              class="section-loading"
-            >
-              {{ t('common.loading') }}
-            </div>
-            <TargetResultsTable
-              v-else-if="lastRunFull"
-              :rows="lastRunFull.targets ?? []"
-            />
-            <p
-              v-else
-              class="scope-note"
-            >
-              {{ t('maintenance.row.noRunsYet') }}
-            </p>
-          </Section>
+          <JobLastRunSection
+            :job="job"
+            :run="lastRunFull"
+            :pending="lastRunPending"
+          />
         </div>
 
         <div class="col-12">
@@ -585,28 +473,6 @@ function goBack() {
 
 .item-danger:hover {
   background: var(--danger-bg);
-}
-
-.scope-note {
-  margin-top: var(--space-3);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-}
-
-.section-loading {
-  padding: var(--space-4);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
-
-.view-audit-link {
-  font-size: var(--text-caption);
-  color: var(--action-primary);
-  text-decoration: none;
-}
-
-.view-audit-link:hover {
-  text-decoration: underline;
 }
 
 .run-not-found-note {

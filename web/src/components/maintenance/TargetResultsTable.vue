@@ -18,7 +18,6 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TargetResult } from '@/api/maintenance'
 import { targetResultToOutcome, wouldLabelKey } from '@/lib/maintenanceOutcome'
@@ -26,17 +25,13 @@ import { formatPruneResultDetail } from '@/lib/pruneFormat'
 import RunOutcome from './RunOutcome.vue'
 import NodeChip from '@/components/NodeChip.vue'
 
-const props = withDefaults(defineProps<{
+defineProps<{
   rows: TargetResult[]
-  maxRows?: number
-}>(), {
-  maxRows: undefined,
-})
+  /** A trailing line for the targets the rows do not list, worded by the caller. */
+  more?: string | null
+}>()
 
 const { t } = useI18n()
-
-const visibleRows = computed(() => (props.maxRows ? props.rows.slice(0, props.maxRows) : props.rows))
-const hiddenCount = computed(() => props.rows.length - visibleRows.value.length)
 
 function wouldLabel(row: TargetResult): string | undefined {
   const key = wouldLabelKey(row.result)
@@ -66,7 +61,7 @@ function detailText(row: TargetResult): string {
       </thead>
       <tbody>
         <tr
-          v-for="(row, index) in visibleRows"
+          v-for="(row, index) in rows"
           :key="row.targetId || row.serviceId || index"
         >
           <td
@@ -102,10 +97,10 @@ function detailText(row: TargetResult): string {
       </tbody>
     </table>
     <div
-      v-if="hiddenCount > 0"
+      v-if="more"
       class="tgt-more mono"
     >
-      {{ t('maintenance.targets.more', { n: hiddenCount }) }}
+      {{ more }}
     </div>
   </div>
 </template>

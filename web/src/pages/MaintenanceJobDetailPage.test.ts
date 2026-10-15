@@ -479,7 +479,7 @@ describe('MaintenanceJobDetailPage', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const link = wrapper.find('.view-audit-link')
+    const link = wrapper.findAll('a').find((a) => a.text() === 'View audit entries')!
     expect(link.attributes('href')).toContain('runId=run-1')
   })
 })

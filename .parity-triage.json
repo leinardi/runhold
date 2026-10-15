@@ -9616,25 +9616,30 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenanceJobDetailPage.vue:174-197, :452-509 (and the Job API where a field is missing): Scope & targets shows scope, the workload count across the target nodes, clickable node chips with a wifi-off mark on offline nodes, policy exclusions and what a run does; Schedule shows the on-failure behaviour and the config file path with 'UI editing disabled — this file is the source of truth.'; Last run outcome carries outcome · time · trigger · duration in its header, the summary count line, the 'N more targets · no change' line and a 'View audit entries' footer link (maintenance.md:91-105)",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/maintenance.md:97-100: a file-managed job's config source names its config key, not the config file path, so the console never discloses the controller's filesystem (decided 2026-10-15)",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx Config source row and data.js configSource: the job's config key instead of /config/runhold.yaml; the Workloads count and policy-exclusion count computed from the fixture instead of the literal 42 and 2",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the kit changes in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "Phase 2, decided by the user on 2026-10-15 as its own follow-up: the live policy-exclusion count and collapsing up-to-date targets into the \"N more targets · no change\" line need runner and TargetResult changes; recorded in docs/STATUS.md and left out of this cluster, the kit dropping its literal count",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "job/image-check": {
           "574a71ef06ca": "*",
@@ -9649,7 +9654,61 @@
           "daf00a0d8551": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "d1d9dcc6-aeac-4037-8b2b-b12d1a73fd54",
+          "finishedAt": "2026-10-15T21:03:21.493Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      },
+      "notes": "Done in two phases by the user's decision of 2026-10-15. Phase 1 (this cluster): Job API configKey, notifyOnFailure, scope and workloadCount; Vue Scope & targets, Schedule and Last run outcome sections; spec and kit config key. The kit's Cadence row follows the job-card ruling of 2026-10-08 (no time zone) and its Last run header the run history's sentence-case trigger. Phase 2 is the docs/STATUS.md follow-up row."
     },
     {
       "id": "job-detail-substatus",

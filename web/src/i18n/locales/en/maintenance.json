@@ -80,8 +80,7 @@
         "result": "Result",
         "detail": "Detail"
       },
-      "empty": "No targets.",
-      "more": "+{n} more targets"
+      "empty": "No targets."
     },
     "history": {
       "col": {
@@ -111,7 +110,7 @@
       "fileManagedReason": "Configured by file — UI editing disabled",
       "notFound": "Job not found.",
       "schedulePaused": "schedule paused",
-      "viewAuditEntries": "View audit entries →",
+      "viewAuditEntries": "View audit entries",
       "runNotFound": "The linked run ({runId}) could not be found for this job.",
       "action": {
         "enable": "Enable",
@@ -131,17 +130,31 @@
         "runHistory": "Run history"
       },
       "fields": {
-        "type": "Type",
-        "source": "Source",
-        "sourceFile": "File",
         "cadence": "Cadence",
-        "cron": "Cron",
         "nextRun": "Next run",
         "overlap": "Overlap",
         "overlapValue": "Skip if the previous run is still active",
         "configSource": "Config source",
         "neverTouched": "Never touched",
-        "neverTouchedValue": "Running containers, named volumes (unless enabled), tagged images"
+        "neverTouchedValue": "Running containers, named volumes (unless enabled), tagged images",
+        "scope": "Scope",
+        "targets": "Targets",
+        "workloads": "Workloads",
+        "workloadsValue": "{count} across {nodes} node | {count} across {nodes} nodes",
+        "nodes": "Nodes",
+        "policyExclusions": "Policy exclusions",
+        "policyExclusionsRefresh": "Pinned and monitor-only workloads are skipped",
+        "policyExclusionsScan": "None — a scan only reads registries and reports",
+        "whatRefresh": "What a refresh is",
+        "whatRun": "What a run does",
+        "whatRunRefresh": "Pulls the new digest for the same declared reference and rolls affected tasks. Never a version upgrade — majors are informational and adopted via IaC.",
+        "whatRunScan": "Checks each declared reference against its registry and records what it finds. A scan never changes runtime state.",
+        "nextRunPaused": "paused — job disabled",
+        "onFailure": "On failure",
+        "onFailureNotify": "Notify and record in Activity",
+        "onFailureRecord": "Record in Activity",
+        "configKeyWhat": "config key",
+        "configNote": "UI editing disabled — this file is the source of truth."
       },
       "policy": {
         "until": {
@@ -180,11 +193,6 @@
           "offGloss": "named volumes are never pruned"
         }
       },
-      "scopeNote": {
-        "digest_refresh": "Resolves the latest image digest for the declared tag and applies it without changing the declared reference — observability, not deployment authoring.",
-        "scan": "Monitor-only — every scan run evaluates image state without mutating anything.",
-        "prune": "Deletes stopped containers, dangling images, unused networks, and build cache on the targeted nodes per this job's policy. Running resources, named volumes (unless enabled), and tagged images are never touched."
-      },
       "signals": {
         "lastRunFailed": {
           "title": "Last run failed.",
@@ -214,6 +222,19 @@
           "title": "Job disabled",
           "body": "Scheduled runs are paused. Manual runs still work."
         }
+      },
+      "scope": {
+        "allWorkloads": "All workloads",
+        "allNodes": "All nodes",
+        "swarmServices": "Swarm services",
+        "composeWorkloads": "Compose workloads",
+        "where": "where {labels}",
+        "except": "except {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Every run writes audit entries with actor, target, and result.",
+        "more": "{n} more target · no change | {n} more targets · no change",
+        "moreDigestCurrent": "{n} more target · digest current · no change | {n} more targets · digest current · no change"
       }
     },
     "prune": {
