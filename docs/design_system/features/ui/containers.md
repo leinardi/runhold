@@ -217,7 +217,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Process | col-6 | Entrypoint, command, working dir (from `inspectContainer`) | — |
 | Resource limits | col-4 | CPU/Mem limits + reservations (from `inspectContainer.HostConfig`) | — |
 | Logs support | col-4 | Log driver name, availability, open-logs action | — |
-| Sibling instances | col-4 | Other containers/tasks for the same parent service (`listContainers` + `listTasks`); chip click → Container Detail | Compose sibling grouping → **v0.6** |
+| Sibling instances | col-4 | Every container/task of the same parent workload, this one included, each with its state and node (`listContainers` + `listTasks`); chip click → Container Detail | Compose sibling grouping → **v0.6** |
 | Metadata | col-6 | Labels chip list; env var **names** only (`redacted=true` — values never shown) | — |
 | Recent activity | col-6 | `listAuditEvents({targetId: containerId, limit: 5})` | — |
 
@@ -239,9 +239,12 @@ declared CPU/memory limits from `inspectContainer.HostConfig` — those are conf
 
 **Sibling instances** covers Swarm tasks (from `listContainers({serviceId})`) and, since v0.6,
 Compose siblings scoped to the project — a container-backed workload links back to its Compose
-parent by the same encoded identity. There is no Compose *project* detail page: it was dropped from
-v0.7 during planning and is unscheduled (see [Roadmap
-§16.9](../roadmap.md#169-beyond-v08--unscheduled)). A project is reached through its services.
+parent by the same encoded identity. Each row carries the instance's state badge, name and node;
+this instance is marked "this instance" and is not clickable, and a container-less task opens its
+task JSON. A standalone container is the only instance of its own workload and lists itself. There
+is no Compose *project* detail page: it was dropped from v0.7 during planning and is unscheduled
+(see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled)). A project is reached through its
+services.
 
 ### Required Information
 
