@@ -860,7 +860,8 @@ function App() {
                     {view === "settings" &&
                         <Settings key={settingsSection} data={data} initialSection={settingsSection} theme={theme} onTheme={setTheme}
                                   reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
-                                  onDensity={setDensity} onRevokeAgent={doRevokeAgent} onEndSession={doEndSession} />}
+                                  onDensity={setDensity} onRevokeAgent={doRevokeAgent} onEndSession={doEndSession}
+                                  onOpenContainer={openContainer} />}
                   </React.Fragment>
               )}
             </main>

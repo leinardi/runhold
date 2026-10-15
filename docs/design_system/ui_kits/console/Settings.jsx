@@ -169,7 +169,7 @@ const TERMINAL_SESSIONS = [
   }
 ];
 
-function TerminalSection({ onEndSession }) {
+function TerminalSection({ onEndSession, onOpenContainer }) {
   const [ended, setEnded] = React.useState({});
   const end = (t) => onEndSession && onEndSession(t, () => setEnded((e) => ({ ...e, [t.id]: true })));
   return (
@@ -197,7 +197,11 @@ function TerminalSection({ onEndSession }) {
             <tbody>
             {TERMINAL_SESSIONS.map((s) => (
                 <tr key={s.id}>
-                  <th scope="row" className="rowhead">{s.container}</th>
+                  {/* The container a session runs in opens its detail, as every container name in a table does. */}
+                  <th scope="row" className="rowhead">
+                    <a className="inst-link" href={"#/containers/" + s.container}
+                       onClick={(e) => { e.preventDefault(); onOpenContainer && onOpenContainer(s.container); }}>{s.container}</a>
+                  </th>
                   {/* The node by its chip, as other tables name a node; the shell is a path, in mono. */}
                   <td><span className="nodechip">{s.node}</span></td>
                   <td>{s.owner}</td>
@@ -451,7 +455,7 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession }) {
+function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession, onOpenContainer }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
 
   function renderSection() {
@@ -463,7 +467,7 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
       case "agents":
         return <AgentsSection data={data} onRevokeAgent={onRevokeAgent} />;
       case "terminal":
-        return <TerminalSection onEndSession={onEndSession} />;
+        return <TerminalSection onEndSession={onEndSession} onOpenContainer={onOpenContainer} />;
       case "authentication":
         return <AuthenticationSection />;
       case "rbac":
