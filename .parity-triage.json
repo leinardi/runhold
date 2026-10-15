@@ -8501,7 +8501,7 @@
           "ref": "web/src/pages/MaintenanceJobDetailPage.vue:174-197, :452-509; api Job has no scope, workload count or config path",
           "says": "Scope & targets: Type Digest refresh · Source File · scope note paragraph; Schedule: Cadence · Cron · Next run · Overlap · Config source File; Last run outcome: \"View audit entries →\" link in the section header, then the target table only"
         },
-        "notes": "docs/STATUS.md:26 — Scheduled maintenance is Done (v0.4a): file-defined jobs only. The Job API (web/src/api/types.gen.ts Job) carries no scope, workload count or config file path, so the kit's Scope rows and config path need API fields first."
+        "notes": "docs/STATUS.md:26 — Scheduled maintenance is Done (v0.4a): file-defined jobs only. The Job API (web/src/api/types.gen.ts Job) carries no scope, workload count or config file path, so the kit's Scope rows and config path need API fields first. Config source (decided 2026-10-15): the job's config key (e.g. maintenance.digest_refresh) with \"UI editing disabled — this file is the source of truth.\", never the config file path, which would disclose the controller's filesystem to every signed-in user, viewers included. The kit hardcodes \"42 across 4 nodes\", \"(2 currently)\" and the run's \"N more targets\" line; those have to come from the fixture for the two sides to agree."
       },
       "decision": {
         "kind": "verdict",
@@ -8515,6 +8515,21 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenanceJobDetailPage.vue:174-197, :452-509 (and the Job API where a field is missing): Scope & targets shows scope, the workload count across the target nodes, clickable node chips with a wifi-off mark on offline nodes, policy exclusions and what a run does; Schedule shows the on-failure behaviour and the config file path with 'UI editing disabled — this file is the source of truth.'; Last run outcome carries outcome · time · trigger · duration in its header, the summary count line, the 'N more targets · no change' line and a 'View audit entries' footer link (maintenance.md:91-105)",
+          "done": false
+        },
+        {
+          "target": "spec",
+          "what": "docs/features/ui/maintenance.md:97-100: a file-managed job's config source names its config key, not the config file path, so the console never discloses the controller's filesystem (decided 2026-10-15)",
+          "done": false
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/MaintenanceDetail.jsx Config source row and data.js configSource: the job's config key instead of /config/runhold.yaml; the Workloads count and policy-exclusion count computed from the fixture instead of the literal 42 and 2",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit changes in docs/engineering/design-system-upstream.md",
           "done": false
         }
       ],
