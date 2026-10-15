@@ -4,9 +4,6 @@
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
 # make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
-*	container/media-jellyfin-1	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-06-01 09:14:00 Started 2026-06-01 09:14:03 Uptime 2d Image Reference jellyfin/jellyfin:10.9 Image ID s…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
-*	container/open-speed-test	content	main	changed	text "Health healthy Restart count 0 Timing Created 2026-05-31 08:00:00 Started 2026-05-31 08:00:02 Uptime 9d Image Reference openspeedtest/latest Image ID sha…	present when the harness was adopted; re-identified by the container context cards and the now wording (container-card-values)
-*	containers	content	main > list "Containers" > button "Open container detail for api-gateway.2.g2b8f4"	changed	text "…f4 api-gateway · Uptime 38s Swarm" → "…f4 api-gateway · Uptime 0m Swarm"	container-card-subline-separator: the plain-text separator re-identified these decided container-card differences; carry-over approved 2026-10-15
 *	containers	content	main > list "Containers" > button "Open container detail for open-speed-test"	changed	text "…speedtest/latest Update Monitor only Node castor" → "…speedtest/latest Update — Node castor"	present when the harness was adopted
 *	job/image-check	content	main	changed	button "castor" → "View audit entries →"	present when the harness was adopted
 *	job/image-check	content	main	changed	text "Scope & targets Scope All workloads Workloads 42 across 4 nodes Nodes" → "Scope & targets Type Digest refresh Source File Resolves the latest image diges…	present when the harness was adopted

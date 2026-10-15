@@ -80,7 +80,7 @@ const rows = computed(() => {
   const result: { k: string; v?: string | null; mono?: boolean; slot?: string }[] = [
     { k: t('containers.detail.fields.status'), slot: 'state' },
     { k: t('containers.detail.fields.health'), v: cont.healthStatus ?? null },
-    { k: t('containers.detail.fields.restarts'), v: String(cont.restartCount), mono: true },
+    { k: t('containers.detail.fields.restartCount'), v: String(cont.restartCount), mono: true },
   ]
   if (ownerType(cont) === 'Swarm' && task) result.push({ k: t('containers.detail.fields.desiredState'), v: task.desiredState, mono: true })
   if (task?.exitCode != null) result.push({ k: t('containers.detail.fields.exitCode'), v: String(task.exitCode), mono: true })

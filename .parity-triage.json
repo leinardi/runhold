@@ -3410,25 +3410,40 @@
         {
           "target": "vue",
           "what": "web/src/components/detail/ContainerRuntimeSection.vue:83, ContainerTimingSection.vue:43-47 and the Image and Network cards: labels read Restart count, Reference and Networks, and Created/Started/Finished use the console's absolute YYYY-MM-DD HH:MM:SS form instead of the locale form, as ContainerDetail.jsx:255-282; the live CPU and Memory rows stay",
-          "done": false
+          "done": true
         },
         {
           "target": "adapter",
           "what": "web/src/demo/adapter/mappers.ts:367-370: createdAt and startedAt are distinct when data.js gives both (a container starts after it is created), so Started is not a copy of Created",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/ContainerDetail.jsx:255-262: Runtime status carries live CPU and Memory rows for a running container (— when not running), as containers.md:228-235",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the ContainerDetail.jsx Runtime status CPU and Memory rows in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js: traefik.1, traefik.2, open-speed-test, api-gateway.2 and payments.1 have created/started stamps that agree with their since at KIT_NOW 14:05, each keeping its created→started gap; decided by the user on 2026-10-15 when the adapter reading those stamps showed them disagreeing with the uptimes",
+          "done": true
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the container stamps that now agree with their uptimes",
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/detail/ContainerImageSection.vue: a repo digest chip marks the 40-character cut with \"…\" only when it cut something; decided by the user on 2026-10-15 when the label fix showed the always-appended ellipsis",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "container/media-jellyfin-1": {
           "479b552c7df3": "*"
@@ -3437,7 +3452,60 @@
           "721b6bc4e8c5": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "89c721c2-2693-4630-9d14-45bf9c533285",
+          "finishedAt": "2026-10-15T19:37:59.615Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-instance-fields",

@@ -11,6 +11,7 @@
       "proto": "Proto"
     },
     "networks": {
+      "title": "Networks",
       "name": "Network",
       "ip": "IP"
     },

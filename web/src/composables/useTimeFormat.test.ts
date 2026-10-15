@@ -277,4 +277,8 @@ describe('formatUtcStamp', () => {
     expect(formatUtcStamp('')).toBe('—')
     expect(formatUtcStamp('not a date')).toBe('Invalid Date')
   })
+
+  it('keeps the seconds when asked', () => {
+    expect(formatUtcStamp('2026-06-01T09:14:03.512Z', { seconds: true })).toBe('2026-06-01 09:14:03')
+  })
 })

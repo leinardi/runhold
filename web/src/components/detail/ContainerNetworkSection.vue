@@ -39,7 +39,7 @@ const { t } = useI18n()
       <Network :size="16" />
     </template>
     <div class="section-label">
-      {{ t('detail.networks.name') }}
+      {{ t('detail.networks.title') }}
     </div>
     <NetworksTable :networks="networks" />
     <!-- Exposed is what the image declares; published is what reaches the host. Both, since a port

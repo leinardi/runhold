@@ -42,6 +42,11 @@ const { t } = useI18n()
 // Both come from the inventory row, which the agent fills from the image inspect it already makes;
 // a container inspect carries neither. No digests is a real answer — a locally built image has none.
 const repoDigests = computed(() => props.container.repoDigests ?? [])
+
+// A full repo digest runs to ~90 characters; the chip keeps the repository and the digest's head,
+// and marks the cut only when there was one.
+const DIGEST_CHARS = 40
+const shortDigest = (digest: string) => (digest.length > DIGEST_CHARS ? `${digest.slice(0, DIGEST_CHARS)}…` : digest)
 </script>
 
 <template>
@@ -68,7 +73,7 @@ const repoDigests = computed(() => props.container.repoDigests ?? [])
     </template>
     <KV
       :rows="[
-        { k: t('containers.detail.fields.image'), v: container.imageRef, mono: true },
+        { k: t('containers.detail.fields.reference'), v: container.imageRef, mono: true },
         { k: t('containers.detail.fields.imageId'), v: container.imageId?.slice(0, 20) ?? null, mono: true },
         { k: t('containers.detail.fields.platform'), v: container.platform ?? null, mono: true },
       ]"
@@ -87,7 +92,7 @@ const repoDigests = computed(() => props.container.repoDigests ?? [])
           :key="d"
           class="speckip"
         >
-          <span class="ck mono">{{ d.slice(0, 40) }}…</span>
+          <span class="ck mono">{{ shortDigest(d) }}</span>
         </span>
       </div>
     </div>

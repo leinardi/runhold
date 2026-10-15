@@ -59,13 +59,15 @@ export function formatUtcDate(dateVal: TimeInput | null | undefined): string {
 /**
  * Record time contract: the UTC date and time to the minute as YYYY-MM-DD HH:MM, for a column of past
  * runs under a UTC badge, which is scanned and compared down its length rather than read as an age.
- * A missing value renders as an em dash; an unparseable one as "Invalid Date", as formatUtcDate does.
+ * With seconds it reads YYYY-MM-DD HH:MM:SS, for a container's lifecycle times, where the seconds
+ * between created and started are the point. A missing value renders as an em dash; an unparseable
+ * one as "Invalid Date", as formatUtcDate does.
  */
-export function formatUtcStamp(dateVal: TimeInput | null | undefined): string {
+export function formatUtcStamp(dateVal: TimeInput | null | undefined, options: { seconds?: boolean } = {}): string {
   if (isMissing(dateVal)) return MISSING
   const date = new Date(dateVal)
   if (Number.isNaN(date.getTime())) return String(date)
-  return date.toISOString().slice(0, 16).replace('T', ' ')
+  return date.toISOString().slice(0, options.seconds ? 19 : 16).replace('T', ' ')
 }
 
 export function formatDateTimeWithZone(dateVal: string | number | Date): string {

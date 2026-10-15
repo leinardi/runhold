@@ -21,7 +21,7 @@
 import { useI18n } from 'vue-i18n'
 import { Clock } from '@lucide/vue'
 import type { Container } from '@/api/containers'
-import { formatDateTime, formatUptime } from '@/composables/useTimeFormat'
+import { formatUptime, formatUtcStamp } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 
@@ -40,11 +40,11 @@ const { t } = useI18n()
     </template>
     <KV
       :rows="[
-        { k: t('containers.detail.fields.created'), v: formatDateTime(container.createdAt), mono: true },
-        { k: t('containers.detail.fields.started'), v: formatDateTime(container.startedAt), mono: true },
+        { k: t('containers.detail.fields.created'), v: formatUtcStamp(container.createdAt, { seconds: true }), mono: true },
+        { k: t('containers.detail.fields.started'), v: formatUtcStamp(container.startedAt, { seconds: true }), mono: true },
         container.startedAt && !finishedAt
           ? { k: t('containers.detail.fields.uptime'), v: formatUptime(container.startedAt, { seconds: true }), mono: true }
-          : { k: t('containers.detail.fields.finished'), v: formatDateTime(finishedAt), mono: true },
+          : { k: t('containers.detail.fields.finished'), v: formatUtcStamp(finishedAt, { seconds: true }), mono: true },
       ]"
     />
   </Section>
