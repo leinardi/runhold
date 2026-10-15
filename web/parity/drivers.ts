@@ -25,11 +25,16 @@ import type { Locator, Page } from '@playwright/test'
 
 import type { Region } from './compare/content.ts'
 import type { Job, ResourceTab, SettingsSection, View } from './scenarios.ts'
+import { portFromEnv } from './selection.ts'
 
 export type Side = 'proto' | 'vue'
 
-export const PROTO_ORIGIN = 'http://127.0.0.1:5181'
-export const VUE_ORIGIN = 'http://127.0.0.1:5180'
+// The two local servers of playwright.parity.config.ts: the prototype on 5181 and the demo build on
+// 5180. PARITY_PROTO_PORT and PARITY_DEMO_PORT move them; make demo-parity passes the Makefile's pair.
+export const PROTO_PORT = portFromEnv(process.env, 'PARITY_PROTO_PORT', 5181)
+export const VUE_PORT = portFromEnv(process.env, 'PARITY_DEMO_PORT', 5180)
+export const PROTO_ORIGIN = `http://127.0.0.1:${PROTO_PORT}`
+export const VUE_ORIGIN = `http://127.0.0.1:${VUE_PORT}`
 
 export interface SideDriver {
   side: Side

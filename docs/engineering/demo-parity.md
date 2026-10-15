@@ -123,7 +123,11 @@ For each new difference, decide where it belongs, in this order:
 4. **Intentional.** Accept it with a reason that says why.
 
 `playwright-cli` (pinned in `web/package.json`) is the interactive half. Start
-`make demo-parity-servers`, then open both sides in named sessions:
+`make demo-parity-servers`, then open both sides in named sessions. The servers listen on
+`PARITY_PROTO_PORT` (5181) and `PARITY_DEMO_PORT` (5180), the make-common defaults; bitgauge uses
+5183 and 5182, so both projects can run the harness at once. Any parity target takes other ones on
+the command line (`make demo-parity PARITY_DEMO_PORT=5290 PARITY_PROTO_PORT=5291`); a port already in
+use fails the run rather than comparing another project's server.
 
 ```bash
 npm --prefix web exec --no -- playwright-cli -s=proto open http://127.0.0.1:5181/ui_kits/console/index.html

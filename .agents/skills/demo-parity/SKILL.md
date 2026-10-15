@@ -43,7 +43,8 @@ snapshots and `findings.json`.
 
 ## 3. Triage one difference
 
-1. Start both sides: `make demo-parity-servers` (run it in the background).
+1. Start both sides: `make demo-parity-servers` (run it in the background). The prototype is on
+   port 5181, the Vue demo on 5180 (`PARITY_PROTO_PORT` and `PARITY_DEMO_PORT` move them).
 2. Reproduce with playwright-cli, one named session per side:
 
    ```bash

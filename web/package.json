@@ -16,8 +16,8 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "parity": "playwright test -c playwright.parity.config.ts",
-    "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port 5180 --strictPort",
-    "parity:serve:prototype": "python3 -m http.server --directory ../docs/design_system --bind 127.0.0.1 5181 2>/dev/null",
+    "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port \"${PARITY_DEMO_PORT:-5180}\" --strictPort",
+    "parity:serve:prototype": "python3 -m http.server --directory ../docs/design_system --bind 127.0.0.1 \"${PARITY_PROTO_PORT:-5181}\" 2>/dev/null",
     "api-types": "openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts"
   },
   "dependencies": {
