@@ -349,7 +349,7 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
   );
 }
 
-/* Container attention tiers. A finished job (desired shutdown + complete) is a
+/* Container attention tiers. A finished job (desired and current complete) is a
    normal end state, not a fault, so only genuinely stopped-when-wanted-running
    instances take tier 0; restarts and a stale reading are the "look at this"
    middle. */

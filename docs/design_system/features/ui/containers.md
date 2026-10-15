@@ -114,7 +114,7 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
   active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
   Attention tiers, coarse buckets with name as the tiebreak: `failed` or `rejected` → a restart
   count above zero, an unhealthy probe, or a stale reading → `starting` → everything else. A
-  finished job (desired `shutdown`, state `complete`) is a normal end state, not a fault, so it
+  finished job (desired and current state `complete`) is a normal end state, not a fault, so it
   stays steady. *Implementation limit:* the list payload carries the Engine state only — task
   desired/current state is not projected onto a container — so `rejected` and `complete` cannot be
   told apart from other exits: every `exited`/`dead` container takes the failed tier, a finished job
