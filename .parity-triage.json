@@ -3594,15 +3594,15 @@
         {
           "target": "vue",
           "what": "web/src/i18n/locales/en/containers.json:82-89: the Compose signal reads \"Compose-managed container.\" Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched.; the standalone one \"Standalone container.\" No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back. (ContainerDetail.jsx:82-95)",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/actions-and-edge-cases.md:134-144: the Compose and standalone text blocks carry the kit's wording (ContainerDetail.jsx:82-95)",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "container/media-jellyfin-1": {
           "ea635993848d": "*"
@@ -3611,7 +3611,60 @@
           "a7f3f62be3ea": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "08fdf864-6dea-4c61-b00d-c5cd14080ac7",
+          "finishedAt": "2026-10-15T19:07:20.797Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-parent-workload-link",

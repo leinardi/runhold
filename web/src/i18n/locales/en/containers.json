@@ -80,12 +80,12 @@
           "body": "This container is a task instance of a Swarm service. Restart/stop here affects only this instance — use the parent workload for service-level changes."
         },
         "compose": {
-          "title": "Managed by Compose",
-          "body": "This container is part of a Compose project. Removing it here will not re-create it — recreate via your Compose deployment."
+          "title": "Compose-managed container.",
+          "body": "Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched."
         },
         "standalone": {
-          "title": "Standalone container",
-          "body": "This container is not part of a Swarm service or Compose project. All actions are available."
+          "title": "Standalone container.",
+          "body": "No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back."
         }
       },
       "fields": {
