@@ -181,8 +181,10 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
 
   const ql = q.trim().toLowerCase();
   const nameOf = (x) => x.name || x.ref || "";
+  /* A volume counts as safe when nothing uses it (resources.md), protected or not: the protect
+     label blocks inside the remove preflight, not here. */
   const isRemovable = (t, x) =>
-      t === "volumes" ? (x.reclaim && !x.protected) : (t === "images" ? false : !!x.removable);
+      t === "volumes" ? x.usedBy === 0 : (t === "images" ? false : !!x.removable);
   const filterRows = (t, arr) => arr.filter((x) =>
       (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql))
       && (!safeOnly || isRemovable(t, x))
