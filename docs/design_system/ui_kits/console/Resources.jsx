@@ -278,7 +278,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                             <td data-label="Scope" className="subtle">{n.scope}</td>
                             <td data-label="Attachable"><Bool v={n.attachable} /></td>
                             <td data-label="Internal"><Bool v={n.internal} /></td>
-                            <td data-label="Used by" className="num">{n.usedBy == null ? <span className="subtle">?</span> : n.usedBy}</td>
+                            <td data-label="Used by" className="num">{n.usedBy == null ? <span className="subtle">—</span> : n.usedBy}</td>
                             <td data-label="Safe to remove?"><SafeCell state={n.safety} /></td>
                             <td className="col-actions"><ResActions label={n.name} safety={n.safety} consumers={data.consumersOf("network", n.name).map((x) => x.w.id)} removable={n.removable}
                                                                     onOpen={open("network", n)}
