@@ -195,6 +195,16 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onN
   const reclaimNodes = data.nodes.filter((n) => n.agent !== "offline" && !isNaN(parseFloat(n.disk.reclaimable)));
   const reclaimGB = reclaimNodes.reduce((total, n) => total + parseFloat(n.disk.reclaimable), 0);
   const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
+  /* Last checked is the age of the page's last data load, as the product's is the age of its last
+     fetch: "now" right after it loads. The prototype's data never refetches, so it only ages. */
+  const [loadedAt] = React.useState(() => Date.now());
+  const [, setTick] = React.useState(0);
+  React.useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const checkedMin = Math.floor((Date.now() - loadedAt) / 60000);
+  const lastChecked = checkedMin < 1 ? "now" : checkedMin < 60 ? checkedMin + "m ago" : Math.floor(checkedMin / 60) + "h ago";
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
       p.view === "settings" ? onNav("settings", "agents") :
@@ -205,7 +215,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onN
         <div className="page-head">
           <div>
             <h1>Dashboard</h1>
-            <div className="sub">What needs your attention · last checked 4m ago</div>
+            <div className="sub">What needs your attention · last checked {lastChecked}</div>
           </div>
         </div>
 
