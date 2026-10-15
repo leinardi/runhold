@@ -11536,10 +11536,10 @@
         {
           "target": "vue",
           "what": "web/src/pages/MaintenancePage.vue:55-57, :133 and en/maintenance.json:21-22: the group cards are titled Image digest refresh jobs, Image scan / monitor-only jobs and Prune jobs, each with its job count, as maintenance.md:31-35",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "maintenance": {
           "15d760ac5e2a": "*",
@@ -11547,7 +11547,60 @@
           "ad03ac91d85e": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "acdeaf39-9b9f-43e6-acb2-4fdf9780d3fa",
+          "finishedAt": "2026-10-15T17:54:28.752Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "maintenance-new-job-size",

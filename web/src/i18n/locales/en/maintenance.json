@@ -18,8 +18,8 @@
       "auditAriaLabel": "View audit entries for this run of {name}"
     },
     "group": {
-      "digestRefresh": "Digest refresh jobs",
-      "scan": "Scan jobs",
+      "digestRefresh": "Image digest refresh jobs",
+      "scan": "Image scan / monitor-only jobs",
       "prune": "Prune jobs",
       "empty": {
         "digest_refresh": "No digest refresh jobs configured.",

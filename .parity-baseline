@@ -27,9 +27,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	job/image-check	content	main > status	missing	button "View node"	present when the harness was adopted
 *	job/image-check	content	main > table > rowgroup > row "redis-cache helios Partial skipped: agent offli…"	changed	cell "Partial" → "Skipped"	carried over by run-outcome-labels, job-run-summary-counts and job-card-content: the same undecided differences under their new text (the redis-cache target's outcome label, the Last run outcome summary, the offline signal's node list), approved by the user on 2026-10-08
 *	job/image-check	content	main > time	changed	text "2026-06-03 02:00" → "12h ago"	carried over by time-element: the kit's last-run time on the job page header is now a <time>, which re-identifies the header's undecided substatus difference; approved by the user on 2026-10-08
-*	maintenance	content	main	changed	text "Image digest refresh jobs 1" → "Digest refresh jobs"	present when the harness was adopted
-*	maintenance	content	main	changed	text "Image scan / monitor-only jobs 1" → "Scan jobs"	present when the harness was adopted
-*	maintenance	content	main	changed	text "Prune jobs 1" → "Prune jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Recent runs" → "Recent runs UTC"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted
 *	node/castor	content	main	changed	text "…manager · Docker 27.3 · 8.2 GB reclaimable · heartbeat now" → "…manager · Docker 27.3 · heartbeat now"	reltime-under-a-minute: the heartbeat now reads now as the kit does, which re-identified these undecided node header and summary differences; user approved the carry-over on 2026-10-08

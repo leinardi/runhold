@@ -86,7 +86,19 @@ describe('MaintenancePage', () => {
     await flushPromises()
 
     const headers = wrapper.findAll('.card-h .t').map((h) => h.text())
-    expect(headers.slice(0, 3)).toEqual(['Digest refresh jobs', 'Scan jobs', 'Prune jobs'])
+    expect(headers.slice(0, 3)).toEqual(['Image digest refresh jobs', 'Image scan / monitor-only jobs', 'Prune jobs'])
+    // maintenance.md: the count sits in a group's header only when it has jobs to count.
+    expect(wrapper.findAll('.card-h__count')).toHaveLength(0)
+  })
+
+  it('counts each group\'s jobs in its header', async () => {
+    jobsFixture = [digestJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const counts = wrapper.findAll('.card-h').slice(0, 3).map((h) => h.find('.card-h__count'))
+    expect(counts.map((c) => (c.exists() ? c.text() : null))).toEqual(['1', null, null])
   })
 
   it('renders a configured digest-refresh job as a MaintJobRow and shows the prune empty state', async () => {

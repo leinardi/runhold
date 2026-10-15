@@ -131,6 +131,10 @@ function openJob(jobName: string) {
         </span>
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
         <span class="t">{{ t(group.titleKey) }}</span>
+        <span
+          v-if="!jobsPending && jobsForType(group.type).length"
+          class="card-h__count"
+        >{{ jobsForType(group.type).length }}</span>
       </div>
       <div
         v-if="jobsPending"
@@ -316,6 +320,12 @@ function openJob(jobName: string) {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   flex: 1;
+}
+
+.card-h__count {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
 }
 
 .tz-badge {
