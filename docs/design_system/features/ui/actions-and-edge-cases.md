@@ -134,13 +134,15 @@ Use service restart instead.
 For a Compose container:
 
 ```text
-Stop/restart/remove is acceptable, but Compose/IaC may recreate it later.
+Compose-managed container.
+Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched.
 ```
 
 For a standalone container:
 
 ```text
-Actions apply directly to this container.
+Standalone container.
+No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back.
 ```
 
 ### Container Action Matrix
