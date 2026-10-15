@@ -40,6 +40,7 @@ import { workloadKeys } from '@/api/workloads'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { refreshGate } from '@/lib/refreshGate'
 import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
+import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
@@ -101,7 +102,8 @@ const subLine = computed(() => t('workloads.card.replicas', {
   desired: props.workload.replicasDesired ?? 0,
 }))
 
-const computedStatus = computed(() => props.workload.status)
+// The rollout in flight over the replica-derived status, agreeing with the tier the card sorts in.
+const computedStatus = computed(() => workloadBadgeStatus(props.workload))
 
 const driftFlags = computed(() => props.workload.flags ?? [])
 
@@ -131,9 +133,7 @@ const showRefreshDigest = computed(() =>
 // completed/rollback_completed are terminal, not in-flight; an absent updateState means the
 // service has no update history at all.
 const inFlightUpdateStates = new Set(['updating', 'paused', 'rollback_started', 'rollback_paused'])
-const inFlight = computed(() =>
-  inFlightUpdateStates.has(props.workload.rolloutState ?? ''),
-)
+const inFlight = computed(() => inFlightUpdateStates.has(props.workload.rolloutState ?? ''))
 
 // Whether a refresh may be offered, and which operation it would be — decided by the shared gate so
 // this card and the detail page cannot disagree about it. The server's own sentence wins over

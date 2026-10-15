@@ -794,3 +794,13 @@ describe('WorkloadCard release badge', () => {
     expect(wrapper.find('.release-badge').exists()).toBe(false)
   })
 })
+
+describe('WorkloadCard status badge', () => {
+  // Mid-rollout a service has fewer replicas on the new spec than it wants, which its status reads
+  // as Pending; the badge says what is happening instead, as the card's tier does.
+  it('badges a rollout in flight over the replica-derived status', () => {
+    const wrapper = mountCard(withWorkload({ status: 'pending', rolloutState: 'rollback_paused' }))
+
+    expect(wrapper.findComponent({ name: 'StatusBadge' }).props('status')).toBe('update-paused')
+  })
+})
