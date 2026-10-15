@@ -120,6 +120,16 @@ describe('ContainerCard', () => {
     expect(sub.find('[aria-hidden="true"]').exists()).toBe(false)
   })
 
+  // containers.md, Uptime: a container started under a minute ago counts its seconds ("38s").
+  it('counts a fresh container\'s uptime in seconds', () => {
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container: { ...container, startedAt: new Date(Date.now() - 38_000).toISOString() }, workload: { id: 'api', type: 'swarm' } },
+      stubs,
+    })
+
+    expect(wrapper.get('.ccard-id .sub').text()).toMatch(/Uptime 3[89]s$/)
+  })
+
   it('opens container detail on Enter', async () => {
     mocks.push.mockClear()
 

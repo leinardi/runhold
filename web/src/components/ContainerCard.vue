@@ -97,7 +97,7 @@ function shortContainerName(name: string): string {
 }
 
 const displayName = computed(() => shortContainerName(props.container.name))
-const uptime = computed(() => formatUptime(props.container.startedAt, { future: 'minutes' }))
+const uptime = computed(() => formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }))
 
 function openContainer() {
   void router.push(`/containers/${props.container.containerId}`)
