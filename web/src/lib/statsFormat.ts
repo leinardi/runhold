@@ -56,3 +56,26 @@ export function formatMemoryBinary(memoryBytes: number | null | undefined): stri
   }
   return `${unit >= 3 ? value.toFixed(1) : Math.round(value)} ${BINARY_UNITS[unit]}`
 }
+
+// A host's total memory, as an operator sizes a machine ("32 GiB"): the binary units Docker reports
+// MemTotal in, a whole number of them written without a trailing ".0".
+export function formatHostMemory(memoryBytes: number | null | undefined): string {
+  return formatMemoryBinary(memoryBytes).replace('.0 ', ' ')
+}
+
+const DECIMAL_STEP = 1000
+const DECIMAL_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+
+// A disk's used-of-total, both in the total's decimal unit so the unit is written once ("64 of
+// 120 GB"): a disk is sized in decimal units, and two units in one figure read as two scales.
+export function formatUsedOfTotal(usedBytes: number, totalBytes: number): { used: string; total: string } {
+  let scale = 1
+  let unit = 0
+  while (totalBytes / scale >= DECIMAL_STEP && unit < DECIMAL_UNITS.length - 1) {
+    scale *= DECIMAL_STEP
+    unit++
+  }
+  const figure = (bytes: number) => String(Number((bytes / scale).toFixed(1)))
+
+  return { used: figure(usedBytes), total: `${figure(totalBytes)} ${DECIMAL_UNITS[unit]}` }
+}

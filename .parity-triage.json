@@ -11742,20 +11742,20 @@
         {
           "target": "vue",
           "what": "web/src/components/NodeCard.vue:197 and web/src/components/detail/NodeSummaryTiles.vue: total memory reads in binary units (32 GiB RAM), and the detail's used-of-total sub-line reads like the spec's \"64 of 120 GB used\" rather than \"64.0 GB of 120.0 GB used\" (nodes.md:42, :127-131)",
-          "done": false
+          "done": true
         },
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/MiscViews.jsx:33-66, :111 and NodeDetail.jsx:101-129: the card's disk label reads the used percentage (\"53% used\"), and the pressure tag and badge come from the used share crossing the 85% threshold — the fixture stand-in for node_disk_pressure — never from reclaimable > 5 GB (nodes.md:31-39)",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the MiscViews.jsx and NodeDetail.jsx disk-percentage and pressure-verdict changes in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "node/castor": {
           "58ac7fb5d0b5": "*",
@@ -11773,7 +11773,60 @@
           "afdbd3dc1066": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "0a87d0c0-f413-4434-8f29-fc11d736fed6",
+          "finishedAt": "2026-10-15T16:26:09.177Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "node-recent-events",

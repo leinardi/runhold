@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import CardActionBtn from '@/components/CardActionBtn.vue'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
+import { formatHostMemory } from '@/lib/statsFormat'
 import { openRuntimePanel } from '@/composables/useRuntimePanel'
 import AgentPill from './AgentPill.vue'
 
@@ -160,8 +161,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       </div>
     </div>
 
-    <!-- Stats row -->
-    <!-- Counts from the controller's inventory, '—' when it could not count them (null is not zero).
+    <!-- Stats row: counts from the controller's inventory, '—' when it could not count them (null is not zero).
          Capacity, not usage: vCPU and RAM come off the node payload like the rest, stay true while
          the agent is offline, and need no per-card sampling. -->
     <div class="ncard-stats">
@@ -195,7 +195,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ node.memBytes == null ? '—' : formatBytes(node.memBytes) }}</b> {{ t('nodes.card.ram') }}
+        <b class="mono">{{ formatHostMemory(node.memBytes) }}</b> {{ t('nodes.card.ram') }}
       </span>
     </div>
 

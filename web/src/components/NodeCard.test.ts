@@ -134,9 +134,9 @@ describe('NodeCard stats', () => {
   }
 
   it('shows counts and capacity in a 2x2 grid', () => {
-    const wrapper = mountCard({ serviceCount: 3, containerCount: 12, cpuCount: 8, memBytes: 32_000_000_000 })
+    const wrapper = mountCard({ serviceCount: 3, containerCount: 12, cpuCount: 8, memBytes: 32 * 1024 ** 3 })
 
-    expect(stats(wrapper)).toEqual(['3 services', '12 containers', '8 vCPU', '32.0 GB RAM'])
+    expect(stats(wrapper)).toEqual(['3 services', '12 containers', '8 vCPU', '32 GiB RAM'])
   })
 
   it('shows zero counts as zero', () => {

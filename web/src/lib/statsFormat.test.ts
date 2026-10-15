@@ -19,7 +19,14 @@
 
 import { describe, it, expect } from 'vitest'
 
-import { formatCpuPercent, formatMemory, formatMemoryBinary, NO_VALUE } from './statsFormat'
+import {
+  formatCpuPercent,
+  formatHostMemory,
+  formatMemory,
+  formatMemoryBinary,
+  formatUsedOfTotal,
+  NO_VALUE,
+} from './statsFormat'
 
 describe('formatCpuPercent', () => {
   it('distinguishes a genuinely idle container from one that could not be sampled', () => {
@@ -60,5 +67,20 @@ describe('formatMemoryBinary', () => {
 
   it('keeps an unread value a dash, not zero', () => {
     expect(formatMemoryBinary(null)).toBe(NO_VALUE)
+  })
+})
+
+describe('formatHostMemory', () => {
+  it('writes a whole number of GiB without a decimal, and keeps one otherwise', () => {
+    expect(formatHostMemory(32 * 1024 ** 3)).toBe('32 GiB')
+    expect(formatHostMemory(31.2 * 1024 ** 3)).toBe('31.2 GiB')
+    expect(formatHostMemory(null)).toBe('—')
+  })
+})
+
+describe('formatUsedOfTotal', () => {
+  it('writes both figures in the total\'s unit, the unit once', () => {
+    expect(formatUsedOfTotal(64e9, 120e9)).toEqual({ used: '64', total: '120 GB' })
+    expect(formatUsedOfTotal(900e9, 1.5e12)).toEqual({ used: '0.9', total: '1.5 TB' })
   })
 })

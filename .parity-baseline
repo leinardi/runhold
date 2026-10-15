@@ -49,19 +49,14 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	maintenance	content	main	changed	text "Image scan / monitor-only jobs 1" → "Scan jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Prune jobs 1" → "Prune jobs"	present when the harness was adopted
 *	maintenance	content	main	changed	text "Recent runs" → "Recent runs UTC"	present when the harness was adopted
-*	node/castor	content	main	changed	heading "castor Online leader Disk pressure" → "castor Online leader"	present when the harness was adopted
 *	node/castor	content	main	changed	text "Recent node events 13:58 Health probe ok · all containers reporting 11:20 Prune completed · reclaimed 1.84 GB 09:02 Image pull castor · 2 layers" → "Rece…	present when the harness was adopted
 *	node/castor	content	main	changed	text "…manager · Docker 27.3 · 8.2 GB reclaimable · heartbeat now" → "…manager · Docker 27.3 · heartbeat now"	reltime-under-a-minute: the heartbeat now reads now as the kit does, which re-identified these undecided node header and summary differences; user approved the carry-over on 2026-10-08
 *	node/castor	content	main	changed	text "…yet. Runhold asks castor’s agent for a dry run of…" → "…yet. Runhold asks castor's agent for a dry run of…"	present when the harness was adopted
 *	node/helios	content	main	changed	text "… worker · Docker 27.3 · — reclaimable · heartbeat 6m ago This node’s agent is unreachable. …" → "… worker · Docker 27.3 · heartbeat 6m ago This node's a…	present when the harness was adopted
 *	node/helios	content	main	changed	text "…unavailable while helios ’s agent is offline. Rece…" → "…unavailable while helios's agent is offline. Rece…"	present when the harness was adopted
-*	nodes	content	main > list "Nodes" > button "Open node castor"	changed	text "…11 · manager Online Diskpressure 64 / 120 GB reclaimable 8.2 GB 4 services 9 containers 8 vCPU 32 GiB RAM" → "…11 · manager Online Disk 53% used reclaim…	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node castor" > toolbar "Actions for castor"	changed	button "Inspect castor" → "Inspect"	present when the harness was adopted
-*	nodes	content	main > list "Nodes" > button "Open node helios"	changed	text "…es 5 containers 4 vCPU 16 GiB RAM" → "…es 5 containers 4 vCPU 17.2 GB RAM"	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node helios" > toolbar "Actions for helios"	changed	button "Inspect helios" → "Inspect"	present when the harness was adopted
-*	nodes	content	main > list "Nodes" > button "Open node pollux"	changed	text "…12 · worker Online Disk 88 / 120 GB reclaimable 2.1 GB 3 services 7 containers 8 vCPU 32 GiB RAM" → "…12 · worker Online Disk 73% used reclaimable 2.1 G…	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node pollux" > toolbar "Actions for pollux"	changed	button "Inspect pollux" → "Inspect"	present when the harness was adopted
-*	nodes	content	main > list "Nodes" > button "Open node rhea"	changed	text "… · worker Degraded Disk 51 / 120 GB reclaimable 3.4 GB 1 services 3 containers 4 vCPU 16 GiB RAM" → "… · worker Degraded Disk 43% used reclaimable 3.4 G…	present when the harness was adopted
 *	nodes	content	main > list "Nodes" > button "Open node rhea" > toolbar "Actions for rhea"	changed	button "Inspect rhea" → "Inspect"	present when the harness was adopted
 *	nodes	style	main > button "Open node castor"	height	249.0px → 242.0px	present when the harness was adopted
 *	nodes	style	main > button "Open node helios"	height	249.0px → 242.0px	present when the harness was adopted

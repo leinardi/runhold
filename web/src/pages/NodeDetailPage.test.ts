@@ -280,7 +280,7 @@ describe('NodeDetailPage disk telemetry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('8.2 GB')
-    expect(wrapper.text()).toContain('109.4 GB of 120.0 GB used')
+    expect(wrapper.text()).toContain('109.4 of 120 GB used')
   })
 
   it('says no reading has arrived rather than showing a zero', async () => {
@@ -325,7 +325,7 @@ describe('NodeDetailPage disk telemetry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('unknown · stale')
-    expect(wrapper.text()).not.toContain('109.4 GB of 120.0 GB used')
+    expect(wrapper.text()).not.toContain('109.4 of 120 GB used')
   })
 })
 
@@ -365,7 +365,7 @@ describe('NodeDetailPage disk telemetry on a degraded agent', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('109.4 GB of 120.0 GB used')
+    expect(wrapper.text()).toContain('109.4 of 120 GB used')
     expect(wrapper.get('.disktag').text()).toContain('Disk pressure')
   })
 })
@@ -603,7 +603,7 @@ describe('NodeDetailPage navigation and capacity', () => {
     vi.mocked(getNode).mockResolvedValue(makeNode({
       ...nodeFixture,
       cpuCount: 8,
-      memBytes: 32_000_000_000,
+      memBytes: 32 * 1024 ** 3,
       containerCount: 5,
     }))
     const { listWorkloads } = await import('@/api/workloads')
@@ -620,7 +620,7 @@ describe('NodeDetailPage navigation and capacity', () => {
     const tile = wrapper.findAll('.sumcard').find((card) => card.text().includes('Capacity'))
     expect(tile).toBeDefined()
     expect(tile!.text()).toContain('8 vCPU')
-    expect(tile!.text()).toContain('32.0 GB RAM')
+    expect(tile!.text()).toContain('32 GiB RAM')
   })
 
   it('counts the workloads and containers on this node', async () => {
