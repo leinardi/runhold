@@ -215,7 +215,7 @@ function MaintenanceDetail({
               <div className="wl-substatus">
                 {m.enabled ? <Pill variant="ok">Enabled</Pill> : <Pill variant="neutral">Disabled</Pill>}
                 <span className="faint">·</span>
-                <span className="mono">{m.schedule}</span>
+                <span className="mono">{cadenceOf(m)}</span>
                 <span className="faint">·</span>
                 <span className="mono">{m.enabled ? "next " + m.next : "schedule paused"}</span>
                 {last && (

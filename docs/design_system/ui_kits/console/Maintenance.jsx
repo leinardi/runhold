@@ -68,8 +68,8 @@ function offlineTargets(m, data) {
   return data.nodes.filter((n) => nodes.includes(n.id) && n.agent !== "online");
 }
 
-/* The cadence the job card can state: the API carries the cron and nothing about
-   the server's maintenance.timezone, so the card names no zone. */
+/* The cadence the job card and the job page header can state: the API carries the
+   cron and nothing about the server's maintenance.timezone, so neither names a zone. */
 const cadenceOf = (m) => m.schedule.replace(/ UTC$/, "");
 
 /* A run's at-a-glance line from its counts ("2 refreshed · 1 failed"), the same
@@ -267,4 +267,4 @@ function Maintenance({ data, runStates, onOpenJob, onRunJob, onDryRun, onNewJob,
   );
 }
 
-Object.assign(window, { Maintenance, MaintRow, TargetResults, RunOutcome, RUN_OUTCOME, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets });
+Object.assign(window, { Maintenance, MaintRow, TargetResults, RunOutcome, RUN_OUTCOME, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, cadenceOf });
