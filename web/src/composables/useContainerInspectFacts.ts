@@ -21,20 +21,19 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectContainer } from '@/api/containers'
+import { inspectService } from '@/api/services'
 import {
   inspectCpuLimit,
   inspectEnvNames,
+  inspectExposedPorts,
   inspectLogDriver,
   inspectMounts,
   inspectNetworks,
   inspectPath,
   inspectPorts,
+  serviceCpuReservation,
 } from '@/lib/containerInspect'
-
-/** Bytes per unit, for the memory limit's own formatting. */
-const KIB = 1024
-const MIB = KIB * 1024
-const GIB = MIB * 1024
+import { formatMemorySize } from '@/lib/statsFormat'
 
 /**
  * The container's inspect document, read as the facts the sections display.
@@ -43,12 +42,24 @@ const GIB = MIB * 1024
  * signal stack reads the log driver — so it is a composable rather than a block of computeds inside
  * whichever component happened to need it first. They share the query key, so it is one fetch.
  */
-export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) {
+export function useContainerInspectFacts(
+  containerId: MaybeRefOrGetter<string>,
+  serviceId: MaybeRefOrGetter<string | null | undefined> = null,
+) {
   const id = computed(() => toValue(containerId))
+  const parentServiceId = computed(() => toValue(serviceId) ?? '')
 
   const { data: inspect } = useQuery({
     queryKey: computed(() => agentReadKeys.inspectContainer(id.value)),
     queryFn: ({ signal }) => inspectContainer(id.value, signal),
+  })
+
+  // A Swarm task's CPU reservation lives on its service's spec, not in its container's HostConfig.
+  // Same key as the workload detail's own inspect, so a page that has both reads it once.
+  const { data: serviceInspect } = useQuery({
+    queryKey: computed(() => agentReadKeys.inspectService(parentServiceId.value)),
+    queryFn: ({ signal }) => inspectService(parentServiceId.value, signal),
+    enabled: computed(() => !!parentServiceId.value),
   })
 
   function field<T>(path: string[]): T | undefined {
@@ -60,6 +71,7 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
   const mounts = computed(() => inspectMounts(inspect.value))
   const networks = computed(() => inspectNetworks(inspect.value))
   const publishedPorts = computed(() => inspectPorts(inspect.value))
+  const exposedPorts = computed(() => inspectExposedPorts(inspect.value))
   const workdir = computed(() => field<string>(['Config', 'WorkingDir']) ?? null)
 
   const entrypoint = computed(() => {
@@ -82,14 +94,20 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
     return cores === null ? null : `${cores.toFixed(2)} cores`
   })
 
-  // fallow-ignore-next-line complexity
-  const memLimit = computed(() => {
-    const bytes = field<number>(['HostConfig', 'Memory'])
-    if (!bytes || bytes <= 0) return null
-    if (bytes < MIB) return `${bytes}B`
-    if (bytes < GIB) return `${(bytes / MIB).toFixed(0)}MB`
+  // Docker writes 0 for "not set"; only a positive figure is one somebody declared.
+  function memorySize(key: 'Memory' | 'MemoryReservation'): string | null {
+    const bytes = field<number>(['HostConfig', key])
 
-    return `${(bytes / GIB).toFixed(1)}GB`
+    return bytes && bytes > 0 ? formatMemorySize(bytes) : null
+  }
+
+  const memLimit = computed(() => memorySize('Memory'))
+  const memReservation = computed(() => memorySize('MemoryReservation'))
+
+  const cpuReservation = computed(() => {
+    const cores = parentServiceId.value ? serviceCpuReservation(serviceInspect.value) : null
+
+    return cores === null ? null : `${cores.toFixed(2)} cores`
   })
 
   return {
@@ -100,8 +118,11 @@ export function useContainerInspectFacts(containerId: MaybeRefOrGetter<string>) 
     logDriver,
     cpuLimit,
     memLimit,
+    cpuReservation,
+    memReservation,
     mounts,
     networks,
     publishedPorts,
+    exposedPorts,
   }
 }

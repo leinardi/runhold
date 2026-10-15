@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { Cpu } from '@lucide/vue'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
-import { formatHostMemory, formatUsedOfTotal } from '@/lib/statsFormat'
+import { formatMemorySize, formatUsedOfTotal } from '@/lib/statsFormat'
 import { formatRelative } from '@/composables/useTimeFormat'
 import AgentPill from '@/components/AgentPill.vue'
 
@@ -103,7 +103,7 @@ function lastSeen() {
         {{ t('nodes.detail.sumcard.vcpu', { n: node.cpuCount ?? '—' }) }}
       </div>
       <div class="sub">
-        {{ t('nodes.detail.sumcard.ram', { total: formatHostMemory(node.memBytes) }) }}
+        {{ t('nodes.detail.sumcard.ram', { total: formatMemorySize(node.memBytes) }) }}
       </div>
     </div>
     <div class="sumcard">

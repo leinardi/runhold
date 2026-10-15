@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button'
 import CardActionBtn from '@/components/CardActionBtn.vue'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
-import { formatHostMemory } from '@/lib/statsFormat'
+import { formatMemorySize } from '@/lib/statsFormat'
 import { openRuntimePanel } from '@/composables/useRuntimePanel'
 import AgentPill from './AgentPill.vue'
 
@@ -195,7 +195,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ formatHostMemory(node.memBytes) }}</b> {{ t('nodes.card.ram') }}
+        <b class="mono">{{ formatMemorySize(node.memBytes) }}</b> {{ t('nodes.card.ram') }}
       </span>
     </div>
 

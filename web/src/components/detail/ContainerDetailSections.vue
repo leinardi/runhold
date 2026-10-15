@@ -75,7 +75,7 @@ const { t } = useI18n()
 const containerId = computed(() => props.container.containerId)
 const isOffline = computed(() => isAgentUnreachable(props.agentStatus))
 
-const facts = useContainerInspectFacts(containerId)
+const facts = useContainerInspectFacts(containerId, () => props.container.serviceId)
 
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: containerId.value, limit: 10 })),
@@ -262,6 +262,7 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
       <ContainerNetworkSection
         :networks="facts.networks.value"
         :published-ports="facts.publishedPorts.value"
+        :exposed-ports="facts.exposedPorts.value"
       />
     </div>
 

@@ -97,6 +97,8 @@ export function useContainerDetailRows(input: {
   const limitRows = computed((): KVRow[] => [
     { k: t('containers.detail.fields.cpuLimit'), v: input.facts.cpuLimit.value, mono: true },
     { k: t('containers.detail.fields.memLimit'), v: input.facts.memLimit.value, mono: true },
+    { k: t('containers.detail.fields.cpuReservation'), v: input.facts.cpuReservation.value, mono: true },
+    { k: t('containers.detail.fields.memReservation'), v: input.facts.memReservation.value, mono: true },
   ])
 
   return { identityRows, ownershipRows, nodeRows, processRows, limitRows }

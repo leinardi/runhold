@@ -26,6 +26,7 @@ import {
   type Inspect,
   inspectCpuLimit,
   inspectEnvNames,
+  inspectExposedPorts,
   inspectLogDriver,
   inspectMounts,
   inspectNetworks,
@@ -33,6 +34,7 @@ import {
   inspectPorts,
   serviceConfigNames,
   serviceConstraints,
+  serviceCpuReservation,
   serviceEnvNames,
   serviceLogDriver,
   serviceMounts,
@@ -244,5 +246,29 @@ describe('inspectCpuLimit', () => {
   it('reads no limit when nothing is set', () => {
     expect(inspectCpuLimit(hostConfig({ NanoCpus: 0, CpuQuota: 0, CpuPeriod: 0 }))).toBeNull()
     expect(inspectCpuLimit(undefined)).toBeNull()
+  })
+})
+
+describe('inspectExposedPorts', () => {
+  it('lists each declared port/proto, published or not', () => {
+    expect(inspectExposedPorts({ Config: { ExposedPorts: { '8096/tcp': {}, '1900/udp': {} } } })).toEqual(['8096/tcp', '1900/udp'])
+  })
+
+  it('reads none when the image exposes nothing', () => {
+    expect(inspectExposedPorts({ Config: {} })).toEqual([])
+    expect(inspectExposedPorts(undefined)).toEqual([])
+  })
+})
+
+describe('serviceCpuReservation', () => {
+  it('reads the service spec\'s reservation in cores', () => {
+    const inspect = { Spec: { TaskTemplate: { Resources: { Reservations: { NanoCPUs: 250_000_000 } } } } }
+
+    expect(serviceCpuReservation(inspect)).toBe(0.25)
+  })
+
+  it('reads none when the service reserves nothing', () => {
+    expect(serviceCpuReservation({ Spec: { TaskTemplate: { Resources: {} } } })).toBeNull()
+    expect(serviceCpuReservation(undefined)).toBeNull()
   })
 })

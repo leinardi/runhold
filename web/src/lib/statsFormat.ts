@@ -57,9 +57,9 @@ export function formatMemoryBinary(memoryBytes: number | null | undefined): stri
   return `${unit >= 3 ? value.toFixed(1) : Math.round(value)} ${BINARY_UNITS[unit]}`
 }
 
-// A host's total memory, as an operator sizes a machine ("32 GiB"): the binary units Docker reports
-// MemTotal in, a whole number of them written without a trailing ".0".
-export function formatHostMemory(memoryBytes: number | null | undefined): string {
+// A memory size someone chose — a host's total, a container's limit or reservation ("32 GiB",
+// "2 GiB"): the binary units Docker reports them in, a whole number of them without a trailing ".0".
+export function formatMemorySize(memoryBytes: number | null | undefined): string {
   return formatMemoryBinary(memoryBytes).replace('.0 ', ' ')
 }
 

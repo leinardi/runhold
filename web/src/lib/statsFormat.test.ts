@@ -21,7 +21,7 @@ import { describe, it, expect } from 'vitest'
 
 import {
   formatCpuPercent,
-  formatHostMemory,
+  formatMemorySize,
   formatMemory,
   formatMemoryBinary,
   formatUsedOfTotal,
@@ -70,11 +70,11 @@ describe('formatMemoryBinary', () => {
   })
 })
 
-describe('formatHostMemory', () => {
+describe('formatMemorySize', () => {
   it('writes a whole number of GiB without a decimal, and keeps one otherwise', () => {
-    expect(formatHostMemory(32 * 1024 ** 3)).toBe('32 GiB')
-    expect(formatHostMemory(31.2 * 1024 ** 3)).toBe('31.2 GiB')
-    expect(formatHostMemory(null)).toBe('—')
+    expect(formatMemorySize(32 * 1024 ** 3)).toBe('32 GiB')
+    expect(formatMemorySize(31.2 * 1024 ** 3)).toBe('31.2 GiB')
+    expect(formatMemorySize(null)).toBe('—')
   })
 })
 

@@ -27,6 +27,7 @@ import NetworksTable from '@/components/detail/NetworksTable.vue'
 defineProps<{
   networks: Array<{ name: string; ip?: string | null }>
   publishedPorts: Array<{ published?: number | null; target?: number | null; proto?: string | null }>
+  exposedPorts: string[]
 }>()
 
 const { t } = useI18n()
@@ -41,8 +42,22 @@ const { t } = useI18n()
       {{ t('detail.networks.name') }}
     </div>
     <NetworksTable :networks="networks" />
+    <!-- Exposed is what the image declares; published is what reaches the host. Both, since a port
+         exposed and never published is the usual reason a service is unreachable. -->
+    <template v-if="exposedPorts.length">
+      <div class="section-label section-label--gap">
+        {{ t('detail.ports.exposed') }}
+      </div>
+      <div class="chiplist">
+        <span
+          v-for="port in exposedPorts"
+          :key="port"
+          class="speckip"
+        ><span class="ck mono">{{ port }}</span></span>
+      </div>
+    </template>
     <div class="section-label section-label--gap">
-      {{ t('detail.ports.published') }}
+      {{ t('detail.ports.bindings') }}
     </div>
     <PortsTable :ports="publishedPorts" />
   </Section>

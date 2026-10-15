@@ -5,6 +5,8 @@
     "copied": "Copied {what}",
     "ports": {
       "published": "Published",
+      "exposed": "Exposed ports",
+      "bindings": "Published bindings",
       "target": "Target",
       "proto": "Proto"
     },

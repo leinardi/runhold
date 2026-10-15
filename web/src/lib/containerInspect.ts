@@ -184,6 +184,13 @@ export function inspectCpuLimit(inspect: Inspect): number | null {
   return quota / (inspectPath<number>(inspect, ['HostConfig', 'CpuPeriod']) || DEFAULT_CPU_PERIOD)
 }
 
+/** The ports the image or the run declares with EXPOSE ("8096/tcp"), published or not. */
+export function inspectExposedPorts(inspect: Inspect): string[] {
+  const exposed = inspectPath<Record<string, unknown>>(inspect, ['Config', 'ExposedPorts'])
+
+  return exposed ? Object.keys(exposed) : []
+}
+
 export function inspectLogDriver(inspect: Inspect): string | null {
   return inspectPath<string>(inspect, ['HostConfig', 'LogConfig', 'Type']) ?? null
 }
@@ -206,6 +213,17 @@ export function serviceEnvNames(inspect: Inspect): string[] {
   if (!Array.isArray(env)) return []
 
   return env.map((entry) => entry.split('=')[0]).filter(Boolean)
+}
+
+/**
+ * A Swarm service's CPU reservation in cores. It is a scheduling guarantee Docker keeps on the
+ * service spec and never writes into a task container's HostConfig, so a container's own inspect
+ * cannot answer it.
+ */
+export function serviceCpuReservation(inspect: Inspect): number | null {
+  const nanoCpus = inspectPath<number>(inspect, ['Spec', 'TaskTemplate', 'Resources', 'Reservations', 'NanoCPUs'])
+
+  return nanoCpus && nanoCpus > 0 ? nanoCpus / NANO_CPUS_PER_CPU : null
 }
 
 export function serviceConstraints(inspect: Inspect): string[] {
