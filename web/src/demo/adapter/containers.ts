@@ -112,10 +112,17 @@ function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containe
     Entrypoint: src?.entrypoint ?? null,
     Cmd: src?.command ?? null,
     WorkingDir: src?.workdir ?? '/',
+    // As the daemon stores EXPOSE: each "port/proto" a key to an empty object.
+    ExposedPorts: Object.fromEntries((src?.exposedPorts ?? []).map(port => [port, {}])),
   }
 }
 
-function buildContainerInspectHostConfig(logDriver: string | undefined, nanoCpus: number, memBytes: number, PortBindings: Record<string, unknown>) {
+function buildContainerInspectHostConfig(
+  logDriver: string | undefined,
+  nanoCpus: number,
+  memory: { limit: number; reservation: number },
+  PortBindings: Record<string, unknown>,
+) {
   return {
     RestartPolicy: { Name: 'unless-stopped' },
     LogConfig: { Type: logDriver ?? 'json-file' },
@@ -123,7 +130,8 @@ function buildContainerInspectHostConfig(logDriver: string | undefined, nanoCpus
     NanoCpus: nanoCpus,
     CpuQuota: 0,
     CpuPeriod: 0,
-    Memory: memBytes,
+    Memory: memory.limit,
+    MemoryReservation: memory.reservation,
     PortBindings,
   }
 }
@@ -134,7 +142,7 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
   const src = DL.containers.find(x => containerId(x.id) === id)
 
   const nanoCpus = parseNanoCpus(src?.cpuLimit)
-  const memBytes = parseMemLimit(src?.memLimit)
+  const memory = { limit: parseMemLimit(src?.memLimit), reservation: parseMemLimit(src?.memReservation) }
   const PortBindings = buildPortBindings(src?.publishedPorts)
 
   return {
@@ -142,7 +150,7 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
     Name: '/' + (src?.name ?? c.containerId),
     State: buildContainerInspectState(c.status, src),
     Config: buildContainerInspectConfig(c.imageRef, src),
-    HostConfig: buildContainerInspectHostConfig(src?.logDriver, nanoCpus, memBytes, PortBindings),
+    HostConfig: buildContainerInspectHostConfig(src?.logDriver, nanoCpus, memory, PortBindings),
     Mounts: mapContainerMounts(src?.mounts),
     NetworkSettings: {
       Networks: mapContainerNetworks(src?.networks),
