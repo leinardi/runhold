@@ -264,7 +264,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onN
                       <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
                       <span className="mo-main">
                     <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
-                    <span className="dt">Future informational signal: Runhold will not upgrade. Update your IaC to adopt.</span>
+                    <span className="dt">Informational: Runhold will not upgrade. Update your IaC to adopt.</span>
                   </span>
                       <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
                           name="arrow-up-circle" size={14} /></button>

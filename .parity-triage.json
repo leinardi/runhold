@@ -4507,15 +4507,15 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Dashboard.jsx:261: \"Informational: Runhold will not upgrade. Update your IaC to adopt.\"",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Dashboard.jsx newer-major wording change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "dashboard": {
           "1a8287964ed0": "*",
@@ -4528,7 +4528,30 @@
           "9038504812c5": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "6e7df4ed-3686-4483-913f-753316ecd758",
+          "finishedAt": "2026-10-15T15:56:01.917Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "state/controller-lost"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "dashboard-problem-count",
