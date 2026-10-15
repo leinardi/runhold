@@ -50,5 +50,3 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	state/palette	content	dialogs	missing	combobox	present when the harness was adopted
 *	state/restart-confirm	content	dialogs	missing	dialog "Restart traefik?"	present when the harness was adopted
 *	workload/rabbitmq	content	main	changed	text "…og Docker API log reads Not supported by this driver The syslog driver doesn’t expose container logs to the Docker API. Historical lines may be rotated …	Re-identified by the detail fixes of 2026-10-07 (workload-recent-activity, container-workload-signals, resource-remove-reasons, maintenance-file-managed, swarm-identity): the same undecided differences under their new text, still waiting to be triaged
-*	workloads	content	main	changed	text "…ng across the cluster · grouped from Swarm services, Compose …" → "…ng across the cluster · Swarm services, Compose …"	present when the harness was adopted
-*	workloads	style	main > heading "Workloads"	width	681.0px → 599.0px	present when the harness was adopted
