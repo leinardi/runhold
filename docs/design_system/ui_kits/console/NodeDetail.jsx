@@ -327,7 +327,7 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
           <span className="typechip">{wl ? typeLabel(wl.type) : c.owner}</span>
         </div>
         <div className="ccard-status">
-          <StatusBadge status={c.state} />
+          <StatusBadge status={cardStatus(c.state)} />
           {stale && <ConditionBadge kind="agent-offline" />}
         </div>
         <div className="wcard-fields">
@@ -352,14 +352,18 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
   );
 }
 
-/* Container attention tiers. A finished job (desired and current complete) is a
-   normal end state, not a fault, so only genuinely stopped-when-wanted-running
-   instances take tier 0; restarts and a stale reading are the "look at this"
-   middle. */
+/* A container card shows the engine's state (containers.md): exited and dead
+   read Failed — a finished job's container included, since a container carries
+   no task desired state — and every other state as the engine reports it. */
+const cardStatus = (state) => state === "exited" || state === "dead" ? "failed" : state;
+
+/* Container attention tiers, agreeing with the card's badge: tier 0 is Failed;
+   restarts and a stale reading are the "look at this" middle; tier 2 is still
+   coming up. */
 const C_TIER = (c) => {
-  if (c.state === "failed" || c.state === "rejected") return 0;
+  if (cardStatus(c.state) === "failed" || c.state === "rejected") return 0;
   if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
-  if (c.state === "starting") return 2;
+  if (c.state === "created" || c.state === "restarting") return 2;
   return 3;
 };
 const C_SORT = {

@@ -2946,15 +2946,15 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/data.js:1160, :1320 and NodeDetail.jsx:327: container fixtures carry engine states — api-gateway.2.g2b8f4 running with health starting, backup-runner.1.b1k2u3 exited — and the card renders an exited container as Failed, as containers.md:112-122",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the data.js container-state and NodeDetail.jsx ContainerCard badge changes in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "containers": {
           "05a6c8dab278": "*",
@@ -2963,7 +2963,60 @@
           "91573b7c5f84": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "c38263db-8781-4cdc-ba1f-7fbd61e530f9",
+          "finishedAt": "2026-10-15T17:34:12.783Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-subline-separator",
