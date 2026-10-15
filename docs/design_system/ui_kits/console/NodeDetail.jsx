@@ -101,7 +101,10 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
   // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
   // surface it as a header badge, not only via the reclaimable tile colour.
   const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
-  const locals = data.workloads.filter((s) => s.nodes.includes(node.id));
+  /* Name A-Z: an inventory of one node, read in a predictable order rather
+     than the dataset's. */
+  const locals = data.workloads.filter((s) => s.nodes.includes(node.id))
+      .sort((a, b) => a.id.localeCompare(b.id));
 
   return (
       <div>
