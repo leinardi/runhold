@@ -70,6 +70,6 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
-.mono { font-family: var(--font-mono); font-size: var(--text-caption); }
+.mono { font-family: var(--font-mono); }
 .wrap { overflow-wrap: anywhere; white-space: normal; }
 </style>
