@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock } from '@lucide/vue'
+import { ClockAlert } from '@lucide/vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
@@ -45,33 +45,14 @@ const title = computed(() => {
 <template>
   <span
     v-if="isStale"
-    class="stale-marker"
+    class="stale"
     :title="title"
-    :aria-label="title"
   >
-    <Clock
-      :size="12"
+    <ClockAlert
+      :size="11"
       :stroke-width="2"
       aria-hidden="true"
     />
     {{ t('badges.stale.label') }}
   </span>
 </template>
-
-<style scoped>
-.stale-marker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-family: var(--font-cond);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  border-radius: var(--radius-full);
-  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1-5);
-  background: var(--stale-bg, var(--warn-bg));
-  border: 1px solid var(--stale-border, var(--warn-border));
-  color: var(--stale, var(--warn));
-}
-</style>
