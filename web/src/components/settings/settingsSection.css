@@ -103,3 +103,14 @@
 .tbl td.agent-err-cell {
   max-width: 260px;
 }
+
+/* An info note under a section's content, in the IaC-safety strip: what the section cannot do from
+   here, said once. */
+.set-note {
+  margin-top: var(--space-3-5);
+}
+
+.set-note > svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+}

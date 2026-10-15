@@ -110,7 +110,8 @@
       "futureNote": "Maintenance jobs are file-defined configuration. A UI job editor arrives in a future release."
     },
     "terminal": {
-      "desc": "Governs in-browser shell access to containers.",
+      "desc": "Governs in-browser shell access to containers. Admin-only.",
+      "attachNote": "Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the node agent to detach — it does not terminate the container process. Session contents are never recorded.",
       "policyNote": "Session policy — shell candidates, idle timeout, lifetime and limits — is file-defined and read at startup. This page lists what is running now.",
       "empty": "No terminal sessions are running",
       "emptyBody": "A session opened from a container or workload stays here until it is ended, times out, or its node agent goes away.",

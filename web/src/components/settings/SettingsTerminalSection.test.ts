@@ -207,4 +207,11 @@ describe('SettingsTerminalSection', () => {
     expect(wrapper.get('tbody .pill').text()).toBe('detached')
     expect(wrapper.find(END_SESSION).exists()).toBe(true)
   })
+
+  // activity-settings.md § Terminal policy: who may attach to, see and end a session, said on the page.
+  it('states who may attach to and end a session', async () => {
+    const wrapper = await mountSection([])
+
+    expect(wrapper.find('.set-note').text()).toContain('Only the identity that started a session may attach to it')
+  })
 })

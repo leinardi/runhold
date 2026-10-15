@@ -78,7 +78,7 @@ const { t } = useI18n()
           <Package :size="20" />
         </template>
       </EmptyState>
-      <div class="scope registries-note">
+      <div class="scope set-note">
         <Info
           :size="14"
           aria-hidden="true"
@@ -90,14 +90,3 @@ const { t } = useI18n()
 </template>
 
 <style scoped src="./settingsSection.css"></style>
-
-<style scoped>
-.registries-note {
-  margin-top: var(--space-3-5);
-}
-
-.registries-note > svg {
-  flex: none;
-  margin-top: var(--space-0-5);
-}
-</style>

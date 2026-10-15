@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { LogOut, SquareTerminal } from '@lucide/vue'
+import { Info, LogOut, SquareTerminal } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useSession } from '@/composables/useSession'
@@ -279,6 +279,13 @@ async function confirmEndTerminalSession() {
         <SquareTerminal :size="20" />
       </template>
     </EmptyState>
+    <div class="scope set-note">
+      <Info
+        :size="14"
+        aria-hidden="true"
+      />
+      <span>{{ t('settings.terminal.attachNote') }}</span>
+    </div>
   </div>
 
   <TerminalEndDialog
