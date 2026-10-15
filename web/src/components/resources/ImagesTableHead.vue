@@ -54,6 +54,9 @@ const labels = computed<Record<ImageColumn, string>>(() => ({
   lastCheckAt: t('resources.images.col.lastCheckAt'),
   usedBy: t('resources.images.col.usedBy'),
 }))
+
+// Right-aligned, header included, over the right-aligned figures below them.
+const NUMERIC_COLUMNS = new Set<ImageColumn>(['sizeBytes', 'usedBy'])
 </script>
 
 <template>
@@ -68,7 +71,7 @@ const labels = computed<Record<ImageColumn, string>>(() => ({
           :sort-key="col"
           :active-key="sortKey"
           :dir="sortDir"
-          :numeric="col === 'usedBy'"
+          :numeric="NUMERIC_COLUMNS.has(col)"
           @sort="(sorted, dir) => emit('sort', sorted, dir)"
         >
           {{ labels[col] }}
