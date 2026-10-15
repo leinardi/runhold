@@ -79,13 +79,6 @@ dark-comfortable-narrow,dark-compact-narrow,light-comfortable-narrow,light-compa
 *	resources/networks	content	main > table > rowgroup	changed	row "…ult bridge local Yes No ? Unknown Actions for hel…" → "…ult bridge local Yes No — Unknown Actions for hel…"	resource-row-actions-name: carry over rows re-identified by the per-row toolbar name (networks helios_default, four Volumes rows)
 *	resources/networks	content	main > table > rowgroup > row "helios_default bridge local Yes No ? Unknown Ac…"	changed	cell "?" → "—"	Re-identified by the detail fixes of 2026-10-07 (workload-recent-activity, container-workload-signals, resource-remove-reasons, maintenance-file-managed, swarm-identity): the same undecided differences under their new text, still waiting to be triaged
 *	resources/volumes	content	main > group "Filter volumes"	changed	button "Safe to remove 1" → "Safe to remove 2"	present when the harness was adopted
-*	settings/agents	style	main > button "Show last error for helios"	width	232.0px → 234.0px	present when the harness was adopted
-*	settings/agents	style	main > button "Show last error for rhea"	width	232.0px → 234.0px	present when the harness was adopted
-*	settings/agents	style	main > button "Show last error for tethys"	width	232.0px → 234.0px	present when the harness was adopted
-*	settings/agents	style	main > columnheader "Actions"	width	113.0px → 115.0px	button-sm-icon-size: the Actions column width re-identified by the narrower small buttons (was 113.0px → 116.0px), still undecided
-*	settings/agents	style	main > columnheader "Build"	width	129.5px → 124.5px	present when the harness was adopted; re-identified by the settings-agents-build-marker fix (row paths naming the marker, Build column width)
-*	settings/agents	style	main > columnheader "Last error"	width	260.0px → 262.0px	present when the harness was adopted; re-identified by the settings-agents-header-style fix (column widths and header heights follow the column content)
-*	settings/agents	style	main > columnheader "Status"	width	193.7px → 205.1px	settings-agents-status-wrap: with the pills on one line the Status column width is set by undecided pill differences (AgentPill 12px vs 11px type, ShieldOff icon vs dot); user approved the carry-over on 2026-10-08
 *	settings/appearance	content	main	changed	switch "Reduce motion" → ""	present when the harness was adopted
 *	settings/audit	content	main	changed	button "Add sink" → "Go to Activity"	present when the harness was adopted
 *	settings/audit	content	main	changed	text "Audit sinks Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks. No audi…	present when the harness was adopted

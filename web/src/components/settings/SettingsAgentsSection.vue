@@ -19,7 +19,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Info, KeyRound, Radio, ShieldOff } from '@lucide/vue'
+import { Info, KeyRound, Radio } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import AgentPill from '@/components/AgentPill.vue'
@@ -187,10 +187,7 @@ function toggleError(agentId: string) {
                     class="pill danger agent-revoked"
                     :title="t('settings.agents.revokedTitle')"
                   >
-                    <ShieldOff
-                      :size="12"
-                      aria-hidden="true"
-                    />
+                    <span class="d" />
                     {{ t('settings.agents.revoked') }}
                   </span>
                 </td>
@@ -323,6 +320,10 @@ function toggleError(agentId: string) {
   color: var(--fg-muted);
 }
 
+td > .mono.muted {
+  font-size: inherit;
+}
+
 .agents-callout,
 .agents-tbl-wrap {
   margin-top: var(--space-3);
@@ -339,12 +340,10 @@ function toggleError(agentId: string) {
   margin-top: var(--space-0-5);
 }
 
-/* The revoked pill is paired with an icon and a word, never colour alone: the row already carries
-   an offline pill in the same cell, and the two must not be told apart by hue. */
+/* The status cell's two pills stay on one line; each carries its word, never colour alone. */
 .not-bound,
 .build,
-.status-cell,
-.agent-revoked {
+.status-cell {
   white-space: nowrap;
 }
 
@@ -352,8 +351,9 @@ function toggleError(agentId: string) {
   margin-left: var(--space-1-5);
 }
 
+/* Wraps inside the nowrap pinned cell: only the Revoke button sets the column's width. */
 .revoked-at {
-  white-space: nowrap;
+  white-space: normal;
   font-size: var(--text-caption);
 }
 

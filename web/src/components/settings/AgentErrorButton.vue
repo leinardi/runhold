@@ -82,10 +82,11 @@ const { t } = useI18n()
 }
 
 /* A real cap: under table-layout auto a td max-width is advisory, so the column is sized from this
-   element's intrinsic nowrap width unless it is bounded here. */
+   element's intrinsic nowrap width unless it is bounded here. The cell's own cap
+   (settingsSection.css .agent-err-cell) binds first, as the prototype's does. */
 .agent-err .agent-err-t {
   flex: 0 1 auto;
-  max-width: 28ch;
+  max-width: 220px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

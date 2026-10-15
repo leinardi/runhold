@@ -67,7 +67,7 @@ const label = computed(() => statusLabel(props.status))
   border-radius: var(--radius-full);
   border: 1px solid transparent;
   font-family: var(--font-cond);
-  font-size: var(--text-caption);
+  font-size: var(--text-micro);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
@@ -98,8 +98,8 @@ const label = computed(() => statusLabel(props.status))
 }
 
 .agent-pill__dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: var(--radius-full);
   flex-shrink: 0;
 }
@@ -114,8 +114,10 @@ const label = computed(() => statusLabel(props.status))
 }
 
 .agent-pill--offline .agent-pill__dot {
+  width: 7px;
+  height: 7px;
   background: transparent;
-  border: 1px solid var(--agent-offline);
+  border: 1.5px solid var(--agent-offline);
 }
 
 @keyframes pulse {

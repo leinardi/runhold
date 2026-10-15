@@ -140,3 +140,8 @@
 .set-tbl > thead > tr > th.col-actions {
   z-index: 3;
 }
+
+/* The Last error column's width, as the prototype caps it: the error text inside is capped too. */
+.tbl td.agent-err-cell {
+  max-width: 260px;
+}

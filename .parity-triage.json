@@ -15705,21 +15705,79 @@
         {
           "target": "vue",
           "what": "web/src/components/AgentPill.vue:61-73: font-size var(--text-micro) and a 6px dot, as the kit's .pill (badges.css:61-80); this reaches every AgentPill surface (node cards, node detail, container detail), so run the full matrix",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue: Node and Build mono spans keep the table cell's text-sm (settingsSection.css .mono sets only the family here, or a section-local rule), as Settings.jsx:316-327",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAgentsSection.vue:184-196: the revoked marker is the kit's danger pill with its dot (<span class=\"d\" />) instead of the ShieldOff icon; tests",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAgentsSection.vue: the revoked caption wraps inside the nowrap pinned action cell, as the kit's (Settings.jsx:337, console.css .tbl td.col-actions sets no white-space), so the Revoke button alone sets the Actions width; the Last error cell is capped at 260px as the kit's .agent-err-cell",
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "2e27265a-422f-444b-8e54-53df1520c395",
+          "finishedAt": "2026-10-15T16:15:08.066Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-agents-header-style",

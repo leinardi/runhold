@@ -282,6 +282,9 @@ describe('SettingsAgentsSection revocation', () => {
     const revoked = rows[1]
     expect(revoked.get('.agent-pill').text()).toBe('Offline')
     expect(revoked.get('.agent-revoked').text()).toBe('revoked')
+    // The danger pill's dot, as every status pill carries one, not an icon of its own.
+    expect(revoked.find('.agent-revoked .d').exists()).toBe(true)
+    expect(revoked.find('.agent-revoked svg').exists()).toBe(false)
     // Side by side in the Status cell itself, which stays a table cell rather than a flex row.
     expect(revoked.get('.agent-revoked').element.parentElement).toBe(revoked.get('.agent-pill').element.parentElement)
     expect(revoked.get('.agent-revoked').element.parentElement?.tagName).toBe('TD')
