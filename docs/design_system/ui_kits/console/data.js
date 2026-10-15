@@ -520,7 +520,7 @@ window.DL = (function() {
       update: "available",
       image: "ghcr.io/acme/payments:4",
       replicas: [1, 2],
-      nodes: ["castor", "pollux"],
+      nodes: ["castor"],
       declared: "sha256:b7790aa12…3f4d",
       running: "sha256:c2218bd55…8a01",
       remote: "sha256:e90fa1c77…22bd",
