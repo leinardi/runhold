@@ -528,6 +528,15 @@ describe('demo container instance fields', () => {
     expect(rabbitmq.since).toBe('—')
     expect(toContainer(rabbitmq).startedAt).toBeNull()
   })
+
+  // containers.md, Timing: a container starts after it is created, so Started is its own time.
+  it('dates created and started apart when data.js gives both', async () => {
+    const { toContainer } = await import('./adapter/mappers')
+    const { DL } = await import('./dataset')
+    const jellyfin = toContainer(DL.containers.find((c) => c.name === 'media-jellyfin-1')!)
+
+    expect(Date.parse(jellyfin.startedAt!) - Date.parse(jellyfin.createdAt!)).toBe(3000)
+  })
 })
 
 describe('demo resource consumers', () => {

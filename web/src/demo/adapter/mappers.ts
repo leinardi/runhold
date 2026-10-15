@@ -346,6 +346,11 @@ function getContainerTaskId(id?: string | null): string | null {
   return id ? taskId(id) : null
 }
 
+/** data.js's absolute stamp ("2026-06-01 09:14:00") when it has one, else the fallback. */
+function stampOr(stamp: string | undefined, fallback: string): string {
+  return stamp && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(stamp) ? stamp : fallback
+}
+
 /** What a demo container runs when the dataset does not say, as the fake inspect used to report. */
 const DEMO_PLATFORM = 'linux/amd64'
 
@@ -367,9 +372,11 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
     composeService: getComposeService(c),
     labels: c.labels ?? {},
     ports: mapContainerPorts(c.publishedPorts),
-    createdAt: relativeToISO(c.since),
+    // A container that data.js dates is created a few seconds before it starts; one it does not is
+    // dated from its uptime alone.
+    createdAt: relativeToISO(stampOr(c.created, c.since)),
     // "—" is a start data.js does not know (the agent is offline), not one that happened just now.
-    startedAt: c.since === '—' ? null : relativeToISO(c.since),
+    startedAt: c.since === '—' ? null : relativeToISO(stampOr(c.started, c.since)),
     collectedAt: DEMO_NOW,
     // The inventory row carries these, as the real API does: a container inspect has neither. The
     // running digest is the one the first repo digest names, as the agent reports it.
