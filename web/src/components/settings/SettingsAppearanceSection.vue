@@ -103,6 +103,7 @@ const { density, setDensity } = useDensity()
       <button
         role="switch"
         :aria-checked="reducedMotion"
+        :aria-label="t('settings.appearance.reduceMotion.label')"
         class="switch"
         :class="{ on: reducedMotion }"
         @click="emit('toggleReducedMotion')"

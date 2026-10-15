@@ -975,11 +975,64 @@
         {
           "target": "vue",
           "what": "web/src/components/settings/SettingsAppearanceSection.vue:103-111: the role=switch button is named \"Reduce motion\" (aria-labelledby the set-label, or the label's i18n key as aria-label), as Settings.jsx:99; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "9aefb10e-af8e-4cd5-bd95-019c5390e2dd",
+          "finishedAt": "2026-10-15T20:31:49.439Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "appearance-segmented-button-size",
@@ -15139,6 +15192,87 @@
       "status": "done"
     },
     {
+      "id": "reduce-motion-initial",
+      "title": "Settings Appearance Reduce motion switch: Vue starts it from prefers-reduced-motion (on under the harness), the kit always off",
+      "match": {
+        "scenarios": [
+          "settings/appearance"
+        ],
+        "projects": null,
+        "layer": null,
+        "path": "^main > switch \"Reduce motion\"$",
+        "kind": "^(attrs|background-color|border-top-color)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md:87-89",
+          "says": "Honour prefers-reduced-motion"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/App.jsx:26",
+          "says": "const [reducedMotion, setReducedMotion] = useState(false)"
+        },
+        "vue": {
+          "ref": "web/src/pages/SettingsPage.vue:110",
+          "says": "const reducedMotion = ref(mq.matches), following the media query's changes"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The console honours the operating system's reduced-motion preference, so the switch starts from it.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/appearance": {
+          "072f4c7624fe": "*",
+          "0d553bf4a21f": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "86d7ed77dd7f": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "92815707daed": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "e807361d75cc": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/App.jsx: reducedMotion starts from matchMedia('(prefers-reduced-motion: reduce)'), as accessibility.md and SettingsPage.vue",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the Reduce motion switch's initial state",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "registries-table-style",
       "title": "Settings → Registries table: Vue’s compact .set-tbl header, the kit’s standard .tbl",
       "match": {
@@ -24140,6 +24274,64 @@
           "complete": true
         }
       }
+    },
+    {
+      "id": "switch-padding",
+      "title": "Settings switch padding: the kit's .switch inherits the browser's 6px button padding, Vue's sets 0",
+      "match": {
+        "scenarios": [
+          "settings/appearance"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > switch \"Reduce motion\"$",
+        "kind": "^padding-(left|right)$",
+        "detail": "^6px → 0px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/console.css:2797",
+          "says": ".switch sets no padding (UA button 1px 6px)"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAppearanceSection.vue:190",
+          "says": ".switch padding 0"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "The knob is absolutely positioned, so the padding draws nothing; zero says so.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "settings/appearance": {
+          "3c0f2c0e0090": "*",
+          "6767760bfc37": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/console.css .switch: padding 0",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the switch padding",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
     },
     {
       "id": "target-results-compact",
