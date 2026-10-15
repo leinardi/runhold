@@ -144,12 +144,10 @@ const since = computed(() => {
   white-space: nowrap;
 }
 
+/* Wraps rather than truncating: the actionable end of an error is usually its last words. */
 .prob-main__dt {
   font-size: var(--text-caption);
   color: var(--fg-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .prob-tag {
