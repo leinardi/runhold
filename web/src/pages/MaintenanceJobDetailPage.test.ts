@@ -89,6 +89,18 @@ const getMaintenanceRunMock = vi.fn((id?: string) =>
   Promise.resolve(id && runByIdFixture[id] ? runByIdFixture[id] : lastRunFullFixture),
 )
 
+// The offline-target signal names each node's last contact, which lives on the agent row.
+const agentMocks = vi.hoisted(() => ({
+  agents: [
+    { agentId: 'agent-1', nodeId: 'node-1', hostname: 'pollux.local', status: 'offline', lastSeenAt: new Date(Date.now() - 360_000).toISOString() },
+    { agentId: 'agent-2', nodeId: 'node-2', hostname: 'castor.local', status: 'degraded', lastSeenAt: new Date(Date.now() - 120_000).toISOString() },
+  ],
+}))
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
+  listAgents: vi.fn().mockImplementation(() => Promise.resolve(agentMocks.agents)),
+}))
+
 vi.mock('@/api/maintenance', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/maintenance')>()),
   listJobs: () => listJobsMock(),
@@ -190,20 +202,40 @@ describe('MaintenanceJobDetailPage', () => {
     expect(wrapper.text()).toContain('View node')
   })
 
-  it('omits the View node CTA when more than one target is unreachable', async () => {
+  // maintenance.md, State signals: each offline node with its last contact, the skip-and-report
+  // statement, and View node whatever their number.
+  it('names every unreachable target with its last contact and still offers View node', async () => {
     jobsFixture = [{
       ...digestJob,
       targetNodes: [
         { nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' },
         { nodeId: 'node-2', hostname: 'castor.local', agentState: 'degraded' },
+        { nodeId: 'node-3', hostname: 'rhea.local', agentState: 'online' },
       ],
     }]
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('pollux.local')
-    expect(wrapper.text()).toContain('castor.local')
-    expect(wrapper.text()).not.toContain('View node')
+    const signal = wrapper.findAllComponents(Signal).find((s) => s.props('variant') === 'warn')!
+    expect(signal.text()).toContain('A targeted node is unreachable.')
+    expect(signal.text()).toContain('pollux.local — last contact 6m ago, castor.local — last contact 2m ago.')
+    expect(signal.text()).toContain('Offline targets are skipped on the next run and reported in the run result')
+    const viewNode = signal.findAllComponents(ActionBtn).find((b) => b.props('label') === 'View node')!
+    await viewNode.trigger('click')
+    expect(routerMocks.push).toHaveBeenCalledWith('/nodes/node-1')
+  })
+
+  it('says the job has nothing to run against when every target is unreachable', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const signal = wrapper.findAllComponents(Signal).find((s) => s.props('variant') === 'warn')!
+    expect(signal.text()).toContain('All targeted nodes are unreachable.')
+    expect(signal.text()).toContain('nothing to run against until an agent reconnects')
   })
 
   it('shows no unreachable-target signal when every target is online', async () => {

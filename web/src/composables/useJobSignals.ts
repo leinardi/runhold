@@ -22,8 +22,9 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import type { Job, MaintenanceRun, TargetResult } from '@/api/maintenance'
 import { imageKeys, listImages, type Image } from '@/api/images'
-import { formatUtcStamp } from '@/composables/useTimeFormat'
-import { hasOfflineTarget, registryAuthFailures, unreachableTargetNodes } from '@/lib/maintenanceOutcome'
+import { agentKeys, listAgents } from '@/api/agents'
+import { formatRelative, formatUtcStamp } from '@/composables/useTimeFormat'
+import { allTargetNodesUnreachable, hasOfflineTarget, registryAuthFailures, unreachableTargetNodes } from '@/lib/maintenanceOutcome'
 
 interface JobSignal {
   variant: 'danger' | 'warn' | 'info'
@@ -67,6 +68,14 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
     enabled: computed(() => authFailures.value.length > 0),
   })
 
+  // A target names its host, not when it was last heard from; the agent row has that.
+  const offlineTargets = computed(() => unreachableTargetNodes(job.value?.targetNodes))
+  const { data: agentsData } = useQuery({
+    queryKey: agentKeys.list(),
+    queryFn: ({ signal }) => listAgents(signal),
+    enabled: computed(() => offlineTargets.value.length > 0),
+  })
+
   function lastRunFailedBody(run: MaintenanceRun): string {
     const when = formatUtcStamp(run.startedAt)
     const failures = (run.targets ?? [])
@@ -91,15 +100,27 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
   // set (job.targetNodes), not the last run's per-target detail strings, so it reflects an agent
   // that went offline since the last run too.
   function offlineTargetSignal(): JobSignal | null {
-    const offline = unreachableTargetNodes(job.value?.targetNodes)
+    const offline = offlineTargets.value
     if (!offline.length) return null
+    const agents = agentsData.value ?? []
+    const hosts = offline.map((node) => {
+      const agent = agents.find(a => (node.nodeId ? a.nodeId === node.nodeId : a.agentId === node.agentId))
+      const when = formatRelative(agent?.lastSeenAt, Date.now(), { seconds: true })
+      return t('maintenance.detail.signals.targetNodeUnreachable.host', { host: node.hostname, when })
+    }).join(', ')
+    const all = allTargetNodesUnreachable(job.value?.targetNodes)
+    // Whatever their number, View node goes to the first node with a page: a target on a plain
+    // Docker host has no Swarm node, and a link built from its agent ID would resolve to nothing.
+    const firstNode = offline.find(node => node.nodeId)
     return {
       variant: 'warn',
-      title: t('maintenance.detail.signals.targetNodeUnreachable.title'),
-      body: t('maintenance.detail.signals.targetNodeUnreachable.body', { hosts: offline.map(n => n.hostname).join(', ') }),
-      // Only when there is a node page to send them to: a Compose workload on a plain Docker host
-      // has no Swarm node, and a link built from its agent ID would resolve to nothing.
-      actionTo: offline.length === 1 && offline[0]!.nodeId ? `/nodes/${offline[0]!.nodeId}` : undefined,
+      title: all
+        ? t('maintenance.detail.signals.targetNodeUnreachable.titleAll')
+        : t('maintenance.detail.signals.targetNodeUnreachable.title'),
+      body: all
+        ? t('maintenance.detail.signals.targetNodeUnreachable.bodyAll', { hosts })
+        : t('maintenance.detail.signals.targetNodeUnreachable.body', { hosts }),
+      actionTo: firstNode ? `/nodes/${firstNode.nodeId}` : undefined,
       actionLabel: t('maintenance.detail.signals.targetNodeUnreachable.viewNode'),
     }
   }

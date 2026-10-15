@@ -202,8 +202,11 @@
           "body": "At least one target's agent was offline during the last run and was skipped."
         },
         "targetNodeUnreachable": {
-          "title": "Targeted node unreachable",
-          "body": "Unreachable right now: {hosts}. A run would fail or skip these until they reconnect.",
+          "title": "A targeted node is unreachable.",
+          "titleAll": "All targeted nodes are unreachable.",
+          "host": "{host} — last contact {when}",
+          "body": "{hosts}. Offline targets are skipped on the next run and reported in the run result — never silently hidden.",
+          "bodyAll": "{hosts}. The job has nothing to run against until an agent reconnects.",
           "viewNode": "View node"
         },
         "jobDisabled": {

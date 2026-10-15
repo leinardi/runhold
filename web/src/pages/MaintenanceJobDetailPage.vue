@@ -36,6 +36,7 @@ import {
   Clock,
   Layers,
   History,
+  Server,
 } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, getMaintenanceRun, type Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
@@ -437,12 +438,11 @@ function goBack() {
             v-if="sig.actionTo"
             #action
           >
-            <router-link
-              :to="sig.actionTo"
-              class="view-audit-link"
-            >
-              {{ sig.actionLabel }}
-            </router-link>
+            <ActionBtn
+              :icon="Server"
+              :label="sig.actionLabel ?? ''"
+              @click="router.push(sig.actionTo)"
+            />
           </template>
         </Signal>
       </div>
