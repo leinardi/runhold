@@ -649,6 +649,19 @@ describe('WorkloadDetailPage restart confirmation', () => {
     expect(restart.props('icon')).toBe(RotateCw)
   })
 
+  // actions-and-edge-cases.md, Swarm restart: the confirmation spells out the rolling recreation.
+  it('states the rolling task recreation in the spec\'s words', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(restartDialog(wrapper).props('description')).toBe(
+      'This will force a rolling task recreation using the existing service definition. '
+      + 'It does not change the declared image, replicas, mounts, labels, or networks.',
+    )
+  })
+
   // workloads.md, Restart: a dangerous-action confirmation, from the bar as from a deep link.
   it('opens from the action bar rather than restarting a Swarm workload at once', async () => {
     sessionMocks.isAdmin.value = true

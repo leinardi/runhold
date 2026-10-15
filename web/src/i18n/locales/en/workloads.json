@@ -354,7 +354,7 @@
       "forceRefreshConfirm": "Force refresh",
       "restart": {
         "title": "Restart {name}?",
-        "body": "This forces a rolling task recreation using the existing service definition. It does not change the declared image, replicas, mounts, labels or networks.",
+        "body": "This will force a rolling task recreation using the existing service definition. It does not change the declared image, replicas, mounts, labels, or networks.",
         "confirm": "Restart"
       },
       "remove": {
