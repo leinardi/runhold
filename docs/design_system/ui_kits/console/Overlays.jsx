@@ -174,6 +174,11 @@ function CommandPalette({ data, onClose, onNav, onOpenWorkload, onOpenNode, onRe
       run: () => onRunPrune(n)
     });
   });
+  /* In the spec's group order (command-search.md): entities before the actions on them, so an empty
+     query's first page names things before it offers to change them. Array.sort is stable, so
+     each group keeps its own order. */
+  const GROUP_RANK = ["Go to", "Workloads", "Containers", "Nodes", "Resources", "Actions", "Recent events", "Maintenance"];
+  cmds.sort((a, b) => GROUP_RANK.indexOf(a.group) - GROUP_RANK.indexOf(b.group));
 
   const filtered = cmds.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()) || (c.hint || "").toLowerCase().includes(q.toLowerCase())).slice(0, 9);
   const groups = filtered.reduce((acc, c) => {
