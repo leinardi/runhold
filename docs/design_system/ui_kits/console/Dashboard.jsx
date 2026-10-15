@@ -32,6 +32,19 @@ const KIND_RANK = {
   "prune-failure": 6
 };
 
+/* The tag pill's category label per kind, in sentence case as the console
+   labels them (dashboard.md: "a categorical tag pill"). */
+const PROBLEM_TAG = {
+  "replica-deficit": "Replica deficit",
+  "rollback": "Rollback",
+  "task-failed": "Failed tasks",
+  "agent-offline": "Agent offline",
+  "agent-degraded": "Docker unreachable",
+  "registry-auth-failed": "Registry auth",
+  "prune-failure": "Prune failure"
+};
+const problemTag = (p) => PROBLEM_TAG[p.kind.startsWith("rollback-") ? "rollback" : p.kind];
+
 /* Compute the actionable problem set from runtime state. */
 function computeProblems(data) {
   const out = [];
@@ -98,7 +111,6 @@ function computeProblems(data) {
     if (a.status === "degraded")
       out.push({
         kind: "agent-degraded",
-        tag: "docker unreachable",
         icon: "plug-zap",
         sev: "warn",
         title: a.hostname,
@@ -213,7 +225,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   <span className="nm">{p.title}</span>
                   <span className="dt">{p.detail}</span>
                 </span>
-                      <span className={"prob-tag " + p.sev}>{p.tag || p.kind.replace(/-/g, " ")}</span>
+                      <span className={"prob-tag " + p.sev}>{problemTag(p)}</span>
                       <Icon name="chevron-right" size={16} className="faint" />
                     </button>
                 ))}

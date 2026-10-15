@@ -4689,11 +4689,15 @@
       "owned": {
         "dashboard": {
           "3bd43a297f3c": "*",
-          "53fcd4afda83": "*"
+          "53fcd4afda83": "*",
+          "54a1b4a43592": "*",
+          "e49f9929c26f": "*"
         },
         "state/controller-lost": {
           "3bd43a297f3c": "*",
-          "53fcd4afda83": "*"
+          "53fcd4afda83": "*",
+          "54a1b4a43592": "*",
+          "e49f9929c26f": "*"
         }
       },
       "resolution": null
@@ -4740,20 +4744,20 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Dashboard.jsx:216 (and the tag fields above it): the problem tag pill shows a sentence-case label per kind, Vue's labels from i18n en/dashboard.json problemKind (\"Replica deficit\", \"Failed tasks\", \"Rollback\", \"Agent offline\", \"Docker unreachable\", \"Registry auth\", \"Prune failure\", …) instead of the raw kind",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Dashboard.jsx problem tag labels change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "harness",
           "what": "Carry over the two dashboard-problem-since rows in each scenario (helios agent offline, the prune failure): they also carry the tag text, so they come back under a new identity once the tags match",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "dashboard": {
           "04ebe43091fb": "*",
@@ -4774,7 +4778,60 @@
           "c379f3d8e561": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "f9d44dbc-5a90-4fe8-8a23-3a2bcfad6384",
+          "finishedAt": "2026-10-15T15:35:48.728Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "dashboard-prune-row",
