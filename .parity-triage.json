@@ -17763,8 +17763,8 @@
       "actions": [
         {
           "target": "vue",
-          "what": "web/src/components/settings/SettingsRbacSection.vue: both role tables are .tbl inside .tbl-wrap, as Settings.jsx RbacSection; the .set-tbl rules in settingsSection.css go with their last user",
-          "done": false
+          "what": "web/src/components/settings/SettingsRbacSection.vue: both role tables are .tbl inside .tbl-wrap, as Settings.jsx RbacSection; the .set-tbl rules in settingsSection.css go with their last user; roles are the shared .pill (info for Admin, neutral for Viewer) in place of the one-off .role-badge, as the kit's Pill",
+          "done": true
         }
       ],
       "owned": {
@@ -17853,8 +17853,61 @@
           ]
         }
       },
-      "resolution": null,
-      "status": "decided"
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "18be6e55-d8b4-4208-904a-209d328a680e",
+          "finishedAt": "2026-10-15T16:58:15.562Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      },
+      "status": "done"
     },
     {
       "id": "settings-registries-copy",

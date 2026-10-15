@@ -99,48 +99,6 @@
   padding: var(--space-4);
 }
 
-.set-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.set-tbl th {
-  text-align: left;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
-  padding: var(--space-1-5) var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.set-tbl td {
-  padding: var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--fg);
-}
-
-.set-tbl tr:last-child td {
-  border-bottom: none;
-}
-
-/* A pinned action column, as .tbl has: a settings table scrolls sideways inside .tbl-scroll, and a
-   section whose only action sits past the right edge of a narrow viewport has no action at all.
-   The background matches the card the table sits in (.card is --surface-2), so the pinned cells
-   read as part of it rather than as a floating strip. */
-.set-tbl > thead > tr > th.col-actions,
-.set-tbl > tbody > tr > td.col-actions {
-  position: sticky;
-  right: 0;
-  background: var(--surface-2);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.set-tbl > thead > tr > th.col-actions {
-  z-index: 3;
-}
-
 /* The Last error column's width, as the prototype caps it: the error text inside is capped too. */
 .tbl td.agent-err-cell {
   max-width: 260px;

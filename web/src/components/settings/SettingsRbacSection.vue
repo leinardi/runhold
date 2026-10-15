@@ -21,6 +21,7 @@
 import { Users } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/EmptyState.vue'
+import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import type { ServerInfo } from '@/api/server'
 
 defineProps<{ serverInfo: ServerInfo | undefined; serverInfoError: boolean }>()
@@ -49,47 +50,51 @@ const { t } = useI18n()
       </div>
       <!-- api_tokens: show token name + role -->
       <template v-if="serverInfo?.authMode === 'api_tokens' && serverInfo.apiTokens?.length">
-        <table class="set-tbl">
-          <thead>
-            <tr>
-              <th>{{ t('settings.rbac.tableActor') }}</th>
-              <th>{{ t('settings.rbac.tableRole') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="tok in serverInfo.apiTokens"
-              :key="tok.name"
-            >
-              <td>{{ tok.name }}</td>
-              <td>
-                <span :class="['role-badge', tok.role]">{{ tok.role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <TableScrollWrap>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ t('settings.rbac.tableActor') }}</th>
+                <th>{{ t('settings.rbac.tableRole') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="tok in serverInfo.apiTokens"
+                :key="tok.name"
+              >
+                <td>{{ tok.name }}</td>
+                <td>
+                  <span :class="['pill', tok.role === 'admin' ? 'info' : 'neutral']"><span class="d" />{{ tok.role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScrollWrap>
       </template>
       <!-- reverse_proxy: show role map -->
       <template v-else-if="serverInfo?.authMode === 'reverse_proxy' && serverInfo.roleMap && Object.keys(serverInfo.roleMap).length">
-        <table class="set-tbl">
-          <thead>
-            <tr>
-              <th>{{ t('settings.rbac.tableActor') }}</th>
-              <th>{{ t('settings.rbac.tableRole') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(role, actor) in serverInfo.roleMap"
-              :key="actor"
-            >
-              <td>{{ actor }}</td>
-              <td>
-                <span :class="['role-badge', role]">{{ role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <TableScrollWrap>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ t('settings.rbac.tableActor') }}</th>
+                <th>{{ t('settings.rbac.tableRole') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(role, actor) in serverInfo.roleMap"
+                :key="actor"
+              >
+                <td>{{ actor }}</td>
+                <td>
+                  <span :class="['pill', role === 'admin' ? 'info' : 'neutral']"><span class="d" />{{ role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScrollWrap>
       </template>
       <EmptyState
         v-else
@@ -105,22 +110,3 @@ const { t } = useI18n()
 </template>
 
 <style scoped src="./settingsSection.css"></style>
-
-<style scoped>
-.role-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-2);
-  height: 20px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-}
-
-.role-badge.admin {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-</style>
