@@ -53,8 +53,9 @@ Workloads, with `.ccard` cards.
   right side of the header row.
 - Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is
   unreachable (replaces the generic stale marker).
-- Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node
-  (monospace chip).
+- Field list: Image (monospace), Update (the owning workload's `UpdateBadge`, whatever its kind — a
+  standalone container is its own workload and carries an update state too; `—` only when no update
+  state is known), Node (monospace chip).
 - Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar
   (`role="toolbar"`).
 
