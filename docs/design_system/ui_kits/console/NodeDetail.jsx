@@ -30,7 +30,8 @@ function PrunePreview({ node, ranAt }) {
         <div className="card-b">
           <div className="subtle" style={{ fontSize: "var(--text-sm)", display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
             <Icon name="wifi-off" size={15} />
-            Prune preview is unavailable while <span className="mono">{node.id}</span>’s agent is offline.
+            {/* One span: as loose flex items, the gap would open between the name and its ’s. */}
+            <span>Prune preview is unavailable while <span className="mono">{node.id}</span>’s agent is offline.</span>
           </div>
         </div>
     );
