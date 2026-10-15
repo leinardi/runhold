@@ -812,7 +812,7 @@ function App() {
               ) : (
                   <React.Fragment>
                     {view === "dashboard" &&
-                        <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav}
+                        <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenJob={openJob} onRefresh={doRefresh} onNav={nav}
                                    onReleaseInfo={doReleaseInfo} />}
                     {view === "workloads" &&
                         <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}

@@ -153,8 +153,9 @@ The section uses the same card pattern as Problems, but rows are **not clickable
 
 - An icon tile.
 - A name and explanation line.
-- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** / **"Preview
-  & run prune"** depending on opportunity type.
+- A contextual action: primary **"Refresh digest"**, ghost **"How to adopt"**, or **"Preview & run
+  prune"**, a link styled as the ghost button that opens the prune job's dry run — it navigates
+  rather than acts.
 
 ## Recent Activity
 

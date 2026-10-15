@@ -184,11 +184,16 @@ function InventoryStrip({ data, onNav }) {
   );
 }
 
-function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onReleaseInfo }) {
+function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onNav, onReleaseInfo }) {
   const problems = computeProblems(data);
   const digestRefreshes = data.workloads.filter((w) => w.update === "available");
   const majors = data.workloads.filter((w) => w.update === "major");
   const pruneJobs = (data.maintenance || []).filter((job) => job.category === "prune" && job.enabled);
+  /* What a prune would free: the last reclaimable reading of each node a prune can run on now
+     (dashboard.md). An offline node's space is not on offer, and the node count is part of the
+     claim, so a total over the nodes that answered never reads as cluster-wide. */
+  const reclaimNodes = data.nodes.filter((n) => n.agent !== "offline" && !isNaN(parseFloat(n.disk.reclaimable)));
+  const reclaimGB = reclaimNodes.reduce((total, n) => total + parseFloat(n.disk.reclaimable), 0);
   const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
@@ -254,17 +259,6 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                       <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>
                     </div>
                 ))}
-                {pruneJobs.map((job) => (
-                    <div key={job.id} className="maint-opp">
-                      <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
-                      <span className="mo-main">
-                    <span className="nm">{job.id} · Prune preview available</span>
-                    <span className="dt">Review configured targets and protected resources before running prune.</span>
-                  </span>
-                      <button className="btn ghost sm" onClick={() => onNav("maintenance")}>Preview &amp; run prune<Icon
-                          name="chevron-right" size={14} /></button>
-                    </div>
-                ))}
                 {majors.map((w) => (
                     <div key={w.id} className="maint-opp">
                       <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
@@ -274,6 +268,22 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   </span>
                       <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
                           name="arrow-up-circle" size={14} /></button>
+                    </div>
+                ))}
+                {pruneJobs.map((job) => (
+                    <div key={job.id} className="maint-opp">
+                      <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
+                      <span className="mo-main">
+                    <span className="nm">{job.id} · Prune preview available</span>
+                    <span className="dt">{reclaimNodes.length
+                        ? `≈ ${reclaimGB.toFixed(1)} GB reclaimable across ${reclaimNodes.length} node${reclaimNodes.length === 1 ? "" : "s"}`
+                        : "Review configured targets and protected resources before running prune."}</span>
+                  </span>
+                      {/* Navigates rather than acts: a link, styled as the ghost button. */}
+                      <a className="btn ghost sm" href={"#maintenance/" + job.id} onClick={(e) => {
+                        e.preventDefault();
+                        onOpenJob ? onOpenJob(job.id) : onNav("maintenance");
+                      }}>Preview &amp; run prune<Icon name="chevron-right" size={14} /></a>
                     </div>
                 ))}
               </div>

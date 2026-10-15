@@ -4519,11 +4519,13 @@
       "owned": {
         "dashboard": {
           "1a8287964ed0": "*",
-          "31df94e57697": "*"
+          "31df94e57697": "*",
+          "9038504812c5": "*"
         },
         "state/controller-lost": {
           "1a8287964ed0": "*",
-          "31df94e57697": "*"
+          "31df94e57697": "*",
+          "9038504812c5": "*"
         }
       },
       "resolution": null
@@ -4907,20 +4909,20 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Dashboard.jsx:245-253: the prune row states \"≈ <size> reclaimable across <n> nodes\" from the online nodes' reported reclaimable (the description only when none reported), and its action is a link styled as the ghost button to the job's dry run",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Dashboard.jsx prune opportunity change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/dashboard.md:154-155: \"Preview & run prune\" is a link, styled as a ghost button, to the job's dry run",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "dashboard": {
           "061887ba2d12": "*",
@@ -4935,7 +4937,30 @@
           "910a81d6f01a": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "d1eaad60-6cde-4bf9-8f7e-097917d1a4af",
+          "finishedAt": "2026-10-15T15:55:23.449Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "state/controller-lost"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "dashboard-view-all-padding",
