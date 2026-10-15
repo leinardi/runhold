@@ -1810,9 +1810,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": null,
-        "kind": "^(extra|changed)$",
-        "detail": "^tooltip \"((Agent offline — action unavailable\" → \")?(Available for Swarm services only|Update in progress — wait for completion|Container is not running)|Agent offline — action unavailable)\""
+        "path": "^main > list \"(Workloads|Containers)\" > button \"Open [^\"]+\"( > button \"Refresh digest\")?$",
+        "kind": "^(extra|changed|attrs)$",
+        "detail": "^(tooltip \"((Agent offline — action unavailable\" → \")?(Available for Swarm services only|Update in progress — wait for completion|Container is not running)|Agent offline — action unavailable)\"|\\[\\] → \\[disabled\\]$)"
       },
       "type": "conflict",
       "aspect": "behavior",
@@ -1849,6 +1849,8 @@
         },
         "workloads": {
           "0fc12a184796": "*",
+          "1126da7168e9": "*",
+          "1a1b341240d4": "*",
           "2df79399068d": "*",
           "41bc6aea4227": "*",
           "561900f5f684": "*",
@@ -1871,63 +1873,147 @@
           "target": "upstream",
           "what": "Record the kit change in docs/engineering/design-system-upstream.md",
           "done": true
+        },
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Workloads.jsx:91-98: the card's Refresh digest is refused while an update is in flight (\"Update in progress — wait for completion\"), as Restart is and as the spec's refresh matrix says (workloads.md:303); payments, whose rollback is paused, showed it once the demo reported rollback_paused (re-confirmed 2026-10-15)",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
         }
       ],
-      "status": "done",
-      "resolution": {
-        "note": null,
-        "on": "2026-10-07",
-        "run": {
-          "runId": "1786e270-a5a2-4244-ae35-17fe766b805a",
-          "finishedAt": "2026-10-07T07:32:35.184Z",
-          "matrix": "full",
-          "projects": [
-            "light-comfortable-desktop",
-            "light-comfortable-narrow",
-            "light-compact-desktop",
-            "light-compact-narrow",
+      "status": "in-progress",
+      "resolution": null
+    },
+    {
+      "id": "complete-badge-neutral",
+      "title": "Complete status badge: the kit's is neutral with a check, Vue's is ok green",
+      "match": {
+        "scenarios": [
+          "node/castor",
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "> status \"Complete\"$",
+        "kind": "^(color|background-color|border-top-color)$",
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/badges.md:19-31",
+          "says": "silent: the status badge table has no Complete row (workloads.md § Signal Stack calls Job completed an info signal)"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:61",
+          "says": "complete: { cls: \"neutral\", icon: \"check\", label: \"Complete\" }"
+        },
+        "vue": {
+          "ref": "web/src/components/StatusBadge.vue:40-41",
+          "says": "case 'complete': { icon: CircleCheck, cls: 'status--ok' }"
+        },
+        "notes": "Surfaced by node-workloads-table: a finished Swarm job now reports complete instead of failed."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "A finished job is an end state, not health: neutral, as the kit draws it.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/StatusBadge.vue:40-41: complete takes the neutral treatment (status--muted) with a check icon, as common.jsx:61; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "4fbb751986ce": [
             "dark-comfortable-desktop",
             "dark-comfortable-narrow",
             "dark-compact-desktop",
             "dark-compact-narrow"
           ],
-          "scenarios": [
-            "dashboard",
-            "workloads",
-            "containers",
-            "nodes",
-            "maintenance",
-            "activity",
-            "resources/networks",
-            "resources/volumes",
-            "resources/configs",
-            "resources/secrets",
-            "resources/images",
-            "settings/authentication",
-            "settings/rbac",
-            "settings/agents",
-            "settings/registries",
-            "settings/notifications",
-            "settings/maintenance",
-            "settings/terminal",
-            "settings/audit",
-            "settings/appearance",
-            "workload/traefik",
-            "workload/jellyfin",
-            "workload/speedtest",
-            "workload/rabbitmq",
-            "node/castor",
-            "node/helios",
-            "container/media-jellyfin-1",
-            "container/open-speed-test",
-            "job/image-check",
-            "state/controller-lost",
-            "state/palette",
-            "state/restart-confirm"
+          "71cf873b876a": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
           ],
-          "complete": true
+          "7d86f2ad8a31": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "cc373e5f4e32": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d45cf027bc77": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "ebecdfa681db": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
+        },
+        "workloads": {
+          "4fbb751986ce": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "71cf873b876a": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "7d86f2ad8a31": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "cc373e5f4e32": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "d45cf027bc77": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ],
+          "ebecdfa681db": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ]
         }
-      }
+      },
+      "resolution": null
     },
     {
       "id": "compose-detail-sections",
@@ -11308,10 +11394,12 @@
       "status": "decided",
       "owned": {
         "node/castor": {
+          "58ac7fb5d0b5": "*",
           "74bb06e15f39": "*",
           "fa7d94824b40": "*"
         },
         "node/helios": {
+          "4207b6890d59": "*",
           "fb31df263e18": "*"
         },
         "nodes": {
@@ -11449,6 +11537,82 @@
       "resolution": null
     },
     {
+      "id": "node-workloads-order",
+      "title": "Node detail Workloads on this node row order: the kit lists fixture order, Vue name A-Z",
+      "match": {
+        "scenarios": [
+          "node/castor",
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup",
+        "kind": null,
+        "detail": "^(?!.*Last seen)"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/nodes.md:139-145",
+          "says": "silent on the order of the Workloads on this node rows"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/NodeDetail.jsx:104",
+          "says": "const locals = data.workloads.filter((s) => s.nodes.includes(node.id)) — fixture order, no sort"
+        },
+        "vue": {
+          "ref": "web/src/components/detail/NodeWorkloadsCard.vue",
+          "says": "listWorkloads({ node, sort: 'name' }) — name A-Z, from the server"
+        },
+        "notes": "Surfaced by node-workloads-table, once the table lists every workload kind through the server's node filter."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "An inventory of one node reads best in a predictable order; it is not a triage list.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/NodeDetail.jsx:104: the locals are sorted by name, as Vue asks the server for",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/castor": {
+          "0727bc820b23": "*",
+          "12018ab139ce": "*",
+          "1d7c475684bc": "*",
+          "28bd0f413d79": "*",
+          "29cde0b89de2": "*",
+          "4692830543ba": "*",
+          "614434e0126b": "*",
+          "6ef394c7205a": "*",
+          "759436172595": "*",
+          "7853ef7e5d2a": "*",
+          "98203913abda": "*",
+          "9b89e83ecbae": "*",
+          "9de9b7ee92ba": "*",
+          "bcdd331e89ab": "*"
+        },
+        "node/helios": {
+          "2f303410746e": "*",
+          "fc619cb4b9a2": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "node-workloads-table",
       "title": "Node detail Workloads on this node: kit lists every workload (Compose and standalone too) with its own state and a stale mark on an offline node; Vue lists Swarm services only, Running or Failed from the replica count",
       "match": {
@@ -11458,7 +11622,7 @@
         ],
         "projects": null,
         "layer": null,
-        "path": "^main > (table > rowgroup|columnheader \"(Image|Replicas|State|Workload)\")",
+        "path": "^main > columnheader \"(Image|Replicas|State|Workload)\"",
         "kind": null,
         "detail": null
       },
@@ -11503,12 +11667,24 @@
             "light-comfortable-narrow",
             "light-compact-narrow"
           ],
+          "11367320db62": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "15c2008eb283": "*",
           "59f52f505b27": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
             "light-comfortable-desktop",
             "light-compact-desktop"
+          ],
+          "654b0ad97310": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
           ],
           "69baad390251": [
             "dark-comfortable-desktop",
@@ -11522,8 +11698,26 @@
             "light-comfortable-narrow",
             "light-compact-narrow"
           ],
+          "9034f5f1d370": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
           "ae9b6353a304": "*",
           "bbda752a8457": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "bf57fbe4fe5a": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "d1bfafc930d5": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
             "light-comfortable-desktop",
@@ -11536,7 +11730,19 @@
             "light-compact-desktop"
           ],
           "e603f00778b3": "*",
+          "e7ca1999a4e5": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "eedb1675898f": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "efa51f2239f9": [
             "dark-comfortable-narrow",
             "dark-compact-narrow",
             "light-comfortable-narrow",
@@ -11548,10 +11754,34 @@
             "dark-compact-narrow",
             "light-comfortable-narrow",
             "light-compact-narrow"
+          ],
+          "fc5e4bc7415a": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
           ]
         },
         "node/helios": {
           "0b2ceb254b63": "*",
+          "0e21a9945618": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "165d27232002": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
+          "1a8962e3b817": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
           "1f7d2e1f9ae8": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
@@ -11582,7 +11812,19 @@
             "light-comfortable-narrow",
             "light-compact-narrow"
           ],
+          "5dd42df3baaa": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "6b8ddc756eec": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "7b2cfd5b714a": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
             "light-comfortable-desktop",
@@ -11595,8 +11837,26 @@
             "light-compact-narrow"
           ],
           "bb7348b91925": "*",
+          "c577502de561": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
           "dcbace2b3902": "*",
+          "e674f33e60bd": [
+            "dark-comfortable-narrow",
+            "dark-compact-narrow",
+            "light-comfortable-narrow",
+            "light-compact-narrow"
+          ],
           "f44cd19c3dd9": [
+            "dark-comfortable-desktop",
+            "dark-compact-desktop",
+            "light-comfortable-desktop",
+            "light-compact-desktop"
+          ],
+          "f9d04fa5f694": [
             "dark-comfortable-desktop",
             "dark-compact-desktop",
             "light-comfortable-desktop",
@@ -19822,6 +20082,58 @@
       }
     },
     {
+      "id": "stale-marker-name",
+      "title": "Stale mark accessible name: the kit's reads \"stale\" with the last contact as a tooltip, Vue's is replaced by aria-label \"Last seen …\"",
+      "match": {
+        "scenarios": [
+          "node/helios"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > table > rowgroup",
+        "kind": "^changed$",
+        "detail": "^cell \"stale\" → \"Last seen"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md",
+          "says": "silent on the stale mark's name"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/common.jsx:597-603",
+          "says": "<span className=\"stale\" title={\"Last contact \" + since + \" — data may be stale\"}><Icon/>stale</span>"
+        },
+        "vue": {
+          "ref": "web/src/components/StaleMarker.vue:47-50",
+          "says": "<span :title=\"title\" :aria-label=\"title\"> — an aria-label on a generic span, which ARIA prohibits, hiding the visible word stale"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The mark is named by its visible word; the last contact stays in the tooltip, and a generic span takes no aria-label.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/StaleMarker.vue:47-50: drop the aria-label and keep the title, as common.jsx:597-603; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "node/helios": {
+          "0eb0a86765da": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "swarm-created",
       "title": "Swarm workload Identity & ownership Created row: kit shows the creation date 2026-04-02, Vue the collection time as a locale date and time",
       "match": {
@@ -22409,6 +22721,64 @@
       }
     },
     {
+      "id": "workload-card-live-nodes",
+      "title": "Workload card Node(s): the kit lists payments on castor and pollux, where its only task failed and shut down; Vue the nodes of live tasks",
+      "match": {
+        "scenarios": [
+          "workloads"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^main > list \"Workloads\" > button \"Open payments\"$",
+        "kind": "^changed$",
+        "detail": "Node\\(s\\) castor pollux\" → \"…available Node\\(s\\) castor\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/workloads.md:429",
+          "says": "Placement: Nodes running current tasks"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/data.js (payments workload, tasks)",
+          "says": "nodes: [\"castor\", \"pollux\"]; the pollux task is desired shutdown, state failed"
+        },
+        "vue": {
+          "ref": "internal/api/workloads/projection.go buildLookups; web/src/demo/adapter/workloads.ts servicePlacement",
+          "says": "nodes from live tasks (desired running or complete) → castor"
+        },
+        "notes": "Hidden behind the payments reorder (workload-rollout-status) until the demo reported rollback_paused and payments took its kit position."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "A workload is placed where its current tasks run; a node whose task failed and was shut down no longer runs it.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/data.js: payments' nodes are [\"castor\"], the node of its one current task, as workloads.md:429 says",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the kit change in docs/engineering/design-system-upstream.md",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "workloads": {
+          "32aae3f7dbcf": "*"
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "workload-description-line",
       "title": "Workload runhold.description: Vue shows it under the header, the kit does not",
       "match": {
@@ -23081,9 +23451,9 @@
         ],
         "projects": null,
         "layer": "content",
-        "path": "^main > list \"Workloads\"( > button \"Open api-gateway\" > status)?$",
+        "path": "^main > list \"Workloads\"( > button \"Open (api-gateway|payments)\" > status)?$",
         "kind": null,
-        "detail": "^(button \"Open (backup-runner|payments)\"|text \"Updating\" → \"Pending\")$"
+        "detail": "^(button \"Open (backup-runner|payments)\"|text \"Updating\" → \"Pending\"|text \"Update paused\" → \"Pending\")$"
       },
       "type": "conflict",
       "aspect": "content",
@@ -23120,6 +23490,7 @@
       "status": "decided",
       "owned": {
         "workloads": {
+          "2df5b22182b3": "*",
           "56c1185233a6": "*",
           "bcfff642f89e": "*",
           "d82a826164cb": "*",
