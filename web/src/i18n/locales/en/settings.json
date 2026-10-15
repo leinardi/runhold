@@ -100,9 +100,9 @@
       "activityLink": "Go to Activity"
     },
     "notifications": {
-      "desc": "Notification channels and routing are file-defined configuration — there is no in-console editor.",
+      "desc": "Where Runhold sends operational alerts. Channels and routing are file-defined configuration — there is no in-console editor.",
       "emptyHeading": "File-defined configuration",
-      "futureNote": "Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels. No in-console editor yet."
+      "futureNote": "Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing."
     },
     "maintenance": {
       "desc": "Where scheduled maintenance jobs are defined.",
