@@ -138,6 +138,10 @@ function MaintenanceDetail({
     body: "Scheduled runs are paused. Run now and Dry run still work; enabling resumes the schedule."
   });
 
+  /* The workloads a digest refresh evaluates: every Swarm service and Compose workload — a standalone
+     container is no refresh target. Counted from the dataset, as the controller counts its own. */
+  const workloadCount = data.workloads.filter((w) => w.type !== "Standalone").length;
+
   const scopeRows = m.category === "prune"
       ? [
         { k: "Targets", v: m.scope },
@@ -156,7 +160,7 @@ function MaintenanceDetail({
       ]
       : [
         { k: "Scope", v: m.scope },
-        { k: "Workloads", v: <span className="mono">42 across {(m.nodes || []).length} nodes</span> },
+        { k: "Workloads", v: <span className="mono">{workloadCount} across {(m.nodes || []).length} node{(m.nodes || []).length === 1 ? "" : "s"}</span> },
         {
           k: "Nodes", v: <span className="nodechips">{(m.nodes || []).map((n) => {
             const off = offline.some((o) => o.id === n);
@@ -169,7 +173,7 @@ function MaintenanceDetail({
         },
         {
           k: "Policy exclusions",
-          v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped (2 currently)"
+          v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped"
         },
         {
           k: isScan ? "What a run does" : "What a refresh is", v: isScan
@@ -182,15 +186,15 @@ function MaintenanceDetail({
     /* Cron + human form together — cron literacy varies across operators (§7.5). */
     {
       k: "Cadence", v: m.cron
-          ? <span><span className="mono">{m.cron}</span><span className="subtle"> — {m.schedule}</span></span>
-          : m.schedule, mono: !m.cron
+          ? <span><span className="mono">{m.cron}</span><span className="subtle"> — {cadenceOf(m)}</span></span>
+          : cadenceOf(m), mono: !m.cron
     },
     { k: "Next run", v: m.enabled ? (m.nextAt || m.next) : "paused — job disabled", mono: m.enabled },
     { k: "Overlap", v: "Skip if the previous run is still active" },
     { k: "On failure", v: "Notify and record in Activity" },
     {
       k: "Config source", v: fileManaged
-          ? <span><CopyableId value={m.configSource} onCopy={onCopy} what="config path" /><span className="subtle" style={{
+          ? <span><CopyableId value={m.configKey} onCopy={onCopy} what="config key" /><span className="subtle" style={{
             display: "block",
             marginTop: "var(--space-1)"
           }}>UI editing disabled — this file is the source of truth.</span></span>
@@ -274,7 +278,7 @@ function MaintenanceDetail({
           <div className="col-12">
             <Section icon="clipboard-check" title="Last run outcome"
                      right={last && <span className="lr-meta"><RunOutcome outcome={last.outcome} /><span className="faint mono"
-                                                                                                         style={{ fontSize: "var(--text-caption)" }}>{last.at} · {last.trigger} · {last.duration}</span></span>}>
+                                                                                                         style={{ fontSize: "var(--text-caption)" }}>{last.at} · {triggerLabel(last.trigger)} · {last.duration}</span></span>}>
               {last ? (
                   <React.Fragment>
                     <div className="lr-summary mono">{last.summary}</div>

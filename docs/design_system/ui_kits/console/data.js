@@ -1553,7 +1553,7 @@ window.DL = (function() {
       id: "image-check", category: "digest-refresh", name: "digest-refresh",
       schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
-      source: "file", configSource: "/config/runhold.yaml",
+      source: "file", configKey: "maintenance.digest_refresh",
       /* The error is the image's own failed check: the console reads it off the Images record,
          so there is one string for the registry's answer. */
       registryAuth: {
@@ -1631,7 +1631,7 @@ window.DL = (function() {
       id: "image-scan", category: "scan", name: "image-scan",
       schedule: "Daily · 08:30 UTC", cron: "30 8 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 18h", nextAt: "2026-06-04 08:30 UTC",
-      source: "file", configSource: "/config/runhold.yaml",
+      source: "file", configKey: "maintenance.image_scan",
       history: [
         {
           at: "2026-06-03 08:31", trigger: "scheduled", outcome: "warn", duration: "0:12",
@@ -1661,7 +1661,7 @@ window.DL = (function() {
       id: "prune", category: "prune", name: "prune",
       schedule: "Weekly · Sun 04:30 UTC", cron: "30 4 * * 0", scope: "All nodes", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 4d", nextAt: "2026-06-07 04:30 UTC",
-      source: "file", configSource: "/config/runhold.yaml",
+      source: "file", configKey: "maintenance.prune",
       policy: { until: "168h", volumes: false, allImages: false },
       history: [
         {
