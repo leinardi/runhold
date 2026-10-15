@@ -125,8 +125,8 @@ export function useNodeDetailActions(input: {
     })
   }
 
-  function openWorkload(serviceId: string) {
-    router.push(`/workloads/${serviceId}`)
+  function openWorkload(workloadId: string) {
+    router.push(`/workloads/${workloadId}`)
   }
 
   // A fresh list scoped to this node, not the containers list as it was last left.

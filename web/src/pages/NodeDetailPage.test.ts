@@ -23,7 +23,7 @@ import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
-import { makeNode, makeService } from '@/test/fixtures'
+import { makeNode, makeWorkload } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
@@ -72,19 +72,14 @@ vi.mock('@/api/nodes', async (importOriginal) => ({
   getNode: vi.fn().mockResolvedValue(nodeFixture),
 }))
 
-vi.mock('@/api/tasks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/tasks')>()),
-  listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
+  listWorkloads: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
 vi.mock('@/api/audit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/audit')>()),
   listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
-}))
-
-vi.mock('@/api/services', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/services')>()),
-  listServices: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
 vi.mock('@/api/images', async (importOriginal) => ({
@@ -611,14 +606,9 @@ describe('NodeDetailPage navigation and capacity', () => {
       memBytes: 32_000_000_000,
       containerCount: 5,
     }))
-    const { listTasks } = await import('@/api/tasks')
-    vi.mocked(listTasks).mockResolvedValue({
-      items: [{ taskId: 't-1', nodeId: 'node-1', serviceId: 'svc-1' }],
-      total: 1,
-    } as never)
-    const { listServices } = await import('@/api/services')
-    vi.mocked(listServices).mockResolvedValue({
-      items: [makeService({ serviceId: 'svc-1', name: 'web' })],
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [makeWorkload({ id: 'cmp_web', type: 'compose', name: 'web' })],
       total: 1,
     } as never)
   })
@@ -653,7 +643,55 @@ describe('NodeDetailPage navigation and capacity', () => {
     await row.trigger('keydown', { key: ' ' })
 
     expect(routerMocks.push).toHaveBeenCalledTimes(3)
-    expect(routerMocks.push).toHaveBeenCalledWith('/workloads/svc-1')
+    expect(routerMocks.push).toHaveBeenCalledWith('/workloads/cmp_web')
+  })
+
+  // Every kind of workload runs on a node, and only the server knows which ones without fetching
+  // the whole inventory: the card asks it for this node, and counts what it says is there.
+  it('lists the workloads the server places on this node, counting its total', async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [makeWorkload({ id: 'cmp_web', type: 'compose', name: 'web' })],
+      total: 501,
+    } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(vi.mocked(listWorkloads).mock.calls[0]![0]).toMatchObject({ node: 'node-1' })
+    expect(wrapper.text()).toContain('501 workloads · 5 containers')
+  })
+
+  // The badge is the workload's own state: a rollout in flight or paused says so, and a finished
+  // job is complete, where the replica count alone would read Pending or Failed.
+  it("shows each workload's own state, its rollout over its replicas", async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [
+        makeWorkload({ id: 'w-upd', name: 'api', status: 'pending', rolloutState: 'updating' }),
+        makeWorkload({ id: 'w-pau', name: 'pay', status: 'running', rolloutState: 'paused' }),
+        makeWorkload({ id: 'w-job', name: 'backup', status: 'complete' }),
+        makeWorkload({ id: 'w-bad', name: 'bad', status: 'failed', rolloutState: 'updating' }),
+      ],
+      total: 4,
+    } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const states = wrapper.findAll('tr.rowlink').map((row) => row.get('[role="status"]').text())
+    expect(states).toEqual(['Updating', 'Update paused', 'Complete', 'Failed'])
+    expect(wrapper.find('.stale').exists()).toBe(false)
+  })
+
+  it('marks every state stale while the node\'s agent is offline', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(makeNode({ ...nodeFixture, agentStatus: 'offline' }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('tr.rowlink').find('.stale').exists()).toBe(true)
   })
 
   it('opens the containers list filtered to this node', async () => {

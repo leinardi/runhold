@@ -132,6 +132,8 @@ function openRuntime(tab: RuntimeTab) {
           <NodeWorkloadsCard
             :node-id="nodeId"
             :container-count="node.containerCount"
+            :is-offline="isOffline"
+            :last-seen-at="node.lastSeenAt"
             @open-workload="openWorkload"
           />
 

@@ -22,33 +22,36 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes } from '@lucide/vue'
-import { listTasks, taskKeys } from '@/api/tasks'
-import { listServices, serviceKeys } from '@/api/services'
+import { listWorkloads, workloadKeys, type Workload } from '@/api/workloads'
 import { imageKeys, listImages } from '@/api/images'
+import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import Section from '@/components/detail/Section.vue'
+import StaleMarker from '@/components/StaleMarker.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
 const props = defineProps<{
   nodeId: string
   /** From the node projection — the container count the card header reports beside the workloads. */
   containerCount: number | null | undefined
+  /** The node's agent is offline, so every state below is its last report, not the present. */
+  isOffline: boolean
+  lastSeenAt: string | null | undefined
 }>()
 
-const emit = defineEmits<{ openWorkload: [serviceId: string] }>()
+const emit = defineEmits<{ openWorkload: [workloadId: string] }>()
 
 const { t } = useI18n()
 
-const TASK_LIMIT = 50
-const SERVICE_LIMIT = 200
+// The API's page ceiling. The header counts the server's total, so a node running more than this
+// says so rather than reporting the page as the node.
+const WORKLOAD_LIMIT = 500
 
-const { data: tasksData } = useQuery({
-  queryKey: computed(() => taskKeys.list({ nodeId: props.nodeId })),
-  queryFn: ({ signal }) => listTasks({ nodeId: props.nodeId, limit: TASK_LIMIT }, signal),
-})
-
-const { data: servicesData } = useQuery({
-  queryKey: serviceKeys.list(),
-  queryFn: ({ signal }) => listServices({ limit: SERVICE_LIMIT }, signal),
+// Every kind of workload with an instance here — Swarm services, Compose services, standalone
+// containers — filtered by the server, which knows each workload's nodes by ID.
+const params = computed(() => ({ node: props.nodeId, sort: 'name' as const, limit: WORKLOAD_LIMIT }))
+const { data: workloadsData } = useQuery({
+  queryKey: computed(() => workloadKeys.list(params.value)),
+  queryFn: ({ signal }) => listWorkloads(params.value, signal),
 })
 
 const { data: imagesData } = useQuery({
@@ -69,17 +72,14 @@ const platformByImageRef = computed<Map<string, string>>(() => {
   return result
 })
 
-const localServiceIds = computed(() => {
-  const tasks = tasksData.value?.items ?? []
+const nodeWorkloads = computed(() => workloadsData.value?.items ?? [])
 
-  return new Set(tasks.filter((task) => task.nodeId === props.nodeId).map((task) => task.serviceId))
-})
-
-const nodeServices = computed(() => {
-  if (!servicesData.value) return []
-
-  return (servicesData.value.items ?? []).filter((svc) => localServiceIds.value.has(svc.serviceId))
-})
+// Mixed images have no single reference to show, so the cell says so, as the workload card does.
+function imageLabel(workload: Workload): string {
+  return workload.imageState === 'mixed'
+    ? t('workloads.card.mixedImages', { count: workload.imageRefs?.length ?? 0 })
+    : workload.imageRef
+}
 </script>
 
 <template>
@@ -94,7 +94,7 @@ const nodeServices = computed(() => {
       />
     </template>
     <template #right>
-      <span class="subtle section-count">{{ t('nodes.detail.card.workloadCount', { n: nodeServices.length, containers: containerCount ?? '—' }) }}</span>
+      <span class="subtle section-count">{{ t('nodes.detail.card.workloadCount', { n: workloadsData?.total ?? 0, containers: containerCount ?? '—' }) }}</span>
     </template>
     <div class="tbl-wrap">
       <table class="tbl flip">
@@ -110,45 +110,50 @@ const nodeServices = computed(() => {
         </thead>
         <tbody>
           <tr
-            v-for="svc in nodeServices"
-            :key="svc.serviceId"
+            v-for="workload in nodeWorkloads"
+            :key="workload.id"
             class="rowlink"
             tabindex="0"
             role="button"
-            :aria-label="t('nodes.detail.openWorkload', { name: svc.name })"
-            @click="emit('openWorkload', svc.serviceId)"
-            @keydown.enter.prevent="emit('openWorkload', svc.serviceId)"
-            @keydown.space.prevent="emit('openWorkload', svc.serviceId)"
+            :aria-label="t('nodes.detail.openWorkload', { name: workload.name })"
+            @click="emit('openWorkload', workload.id)"
+            @keydown.enter.prevent="emit('openWorkload', workload.id)"
+            @keydown.space.prevent="emit('openWorkload', workload.id)"
           >
             <td
               data-label="Workload"
               class="table-strong"
             >
-              {{ svc.name }}
+              {{ workload.name }}
             </td>
             <td
               data-label="Image"
-              class="img-cell"
+              class="img"
             >
-              <span class="mono">{{ svc.imageRef }}</span>
+              {{ imageLabel(workload) }}
               <span
-                v-if="platformByImageRef.get(svc.imageRef)"
+                v-if="platformByImageRef.get(workload.imageRef)"
                 class="platform-sub faint"
-              >{{ platformByImageRef.get(svc.imageRef) }}</span>
+              >{{ platformByImageRef.get(workload.imageRef) }}</span>
             </td>
             <td data-label="State">
-              <StatusBadge
-                :status="(svc.replicasRunning ?? 0) === (svc.replicasDesired ?? 0) ? 'running' : 'failed'"
-              />
+              <span class="state-cell">
+                <StatusBadge :status="workloadBadgeStatus(workload)" />
+                <StaleMarker
+                  v-if="isOffline"
+                  stale
+                  :last-seen-at="lastSeenAt"
+                />
+              </span>
             </td>
             <td
               data-label="Replicas"
               class="num"
             >
-              {{ svc.replicasRunning ?? 0 }} / {{ svc.replicasDesired ?? 0 }}
+              {{ workload.replicasRunning ?? 0 }} / {{ workload.replicasDesired ?? 0 }}
             </td>
           </tr>
-          <tr v-if="!nodeServices.length">
+          <tr v-if="!nodeWorkloads.length">
             <td
               colspan="4"
               class="empty-cell"
@@ -171,21 +176,8 @@ const nodeServices = computed(() => {
   color: var(--fg-faint);
 }
 
-.mono {
-  font-family: var(--font-mono);
-}
-
 .section-count {
   font-size: var(--text-caption);
-}
-
-.img-cell {
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 240px;
 }
 
 .platform-sub {
@@ -198,6 +190,12 @@ const nodeServices = computed(() => {
   color: var(--fg-muted);
   text-align: center;
   padding: 20px !important;
+}
+
+.state-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .table-strong {
