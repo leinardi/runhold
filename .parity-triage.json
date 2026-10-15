@@ -2627,17 +2627,70 @@
       "actions": [
         {
           "target": "kit",
-          "what": "docs/design_system/ui_kits/console/Overlays.jsx ConfirmModal: the title is an h2.mt, styled as the div was",
-          "done": false
+          "what": "docs/design_system/ui_kits/console/Overlays.jsx ConfirmModal: the title is an h2.mt, and dialog.css .modal .mt resets the heading's margin, so it looks as the div did",
+          "done": true
         },
         {
           "target": "upstream",
           "what": "docs/engineering/design-system-upstream.md: record the ConfirmModal title heading",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "df160ebb-5d45-4088-863b-f536c2289974",
+          "finishedAt": "2026-10-15T20:00:31.320Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-compose-name",

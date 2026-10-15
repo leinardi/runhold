@@ -62,7 +62,7 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
           <div className="mh">
             <div className={"mi " + (c.kind || "primary")}><Icon name={c.icon} size={19} /></div>
             <div>
-              <div className="mt">{c.title}</div>
+              <h2 className="mt">{c.title}</h2>
               <div className="md" dangerouslySetInnerHTML={{ __html: c.body }} />
             </div>
           </div>
