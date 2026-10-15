@@ -27,6 +27,7 @@ import { containerKeys, listContainers } from '@/api/containers'
 import { listTasks, taskKeys } from '@/api/tasks'
 import { agentKeys, listAgents } from '@/api/agents'
 import { serviceKeys, listServices } from '@/api/services'
+import { listWorkloads, workloadKeys } from '@/api/workloads'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { listJobs, maintenanceKeys } from '@/api/maintenance'
 import { refreshDigest } from '@/api/mutations'
@@ -61,6 +62,12 @@ const { data: servicesData, isPending: servicesPending, isError: servicesError }
   queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
 
+// The Workloads tile counts every tracked workload, Compose and standalone too (ui/dashboard.md).
+const { data: workloadsData, isPending: workloadsPending } = useQuery({
+  queryKey: workloadKeys.list({ limit: 1 }),
+  queryFn: ({ signal }) => listWorkloads({ limit: 1 }, signal),
+})
+
 const { data: nodesData, isPending: nodesPending } = useQuery({
   queryKey: nodeKeys.list(),
   queryFn: ({ signal }) => listNodes({}, signal),
@@ -87,9 +94,8 @@ const { data: auditData, isPending: auditPending, dataUpdatedAt } = useQuery({
   queryFn: ({ signal }) => listAuditEvents({ limit: 5 }, signal),
 })
 
-const isLoading = computed(
-  () => servicesPending.value || nodesPending.value || containersPending.value || agentsPending.value,
-)
+const isLoading = computed(() => servicesPending.value || workloadsPending.value || nodesPending.value
+  || containersPending.value || agentsPending.value)
 
 const nodes = computed(() => nodesData.value ?? [])
 const services = computed(() => servicesData.value?.items ?? [])
@@ -150,10 +156,6 @@ const maintenanceCount = computed(
 )
 const hasMaintenance = computed(() => maintenanceCount.value > 0)
 
-function requestRefresh(service: Service) {
-  refreshTarget.value = service
-}
-
 // The one thing this row can do: say how the version is adopted. There is no mutation behind it,
 // so it opens the same toast the controller's own release notification shows.
 function explainAdoption(service: Service) {
@@ -185,9 +187,7 @@ async function confirmRefresh() {
   }
 }
 
-const lastChecked = useRelativeTime(() =>
-  dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null,
-)
+const lastChecked = useRelativeTime(() => (dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null))
 </script>
 
 <template>
@@ -204,7 +204,7 @@ const lastChecked = useRelativeTime(() =>
     <InventoryStrip
       v-if="!isLoading"
       :node-count="nodes.length"
-      :workload-count="services.length"
+      :workload-count="workloadsData?.total ?? 0"
       :running-containers="runningContainers"
       :total-containers="containers.length"
       :online-agents="onlineAgents"
@@ -319,7 +319,7 @@ const lastChecked = useRelativeTime(() =>
             v-if="isAdmin"
             class="mo-btn mo-btn--primary"
             :disabled="refreshingIds.has(service.serviceId)"
-            @click="requestRefresh(service)"
+            @click="refreshTarget = service"
           >
             <RefreshCw
               :size="14"

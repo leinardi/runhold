@@ -26,6 +26,7 @@ import { makeAgent, makeJob, makeNode, makeService } from '@/test/fixtures'
 import type { Service } from '@/api/services'
 import type { Job } from '@/api/maintenance'
 import { listTasks } from '@/api/tasks'
+import { listWorkloads } from '@/api/workloads'
 import { listJobsData, listServicesData } from '@/demo/adapter'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import InventoryStrip from '@/components/InventoryStrip.vue'
@@ -99,6 +100,11 @@ vi.mock('@/api/tasks', async (importOriginal) => ({
 vi.mock('@/api/agents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn().mockImplementation(() => Promise.resolve(fixtures.agents)),
+}))
+
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
+  listWorkloads: vi.fn().mockResolvedValue({ items: [], total: 14 }),
 }))
 
 vi.mock('@/api/audit', async (importOriginal) => ({
@@ -540,5 +546,15 @@ describe('DashboardPage inventory strip', () => {
     const strip = wrapper.findComponent(InventoryStrip)
     expect(strip.props('onlineAgents')).toBe(1)
     expect(strip.props('totalAgents')).toBe(3)
+  })
+
+  // ui/dashboard.md: the tile counts every tracked workload, Compose and standalone included — the
+  // Workloads list's total — not only the Swarm services the maintenance rows read.
+  it('counts every tracked workload, not the Swarm services', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(listWorkloads).toHaveBeenCalledWith({ limit: 1 }, expect.anything())
+    expect(wrapper.findComponent(InventoryStrip).props('workloadCount')).toBe(14)
   })
 })
