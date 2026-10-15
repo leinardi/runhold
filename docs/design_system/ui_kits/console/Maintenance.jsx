@@ -224,6 +224,7 @@ function Maintenance({ data, runStates, onOpenJob, onRunJob, onDryRun, onNewJob,
           <div className="card-h">
             <span className="ico"><Icon name="history" size={16} /></span>
             <span className="t">Recent runs</span>
+            <span className="tz-badge" style={{ marginLeft: "auto" }}>UTC</span>
           </div>
           <div className="tbl-wrap">
             <table className="tbl flip">
