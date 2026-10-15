@@ -22,16 +22,20 @@ import { flushPromises } from '@vue/test-utils'
 import DashboardPage from './DashboardPage.vue'
 import { mountWithQuery } from '@/test/mountQuery'
 import { routerLinkStub } from '@/test/stubs'
-import { makeAgent, makeJob, makeNode, makeService } from '@/test/fixtures'
+import { makeAgent, makeJob, makeNode, makeService, makeWorkload } from '@/test/fixtures'
 import type { Service } from '@/api/services'
 import type { Job } from '@/api/maintenance'
 import { listTasks } from '@/api/tasks'
 import { listWorkloads } from '@/api/workloads'
-import { listJobsData, listServicesData } from '@/demo/adapter'
+import { listJobsData, listServicesData, listWorkloadsData } from '@/demo/adapter'
+import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 
-const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
+const mutationMocks = vi.hoisted(() => ({
+  refreshDigest: vi.fn().mockResolvedValue({}),
+  refreshWorkloadDigest: vi.fn().mockResolvedValue({}),
+}))
 const toastMocks = await vi.hoisted(async () => {
   const { toastSpies } = await import('@/test/mocks')
   return toastSpies()
@@ -65,7 +69,10 @@ vi.mock('@/composables/useSession', async () => {
 
 vi.mock('@/composables/useToast', () => ({ useToast: () => toastMocks }))
 vi.mock('@/lib/releaseToast', () => ({ showReleaseToast: releaseToastMocks.showReleaseToast }))
-vi.mock('@/api/mutations', () => ({ refreshDigest: mutationMocks.refreshDigest }))
+vi.mock('@/api/mutations', () => ({
+  refreshDigest: mutationMocks.refreshDigest,
+  refreshWorkloadDigest: mutationMocks.refreshWorkloadDigest,
+}))
 
 vi.mock('@/api/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/services')>()),
@@ -148,9 +155,15 @@ function mountPage() {
       ActivityListHeader: true,
       ActivityRow: true,
       DigestRefreshDialog: true,
+      ComposeRefreshDialog: true,
     },
   })
 }
+
+// Every test starts from no Compose workloads; one that needs them sets its own.
+beforeEach(() => {
+  vi.mocked(listWorkloads).mockResolvedValue({ items: [], total: 14 } as never)
+})
 
 describe('DashboardPage maintenance opportunities', () => {
   beforeEach(() => {
@@ -369,9 +382,48 @@ describe('DashboardPage maintenance opportunities', () => {
     expect(section.find('.error-banner').element.parentElement).toBe(section.element)
   })
 
+  // ui/dashboard.md: a same-reference digest refresh is offered for a Compose service as for a Swarm
+  // one, through the workload-scoped endpoint the card uses, and only when the server would take it.
+  it('offers a refreshable Compose workload and refreshes it through its own endpoint', async () => {
+    const jellyfin = makeWorkload({
+      id: 'wl-jellyfin', name: 'jellyfin', type: 'compose', updateState: 'update-available',
+      refreshCommand: ['docker', 'compose', 'up', '-d'],
+    })
+    const blocked = makeWorkload({
+      id: 'wl-blocked', name: 'blocked', type: 'compose', updateState: 'update-available',
+      refreshCommand: ['docker', 'compose', 'up', '-d'], refreshBlockedReason: 'agent offline',
+    })
+    vi.mocked(listWorkloads).mockImplementation((params) => Promise.resolve(params?.type === 'compose'
+      ? { items: [jellyfin, blocked], total: 2 }
+      : { items: [], total: 14 }) as never)
+    mutationMocks.refreshWorkloadDigest.mockClear()
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text()))
+      .toEqual(['jellyfin · Digest refresh available'])
+
+    await section.get('.mo-btn--primary').trigger('click')
+    const dialog = wrapper.findComponent(ComposeRefreshDialog)
+    expect(dialog.props('workload')).toMatchObject({ id: 'wl-jellyfin' })
+
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mutationMocks.refreshWorkloadDigest).toHaveBeenCalledWith('wl-jellyfin')
+    expect(mutationMocks.refreshDigest).not.toHaveBeenCalled()
+    expect(toastMocks.success).toHaveBeenCalled()
+  })
+
   it('matches canonical v0.5 demo maintenance fixtures', async () => {
     fixtures.services = listServicesData(new URLSearchParams()).items
     fixtures.jobs = listJobsData().items
+    // The Compose rows come from the compose workloads list; the tile's own read asks for no type.
+    vi.mocked(listWorkloads).mockImplementation((params) => Promise.resolve((params?.type === 'compose'
+      ? listWorkloadsData(new URLSearchParams({ type: 'compose' }))
+      : { items: [], total: 14 }) as never))
 
     const wrapper = mountPage()
     await flushPromises()
@@ -381,8 +433,9 @@ describe('DashboardPage maintenance opportunities', () => {
     // whose agent is offline — so the section shows the informational rows beside the actionable
     // ones.
     expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text())).toEqual([
-      'traefik · Digest refresh available',
+      'jellyfin · Digest refresh available',
       'payments · Digest refresh available',
+      'traefik · Digest refresh available',
       'postgres · New major available — 16.2 → 17.0',
       'redis-cache · New major available — 7.2 → 7.4',
       'prune · Prune preview available',

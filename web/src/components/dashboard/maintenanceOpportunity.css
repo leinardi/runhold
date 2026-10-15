@@ -1,0 +1,114 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* A row of the Dashboard's Available maintenance card. Shared by the page and the digest rows it
+   delegates to; the divider keys on position rather than on a preceding .maint-opp, because a
+   scoped sibling selector cannot see across the two components' rows. */
+.maint-opp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3-5);
+  padding: var(--space-3-5) var(--space-4);
+}
+
+.maint-opp:not(:first-child) {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.mo-ic {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mo-ic--neutral {
+  background: var(--surface-3);
+  color: var(--fg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.mo-ic--update {
+  background: var(--info-bg);
+  color: var(--info-fg);
+  border: 1px solid var(--info-border);
+}
+
+.mo-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.mo-main__nm {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+}
+
+.mo-main__dt {
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+}
+
+.mo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  background: transparent;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.mo-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.mo-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mo-btn--primary {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.mo-btn--primary:hover {
+  color: var(--primary-foreground);
+  background: color-mix(in oklch, var(--primary) 90%, var(--fg));
+}
