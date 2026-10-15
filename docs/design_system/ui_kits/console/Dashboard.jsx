@@ -186,7 +186,9 @@ function InventoryStrip({ data, onNav }) {
 
 function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onNav, onReleaseInfo }) {
   const problems = computeProblems(data);
-  const digestRefreshes = data.workloads.filter((w) => w.update === "available");
+  /* Swarm and Compose alike, ordered by name as the services API orders its own (dashboard.md). */
+  const digestRefreshes = data.workloads.filter((w) => w.update === "available")
+      .sort((a, b) => a.id.localeCompare(b.id));
   const majors = data.workloads.filter((w) => w.update === "major");
   const pruneJobs = (data.maintenance || []).filter((job) => job.category === "prune" && job.enabled);
   /* What a prune would free: the last reclaimable reading of each node a prune can run on now
