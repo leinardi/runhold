@@ -35,7 +35,8 @@ const inputRef = ref<HTMLInputElement | null>(null)
 
 const { candidates } = useCommandRegistry(isOpen)
 
-const GROUP_ORDER: CommandGroup[] = ['goto', 'workloads', 'containers', 'nodes', 'resources', 'maintenance', 'events', 'actions']
+// The spec's group order (command-search.md), the same order the registry lists candidates in.
+const GROUP_ORDER: CommandGroup[] = ['goto', 'workloads', 'containers', 'nodes', 'resources', 'actions', 'events', 'maintenance']
 
 watch(isOpen, (val) => {
   if (!val) return

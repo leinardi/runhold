@@ -13376,21 +13376,74 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Overlays.jsx: candidates are registered in the spec's group order — Go to, Workloads, Nodes, then Actions — so the global Refresh images comes after the entities",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Overlays.jsx palette candidate order in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "vue",
           "what": "web/src/components/CommandPalette.vue:38: GROUP_ORDER follows the spec — goto, workloads, containers, nodes, resources, actions, events, maintenance",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "f0bd5b97-f9d3-4bc1-a277-c981dbecc831",
+          "finishedAt": "2026-10-15T18:37:47.484Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "problem-row-detail-wrap",

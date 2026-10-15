@@ -97,8 +97,7 @@ function itemsOrEmpty<T>(list: { items: T[] } | undefined): T[] {
   return list?.items ?? []
 }
 
-// Go to is generated from the navigation the sidebar renders, never listed by hand
-// (command-search.md): a second list is one that drifts in order, label or icon.
+// From the sidebar's own navigation, never a hand-written copy that drifts (command-search.md).
 function gotoCandidate(item: NavItem): CommandCandidate {
   return {
     id: `goto-${item.routeName}`,
@@ -459,15 +458,16 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     return [...jobItems, ...opportunities]
   })
 
+  // The spec's group order (command-search.md): entities before the actions on them.
   const candidates = computed<CommandCandidate[]>(() => [
     ...gotoCandidates.value,
     ...workloadCandidates.value,
     ...containerCandidates.value,
     ...nodeCandidates.value,
     ...resourceCandidates.value,
-    ...maintenanceCandidates.value,
-    ...eventCandidates.value,
     ...actionCandidates.value,
+    ...eventCandidates.value,
+    ...maintenanceCandidates.value,
   ])
 
   return { candidates }
