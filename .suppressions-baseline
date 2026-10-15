@@ -6,8 +6,8 @@
 # changing this file, so raising a count is a visible act rather than a side effect.
 #
 # Regenerate with: scripts/check-suppressions.sh --update
-# reviewed 28, 2026-10-15
-eslint-disable/@intlify/vue-i18n/no-dynamic-keys	23
+# reviewed 29, 2026-10-15
+eslint-disable/@intlify/vue-i18n/no-dynamic-keys	22
 eslint-disable/@intlify/vue-i18n/no-raw-text	4
 eslint-disable/@typescript-eslint/no-empty-object-type	1
 eslint-disable/vuejs-accessibility/click-events-have-key-events	4

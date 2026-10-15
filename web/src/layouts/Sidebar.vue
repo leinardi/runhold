@@ -21,35 +21,17 @@
 import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  Boxes,
-  CalendarClock,
-  Container,
-  History,
-  LayoutDashboard,
-  Network,
-  Server,
-  Settings,
-} from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useSidebarAttention } from '@/composables/useSidebarAttention'
 import logomarkUrl from '@/assets/logomark.svg'
+import { navItems as buildNavItems } from '@/lib/navigation'
 
 const { t } = useI18n()
 const route = useRoute()
 const { collapsed } = useSidebar()
 const { badgeFor, linkLabel } = useSidebarAttention()
 
-const navItems = computed(() => [
-  { name: t('shell.sidebar.nav.dashboard'), to: '/', routeName: 'dashboard', icon: LayoutDashboard },
-  { name: t('shell.sidebar.nav.workloads'), to: '/workloads', routeName: 'workloads', icon: Boxes },
-  { name: t('shell.sidebar.nav.containers'), to: '/containers', routeName: 'containers', icon: Container },
-  { name: t('shell.sidebar.nav.resources'), to: '/resources/networks', routeName: 'resources', icon: Network },
-  { name: t('shell.sidebar.nav.nodes'), to: '/nodes', routeName: 'nodes', icon: Server },
-  { name: t('shell.sidebar.nav.maintenance'), to: '/maintenance', routeName: 'maintenance', icon: CalendarClock },
-  { name: t('shell.sidebar.nav.activity'), to: '/activity', routeName: 'activity', icon: History },
-  { name: t('shell.sidebar.nav.settings'), to: '/settings', routeName: 'settings', icon: Settings },
-])
+const navItems = computed(() => buildNavItems(t))
 
 const ROUTE_PARENT: Record<string, string> = {
   'workload-detail': 'workloads',

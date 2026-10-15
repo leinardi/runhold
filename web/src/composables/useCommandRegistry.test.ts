@@ -98,6 +98,16 @@ describe('useCommandRegistry', () => {
     expect(goto.find((c) => c.id === 'goto-maintenance')?.route).toBe('/maintenance')
   })
 
+  // command-search.md: Go to is generated from the canonical navigation, so it follows the sidebar.
+  it('offers Go to in the sidebar\'s order', () => {
+    const { candidates } = mountRegistry(ref(true))
+
+    expect(candidates.filter((c) => c.group === 'goto').map((c) => c.id)).toEqual([
+      'goto-dashboard', 'goto-workloads', 'goto-containers', 'goto-resources',
+      'goto-nodes', 'goto-maintenance', 'goto-activity', 'goto-settings',
+    ])
+  })
+
   it('gates every list query on the active ref so idle pages pay no fetches', () => {
     const active = ref(false)
     mountRegistry(active)

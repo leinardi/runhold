@@ -21,14 +21,9 @@ import { computed, type Component, type ComputedRef, type Ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n'
 import {
-  LayoutDashboard,
-  Boxes,
   Box,
   Server,
   Layers,
-  Wrench,
-  History,
-  Settings,
   Network,
   HardDrive,
   FileCog,
@@ -50,6 +45,7 @@ import { imageKeys, listImages, type Image } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
+import { navItems, type NavItem } from '@/lib/navigation'
 import { isAgentUnreachable } from './useAgentReachability'
 import {
   actionRoute,
@@ -101,25 +97,15 @@ function itemsOrEmpty<T>(list: { items: T[] } | undefined): T[] {
   return list?.items ?? []
 }
 
-const GOTO_ENTRIES: Array<{ id: string; labelKey: string; icon: Component; route: string }> = [
-  { id: 'goto-dashboard', labelKey: 'dashboard', icon: LayoutDashboard, route: '/' },
-  { id: 'goto-workloads', labelKey: 'workloads', icon: Boxes, route: '/workloads' },
-  { id: 'goto-containers', labelKey: 'containers', icon: Box, route: '/containers' },
-  { id: 'goto-nodes', labelKey: 'nodes', icon: Server, route: '/nodes' },
-  { id: 'goto-resources', labelKey: 'resources', icon: Layers, route: '/resources' },
-  { id: 'goto-maintenance', labelKey: 'maintenance', icon: Wrench, route: '/maintenance' },
-  { id: 'goto-activity', labelKey: 'activity', icon: History, route: '/activity' },
-  { id: 'goto-settings', labelKey: 'settings', icon: Settings, route: '/settings' },
-]
-
-function gotoCandidate(entry: (typeof GOTO_ENTRIES)[number], t: Translate): CommandCandidate {
+// Go to is generated from the navigation the sidebar renders, never listed by hand
+// (command-search.md): a second list is one that drifts in order, label or icon.
+function gotoCandidate(item: NavItem): CommandCandidate {
   return {
-    id: entry.id,
+    id: `goto-${item.routeName}`,
     group: 'goto',
-    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-    label: t(`shell.commandPalette.goto.${entry.labelKey}`),
-    icon: entry.icon,
-    route: entry.route,
+    label: item.gotoLabel,
+    icon: item.icon,
+    route: item.to,
   }
 }
 
@@ -405,7 +391,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     enabled: active,
   })
 
-  const gotoCandidates = computed<CommandCandidate[]>(() => GOTO_ENTRIES.map((entry) => gotoCandidate(entry, t)))
+  const gotoCandidates = computed<CommandCandidate[]>(() => navItems(t).map(gotoCandidate))
 
   const workloadCandidates = computed<CommandCandidate[]>(() => itemsOrEmpty(servicesData.value).map(workloadCandidate))
 
