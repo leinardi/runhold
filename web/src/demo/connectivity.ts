@@ -29,6 +29,8 @@ import {
   recordHeartbeat,
   recordProbeFailure,
   recordProbeSuccess,
+  resetRetry,
+  scheduleRetry,
   streamConnected,
 } from '@/composables/useConnectionState'
 import { controllerStatus } from '@/composables/useControllerProbe'
@@ -37,8 +39,23 @@ import { demoControllerLost } from './controllerLost'
 
 export { demoControllerLost }
 
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+// Stands in for the event stream's reconnect loop, which the demo never opens: each retry falls due
+// and fails while the loss lasts, so the banner counts down and the attempt climbs as it would.
+function scheduleDemoRetry(): void {
+  retryTimer = setTimeout(scheduleDemoRetry, scheduleRetry())
+}
+
+function clearDemoRetry(): void {
+  if (retryTimer) clearTimeout(retryTimer)
+  retryTimer = null
+  resetRetry()
+}
+
 export function setDemoControllerLost(lost: boolean): void {
   demoControllerLost.value = lost
+  clearDemoRetry()
 
   if (lost) {
     // Immediate, rather than waiting out the probe's interval: demoFetch now fails every request,
@@ -47,6 +64,7 @@ export function setDemoControllerLost(lost: boolean): void {
     recordProbeFailure('demo: simulated controller loss')
     streamConnected.value = false
     isReconnecting.value = true
+    scheduleDemoRetry()
 
     return
   }

@@ -4076,16 +4076,38 @@
         {
           "target": "adapter",
           "what": "web/src/demo/connectivity.ts:40-58: setDemoControllerLost(true) schedules a retry through useConnectionState's scheduleRetry, rescheduling when it falls due while the loss lasts, and setDemoControllerLost(false) calls resetRetry, so the banner shows retry in Ns · attempt N",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "state/controller-lost": {
           "40921ced681c": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "df7f929b-8a30-4d55-a1ec-8a10e372b8b0",
+          "finishedAt": "2026-10-15T07:41:39.505Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "state/controller-lost"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "dashboard-compose-digest-row",

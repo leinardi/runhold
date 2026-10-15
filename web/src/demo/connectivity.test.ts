@@ -17,9 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { connectionState, isUnreachable, streamDegraded } from '@/composables/useConnectionState'
+import { connectionState, isUnreachable, streamDegraded, useConnectionState } from '@/composables/useConnectionState'
 import { controllerStatus } from '@/composables/useControllerProbe'
 import { demoControllerLost, setDemoControllerLost } from './connectivity'
 import { demoFetch } from './index'
@@ -27,6 +27,7 @@ import { demoFetch } from './index'
 describe('demo connectivity simulation', () => {
   afterEach(() => {
     setDemoControllerLost(false)
+    vi.useRealTimers()
   })
 
   // The switch drives the production connection model, so the banner, the pill and the action gate
@@ -59,5 +60,28 @@ describe('demo connectivity simulation', () => {
     setDemoControllerLost(false)
 
     await expect(demoFetch('/api/controller/status')).resolves.toMatchObject({ version: '0.9.0' })
+  })
+
+  // The demo never opens the event stream, so it schedules the retries the stream's reconnect loop
+  // would: the banner's countdown shows, and each retry that falls due while lost fails into the next.
+  it('schedules a doubling retry while lost and resets it on recovery', () => {
+    vi.useFakeTimers()
+    const { retryAt, retryAttempt } = useConnectionState()
+
+    setDemoControllerLost(true)
+
+    expect(retryAttempt.value).toBe(1)
+    expect(retryAt.value).toBe(Date.now() + 2000)
+
+    vi.advanceTimersByTime(2000)
+
+    expect(retryAttempt.value).toBe(2)
+    expect(retryAt.value).toBe(Date.now() + 4000)
+
+    setDemoControllerLost(false)
+    vi.advanceTimersByTime(60_000)
+
+    expect(retryAttempt.value).toBe(0)
+    expect(retryAt.value).toBeNull()
   })
 })
