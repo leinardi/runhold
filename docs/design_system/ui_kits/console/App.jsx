@@ -23,7 +23,9 @@ const { useState, useEffect, useCallback, useRef } = React;
 
 function App() {
   const [theme, setTheme] = useState("system");
-  const [reducedMotion, setReducedMotion] = useState(false);
+  // Starts from, and follows, the OS preference (accessibility.md: honour prefers-reduced-motion);
+  // the Settings switch overrides it for this session.
+  const [reducedMotion, setReducedMotion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   // Stored per browser under the same key the console uses, so a reload keeps it.
   const [density, setDensity] = useState(() => localStorage.getItem("runhold.density") === "compact" ? "compact" : "comfortable");
   const [view, setView] = useState("dashboard");
@@ -93,6 +95,12 @@ function App() {
       return () => mql.removeEventListener("change", apply);
     }
   }, [theme]);
+  useEffect(() => {
+    const mql = matchMedia("(prefers-reduced-motion: reduce)");
+    const follow = (e) => setReducedMotion(e.matches);
+    mql.addEventListener("change", follow);
+    return () => mql.removeEventListener("change", follow);
+  }, []);
   useEffect(() => {
     document.documentElement.toggleAttribute("data-reduce-motion", reducedMotion);
   }, [reducedMotion]);
