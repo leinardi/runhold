@@ -589,6 +589,17 @@ describe('ContainerDetailPage parent workload link', () => {
     expect(rendered.map((s) => s.id)).toEqual(['ctr-1'])
   })
 
+  // A standalone container is the only instance of its own workload: the list names it, as it
+  // names a Compose or Swarm container among its peers, rather than reading empty.
+  it('lists a standalone container as its own only instance', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rendered = wrapper.findComponent(SiblingList).props('siblings') as Array<{ id: string; isCurrent: boolean }>
+
+    expect(rendered.map((s) => [s.id, s.isCurrent])).toEqual([['ctr-1', true]])
+  })
+
   it('offers no parent link when ownership cannot be derived', async () => {
     const wrapper = mountPage()
     await flushPromises()

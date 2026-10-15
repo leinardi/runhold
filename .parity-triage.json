@@ -3742,15 +3742,15 @@
         {
           "target": "vue",
           "what": "web/src/components/detail/SiblingList.vue:44-55 and ContainerDetailSections.vue:113-130: each sibling shows its state badge, name and node, this one marked \"this instance\" and disabled, and a standalone container lists itself, as ContainerDetail.jsx:338-360",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/containers.md:222: Sibling instances lists every container/task of the same parent workload with its state and node, this one marked and not clickable; a standalone container lists itself",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "container/media-jellyfin-1": {
           "6e603c807861": "*",
@@ -3763,7 +3763,60 @@
           "8a125997c127": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "73b55e9b-8e62-4133-942a-dfecff962223",
+          "finishedAt": "2026-10-15T16:20:16.320Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-uptime-seconds",

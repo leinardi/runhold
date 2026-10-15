@@ -37,6 +37,7 @@ import type { Service } from '@/api/services'
 import { useContainerDetailRows } from '@/composables/useContainerDetailRows'
 import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { toStatus } from '@/lib/statusMap'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
@@ -144,32 +145,34 @@ const swarmTask = computed(() =>
     : undefined,
 )
 
-const SIBLING_LABEL_MAX = 20
-
+// Every instance of the parent workload with its state and node, this one included: a standalone
+// container is the only instance of its own workload, and the list names it rather than reading
+// empty.
 // fallow-ignore-next-line complexity
 const siblings = computed(() => {
-  const result: Array<{ id: string; label: string; isCurrent: boolean; hasContainer: boolean }> = []
+  const own = props.container
   // Swarm siblings come from the service's containers, Compose siblings from the project's. Which
   // list to read is decided by the container's own ownership, not by which query is enabled: a
   // disabled query still hands back whatever is cached under its key.
   const peers = composeSiblingParams.value
     ? composeSiblingsData.value?.items ?? []
     : siblingsData.value?.items ?? []
-  for (const sibling of peers) {
-    result.push({
-      id: sibling.containerId,
-      label: sibling.name.length > SIBLING_LABEL_MAX
-        ? sibling.name.slice(0, SIBLING_LABEL_MAX) + '…'
-        : sibling.name,
-      isCurrent: sibling.containerId === props.container.containerId,
-      hasContainer: true,
-    })
-  }
+  const instances = peers.some(peer => peer.containerId === own.containerId) ? peers : [own, ...peers]
+  const result = instances.map(sibling => ({
+    id: sibling.containerId,
+    label: sibling.name,
+    state: toStatus(sibling.status),
+    node: agents.value.find(agent => agent.agentId === sibling.agentId)?.hostname ?? null,
+    isCurrent: sibling.containerId === own.containerId,
+    hasContainer: true,
+  }))
   for (const task of tasksData.value?.items ?? []) {
     if (!task.containerId) {
       result.push({
         id: task.taskId,
         label: `${props.parentService?.name ?? '?'}.${task.slot ?? '?'}`,
+        state: toStatus(task.currentState),
+        node: nodes.value.find(node => node.nodeId === task.nodeId)?.hostname ?? null,
         isCurrent: false,
         hasContainer: false,
       })

@@ -19,10 +19,15 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { ArrowRight, FileJson } from '@lucide/vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import type { Status } from '@/lib/statusMap'
 
 interface Sibling {
   id: string
   label: string
+  state: Status
+  node: string | null
   isCurrent: boolean
   hasContainer: boolean
 }
@@ -45,17 +50,33 @@ const { t } = useI18n()
       class="sib"
       :class="{ current: s.isCurrent }"
       :disabled="s.isCurrent"
+      :aria-current="s.isCurrent ? 'true' : undefined"
       @click="s.hasContainer ? emit('open-container', s.id) : emit('open-task', s.id)"
     >
+      <StatusBadge :status="s.state" />
       <span class="sib-id mono">{{ s.label }}</span>
+      <span
+        v-if="s.node"
+        class="nodechip"
+      >{{ s.node }}</span>
       <span
         v-if="s.isCurrent"
         class="sib-tag"
       >{{ t('detail.siblings.current') }}</span>
       <span
         v-else-if="!s.hasContainer"
-        class="sib-go mono"
-      >{{ t('detail.siblings.taskOnly') }}</span>
+        class="sib-go"
+      ><FileJson
+        :size="13"
+        aria-hidden="true"
+      />{{ t('detail.siblings.taskOnly') }}</span>
+      <span
+        v-else
+        class="sib-go"
+      ><ArrowRight
+        :size="13"
+        aria-hidden="true"
+      /></span>
     </button>
     <p
       v-if="!siblings.length"

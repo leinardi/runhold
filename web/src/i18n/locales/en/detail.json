@@ -29,9 +29,9 @@
       "unsupportedNote": "Driver \"{driver}\" is not supported for log streaming. Switch to json-file, journald, or local to enable logs."
     },
     "siblings": {
-      "current": "Current",
-      "taskOnly": "Task only",
-      "empty": "No sibling instances."
+      "current": "this instance",
+      "taskOnly": "task",
+      "empty": "This is the only instance of its workload."
     },
     "empty": {
       "noPorts": "No published ports.",
