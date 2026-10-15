@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, CircleCheck, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
+import { AlertCircle, Check, CircleCheck, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
 import type { Status } from '@/lib/statusMap'
 
 
@@ -37,8 +37,9 @@ const config = computed(() => {
       return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.running'), pulse: true }
     case 'healthy':
       return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.healthy'), pulse: false }
+    // A finished job is an end state, not health: neutral, as the kit draws it.
     case 'complete':
-      return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.complete'), pulse: false }
+      return { icon: Check, cls: 'status--muted', label: t('badges.status.complete'), pulse: false }
     case 'restarting':
       return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.restarting'), pulse: false }
     case 'starting':
