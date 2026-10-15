@@ -99,6 +99,11 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
      reclaimable figure with no timestamp cannot be judged stale. */
   const runPreview = () => setPreview({ at: new Date().toLocaleTimeString() });
   const offline = node.agent === "offline";
+  /* Recent node events: the audit events that target this node, newest first (nodes.md). */
+  const nodeEvents = data.activity
+      .filter((a) => a.targetType === "node" && a.target === node.id)
+      .sort((a, b) => b.t.localeCompare(a.t))
+      .slice(0, 10);
   // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
   // surface it as a header badge, not only via the reclaimable tile colour.
   const pressure = !offline && nodePressure(node);
@@ -272,17 +277,21 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
                     No events since the agent went offline at <span className="mono">{node.lastSeen}</span>.
                   </div>
               ) : (
-                  <div className="timeline">
-                    {[
-                      { t: "13:58", kind: "ok", text: "Health probe ok · all containers reporting" },
-                      { t: "11:20", kind: "info", text: "Prune completed · reclaimed 1.84 GB" },
-                      { t: "09:02", kind: "info", text: "Image pull " + node.id + " · 2 layers" }
-                    ].map((e, i) => (
-                        <div key={i} className={"tl-row " + e.kind}>
-                          <span className="tm">{e.t}</span><span className="dot" /><span className="tx">{e.text}</span>
-                        </div>
-                    ))}
-                  </div>
+                  nodeEvents.length > 0 ? (
+                      <div className="timeline">
+                        {nodeEvents.map((a, i) => (
+                            <div key={i} className={"tl-row " + auditResultKind(a.result)}>
+                              <span className="tm">{actTime(a.t)}</span>
+                              <span className="dot" role="img" title={auditResultLabel(a.result)} aria-label={auditResultLabel(a.result)} />
+                              <span className="tx">{a.action}</span>
+                            </div>
+                        ))}
+                      </div>
+                  ) : (
+                      <p className="subtle" style={{ margin: 0, fontSize: "var(--text-sm)", padding: "var(--space-2) 0", lineHeight: 1.5 }}>
+                        No events recorded for this node.
+                      </p>
+                  )
               )}
             </div>
           </div>
