@@ -2541,7 +2541,7 @@
         "layer": "content",
         "path": "^main > list \"Containers\" > button \"Open container detail for [^\"]+\"$",
         "kind": "^changed$",
-        "detail": "^text \"(infra|media|messaging|monitoring)-\\w+-1 (\\w+) · Uptime \\S+ Compose\" → \"\\1-\\w+-1 \\1/\\2 Uptime "
+        "detail": "^text \"(infra|media|messaging|monitoring)-\\w+-1 (\\w+) · Uptime \\S+ C\\S*\" → \"\\1-\\w+-1 \\1/\\2 (· )?Uptime "
       },
       "type": "conflict",
       "aspect": "content",
@@ -2579,8 +2579,12 @@
       "owned": {
         "containers": {
           "04682eea163c": "*",
+          "3b58ad269f49": "*",
           "662836f01d0b": "*",
           "804eaea515da": "*",
+          "8c4d8e524d2f": "*",
+          "a413310f389e": "*",
+          "b850045b1665": "*",
           "cc0f18e248d6": "*"
         }
       },
@@ -2949,10 +2953,15 @@
         {
           "target": "vue",
           "what": "web/src/components/ContainerCard.vue:204: the middle dot between the workload and Uptime is plain text, not aria-hidden, as NodeDetail.jsx:322 and every other separator in web/src",
-          "done": false
+          "done": true
+        },
+        {
+          "target": "harness",
+          "what": "Carry over the five decided container-card differences (four compose names, one uptime) the plain-text separator re-identified; approved by the user 2026-10-15",
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "containers": {
           "15961add3e28": "*",
@@ -2967,7 +2976,29 @@
           "f0f79949e6b5": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "cf1f52f6-54f6-44c8-ba58-b48c6a29d9d3",
+          "finishedAt": "2026-10-15T15:37:10.400Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "containers"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "container-card-values",
@@ -3782,7 +3813,8 @@
       "status": "decided",
       "owned": {
         "containers": {
-          "1aa2e72c4277": "*"
+          "1aa2e72c4277": "*",
+          "907a706bee48": "*"
         }
       },
       "resolution": null

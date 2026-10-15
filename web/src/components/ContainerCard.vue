@@ -203,7 +203,7 @@ const {
           v-if="workload"
           class="sub"
         >
-          {{ workload.id }} <span aria-hidden="true">·</span> {{ t('common.field.uptime') }} <span class="mono">{{ uptime }}</span>
+          {{ workload.id }} · {{ t('common.field.uptime') }} <span class="mono">{{ uptime }}</span>
         </div>
       </div>
       <TypeChip

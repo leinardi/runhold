@@ -107,6 +107,19 @@ describe('ContainerCard', () => {
     expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
   })
 
+  // The middle dot is plain text, as every other separator in the console is: hiding this one from
+  // assistive technology ran the workload into "Uptime" for a screen reader.
+  it('reads the subline separator out', () => {
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container, workload: { id: 'api', type: 'swarm' } },
+      stubs,
+    })
+
+    const sub = wrapper.get('.ccard-id .sub')
+    expect(sub.text()).toMatch(/^api · Uptime/)
+    expect(sub.find('[aria-hidden="true"]').exists()).toBe(false)
+  })
+
   it('opens container detail on Enter', async () => {
     mocks.push.mockClear()
 
