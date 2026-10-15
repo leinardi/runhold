@@ -13157,11 +13157,182 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Overlays.jsx:204-216: the palette is a role=dialog aria-modal labelled \"Command palette\", its input carries role=combobox, aria-expanded, aria-haspopup=listbox and aria-label \"Search commands\", and the .palette container drops role=combobox, as CommandPalette.vue",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Overlays.jsx command palette role change in docs/engineering/design-system-upstream.md",
+          "done": true
+        }
+      ],
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "50d88b58-4d78-4931-ae75-7e2052846576",
+          "finishedAt": "2026-10-15T18:20:49.757Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "palette-goto-order",
+      "title": "Command palette Go to order: Vue hand-lists Go to Nodes before Go to Resources; the sidebar, the kit and the spec put Resources first",
+      "match": {
+        "scenarios": [
+          "state/palette"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs > dialog \"Command palette\" > listbox$",
+        "kind": "^(extra|missing)$",
+        "detail": "^option \"Go to Resources\"$"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/command-search.md:44",
+          "says": "Go to — generated from the canonical navigation items, not duplicated by hand."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Overlays.jsx:153; Shell.jsx:26-35",
+          "says": "Go to entries come from NAV: Dashboard, Workloads, Containers, Resources, Nodes, Maintenance, Activity, Settings"
+        },
+        "vue": {
+          "ref": "web/src/composables/useCommandRegistry.ts:104-113",
+          "says": "GOTO_ENTRIES hand-written: … Containers, Nodes, Resources, … with their own icons"
+        },
+        "notes": "Surfaced when palette-dialog-role made the kit's palette comparable."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Go to is generated from the canonical navigation items, so it cannot drift from the sidebar.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/palette": {
+          "7f399121ca43": "*",
+          "f9f4214d8576": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/composables/useCommandRegistry.ts: the Go to candidates come from the navigation model the sidebar renders (order, label and icon), not a hand-written list; tests",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "palette-group-order",
+      "title": "Command palette ninth item on an empty query: the kit registers Refresh images (Actions) right after Go to, Vue the first workload; the spec orders the groups Go to, Workloads, Containers, Nodes, Resources, Actions, Recent events, Maintenance",
+      "match": {
+        "scenarios": [
+          "state/palette"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs > dialog \"Command palette\" > listbox$",
+        "kind": "^changed$",
+        "detail": "^(option \"Refresh images|text \"Actions\")"
+      },
+      "type": "conflict",
+      "aspect": "behavior",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/command-search.md:42-56",
+          "says": "Candidate groups: Go to, Workloads, Containers, Nodes, Resources, Actions, Recent events, Maintenance"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Overlays.jsx:153-175",
+          "says": "nav, then the global Refresh images action, then workloads, nodes; groups shown in first-appearance order"
+        },
+        "vue": {
+          "ref": "web/src/components/CommandPalette.vue:38",
+          "says": "GROUP_ORDER goto, workloads, containers, nodes, resources, maintenance, events, actions"
+        },
+        "notes": "Surfaced when palette-dialog-role made the kit's palette comparable."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "Candidates follow the spec's group order, entities before Actions.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/palette": {
+          "6c4ea4b0b293": "*",
+          "f605d31de5c6": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Overlays.jsx: candidates are registered in the spec's group order — Go to, Workloads, Nodes, then Actions — so the global Refresh images comes after the entities",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "Record the Overlays.jsx palette candidate order in docs/engineering/design-system-upstream.md",
+          "done": false
+        },
+        {
+          "target": "vue",
+          "what": "web/src/components/CommandPalette.vue:38: GROUP_ORDER follows the spec — goto, workloads, containers, nodes, resources, actions, events, maintenance",
           "done": false
         }
       ],

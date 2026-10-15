@@ -36,7 +36,5 @@
 *	resources/volumes	content	main > group "Filter volumes"	changed	button "Safe to remove 1" → "Safe to remove 2"	present when the harness was adopted
 *	settings/appearance	content	main	changed	switch "Reduce motion" → ""	present when the harness was adopted
 *	settings/notifications	content	main	changed	text "Notifications Where Runhold sends operational alerts. Channels and routing are file-defined configuration — there is no in-console editor. File-defined c…	present when the harness was adopted
-*	state/palette	content	dialogs	extra	dialog "Command palette"	present when the harness was adopted
-*	state/palette	content	dialogs	missing	combobox	present when the harness was adopted
 *	state/restart-confirm	content	dialogs	missing	dialog "Restart traefik?"	present when the harness was adopted
 *	workload/rabbitmq	content	main	changed	text "…og Docker API log reads Not supported by this driver The syslog driver doesn’t expose container logs to the Docker API. Historical lines may be rotated …	Re-identified by the detail fixes of 2026-10-07 (workload-recent-activity, container-workload-signals, resource-remove-reasons, maintenance-file-managed, swarm-identity): the same undecided differences under their new text, still waiting to be triaged

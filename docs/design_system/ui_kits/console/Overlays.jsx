@@ -203,14 +203,16 @@ function CommandPalette({ data, onClose, onNav, onOpenWorkload, onOpenNode, onRe
   return (
       <div className="modal-wrap">
         <div className="scrim" onClick={onClose} />
-        <div className="palette" role="combobox" aria-expanded="true" aria-haspopup="listbox">
+        {/* ARIA 1.2 combobox: the palette is a modal dialog, and its input is the combobox. */}
+        <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
           <div className="pal-input">
             <Icon name="search" size={17} className="faint" />
             <input ref={inputRef} value={q} onChange={(e) => {
               setQ(e.target.value);
               setSel(0);
             }} onKeyDown={onKey}
-                   placeholder="Search workloads, nodes, resources · or type a command…" aria-label="Command palette" aria-controls="pal-list" />
+                   placeholder="Search workloads, nodes, resources · or type a command…" aria-label="Search commands"
+                   role="combobox" aria-expanded="true" aria-haspopup="listbox" aria-controls="pal-list" />
             <span className="kbd">esc</span>
           </div>
           <div className="pal-list" id="pal-list" role="listbox">
