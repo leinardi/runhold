@@ -166,7 +166,9 @@ one. Collapses to 2 columns at ≤ 1024 px.
 
 **Right column (sidebar, 320px):**
 
-- "Recent node events" — a vertical timeline card.
+- "Recent node events" — a vertical timeline card of the audit events that target this node,
+  newest first. With none it says "No events recorded for this node."; with the agent offline it
+  says no events have arrived since the agent went offline.
 
 At ≤ 1024 px the grid collapses to single column.
 
