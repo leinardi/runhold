@@ -491,6 +491,116 @@ func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
 	}
 }
 
+// TestWorkloads_JobStateComesFromItsTasks: a run-to-completion job runs nothing once it is done, so
+// its replica counts say "0 of 1" for a job that succeeded. Swarm schedules a job's tasks towards
+// "complete", not "running", so they are its live tasks — and the job is placed on their nodes.
+func TestWorkloads_JobStateComesFromItsTasks(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		mode    string
+		current []string
+		want    string
+	}{
+		{"finished replicated job", "replicated-job", []string{"complete", "complete"}, "complete"},
+		{"finished global job", "global-job", []string{"complete"}, "complete"},
+		{"job still running", "replicated-job", []string{"complete", "running"}, "running"},
+		{"job starting", "replicated-job", []string{"complete", "starting"}, "pending"},
+		{"job with a failed task", "replicated-job", []string{"complete", "failed"}, statusFailed},
+		{"job whose tasks aged out", "replicated-job", nil, "exited"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
+			apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "castor"})
+
+			seedService(t, queries, &serviceSeed{
+				id: "svc-job", name: "backup-runner", mode: tc.mode, image: "backup:2", desired: 2,
+			})
+
+			for idx, current := range tc.current {
+				seedTask(t, queries, &taskSeed{
+					id: fmt.Sprintf("task-%d", idx), serviceID: "svc-job", nodeID: "node-1",
+					image: "backup:2", current: current, desired: "complete",
+				})
+			}
+
+			list := listWorkloads(t, queries, "")
+			item := list.Items[0]
+
+			if item.Status != tc.want {
+				t.Errorf("status = %q, want %q", item.Status, tc.want)
+			}
+
+			if len(tc.current) > 0 && strings.Join(item.Nodes, ",") != "castor" {
+				t.Errorf("nodes = %v, want the node its tasks ran on", item.Nodes)
+			}
+
+			if tc.want == "complete" && list.Counts.NeedsAttention != 0 {
+				t.Errorf(
+					"needsAttention = %d, want 0: a finished job needs nothing",
+					list.Counts.NeedsAttention,
+				)
+			}
+		})
+	}
+}
+
+// TestWorkloads_NodeFilterMatchesEveryKindOnTheNode: the node detail lists what runs on one node,
+// whatever kind of workload it is, and matches the node by ID — two nodes can share a hostname.
+func TestWorkloads_NodeFilterMatchesEveryKindOnTheNode(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "twin"})
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-2", Hostname: "twin"})
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:1", desired: 2, running: 2,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: "api:1",
+		current: "running", desired: "running",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-2", serviceID: "svc-1", nodeID: "node-2", image: "api:1",
+		current: "running", desired: "running",
+	})
+	seedService(t, queries, &serviceSeed{
+		id: "svc-2", name: "worker", mode: "replicated", image: "worker:1", desired: 1, running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-3", serviceID: "svc-2", nodeID: "node-2", image: "worker:1",
+		current: "running", desired: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web", name: "media-web-1", project: "media", service: "web",
+		image: "nginx:1", status: "running", nodeID: "node-1",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running", nodeID: "node-1",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-other", name: "other", image: "redis:7", status: "running", nodeID: "node-2",
+	})
+
+	list := listWorkloads(t, queries, "?node=node-1&sort=name")
+
+	if got := strings.Join(namesOf(list.Items), ","); got != "api,solo,web" || list.Total != 3 {
+		t.Errorf("node-1 workloads = %q (total %d), want api,solo,web (3)", got, list.Total)
+	}
+
+	if list.Counts.All != 3 {
+		t.Errorf("counts.all = %d, want 3: the chips count the node's workloads", list.Counts.All)
+	}
+}
+
 // TestWorkloads_ComposeDetailIsAddressable: an id containing path separators is an id no detail
 // request can reach — chi matches {id} against one segment, and a percent-encoded slash is decoded
 // before routing. The list would show workloads whose detail page always 404s.
@@ -1110,6 +1220,7 @@ type containerSeed struct {
 	labels         string
 	swarmServiceID string
 	swarmTaskID    string
+	nodeID         string
 }
 
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
@@ -1175,6 +1286,7 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 			Valid:  seed.swarmServiceID != "",
 		},
 		SwarmTaskID: sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
+		NodeID:      sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
 	})
 }
 

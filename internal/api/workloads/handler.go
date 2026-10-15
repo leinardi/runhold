@@ -21,6 +21,7 @@ package workloads
 
 import (
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -178,10 +179,11 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		kind:    query.Get("type"),
 		project: query.Get("project"),
 		group:   query.Get("group"),
+		node:    query.Get("node"),
 	}
 	chip := query.Get("chip")
 
-	narrowed := applyFilters(all, flt)
+	narrowed := applyFilters(all, &flt)
 
 	counts := countChips(narrowed)
 
@@ -203,7 +205,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		Projects: projectNames(all),
 		Groups:   groupNames(all),
 		Counts:   counts,
-		Facets:   countFacets(all, flt, chip),
+		Facets:   countFacets(all, &flt, chip),
 	})
 }
 
@@ -311,12 +313,12 @@ func groupNames(all []workload) []string {
 // countFacets counts each facet's values with every OTHER active filter applied but not its own, so
 // a count is what the list would show if that value were chosen — the same rule the console's
 // filter bar follows. A count that honored its own facet would show every other value as zero.
-func countFacets(all []workload, flt filters, chip string) facetsJSON {
+func countFacets(all []workload, flt *filters, chip string) facetsJSON {
 	without := func(unset func(*filters)) []workload {
-		scoped := flt
+		scoped := *flt
 		unset(&scoped)
 
-		return applyChip(applyFilters(all, scoped), chip)
+		return applyChip(applyFilters(all, &scoped), chip)
 	}
 
 	return facetsJSON{
@@ -365,9 +367,11 @@ type filters struct {
 	kind    string
 	project string
 	group   string
+	// node is a node ID: the workloads with an instance on that node.
+	node string
 }
 
-func applyFilters(all []workload, flt filters) []workload {
+func applyFilters(all []workload, flt *filters) []workload {
 	result := make([]workload, 0, len(all))
 
 	for idx := range all {
@@ -382,6 +386,10 @@ func applyFilters(all []workload, flt filters) []workload {
 		}
 
 		if flt.group != "" && wkl.Group != flt.group {
+			continue
+		}
+
+		if flt.node != "" && !slices.Contains(wkl.nodeIDs, flt.node) {
 			continue
 		}
 

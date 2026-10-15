@@ -280,10 +280,13 @@ func buildLookups(
 	// Only live tasks. Swarm retains shutdown and replaced tasks in the same table until they age
 	// out, so an unfiltered set means a service that finished a rollout still carries its previous
 	// image (reported as a mixed-image group, with refresh blocked), and one failed task from days
-	// ago pins the service at "failed" forever.
+	// ago pins the service at "failed" forever. A job's tasks are live with a desired state of
+	// "complete" — that is the state Swarm schedules them towards — and dropping them would leave a
+	// finished job with no node and no image of its own.
 	for idx := range snap.tasks {
 		task := &snap.tasks[idx]
-		if !task.ServiceID.Valid || task.DesiredState != "running" {
+		if !task.ServiceID.Valid ||
+			(task.DesiredState != "running" && task.DesiredState != taskStateComplete) {
 			continue
 		}
 

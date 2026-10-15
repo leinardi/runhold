@@ -56,7 +56,14 @@ const (
 	statusPending    = "pending"
 	statusExited     = "exited"
 	statusFailed     = "failed"
+	// statusComplete is a run-to-completion job whose tasks have all finished: done, not stopped
+	// and not failed. Only a Swarm job reaches it.
+	statusComplete = "complete"
 )
+
+// taskStateComplete is Docker's task state for a task that ran to completion, and the desired
+// state Swarm gives every job task.
+const taskStateComplete = "complete"
 
 // statusDead is Docker's own container state for a container whose process could not be stopped or
 // whose runtime failed. It is the one container state Runhold reports as a workload failure.
@@ -100,9 +107,12 @@ type workload struct {
 	RolloutState string
 	Flags        []string
 	Nodes        []string
-	AgentIDs     []string
-	Stale        bool
-	CreatedAt    string
+	// nodeIDs are the node IDs behind Nodes, which the node filter matches on: a hostname is what
+	// an operator reads, but two nodes can share one, and a node with no row falls back to its ID.
+	nodeIDs   []string
+	AgentIDs  []string
+	Stale     bool
+	CreatedAt string
 	// LastActionAt is the newest audit event against the workload or any container backing it,
 	// RFC3339 UTC, empty when nothing was ever done to it. Sort key only; not serialized.
 	LastActionAt string
@@ -216,6 +226,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 
 		if task.NodeID.Valid {
 			wkl.Nodes = appendUnique(wkl.Nodes, lkp.nodeDisplay(task.NodeID.String))
+			wkl.nodeIDs = appendUnique(wkl.nodeIDs, task.NodeID.String)
 			// The agent on the node running the task, not the one that reported the snapshot: a
 			// task's own agent_id is the reporting manager, so using it would call a workload
 			// reachable while the machine executing it has no agent connected.
@@ -434,6 +445,7 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 
 	if cont.NodeID.Valid && cont.NodeID.String != "" {
 		g.workload.Nodes = appendUnique(g.workload.Nodes, lkp.nodeDisplay(cont.NodeID.String))
+		g.workload.nodeIDs = appendUnique(g.workload.nodeIDs, cont.NodeID.String)
 	}
 
 	if cont.AgentID.Valid {
@@ -663,6 +675,10 @@ func swarmStatus(svc *db.Service, tasks []*db.Task) string {
 		}
 	}
 
+	if isJobMode(svc) {
+		return jobStatus(tasks)
+	}
+
 	running := svc.ReplicasRunning.Int64
 
 	// A global service has no replica count — Docker schedules one task per eligible node, and the
@@ -689,6 +705,38 @@ func swarmStatus(svc *db.Service, tasks []*db.Task) string {
 	default:
 		return statusRunning
 	}
+}
+
+// jobStatus reports a run-to-completion job's state from its tasks, which have no failed one
+// among them. Its replica counts cannot answer: a finished job runs nothing by design, and reading
+// that as "running < desired" would report every completed job as failed.
+func jobStatus(tasks []*db.Task) string {
+	complete := 0
+
+	for _, task := range tasks {
+		switch task.CurrentState {
+		case statusRunning:
+			return statusRunning
+		case taskStateComplete:
+			complete++
+		}
+	}
+
+	switch {
+	case len(tasks) == 0:
+		// Its tasks have aged out of Swarm's history: nothing runs, and nothing says it failed.
+		return statusExited
+	case complete == len(tasks):
+		return statusComplete
+	default:
+		// Assigned, preparing, starting: on its way to running.
+		return statusPending
+	}
+}
+
+// isJobMode reports whether a service runs to completion rather than staying up.
+func isJobMode(svc *db.Service) bool {
+	return strings.HasSuffix(svc.Mode, "-job")
 }
 
 // isGlobalMode reports whether a service runs one task per node rather than a replica count.

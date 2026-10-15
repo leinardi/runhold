@@ -2014,6 +2014,8 @@ export interface paths {
                     project?: string;
                     /** @description Exact `runhold.group` label value. Combines with the other filters rather than replacing them, and matches nothing for workloads that carry no group. */
                     group?: string;
+                    /** @description A node ID: only the workloads with an instance on that node — a Swarm service with a live task there, or a Compose service or standalone container it runs. Matched by ID rather than hostname, which two nodes can share. */
+                    node?: string;
                     /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
                     chip?: "all" | "needsAttention" | "updatesAvailable" | "newRelease";
                     /** @description Presentation order. `attention` buckets workloads by health tier (failed, rolling back, waiting on a human, standing condition, updating, steady) with name as the tie-break; `project` orders by Compose project or Swarm stack, workloads with neither last; `lastAction` puts the workload with the most recent audit event against it or any backing container first, workloads never acted on last. Name breaks every tie. An unrecognized value falls back to `attention`. */
@@ -3877,10 +3879,10 @@ export interface components {
             /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim and never parsed or matched on. */
             description?: string;
             /**
-             * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure.
+             * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure. `complete` is a Swarm job whose tasks have all run to completion; a job's state comes from its tasks, since a finished job runs nothing by design.
              * @enum {string}
              */
-            status: "running" | "restarting" | "paused" | "pending" | "exited" | "failed";
+            status: "running" | "restarting" | "paused" | "pending" | "exited" | "failed" | "complete";
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /** @description The image every backing instance runs. Empty when they disagree — see imageState. */

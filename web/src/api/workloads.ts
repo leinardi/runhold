@@ -36,6 +36,8 @@ export interface ListWorkloadsParams {
   project?: string
   /** Exact `runhold.group` label value. Combines with the other filters. */
   group?: string
+  /** A node ID: the workloads with an instance on that node, whatever their kind. */
+  node?: string
   chip?: WorkloadChip
   sort?: WorkloadSort
   dir?: 'asc' | 'desc'
@@ -80,6 +82,7 @@ export function listWorkloads(
   if (params.type) query.set('type', params.type)
   if (params.project) query.set('project', params.project)
   if (params.group) query.set('group', params.group)
+  if (params.node) query.set('node', params.node)
   if (params.chip && params.chip !== 'all') query.set('chip', params.chip)
   if (params.sort) query.set('sort', params.sort)
   if (params.dir) query.set('dir', params.dir)
