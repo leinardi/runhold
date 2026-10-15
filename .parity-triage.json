@@ -2531,6 +2531,115 @@
       }
     },
     {
+      "id": "confirm-icon-size",
+      "title": "Confirm dialog button icon: Vue asks for 14px and the Button's svg rule renders 16px, the kit's is 14px",
+      "match": {
+        "scenarios": [
+          "state/restart-confirm"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^dialogs > button \"Restart\"$",
+        "kind": "^width$",
+        "detail": "^96\\.0px → 98\\.0px$"
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/design_system/components/iconography.md",
+          "says": "silent on the confirm button icon"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Overlays.jsx ConfirmModal",
+          "says": "Icon size 14 → button 96px"
+        },
+        "vue": {
+          "ref": "web/src/components/confirm/ConfirmDialog.vue:285",
+          "says": ":size=\"14\", rendered 16px by the Button's [&_svg]:size-4 → 98px"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The code already asks for 14px; the Button's default svg size overrode it.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/restart-confirm": {
+          "4c04fe6037ae": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/confirm/ConfirmDialog.vue: the confirm icon carries size-3.5 so the Button's default svg size does not override its 14px",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
+      "id": "confirm-title-heading",
+      "title": "Confirm dialog title: Vue's DialogTitle is an h2 heading, the kit's ConfirmModal title a plain div",
+      "match": {
+        "scenarios": [
+          "state/restart-confirm"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs > dialog \"Restart traefik\\?\"$",
+        "kind": "^extra$",
+        "detail": "^heading \"Restart traefik\\?\"$"
+      },
+      "type": "conflict",
+      "aspect": "a11y",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/accessibility.md:51-52",
+          "says": "silent: labelled by its title and described by its body"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Overlays.jsx:65",
+          "says": "<div className=\"mt\">{c.title}</div>"
+        },
+        "vue": {
+          "ref": "web/src/components/confirm/ConfirmDialog.vue:187",
+          "says": "<DialogTitle class=\"mt\"> renders an h2"
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "vue",
+        "text": null,
+        "rationale": "A heading lets a screen-reader user land on the dialog's title; the look stays the same.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/restart-confirm": {
+          "6555661deab4": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "kit",
+          "what": "docs/design_system/ui_kits/console/Overlays.jsx ConfirmModal: the title is an h2.mt, styled as the div was",
+          "done": false
+        },
+        {
+          "target": "upstream",
+          "what": "docs/engineering/design-system-upstream.md: record the ConfirmModal title heading",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "container-card-compose-name",
       "title": "Container card owner for a Compose container: kit names the service (jellyfin), Vue project/service (media/jellyfin), unlike its own Workloads page",
       "match": {
@@ -16158,6 +16267,58 @@
       }
     },
     {
+      "id": "restart-confirm-copy",
+      "title": "Swarm restart confirmation body: spec and kit read \"This will force … labels, or networks.\", Vue \"This forces … labels or networks.\"",
+      "match": {
+        "scenarios": [
+          "state/restart-confirm"
+        ],
+        "projects": null,
+        "layer": "content",
+        "path": "^dialogs > dialog \"Restart traefik\\?\"$",
+        "kind": "^changed$",
+        "detail": "^text \"Restart traefik\\? This will force a rolling task recreation"
+      },
+      "type": "conflict",
+      "aspect": "content",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/actions-and-edge-cases.md:201-202",
+          "says": "This will force a rolling task recreation using the existing service definition. It does not change the declared image, replicas, mounts, labels, or networks."
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/App.jsx:367",
+          "says": "the spec's sentence"
+        },
+        "vue": {
+          "ref": "web/src/i18n/locales/en/workloads.json:357",
+          "says": "This forces a rolling task recreation using the existing service definition. It does not change the declared image, replicas, mounts, labels or networks."
+        }
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "spec",
+        "text": null,
+        "rationale": "The spec and the kit already agree on the sentence; Vue reworded it.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "owned": {
+        "state/restart-confirm": {
+          "e2cce9569b9f": "*"
+        }
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/i18n/locales/en/workloads.json restart.body: the spec's sentence, actions-and-edge-cases.md:201-202",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "resolution": null
+    },
+    {
       "id": "run-audit-link-name",
       "title": "Run rows' jump to Activity: kit names it per run (\"View audit entries for this run of Weekly prune\"), Vue \"View in activity\" on every row",
       "match": {
@@ -26145,11 +26306,64 @@
         {
           "target": "vue",
           "what": "web/src/composables/useWorkloadDetailActions.ts:185-188: restartWorkload() on a Swarm workload opens the existing restart ConfirmDialog (showRestartConfirm) instead of dispatching, as confirmRestartFirst does; tests",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
-      "resolution": null
+      "status": "done",
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "a6978b27-217e-4478-bf27-815d01832cd6",
+          "finishedAt": "2026-10-15T19:43:25.470Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "workloads-facet-names",

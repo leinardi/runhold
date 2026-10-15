@@ -648,6 +648,22 @@ describe('WorkloadDetailPage restart confirmation', () => {
     expect(restart.props('kind')).toBe('primary')
     expect(restart.props('icon')).toBe(RotateCw)
   })
+
+  // workloads.md, Restart: a dangerous-action confirmation, from the bar as from a deep link.
+  it('opens from the action bar rather than restarting a Swarm workload at once', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = {}
+    const { restartService } = await import('@/api/mutations')
+    vi.mocked(restartService).mockClear()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await actionButton(wrapper, 'Restart').find('button').trigger('click')
+    await flushPromises()
+
+    expect(restartDialog(wrapper).props('open')).toBe(true)
+    expect(restartService).not.toHaveBeenCalled()
+  })
 })
 
 // The remove preflight's protect verdict comes from the label the backend enforces. Reading any

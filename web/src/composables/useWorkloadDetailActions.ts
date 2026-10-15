@@ -182,9 +182,11 @@ export function useWorkloadDetailActions(
     instanceRequest.value = { action, seq: (instanceRequest.value?.seq ?? 0) + 1 }
   }
 
+  // Restart always confirms, from the bar, the keyboard or a deep link (workloads.md: a dangerous
+  // action); a Swarm one names the rolling task recreation before it starts.
   function restartWorkload() {
     if (soleInstance.value) requestInstanceAction('restart')
-    else void handleRestart()
+    else showRestartConfirm.value = true
   }
 
   function removeWorkload() {
@@ -194,12 +196,6 @@ export function useWorkloadDetailActions(
 
   function stopWorkload() {
     if (soleInstance.value) requestInstanceAction('stop')
-  }
-
-  // The keyboard and deep-link path always confirms, a Swarm restart included (see the shortcuts).
-  function confirmRestartFirst() {
-    if (soleInstance.value) requestInstanceAction('restart')
-    else showRestartConfirm.value = true
   }
 
   async function handleRemove(override: boolean) {
@@ -361,7 +357,7 @@ export function useWorkloadDetailActions(
       ...(logsDisabled.value ? {} : { L: () => openRuntime('logs') }),
       ...(terminalDisabled.value ? {} : { T: () => openRuntime('terminal') }),
       ...(inspectDisabled.value ? {} : { I: () => openRuntime('inspect') }),
-      ...(restartBlocked.value ? {} : { R: confirmRestartFirst }),
+      ...(restartBlocked.value ? {} : { R: restartWorkload }),
       ...(refreshDisabled.value ? {} : { D: openRefreshConfirm }),
       ...(removeBlocked.value ? {} : { X: removeWorkload }),
     },
