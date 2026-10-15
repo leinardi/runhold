@@ -484,7 +484,7 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
               <SecHead title="Audit sinks" desc="Every mutating action is written to the audit log." />
               <SetRow label="Audit log" help="All mutating actions are written to the audit log. View the full history on the Activity page.">
                 <button type="button" className="btn secondary" onClick={() => onNav && onNav("activity")}>
-                  <Icon name="external-link" size={14} />Go to Activity
+                  <Icon name="external-link" size={16} />Go to Activity
                 </button>
               </SetRow>
             </div>
