@@ -162,7 +162,7 @@ describe('NodeCard runtime panel', () => {
   it('opens the panel on the node, handing it the agent and a live status', async () => {
     const wrapper = mountCard({ agentId: 'agent-1', agentStatus: 'degraded' })
 
-    await wrapper.get('button[aria-label="Inspect"]').trigger('click')
+    await wrapper.get('button[aria-label="Inspect castor"]').trigger('click')
 
     expect(panelMocks.openRuntimePanel).toHaveBeenCalledOnce()
     const [target, opener] = panelMocks.openRuntimePanel.mock.calls[0]
@@ -170,6 +170,6 @@ describe('NodeCard runtime panel', () => {
       kind: 'runtime', targetType: 'node', targetId: 'node-1', title: 'castor', tab: 'inspect', agentId: 'agent-1',
     })
     expect(toValue(target.agentStatus)).toBe('degraded')
-    expect(opener).toBe(wrapper.get('button[aria-label="Inspect"]').element)
+    expect(opener).toBe(wrapper.get('button[aria-label="Inspect castor"]').element)
   })
 })

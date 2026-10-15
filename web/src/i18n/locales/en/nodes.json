@@ -54,7 +54,7 @@
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {
-        "inspect": "Inspect",
+        "inspect": "Inspect {name}",
         "inspectTitle": "Inspect",
         "prune": "Prune",
         "pruneTitle": "Prune",

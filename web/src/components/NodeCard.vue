@@ -212,7 +212,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
         <!-- Inspect -->
         <Button
           variant="card-action"
-          :aria-label="t('nodes.card.action.inspect')"
+          :aria-label="t('nodes.card.action.inspect', { name: node.hostname })"
           :title="t('nodes.card.action.inspectTitle')"
           @click.stop="openInspect"
         >
