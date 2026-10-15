@@ -1571,7 +1571,7 @@ window.DL = (function() {
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
             { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" },
             { target: "internal-api", node: "castor", result: "fail", detail: "registry auth failed" },
-            { target: "redis-cache", node: "helios", result: "warn", detail: "skipped: agent offline at run time" }
+            { target: "redis-cache", node: "helios", result: "skip", detail: "skipped: agent offline at run time" }
           ],
           more: "36 more targets · digest current · no change"
         },
