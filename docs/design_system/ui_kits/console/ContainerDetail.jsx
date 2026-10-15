@@ -42,6 +42,35 @@ function containerDrawerTarget(c) {
   };
 }
 
+/* Live CPU and memory (containers.md Runtime status): the agent samples a running container
+   on demand, so a stopped one reads "—". data.js only knows each workload's figures, so a
+   replica gets an even share, against a fixed 2 GiB ceiling the fixtures stand in for. */
+const MEM_UNIT_BYTES = { b: 1, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, kb: 1e3, mb: 1e6, gb: 1e9 };
+const DEMO_MEM_LIMIT_BYTES = 2 * 1024 ** 3;
+
+function memBytesOf(s) {
+  const m = /^([\d.]+)\s*([a-z]+)$/i.exec(String(s == null ? "" : s).trim());
+  const unit = m && MEM_UNIT_BYTES[m[2].toLowerCase()];
+  return unit ? Number(m[1]) * unit : null;
+}
+
+function decimalBytes(n) {
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1000, i = 0;
+  while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
+  return v.toFixed(1) + " " + units[i];
+}
+
+function liveStats(c, parent) {
+  if (c.state !== "running" || !parent) return { cpu: "—", mem: "—" };
+  const share = Math.max((parent.replicas && parent.replicas[0]) || 1, 1);
+  const mem = memBytesOf(parent.mem);
+  return {
+    cpu: (parent.cpu * 100 / share).toFixed(1) + "%",
+    mem: mem == null ? "—" : decimalBytes(Math.round(mem / share)) + " / " + decimalBytes(DEMO_MEM_LIMIT_BYTES)
+  };
+}
+
 function ContainerDetail({
                            container: c, data, onBack, onOpenWorkload, onOpenNode, onOpenContainer, onOpenTask,
                            onLogs, onTerminal, onInspect, onRestart, onStop, onRemove, onCopy
@@ -55,6 +84,7 @@ function ContainerDetail({
   const blockedReason = offline ? "Agent offline" : "Docker daemon unreachable";
   const running = c.state === "running";
   const drawerTarget = containerDrawerTarget(c);
+  const stats = liveStats(c, parent);
 
   // Sibling instances of the same parent workload (other containers + any Swarm
   // task that failed before a container existed).
@@ -258,7 +288,9 @@ function ContainerDetail({
                 owner === "Swarm" && { k: "Desired state", v: c.desiredState, mono: true },
                 owner === "Swarm" && { k: "Current state", v: c.state, mono: true },
                 c.exitCode != null && { k: "Exit code", v: String(c.exitCode), mono: true, muted: c.exitCode === 0 },
-                c.taskErr && { k: "Task error", v: <span className="err-text mono">{c.taskErr}</span> }
+                c.taskErr && { k: "Task error", v: <span className="err-text mono">{c.taskErr}</span> },
+                { k: "CPU", v: stats.cpu, mono: true },
+                { k: "Memory", v: stats.mem, mono: true }
               ]} />
             </Section>
           </div>
