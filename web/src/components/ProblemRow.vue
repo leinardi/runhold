@@ -18,46 +18,56 @@
   -->
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
-import type { Component } from 'vue'
+import type { DisplayProblem } from '@/composables/useProblems'
+import { formatDateTimeWithZone, useRelativeTime } from '@/composables/useTimeFormat'
 
-defineProps<{
-  icon: Component
-  severity: 'danger' | 'warn'
-  title: string
-  detail: string
-  kind: string
-}>()
+const props = defineProps<{ problem: DisplayProblem }>()
 
-defineEmits<{
-  click: []
-}>()
+const { t } = useI18n()
+const relative = useRelativeTime(() => props.problem.since)
+const since = computed(() => {
+  if (!props.problem.since || !relative.value) return null
+  const time = relative.value
+  return {
+    label: props.problem.lastContact ? t('dashboard.page.problemLastContact', { time }) : t('dashboard.page.problemSince', { time }),
+    absolute: formatDateTimeWithZone(props.problem.since),
+  }
+})
 </script>
 
 <template>
   <button
     class="prob-row"
-    @click="$emit('click')"
+    @click="problem.navigate()"
   >
     <span
       class="prob-ic"
-      :class="severity"
+      :class="problem.severity"
       aria-hidden="true"
     >
       <component
-        :is="icon"
+        :is="problem.icon"
         :size="16"
         :stroke-width="1.75"
       />
     </span>
     <span class="prob-main">
-      <span class="prob-main__nm">{{ title }}</span>
-      <span class="prob-main__dt">{{ detail }}</span>
+      <span class="prob-main__nm">{{ problem.title }}</span>
+      <!-- The API keeps timestamps out of detail, so the reader's locale formats when it started. It
+           joins the detail's own text rather than a <time> of its own, so the row reads as one
+           sentence; the absolute form is on hover. -->
+      <span
+        class="prob-main__dt"
+        :title="since?.absolute"
+      >{{ since ? `${problem.detail} ${since.label}` : problem.detail }}</span>
     </span>
     <span
       class="prob-tag"
-      :class="severity"
-    >{{ kind }}</span>
+      :class="problem.severity"
+    >{{ problem.kind }}</span>
     <ChevronRight
       :size="16"
       :stroke-width="1.75"

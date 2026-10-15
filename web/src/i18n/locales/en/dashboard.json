@@ -5,6 +5,8 @@
       "sub": "What needs your attention",
       "lastChecked": "· last checked {relative}",
       "problems": "Problems",
+      "problemSince": "· {time}",
+      "problemLastContact": "· last contact {time}",
       "problemsError": {
         "message": "Problems unavailable.",
         "detail": "Could not read the current problems feed — this is not an all-clear."

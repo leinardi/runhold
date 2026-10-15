@@ -1,0 +1,87 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CircleX } from '@lucide/vue'
+import ProblemRow from './ProblemRow.vue'
+import { mountWithI18n } from '@/test/mount'
+import type { DisplayProblem } from '@/composables/useProblems'
+
+const NOW = Date.parse('2026-06-03T14:05:00Z')
+
+function problem(overrides: Partial<DisplayProblem> = {}): DisplayProblem {
+  return {
+    id: 'p1',
+    icon: CircleX,
+    severity: 'danger',
+    title: 'helios',
+    detail: 'agent offline',
+    kind: 'Agent offline',
+    since: null,
+    lastContact: false,
+    navigate: vi.fn(),
+    ...overrides,
+  }
+}
+
+describe('ProblemRow', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  // ui/dashboard.md: the API keeps timestamps out of detail, so the row appends when the problem
+  // started; an offline agent's is its last contact.
+  it('names an offline agent\'s since as its last contact', () => {
+    const wrapper = mountWithI18n(ProblemRow, {
+      props: { problem: problem({ since: '2026-06-03T13:59:00Z', lastContact: true }) },
+    })
+
+    expect(wrapper.find('.prob-main__dt').text()).toBe('agent offline · last contact 6m ago')
+    expect(wrapper.find('.prob-main__dt').attributes('title')).toContain('2026')
+  })
+
+  it('appends any other problem\'s since as its age', () => {
+    const wrapper = mountWithI18n(ProblemRow, {
+      props: { problem: problem({ detail: '1 target failed', since: '2026-06-03T04:05:00Z' }) },
+    })
+
+    expect(wrapper.find('.prob-main__dt').text()).toBe('1 target failed · 10h ago')
+  })
+
+  it('shows the detail alone when the problem carries no since', () => {
+    const wrapper = mountWithI18n(ProblemRow, { props: { problem: problem() } })
+
+    expect(wrapper.find('.prob-main__dt').text()).toBe('agent offline')
+    expect(wrapper.find('.prob-main__dt').attributes('title')).toBeUndefined()
+  })
+
+  it('goes where the problem points when clicked', async () => {
+    const row = problem()
+    const wrapper = mountWithI18n(ProblemRow, { props: { problem: row } })
+
+    await wrapper.get('button').trigger('click')
+
+    expect(row.navigate).toHaveBeenCalledOnce()
+  })
+})

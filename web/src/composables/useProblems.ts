@@ -31,13 +31,16 @@ import type { Problem, ProblemKind } from '@/api/problems'
 // the controller's answer and is passed through untouched. The browser no longer decides what a
 // problem is; ui/dashboard.md makes that the projection's job so that the sidebar count, the
 // dashboard list and the node badges cannot disagree with each other.
-interface DisplayProblem {
+export interface DisplayProblem {
   id: string
   icon: Component
   severity: Problem['severity']
   title: string
   detail: string
   kind: string
+  // When the problem started, if the projection dates it; an offline agent's is its last contact.
+  since: string | null
+  lastContact: boolean
   navigate: () => void
 }
 
@@ -131,6 +134,8 @@ export function useProblems() {
       title: problem.title,
       detail: problem.detail,
       kind: kindLabel(problem.kind, t),
+      since: problem.since ?? null,
+      lastContact: problem.kind === 'agent_offline',
       navigate: () => { void router.push(problemRoute(problem)) },
     })),
   )

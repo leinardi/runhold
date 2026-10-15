@@ -265,12 +265,7 @@ const lastChecked = useRelativeTime(() => (dataUpdatedAt.value > 0 ? dataUpdated
         <ProblemRow
           v-for="p in problems"
           :key="p.id"
-          :icon="p.icon"
-          :severity="p.severity"
-          :title="p.title"
-          :detail="p.detail"
-          :kind="p.kind"
-          @click="p.navigate()"
+          :problem="p"
         />
       </div>
     </section>
