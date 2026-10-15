@@ -44,6 +44,13 @@ const (
 	swarmUpdateStateRollbackPrefix = "rollback_"
 )
 
+// canonicalServiceMode stores a job mode in the API's spelling ("replicated-job"). An older agent
+// still reports "replicated_job", and every reader of the column compares against the hyphenated
+// form, so storing it verbatim would read a finished job as a long-running service that failed.
+func canonicalServiceMode(mode string) string {
+	return strings.ReplaceAll(mode, "_job", "-job")
+}
+
 // ServiceResult is what UpsertService changed, for the caller to publish after the write committed.
 type ServiceResult struct {
 	// Transitioned reports that a service_update_transitions row was recorded: rec's update state is
@@ -123,7 +130,7 @@ func (st *Store) UpsertService(
 		ServiceID:       rec.ServiceID,
 		AgentID:         sql.NullString{String: agentID, Valid: true},
 		Name:            rec.Name,
-		Mode:            rec.Mode,
+		Mode:            canonicalServiceMode(rec.Mode),
 		ReplicasDesired: sql.NullInt64{Int64: rec.ReplicasDesired, Valid: true},
 		ReplicasRunning: sql.NullInt64{Int64: rec.ReplicasRunning, Valid: true},
 		ImageRef:        rec.ImageRef,

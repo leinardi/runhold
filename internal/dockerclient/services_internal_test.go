@@ -140,3 +140,45 @@ func TestServiceInfoFromSwarm_RollbackInProgress(t *testing.T) {
 		t.Errorf("PreviousImageRef: got %q, want %q", info.PreviousImageRef, "nginx:1.26")
 	}
 }
+
+// The mode is stored and served verbatim, so it has to be the API's spelling: every reader compares
+// against "replicated-job", and any other form reads as a long-running service.
+func TestResolveServiceMode_JobModesUseTheAPISpelling(t *testing.T) {
+	t.Parallel()
+
+	completions := uint64(3)
+
+	cases := []struct {
+		name        string
+		mode        swarm.ServiceMode
+		wantMode    string
+		wantDesired int64
+	}{
+		{
+			"replicated job",
+			swarm.ServiceMode{ReplicatedJob: &swarm.ReplicatedJob{TotalCompletions: &completions}},
+			"replicated-job",
+			3,
+		},
+		{"global job", swarm.ServiceMode{GlobalJob: &swarm.GlobalJob{}}, "global-job", 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mode, desired := resolveServiceMode(
+				&swarm.Service{Spec: swarm.ServiceSpec{Mode: tc.mode}},
+			)
+			if mode != tc.wantMode || desired != tc.wantDesired {
+				t.Fatalf(
+					"resolveServiceMode = (%q, %d), want (%q, %d)",
+					mode,
+					desired,
+					tc.wantMode,
+					tc.wantDesired,
+				)
+			}
+		})
+	}
+}

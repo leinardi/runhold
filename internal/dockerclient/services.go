@@ -34,7 +34,7 @@ const labelStackNamespace = "com.docker.stack.namespace"
 type ServiceInfo struct {
 	ServiceID        string
 	Name             string
-	Mode             string // "replicated", "global", "replicated_job", "global_job"
+	Mode             string // "replicated", "global", "replicated-job", "global-job" — the API enum, stored verbatim
 	ReplicasDesired  int64
 	ReplicasRunning  int64
 	ImageRef         string
@@ -394,14 +394,14 @@ func resolveServiceMode(svc *swarm.Service) (mode string, desired int64) {
 	case svc.Spec.Mode.Global != nil:
 		mode = "global"
 	case svc.Spec.Mode.ReplicatedJob != nil:
-		mode = "replicated_job"
+		mode = "replicated-job"
 
 		if svc.Spec.Mode.ReplicatedJob.TotalCompletions != nil {
 			completions := *svc.Spec.Mode.ReplicatedJob.TotalCompletions
 			desired = int64(completions) //nolint:gosec // completion count safely fits int64
 		}
 	case svc.Spec.Mode.GlobalJob != nil:
-		mode = "global_job"
+		mode = "global-job"
 	default:
 		mode = "unknown"
 	}

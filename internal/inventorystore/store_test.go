@@ -349,6 +349,41 @@ func TestUpsertService_PersistsCreatedAt(t *testing.T) {
 	}
 }
 
+// An older agent reports "replicated_job"; the column is read against the API's spelling, so the
+// store has to write that one whichever an agent sent.
+func TestUpsertService_StoresJobModesInTheAPISpelling(t *testing.T) {
+	t.Parallel()
+
+	store, queries := newStore(t)
+	ctx := context.Background()
+
+	for reported, want := range map[string]string{
+		"replicated_job": "replicated-job",
+		"global_job":     "global-job",
+		"replicated-job": "replicated-job",
+		"global":         "global",
+	} {
+		rec := &wire.ServiceRecord{
+			ServiceID: "svc-" + reported, Name: reported, Mode: reported, ImageRef: "busybox:1",
+			CollectedAt: "2026-05-01T00:00:00Z",
+		}
+
+		_, err := store.UpsertService(ctx, testAgentID, rec)
+		if err != nil {
+			t.Fatalf("upsert %s: %v", reported, err)
+		}
+
+		row, err := queries.GetServiceByID(ctx, rec.ServiceID)
+		if err != nil {
+			t.Fatalf("get %s: %v", rec.ServiceID, err)
+		}
+
+		if row.Mode != want {
+			t.Errorf("reported %q stored as %q, want %q", reported, row.Mode, want)
+		}
+	}
+}
+
 // TestUpsertNode_ReportsPreviousStatusAndStaleWrites pins what UpsertNode hands back for the hub to
 // publish.
 func TestUpsertNode_ReportsPreviousStatusAndStaleWrites(t *testing.T) {
