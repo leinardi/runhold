@@ -89,9 +89,9 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
           ]} />
         </div>
         {w.update === "available" && (
-            blocked
+            blocked || inFlight
                 ? <BlockedBtn className="btn primary sm" icon="refresh-cw" iconSize={14} label="Refresh digest"
-                              reason="Agent offline — action unavailable" />
+                              reason={offline || inFlight} />
                 : <button className="btn primary sm" onClick={(e) => {
                   e.stopPropagation();
                   onRefresh(w);
