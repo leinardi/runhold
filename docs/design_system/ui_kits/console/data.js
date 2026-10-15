@@ -1665,7 +1665,7 @@ window.DL = (function() {
       policy: { until: "168h", volumes: false, allImages: false },
       history: [
         {
-          at: "2026-06-03 04:30", age: "10h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
+          at: "2026-06-03 04:30", age: "9h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
           summary: "1 checked · 0 pruned · 0 skipped · 1 failed", detail: "Docker daemon returned an I/O error",
           targets: [
             { target: "pollux", node: "pollux", result: "fail", detail: "prune failed: input/output error" }
