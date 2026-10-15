@@ -138,8 +138,6 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
               <span className="faint">·</span>
               <span>Docker <span className="mono">{node.engine}</span></span>
               <span className="faint">·</span>
-              <span><span className="mono">{node.disk.reclaimable}</span> reclaimable</span>
-              <span className="faint">·</span>
               <span>heartbeat <span className="mono">{node.lastSeen}</span></span>
             </div>
           </div>
