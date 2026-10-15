@@ -261,8 +261,8 @@ function formatFixtureDateTime(value: string): string {
   return relativeToISO(value).replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC')
 }
 
-function getTaskDesiredState(state: string, desired?: string): 'running' | 'shutdown' {
-  return (desired ?? (state === 'failed' ? 'shutdown' : 'running')) as 'running' | 'shutdown'
+function getTaskDesiredState(state: string, desired?: string): string {
+  return desired ?? (state === 'failed' ? 'shutdown' : 'running')
 }
 
 function getTaskExitCode(state: string, exitCode?: number): number | null {

@@ -21,7 +21,7 @@ import type { DLWorkloadForensics } from '../dataset'
 import { ApiError } from '@/api/errors'
 import { DL } from '../dataset'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
-import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
+import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Task, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
 import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
 import { demoActionData } from './server'
 import { auditLastActionAt } from './audit'
@@ -40,7 +40,18 @@ function agentOffline(agentIds: string[]): boolean {
   return agentIds.some(id => AGENT_BY_ID.get(id)?.status === 'offline')
 }
 
+// A job's state comes from its tasks, as jobStatus derives it: a finished job runs nothing by
+// design, so its replica counts would call every completed job failed.
+function jobWorkloadStatus(tasks: Task[]): Workload['status'] {
+  if (tasks.some(t => t.currentState === 'failed')) return 'failed'
+  if (tasks.some(t => t.currentState === 'running')) return 'running'
+  if (tasks.length === 0) return 'exited'
+
+  return tasks.every(t => t.currentState === 'complete') ? 'complete' : 'pending'
+}
+
 function serviceWorkloadStatus(svc: Service): Workload['status'] {
+  if (svc.mode?.endsWith('-job')) return jobWorkloadStatus(liveTasks(svc))
   const desired = svc.replicasDesired ?? 0
   const running = svc.replicasRunning ?? 0
   if (svc.mode === 'global') return running === 0 ? 'exited' : 'running'
@@ -84,15 +95,27 @@ function uniqueStrings(values: (string | null | undefined)[]): string[] {
   return [...new Set(values)].filter((v): v is string => !!v)
 }
 
+// A service's live tasks, as buildLookups keeps them: those Swarm still schedules towards running,
+// or towards complete, which is the desired state of every job task.
+function liveTasks(svc: Service): Task[] {
+  return ALL_TASKS.filter(t => t.serviceId === svc.serviceId && (t.desiredState === 'running' || t.desiredState === 'complete'))
+}
+
 // Where a service is actually running: its live tasks only, and the agent on the node executing
 // each one — not the manager that reported the task, which is what task.agentId names.
 function servicePlacement(svc: Service): { nodes: string[]; agentIds: string[] } {
-  const live = ALL_TASKS.filter(t => t.serviceId === svc.serviceId && t.desiredState === 'running')
+  const live = liveTasks(svc)
 
   return {
     nodes: uniqueStrings(live.map(t => nodeHostname(t.nodeId))),
     agentIds: uniqueStrings(live.map(t => ALL_AGENTS.find(a => a.nodeId === t.nodeId)?.agentId)),
   }
+}
+
+// The fixtures spell Docker's rollout states for reading ("rollback paused"); the API carries them
+// verbatim from Docker ("rollback_paused"), and every check on rolloutState compares that form.
+function dockerRolloutState(state: string | undefined): string | null {
+  return state ? state.replaceAll(' ', '_') : null
 }
 
 // A Swarm service's image and update facts. rolloutState is Docker's own rollout status, which the
@@ -109,7 +132,7 @@ function serviceImageFacts(
     // Release detection answers per image reference, so a workload reports its service's answer
     // rather than one of its own.
     release: svc.release,
-    rolloutState: (svc as { forensics?: DLWorkloadForensics }).forensics?.updateState ?? null,
+    rolloutState: dockerRolloutState((svc as { forensics?: DLWorkloadForensics }).forensics?.updateState),
   }
 }
 
@@ -341,6 +364,25 @@ const LAST_ACTION_AT = new Map<string, string>(ALL_WORKLOADS.map((w) => {
   return [w.id, own > instances ? own : instances]
 }))
 
+// The node IDs behind each workload's hostnames, which the node filter matches on as the server's
+// nodeIDs do: a hostname is what an operator reads, an ID is what names one node.
+const NODE_IDS = new Map<string, string[]>([
+  ...ALL_SERVICES.map((svc): [string, string[]] => [swarmWorkloadId(svc.serviceId), uniqueStrings(liveTasks(svc).map(t => t.nodeId))]),
+  ...containerNodeIds(),
+])
+
+function containerNodeIds(): [string, string[]][] {
+  const byWorkload = new Map<string, string[]>()
+
+  for (const cont of ALL_CONTAINERS) {
+    if (cont.serviceId || cont.taskId) continue
+    const id = containerIdentity(cont).id
+    byWorkload.set(id, uniqueStrings([...(byWorkload.get(id) ?? []), cont.nodeId]))
+  }
+
+  return [...byWorkload]
+}
+
 // Attention tiers, as internal/api/workloads/sort.go buckets them.
 const REGISTRY_AUTH = new Set(['auth-failed', 'forbidden', 'no-credential'])
 
@@ -425,12 +467,14 @@ export function listWorkloadsData(params: URLSearchParams): {
   const type = params.get('type')
   const project = params.get('project')
   const group = params.get('group')
+  const node = params.get('node')
   const search = (params.get('search') ?? '').trim()
 
   const matches = (w: Workload, f: { type: string | null; project: string | null; group: string | null }) =>
     (!f.type || w.type === f.type) &&
     (!f.project || w.project === f.project) &&
     (!f.group || w.group === f.group) &&
+    (!node || (NODE_IDS.get(w.id) ?? []).includes(node)) &&
     workloadMatchesSearch(w, search)
 
   const narrowed = ALL_WORKLOADS.filter(w => matches(w, { type, project, group }))

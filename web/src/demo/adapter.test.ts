@@ -198,6 +198,21 @@ describe('demo workloads projection', () => {
     expect(page.counts.all).toBe(page.total)
     expect(page.items).toHaveLength(page.total)
   })
+
+  // The node detail lists what runs on one node through the server's node filter, so the demo has
+  // to answer it the same way: by node ID, every kind of workload, a finished job included.
+  it('filters by node across every kind, placing a finished job on its node', () => {
+    const castor = adapter.listContainersData(new URLSearchParams({ limit: '500' })).items
+      .find(c => c.name === 'open-speed-test')!.nodeId!
+    const page = adapter.listWorkloadsData(new URLSearchParams({ node: castor, limit: '500' }))
+    const names = page.items.map(item => item.name)
+
+    expect(names).toEqual(expect.arrayContaining(['open-speed-test', 'backup-runner', 'api-gateway']))
+    expect(page.total).toBe(page.items.length)
+    for (const item of page.items) expect(item.nodes).toContain('castor')
+
+    expect(page.items.find(item => item.name === 'backup-runner')?.status).toBe('complete')
+  })
 })
 
 // Release detection is the one v0.7 signal the whole console reads — the workload badge, the detail
