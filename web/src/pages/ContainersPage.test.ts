@@ -463,7 +463,7 @@ describe('ContainersPage update state', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(ContainerCard).props('workload')).toEqual({
-      id: 'infra/coredns',
+      id: 'coredns',
       type: 'compose',
       update: { updateStatus: 'current', decision: 'skipped', reason: 'running digest matches remote digest', release: undefined },
     })

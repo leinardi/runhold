@@ -97,8 +97,10 @@ export function useContainerWorkloads() {
   function composeWorkload(container: Container, project: string, service: string): CardWorkload {
     const workload = composeById.value.get(composeWorkloadId(container.agentId, project, service))
 
+    // A Compose workload is named after its service, as the Workloads page shows it; the card's
+    // Compose chip already says what kind it is.
     return {
-      id: `${project}/${service}`,
+      id: service,
       type: 'compose',
       update: cardUpdate(workload?.updateState, workload?.updateDecision, workload?.updateReason, workload?.release),
     }
