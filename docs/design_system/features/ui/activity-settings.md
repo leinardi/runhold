@@ -283,6 +283,13 @@ controller's config file (`registries:`, [Configuration § Registry
 Credentials](../configuration.md)); there is no in-console editor. A registry that is failing shows
 where it matters — on the images it blocks and on the jobs that refresh them — not here.
 
+### Audit sinks
+
+Every mutating action is written to the audit log, and the section says so with a link to Activity,
+where the log is read. External sinks — `audit.sinks[]`, each a webhook or a syslog target — are
+file configuration ([Configuration § Config File First](../configuration.md#131-config-file-first));
+there is no in-console editor and the section does not list them.
+
 ### Terminal policy
 
 Terminal policy itself is file-defined and read at startup, so this section has nothing to edit.

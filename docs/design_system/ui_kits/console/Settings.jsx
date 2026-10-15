@@ -455,7 +455,7 @@ function SetEmpty({ icon, title, body, cta }) {
   );
 }
 
-function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession, onOpenContainer }) {
+function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReducedMotion, density, onDensity, onRevokeAgent, onEndSession, onOpenContainer, onNav }) {
   const [section, setSection] = React.useState(initialSection || "appearance");
 
   function renderSection() {
@@ -477,13 +477,16 @@ function Settings({ data, initialSection, theme, onTheme, reducedMotion, onReduc
       case "notifications":
         return <NotificationsSection />;
       case "audit":
+        /* External sinks (webhook, syslog) are file configuration with no in-console editor; what this
+           section can say is that the log exists and where to read it. */
         return (
             <div>
-              <SecHead title="Audit sinks"
-                       desc="Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks." />
-              <SetEmpty icon="archive" title="No audit sinks configured"
-                        body="Every privileged action is still recorded in the console audit log. Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint."
-                        cta="Add sink" />
+              <SecHead title="Audit sinks" desc="Every mutating action is written to the audit log." />
+              <SetRow label="Audit log" help="All mutating actions are written to the audit log. View the full history on the Activity page.">
+                <button type="button" className="btn secondary" onClick={() => onNav && onNav("activity")}>
+                  <Icon name="external-link" size={14} />Go to Activity
+                </button>
+              </SetRow>
             </div>
         );
       default:

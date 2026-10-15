@@ -17429,6 +17429,75 @@
       }
     },
     {
+      "id": "settings-audit-activity-button",
+      "title": "Settings Audit sinks Go to Activity button: the kit draws the shared secondary button (.btn.secondary), Vue a one-off .set-link-btn (32px, 12px padding, 6px gap, surface-1)",
+      "match": {
+        "scenarios": [
+          "settings/audit"
+        ],
+        "projects": null,
+        "layer": "style",
+        "path": "^main > button \"Go to Activity\"$",
+        "kind": null,
+        "detail": null
+      },
+      "type": "conflict",
+      "aspect": "style",
+      "evidence": {
+        "spec": {
+          "ref": "docs/features/ui/activity-settings.md § Audit sinks",
+          "says": "silent"
+        },
+        "kit": {
+          "ref": "docs/design_system/ui_kits/console/Settings.jsx audit section",
+          "says": "<button className=\"btn secondary\"> with the external-link icon"
+        },
+        "vue": {
+          "ref": "web/src/components/settings/SettingsAuditSection.vue",
+          "says": "<button class=\"set-link-btn\"> with a scoped one-off style"
+        },
+        "notes": "Surfaced when settings-audit-sinks gave the kit Vue's Audit section."
+      },
+      "decision": {
+        "kind": "verdict",
+        "winner": "kit",
+        "text": null,
+        "rationale": "The button is the console's shared secondary button, not a one-off style.",
+        "revisit": null,
+        "on": "2026-10-15"
+      },
+      "actions": [
+        {
+          "target": "vue",
+          "what": "web/src/components/settings/SettingsAuditSection.vue: Go to Activity is the shared secondary Button (ui/button), and the .set-link-btn style goes",
+          "done": false
+        }
+      ],
+      "status": "decided",
+      "owned": {
+        "settings/audit": {
+          "27f6f77f4666": "*",
+          "6e03307f6a3d": "*",
+          "884941f746e7": "*",
+          "ab4b01676f7f": "*",
+          "d9783f4882f6": [
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "e1f55f398ead": "*",
+          "ff339e626860": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow"
+          ]
+        }
+      },
+      "resolution": null
+    },
+    {
       "id": "settings-audit-sinks",
       "title": "Settings Audit sinks: kit shows No audit sinks configured with an Add sink button, Vue a statement that every mutating action is audited with Go to Activity; neither lists the file-configured sinks",
       "match": {
@@ -17470,27 +17539,80 @@
         {
           "target": "kit",
           "what": "docs/design_system/ui_kits/console/Settings.jsx:411-419: Audit sinks says every mutating action is written to the audit log and links to Activity, with no Add sink button or S3 sink, as SettingsAuditSection.vue",
-          "done": false
+          "done": true
         },
         {
           "target": "upstream",
           "what": "Record the Settings.jsx Audit sinks change in docs/engineering/design-system-upstream.md",
-          "done": false
+          "done": true
         },
         {
           "target": "spec",
           "what": "docs/features/ui/activity-settings.md: an Audit sinks subsection — every mutating action is written to the audit log, the section links to Activity, and external sinks are file configuration (audit.sinks[], webhook or syslog) with no in-console editor",
-          "done": false
+          "done": true
         }
       ],
-      "status": "decided",
+      "status": "done",
       "owned": {
         "settings/audit": {
           "33f708ee10d9": "*",
           "356a85ca2eff": "*"
         }
       },
-      "resolution": null
+      "resolution": {
+        "note": null,
+        "on": "2026-10-15",
+        "run": {
+          "runId": "13f46706-1d11-4727-8bad-5273975cfe1b",
+          "finishedAt": "2026-10-15T18:09:05.425Z",
+          "matrix": "full",
+          "projects": [
+            "light-comfortable-desktop",
+            "light-comfortable-narrow",
+            "light-compact-desktop",
+            "light-compact-narrow",
+            "dark-comfortable-desktop",
+            "dark-comfortable-narrow",
+            "dark-compact-desktop",
+            "dark-compact-narrow"
+          ],
+          "scenarios": [
+            "dashboard",
+            "workloads",
+            "containers",
+            "nodes",
+            "maintenance",
+            "activity",
+            "resources/networks",
+            "resources/volumes",
+            "resources/configs",
+            "resources/secrets",
+            "resources/images",
+            "settings/authentication",
+            "settings/rbac",
+            "settings/agents",
+            "settings/registries",
+            "settings/notifications",
+            "settings/maintenance",
+            "settings/terminal",
+            "settings/audit",
+            "settings/appearance",
+            "workload/traefik",
+            "workload/jellyfin",
+            "workload/speedtest",
+            "workload/rabbitmq",
+            "node/castor",
+            "node/helios",
+            "container/media-jellyfin-1",
+            "container/open-speed-test",
+            "job/image-check",
+            "state/controller-lost",
+            "state/palette",
+            "state/restart-confirm"
+          ],
+          "complete": true
+        }
+      }
     },
     {
       "id": "settings-grid-tablet",
