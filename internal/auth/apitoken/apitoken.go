@@ -30,9 +30,30 @@ import (
 	"strings"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/auth/admission"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/logger"
 )
+
+const (
+	wwwAuthenticate = "WWW-Authenticate"
+	// challengeMissing answers a request that carried no token (RFC 6750 §3); challengeInvalid one
+	// whose token matched nothing.
+	challengeMissing = `Bearer realm="runhold"`
+	challengeInvalid = `Bearer realm="runhold", error="invalid_token"`
+
+	// mode is how this check names itself to the admission gate and in its failure logs.
+	mode = "api_tokens"
+)
+
+// Config configures the API-token auth middleware.
+type Config struct {
+	// Tokens are the configured tokens, each read from its file at startup.
+	Tokens []TokenConfig
+	// Gate admits each token comparison. The comparison is cheap, but a token guesser is throttled
+	// like a password guesser. nil is admission.ClosedGate: no token is compared, so none authenticates.
+	Gate admission.Gate
+}
 
 // TokenConfig configures a single named API token backed by a file.
 type TokenConfig struct {
@@ -50,24 +71,41 @@ type tokenEntry struct {
 // Middleware returns an http.Handler middleware that authenticates requests via
 // a Bearer token from the Authorization header (never from the query string).
 // Tokens are read from files at startup; raw values are never logged.
-func Middleware(tokens []TokenConfig) func(http.Handler) http.Handler {
-	entries := loadEntries(tokens)
+func Middleware(cfg Config) func(http.Handler) http.Handler {
+	entries := loadEntries(cfg.Tokens)
+
+	gate := cfg.Gate
+	if gate == nil {
+		gate = admission.ClosedGate{}
+	}
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 			raw := extractBearer(req)
 			if raw == "" {
+				resp.Header().Set(wwwAuthenticate, challengeMissing)
 				apierr.WriteUnauthenticated(resp)
+
+				return
+			}
+
+			attempt, refusal := gate.Admit(req, mode, admission.Cheap)
+			if refusal != nil {
+				admission.WriteRefusal(resp, refusal)
 
 				return
 			}
 
 			entry := matchToken(entries, raw)
 			if entry == nil {
+				attempt.Failed(admission.ReasonUnknownToken)
+				resp.Header().Set(wwwAuthenticate, challengeInvalid)
 				apierr.WriteUnauthenticated(resp)
 
 				return
 			}
+
+			attempt.Succeeded()
 
 			ident := identity.Identity{Actor: entry.name, Role: entry.role, Source: "api_token"}
 			next.ServeHTTP(resp, req.WithContext(identity.NewContext(req.Context(), ident)))

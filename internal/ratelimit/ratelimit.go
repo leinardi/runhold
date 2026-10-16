@@ -78,9 +78,75 @@ func New(cfg Config) *Limiter {
 // which is the price of bounded state: under a flood of distinct keys the least recently seen ones
 // are forgotten, and each costs the flooder a key slot of its own.
 func (lim *Limiter) Allow(key string) bool {
+	_, ok := lim.Reserve(key)
+
+	return ok
+}
+
+// Reservation is one token Reserve took. Refund gives it back; doing nothing keeps it spent.
+//
+// The zero Reservation refunds nothing.
+type Reservation struct {
+	lim  *Limiter
+	key  string
+	once *sync.Once
+}
+
+// Reserve takes one token from key's bucket, atomically, and reports whether there was one. It is
+// Allow for a caller that learns only afterwards whether the request should have counted: take the
+// token before the work, so concurrent callers cannot all see a full bucket and all proceed, then
+// Refund when the request turns out not to be one the limit is about.
+func (lim *Limiter) Reserve(key string) (Reservation, bool) {
 	lim.mu.Lock()
 	defer lim.mu.Unlock()
 
+	state := lim.refillLocked(key)
+	if state.tokens < 1 {
+		return Reservation{}, false
+	}
+
+	state.tokens--
+
+	return Reservation{lim: lim, key: key, once: new(sync.Once)}, true
+}
+
+// Refund returns the reserved token to its bucket, at most once, and never past Burst. A key
+// evicted since the reservation is not brought back: it would start full anyway.
+func (res Reservation) Refund() {
+	if res.lim == nil {
+		return
+	}
+
+	res.once.Do(func() {
+		res.lim.mu.Lock()
+		defer res.lim.mu.Unlock()
+
+		_, tracked := res.lim.buckets[res.key]
+		if !tracked {
+			return
+		}
+
+		state := res.lim.refillLocked(res.key)
+		state.tokens = min(res.lim.burst, state.tokens+1)
+	})
+}
+
+// RetryAfter is how long a key with an empty bucket waits for its next token: one refill period.
+func (lim *Limiter) RetryAfter() time.Duration {
+	return lim.refill
+}
+
+// Len returns how many keys are tracked.
+func (lim *Limiter) Len() int {
+	lim.mu.Lock()
+	defer lim.mu.Unlock()
+
+	return len(lim.buckets)
+}
+
+// refillLocked returns key's bucket, created full when the key is not tracked, with the tokens
+// earned since it was last seen added.
+func (lim *Limiter) refillLocked(key string) *bucket {
 	now := lim.now()
 
 	state, ok := lim.buckets[key]
@@ -94,21 +160,7 @@ func (lim *Limiter) Allow(key string) bool {
 	state.tokens = min(lim.burst, state.tokens+float64(now.Sub(state.lastSeen))/float64(lim.refill))
 	state.lastSeen = now
 
-	if state.tokens < 1 {
-		return false
-	}
-
-	state.tokens--
-
-	return true
-}
-
-// Len returns how many keys are tracked.
-func (lim *Limiter) Len() int {
-	lim.mu.Lock()
-	defer lim.mu.Unlock()
-
-	return len(lim.buckets)
+	return state
 }
 
 // makeRoomLocked frees a slot for a new key when the table is full: first every key idle long

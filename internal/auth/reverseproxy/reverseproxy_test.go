@@ -23,11 +23,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/auth/reverseproxy"
 	"github.com/leinardi/runhold/internal/clientip"
+	"github.com/leinardi/runhold/internal/logtest"
 )
 
 func trustedPeers(t *testing.T, cidrs ...string) *clientip.Resolver {
@@ -192,5 +194,54 @@ func TestMiddleware_CustomHeader(t *testing.T) {
 
 	if capturedActor != "dave" {
 		t.Errorf("actor: got %q, want dave", capturedActor)
+	}
+}
+
+// QA-21: a user header from an untrusted peer is the usual misconfiguration (localhost arriving
+// over ::1), so it is logged, naming the peer and the header but never the user, at most once a
+// minute per peer. Not parallel: it captures the global logger.
+func TestMiddleware_UntrustedPeerIsLogged(t *testing.T) {
+	capture := logtest.Install(t)
+
+	mw := reverseproxy.Middleware(reverseproxy.Config{Peers: trustedPeers(t, "10.0.0.0/8")})(
+		http.NotFoundHandler(),
+	)
+
+	send := func(peer string) {
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/",
+			http.NoBody,
+		)
+		req.RemoteAddr = peer
+		req.Header.Set("X-Forwarded-User", "alice")
+		mw.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	for range 5 {
+		send("[::1]:4000")
+	}
+
+	// A host rotating addresses within its /64 is still one peer.
+	send("[2001:db8:1:2::1]:4000")
+	send("[2001:db8:1:2::ffff]:4000")
+
+	send("198.51.100.7:4000")
+
+	lines := capture.Lines()
+	if len(lines) != 3 {
+		t.Fatalf("logged %d lines, want one per peer: %q", len(lines), lines)
+	}
+
+	for idx, peer := range []string{"peer=::1", "peer=2001:db8:1:2::1", "peer=198.51.100.7"} {
+		if !strings.Contains(lines[idx], peer) ||
+			!strings.Contains(lines[idx], "header=X-Forwarded-User") {
+			t.Errorf("line %d = %q, want it to name %s and the header", idx, lines[idx], peer)
+		}
+
+		if strings.Contains(lines[idx], "alice") {
+			t.Errorf("line %d = %q names the user", idx, lines[idx])
+		}
 	}
 }

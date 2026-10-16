@@ -44,6 +44,36 @@ controller's port directly from an address inside a trusted CIDR — another con
 overlay subnet, a host on the same LAN range — can write the user header itself and authenticate as
 anyone. Trust only the proxies' own addresses, and make the proxy the controller's only network
 path (publish no port, attach the controller only to a network it shares with the proxy).
+A user header from a peer outside the list is ignored and logged as a Warn naming the peer and the
+header (never the user), at most once a minute per peer — `localhost` arriving over `::1` is the
+usual cause.
+
+Failed authentication: every 401 in `local_admin` and `api_tokens` modes carries a
+`WWW-Authenticate` challenge (`Basic realm="runhold"`; `Bearer realm="runhold"`, with
+`error="invalid_token"` when a token matched nothing), so a browser prompts again after a typo.
+Failed attempts are throttled per client — the same client key as enrollment: the immediate peer,
+or the forwarded client behind a trusted proxy, IPv6 per /64 — with a budget of ten failures, then
+one every six seconds. The budget is reserved before the credential is compared, so concurrent
+guesses from one client cannot all slip through while it still looks unspent; a success gives the
+reservation back. A process-wide bound of four concurrent bcrypt comparisons caps what a guesser
+spraying source addresses can burn. A request refused by either is answered 429 `rate_limited`
+with `Retry-After`, and its credential is not compared. `local_admin` remembers the password bcrypt
+last accepted as an HMAC under a key drawn at startup (never the password itself), for the life of
+the process, so the console's polling costs no bcrypt and never touches the limiter. The entry
+answers only for the clients that proved the password through bcrypt (up to 16): matching it is
+cheap, and an entry that answered anyone would let a throttled guesser keep trying at full speed,
+its wrong guesses refused and the right one let in. **That protection stops at the client key.** A
+guesser who shares the operator's key — the same NAT, the same IPv6 /64, or every client at once
+behind a proxy that is not in `server.trusted_proxies` — gets exactly that fast oracle once the
+operator has logged in: past its budget a wrong guess is refused without a comparison and the
+right one is served from the cache. Put the proxy in front of `local_admin` in
+`server.trusted_proxies`, so each client behind it has a key of its own, and do not expose
+`local_admin` where untrusted clients share an address with the operator. Concurrent requests from
+one client carrying the same unverified password share one admission and one comparison, so the
+console's first page load costs one bcrypt and one reservation, not a dozen. Each failure is logged
+as a Warn with the mode, client, method, path and a reason (`bad_password`,
+`unknown_token`, `throttled`, `busy`) — never the username, password or token — at most three
+lines, then one a minute, per client.
 
 Credentials in URLs: **long-lived credentials never appear in URLs** — no REST route accepts
 an API token or any other credential in the query string. Browsers cannot set an `Authorization`

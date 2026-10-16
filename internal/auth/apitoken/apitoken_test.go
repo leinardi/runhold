@@ -25,11 +25,68 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/leinardi/runhold/internal/auth/admission"
 	"github.com/leinardi/runhold/internal/auth/apitoken"
 	"github.com/leinardi/runhold/internal/auth/identity"
 )
+
+// fakeGate admits unless refuse is set, and records what it was told.
+type fakeGate struct {
+	refuse bool
+
+	mu        sync.Mutex
+	costs     []admission.Cost
+	successes int
+	failures  []admission.Reason
+}
+
+func (gate *fakeGate) Admit(
+	_ *http.Request,
+	_ string,
+	cost admission.Cost,
+) (*admission.Attempt, *admission.Refusal) {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+
+	gate.costs = append(gate.costs, cost)
+
+	if gate.refuse {
+		return nil, &admission.Refusal{
+			Reason:     admission.ReasonThrottled,
+			RetryAfter: 6 * time.Second,
+		}
+	}
+
+	return admission.NewAttempt(gate.succeeded, gate.failed), nil
+}
+
+// Client counts each peer as its own client.
+func (*fakeGate) Client(req *http.Request) string { return req.RemoteAddr }
+
+func (gate *fakeGate) succeeded() {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+
+	gate.successes++
+}
+
+func (gate *fakeGate) failed(reason admission.Reason) {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+
+	gate.failures = append(gate.failures, reason)
+}
+
+func middleware(
+	gate admission.Gate,
+	tokens ...apitoken.TokenConfig,
+) func(http.Handler) http.Handler {
+	return apitoken.Middleware(apitoken.Config{Tokens: tokens, Gate: gate})
+}
 
 func writeTokenFile(t *testing.T, token string) string {
 	t.Helper()
@@ -57,9 +114,9 @@ func TestMiddleware_ValidBearerToken(t *testing.T) {
 		resp.WriteHeader(http.StatusOK)
 	})
 
-	mw := apitoken.Middleware([]apitoken.TokenConfig{
-		{Name: "ci-viewer", Role: identity.RoleViewer, TokenFile: tokenPath},
-	})(inner)
+	mw := middleware(&fakeGate{},
+		apitoken.TokenConfig{Name: "ci-viewer", Role: identity.RoleViewer, TokenFile: tokenPath},
+	)(inner)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -93,9 +150,9 @@ func TestMiddleware_QueryTokenIsNeverAccepted(t *testing.T) {
 	t.Parallel()
 
 	tokenPath := writeTokenFile(t, "ws-token")
-	mw := apitoken.Middleware([]apitoken.TokenConfig{
-		{Name: "ws", Role: identity.RoleViewer, TokenFile: tokenPath},
-	})(http.HandlerFunc(func(resp http.ResponseWriter, _ *http.Request) {
+	mw := middleware(&fakeGate{},
+		apitoken.TokenConfig{Name: "ws", Role: identity.RoleViewer, TokenFile: tokenPath},
+	)(http.HandlerFunc(func(resp http.ResponseWriter, _ *http.Request) {
 		resp.WriteHeader(http.StatusOK)
 	}))
 
@@ -116,9 +173,9 @@ func TestMiddleware_WrongToken(t *testing.T) {
 	t.Parallel()
 
 	tokenPath := writeTokenFile(t, "correct-token")
-	mw := apitoken.Middleware([]apitoken.TokenConfig{
-		{Name: "t", Role: identity.RoleViewer, TokenFile: tokenPath},
-	})(http.NotFoundHandler())
+	mw := middleware(&fakeGate{},
+		apitoken.TokenConfig{Name: "t", Role: identity.RoleViewer, TokenFile: tokenPath},
+	)(http.NotFoundHandler())
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -132,15 +189,99 @@ func TestMiddleware_WrongToken(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status: got %d, want 401", rec.Code)
 	}
+
+	// QA-20: RFC 6750 §3 — a token that matched nothing is an invalid_token.
+	const want = `Bearer realm="runhold", error="invalid_token"`
+	if got := rec.Header().Get("WWW-Authenticate"); got != want {
+		t.Errorf("WWW-Authenticate: got %q, want %q", got, want)
+	}
+}
+
+// A wrong token spends its reservation and is logged as unknown_token; a right one gives it back.
+// Both are admitted as cheap comparisons, outside the global bcrypt bound.
+func TestMiddleware_ReportsEachComparisonToTheGate(t *testing.T) {
+	t.Parallel()
+
+	gate := &fakeGate{}
+	mw := middleware(
+		gate,
+		apitoken.TokenConfig{
+			Name:      "t",
+			Role:      identity.RoleViewer,
+			TokenFile: writeTokenFile(t, "right"),
+		},
+	)(
+		http.HandlerFunc(func(resp http.ResponseWriter, _ *http.Request) {
+			resp.WriteHeader(http.StatusOK)
+		}),
+	)
+
+	for _, token := range []string{"wrong", "right"} {
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/",
+			http.NoBody,
+		)
+		req.Header.Set("Authorization", "Bearer "+token)
+		mw.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	if gate.successes != 1 || len(gate.failures) != 1 ||
+		gate.failures[0] != admission.ReasonUnknownToken {
+		t.Errorf(
+			"gate saw %d successes and failures %v; want 1 and [unknown_token]",
+			gate.successes,
+			gate.failures,
+		)
+	}
+
+	for _, cost := range gate.costs {
+		if cost != admission.Cheap {
+			t.Errorf("a token comparison was admitted as cost %d, want Cheap", cost)
+		}
+	}
+}
+
+// Token guessing is throttled like password guessing: a refused admission answers 429 with
+// Retry-After, and even the right token is not looked at.
+func TestMiddleware_RefusedAdmissionAnswers429(t *testing.T) {
+	t.Parallel()
+
+	reached := false
+	mw := middleware(
+		&fakeGate{refuse: true},
+		apitoken.TokenConfig{
+			Name:      "t",
+			Role:      identity.RoleViewer,
+			TokenFile: writeTokenFile(t, "right"),
+		},
+	)(
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }),
+	)
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", http.NoBody)
+	req.Header.Set("Authorization", "Bearer right")
+
+	rec := httptest.NewRecorder()
+	mw.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusTooManyRequests || reached {
+		t.Errorf("status %d, reached %v; want 429 and the handler never reached", rec.Code, reached)
+	}
+
+	if got := rec.Header().Get("Retry-After"); got != "6" {
+		t.Errorf("Retry-After: got %q, want 6", got)
+	}
 }
 
 func TestMiddleware_NoToken(t *testing.T) {
 	t.Parallel()
 
 	tokenPath := writeTokenFile(t, "some-token")
-	mw := apitoken.Middleware([]apitoken.TokenConfig{
-		{Name: "t", Role: identity.RoleViewer, TokenFile: tokenPath},
-	})(http.NotFoundHandler())
+	mw := middleware(&fakeGate{},
+		apitoken.TokenConfig{Name: "t", Role: identity.RoleViewer, TokenFile: tokenPath},
+	)(http.NotFoundHandler())
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -152,6 +293,12 @@ func TestMiddleware_NoToken(t *testing.T) {
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status: got %d, want 401", rec.Code)
+	}
+
+	// QA-20: every 401 carries a challenge; with no token there is no error to name.
+	const want = `Bearer realm="runhold"`
+	if got := rec.Header().Get("WWW-Authenticate"); got != want {
+		t.Errorf("WWW-Authenticate: got %q, want %q", got, want)
 	}
 }
 
@@ -169,9 +316,9 @@ func TestMiddleware_AdminToken(t *testing.T) {
 		resp.WriteHeader(http.StatusOK)
 	})
 
-	mw := apitoken.Middleware([]apitoken.TokenConfig{
-		{Name: "ops", Role: identity.RoleAdmin, TokenFile: tokenPath},
-	})(inner)
+	mw := middleware(&fakeGate{},
+		apitoken.TokenConfig{Name: "ops", Role: identity.RoleAdmin, TokenFile: tokenPath},
+	)(inner)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),

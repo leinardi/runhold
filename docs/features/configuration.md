@@ -170,8 +170,9 @@ to defaults. Without `-config`, only defaults and environment variables apply, s
 A list of CIDR networks (a bare address is refused; write `/32` or `/128`) whose peers are the
 reverse proxies in front of the controller. It is a server setting, not part of
 `auth.reverse_proxy`, because the question "which peer may tell me who the client is" arises in
-every auth mode — the public agent-enrollment endpoint needs a client address to rate-limit
-whichever mode protects the console. Empty (the default) trusts no peer.
+every auth mode — the public agent-enrollment endpoint and the failed-authentication throttle
+([Security §5.2](security.md#52-authentication)) need a client address to rate-limit, whichever
+mode protects the console. Empty (the default) trusts no peer.
 
 - The effective client address is the immediate peer, unless that peer is trusted. Behind a
   trusted peer, `X-Forwarded-For` is read from the right, skipping trusted proxies; the first

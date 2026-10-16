@@ -22,15 +22,22 @@
 package localadmin
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/auth/admission"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -38,17 +45,35 @@ import (
 const (
 	wwwAuthenticate = "WWW-Authenticate"
 	realmHeader     = `Basic realm="runhold"`
+
+	// mode is how this check names itself to the admission gate and in its failure logs.
+	mode = "local_admin"
+
+	// cacheKeyBytes is the size of the per-process HMAC key: SHA-256's output size.
+	cacheKeyBytes = 32
+
+	// cacheMaxClients bounds the clients the verified password is remembered for: an operator's
+	// few browsers and devices, with the least recently verified one forgotten first.
+	cacheMaxClients = 16
 )
 
 // Config configures the local-admin auth middleware.
 type Config struct {
 	// PasswordFile is the path to a file containing a bcrypt-hashed password.
 	PasswordFile string
+	// Gate admits each bcrypt comparison. nil is admission.ClosedGate: nothing is compared, so only a
+	// password already verified could authenticate, and none ever is.
+	Gate admission.Gate
+	// Compare replaces bcrypt.CompareHashAndPassword, for tests. nil means bcrypt.
+	Compare func(hash, password []byte) error
 }
 
 // Middleware returns an http.Handler middleware that authenticates requests via
 // HTTP Basic auth against a bcrypt-hashed password read from a file.
 // Successful authentication grants RoleAdmin to the caller.
+//
+// Only a password not verified before costs a bcrypt, and only that one asks the gate: the
+// console polls, and a throttle on every request would throttle the operator.
 func Middleware(cfg Config) func(http.Handler) http.Handler {
 	hash, loadErr := loadHash(cfg.PasswordFile)
 	if loadErr != nil {
@@ -57,24 +82,47 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 		)
 	}
 
+	gate := cfg.Gate
+	if gate == nil {
+		gate = admission.ClosedGate{}
+	}
+
+	compare := cfg.Compare
+	if compare == nil {
+		compare = bcrypt.CompareHashAndPassword
+	}
+
+	check := &checker{
+		hash:     []byte(hash),
+		gate:     gate,
+		compare:  compare,
+		verified: newVerifiedCache(),
+	}
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 			if loadErr != nil || hash == "" {
-				apierr.WriteUnauthenticated(resp)
+				challenge(resp)
 
 				return
 			}
 
 			_, password, ok := req.BasicAuth()
 			if !ok {
-				resp.Header().Set(wwwAuthenticate, realmHeader)
-				apierr.WriteUnauthenticated(resp)
+				challenge(resp)
 
 				return
 			}
 
-			if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
-				apierr.WriteUnauthenticated(resp)
+			outcome := check.verify(req, password)
+			if outcome.refusal != nil {
+				admission.WriteRefusal(resp, outcome.refusal)
+
+				return
+			}
+
+			if !outcome.ok {
+				challenge(resp)
 
 				return
 			}
@@ -89,6 +137,80 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	}
 }
 
+// checker decides whether a Basic password is the admin's.
+type checker struct {
+	hash     []byte
+	gate     admission.Gate
+	compare  func(hash, password []byte) error
+	verified *verifiedCache
+	flights  singleflight.Group
+}
+
+// outcome is a check's answer: authenticated, refused before any comparison, or neither.
+type outcome struct {
+	ok      bool
+	refusal *admission.Refusal
+}
+
+// verify answers from the verified cache when it can. Otherwise concurrent requests from one
+// client carrying the same password share one admission and one bcrypt: the console's first page
+// load sends a dozen requests at once, before any of them has been verified, and each asking on its
+// own would trip the throttle meant for guessers.
+func (check *checker) verify(req *http.Request, password string) outcome {
+	client := check.gate.Client(req)
+	if check.verified.holds(password, client) {
+		return outcome{ok: true}
+	}
+
+	flight, shared := check.verified.flightKey(password, client)
+	if !shared {
+		return check.compareAdmitted(req, password, client)
+	}
+
+	result, _, _ := check.flights.Do(flight, func() (any, error) {
+		if check.verified.holds(password, client) {
+			return outcome{ok: true}, nil
+		}
+
+		return check.compareAdmitted(req, password, client), nil
+	})
+
+	answer, _ := result.(outcome)
+
+	return answer
+}
+
+// compareAdmitted runs bcrypt once the gate has admitted it, and remembers a password it accepts.
+func (check *checker) compareAdmitted(req *http.Request, password, client string) outcome {
+	attempt, refusal := check.gate.Admit(req, mode, admission.Expensive)
+	if refusal != nil {
+		return outcome{refusal: refusal}
+	}
+
+	// An attempt ends once, so this is a no-op on every normal path. It is there for a comparison
+	// that panics: an attempt left open would hold its slot in the global bound for good.
+	defer attempt.Failed(admission.ReasonBadPassword)
+
+	if check.compare(check.hash, []byte(password)) != nil {
+		attempt.Failed(admission.ReasonBadPassword)
+
+		return outcome{}
+	}
+
+	attempt.Succeeded()
+	check.verified.remember(password, client)
+
+	return outcome{ok: true}
+}
+
+// challenge answers 401 with the Basic challenge, on every refusal alike: a browser prompts again
+// after a typo only when the challenge is there, and its absence would tell a guesser which branch
+// refused.
+func challenge(resp http.ResponseWriter) {
+	resp.Header().Set(wwwAuthenticate, realmHeader)
+	apierr.WriteUnauthenticated(resp)
+}
+
 func loadHash(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -96,4 +218,93 @@ func loadHash(path string) (string, error) {
 	}
 
 	return strings.TrimSpace(string(data)), nil
+}
+
+// verifiedCache remembers the one password bcrypt last accepted, as an HMAC under a key drawn at
+// startup, so a request carrying it skips bcrypt. It holds a MAC, never the password: the key never
+// leaves the process, and neither is logged. One entry, because there is one password, kept for the
+// life of the process, which is how long the hash file stays loaded.
+//
+// The entry answers only for the clients that proved the password through bcrypt. Matching a MAC is
+// cheap, so an entry that answered anyone would let a client whose failure budget is spent keep
+// guessing at full speed, its wrong guesses refused and the right one let in; bound to the
+// verifying clients, a guess from anywhere else still goes through the limiter.
+type verifiedCache struct {
+	key []byte
+
+	mu      sync.Mutex
+	mac     []byte
+	clients []string // least recently verified first
+}
+
+// newVerifiedCache returns a cache with a fresh key, or a disabled one when no key could be drawn:
+// every request then pays a bcrypt, which is slower and nothing worse.
+func newVerifiedCache() *verifiedCache {
+	key := make([]byte, cacheKeyBytes)
+
+	_, err := rand.Read(key)
+	if err != nil {
+		logger.L().Warn("local_admin verified-password cache disabled",
+			slog.String("err", err.Error()),
+		)
+
+		return &verifiedCache{}
+	}
+
+	return &verifiedCache{key: key}
+}
+
+func (cache *verifiedCache) holds(password, client string) bool {
+	if cache.key == nil {
+		return false
+	}
+
+	mac := cache.sum(password)
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+
+	return cache.mac != nil && hmac.Equal(cache.mac, mac) && slices.Contains(cache.clients, client)
+}
+
+func (cache *verifiedCache) remember(password, client string) {
+	if cache.key == nil {
+		return
+	}
+
+	mac := cache.sum(password)
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+
+	if !hmac.Equal(cache.mac, mac) {
+		cache.mac, cache.clients = mac, nil
+	}
+
+	cache.clients = slices.DeleteFunc(
+		cache.clients,
+		func(known string) bool { return known == client },
+	)
+	if len(cache.clients) == cacheMaxClients {
+		cache.clients = cache.clients[1:]
+	}
+
+	cache.clients = append(cache.clients, client)
+}
+
+// flightKey names the verification of password for client, so concurrent identical requests can
+// share one; false when the cache is disabled and has no key to name it with.
+func (cache *verifiedCache) flightKey(password, client string) (string, bool) {
+	if cache.key == nil {
+		return "", false
+	}
+
+	return string(cache.sum(password)) + "\x00" + client, true
+}
+
+func (cache *verifiedCache) sum(password string) []byte {
+	mac := hmac.New(sha256.New, cache.key)
+	_, _ = mac.Write([]byte(password))
+
+	return mac.Sum(nil)
 }

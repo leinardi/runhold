@@ -22,14 +22,27 @@
 package reverseproxy
 
 import (
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/clientip"
+	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/ratelimit"
 )
 
 const defaultTrustedHeader = "X-Forwarded-User"
+
+// Untrusted-peer warnings per peer: one, then one a minute, for at most 1024 peers at once. The
+// line exists for the operator whose proxy is not in server.trusted_proxies (localhost arriving
+// over ::1 is the usual one); a client writing the header itself must not be able to flood it.
+const (
+	untrustedLogBurst   = 1
+	untrustedLogRefill  = time.Minute
+	untrustedLogMaxKeys = 1024
+)
 
 // Config configures the reverse-proxy auth middleware.
 type Config struct {
@@ -57,10 +70,23 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 		header = defaultTrustedHeader
 	}
 
+	warnings := ratelimit.New(ratelimit.Config{
+		Burst:   untrustedLogBurst,
+		Refill:  untrustedLogRefill,
+		MaxKeys: untrustedLogMaxKeys,
+	})
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 			actor := req.Header.Get(header)
-			if actor == "" || !cfg.Peers.PeerTrusted(req) {
+			if actor == "" {
+				apierr.WriteUnauthenticated(resp)
+
+				return
+			}
+
+			if !cfg.Peers.PeerTrusted(req) {
+				warnUntrustedPeer(warnings, cfg.Peers, req, header)
 				apierr.WriteUnauthenticated(resp)
 
 				return
@@ -71,6 +97,36 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 			next.ServeHTTP(resp, req.WithContext(identity.NewContext(req.Context(), ident)))
 		})
 	}
+}
+
+// warnUntrustedPeer says that a request carried the user header from a peer outside
+// server.trusted_proxies, naming the peer and the header but never the header's value. It is
+// counted under the peer's limit key, IPv6 per /64, so a host picking a fresh address in its /64
+// for every request still gets one budget; the line names the concrete address.
+func warnUntrustedPeer(
+	warnings *ratelimit.Limiter,
+	peers *clientip.Resolver,
+	req *http.Request,
+	header string,
+) {
+	key, ok := peers.LimitKey(req)
+	if !ok {
+		key = "unknown"
+	}
+
+	if !warnings.Allow(key) {
+		return
+	}
+
+	peer := "unknown"
+	if addr, parsed := clientip.PeerAddr(req); parsed {
+		peer = addr.String()
+	}
+
+	logger.L().Warn("reverse_proxy user header from an untrusted peer ignored",
+		slog.String("peer", peer),
+		slog.String("header", header),
+	)
 }
 
 func resolveRole(roleMap map[string]string, actor string) identity.Role {

@@ -21,6 +21,7 @@ package ratelimit_test
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -127,5 +128,126 @@ func TestAllow_ForgetsIdleKeysBeforeEvictingActiveOnes(t *testing.T) {
 
 	if lim.Len() != 2 {
 		t.Errorf("tracking %d keys, want 2", lim.Len())
+	}
+}
+
+// countReserved reserves from key until refused, and reports how many it got.
+func countReserved(lim *ratelimit.Limiter, key string) int {
+	count := 0
+
+	for {
+		_, ok := lim.Reserve(key)
+		if !ok {
+			return count
+		}
+
+		count++
+	}
+}
+
+// TestReserve_IsAtomicUnderConcurrency pins what check-then-spend cannot give: of many concurrent
+// reservations on one key, exactly Burst succeed, and refunding them all, twice over, puts back
+// exactly Burst. Run under -race.
+func TestReserve_IsAtomicUnderConcurrency(t *testing.T) {
+	t.Parallel()
+
+	const (
+		burst   = 5
+		callers = 64
+	)
+
+	clk := &clock{now: time.Unix(0, 0)}
+	lim := newLimiter(clk, burst, 10)
+
+	var (
+		wait    sync.WaitGroup
+		mu      sync.Mutex
+		granted []ratelimit.Reservation
+	)
+
+	gate := make(chan struct{})
+
+	for range callers {
+		wait.Go(func() {
+			<-gate
+
+			res, ok := lim.Reserve("k")
+			if ok {
+				mu.Lock()
+
+				granted = append(granted, res)
+				mu.Unlock()
+			}
+		})
+	}
+
+	close(gate)
+	wait.Wait()
+
+	if len(granted) != burst {
+		t.Fatalf("granted %d reservations, want exactly %d", len(granted), burst)
+	}
+
+	for _, res := range granted {
+		wait.Go(res.Refund)
+		wait.Go(res.Refund)
+	}
+
+	wait.Wait()
+
+	if got := countReserved(lim, "k"); got != burst {
+		t.Errorf(
+			"after refunding every reservation twice, %d tokens available, want %d",
+			got,
+			burst,
+		)
+	}
+}
+
+// TestRefund_NeverRaisesTheBucketAboveBurst pins that a refund on a bucket that has refilled in the
+// meantime is capped, so refunds cannot be stockpiled into a bigger burst.
+func TestRefund_NeverRaisesTheBucketAboveBurst(t *testing.T) {
+	t.Parallel()
+
+	clk := &clock{now: time.Unix(0, 0)}
+	lim := newLimiter(clk, 3, 10)
+
+	res, ok := lim.Reserve("k")
+	if !ok {
+		t.Fatal("first reservation refused")
+	}
+
+	clk.now = clk.now.Add(time.Minute)
+
+	res.Refund()
+
+	if got := countReserved(lim, "k"); got != 3 {
+		t.Errorf("%d tokens available after a refund on a full bucket, want 3", got)
+	}
+
+	var zero ratelimit.Reservation
+	zero.Refund()
+}
+
+// TestRefund_SkipsAnEvictedKey pins that a refund does not bring back a key evicted since: the key
+// would start full anyway, and resurrecting it would grow the table past MaxKeys.
+func TestRefund_SkipsAnEvictedKey(t *testing.T) {
+	t.Parallel()
+
+	clk := &clock{now: time.Unix(0, 0)}
+	lim := newLimiter(clk, 3, 1)
+
+	res, ok := lim.Reserve("a")
+	if !ok {
+		t.Fatal("reservation refused")
+	}
+
+	clk.now = clk.now.Add(time.Second)
+
+	lim.Allow("b")
+	res.Refund()
+
+	if lim.Len() != 1 {
+		t.Errorf("tracking %d keys after a refund on an evicted key, want 1", lim.Len())
 	}
 }

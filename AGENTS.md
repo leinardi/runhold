@@ -49,7 +49,7 @@ missing or stale.
 | --- | --- |
 | `internal/api/*` | One handler package per resource, plus the shared halves: `apierr` (the only error envelope), `resourceremove` (destructive preflight for networks/volumes/configs/secrets), `removedispatch` (the dispatch-and-respond tail the container and service removals share), `consumerview`, `imageview`, `releaseview`, `serviceview`, `inspectdispatch`, `stream` (browser WS and its tickets) |
 | `internal/server` | chi router, middleware, route registration, CSRF, enrollment rate limit, SPA serving |
-| `internal/auth/*` | `identity`, `localadmin`, `apitoken`, `agenttoken`, `rbac`, `reverseproxy` |
+| `internal/auth/*` | `identity`, `localadmin`, `apitoken`, `agenttoken`, `rbac`, `reverseproxy`, and `admission` (the contract between a credential check and the failed-authentication throttle in front of it) |
 | `internal/clientip` | Decides which peers are trusted proxies and resolves a request's effective client address — the only reader of `X-Forwarded-For` |
 | `internal/ratelimit` | Keyed token bucket whose own key table is bounded, so a limiter cannot become the exhaustion it prevents |
 | `internal/wsticket` | Short-lived single-use tickets authenticating a browser WebSocket upgrade |

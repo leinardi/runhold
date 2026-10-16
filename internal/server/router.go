@@ -257,6 +257,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 // buildAuthMiddleware returns the auth middleware for the configured mode.
 // Only mode "none" (development) gets the passthrough that injects an admin identity; an empty
 // or unknown mode denies every request.
+//
+// Local admin and API tokens compare a credential, so each sits behind the failed-authentication
+// limiter; reverse proxy compares nothing and trusts only its configured peers.
 func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 	switch srv.authCfg.Mode {
 	case config.AuthModeReverseProxy:
@@ -269,6 +272,7 @@ func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 	case config.AuthModeLocalAdmin:
 		return localadmin.Middleware(localadmin.Config{
 			PasswordFile: srv.authCfg.LocalAdmin.PasswordFile,
+			Gate:         newFailedAuthLimiter(srv.clientIP),
 		})
 
 	case config.AuthModeAPITokens:
@@ -282,7 +286,10 @@ func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 			})
 		}
 
-		return apitoken.Middleware(tokens)
+		return apitoken.Middleware(apitoken.Config{
+			Tokens: tokens,
+			Gate:   newFailedAuthLimiter(srv.clientIP),
+		})
 
 	case config.AuthModeNone:
 		// Authentication explicitly disabled (development only) — inject an admin identity.

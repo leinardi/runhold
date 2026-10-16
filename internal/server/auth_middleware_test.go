@@ -84,6 +84,58 @@ func probeAgents(t *testing.T, serverURL string, modifyReq func(*http.Request)) 
 	return probePath(t, serverURL, "/api/agents", modifyReq)
 }
 
+// failedAuthBurst mirrors the server's per-client failure budget, which this external test
+// package cannot see.
+const failedAuthBurst = 10
+
+// assertThrottled spends one client's failure budget with modifyReq's bad credential, then checks
+// that the next attempt is answered 429 rate_limited with a Retry-After. The client is chosen by
+// X-Forwarded-For, which the auth test server trusts from loopback, so it has a bucket of its own.
+func assertThrottled(t *testing.T, serverURL, client string, modifyReq func(*http.Request)) {
+	t.Helper()
+
+	send := func() (int, http.Header) {
+		req, err := http.NewRequestWithContext(
+			context.Background(), http.MethodGet, serverURL+"/api/agents", http.NoBody,
+		)
+		if err != nil {
+			t.Fatalf("build request: %v", err)
+		}
+
+		req.Header.Set("X-Forwarded-For", client)
+		modifyReq(req)
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("execute request: %v", err)
+		}
+
+		_ = resp.Body.Close()
+
+		return resp.StatusCode, resp.Header
+	}
+
+	for attempt := range failedAuthBurst {
+		status, header := send()
+		if status != http.StatusUnauthorized {
+			t.Fatalf("attempt %d within the budget: got %d, want 401", attempt+1, status)
+		}
+
+		if header.Get("WWW-Authenticate") == "" {
+			t.Errorf("attempt %d: 401 without a challenge", attempt+1)
+		}
+	}
+
+	status, header := send()
+	if status != http.StatusTooManyRequests {
+		t.Fatalf("attempt past the budget: got %d, want 429", status)
+	}
+
+	if header.Get("Retry-After") == "" {
+		t.Error("429 without Retry-After")
+	}
+}
+
 func probePath(t *testing.T, serverURL, path string, modifyReq func(*http.Request)) int {
 	t.Helper()
 
@@ -257,6 +309,15 @@ func TestAuthMode_LocalAdmin(t *testing.T) {
 		}
 	})
 
+	t.Run("repeated_wrong_password_429", func(t *testing.T) {
+		t.Parallel()
+
+		assertThrottled(t, testSrv.URL, "203.0.113.50", func(req *http.Request) {
+			creds := base64.StdEncoding.EncodeToString([]byte("admin:guess"))
+			req.Header.Set("Authorization", "Basic "+creds)
+		})
+	})
+
 	t.Run("correct_password_200", func(t *testing.T) {
 		t.Parallel()
 
@@ -310,6 +371,14 @@ func TestAuthMode_APITokens(t *testing.T) {
 		if status != http.StatusUnauthorized {
 			t.Errorf("got %d, want 401", status)
 		}
+	})
+
+	t.Run("repeated_wrong_token_429", func(t *testing.T) {
+		t.Parallel()
+
+		assertThrottled(t, testSrv.URL, "203.0.113.51", func(req *http.Request) {
+			req.Header.Set("Authorization", "Bearer guessed-token")
+		})
 	})
 
 	t.Run("correct_token_200", func(t *testing.T) {
