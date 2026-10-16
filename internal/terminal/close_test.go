@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/terminal"
 )
 
@@ -118,5 +119,15 @@ func TestClose_UnansweredSessionStillEnds(t *testing.T) {
 
 	if stopped, _ := details["agentReportedStopped"].(bool); stopped {
 		t.Error("agentReportedStopped set for an agent that never answered")
+	}
+
+	// The wait for terminal.end expired, so nothing reported what became of the process.
+	if outcome, _ := details["processOutcome"].(string); outcome != "unknown" {
+		t.Errorf("process outcome = %q, want unknown", outcome)
+	}
+
+	if end.Outcome == nil || end.Outcome.Terminal == nil ||
+		end.Outcome.Terminal.ProcessOutcome != audit.ProcessUnknown {
+		t.Errorf("end outcome = %+v, want process outcome unknown", end.Outcome)
 	}
 }

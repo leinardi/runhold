@@ -700,6 +700,10 @@ func sessionEndSessionCase(t *testing.T, fix *ctrlFixture, containerID string) {
 	stopped, _ := details["agentReportedStopped"].(bool)
 	assert.True(t, stopped, "the agent confirmed the stop, so the record must say so")
 
+	// The shell at its prompt exits on the end-of-transmission the agent sends.
+	outcome, _ := details["processOutcome"].(string)
+	assert.Equal(t, "exited", outcome, "the agent saw the shell exit, so the record must say so")
+
 	requests := sessionAuditEvents(
 		t,
 		fix,
@@ -962,4 +966,8 @@ func sessionControllerShutdownCase(
 	)
 	stopped, _ := details["agentReportedStopped"].(bool)
 	assert.True(t, stopped, "the agent confirmed the stop, so the record must say so")
+
+	// The shell at its prompt exits on the end-of-transmission the agent sends.
+	outcome, _ := details["processOutcome"].(string)
+	assert.Equal(t, "exited", outcome, "the agent saw the shell exit, so the record must say so")
 }

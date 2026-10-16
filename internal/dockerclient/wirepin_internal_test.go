@@ -324,7 +324,12 @@ func TestWirePin_Exec(t *testing.T) {
 	stream, execID, err := cli.ContainerExecStart(
 		t.Context(),
 		pinContainerID,
-		ExecOptions{Cmd: []string{"sh"}, Cols: 120, Rows: 40},
+		ExecOptions{
+			Cmd:  []string{"sh"},
+			Cols: 120,
+			Rows: 40,
+			Env:  []string{"RUNHOLD_TERM_SESSION=s1"},
+		},
 	)
 	if err != nil {
 		t.Fatalf("exec start: %v", err)
@@ -349,10 +354,49 @@ func TestWirePin_Exec(t *testing.T) {
 	assertWire(t, engine,
 		"POST /containers/"+pinContainerID+"/exec "+
 			`{"AttachStderr":true,"AttachStdin":true,"AttachStdout":true,"Cmd":["sh"],"Detach":false,`+
-			`"DetachKeys":"","Env":null,"Privileged":false,"Tty":true,"User":"","WorkingDir":""}`,
+			`"DetachKeys":"","Env":["RUNHOLD_TERM_SESSION=s1"],"Privileged":false,"Tty":true,"User":"",`+
+			`"WorkingDir":""}`,
 		"POST /exec/"+pinExecID+`/start {"Detach":false,"Tty":true}`,
 		"POST /exec/"+pinExecID+"/resize?h=40&w=120",
 		"POST /exec/"+pinExecID+"/resize?h=30&w=100",
+		"GET /exec/"+pinExecID+"/json",
+	)
+}
+
+// TestWirePin_ExecRun pins the command a terminal teardown runs to signal a session: no TTY and no
+// stdin, output attached only to be drained, then the exit code inspect.
+func TestWirePin_ExecRun(t *testing.T) {
+	t.Parallel()
+
+	cli, engine := newRecordingClient(t, map[string]cannedResponse{
+		"POST /containers/" + pinContainerID + "/exec": {
+			status: 201,
+			body:   `{"Id": "` + pinExecID + `"}`,
+		},
+		"POST /exec/" + pinExecID + "/start": {hijack: true, finished: true},
+		"GET /exec/" + pinExecID + "/json": jsonResponse(
+			`{"ID": "` + pinExecID + `", "Running": false,
+			"ExitCode": 127, "ProcessConfig": {"tty": false, "entrypoint": "sh", "arguments": []},
+			"OpenStdin": false, "OpenStderr": true, "OpenStdout": true, "CanRemove": false,
+			"ContainerID": "` + pinContainerID + `", "DetachKeys": "", "Pid": 0}`,
+		),
+	})
+
+	exitCode, err := cli.ContainerExecRun(
+		t.Context(),
+		pinContainerID,
+		[]string{"sh", "-c", "exit 0"},
+	)
+	if err != nil || exitCode != 127 {
+		t.Errorf("exec run = %d, %v; want 127, nil", exitCode, err)
+	}
+
+	assertWire(t, engine,
+		"POST /containers/"+pinContainerID+"/exec "+
+			`{"AttachStderr":true,"AttachStdin":false,"AttachStdout":true,"Cmd":["sh","-c","exit 0"],`+
+			`"Detach":false,"DetachKeys":"","Env":null,"Privileged":false,"Tty":false,"User":"",`+
+			`"WorkingDir":""}`,
+		"POST /exec/"+pinExecID+`/start {"Detach":false,"Tty":false}`,
 		"GET /exec/"+pinExecID+"/json",
 	)
 }

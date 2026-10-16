@@ -278,6 +278,9 @@ type TerminalOutcome struct {
 	DurationMs int64         `json:"durationMs,omitempty"`
 	ExitCode   *int64        `json:"exitCode,omitempty"`
 	EndReason  EndReason     `json:"endReason,omitempty"`
+	// ProcessOutcome is what became of the exec process, on an end record. Unlike ExitCode, it says
+	// so even when the answer is that nobody knows.
+	ProcessOutcome ProcessOutcome `json:"processOutcome,omitempty"`
 }
 
 // TerminalEvent is which step of the session this record is.
@@ -340,6 +343,29 @@ const (
 	EndAgentDisconnected  EndReason = "agent_disconnected"
 	EndAgentStopped       EndReason = "stopped"
 )
+
+// ProcessOutcome mirrors wire.ProcessOutcome: what the agent established about a terminal
+// session's process when the session ended.
+type ProcessOutcome string
+
+const (
+	ProcessExited     ProcessOutcome = "exited"
+	ProcessRunning    ProcessOutcome = "running"
+	ProcessUnknown    ProcessOutcome = "unknown"
+	ProcessNotStarted ProcessOutcome = "not_started"
+)
+
+// ProcessOutcomeOf maps an agent's reported outcome onto the closed vocabulary. Anything it cannot
+// name is unknown — the empty value an older agent sends included: that agent said nothing about
+// the process, and reading its silence as exited or running would claim what it never did.
+func ProcessOutcomeOf(outcome string) ProcessOutcome {
+	process := ProcessOutcome(outcome)
+	if _, ok := processOutcomes[process]; ok {
+		return process
+	}
+
+	return ProcessUnknown
+}
 
 // ErrorOutcome describes an operation that did not reach its intent — "timed out — outcome
 // unknown", "401 Unauthorized · registry auth failed".
@@ -519,6 +545,9 @@ var (
 		EndIdleTimeout: {}, EndLifetimeExceeded: {}, EndStartTimeout: {}, EndStartFailed: {},
 		EndControllerShutdown: {}, EndControllerOverrun: {}, EndEndedByOperator: {},
 		EndAgentDisconnected: {}, EndAgentStopped: {},
+	}
+	processOutcomes = map[ProcessOutcome]struct{}{
+		ProcessExited: {}, ProcessRunning: {}, ProcessUnknown: {}, ProcessNotStarted: {},
 	}
 	errorCodes = map[ErrorCode]struct{}{
 		ErrDockerUnavailable:        {},
@@ -759,7 +788,8 @@ func validTerminal(arm *TerminalOutcome) bool {
 	// field that is a plain integer with no vocabulary to leak through.
 
 	// Node is a hostname, held to the same shape as a registry host: never free text.
-	return validHost(arm.Node) && optionalIn(endReasons, arm.EndReason, "")
+	return validHost(arm.Node) && optionalIn(endReasons, arm.EndReason, "") &&
+		optionalIn(processOutcomes, arm.ProcessOutcome, "")
 }
 
 func validError(arm *ErrorOutcome) bool {

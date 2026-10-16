@@ -24,17 +24,25 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
 
 	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/logger"
 )
 
+// execRunPoll is how often ContainerExecRun re-inspects a command whose output has ended but whose
+// exit the daemon has not recorded yet.
+const execRunPoll = 20 * time.Millisecond
+
 // ExecOptions configures a container exec session.
 type ExecOptions struct {
 	Cmd  []string
 	Cols uint
 	Rows uint
+	// Env is added to the process's environment, on top of the container's own. A terminal session
+	// marks its process here, so the process can be found again from inside the container.
+	Env []string
 }
 
 // execStream is a raw, bidirectional TTY connection to a running exec process.
@@ -77,6 +85,7 @@ func (cli *Client) ContainerExecStart(
 		AttachStdout: true,
 		AttachStderr: true,
 		TTY:          true,
+		Env:          opts.Env,
 	})
 	if err != nil {
 		return nil, "", fmt.Errorf("exec create %q: %w", containerID, err)
@@ -139,4 +148,58 @@ func (cli *Client) ContainerExecInspect(
 	}
 
 	return inspect.Running, inspect.ExitCode, nil
+}
+
+// ContainerExecRun runs cmd in the container without a TTY, waits for it to finish and returns its
+// exit code. Its output is discarded: a caller of this asks only whether the command ran.
+//
+// The wait is bounded by ctx alone. Closing the connection when ctx ends is what unblocks the read,
+// since a hijacked stream does not watch the context it was opened with.
+func (cli *Client) ContainerExecRun(
+	ctx context.Context,
+	containerID string,
+	cmd []string,
+) (int, error) {
+	created, err := cli.docker.ExecCreate(ctx, containerID, client.ExecCreateOptions{
+		Cmd:          cmd,
+		AttachStdout: true,
+		AttachStderr: true,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("exec create %q: %w", containerID, err)
+	}
+
+	attached, err := cli.docker.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
+	if err != nil {
+		return 0, fmt.Errorf("exec attach %q: %w", created.ID, err)
+	}
+
+	stopWatching := context.AfterFunc(ctx, attached.Close)
+	_, _ = io.Copy(io.Discard, attached.Reader)
+
+	stopWatching()
+	attached.Close()
+
+	if ctx.Err() != nil {
+		return 0, fmt.Errorf("exec run %q: %w", created.ID, ctx.Err())
+	}
+
+	// The stream closing and the daemon recording the exit are not one event: until it has, the
+	// exec still reads as running with a placeholder exit code.
+	for {
+		inspect, inspectErr := cli.docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
+		if inspectErr != nil {
+			return 0, fmt.Errorf("exec inspect %q: %w", created.ID, inspectErr)
+		}
+
+		if !inspect.Running {
+			return inspect.ExitCode, nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return 0, fmt.Errorf("exec run %q: %w", created.ID, ctx.Err())
+		case <-time.After(execRunPoll):
+		}
+	}
 }

@@ -54,6 +54,9 @@ type cannedResponse struct {
 	body        string
 	// hijack answers with 101 and keeps the connection, as the daemon does for exec start.
 	hijack bool
+	// finished, with hijack, closes the stream straight after the 101: a command that ran to
+	// completion without output.
+	finished bool
 }
 
 func jsonResponse(body string) cannedResponse {
@@ -235,7 +238,7 @@ func (engine *recordingEngine) ServeHTTP(resp http.ResponseWriter, req *http.Req
 	}
 
 	if canned.hijack {
-		hijackExecStream(resp)
+		hijackExecStream(resp, canned.finished)
 
 		return
 	}
@@ -255,7 +258,7 @@ func (engine *recordingEngine) ServeHTTP(resp http.ResponseWriter, req *http.Req
 
 // hijackExecStream answers an exec start the way the daemon does: 101, then a raw stream on the
 // bare connection. Nothing is written on it; the connection is held until the client closes it.
-func hijackExecStream(resp http.ResponseWriter) {
+func hijackExecStream(resp http.ResponseWriter, finished bool) {
 	hijacker, ok := resp.(http.Hijacker)
 	if !ok {
 		http.Error(resp, "hijack unsupported", http.StatusInternalServerError)
@@ -272,6 +275,12 @@ func hijackExecStream(resp http.ResponseWriter) {
 		"Content-Type: application/vnd.docker.raw-stream\r\n" +
 		"Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n")
 	_ = buffered.Flush()
+
+	if finished {
+		_ = conn.Close()
+
+		return
+	}
 
 	go func() {
 		defer func() { _ = conn.Close() }()

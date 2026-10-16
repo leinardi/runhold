@@ -133,12 +133,12 @@ describe('SettingsTerminalSection', () => {
     expect(el.classList.contains('wide')).toBe(true)
     expect(el.querySelector('.mt')?.textContent?.trim()).toBe('End this terminal session?')
     expect(el.querySelector('strong')?.textContent).toBe('qbittorrent')
-    expect(el.textContent).toContain('and asks its node agent to detach')
+    expect(el.textContent).toContain('and its node agent ends the shell')
 
     const steps = [...el.querySelectorAll('.md-steps li')]
     expect(steps).toHaveLength(3)
     expect([...el.querySelectorAll('.md-steps li b')].map((b) => b.textContent)).toEqual([
-      'The Runhold session ends, and the node agent is asked to detach from it.',
+      'The Runhold session ends, and so does its shell.',
       'Declared configuration is untouched.',
     ])
     expect(steps[2]!.textContent).toMatch(/audit log/)

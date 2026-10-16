@@ -68,6 +68,11 @@ func TestParseOutcome_Accepts(t *testing.T) {
 			kind: KindTerminal,
 		},
 		{
+			name: "terminal end with its process outcome",
+			raw:  `{"kind":"terminal","terminal":{"event":"end","exitCode":0,"processOutcome":"exited"}}`,
+			kind: KindTerminal,
+		},
+		{
 			// wire carries -1 for a process that never ran; the arm keeps its duration, node and end
 			// reason rather than being thrown away over one plain integer.
 			name: "terminal with a negative exit code",
@@ -166,6 +171,10 @@ func TestParseOutcome_Rejects(t *testing.T) {
 		},
 		{"unknown terminal event", `{"kind":"terminal","terminal":{"event":"screenshot"}}`},
 		{
+			"unknown process outcome",
+			`{"kind":"terminal","terminal":{"event":"end","processOutcome":"probably fine"}}`,
+		},
+		{
 			"unknown end reason",
 			`{"kind":"terminal","terminal":{"event":"end","endReason":"boredom"}}`,
 		},
@@ -246,11 +255,16 @@ func TestOutcomeArmsCarryNoProse(t *testing.T) {
 		"LifecycleOutcome": {"Op": true, "ObjectKind": true, "PriorState": true, "Mode": true},
 		"DigestOutcome":    {"Change": true, "From": true, "To": true},
 		"ReasonOutcome":    {"Phase": true, "Reason": true, "RegistryHost": true},
-		"TerminalOutcome":  {"Event": true, "Node": true, "EndReason": true},
-		"ErrorOutcome":     {"Code": true, "Reason": true},
-		"PruneOutcome":     {},
-		"RunOutcome":       {},
-		"DigestInstances":  {},
+		"TerminalOutcome": {
+			"Event":          true,
+			"Node":           true,
+			"EndReason":      true,
+			"ProcessOutcome": true,
+		},
+		"ErrorOutcome":    {"Code": true, "Reason": true},
+		"PruneOutcome":    {},
+		"RunOutcome":      {},
+		"DigestInstances": {},
 	}
 
 	outcomeType := reflect.TypeFor[Outcome]()
@@ -585,5 +599,25 @@ func TestDigestRefresh_StoresTheBareDigest(t *testing.T) {
 				t.Errorf("outcome %+v does not validate", outcome.Digest)
 			}
 		})
+	}
+}
+
+// TestProcessOutcomeOf: an outcome nobody named — an older agent's silence, or a value this
+// package does not know — is unknown, never a claim about the process.
+func TestProcessOutcomeOf(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]ProcessOutcome{
+		"":            ProcessUnknown,
+		"exited":      ProcessExited,
+		"running":     ProcessRunning,
+		"not_started": ProcessNotStarted,
+		"zombie":      ProcessUnknown,
+	}
+
+	for reported, want := range cases {
+		if got := ProcessOutcomeOf(reported); got != want {
+			t.Errorf("ProcessOutcomeOf(%q) = %q, want %q", reported, got, want)
+		}
 	}
 }

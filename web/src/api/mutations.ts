@@ -191,11 +191,10 @@ export function pruneNode(nodeId: string, override = false): Promise<JobRunAccep
 }
 
 /**
- * End a terminal session. The controller stops managing the session and asks the node agent to
- * detach from the exec — it does not terminate the container process. Docker does not kill an exec
- * on detach: a shell exits on end-of-input, while a program still running in the foreground may
- * keep running. Declared configuration is untouched. Audited as `terminal.end_requested` against
- * the caller before anything changes.
+ * End a terminal session. The controller stops managing the session and asks the node agent to end
+ * it, which ends its shell: end-of-input, then a hangup to whatever is still running. The container
+ * itself keeps running, and declared configuration is untouched. Audited as
+ * `terminal.end_requested` against the caller before anything changes.
  */
 export function endTerminalSession(sessionId: string): Promise<void> {
   return apiFetch<void>(`/api/terminal/sessions/${sessionId}`, { method: 'DELETE' })

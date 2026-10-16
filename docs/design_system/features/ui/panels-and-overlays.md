@@ -219,9 +219,10 @@ Toolbar contents:
   beside the idle-timeout line ("idle timeout 30m · resumable", or "no idle timeout") and the audit
   disclosure.
 - **End session action** — a danger action in the session bar, behind a confirm that states what it
-  does: Runhold stops managing the session and asks the node agent to detach. It is not process
-  termination — a shell exits on end-of-input, a foreground program may keep running — and declared
-  configuration is untouched.
+  does: Runhold ends the session and its shell. The node agent sends end-of-input, then a hangup to
+  whatever the session still runs. An image with no `sh` cannot be sent the hangup, so a program
+  there may keep running; the audit record says which happened. Declared configuration is
+  untouched.
 - **Resume prompts** — reopening the panel on a container with a remembered session offers "Resume"
   or "New session"; a session attached in another tab offers "Resume here", which takes the
   attachment over and leaves the other tab told why it lost it.

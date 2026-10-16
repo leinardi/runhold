@@ -560,9 +560,9 @@ function TerminalView({ service, data, probeMode }) {
           ) : (
               <span className="warn-fg" style={{ color: "var(--warn-fg)" }}>session closed</span>
           )}
-          {/* "End session", never "kill": Runhold stops managing the session and asks the node
-              agent to detach. Docker does not terminate an exec on detach, so no string here may
-              claim the container process exited. */}
+          {/* "End session", never "kill": the node agent ends the session's shell, and the
+              container keeps running. An image with no sh cannot be sent the hangup, so no string
+              here may promise that every program in the session stopped. */}
           <button className="btn danger sm end-session" onClick={() => setConfirmEnd(true)} disabled={ended || !attached}>
             <Icon name="log-out" size={13} />End session
           </button>
@@ -586,9 +586,9 @@ function TerminalView({ service, data, probeMode }) {
               setEnded(true);
             }} config={{
               kind: "danger", icon: "log-out", wide: true, title: "End this terminal session?",
-              body: `Runhold stops managing your session in <span class="mono">${task}</span> on <b>${service.nodes[0]}</b> and asks its node agent to detach.`,
+              body: `Runhold ends your session in <span class="mono">${task}</span> on <b>${service.nodes[0]}</b>, and its node agent ends the shell.`,
               steps: [
-                "Ends the Runhold session and asks the node agent to detach. A shell exits on end-of-input; a program still running in the foreground may keep running.",
+                "<b>The Runhold session ends, and so does its shell.</b> The shell gets end-of-input, then a hangup if it is still running. An image with no sh cannot be sent the hangup, so a program there may keep running.",
                 "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.",
                 "The end is recorded in the audit log."
               ],
@@ -630,9 +630,8 @@ function TerminalView({ service, data, probeMode }) {
               <div className="empty" style={{ padding: "var(--space-10) var(--space-6)" }}>
                 <div className="eg"><Icon name="power-off" size={20} /></div>
                 <div className="et">Session closed</div>
-                <div className="em">Runhold stopped managing this session and asked the node agent to detach; start, attach, detach and end are
-                  in the audit log. A shell exits on end-of-input, but a program still running in the foreground may keep running — Docker does
-                  not terminate an exec on detach. Reopen the terminal to start a new session.
+                <div className="em">Runhold ended this session and its shell; start, attach, detach and end are in the audit log. Reopen the
+                  terminal to start a new session.
                 </div>
                 <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }} onClick={() => setEnded(false)}><Icon
                     name="terminal-square" size={14} />New session

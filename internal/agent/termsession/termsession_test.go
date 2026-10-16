@@ -58,6 +58,9 @@ type fakeStream struct {
 	mu     sync.Mutex
 	closed bool
 	writes [][]byte
+
+	// onWrite, when set, sees every write after it is recorded: the fake shell's reaction to it.
+	onWrite func(p []byte)
 }
 
 func newFakeStream() *fakeStream {
@@ -72,11 +75,15 @@ func (fs *fakeStream) Read(p []byte) (int, error) {
 
 func (fs *fakeStream) Write(p []byte) (int, error) {
 	fs.mu.Lock()
-	defer fs.mu.Unlock()
-
 	cp := make([]byte, len(p))
 	copy(cp, p)
 	fs.writes = append(fs.writes, cp)
+	onWrite := fs.onWrite
+	fs.mu.Unlock()
+
+	if onWrite != nil {
+		onWrite(cp)
+	}
 
 	return len(p), nil
 }
@@ -95,6 +102,19 @@ func (fs *fakeStream) Close() error {
 	}
 
 	return nil
+}
+
+func (fs *fakeStream) wrote(data []byte) bool {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+
+	for _, write := range fs.writes {
+		if bytes.Equal(write, data) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // push writes data to the pipe, blocking until the manager's pump loop has fully consumed it
@@ -121,6 +141,9 @@ type resizeCall struct {
 }
 
 // fakeRunner is a test double for the execRunner interface Manager depends on.
+//
+// Its shell behaves like a real one at a prompt by default: end-of-transmission makes it exit 0
+// and closes its stream. ignoreEOT makes it the shell a teardown has to signal.
 type fakeRunner struct {
 	mu sync.Mutex
 
@@ -128,9 +151,47 @@ type fakeRunner struct {
 	inspectAfter map[string]inspectResult // execID -> result once the candidate is probed
 	startCalls   []string                 // argv (space-joined) tried, in order
 	startArgvs   [][]string               // raw argv slices tried, in order — element count matters
+	startEnvs    [][]string               // the Env of each start, in order
 	resizeCalls  []resizeCall
 	streams      map[string]*fakeStream // execID -> stream
 	execSeq      int
+
+	ignoreEOT bool
+	// beforeStart, when set, runs before ContainerExecStart answers: a gate a test holds the
+	// negotiation at.
+	beforeStart func(argv string)
+	// inspectHook, when set, answers ContainerExecInspect for every call after the probe.
+	inspectHook func(ctx context.Context, execID string) (bool, int, error)
+	// runHook answers ContainerExecRun; nil means the hangup works and every exec exits 0.
+	runHook func(ctx context.Context, cmd []string) (int, error)
+	runs    [][]string
+
+	// events orders what the manager asked of Docker against the frames it sent.
+	events *eventLog
+}
+
+// eventLog is one ordered record shared by the runner and the frame recorder.
+type eventLog struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (log *eventLog) add(event string) {
+	if log == nil {
+		return
+	}
+
+	log.mu.Lock()
+	defer log.mu.Unlock()
+
+	log.events = append(log.events, event)
+}
+
+func (log *eventLog) all() []string {
+	log.mu.Lock()
+	defer log.mu.Unlock()
+
+	return append([]string(nil), log.events...)
 }
 
 func newFakeRunner() *fakeRunner {
@@ -150,15 +211,25 @@ func (fr *fakeRunner) ContainerExecStart(
 	_ string,
 	opts dockerclient.ExecOptions,
 ) (io.ReadWriteCloser, string, error) {
+	key := strings.Join(opts.Cmd, " ")
+
+	fr.mu.Lock()
+	beforeStart := fr.beforeStart
+	fr.mu.Unlock()
+
+	if beforeStart != nil {
+		beforeStart(key)
+	}
+
 	fr.mu.Lock()
 	defer fr.mu.Unlock()
 
-	key := strings.Join(opts.Cmd, " ")
 	fr.startCalls = append(fr.startCalls, key)
 
 	argvCopy := make([]string, len(opts.Cmd))
 	copy(argvCopy, opts.Cmd)
 	fr.startArgvs = append(fr.startArgvs, argvCopy)
+	fr.startEnvs = append(fr.startEnvs, append([]string(nil), opts.Env...))
 
 	if err, ok := fr.startErr[key]; ok {
 		return nil, "", err
@@ -167,9 +238,27 @@ func (fr *fakeRunner) ContainerExecStart(
 	fr.execSeq++
 	execID := fmt.Sprintf("exec-%d-%s", fr.execSeq, key)
 	stream := newFakeStream()
+	stream.onWrite = func(data []byte) { fr.shellRead(execID, stream, data) }
 	fr.streams[execID] = stream
 
 	return stream, execID, nil
+}
+
+func (fr *fakeRunner) ContainerExecRun(ctx context.Context, _ string, cmd []string) (int, error) {
+	fr.mu.Lock()
+	fr.runs = append(fr.runs, append([]string(nil), cmd...))
+	hook := fr.runHook
+	fr.mu.Unlock()
+
+	fr.events.add("hangup")
+
+	if hook != nil {
+		return hook(ctx, cmd)
+	}
+
+	fr.exitAll(0)
+
+	return 0, nil
 }
 
 func (fr *fakeRunner) ContainerExecResize(_ context.Context, execID string, cols, rows uint) error {
@@ -182,9 +271,19 @@ func (fr *fakeRunner) ContainerExecResize(_ context.Context, execID string, cols
 }
 
 func (fr *fakeRunner) ContainerExecInspect(
-	_ context.Context,
+	ctx context.Context,
 	execID string,
 ) (running bool, exitCode int, err error) {
+	fr.events.add("inspect")
+
+	fr.mu.Lock()
+	hook := fr.inspectHook
+	fr.mu.Unlock()
+
+	if hook != nil {
+		return hook(ctx, execID)
+	}
+
 	fr.mu.Lock()
 	defer fr.mu.Unlock()
 
@@ -194,6 +293,45 @@ func (fr *fakeRunner) ContainerExecInspect(
 	}
 
 	return res.running, res.exitCode, nil
+}
+
+// shellRead is the fake shell reading its input: end-of-transmission ends it, unless it is the
+// kind that ignores it.
+func (fr *fakeRunner) shellRead(execID string, stream *fakeStream, data []byte) {
+	if !bytes.Equal(data, []byte{0x04}) {
+		return
+	}
+
+	fr.events.add("eot")
+
+	fr.mu.Lock()
+	ignore := fr.ignoreEOT
+	fr.mu.Unlock()
+
+	if ignore {
+		return
+	}
+
+	fr.setExited(execID, 0)
+
+	_ = stream.Close()
+}
+
+// exitAll marks every exec as finished with exitCode: a hangup that reached them all.
+func (fr *fakeRunner) exitAll(exitCode int) {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+
+	for execID := range fr.streams {
+		fr.inspectAfter[execID] = inspectResult{running: false, exitCode: exitCode}
+	}
+}
+
+func (fr *fakeRunner) hangups() [][]string {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+
+	return append([][]string(nil), fr.runs...)
 }
 
 func (fr *fakeRunner) resizeCallCount() int {
@@ -218,8 +356,7 @@ func (fr *fakeRunner) streamFor(execID string) *fakeStream {
 }
 
 // setExited records execID as having finished with exitCode, so a subsequent
-// ContainerExecInspect reports running=false. All test scenarios only need to simulate a
-// finished process, never a still-running one.
+// ContainerExecInspect reports running=false.
 func (fr *fakeRunner) setExited(execID string, exitCode int) {
 	fr.mu.Lock()
 	defer fr.mu.Unlock()
@@ -254,6 +391,8 @@ type frameRecorder struct {
 	started []wire.TerminalStartedPayload
 	output  []wire.TerminalOutputPayload
 	ends    []wire.TerminalEndPayload
+
+	events *eventLog
 }
 
 func newFrameRecorder() *frameRecorder {
@@ -280,6 +419,7 @@ func (rec *frameRecorder) sendFn(msgType wire.MessageType, payload any) error {
 		val, ok := payload.(wire.TerminalEndPayload)
 		if ok {
 			rec.ends = append(rec.ends, val)
+			rec.events.add("end")
 		}
 	}
 
@@ -419,6 +559,10 @@ func TestManager_AllCandidatesFail_SendsShellNotFound(t *testing.T) {
 
 	if end.Code != wire.ErrorCodeShellNotFound {
 		t.Errorf("code: got %q, want %q", end.Code, wire.ErrorCodeShellNotFound)
+	}
+
+	if end.ProcessOutcome != wire.ProcessNotStarted {
+		t.Errorf("process outcome: got %q, want %q", end.ProcessOutcome, wire.ProcessNotStarted)
 	}
 
 	if rec.startedCount() != 0 {
@@ -708,6 +852,10 @@ func TestManager_NaturalEOF_SendsExitCode(t *testing.T) {
 
 	if end.ExitCode == nil || *end.ExitCode != 3 {
 		t.Errorf("exit code: got %v, want 3", end.ExitCode)
+	}
+
+	if end.ProcessOutcome != wire.ProcessExited {
+		t.Errorf("process outcome: got %q, want %q", end.ProcessOutcome, wire.ProcessExited)
 	}
 }
 

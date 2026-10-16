@@ -209,11 +209,14 @@ type session struct {
 	agentDisconnected    bool
 	endedBy              string
 	exitCode             *int
-	endReason            string
-	endCode              string
-	endMessage           string
-	endOffset            uint64
-	forcedClose          bool
+	// processOutcome is what the agent's terminal.end said became of the process. Empty when no
+	// end arrived, or when the agent predates the field: the audit reads both as unknown.
+	processOutcome wire.ProcessOutcome
+	endReason      string
+	endCode        string
+	endMessage     string
+	endOffset      uint64
+	forcedClose    bool
 
 	// released is guarded by the manager's mutex, not by the actor: it is the manager's record
 	// of whether this session's reservation has been given back.
@@ -328,8 +331,10 @@ func (sess *session) onDispatched(outcome dispatchOutcome, timers *sessionTimers
 	sess.overflow = outcome.overflow
 
 	if !outcome.ok {
-		// Nothing was dispatched, so nothing needs stopping: the session ends here.
+		// Nothing was dispatched, so nothing needs stopping: the session ends here, and no
+		// process was ever started.
 		sess.endReason = outcome.reason
+		sess.processOutcome = wire.ProcessNotStarted
 		sess.finish()
 
 		return
@@ -439,6 +444,7 @@ func (sess *session) onAgentEnd(env *wire.Envelope) {
 	end := parseTerminalEnd(env.Payload)
 	reason := end.Reason
 	sess.exitCode = end.ExitCode
+	sess.processOutcome = end.ProcessOutcome
 
 	// A classified failure keeps its code: shell_not_found is not an exit, and the browser has to
 	// be able to tell the difference between a session that ran and one that never started.

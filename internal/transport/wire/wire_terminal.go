@@ -71,6 +71,25 @@ type TerminalStartedPayload struct {
 	Tried     []TerminalShellProbe `json:"tried,omitempty"`
 }
 
+// ProcessOutcome is what the agent established about a terminal session's process by the time it
+// sent terminal.end. ExitCode alone cannot say it: a nil code covers a process that never started,
+// one still running, one nobody could inspect, and every end an older agent sends.
+type ProcessOutcome string
+
+// The process outcomes. An end without one comes from an agent that predates them, and is read as
+// ProcessUnknown — never as running or exited, which it did not say.
+const (
+	// ProcessExited means an inspect said the process is not running. ExitCode is set when known.
+	ProcessExited ProcessOutcome = "exited"
+	// ProcessRunning means the final inspect said the process is still running.
+	ProcessRunning ProcessOutcome = "running"
+	// ProcessUnknown means the final inspect failed, or the teardown ran out of time before it.
+	ProcessUnknown ProcessOutcome = "unknown"
+	// ProcessNotStarted means no exec process ever started: no shell was found, or the stop came
+	// before one existed.
+	ProcessNotStarted ProcessOutcome = "not_started"
+)
+
 // TerminalEndPayload signals that a terminal session has terminated.
 type TerminalEndPayload struct {
 	SessionID string    `json:"sessionId"`
@@ -81,4 +100,6 @@ type TerminalEndPayload struct {
 	// Tried is the probe trace on a shell_not_found end — every entry Found false. Empty for a
 	// custom command and for every other reason.
 	Tried []TerminalShellProbe `json:"tried,omitempty"`
+	// ProcessOutcome is what became of the exec process. Omitted by an agent that predates it.
+	ProcessOutcome ProcessOutcome `json:"processOutcome,omitempty"`
 }

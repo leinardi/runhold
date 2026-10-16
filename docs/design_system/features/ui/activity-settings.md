@@ -299,9 +299,11 @@ with container (linking to Container Detail), node, owner, shell, a state pill (
 a session nobody is attached to is the resting state of a resumable session.
 
 Each row carries one action, **End session**, behind the same danger confirm as the terminal
-panel's: it stops Runhold managing the session and asks the node agent to detach, which is not the
-same as terminating the container process. Any admin may see and end a session; only the identity
-that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and
+panel's: it ends the session and its shell — the node agent sends end-of-input, then a hangup to
+whatever the session still runs — while the container itself keeps running. An image with no `sh`
+cannot be sent the hangup, so a program there may keep running; the `terminal.end` audit record
+says which happened. Any admin may see and end a session; only the identity that started one may
+attach to it. The list refreshes from the `terminal.session_changed` event, and
 shows an empty state when nothing is running.
 
 The API lists only running sessions, so a session ended here would vanish on the refetch that

@@ -26,6 +26,8 @@ import (
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/terminal"
+	"github.com/leinardi/runhold/internal/testsync"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // TestAudit_SlowAuditorNeverDelaysTheAgent pins that automatic records go through the queue: a
@@ -288,5 +290,104 @@ func TestAudit_EveryEventNamesTheContainer(t *testing.T) {
 				testContainerID+"-name",
 			)
 		}
+	}
+}
+
+// TestAudit_EndRecordsTheProcessOutcome: the end record says what the agent said became of the
+// process. An agent that predates the field says nothing — with a nil exit code, which proves
+// nothing either — and that is recorded as unknown, never as exited or running.
+func TestAudit_EndRecordsTheProcessOutcome(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		reported wire.ProcessOutcome
+		want     audit.ProcessOutcome
+	}{
+		{"an older agent", "", audit.ProcessUnknown},
+		{"exited", wire.ProcessExited, audit.ProcessExited},
+		{"still running", wire.ProcessRunning, audit.ProcessRunning},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mgr, fake, auditor := setupManager(t, enabledCfg())
+
+			att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+			endErr := mgr.End(context.Background(), aliceIdent, att.SessionID)
+			if endErr != nil {
+				t.Fatalf("End: %v", endErr)
+			}
+
+			awaitKind(t, att)
+
+			fake.deliver(t, att.SessionID, envelopeOf(wire.TypeTerminalEnd, wire.TerminalEndPayload{
+				SessionID:      att.SessionID,
+				Reason:         "stopped",
+				ProcessOutcome: tc.reported,
+			}))
+			waitForNoSessions(t, mgr)
+
+			closeErr := mgr.Close(context.Background())
+			if closeErr != nil {
+				t.Fatalf("Close: %v", closeErr)
+			}
+
+			end, ok := auditor.lastOf("terminal.end")
+			if !ok {
+				t.Fatal("no terminal.end recorded")
+			}
+
+			if end.Outcome == nil || end.Outcome.Terminal == nil ||
+				end.Outcome.Terminal.ProcessOutcome != tc.want {
+				t.Errorf("end outcome = %+v, want process outcome %q", end.Outcome, tc.want)
+			}
+
+			if outcome, _ := detailsOf(t, &end)["processOutcome"].(string); outcome != string(
+				tc.want,
+			) {
+				t.Errorf("details process outcome = %q, want %q", outcome, tc.want)
+			}
+		})
+	}
+}
+
+// TestAudit_EndWaitExpiryRecordsUnknown: an operator's end that the agent never answers is closed
+// out on the controller's own account once its wait expires, and nothing reported the process's
+// fate.
+func TestAudit_EndWaitExpiryRecordsUnknown(t *testing.T) {
+	t.Parallel()
+
+	mgr, fake, auditor := setupManager(t, enabledCfg())
+
+	att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+	endErr := mgr.End(context.Background(), aliceIdent, att.SessionID)
+	if endErr != nil {
+		t.Fatalf("End: %v", endErr)
+	}
+
+	// No terminal.end is delivered: the session ends when the controller's wait for it expires,
+	// five seconds on, so the wait here allows for that and a margin.
+	testsync.WaitFor(t, 2*terminalWaitTimeout, "the end wait to expire", func() bool {
+		return len(mgr.Sessions(context.Background())) == 0
+	})
+
+	closeErr := mgr.Close(context.Background())
+	if closeErr != nil {
+		t.Fatalf("Close: %v", closeErr)
+	}
+
+	end, ok := auditor.lastOf("terminal.end")
+	if !ok {
+		t.Fatal("no terminal.end recorded")
+	}
+
+	if end.Outcome == nil || end.Outcome.Terminal == nil ||
+		end.Outcome.Terminal.ProcessOutcome != audit.ProcessUnknown {
+		t.Errorf("end outcome = %+v, want process outcome unknown", end.Outcome)
 	}
 }

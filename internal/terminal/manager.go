@@ -443,11 +443,11 @@ func (mgr *Manager) Resize(
 	return err
 }
 
-// End asks the controller to stop managing a session and asks its agent to detach.
+// End asks the controller to stop managing a session and asks its agent to end it.
 //
-// It does not claim the container process exits. Docker does not terminate an exec on detach: a
-// shell exits on end-of-input, a foreground program keeps running until it exits on its own.
-// Callers that audit this must say "requested", not "terminated".
+// It does not wait for the shell to be gone: the agent tears it down on its own, and what became of
+// the process arrives later in its terminal.end. Callers that audit this must say "requested", not
+// "terminated".
 func (mgr *Manager) End(
 	ctx context.Context,
 	ident identity.Identity,

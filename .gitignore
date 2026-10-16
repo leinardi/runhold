@@ -8,6 +8,9 @@
 /dist/
 /bin/
 /build/
+# what a bare go build ./cmd/... leaves in the repository root
+/agent
+/controller
 /coverage.out
 /coverage.html
 *.test

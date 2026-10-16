@@ -992,6 +992,18 @@ exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (ever
 custom `cmd`, and by an agent that predates it). `exitCode` is present only when the exec process
 actually started and has exited (absent for `shell_not_found`).
 
+`processOutcome` says what became of the process, because a missing `exitCode` alone cannot:
+`exited` (an inspect saw it stop; `exitCode` is set when known), `running` (the final inspect saw
+it still running), `unknown` (the final inspect failed, or the teardown ran out of time first) or
+`not_started` (`shell_not_found`, or a stop before any exec existed). An agent that predates the
+field omits it, and the controller reads that as `unknown`.
+
+`terminal.stop` only asks: the agent answers it at once and tears the session down on the
+session's own goroutine, so the stop never waits on Docker inside the agent's inbound dispatch.
+The teardown writes end-of-transmission, then signals whatever still carries the session's
+`RUNHOLD_TERM_SESSION` marker with `SIGHUP` from a second `sh -c` exec, and sends exactly one
+`terminal.end` after its final inspect, inside a four-second budget.
+
 ```json
 {
   "type": "terminal.end",
@@ -1000,7 +1012,8 @@ actually started and has exited (absent for `shell_not_found`).
   "payload": {
     "sessionId": "...",
     "reason": "eof",
-    "exitCode": 0
+    "exitCode": 0,
+    "processOutcome": "exited"
   }
 }
 ```

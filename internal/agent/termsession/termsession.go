@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,8 @@ import (
 const (
 	// reasonStopped is the terminal.end reason for a session the controller asked to stop.
 	reasonStopped = "stopped"
+	// reasonEOF is the terminal.end reason for a session whose stream ended on its own.
+	reasonEOF = "eof"
 
 	// outputChunkSize is the maximum size of a single terminal.output frame, well under
 	// wire.MaxMessageBytes.
@@ -50,9 +53,61 @@ const (
 
 	shellNotFoundExitLow = 126
 	shellNotFoundExitHi  = 127
+
+	// sessionMarkerEnv names the variable every session exec carries, set to the session ID. It is
+	// how a teardown finds the session's processes from inside the container: the PID ExecInspect
+	// reports is the host's, which means nothing in the container's own PID namespace.
+	sessionMarkerEnv = "RUNHOLD_TERM_SESSION"
+
+	// endOfTransmission is what a teardown writes first. A shell at its prompt reads it as the end
+	// of its input and exits by itself, as it would for an operator typing Ctrl-D.
+	endOfTransmission = 0x04
 )
 
-var errShellNotFound = errors.New("shell not found")
+// timing holds the waits a session's end is made of. One set ships; tests shorten them.
+type timing struct {
+	// teardown bounds a session's whole end, from end-of-transmission to the final inspect. It
+	// stays under the controller's own wait for terminal.end (endingTimeout in internal/terminal,
+	// five seconds), so the end the agent reports is the one the audit records.
+	teardown time.Duration
+	// eotGrace is how long a shell is given to exit on end-of-transmission before it is signaled.
+	eotGrace time.Duration
+	// hangupGrace is how long it is given to exit on the hangup before the final answer.
+	hangupGrace time.Duration
+	// exitSettle is how long an exec whose stream ended on its own is given for the daemon to
+	// record the exit: the stream closing and the exec reading as exited are not one event.
+	exitSettle time.Duration
+	// poll is how often a wait re-inspects the exec.
+	poll time.Duration
+	// negotiate bounds shell negotiation. It does not run on the connection's context — see run.
+	negotiate time.Duration
+}
+
+var defaultTiming = timing{
+	teardown:    4 * time.Second,
+	eotGrace:    time.Second,
+	hangupGrace: time.Second,
+	exitSettle:  time.Second,
+	poll:        50 * time.Millisecond,
+	negotiate:   30 * time.Second,
+}
+
+var (
+	errShellNotFound = errors.New("shell not found")
+	// errStopRequested ends a negotiation the controller asked to stop before any exec started.
+	errStopRequested = errors.New("stop requested")
+	// errNoShell means the image has no sh to run the hangup in — a distroless image, typically.
+	errNoShell = errors.New("the image has no sh to signal the session's processes from")
+	// errUnmarkableSession refuses a hangup for a session ID that is not a UUID.
+	errUnmarkableSession = errors.New("session ID is not a UUID, so its marker is not unambiguous")
+)
+
+// sessionIDPattern is the shape the controller gives every session ID. The hangup matches the
+// marker as a substring of an environment with its separators stripped, which is unambiguous only
+// for IDs of one fixed length that cannot run into one another.
+var sessionIDPattern = regexp.MustCompile(
+	`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`,
+)
 
 // execRunner is the exec subset of dockerclient.Client used by Manager.
 type execRunner interface {
@@ -63,13 +118,16 @@ type execRunner interface {
 	) (io.ReadWriteCloser, string, error)
 	ContainerExecResize(ctx context.Context, execID string, cols, rows uint) error
 	ContainerExecInspect(ctx context.Context, execID string) (running bool, exitCode int, err error)
+	ContainerExecRun(ctx context.Context, containerID string, cmd []string) (int, error)
 }
 
 // SendFn sends a wire message to the controller.
 type SendFn = func(msgType wire.MessageType, payload any) error
 
 type session struct {
-	cancel context.CancelFunc
+	// stop is closed when the session is asked to end; stopOnce makes asking again harmless.
+	stop     chan struct{}
+	stopOnce sync.Once
 
 	mu     sync.Mutex
 	stream io.ReadWriteCloser
@@ -89,81 +147,123 @@ type session struct {
 	rows uint
 }
 
+func (sess *session) requestStop() {
+	sess.stopOnce.Do(func() { close(sess.stop) })
+}
+
+func (sess *session) stopRequested() bool {
+	select {
+	case <-sess.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// processState is what a wait established about the exec process.
+type processState struct {
+	outcome  wire.ProcessOutcome
+	exitCode *int
+}
+
 // Manager tracks active terminal exec sessions and routes input/resize/stop to them.
 type Manager struct {
 	runner execRunner
+	timing timing
 
 	mu       sync.Mutex
 	sessions map[string]*session
+
+	// running counts the sessions' goroutines, so a shutting-down agent can let their teardowns
+	// finish before the process exits under them.
+	running sync.WaitGroup
 }
 
 // New creates a Manager backed by the given Docker client.
 func New(dockerCli execRunner) *Manager {
+	return newWithTiming(dockerCli, defaultTiming)
+}
+
+func newWithTiming(dockerCli execRunner, waits timing) *Manager {
 	return &Manager{
 		runner:   dockerCli,
+		timing:   waits,
 		sessions: make(map[string]*session),
 	}
 }
 
 // Start begins a container exec session for sessionID. It runs params.Cmd directly when set,
 // otherwise probes params.Candidates in order (D4). A terminal.started frame is sent once a
-// shell is running, terminal.output chunks as it produces data, and a terminal.end frame when
-// the session ends for any reason. Calling Stop(sessionID) or canceling ctx terminates the
-// session early.
+// shell is running, terminal.output chunks as it produces data, and exactly one terminal.end frame
+// when the session ends for any reason. Calling Stop(sessionID) or canceling ctx ends the session
+// early, and ends its process with it.
 func (mgr *Manager) Start(
 	ctx context.Context,
 	sessionID, containerID string,
 	params wire.TerminalStartParams,
 	sendFn SendFn,
 ) {
-	sessCtx, cancel := context.WithCancel(ctx)
-	sess := &session{cancel: cancel, cols: uint(params.Cols), rows: uint(params.Rows)}
+	sess := &session{
+		stop: make(chan struct{}),
+		cols: uint(params.Cols),
+		rows: uint(params.Rows),
+	}
 
 	mgr.mu.Lock()
 	mgr.sessions[sessionID] = sess
 	mgr.mu.Unlock()
 
-	go mgr.run(sessCtx, sess, sessionID, containerID, params, sendFn)
+	mgr.running.Go(func() { mgr.run(ctx, sess, sessionID, containerID, params, sendFn) })
 }
 
-// Stop cancels the session and closes its exec stream, unblocking any pending read.
-// It is a no-op when the session does not exist.
+// Stop asks the session to end, and returns at once. It is a no-op when the session does not
+// exist, and when it is already ending.
+//
+// The teardown itself is the session's own goroutine's, for two reasons. Only that goroutine knows
+// how far the exec got: a stop can arrive before the exec exists, while it is being created, or
+// once a shell runs, and each needs a different end. And this is called from the agent's inbound
+// message dispatch, where a wait on Docker would hold up every other message from the controller.
 func (mgr *Manager) Stop(sessionID string) {
 	sess := mgr.getSession(sessionID)
 	if sess == nil {
 		return
 	}
 
-	sess.cancel()
-
-	sess.mu.Lock()
-	stream := sess.stream
-	sess.mu.Unlock()
-
-	if stream != nil {
-		closeErr := stream.Close()
-		if closeErr != nil {
-			logger.L().Warn("termsession: close stream",
-				slog.String("session_id", sessionID),
-				slog.String("err", closeErr.Error()),
-			)
-		}
-	}
+	sess.requestStop()
 }
 
-// StopAll stops every active session. Used on agent disconnect.
+// StopAll asks every active session to end. Used on agent disconnect.
 func (mgr *Manager) StopAll() {
 	mgr.mu.Lock()
-	sessionIDs := make([]string, 0, len(mgr.sessions))
+	sessions := make([]*session, 0, len(mgr.sessions))
 
-	for sessionID := range mgr.sessions {
-		sessionIDs = append(sessionIDs, sessionID)
+	for _, sess := range mgr.sessions {
+		sessions = append(sessions, sess)
 	}
 
 	mgr.mu.Unlock()
 
-	for _, sessionID := range sessionIDs {
-		mgr.Stop(sessionID)
+	for _, sess := range sessions {
+		sess.requestStop()
+	}
+}
+
+// Wait waits for every session's goroutine to finish, teardown included, or for ctx to end. An agent
+// that is shutting down calls it after StopAll: a teardown cut off by the process exiting leaves the
+// shell it was ending behind.
+func (mgr *Manager) Wait(ctx context.Context) error {
+	done := make(chan struct{})
+
+	go func() {
+		mgr.running.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("wait for terminal sessions to end: %w", ctx.Err())
 	}
 }
 
@@ -246,43 +346,24 @@ func (mgr *Manager) run(
 		delete(mgr.sessions, sessionID)
 		mgr.mu.Unlock()
 	}()
-	defer sess.cancel()
 
-	stream, execID, shell, tried, startErr := mgr.negotiateShell(ctx, containerID, params)
+	// The connection going away is a request to end like any other: the process must not outlive
+	// the controller's ability to reach it.
+	stopWatching := context.AfterFunc(ctx, sess.requestStop)
+	defer stopWatching()
+
+	// Negotiation does not run on ctx. Canceling an exec create or attach part-way can leave a
+	// process started on the daemon with no handle left to end it; a stop is seen between
+	// candidates instead, and an exec that did start is then ended properly.
+	negotiateCtx, cancelNegotiate := context.WithTimeout(
+		context.WithoutCancel(ctx), mgr.timing.negotiate)
+	stream, execID, shell, tried, startErr := mgr.negotiateShell(
+		negotiateCtx, sess, sessionID, containerID, params)
+
+	cancelNegotiate()
+
 	if startErr != nil {
-		if ctx.Err() != nil {
-			sendTerminalEnd(
-				&wire.TerminalEndPayload{SessionID: sessionID, Reason: reasonStopped},
-				sendFn,
-			)
-
-			return
-		}
-
-		sendTerminalEnd(&wire.TerminalEndPayload{
-			SessionID: sessionID,
-			Reason:    "shell_not_found",
-			Code:      wire.ErrorCodeShellNotFound,
-			Message:   fmt.Sprintf("tried %s: %s", strings.Join(tried, ", "), startErr.Error()),
-			Tried:     shellProbes(params, tried, false),
-		}, sendFn)
-
-		return
-	}
-
-	if ctx.Err() != nil {
-		closeErr := stream.Close()
-		if closeErr != nil {
-			logger.L().Warn("termsession: close stream after cancel",
-				slog.String("session_id", sessionID),
-				slog.String("err", closeErr.Error()),
-			)
-		}
-
-		sendTerminalEnd(
-			&wire.TerminalEndPayload{SessionID: sessionID, Reason: reasonStopped},
-			sendFn,
-		)
+		sendTerminalEnd(notStartedEnd(sessionID, params, tried, startErr), sendFn)
 
 		return
 	}
@@ -292,28 +373,228 @@ func (mgr *Manager) run(
 	sess.execID = execID
 	sess.mu.Unlock()
 
-	mgr.applySize(ctx, sess, sessionID)
+	// A stop that arrived during negotiation still finds a started process, and it gets the whole
+	// teardown: closing the stream alone would leave the shell running with nothing attached.
+	if !sess.stopRequested() {
+		mgr.applySize(ctx, sess, sessionID)
 
-	startedErr := sendFn(wire.TypeTerminalStarted, wire.TerminalStartedPayload{
-		SessionID: sessionID,
-		Shell:     shell,
-		Tried:     shellProbes(params, tried, true),
-	})
-	if startedErr != nil {
-		logger.L().Warn("termsession: send started",
+		startedErr := sendFn(wire.TypeTerminalStarted, wire.TerminalStartedPayload{
+			SessionID: sessionID,
+			Shell:     shell,
+			Tried:     shellProbes(params, tried, true),
+		})
+		if startedErr != nil {
+			logger.L().Warn("termsession: send started",
+				slog.String("session_id", sessionID),
+				slog.String("err", startedErr.Error()),
+			)
+		}
+	}
+
+	sendTerminalEnd(mgr.attend(ctx, sess, sessionID, containerID, execID, stream, sendFn), sendFn)
+}
+
+// notStartedEnd is the end of a session whose negotiation started no process.
+func notStartedEnd(
+	sessionID string,
+	params wire.TerminalStartParams,
+	tried []string,
+	startErr error,
+) *wire.TerminalEndPayload {
+	if errors.Is(startErr, errStopRequested) {
+		return &wire.TerminalEndPayload{
+			SessionID:      sessionID,
+			Reason:         reasonStopped,
+			ProcessOutcome: wire.ProcessNotStarted,
+		}
+	}
+
+	return &wire.TerminalEndPayload{
+		SessionID:      sessionID,
+		Reason:         "shell_not_found",
+		Code:           wire.ErrorCodeShellNotFound,
+		Message:        fmt.Sprintf("tried %s: %s", strings.Join(tried, ", "), startErr.Error()),
+		Tried:          shellProbes(params, tried, false),
+		ProcessOutcome: wire.ProcessNotStarted,
+	}
+}
+
+// attend pumps the session's output until the session ends — on its own, or because it was asked
+// to — and returns the terminal.end describing it. The end is built after the final inspect, and
+// after the pump has delivered everything the process wrote, so no output frame can follow it.
+func (mgr *Manager) attend(
+	ctx context.Context,
+	sess *session,
+	sessionID, containerID, execID string,
+	stream io.ReadWriteCloser,
+	sendFn SendFn,
+) *wire.TerminalEndPayload {
+	pumped := make(chan struct{})
+
+	go func() {
+		defer close(pumped)
+
+		pump(sess, sessionID, stream, sendFn)
+	}()
+
+	// Detached: a disconnect that ended ctx is one of the reasons to tear down, so it must not also
+	// cut the teardown short. The deadline is what bounds it.
+	endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mgr.timing.teardown)
+	defer cancel()
+
+	end := &wire.TerminalEndPayload{SessionID: sessionID}
+
+	var state processState
+
+	select {
+	case <-pumped:
+		end.Reason = reasonEOF
+
+		state = mgr.awaitExit(endCtx, execID, mgr.timing.exitSettle)
+		if state.outcome == wire.ProcessRunning {
+			// The stream ended under a process that is still alive. Nothing can reach it once
+			// this session is gone, so it is ended rather than left behind.
+			state = mgr.teardown(endCtx, sessionID, containerID, execID, stream)
+		}
+	case <-sess.stop:
+		end.Reason = reasonStopped
+		state = mgr.teardown(endCtx, sessionID, containerID, execID, stream)
+	}
+
+	closeErr := stream.Close()
+	if closeErr != nil {
+		logger.L().Warn("termsession: close stream",
 			slog.String("session_id", sessionID),
-			slog.String("err", startedErr.Error()),
+			slog.String("err", closeErr.Error()),
 		)
 	}
 
-	mgr.pump(ctx, sessionID, execID, stream, sendFn)
+	<-pumped
+
+	end.ProcessOutcome = state.outcome
+	end.ExitCode = state.exitCode
+
+	return end
+}
+
+// teardown ends a session's process inside ctx's deadline, and reports what it established.
+//
+// End-of-transmission first: a shell at its prompt exits on it. One that does not — a program in
+// the foreground, a shell set to ignore EOF — is sent SIGHUP, which is what a closing terminal
+// sends. The signal cannot use the PID ExecInspect reports, which is the host's, so a second exec
+// finds the session's processes from inside the container by the marker in their environment.
+func (mgr *Manager) teardown(
+	ctx context.Context,
+	sessionID, containerID, execID string,
+	stream io.Writer,
+) processState {
+	_, writeErr := stream.Write([]byte{endOfTransmission})
+	if writeErr != nil {
+		// Expected when the stream is already gone; the hangup does not need it.
+		logger.L().Debug("termsession: write end-of-transmission",
+			slog.String("session_id", sessionID),
+			slog.String("err", writeErr.Error()),
+		)
+	}
+
+	state := mgr.awaitExit(ctx, execID, mgr.timing.eotGrace)
+	if state.outcome == wire.ProcessExited || ctx.Err() != nil {
+		return state
+	}
+
+	// Still running, or an inspect that failed and so says nothing either way: signal it.
+	hangupErr := mgr.hangup(ctx, containerID, sessionID)
+	if hangupErr != nil {
+		logger.L().Warn("termsession: the shell did not exit on end-of-transmission and could "+
+			"not be signaled",
+			slog.String("session_id", sessionID),
+			slog.String("err", hangupErr.Error()),
+		)
+	}
+
+	if ctx.Err() != nil {
+		return processState{outcome: wire.ProcessUnknown}
+	}
+
+	return mgr.awaitExit(ctx, execID, mgr.timing.hangupGrace)
+}
+
+// awaitExit inspects the exec until it reads as exited, the grace runs out or ctx does, and
+// reports the answer it ended on. A failed inspect ends the wait as unknown: it says nothing about
+// the process, and asking again would spend the budget the rest of the teardown needs.
+func (mgr *Manager) awaitExit(
+	ctx context.Context,
+	execID string,
+	grace time.Duration,
+) processState {
+	deadline := time.Now().Add(grace)
+
+	for {
+		running, exitCode, inspectErr := mgr.runner.ContainerExecInspect(ctx, execID)
+
+		switch {
+		case inspectErr != nil:
+			return processState{outcome: wire.ProcessUnknown}
+		case !running:
+			return processState{outcome: wire.ProcessExited, exitCode: &exitCode}
+		}
+
+		wait := min(mgr.timing.poll, time.Until(deadline))
+		if wait <= 0 {
+			return processState{outcome: wire.ProcessRunning}
+		}
+
+		select {
+		case <-ctx.Done():
+			return processState{outcome: wire.ProcessUnknown}
+		case <-time.After(wait):
+		}
+	}
+}
+
+// hangup sends SIGHUP to every process in the container that carries the session's marker.
+func (mgr *Manager) hangup(ctx context.Context, containerID, sessionID string) error {
+	if !sessionIDPattern.MatchString(sessionID) {
+		return errUnmarkableSession
+	}
+
+	exitCode, runErr := mgr.runner.ContainerExecRun(
+		ctx, containerID, []string{"sh", "-c", hangupScript(sessionID)})
+
+	switch {
+	case runErr != nil && isShellNotFoundMessage(runErr):
+		return errNoShell
+	case runErr != nil:
+		return fmt.Errorf("signal the session's processes: %w", runErr)
+	case isShellNotFoundExit(exitCode):
+		return errNoShell
+	}
+
+	return nil
+}
+
+// hangupScript signals every process whose environment carries this session's marker: the shell,
+// and whatever it started, which inherited it. The script's own environment does not carry it —
+// the marker is only in its arguments — so it never signals itself.
+//
+// The match is a substring of the environ file read through a command substitution, which drops
+// the NUL bytes between entries. Every session ID is a UUID (hangup refuses anything else), so no
+// other session's marker can contain this one. It exits 0 so that 126 and 127 mean only that the
+// image has no sh.
+func hangupScript(sessionID string) string {
+	return `m='` + sessionMarkerEnv + `=` + sessionID + `'; ` +
+		`for f in /proc/[0-9]*/environ; do ` +
+		`case "$(cat "$f" 2>/dev/null)" in *"$m"*) p=${f#/proc/}; kill -HUP "${p%/environ}" 2>/dev/null;; esac; ` +
+		`done; exit 0`
 }
 
 // negotiateShell runs params.Cmd directly when set, otherwise tries params.Candidates in order
-// until one starts successfully. tried lists the candidates attempted, for the error message.
+// until one starts successfully. tried lists the candidates attempted, for the error message. A
+// stop seen before an attempt ends the negotiation with errStopRequested.
 func (mgr *Manager) negotiateShell(
 	ctx context.Context,
-	containerID string,
+	sess *session,
+	sessionID, containerID string,
 	params wire.TerminalStartParams,
 ) (stream io.ReadWriteCloser, execID, shell string, tried []string, err error) {
 	if params.Cmd != "" {
@@ -327,7 +608,18 @@ func (mgr *Manager) negotiateShell(
 			return nil, "", "", nil, errShellNotFound
 		}
 
-		stream, execID, err = mgr.tryExec(ctx, containerID, argv, params.Cols, params.Rows)
+		if sess.stopRequested() {
+			return nil, "", "", nil, errStopRequested
+		}
+
+		stream, execID, err = mgr.tryExec(
+			ctx,
+			sessionID,
+			containerID,
+			argv,
+			params.Cols,
+			params.Rows,
+		)
 
 		return stream, execID, params.Cmd, []string{params.Cmd}, err
 	}
@@ -339,10 +631,15 @@ func (mgr *Manager) negotiateShell(
 	var errs []error
 
 	for _, candidate := range params.Candidates {
+		if sess.stopRequested() {
+			return nil, "", "", tried, errStopRequested
+		}
+
 		tried = append(tried, candidate)
 
 		stream, execID, err = mgr.tryExec(
 			ctx,
+			sessionID,
 			containerID,
 			[]string{candidate},
 			params.Cols,
@@ -389,7 +686,7 @@ func shellProbes(
 // permission denied) as errShellNotFound so the caller can move on to the next candidate.
 func (mgr *Manager) tryExec(
 	ctx context.Context,
-	containerID string,
+	sessionID, containerID string,
 	argv []string,
 	cols, rows uint16,
 ) (io.ReadWriteCloser, string, error) {
@@ -400,6 +697,7 @@ func (mgr *Manager) tryExec(
 			Cmd:  argv,
 			Cols: uint(cols),
 			Rows: uint(rows),
+			Env:  []string{sessionMarkerEnv + "=" + sessionID},
 		},
 	)
 	if startErr != nil {
@@ -469,15 +767,15 @@ func isShellNotFoundMessage(err error) bool {
 		strings.Contains(msg, "no such file or directory")
 }
 
-func (mgr *Manager) pump(
-	ctx context.Context,
-	sessionID, execID string,
-	stream io.ReadWriteCloser,
+// pump forwards the process's output until its stream ends — on its own, or because attend closed
+// it once the teardown finished.
+func pump(
+	sess *session,
+	sessionID string,
+	stream io.Reader,
 	sendFn SendFn,
 ) {
 	buf := make([]byte, outputChunkSize)
-
-	var readErr error
 
 	for {
 		numRead, err := stream.Read(buf)
@@ -497,47 +795,19 @@ func (mgr *Manager) pump(
 			}
 		}
 
-		if err != nil {
-			readErr = err
-
-			break
+		if err == nil {
+			continue
 		}
+
+		if !errors.Is(err, io.EOF) && !sess.stopRequested() {
+			logger.L().Warn("termsession: read error",
+				slog.String("session_id", sessionID),
+				slog.String("err", err.Error()),
+			)
+		}
+
+		return
 	}
-
-	closeErr := stream.Close()
-	if closeErr != nil {
-		logger.L().Warn("termsession: close stream",
-			slog.String("session_id", sessionID),
-			slog.String("err", closeErr.Error()),
-		)
-	}
-
-	reason := "eof"
-	if ctx.Err() != nil {
-		reason = reasonStopped
-	}
-
-	if !errors.Is(readErr, io.EOF) && ctx.Err() == nil {
-		logger.L().Warn("termsession: read error",
-			slog.String("session_id", sessionID),
-			slog.String("err", readErr.Error()),
-		)
-	}
-
-	// Use a background context: the session ctx may already be canceled (Stop path), but
-	// exit-code inspection is a quick call against the still-live Docker daemon.
-	//nolint:contextcheck // session ctx may already be canceled; this call must still run
-	running, exitCode, inspectErr := mgr.runner.ContainerExecInspect(context.Background(), execID)
-
-	var exitCodePtr *int
-	if inspectErr == nil && !running {
-		exitCodePtr = &exitCode
-	}
-
-	sendTerminalEnd(
-		&wire.TerminalEndPayload{SessionID: sessionID, Reason: reason, ExitCode: exitCodePtr},
-		sendFn,
-	)
 }
 
 func sendTerminalEnd(endPayload *wire.TerminalEndPayload, sendFn SendFn) {

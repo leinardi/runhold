@@ -160,6 +160,7 @@ func (mgr *Manager) recordEndAudit(sess *session) {
 		AgentReportedStopped bool   `json:"agentReportedStopped,omitempty"`
 		AgentDisconnected    bool   `json:"agentDisconnected,omitempty"`
 		AttachCount          int    `json:"attachCount"`
+		ProcessOutcome       string `json:"processOutcome"`
 	}
 
 	endedAt := time.Now().UTC()
@@ -172,6 +173,9 @@ func (mgr *Manager) recordEndAudit(sess *session) {
 		AgentReportedStopped: sess.agentReportedStopped,
 		AgentDisconnected:    sess.agentDisconnected,
 		AttachCount:          sess.attachCount,
+		// Unknown unless the agent said otherwise: an end wait that expired, a disconnect and an
+		// older agent all leave the process's fate unreported.
+		ProcessOutcome: string(audit.ProcessOutcomeOf(string(sess.processOutcome))),
 	}
 
 	// When the agent's own account won over the reason the controller asked for, the request is
@@ -193,10 +197,11 @@ func (mgr *Manager) recordEndAudit(sess *session) {
 		Outcome: &audit.Outcome{
 			Kind: audit.KindTerminal,
 			Terminal: &audit.TerminalOutcome{
-				Event:      audit.TerminalEnd,
-				DurationMs: details.DurationMs,
-				ExitCode:   exitCode64(sess.exitCode),
-				EndReason:  audit.EndReasonOf(sess.endReason),
+				Event:          audit.TerminalEnd,
+				DurationMs:     details.DurationMs,
+				ExitCode:       exitCode64(sess.exitCode),
+				EndReason:      audit.EndReasonOf(sess.endReason),
+				ProcessOutcome: audit.ProcessOutcome(details.ProcessOutcome),
 			},
 		},
 		Result:    audit.ResultSuccess,

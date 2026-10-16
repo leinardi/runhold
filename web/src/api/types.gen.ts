@@ -3371,7 +3371,7 @@ export interface paths {
         /**
          * End a terminal session
          * @description Admin only, and audited as `terminal.end_requested` against the caller before anything changes — a session is never stopped without a record of who asked.
-         *     `204` means the controller has stopped managing the session and has asked the node agent to detach from the exec. It does **not** mean the container process exited. Docker does not terminate an exec on detach: a shell exits on end-of-input, while a program still running in the foreground may keep running until it exits on its own. Declared configuration is untouched either way.
+         *     `204` means the controller has stopped managing the session and has asked the node agent to end it. It does not wait for the shell to be gone: the agent tears it down on its own — end-of-input, then `SIGHUP` to whatever still carries the session's marker — and the `terminal.end` audit record says what became of the process (`processOutcome`). An image with no `sh` cannot be signaled, so a program still running there may keep running. The container itself keeps running, and declared configuration is untouched either way.
          *     The session's audit trail records separately, as `terminal.end`, whether the agent confirmed it stopped.
          */
         delete: {
@@ -3385,7 +3385,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description End requested — the controller released the session and asked the agent to detach */
+                /** @description End requested — the controller released the session and asked the agent to end it */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -4611,6 +4611,11 @@ export interface components {
              * @example idle_timeout
              */
             endReason?: string;
+            /**
+             * @description What became of the session's process, on an `end` record. `exited` means an inspect saw it stop, with `exitCode` when one was reported; `running` means it was still running when the agent last looked; `not_started` means no process ever started. `unknown` covers a failed inspect, a teardown that ran out of time, an agent that never answered and one that predates the field. A missing `exitCode` alone proves nothing.
+             * @enum {string}
+             */
+            processOutcome?: "exited" | "running" | "unknown" | "not_started";
         };
         /** @description An operation that did not reach its intent. */
         AuditOutcomeError: {

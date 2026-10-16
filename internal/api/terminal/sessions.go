@@ -120,9 +120,9 @@ func (hdl *Handler) ListSessions(resp http.ResponseWriter, req *http.Request) {
 
 // EndSession handles DELETE /api/terminal/sessions/{sessionId}.
 //
-// 204 means the controller stopped managing the session and asked the agent to detach. It does not
-// mean the container process exited — Docker does not terminate an exec on detach — and the
-// response wording, the confirm copy and the audit record all say so.
+// 204 means the controller stopped managing the session and asked the agent to end it. It does not
+// mean the shell is gone yet — the agent tears it down after answering — and the terminal.end audit
+// record is where what became of the process is said.
 //
 // The record comes first and fails closed: a session is never stopped without a record of who
 // asked. That actor is the caller, which is not necessarily the session's owner, so it is a

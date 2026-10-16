@@ -641,7 +641,7 @@ describe('TerminalSession resume', () => {
 
     const steps = dialog.props('steps') as Array<{ lead?: string; text: string }>
     expect(steps.map((step) => step.lead)).toEqual([
-      'The Runhold session ends, and the node agent is asked to detach from it.',
+      'The Runhold session ends, and so does its shell.',
       'Declared configuration is untouched.',
       undefined,
     ])

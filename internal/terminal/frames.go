@@ -100,7 +100,7 @@ func (sess *session) enqueueStop() {
 
 	// Deliberately not opsCtx. Close cancels that before it ends the sessions, and a stop queued
 	// under it would be discarded by the sender's recheck — so shutdown would forget every
-	// session without ever asking an agent to detach, which is the whole reason StopTerminal runs
+	// session without ever asking an agent to end it, which is the whole reason StopTerminal runs
 	// first. lifecycleCtx is canceled only as the final forced cleanup, after the orderly path
 	// has had its budget.
 	sess.outbound = append(

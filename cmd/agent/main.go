@@ -31,6 +31,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
 	"github.com/leinardi/runhold/internal/agent/composerefresh"
@@ -51,6 +52,11 @@ import (
 )
 
 var errNoPEMCerts = errors.New("no valid PEM certificates found")
+
+// terminalDrainBudget bounds how long an exiting agent waits for its terminal sessions' teardowns:
+// one teardown's four-second budget, and a margin, inside the ten seconds docker stop gives a
+// container before it is killed.
+const terminalDrainBudget = 6 * time.Second
 
 func main() {
 	err := run()
@@ -171,6 +177,18 @@ func run() error {
 	go probe.Run(ctx)
 
 	agentClient.Run(ctx)
+
+	// Disconnecting asked every terminal session to end. Their teardowns are still running, and
+	// exiting under them would leave the shells they are ending behind in their containers.
+	termMgr.StopAll()
+
+	drainCtx, cancelDrain := context.WithTimeout(context.Background(), terminalDrainBudget)
+	defer cancelDrain()
+
+	drainErr := termMgr.Wait(drainCtx)
+	if drainErr != nil {
+		log.Warn("terminal sessions still ending at exit", slog.String("err", drainErr.Error()))
+	}
 
 	return nil
 }

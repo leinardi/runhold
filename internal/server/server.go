@@ -269,7 +269,7 @@ func (srv *Server) StopMaintenance(ctx context.Context) {
 // StopTerminal ends every live terminal session and drains their audit records.
 //
 // It runs first at shutdown, before the maintenance scheduler, the notifier and the HTTP server.
-// The order is not cosmetic: ending a session means asking its agent to detach, and the agent
+// The order is not cosmetic: ending a session means asking its agent to end it, and the agent
 // sockets are the HTTP server's — once that is shut down there is nothing left to ask through.
 func (srv *Server) StopTerminal(ctx context.Context) {
 	err := srv.terminalMgr.Close(ctx)

@@ -227,8 +227,8 @@ function TerminalSection({ onEndSession, onOpenContainer }) {
         </div>
         <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
           <Icon name="info" size={14} />
-          <span>Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing
-            the session and asks the node agent to detach — it does not terminate the container process. Session contents are never recorded.</span>
+          <span>Only the identity that started a session may attach to it; any admin may see one here and end it. Ending ends the session and
+            its shell; the container itself keeps running. Session contents are never recorded.</span>
         </div>
       </div>
   );
