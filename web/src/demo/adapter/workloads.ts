@@ -429,7 +429,7 @@ function workloadMatchesSearch(w: Workload, search: string): boolean {
   if (!search) return true
   const needle = search.toLowerCase()
 
-  return [w.name, w.imageRef, ...w.nodes, ...(w.imageRefs ?? [])]
+  return [w.name, w.project ?? '', w.imageRef, ...w.nodes, ...(w.imageRefs ?? [])]
     .some(v => v.toLowerCase().includes(needle))
 }
 

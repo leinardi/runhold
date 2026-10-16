@@ -124,21 +124,72 @@ func TestProject_TombstonedServiceDoesNotSustainInUse(t *testing.T) {
 	w.addService("svc-ghost", "ghost", nil,
 		[]wire.ObjectRef{{ID: "cfg-ghost"}}, nil)
 
-	err := w.queries.UpsertResourceTombstone(w.ctx, &db.UpsertResourceTombstoneParams{
-		Kind:        "service",
-		ResourceID:  "svc-ghost",
-		Version:     1,
-		CollectedAt: w.now.Format(time.RFC3339),
-	})
-	if err != nil {
-		t.Fatalf("tombstone service: %v", err)
-	}
+	w.tombstoneService("svc-ghost")
 
 	got := w.project().Configs["cfg-ghost"]
 
 	if got.SafeToRemove != consumers.SafetySafe {
 		t.Errorf("a tombstoned service must not sustain in-use: got %q (%+v)",
 			got.SafeToRemove, got.UsedBy)
+	}
+}
+
+// TestProject_TaskContainerCountsAsItsService: a Swarm task's container and the service it runs
+// for are one workload, so the network both of them use lists the service once rather than the
+// service and its task. An orphaned task container — its service unknown or tombstoned — still
+// holds the network, and stays a container consumer. Either way the network is in use.
+func TestProject_TaskContainerCountsAsItsService(t *testing.T) {
+	cases := []struct {
+		name string
+		// arrange adds the service the task container names, or does not.
+		arrange  func(w *world)
+		wantType consumers.ConsumerType
+		wantID   string
+	}{
+		{
+			name: "a live service",
+			arrange: func(w *world) {
+				w.addService("svc-web", "web", []wire.ObjectRef{{ID: "net-app"}}, nil, nil)
+			},
+			wantType: consumers.ConsumerService,
+			wantID:   "svc-web",
+		},
+		{
+			name:     "a service never seen",
+			arrange:  func(*world) {},
+			wantType: consumers.ConsumerContainer,
+			wantID:   "task-web-1",
+		},
+		{
+			name: "a tombstoned service",
+			arrange: func(w *world) {
+				w.addService("svc-web", "web", []wire.ObjectRef{{ID: "net-app"}}, nil, nil)
+				w.tombstoneService("svc-web")
+			},
+			wantType: consumers.ConsumerContainer,
+			wantID:   "task-web-1",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := fullyCoveredSingleHost(t)
+			w.sessions.Authority = agentA
+			w.addNetwork("net-app", "app", agentA)
+			w.addTaskContainer("task-web-1", "svc-web", []wire.ObjectRef{{ID: "net-app"}})
+			tc.arrange(w)
+
+			got := w.project().Networks["net-app"]
+
+			if got.SafeToRemove != consumers.SafetyInUse {
+				t.Errorf("safety = %q (%s), want in-use", got.SafeToRemove, got.UnknownReason)
+			}
+
+			if len(got.UsedBy) != 1 || got.UsedBy[0].Type != tc.wantType ||
+				got.UsedBy[0].ID != tc.wantID {
+				t.Errorf("used by = %+v, want only %s %q", got.UsedBy, tc.wantType, tc.wantID)
+			}
+		})
 	}
 }
 

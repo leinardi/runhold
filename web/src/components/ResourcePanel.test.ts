@@ -96,6 +96,21 @@ describe('ResourcePanel', () => {
     expect(text()).toContain('web')
   })
 
+  // The controller attributes a Swarm task's container to its service, so a network that service's
+  // task is attached to arrives as one consumer. The heading counts what the list shows — one
+  // workload, linked to the service rather than to its task.
+  it('counts a service and its task container as the one workload they are', async () => {
+    mountDrawer({
+      target: target({ consumers: [{ type: 'service', id: 'svc-1', name: 'api' }] }),
+      mode: 'consumers',
+    })
+    await flushPromises()
+
+    expect(text()).toContain('1 workload declares this network')
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.rescon__row')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/workloads/svc-1'])
+  })
+
   // An inspect is a round trip to a node. Opening the panel to read the consumer list should not
   // cost one, so nothing is fetched until the Inspect tab is actually shown.
   it('fetches nothing until the Inspect tab is opened', async () => {

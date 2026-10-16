@@ -111,10 +111,11 @@ Every tab's Actions column offers the same read-only pair, plus removal where th
 Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Actions.
 
 > **Implementation availability:** live as of v0.6. **Used by** and **Safe to remove?** combine
-> container attachments with Swarm service references. Missing, stale, or offline-agent inventory
-> renders safety as **Unknown**, never as safe. Compose project-level declarations arrive in
-> v0.6 Phase 6.2, so a network declared only by a fully-stopped Compose project still reads as
-> unused until then.
+> container attachments with Swarm service references. A Swarm task's container counts as its
+> service, so a service and its tasks are one consumer; a task container whose service is gone stays
+> a container consumer. Missing, stale, or offline-agent inventory renders safety as **Unknown**,
+> never as safe. Compose project-level declarations arrive in v0.6 Phase 6.2, so a network declared
+> only by a fully-stopped Compose project still reads as unused until then.
 
 Actions: Inspect · Show consumers (attached containers and services) · Remove if unused — see
 [Shared actions](#shared-actions).

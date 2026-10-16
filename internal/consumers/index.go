@@ -317,13 +317,11 @@ func composeLabelIndex(snap *snapshot) (
 // network attachment and still mounts its volume, and removing either out from under it would break
 // it the moment it starts again.
 func (idx *consumerIndex) addContainerConsumers(snap *snapshot) {
+	services := liveServicesByID(snap)
+
 	for cIdx := range snap.containers {
 		cont := &snap.containers[cIdx]
-		consumer := Consumer{
-			Type: ConsumerContainer,
-			ID:   cont.ContainerID,
-			Name: cont.Name,
-		}
+		consumer := containerConsumer(cont, services)
 		agentID := cont.AgentID.String
 
 		for _, ref := range decodeObjectRefs(cont.NetworksJSON) {
@@ -342,6 +340,39 @@ func (idx *consumerIndex) addContainerConsumers(snap *snapshot) {
 			idx.addVolume(VolumeKey{VolumeName: mnt.Name, AgentID: agentID}, consumer)
 		}
 	}
+}
+
+// containerConsumer is who a container's observed use is attributed to.
+//
+// A Swarm task's container is its service's. The service is the workload an operator acts on, and
+// it declares much of the same use itself, so naming the task container as well would list one
+// workload twice and count it twice. A task container whose service is unknown or tombstoned stays
+// a container consumer: its use is real, and nothing else would report it. Only the identity moves
+// — the resource is in use either way.
+func containerConsumer(cont *db.Container, services map[string]*db.Service) Consumer {
+	if cont.SwarmServiceID.Valid {
+		svc, ok := services[cont.SwarmServiceID.String]
+		if ok {
+			return Consumer{Type: ConsumerService, ID: svc.ServiceID, Name: svc.Name}
+		}
+	}
+
+	return Consumer{Type: ConsumerContainer, ID: cont.ContainerID, Name: cont.Name}
+}
+
+// liveServicesByID indexes the services that still exist: every row the controller has not
+// tombstoned.
+func liveServicesByID(snap *snapshot) map[string]*db.Service {
+	services := make(map[string]*db.Service, len(snap.services))
+
+	for sIdx := range snap.services {
+		svc := &snap.services[sIdx]
+		if !snap.tombstonedServices[svc.ServiceID] {
+			services[svc.ServiceID] = svc
+		}
+	}
+
+	return services
 }
 
 // addServiceConsumers attributes Swarm service declarations.

@@ -116,8 +116,8 @@ sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-ur
 [ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ⇅ Attention first ▾   ✕ Clear filters   7 of 14
 ```
 
-- **Search** (role 1) — live substring match against name, image reference, and node name. The `✕`
-  button clears the input.
+- **Search** (role 1) — live substring match against name, project, image reference, and node
+  name. The `✕` button clears the input.
 - **Quick filters** (role 2) — the page's one exclusive axis: mutually exclusive status filters,
   segmented in a single track with live counts:
   - **All** — no filter applied.

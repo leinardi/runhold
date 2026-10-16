@@ -306,6 +306,8 @@ func TestWorkloads_SearchAndFiltersNarrowTheSet(t *testing.T) {
 		{"by project", "?project=media", []string{"web"}},
 		{"by name substring", "?search=db", []string{"db"}},
 		{"by image", "?search=postgres", []string{"db"}},
+		// The project is on the card beside the name, so searching it finds the workload.
+		{"by project in search", "?search=shop", []string{"db"}},
 	}
 
 	for _, testCase := range cases {

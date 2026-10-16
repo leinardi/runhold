@@ -403,8 +403,9 @@ func applyFilters(all []workload, flt *filters) []workload {
 	return result
 }
 
-// matchesSearch matches name, image reference and node name — the three things an operator has in
-// front of them when they go looking for a workload.
+// matchesSearch matches name, project, image reference and node name — the things an operator has
+// in front of them when they go looking for a workload. The project is on the card, beside the
+// name, so a search that ignored it would miss what the operator can see.
 func matchesSearch(wkl *workload, search string) bool {
 	if search == "" {
 		return true
@@ -412,10 +413,7 @@ func matchesSearch(wkl *workload, search string) bool {
 
 	needle := strings.ToLower(search)
 
-	// Name, image and node, exactly as ui/workloads.md defines the search box. Not the project:
-	// that is its own filter parameter, and folding it in here would make a project name match
-	// workloads the operator did not search for.
-	haystacks := append([]string{wkl.Name, wkl.ImageRef}, wkl.Nodes...)
+	haystacks := append([]string{wkl.Name, wkl.Project, wkl.ImageRef}, wkl.Nodes...)
 	haystacks = append(haystacks, wkl.ImageRefs...)
 
 	for _, value := range haystacks {

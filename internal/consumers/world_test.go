@@ -333,6 +333,40 @@ func (w *world) addContainer(
 	}
 }
 
+// addTaskContainer adds a Swarm task's container: one carrying its service's ID.
+func (w *world) addTaskContainer(containerID, serviceID string, nets []wire.ObjectRef) {
+	w.t.Helper()
+
+	err := w.queries.UpsertContainer(w.ctx, &db.UpsertContainerParams{
+		ContainerID:    containerID,
+		AgentID:        sql.NullString{String: agentA, Valid: true},
+		Name:           containerID,
+		ImageRef:       "nginx:1.27",
+		Status:         "running",
+		CollectedAt:    w.now.Format(time.RFC3339),
+		NetworksJSON:   mustJSON(w.t, nets),
+		MountsJSON:     mustJSON(w.t, []wire.MountRef{}),
+		SwarmServiceID: sql.NullString{String: serviceID, Valid: true},
+	})
+	if err != nil {
+		w.t.Fatalf("upsert task container %q: %v", containerID, err)
+	}
+}
+
+func (w *world) tombstoneService(serviceID string) {
+	w.t.Helper()
+
+	err := w.queries.UpsertResourceTombstone(w.ctx, &db.UpsertResourceTombstoneParams{
+		Kind:        "service",
+		ResourceID:  serviceID,
+		Version:     1,
+		CollectedAt: w.now.Format(time.RFC3339),
+	})
+	if err != nil {
+		w.t.Fatalf("tombstone service %q: %v", serviceID, err)
+	}
+}
+
 func (w *world) addService(serviceID, name string, netRefs, cfgRefs, secRefs []wire.ObjectRef) {
 	w.t.Helper()
 
