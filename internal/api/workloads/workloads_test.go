@@ -552,6 +552,168 @@ func TestWorkloads_JobStateComesFromItsTasks(t *testing.T) {
 	}
 }
 
+// TestWorkloads_PendingServiceIsNotFailed: a replicated service whose tasks are all still on their
+// way to running — waiting for a node, a pull, a start — is pending. It reads failed when a task
+// failed inside the crash-loop window the problems feed uses, and when it has no task at all.
+func TestWorkloads_PendingServiceIsNotFailed(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+
+	cases := []struct {
+		name     string
+		live     []string
+		failedAt time.Time
+		want     string
+	}{
+		{name: "waiting for a node", live: []string{"pending"}, want: "pending"},
+		{name: "preparing and starting", live: []string{"preparing", "starting"}, want: "pending"},
+		{
+			name: "a failure inside the window", live: []string{"pending"},
+			failedAt: now.Add(-5 * time.Minute), want: statusFailed,
+		},
+		{
+			name: "a failure long before the window", live: []string{"pending"},
+			failedAt: now.Add(-2 * time.Hour), want: "pending",
+		},
+		{name: "no task at all", want: statusFailed},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
+			apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "castor"})
+
+			seedService(t, queries, &serviceSeed{
+				id: "svc-1", name: "api", mode: "replicated", image: "api:1",
+				desired: int64(max(len(tc.live), 1)),
+			})
+
+			for idx, current := range tc.live {
+				seedTask(t, queries, &taskSeed{
+					id: fmt.Sprintf("task-%d", idx), serviceID: "svc-1", nodeID: "node-1",
+					image: "api:1", current: current, desired: "running",
+				})
+			}
+
+			if !tc.failedAt.IsZero() {
+				seedTask(t, queries, &taskSeed{
+					id: "task-failed", serviceID: "svc-1", nodeID: "node-1", image: "api:1",
+					current: "rejected", desired: "shutdown", finishedAt: tc.failedAt,
+				})
+			}
+
+			if got := listWorkloads(t, queries, "").Items[0].Status; got != tc.want {
+				t.Errorf("status = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestWorkloads_JobOutcomeIsTerminal: a job is read from its newest attempt per slot, or per node
+// for a global job, whatever that attempt's desired state — Swarm moves a failed job task to desired
+// shutdown, where the live set never sees it. A failed attempt is the job's outcome however long
+// ago it finished, and a newer attempt that succeeded replaces it.
+func TestWorkloads_JobOutcomeIsTerminal(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	slot := int64(1)
+
+	// A one-completion job runs every attempt in slot 0, which inventory stores as NULL: these
+	// attempts carry no slot at all, the way the real ingest path delivers them.
+
+	cases := []struct {
+		name  string
+		mode  string
+		tasks []taskSeed
+		want  string
+	}{
+		{
+			name: "a global job that failed hours ago", mode: "global-job",
+			tasks: []taskSeed{{
+				id: "task-1", current: "failed", desired: "shutdown",
+				createdAt: now.Add(-3 * time.Hour), finishedAt: now.Add(-2 * time.Hour),
+			}},
+			want: statusFailed,
+		},
+		{
+			name: "a replicated job whose every attempt failed long ago", mode: "replicated-job",
+			tasks: []taskSeed{
+				{
+					id: "task-1", slot: &slot, current: "failed", desired: "shutdown",
+					createdAt: now.Add(-50 * time.Hour), finishedAt: now.Add(-50 * time.Hour),
+				},
+				{
+					id: "task-2", slot: &slot, current: "failed", desired: "shutdown",
+					createdAt: now.Add(-49 * time.Hour), finishedAt: now.Add(-49 * time.Hour),
+				},
+			},
+			want: statusFailed,
+		},
+		{
+			name: "a failed attempt then a newer successful one", mode: "replicated-job",
+			tasks: []taskSeed{
+				{
+					id: "task-1", current: "failed", desired: "shutdown",
+					createdAt: now.Add(-10 * time.Minute), finishedAt: now.Add(-9 * time.Minute),
+				},
+				{
+					id: "task-2", current: "complete", desired: "complete",
+					createdAt: now.Add(-8 * time.Minute), finishedAt: now.Add(-7 * time.Minute),
+				},
+			},
+			want: "complete",
+		},
+		{
+			name: "a retried slot completes while another slot's newest attempt failed",
+			mode: "replicated-job",
+			tasks: []taskSeed{
+				{
+					id: "task-1", current: "failed", desired: "shutdown",
+					createdAt: now.Add(-10 * time.Minute), finishedAt: now.Add(-9 * time.Minute),
+				},
+				{
+					id: "task-2", current: "complete", desired: "complete",
+					createdAt: now.Add(-8 * time.Minute), finishedAt: now.Add(-7 * time.Minute),
+				},
+				{
+					id: "task-3", slot: &slot, current: "failed", desired: "shutdown",
+					createdAt: now.Add(-6 * time.Minute), finishedAt: now.Add(-5 * time.Minute),
+				},
+			},
+			want: statusFailed,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
+			apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "castor"})
+
+			seedService(t, queries, &serviceSeed{
+				id: "svc-job", name: "backup-runner", mode: tc.mode, image: "backup:2", desired: 1,
+			})
+
+			for idx := range tc.tasks {
+				task := tc.tasks[idx]
+				task.serviceID, task.nodeID, task.image = "svc-job", "node-1", "backup:2"
+				seedTask(t, queries, &task)
+			}
+
+			if got := listWorkloads(t, queries, "").Items[0].Status; got != tc.want {
+				t.Errorf("status = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestWorkloads_NodeFilterMatchesEveryKindOnTheNode: the node detail lists what runs on one node,
 // whatever kind of workload it is, and matches the node by ID — two nodes can share a hostname.
 func TestWorkloads_NodeFilterMatchesEveryKindOnTheNode(t *testing.T) {
@@ -1377,6 +1539,10 @@ type taskSeed struct {
 	current   string
 	desired   string
 	container string
+	// slot, createdAt and finishedAt are set when a test orders attempts or dates a failure.
+	slot       *int64
+	createdAt  time.Time
+	finishedAt time.Time
 }
 
 func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
@@ -1412,10 +1578,29 @@ func seedTask(t *testing.T, queries *db.Queries, seed *taskSeed) {
 		DesiredState: seed.desired,
 		ContainerID:  sql.NullString{String: seed.container, Valid: seed.container != ""},
 		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+		Slot:         nullSlot(seed.slot),
+		CreatedAt:    nullTime(seed.createdAt),
+		FinishedAt:   nullTime(seed.finishedAt),
 	})
 	if err != nil {
 		t.Fatalf("seed task %q: %v", seed.id, err)
 	}
+}
+
+func nullSlot(slot *int64) sql.NullInt64 {
+	if slot == nil {
+		return sql.NullInt64{}
+	}
+
+	return sql.NullInt64{Int64: *slot, Valid: true}
+}
+
+func nullTime(value time.Time) sql.NullString {
+	if value.IsZero() {
+		return sql.NullString{}
+	}
+
+	return sql.NullString{String: value.UTC().Format(time.RFC3339), Valid: true}
 }
 
 func seedNamedAgent(t *testing.T, queries *db.Queries, agentID, hostname, status string) {

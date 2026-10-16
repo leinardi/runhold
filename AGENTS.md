@@ -115,6 +115,7 @@ missing or stale.
 | `internal/removal` | Whether Runhold supports removing a kind of resource at all — an allowlist, never an exclusion list |
 | `internal/protectoverride` | Records the audit event a manual removal owes when it overrides `runhold.prune.protect` |
 | `internal/problems` | Projects current state into the list an operator should be looking at now |
+| `internal/taskfailure` | Whether a long-running Swarm service's failed tasks mean it is failing now — the crash-loop window the problems feed and the workloads list share |
 | `internal/notify` | Notification engine: event registry, dedup and flap suppression, route matching, delivery |
 | `internal/audit` | Audit events — every mutating action records one |
 

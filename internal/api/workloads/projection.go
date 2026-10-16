@@ -29,6 +29,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecap"
@@ -173,6 +174,13 @@ type lookups struct {
 	// tasksByService groups a service's tasks, which is where its instances' images and nodes come
 	// from — the service row carries the spec, the tasks carry what is actually running.
 	tasksByService map[string][]*db.Task
+	// allTasksByService is every task Swarm retained for a service, shut-down and replaced ones
+	// included. Only status reads it: a job's outcome lives on tasks whose desired state is no
+	// longer complete, and a crash loop on tasks that have already been replaced.
+	allTasksByService map[string][]*db.Task
+	// now is the moment the projection describes, for the questions that depend on how long ago a
+	// task finished.
+	now time.Time
 	// composeAuthority is what each node's configured Compose projects declare. Nil when no
 	// declaration authority is available, which suppresses the orphan flag rather than guessing.
 	composeAuthority *consumers.ComposeAuthority
@@ -226,6 +234,8 @@ func buildLookups(
 		nodeName:             make(map[string]string, len(snap.nodes)),
 		nodeAgent:            make(map[string]string, len(snap.nodes)),
 		tasksByService:       make(map[string][]*db.Task),
+		allTasksByService:    make(map[string][]*db.Task),
+		now:                  time.Now().UTC(),
 		checksByRef:          make(map[string][]db.ImageCheck),
 		releasesByRef:        make(map[string]db.ImageReleaseCheck, len(snap.releaseChecks)),
 		imageDefaults:        defaults,
@@ -285,8 +295,15 @@ func buildLookups(
 	// finished job with no node and no image of its own.
 	for idx := range snap.tasks {
 		task := &snap.tasks[idx]
-		if !task.ServiceID.Valid ||
-			(task.DesiredState != "running" && task.DesiredState != taskStateComplete) {
+		if !task.ServiceID.Valid {
+			continue
+		}
+
+		lkp.allTasksByService[task.ServiceID.String] = append(
+			lkp.allTasksByService[task.ServiceID.String], task,
+		)
+
+		if task.DesiredState != "running" && task.DesiredState != taskStateComplete {
 			continue
 		}
 

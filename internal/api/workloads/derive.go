@@ -20,9 +20,11 @@
 package workloads
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/api/serviceview"
@@ -35,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/rollout"
+	"github.com/leinardi/runhold/internal/taskfailure"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
 
@@ -188,7 +191,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 		// The stack namespace is the Swarm analog of a Compose project: the unit an operator
 		// deployed together and reasons in. Empty for a service deployed outside a stack.
 		Project:      svc.Stack.String,
-		Status:       swarmStatus(svc, tasks),
+		Status:       swarmStatus(svc, lkp),
 		UpdateState:  policyState,
 		RolloutState: svc.UpdateState.String,
 		UpdateReason: policyReason,
@@ -686,17 +689,20 @@ func (g *group) status() string {
 //
 // A service with no desired replicas is stopped rather than failed: scaling to zero is a normal
 // thing to do, and calling it a failure would put it in the operator's needs-attention list forever.
-func swarmStatus(svc *db.Service, tasks []*db.Task) string {
-	// tasks is already filtered to live ones (buildLookups): a shutdown task that failed days ago
-	// says nothing about the service running now.
-	for _, task := range tasks {
+func swarmStatus(svc *db.Service, lkp *lookups) string {
+	// A job is read from its newest attempts, whatever their desired state: Swarm moves a failed
+	// job task to desired shutdown, so the live set never holds the evidence of how a job ended.
+	if isJobMode(svc) {
+		return jobStatus(svc, lkp.allTasksByService[svc.ServiceID])
+	}
+
+	// The live set: a shutdown task that failed days ago says nothing about the service running
+	// now.
+	live := lkp.tasksByService[svc.ServiceID]
+	for _, task := range live {
 		if task.CurrentState == "failed" {
 			return statusFailed
 		}
-	}
-
-	if isJobMode(svc) {
-		return jobStatus(tasks)
 	}
 
 	running := svc.ReplicasRunning.Int64
@@ -718,6 +724,12 @@ func swarmStatus(svc *db.Service, tasks []*db.Task) string {
 	case desired == 0:
 		// Scaled to zero deliberately. Not a failure: it is a state an operator chose.
 		return statusExited
+	case running == 0 && startingUp(live) &&
+		!failedRecently(lkp.allTasksByService[svc.ServiceID], lkp.now):
+		// Every task is still on its way — waiting for a node, a pull, a start. That is pending,
+		// not failed, until a task fails: then the service is failing to start, which the
+		// problems feed reports under the same window.
+		return statusPending
 	case running == 0:
 		return statusFailed
 	case running < desired:
@@ -727,31 +739,144 @@ func swarmStatus(svc *db.Service, tasks []*db.Task) string {
 	}
 }
 
-// jobStatus reports a run-to-completion job's state from its tasks, which have no failed one
-// among them. Its replica counts cannot answer: a finished job runs nothing by design, and reading
-// that as "running < desired" would report every completed job as failed.
-func jobStatus(tasks []*db.Task) string {
-	complete := 0
+// startingUp reports whether a service has live tasks and every one is still before running.
+func startingUp(live []*db.Task) bool {
+	if len(live) == 0 {
+		return false
+	}
 
+	for _, task := range live {
+		if !preRunningStates[task.CurrentState] {
+			return false
+		}
+	}
+
+	return true
+}
+
+// preRunningStates are Swarm's task states between being created and running.
+var preRunningStates = map[string]bool{
+	"new": true, "pending": true, "assigned": true, "accepted": true,
+	"ready": true, "preparing": true, "starting": true,
+}
+
+// failedRecently reports whether any of a long-running service's tasks failed or was rejected
+// inside the crash-loop window (taskfailure.Window).
+func failedRecently(tasks []*db.Task, now time.Time) bool {
 	for _, task := range tasks {
-		switch task.CurrentState {
-		case statusRunning:
-			return statusRunning
-		case taskStateComplete:
+		if taskfailure.IsFailure(task) && taskfailure.FinishedRecently(task, now) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// jobStatus reports a run-to-completion job's state from the newest attempt in each slot (a
+// replicated job) or on each node (a global job). Its replica counts cannot answer: a finished job
+// runs nothing by design, and reading that as "running < desired" would report every completed job
+// as failed.
+//
+// An attempt that failed or was rejected makes the job failed for as long as Swarm retains it, with
+// no window: a job's outcome is terminal and does not expire. A retry is a newer attempt in the
+// same slot, so a job that failed once and then succeeded reads complete.
+func jobStatus(svc *db.Service, tasks []*db.Task) string {
+	newest := newestAttempts(tasks, isGlobalMode(svc))
+
+	var complete, starting int
+
+	running := false
+
+	for _, task := range newest {
+		switch {
+		case taskfailure.IsFailure(task):
+			return statusFailed
+		case task.CurrentState == statusRunning:
+			running = true
+		case task.CurrentState == taskStateComplete:
 			complete++
+		case preRunningStates[task.CurrentState]:
+			starting++
 		}
 	}
 
 	switch {
-	case len(tasks) == 0:
+	case len(newest) == 0:
 		// Its tasks have aged out of Swarm's history: nothing runs, and nothing says it failed.
 		return statusExited
-	case complete == len(tasks):
+	case running:
+		return statusRunning
+	case complete == len(newest):
 		return statusComplete
-	default:
-		// Assigned, preparing, starting: on its way to running.
+	case starting > 0:
 		return statusPending
+	default:
+		// Shut down or orphaned before finishing, and not failed: it ended without completing.
+		return statusExited
 	}
+}
+
+// newestAttempts is the newest task per slot, or per node for a global job.
+//
+// A replicated job's slot is read even when it is stored as unset: Swarm numbers a job's slots from
+// 0, inventory stores slot 0 as NULL, and the common one-completion job runs every attempt in that
+// slot. Treating a NULL as "no slot" would make each attempt its own, so a retry that succeeded
+// would never replace the failure before it. A global-job task with no node is its own attempt.
+func newestAttempts(tasks []*db.Task, byNode bool) []*db.Task {
+	newest := map[string]*db.Task{}
+
+	var order []string
+
+	for _, task := range tasks {
+		key := fmt.Sprintf("slot:%d", task.Slot.Int64)
+
+		if byNode {
+			key = "task:" + task.TaskID
+			if task.NodeID.String != "" {
+				key = "node:" + task.NodeID.String
+			}
+		}
+
+		current, seen := newest[key]
+		if !seen {
+			order = append(order, key)
+		}
+
+		if !seen || newerAttempt(task, current) {
+			newest[key] = task
+		}
+	}
+
+	attempts := make([]*db.Task, 0, len(order))
+	for _, key := range order {
+		attempts = append(attempts, newest[key])
+	}
+
+	return attempts
+}
+
+// newerAttempt reports whether candidate was created after current. Swarm creates each attempt as a
+// new task, so creation time orders them. A tie at the stored second is broken by the row ID, which
+// is the order Runhold first saw the tasks in — not by the raft version, which an older task keeps
+// raising with every status update after its replacement exists.
+func newerAttempt(candidate, current *db.Task) bool {
+	candidateAt, candidateOK := parseTaskTime(candidate.CreatedAt.String)
+	currentAt, currentOK := parseTaskTime(current.CreatedAt.String)
+
+	switch {
+	case candidateOK && currentOK && !candidateAt.Equal(currentAt):
+		return candidateAt.After(currentAt)
+	case candidateOK != currentOK:
+		return candidateOK
+	default:
+		return candidate.ID > current.ID
+	}
+}
+
+func parseTaskTime(value string) (time.Time, bool) {
+	parsed, err := time.Parse(time.RFC3339, value)
+
+	return parsed, err == nil
 }
 
 // isJobMode reports whether a service runs to completion rather than staying up.

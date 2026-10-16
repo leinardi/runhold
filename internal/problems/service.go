@@ -26,16 +26,8 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/rollout"
+	"github.com/leinardi/runhold/internal/taskfailure"
 )
-
-// taskFailureWindow bounds how long a service's failed tasks keep it on the dashboard.
-//
-// It is a constant rather than a setting because it is not a policy an operator would tune: it
-// answers "is this service failing tasks right now", and the alternative — no window at all — would
-// pin a service that recovered last week to the dashboard until task retention expired, since
-// tasks.current_state is never rewritten once terminal. A service that is *still* short of its
-// replicas is reported as a replica deficit instead, which has no window and no such problem.
-const taskFailureWindow = 30 * time.Minute
 
 // serviceProblems reports what is wrong with the Swarm services themselves: a replica shortfall, a
 // rollback still in progress, or tasks failing under a service that is otherwise at strength.
@@ -68,7 +60,7 @@ func serviceProblems(snap *Snapshot, opts *Options) []Problem {
 			continue
 		}
 
-		recent := recentFailures(failuresByService[svc.ServiceID], opts.Now)
+		recent := taskfailure.Recent(failuresByService[svc.ServiceID], opts.Now)
 		if len(recent) > 0 {
 			found = append(found, taskFailedProblem(svc, recent))
 		}
@@ -173,25 +165,6 @@ func groupFailedTasks(tasks []db.Task) map[string][]db.Task {
 	}
 
 	return byService
-}
-
-// recentFailures keeps the failures that finished inside taskFailureWindow. A task with no finish
-// time recorded is not counted: without one there is no evidence it failed recently, and treating
-// an unknown time as recent is how a long-dead task becomes a permanent dashboard row.
-func recentFailures(tasks []db.Task, now time.Time) []db.Task {
-	cutoff := now.Add(-taskFailureWindow)
-	recent := make([]db.Task, 0, len(tasks))
-
-	for idx := range tasks {
-		finished, ok := parseTime(tasks[idx].FinishedAt)
-		if !ok || finished.Before(cutoff) {
-			continue
-		}
-
-		recent = append(recent, tasks[idx])
-	}
-
-	return recent
 }
 
 func firstFailureReason(tasks []db.Task) string {
