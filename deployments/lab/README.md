@@ -173,7 +173,7 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 | `rhlab_global-job` | global job, completed |
 | `rhlab_failed` | 0/1, one task failed with `non-zero exit (1)` and no restart (`condition: none`) |
 | `rhlab_pending` | 0/1, task pending: `no suitable node` (unsatisfiable placement constraint) |
-| `rhlab_stale-digest` | pinned to the registry's `app:stable` digest at deploy; stale after `make lab-bump` |
+| `rhlab_stale-digest` | declares `app:stable`, which `docker stack deploy` pins to the registry's digest; up to date until `make lab-bump`, then stale and refreshable |
 | `rhlab_outdated` | `alpine:3.18.0` |
 | `rhlab_bash` | `bash:5.2`; mounts the stack's volume, secret and config |
 | `rhlab_no-shell` | `traefik/whoami`, host-mode port 5057 |

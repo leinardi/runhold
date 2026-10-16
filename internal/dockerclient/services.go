@@ -26,9 +26,9 @@ import (
 	"time"
 
 	"github.com/moby/moby/api/types/swarm"
-)
 
-const labelStackNamespace = "com.docker.stack.namespace"
+	"github.com/leinardi/runhold/internal/stacklabels"
+)
 
 // ServiceInfo holds Swarm service facts. Manager-only; calling on a worker returns an error.
 type ServiceInfo struct {
@@ -129,7 +129,7 @@ func serviceInfoFromSwarm(
 		ImageRef:          imageRef,
 		ImageDigest:       imageDigest,
 		DeclaredImageRef:  declaredImageRef,
-		Stack:             svc.Spec.Labels[labelStackNamespace],
+		Stack:             svc.Spec.Labels[stacklabels.Namespace],
 		Ports:             formatServicePorts(svc.Endpoint.Ports),
 		Labels:            svc.Spec.Labels,
 		CollectedAt:       collectedAt,

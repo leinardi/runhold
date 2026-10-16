@@ -91,6 +91,18 @@ exists and never changes a tag. A resource with `runhold.update: disabled` repor
 status as `disabled` too, since that label means "ignore for update and image checks";
 `monitor-only` is checked normally.
 
+## Labels Runhold Reads but Never Writes
+
+Some labels belong to the tooling that deployed a resource. Runhold reads them and never writes
+them:
+
+- `com.docker.stack.namespace` — the stack a Swarm resource belongs to.
+- `com.docker.stack.image` — the image reference a stack file declared, before `docker stack
+  deploy` pinned the resolved digest into the service spec. It is the service's declared reference
+  when it names no digest and names the image the spec runs ([Image intelligence
+  §9.3](images.md#93-digest-pinned-images)).
+- `com.docker.compose.*` — the Compose project and service a container belongs to.
+
 ## Label Policy
 
 Labels are optional but strongly recommended for explicit policy.

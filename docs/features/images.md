@@ -51,12 +51,17 @@ repo/image@sha256:abc...
 repo/image:tag@sha256:abc...
 ```
 
-Heads-up:
+Docker Swarm resolves tags to `tag@sha256:digest` in the service spec, so the spec alone cannot
+say whether a digest was declared or resolved. Rule:
 
-- Docker Swarm often resolves tags internally to `tag@sha256:digest`.
-- A tool may not always know whether the digest was intentionally declared by the user or resolved
-  by Swarm.
-- Optional labels can make the intended policy explicit.
+- A Swarm service whose `com.docker.stack.image` label (written by `docker stack deploy` with the
+  reference the stack file declared) names no digest, and whose base reference (registry,
+  repository and tag) equals the spec's, declares that label's reference: it is a floating tag,
+  checked and refreshable like any other.
+- A label that names a digest, or names a different image than the spec runs, is not that evidence,
+  and the spec's pin stands.
+- A `runhold.declared-image` label outranks both, as the operator's most specific statement.
+- A refresh still writes only the spec's digest (`base@newDigest`); the label is never written.
 
 ### 9.4 Image Policy Labels
 

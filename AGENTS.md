@@ -78,6 +78,7 @@ missing or stale.
 | `internal/composeauth` | What the agent may hand the Compose CLI when `--pull always` needs a registry credential |
 | `internal/composecli` | Agent-side preflight: everything that must be true before `compose up` may run |
 | `internal/composelabels` | Names the `com.docker.compose.*` labels Compose stamps — read, never written |
+| `internal/stacklabels` | Names the `com.docker.stack.*` labels `docker stack deploy` stamps — read, never written |
 | `internal/labels` | Central reader for `runhold.*` container and service labels |
 | `internal/runtimestats` | On-demand container CPU and memory samples through the agents, retained nowhere |
 | `internal/terminal` | Controller-side browser terminal sessions: resolution, hub routing, lifetime, audit |

@@ -604,6 +604,10 @@ Status: Immutable digest-pinned image
 Available action: none
 ```
 
+A stack service is not digest-pinned just because its spec carries the digest `docker stack deploy`
+resolved: when its `com.docker.stack.image` label names the same image without a digest, that tag is
+its declared reference ([Image intelligence §9.3](../images.md#93-digest-pinned-images)).
+
 The explanation for why an image can or cannot update should be first-class.
 
 ## Related

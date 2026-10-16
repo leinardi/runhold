@@ -150,14 +150,15 @@ EOF
 }
 
 up_swarm() {
-	local name app_image
+	local name
 	for name in "$IMG_ALPINE" "$IMG_ALPINE_OLD" "$IMG_BUSYBOX" "$IMG_BASH" "$IMG_WHOAMI" "$IMG_PAUSE"; do
 		ensure_image "$name"
 	done
 	registry_up
-	# The stale-digest service pins the digest the registry served for app:stable, so a later bump
-	# leaves its spec behind.
-	app_image="$APP_REF@$(resolve_digest "$APP_REF" | sed 's/.*@//')"
+	# The stale-digest service declares the plain app:stable tag. docker stack deploy resolves it and
+	# pins the digest the registry served into the spec, keeping the tag in com.docker.stack.image,
+	# so a later bump leaves the spec behind while the declaration still floats: the shape of every
+	# real stack service, and the one Runhold reads as refreshable.
 
 	# Recreate the two update fixtures so a repeated up restarts their failing updates from scratch.
 	for name in "${STACK}_rollback" "${STACK}_update-paused"; do
@@ -168,7 +169,7 @@ up_swarm() {
 	done
 
 	log "deploying stack $STACK"
-	LAB_ID="$LAB_ID" LAB_APP_IMAGE="$app_image" \
+	LAB_ID="$LAB_ID" LAB_APP_IMAGE="$APP_REF" \
 		docker stack deploy --detach=true -c "$STACK_FILE" "$STACK" >/dev/null
 	post_deploy_swarm
 }

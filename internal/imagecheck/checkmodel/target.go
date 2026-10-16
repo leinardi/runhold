@@ -27,6 +27,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
+	"github.com/leinardi/runhold/internal/stacklabels"
 )
 
 // TargetPlatform is one platform a target runs on, with the digest it is running there.
@@ -75,9 +76,44 @@ func TargetFromService(svc *db.Service) CheckTarget {
 		Name:          svc.Name,
 		ImageRef:      svc.ImageRef,
 		RunningDigest: svc.ImageDigest.String,
-		DeclaredRef:   svc.DeclaredImageRef.String,
+		DeclaredRef:   serviceDeclaredRef(svc),
 		Labels:        svc.Labels.String,
 	}
+}
+
+// serviceDeclaredRef is the image reference a service declares.
+//
+// The spec's own image is the default, and for a stack service it is never what the stack file
+// said: `docker stack deploy` resolves the tag and pins the digest into the spec, so every stack
+// service would read as digest-pinned and never be checked. The CLI keeps what the file wrote in
+// the com.docker.stack.image label, and that is the declaration — but only when it names no digest
+// (a file that pins one is pinned) and names the same image the spec runs (a label that disagrees
+// with the spec is not evidence about it, so the spec stands). A runhold.declared-image label still
+// outranks both: DetermineResolveRefForTarget reads it first.
+func serviceDeclaredRef(svc *db.Service) string {
+	spec := svc.DeclaredImageRef.String
+
+	stackImage := labels.DecodeNullJSON(svc.Labels)[stacklabels.Image]
+	if stackImage == "" {
+		return spec
+	}
+
+	stackRef, err := image.Parse(stackImage)
+	if err != nil || stackRef.HasDigest {
+		return spec
+	}
+
+	running := spec
+	if running == "" {
+		running = svc.ImageRef
+	}
+
+	specRef, err := image.Parse(running)
+	if err != nil || image.BaseRef(specRef) != image.BaseRef(stackRef) {
+		return spec
+	}
+
+	return stackImage
 }
 
 // TargetFromContainer builds the target for one container -- a Compose instance or a standalone.

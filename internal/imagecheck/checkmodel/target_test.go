@@ -162,3 +162,84 @@ func TestRunningIsCurrent(t *testing.T) {
 		})
 	}
 }
+
+// TestTargetFromService_StackLabelDeclaresTheTag: `docker stack deploy` pins the digest into the
+// service spec and keeps what the stack file wrote in com.docker.stack.image. That label is the
+// declaration when it names no digest and names the image the spec runs; otherwise the pinned spec
+// stands. A runhold.declared-image label outranks it.
+func TestTargetFromService_StackLabelDeclaresTheTag(t *testing.T) {
+	t.Parallel()
+
+	const (
+		digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+		spec   = "nginx:1.27@" + digest
+	)
+
+	cases := []struct {
+		name         string
+		labelsJSON   string
+		wantResolved string
+		wantPinned   bool
+	}{
+		{
+			name:         "a stack label without a digest makes the service floating",
+			labelsJSON:   `{"com.docker.stack.image":"nginx:1.27"}`,
+			wantResolved: "nginx:1.27",
+		},
+		{
+			name:         "a stack label with a digest stays pinned",
+			labelsJSON:   `{"com.docker.stack.image":"nginx:1.27@` + digest + `"}`,
+			wantResolved: spec,
+			wantPinned:   true,
+		},
+		{
+			name:         "a stack label naming another image stays pinned",
+			labelsJSON:   `{"com.docker.stack.image":"nginx:1.28"}`,
+			wantResolved: spec,
+			wantPinned:   true,
+		},
+		{
+			name:         "a stack label naming the image in another spelling still declares it",
+			labelsJSON:   `{"com.docker.stack.image":"docker.io/library/nginx:1.27"}`,
+			wantResolved: "docker.io/library/nginx:1.27",
+		},
+		{
+			name: "runhold.declared-image outranks the stack label",
+			labelsJSON: `{"com.docker.stack.image":"nginx:1.27",` +
+				`"runhold.declared-image":"registry.example/mirror/nginx:1.27"}`,
+			wantResolved: "registry.example/mirror/nginx:1.27",
+		},
+		{
+			name:         "no stack label leaves the spec's pin",
+			labelsJSON:   `{}`,
+			wantResolved: spec,
+			wantPinned:   true,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := checkmodel.TargetFromService(&db.Service{
+				ServiceID:        "svc-1",
+				ImageRef:         "nginx:1.27",
+				ImageDigest:      sql.NullString{String: digest, Valid: true},
+				DeclaredImageRef: sql.NullString{String: spec, Valid: true},
+				Labels:           sql.NullString{String: testCase.labelsJSON, Valid: true},
+			})
+
+			policy := labels.Read(labels.DecodeJSON(testCase.labelsJSON), labels.Defaults{})
+
+			resolveRef, resolved := checkmodel.DetermineResolveRefForTarget(
+				&target, &policy, mustParseRef(t, target.ImageRef))
+			if resolved != testCase.wantResolved {
+				t.Errorf("resolved = %q, want %q", resolved, testCase.wantResolved)
+			}
+
+			if got := image.IsDigestPinned(resolveRef); got != testCase.wantPinned {
+				t.Errorf("digest-pinned = %v, want %v", got, testCase.wantPinned)
+			}
+		})
+	}
+}

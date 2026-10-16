@@ -28,6 +28,7 @@ import (
 	"github.com/leinardi/runhold/internal/composelabels"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/stacklabels"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -68,7 +69,7 @@ var allowedDockerEventAttributes = map[string]bool{
 	"replicas.old":                true,
 	"updatestate.new":             true,
 	"updatestate.old":             true,
-	"com.docker.stack.namespace":  true,
+	stacklabels.Namespace:         true,
 	composelabels.Project:         true,
 	composelabels.Service:         true,
 	"com.docker.swarm.service.id": true,

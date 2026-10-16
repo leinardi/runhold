@@ -196,8 +196,8 @@ services:
           - node.labels.rhlab.unsatisfiable == true
       labels: *managed
 
-  # Pinned to the digest the lab registry served at deploy time; after 'lab.sh bump' the registry
-  # advertises a newer one.
+  # Declares the app:stable tag; docker stack deploy pins the digest the lab registry served at
+  # deploy time into the spec. After 'lab.sh bump' the registry advertises a newer one.
   stale-digest:
     image: ${LAB_APP_IMAGE}
     command:
