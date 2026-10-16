@@ -277,8 +277,8 @@ type TargetCheck struct {
 	Err error
 }
 
-// CheckByRef checks everything tracked whose ImageRef matches the given ref -- Swarm services and
-// Compose workloads alike. Registry errors are captured per-result; the returned error covers
+// CheckByRef checks everything tracked whose ImageRef has the given ref's base reference -- Swarm
+// services and Compose workloads alike. Registry errors are captured per-result; the returned error covers
 // infrastructure failures.
 //
 // Both kinds, because this backs the per-image check on the Images tab and an image that only a
@@ -298,10 +298,15 @@ func (eng *Engine) CheckByRef(ctx context.Context, imageRef string) ([]Result, e
 
 	targets = append(targets, containerTargets(ctx, eng.queries, eng.defaults)...)
 
+	// One image is every spelling of its base reference — the Images tab's row — so a service whose
+	// spec pins tag@digest is checked with the containers running the tag. Each target still checks
+	// its own reference.
+	row := image.BaseRefOf(imageRef)
+
 	var results []Result
 
 	for idx := range targets {
-		if targets[idx].ImageRef != imageRef {
+		if image.BaseRefOf(targets[idx].ImageRef) != row {
 			continue
 		}
 

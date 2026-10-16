@@ -703,3 +703,196 @@ func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
 		t.Errorf("lastSuccessAt missing for a container-only tracked row: %+v", resp.Items[0])
 	}
 }
+
+const (
+	rowRef      = "ghcr.io/acme/app:stable"
+	platformDig = "sha256:aaaa000000000000000000000000000000000000000000000000000000000000"
+	indexDig    = "sha256:bbbb000000000000000000000000000000000000000000000000000000000000"
+	staleDig    = "sha256:cccc000000000000000000000000000000000000000000000000000000000000"
+)
+
+// seedRowCheck stores one successful check of rowRef, answering both of its digests.
+func seedRowCheck(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      rowRef,
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: platformDig, Valid: true},
+		IndexDigest:   sql.NullString{String: indexDig, Valid: true},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+}
+
+func seedRowService(t *testing.T, queries *db.Queries, serviceID, imageRef, digest string) {
+	t.Helper()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID:   serviceID,
+		Name:        serviceID,
+		ImageRef:    imageRef,
+		ImageDigest: sql.NullString{String: digest, Valid: digest != ""},
+	})
+}
+
+// TestImagesList_MixedContributorsFoldToStale: a row's state is folded from each workload's own,
+// derived against its own running digest. One stale workload makes the row stale, whichever
+// workload happens to be listed first.
+func TestImagesList_MixedContributorsFoldToStale(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+	seedRowService(t, queries, "svc-a-current", rowRef, indexDig)
+	seedRowService(t, queries, "svc-b-stale", rowRef, staleDig)
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1: %+v", len(resp.Items), resp.Items)
+	}
+
+	if got := resp.Items[0]["updateState"]; got != checkmodel.StateUpdateAvailable {
+		t.Errorf("updateState = %v, want %q: one of two workloads is behind",
+			got, checkmodel.StateUpdateAvailable)
+	}
+}
+
+// TestImagesList_IndexDigestMatchReadsCurrent: a service runs the index digest Swarm resolved, and
+// the check answers the platform digest beside it. Either one is the image the tag names.
+func TestImagesList_IndexDigestMatchReadsCurrent(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+	seedRowService(t, queries, "svc-index", rowRef, indexDig)
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if got := resp.Items[0]["updateState"]; got != checkmodel.StateCurrent {
+		t.Errorf("updateState = %v, want %q", got, checkmodel.StateCurrent)
+	}
+
+	if got := resp.Items[0]["indexDigest"]; got != indexDig {
+		t.Errorf("indexDigest = %v, want the check's %q", got, indexDig)
+	}
+}
+
+// TestImagesList_DigestQualifiedSpellingSharesTheRow: `docker stack deploy` writes tag@digest into
+// a service's spec. That service runs the same image as a container on the tag, so the two share
+// one row, under the base reference — and a row only digest-qualified services back is still
+// listed, under that same identity.
+func TestImagesList_DigestQualifiedSpellingSharesTheRow(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+	seedRowService(t, queries, "svc-stack", rowRef+"@"+indexDig, indexDig)
+	seedRowService(t, queries, "svc-other-stack", "nginx:1.27@"+indexDig, indexDig)
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID: "ctr-tag",
+		Name:        "app",
+		ImageRef:    rowRef,
+		ImageDigest: sql.NullString{String: "ghcr.io/acme/app@" + indexDig, Valid: true},
+		Status:      "running",
+	})
+
+	resp := listImages[map[string]any](t, queries)
+
+	rows := map[string]map[string]any{}
+
+	for _, item := range resp.Items {
+		ref, _ := item["imageRef"].(string)
+		rows[ref] = item
+	}
+
+	if len(rows) != 2 {
+		t.Fatalf("rows = %v, want one per base reference", rows)
+	}
+
+	shared, ok := rows[rowRef]
+	if !ok {
+		t.Fatalf("no row for %q: %v", rowRef, rows)
+	}
+
+	services, _ := shared["usedByServices"].([]any)
+	containers, _ := shared["usedByContainers"].([]any)
+
+	if len(services) != 1 || len(containers) != 1 {
+		t.Errorf(
+			"row users = %v / %v, want the stack service and the container",
+			services,
+			containers,
+		)
+	}
+
+	if _, ok := rows["docker.io/library/nginx:1.27"]; !ok {
+		t.Errorf("a row backed only by a digest-qualified service is missing: %v", rows)
+	}
+}
+
+// TestImagesList_ContainerOnlyRowGetsAState: a container's image has a state of its own, derived
+// the way a service's is. A row nothing but containers back is no longer stateless.
+func TestImagesList_ContainerOnlyRowGetsAState(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID: "ctr-stale",
+		Name:        "app",
+		ImageRef:    rowRef,
+		ImageDigest: sql.NullString{String: "ghcr.io/acme/app@" + staleDig, Valid: true},
+		Status:      "running",
+	})
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if got := resp.Items[0]["updateState"]; got != checkmodel.StateUpdateAvailable {
+		t.Errorf("updateState = %v, want %q", got, checkmodel.StateUpdateAvailable)
+	}
+}
+
+// TestImagesList_OneOffOnlyRowStillShowsItsCheck: a row nothing but a `compose run` one-off backs
+// has no workload to derive a state for, but the check the engine stored for its image is still
+// the row's to show.
+func TestImagesList_OneOffOnlyRowStillShowsItsCheck(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID:    "ctr-run",
+		Name:           "app-run-1",
+		ImageRef:       rowRef,
+		Status:         "exited",
+		ComposeProject: sql.NullString{String: "app", Valid: true},
+		ComposeService: sql.NullString{String: "app", Valid: true},
+		Labels:         sql.NullString{String: `{"com.docker.compose.oneoff":"True"}`, Valid: true},
+	})
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if _, ok := resp.Items[0]["updateState"]; ok {
+		t.Errorf(
+			"updateState = %v, want none for a row no workload backs",
+			resp.Items[0]["updateState"],
+		)
+	}
+
+	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
+		t.Errorf("lastCheckAt missing: %+v", resp.Items[0])
+	}
+}

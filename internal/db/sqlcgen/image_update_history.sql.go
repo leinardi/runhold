@@ -117,15 +117,27 @@ func (q *Queries) LatestAppliedImageUpdateRunPerTarget(ctx context.Context) ([]L
 	return items, nil
 }
 
-const listImageUpdateRunsByImage = `-- name: ListImageUpdateRunsByImage :many
+const listImageUpdateRunCandidates = `-- name: ListImageUpdateRunCandidates :many
 SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
-WHERE image_ref = ?
-ORDER BY started_at DESC
-LIMIT 100
+WHERE instr(image_ref, ?1) > 0
+ORDER BY started_at DESC, id DESC
+LIMIT ?3 OFFSET ?2
 `
 
-func (q *Queries) ListImageUpdateRunsByImage(ctx context.Context, imageRef string) ([]ImageUpdateHistory, error) {
-	rows, err := q.db.QueryContext(ctx, listImageUpdateRunsByImage, imageRef)
+type ListImageUpdateRunCandidatesParams struct {
+	Needle     string
+	PageOffset int64
+	PageSize   int64
+}
+
+// The runs that may belong to one image: every reference containing the given needle, the last
+// segment of the image's repository. One image is every spelling of its base reference, which SQL
+// cannot compute (a short name, a digest suffix that changed with each refresh), so the caller keeps
+// the rows whose base reference is the image's. instr rather than LIKE: an image name's underscore
+// is a LIKE wildcard. Read one page at a time, so a lookup holds a page in memory however long the
+// table grows.
+func (q *Queries) ListImageUpdateRunCandidates(ctx context.Context, arg ListImageUpdateRunCandidatesParams) ([]ImageUpdateHistory, error) {
+	rows, err := q.db.QueryContext(ctx, listImageUpdateRunCandidates, arg.Needle, arg.PageOffset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

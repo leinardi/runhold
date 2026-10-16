@@ -75,9 +75,10 @@ func TestImageRefRoutes(t *testing.T) {
 		target:  "/api/images/ghcr.io%2Fleinardi%2Frunhold%3Av0.7",
 		wantRef: multiSegmentRef,
 	}, {
+		// The row is the image's base reference, so the short name answers under its full one.
 		name:    "a single segment reaches the aggregate with its colon encoded",
 		target:  "/api/images/nginx%3A1.27",
-		wantRef: singleSegmentRef,
+		wantRef: "docker.io/library/" + singleSegmentRef,
 	}, {
 		name:    "a reference nothing tracks is not found",
 		target:  "/api/images/ghcr.io/leinardi/absent:v1",

@@ -23,8 +23,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/leinardi/runhold/internal/db/sqlcgen"
+	"github.com/leinardi/runhold/internal/image"
 )
 
 // InsertImageUpdateRunParams holds the parameters for InsertImageUpdateRun.
@@ -94,17 +96,72 @@ func (qrs *Queries) ListImageUpdateRunsByTarget(
 	return imageUpdateHistoryFromRows(rows), nil
 }
 
-// ListImageUpdateRunsByImage returns the 100 most recent refresh runs for an image reference.
+// imageHistoryLimit is how many runs one image's history answers with, and imageHistoryPage how many
+// candidates it reads at a time to find them.
+const (
+	imageHistoryLimit = 100
+	imageHistoryPage  = 500
+)
+
+// ListImageUpdateRunsByImage returns the 100 most recent refresh runs for one image: every run whose
+// reference has the given reference's base reference (image.BaseRefOf). A stack service's runs are
+// recorded under tag@digest, a different digest each time, and they are the same image's history as
+// the tag's.
+//
+// SQL can only narrow the table to candidates, so they are read a page at a time until 100 match or
+// none are left: memory stays one page however long the history grows.
 func (qrs *Queries) ListImageUpdateRunsByImage(
 	ctx context.Context,
 	imageRef string,
 ) ([]ImageUpdateHistory, error) {
-	rows, err := qrs.generated.ListImageUpdateRunsByImage(ctx, imageRef)
-	if err != nil {
-		return nil, fmt.Errorf("list image update runs for image %q: %w", imageRef, err)
+	row := image.BaseRefOf(imageRef)
+	needle := historyNeedle(imageRef)
+
+	var runs []ImageUpdateHistory
+
+	for offset := int64(0); len(runs) < imageHistoryLimit; offset += imageHistoryPage {
+		rows, err := qrs.generated.ListImageUpdateRunCandidates(
+			ctx,
+			sqlcgen.ListImageUpdateRunCandidatesParams{
+				Needle:     needle,
+				PageSize:   imageHistoryPage,
+				PageOffset: offset,
+			},
+		)
+		if err != nil {
+			return nil, fmt.Errorf("list image update runs for image %q: %w", imageRef, err)
+		}
+
+		candidates := imageUpdateHistoryFromRows(rows)
+
+		for idx := range candidates {
+			if image.BaseRefOf(candidates[idx].ImageRef) != row {
+				continue
+			}
+
+			runs = append(runs, candidates[idx])
+			if len(runs) == imageHistoryLimit {
+				break
+			}
+		}
+
+		if len(rows) < imageHistoryPage {
+			break
+		}
 	}
 
-	return imageUpdateHistoryFromRows(rows), nil
+	return runs, nil
+}
+
+// historyNeedle is the part every spelling of an image's reference contains: the last segment of
+// its repository, which survives both a registry prefix being dropped and a digest being appended.
+func historyNeedle(imageRef string) string {
+	parsed, err := image.Parse(imageRef)
+	if err != nil {
+		return imageRef
+	}
+
+	return parsed.Repository[strings.LastIndexByte(parsed.Repository, '/')+1:]
 }
 
 // ListRecentFailedImageUpdateRuns returns the most recent failed refresh runs across all services.

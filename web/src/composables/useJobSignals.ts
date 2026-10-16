@@ -25,6 +25,7 @@ import { imageKeys, listImages, type Image } from '@/api/images'
 import { agentKeys, listAgents } from '@/api/agents'
 import { formatRelative, formatUtcStamp } from '@/composables/useTimeFormat'
 import { allTargetNodesUnreachable, hasOfflineTarget, registryAuthFailures, unreachableTargetNodes } from '@/lib/maintenanceOutcome'
+import { sameImage } from '@/lib/imageRef'
 
 interface JobSignal {
   variant: 'danger' | 'warn' | 'info'
@@ -46,7 +47,8 @@ interface RegistryFailure {
 function groupByRegistry(failures: TargetResult[], images: Image[]): RegistryFailure[] {
   const groups = new Map<string | null, RegistryFailure>()
   for (const target of failures) {
-    const image = images.find(img => img.imageRef === target.image)
+    // The row is named by base reference; the run line carries the reference the target declares.
+    const image = images.find(img => sameImage(img.imageRef, target.image))
     const registry = image?.registry ?? null
     const group = groups.get(registry) ?? { registry, error: null, targets: [] }
     group.error ??= image?.failureDetail ?? null

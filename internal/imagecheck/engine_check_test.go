@@ -2026,3 +2026,32 @@ func TestCheckTargets_LeavesOtherPlatformsRowsAlone(t *testing.T) {
 		t.Errorf("the container's own amd64 row was not written: %v", err)
 	}
 }
+
+// TestCheckByRef_ChecksEverySpellingOfTheImage: the Images tab's Check action names its row's base
+// reference. A stack service whose spec reads tag@digest runs that image, so it is checked — under
+// its own reference — and a service on another tag is not.
+func TestCheckByRef_ChecksEverySpellingOfTheImage(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:bbbb000000000000000000000000000000000000000000000000000000000000"
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, "svc-stack", "ghcr.io/acme/app:stable@"+digest, digest, "")
+	insertCheckSvc(t, queries, "svc-other-tag", "ghcr.io/acme/app:edge", digest, "")
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+	results, err := eng.CheckByRef(context.Background(), "ghcr.io/acme/app:stable")
+	if err != nil {
+		t.Fatalf("CheckByRef: %v", err)
+	}
+
+	if len(results) != 1 || results[0].ServiceID != "svc-stack" {
+		t.Fatalf("results = %+v, want the stack service alone", results)
+	}
+
+	if results[0].ImageRef != "ghcr.io/acme/app:stable@"+digest {
+		t.Errorf("checked %q, want the service's own reference", results[0].ImageRef)
+	}
+}

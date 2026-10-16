@@ -1071,7 +1071,7 @@ export interface paths {
         };
         /**
          * List tracked image aggregates
-         * @description Returns one row per distinct image reference currently in use across services and containers. Reflects the last cached check results; issue POST /api/images/check to refresh.
+         * @description Returns one row per image currently in use across services and containers. A row is one base reference — normalized registry, repository and tag, without a digest — so `nginx:1.27`, `docker.io/library/nginx:1.27` and the `nginx:1.27@sha256:…` a stack deploy writes into a spec share a row, and `imageRef` is that base reference. Its state is folded from every workload running it, each derived from its own running digest: the most actionable one wins. Reflects the last cached check results; issue POST /api/images/check to refresh.
          */
         get: {
             parameters: {
@@ -1119,7 +1119,7 @@ export interface paths {
         };
         /**
          * Get tracked image aggregate detail
-         * @description Returns the aggregate row for a single image reference. An image reference contains characters a path segment gives meaning to — the slashes of a multi-segment repository and the colon before the tag — and either spelling is accepted: raw, as consecutive path segments after /api/images/, or percent-encoded as one segment.
+         * @description Returns the aggregate row for a single image: the row whose base reference is the given reference's, so any spelling of the image finds it. An image reference contains characters a path segment gives meaning to — the slashes of a multi-segment repository and the colon before the tag — and either spelling is accepted: raw, as consecutive path segments after /api/images/, or percent-encoded as one segment.
          */
         get: {
             parameters: {
@@ -1202,7 +1202,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Digest-refresh operation history for an image reference */
+        /**
+         * Digest-refresh operation history for an image reference
+         * @description Every run recorded under a reference with the given reference's base reference, most recent first, up to 100 — a stack service's runs are recorded under tag@digest, a different digest each time, and belong to the tag's history.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1247,7 +1250,7 @@ export interface paths {
         put?: never;
         /**
          * Check image digests — per-image or all services
-         * @description If a request body with `ref` is provided, checks only services whose imageRef matches that value and returns an array of per-service results. Without a body (or with `all=true` query param) sweeps all services and returns an aggregate summary. Requires admin role.
+         * @description If a request body with `ref` is provided, checks only the services and containers whose imageRef has that value's base reference — the Images tab's row — each under its own reference, and returns an array of per-target results. Without a body (or with `all=true` query param) sweeps all services and returns an aggregate summary. Requires admin role.
          */
         post: {
             parameters: {
@@ -4218,12 +4221,12 @@ export interface components {
             }[] | null;
         };
         Image: {
-            /** @description Full image reference as declared in the service spec. */
+            /** @description The row's base reference: normalized registry, repository and tag, without a digest. Every workload whose own reference has this base reference is on the row; each keeps its own reference for policy and registry resolution. */
             imageRef: string;
             registry: string;
             repository: string;
             tag?: string | null;
-            /** @description Digest currently running (from service or container inventory). */
+            /** @description A digest one of the row's workloads runs (from service or container inventory). Shown, never compared: workloads on one row can run different digests, and each one's state is derived from its own. */
             runningDigest?: string | null;
             /** @description Latest platform-specific remote digest from last check. */
             remoteDigest?: string | null;

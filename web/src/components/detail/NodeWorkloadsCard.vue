@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { Boxes } from '@lucide/vue'
 import { listWorkloads, workloadKeys, type Workload } from '@/api/workloads'
 import { imageKeys, listImages } from '@/api/images'
+import { baseRef } from '@/lib/imageRef'
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import Section from '@/components/detail/Section.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
@@ -66,11 +67,16 @@ const platformByImageRef = computed<Map<string, string>>(() => {
   const result = new Map<string, string>()
   for (const img of imagesData.value?.items ?? []) {
     const match = (img.nodes ?? []).find((n) => n.nodeId === props.nodeId)
-    if (match?.platform) result.set(img.imageRef, match.platform)
+    if (match?.platform) result.set(baseRef(img.imageRef), match.platform)
   }
 
   return result
 })
+
+// An Images row is named by base reference; a workload carries the reference it declares.
+function platformOf(imageRef: string): string | undefined {
+  return platformByImageRef.value.get(baseRef(imageRef))
+}
 
 const nodeWorkloads = computed(() => workloadsData.value?.items ?? [])
 
@@ -132,9 +138,9 @@ function imageLabel(workload: Workload): string {
             >
               {{ imageLabel(workload) }}
               <span
-                v-if="platformByImageRef.get(workload.imageRef)"
+                v-if="platformOf(workload.imageRef)"
                 class="platform-sub faint"
-              >{{ platformByImageRef.get(workload.imageRef) }}</span>
+              >{{ platformOf(workload.imageRef) }}</span>
             </td>
             <td data-label="State">
               <span class="state-cell">

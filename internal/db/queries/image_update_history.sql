@@ -33,11 +33,17 @@ WHERE target_type = ? AND target_id = ?
 ORDER BY started_at DESC
 LIMIT 100;
 
--- name: ListImageUpdateRunsByImage :many
+-- name: ListImageUpdateRunCandidates :many
+-- The runs that may belong to one image: every reference containing the given needle, the last
+-- segment of the image's repository. One image is every spelling of its base reference, which SQL
+-- cannot compute (a short name, a digest suffix that changed with each refresh), so the caller keeps
+-- the rows whose base reference is the image's. instr rather than LIKE: an image name's underscore
+-- is a LIKE wildcard. Read one page at a time, so a lookup holds a page in memory however long the
+-- table grows.
 SELECT * FROM image_update_history
-WHERE image_ref = ?
-ORDER BY started_at DESC
-LIMIT 100;
+WHERE instr(image_ref, sqlc.arg(needle)) > 0
+ORDER BY started_at DESC, id DESC
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 
 -- name: ListRecentFailedImageUpdateRuns :many
 -- `partial` and `timeout` belong here with `failed`: this is what the dashboard and the problems

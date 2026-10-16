@@ -158,3 +158,99 @@ func insertTargetRun(
 		StartedAt:  time.Now().UTC().Unix(),
 	})
 }
+
+// TestListImageUpdateRunsByImageFindsEverySpelling: one image's history is every run recorded under
+// any spelling of its base reference — a stack service's runs carry tag@digest, a different digest
+// each time — and none recorded under another tag or another repository whose name merely contains
+// this one's.
+func TestListImageUpdateRunsByImageFindsEverySpelling(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:bbbb000000000000000000000000000000000000000000000000000000000000"
+
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	refs := map[string]bool{
+		"ghcr.io/acme/app:stable":           true,
+		"ghcr.io/acme/app:stable@" + digest: true,
+		"ghcr.io/acme/app:edge":             false,
+		"ghcr.io/acme/app_two:stable":       false,
+		"ghcr.io/other/app:stable":          false,
+	}
+
+	for ref := range refs {
+		err := queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+			ID:         uuid.New().String(),
+			TargetType: "service",
+			TargetID:   "svc-1",
+			ImageRef:   ref,
+			Outcome:    "applied",
+			Actor:      "scheduler",
+			StartedAt:  time.Now().UTC().Unix(),
+		})
+		if err != nil {
+			t.Fatalf("insert run for %q: %v", ref, err)
+		}
+	}
+
+	runs, err := queries.ListImageUpdateRunsByImage(ctx, "ghcr.io/acme/app:stable@"+digest)
+	if err != nil {
+		t.Fatalf("list runs: %v", err)
+	}
+
+	found := map[string]bool{}
+	for _, run := range runs {
+		found[run.ImageRef] = true
+	}
+
+	for ref, wanted := range refs {
+		if found[ref] != wanted {
+			t.Errorf("run under %q found = %v, want %v", ref, found[ref], wanted)
+		}
+	}
+}
+
+// TestListImageUpdateRunsByImageReadsPastAFullPage: candidates are read a page at a time, so an
+// image's runs behind a page of newer runs for a sibling tag are still found.
+func TestListImageUpdateRunsByImageReadsPastAFullPage(t *testing.T) {
+	t.Parallel()
+
+	queries := migratedDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Unix()
+
+	insert := func(ref string, startedAt int64) {
+		t.Helper()
+
+		err := queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+			ID:         uuid.New().String(),
+			TargetType: "service",
+			TargetID:   "svc-1",
+			ImageRef:   ref,
+			Outcome:    "applied",
+			Actor:      "scheduler",
+			StartedAt:  startedAt,
+		})
+		if err != nil {
+			t.Fatalf("insert run for %q: %v", ref, err)
+		}
+	}
+
+	insert("ghcr.io/acme/app:stable", now-1000)
+	insert("ghcr.io/acme/app:stable", now-1001)
+
+	// More than one page of newer candidates that are not this image.
+	for idx := range 600 {
+		insert("ghcr.io/acme/app:edge", now-int64(idx))
+	}
+
+	runs, err := queries.ListImageUpdateRunsByImage(ctx, "ghcr.io/acme/app:stable")
+	if err != nil {
+		t.Fatalf("list runs: %v", err)
+	}
+
+	if len(runs) != 2 {
+		t.Errorf("runs = %d, want the 2 behind the sibling tag's page", len(runs))
+	}
+}

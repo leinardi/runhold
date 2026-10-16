@@ -271,6 +271,24 @@ func TestBaseRef(t *testing.T) {
 	assert.Equal(t, image.BaseRef(ref1), image.BaseRef(ref2))
 }
 
+// TestBaseRefOf: every spelling of one image names one row, and a string that is no reference
+// keeps its own.
+func TestBaseRefOf(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+
+	for _, spelling := range []string{
+		"nginx:1.27",
+		"nginx:1.27@" + digest,
+		"docker.io/library/nginx:1.27",
+	} {
+		assert.Equal(t, "docker.io/library/nginx:1.27", image.BaseRefOf(spelling), spelling)
+	}
+
+	assert.Equal(t, "::not a ref::", image.BaseRefOf("::not a ref::"))
+}
+
 func TestDigestOf(t *testing.T) {
 	t.Parallel()
 

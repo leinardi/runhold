@@ -156,6 +156,20 @@ func BaseRef(ref Ref) string {
 	return builder.String()
 }
 
+// BaseRefOf is BaseRef for a reference that has not been parsed: its normalized registry,
+// repository and tag, or the reference itself when it does not parse. It is the identity of one
+// image as the Images tab and its per-image actions name it, so `repo:tag` and
+// `repo:tag@sha256:…` — the form `docker stack deploy` writes into a spec — are one image, and so
+// are `nginx:1` and `docker.io/library/nginx:1`.
+func BaseRefOf(imageRef string) string {
+	parsed, err := Parse(imageRef)
+	if err != nil {
+		return imageRef
+	}
+
+	return BaseRef(parsed)
+}
+
 // DigestOf returns the bare digest (algorithm:hex) a value names, whether the value is already bare
 // or is a repo digest of the form repo@algorithm:hex. Empty in, empty out.
 //

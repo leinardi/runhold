@@ -17,24 +17,24 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package imageview is the tracked-image aggregate the images endpoints serve: one row per distinct
-// image reference across services and containers, with the check data, update state, release answer
-// and per-node platforms folded onto it.
+// Package imageview is the tracked-image aggregate the images endpoints serve: one row per base
+// reference (image.BaseRefOf) across services and containers, with the check data, update state,
+// release answer and per-node platforms folded onto it.
 //
 // It is a package of its own, beside consumerview and releaseview, so the aggregation can be read
-// and tested apart from the HTTP handler that serves it; the per-service state it folds comes from
+// and tested apart from the HTTP handler that serves it; the per-workload state it folds comes from
 // internal/imagestate, the same derivation the services and workloads surfaces use.
 package imageview
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"sort"
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/releaseview"
+	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
@@ -96,8 +96,8 @@ type ImageJSON struct {
 	UsedByContainers []string                 `json:"usedByContainers"`
 }
 
-// List returns one aggregate row per distinct image reference tracked across services and
-// containers, sorted by reference. defaults are the controller-wide label defaults every target's
+// List returns one aggregate row per base reference tracked across services and containers, sorted
+// by reference. defaults are the controller-wide label defaults every target's
 // policy is read with.
 func List(ctx context.Context, queries Queries, defaults labels.Defaults) ([]ImageJSON, error) {
 	checks, err := queries.ListImageChecks(ctx)
@@ -145,7 +145,7 @@ func List(ctx context.Context, queries Queries, defaults labels.Defaults) ([]Ima
 	), nil
 }
 
-// nodesByImage maps each image reference to the nodes running one of its Swarm tasks, with the
+// nodesByImage maps each row's base reference to the nodes running one of its Swarm tasks, with the
 // node's platform and the task's running digest.
 func nodesByImage(ctx context.Context, queries Queries) (map[string][]NodePlatformJSON, error) {
 	tasks, err := queries.ListTasks(ctx)
@@ -163,7 +163,7 @@ func nodesByImage(ctx context.Context, queries Queries) (map[string][]NodePlatfo
 		nodeByID[nodes[idx].NodeID] = &nodes[idx]
 	}
 
-	// seen tracks (imageRef, nodeID) pairs to avoid duplicates.
+	// seen tracks (row, node, digest) triples to avoid duplicates.
 	seen := make(map[string]struct{})
 	result := make(map[string][]NodePlatformJSON)
 
@@ -175,7 +175,10 @@ func nodesByImage(ctx context.Context, queries Queries) (map[string][]NodePlatfo
 		}
 
 		nodeID := task.NodeID.String
-		key := task.ImageRef + "\x00" + nodeID
+		row := image.BaseRefOf(task.ImageRef)
+		// The digest is part of the key: one row spans every digest of its tag, and a node midway
+		// through a rollout runs two of them.
+		key := row + "\x00" + nodeID + "\x00" + task.ImageDigest.String
 
 		if _, dup := seen[key]; dup {
 			continue
@@ -193,7 +196,7 @@ func nodesByImage(ctx context.Context, queries Queries) (map[string][]NodePlatfo
 			digest = task.ImageDigest.String
 		}
 
-		result[task.ImageRef] = append(result[task.ImageRef], NodePlatformJSON{
+		result[row] = append(result[row], NodePlatformJSON{
 			NodeID:   nodeID,
 			Platform: node.OS + "/" + node.Arch,
 			Digest:   digest,
@@ -218,6 +221,8 @@ func buildImageAggregates(
 		img := getOrCreateAggregate(agg, svc.ImageRef)
 		img.UsedByServices = append(img.UsedByServices, svc.ServiceID)
 
+		// Shown, never compared: a row can hold workloads on several digests, and each one's state
+		// is derived from its own.
 		if img.RunningDigest == nil && svc.ImageDigest.Valid && svc.ImageDigest.String != "" {
 			digest := svc.ImageDigest.String
 			img.RunningDigest = &digest
@@ -237,27 +242,29 @@ func buildImageAggregates(
 	}
 
 	// checks is keyed by the reference the engine actually resolved and checked (imagecheck
-	// persistCheck), which can differ from a contributing service's declared ImageRef under a
-	// runhold.declared-image override. Group by that resolved key, but look each service's own
-	// entry up individually below (via imagestate.ResolvedImageRef) rather than merging this map's buckets
-	// directly onto the declared-ref-keyed aggregate — a blanket merge by resolved key would
-	// create a second, orphaned aggregate row whenever a resolved ref differs from every
-	// declared ref, and would let one service's checks blend into another's under a shared
-	// declared ref that happens to collide only by name.
+	// persistCheck), which can differ from a workload's declared ImageRef under a
+	// runhold.declared-image override. Each workload looks its own entry up under its own resolved
+	// reference rather than this map's buckets being merged onto rows: a blanket merge by resolved
+	// key would create an orphaned row whenever a resolved ref differs from every declared ref, and
+	// would let one workload's checks blend into another's on a row they share.
 	checksByResolvedRef := make(map[string][]db.ImageCheck, len(checks))
 	for idx := range checks {
 		resolvedRef := checks[idx].ImageRef
 		checksByResolvedRef[resolvedRef] = append(checksByResolvedRef[resolvedRef], checks[idx])
 	}
 
-	for imageRef, nodes := range nodesByImage {
-		img := getOrCreateAggregate(agg, imageRef)
+	for row, nodes := range nodesByImage {
+		img := getOrCreateAggregate(agg, row)
 		img.Nodes = nodes
 	}
 
-	applyCheckDataToServiceAggregates(agg, services, checksByResolvedRef, releasesByRef, defaults)
-	applyCheckDataToContainerOnlyAggregates(agg, containers, checksByResolvedRef)
-	applyReleaseToAggregates(agg, services, containers, releasesByRef, defaults)
+	byRow := contributorsByRow(services, containers, checksByResolvedRef, releasesByRef, defaults)
+
+	for row, contributors := range byRow {
+		applyContributors(agg[row], contributors, defaults)
+	}
+
+	applyReleaseToAggregates(agg, byRow, releasesByRef, defaults)
 
 	result := make([]ImageJSON, 0, len(agg))
 	for _, img := range agg {
@@ -269,6 +276,137 @@ func buildImageAggregates(
 	})
 
 	return result
+}
+
+// contributor is one workload's claim on a row: what it runs, and the check and release rows the
+// engine stored under the reference it resolved for that workload.
+type contributor struct {
+	target      checkmodel.CheckTarget
+	resolvedRef string
+	checks      []db.ImageCheck
+	release     *db.ImageReleaseCheck
+	// stateless is a container that runs the image without being a workload of its own: a Swarm
+	// task's, or a `compose run` one-off. It has no state to fold, but its checks can still be the
+	// row's when nothing else on the row has any.
+	stateless bool
+}
+
+// contributorsByRow is everything that runs each row's image: the services, then the containers. A
+// Swarm task's container is its service's instance, whose state the service already answers, and a
+// `compose run` one-off is nobody's deployment; both count among the row's users, as stateless
+// contributors with no state of their own to fold.
+//
+// Each contributor keeps its own reference: the row groups by base reference, while policy and
+// registry resolution read what the workload declares.
+func contributorsByRow(
+	services []db.Service,
+	containers []db.Container,
+	checksByResolvedRef map[string][]db.ImageCheck,
+	releasesByRef map[string]db.ImageReleaseCheck,
+	defaults labels.Defaults,
+) map[string][]contributor {
+	byRow := make(map[string][]contributor)
+
+	add := func(target checkmodel.CheckTarget, stateless bool) {
+		resolved := imagestate.ResolvedRefForTarget(&target, defaults)
+		entry := contributor{
+			target:      target,
+			resolvedRef: resolved,
+			checks:      checksByResolvedRef[resolved],
+			stateless:   stateless,
+		}
+
+		if stored, ok := releasesByRef[resolved]; ok {
+			entry.release = &stored
+		}
+
+		row := image.BaseRefOf(target.ImageRef)
+		byRow[row] = append(byRow[row], entry)
+	}
+
+	for idx := range services {
+		add(checkmodel.TargetFromService(&services[idx]), false)
+	}
+
+	for idx := range containers {
+		add(
+			checkmodel.TargetFromContainer(&containers[idx]),
+			!composeplan.IsBacking(&containers[idx]),
+		)
+	}
+
+	return byRow
+}
+
+// applyContributors folds a row's contributors into its state: each one's state is derived from its
+// own running digest and the whole of its own check — both digests and the failure class — and the
+// most actionable state wins, so one stale workload makes the row stale however many others are
+// current. The winner's check data becomes the row's displayed digests, failure and timestamps;
+// showing one workload's state beside another's registry answer would describe a check nobody ran.
+//
+// A row whose contributors produced no state still shows check data when one of them has any: an
+// image can have rows from a past check while nothing that runs it has an answer yet.
+func applyContributors(img *ImageJSON, contributors []contributor, defaults labels.Defaults) {
+	var winner, fallback *contributor
+
+	for idx := range contributors {
+		entry := &contributors[idx]
+
+		if fallback == nil && len(entry.checks) > 0 {
+			fallback = entry
+		}
+
+		if entry.stateless {
+			continue
+		}
+
+		state, src, rsn := imagestate.DeriveForTarget(
+			&entry.target, imagestate.WorstCheck(entry.checks), entry.release, defaults)
+
+		if state == "" ||
+			imageStatePriority(state) <= imageStatePriority(ptrOrEmpty(img.UpdateState)) {
+			continue
+		}
+
+		winner = entry
+
+		stateCopy := state
+		img.UpdateState = &stateCopy
+
+		img.PolicySource = &src
+		dec := string(checkmodel.DecisionForState(state, rsn))
+
+		img.Decision = &dec
+
+		img.Reason = nil
+		if rsn != "" {
+			img.Reason = &rsn
+		}
+	}
+
+	if winner == nil {
+		winner = fallback
+	}
+
+	if winner == nil {
+		return
+	}
+
+	checkData := &ImageJSON{}
+	applyCheckData(checkData, winner.checks)
+
+	// Never nil: the schema says this is a list, and a row whose winner has no check rows yet has an
+	// empty one rather than no answer at all.
+	img.Platforms = orEmptyStrings(checkData.Platforms)
+	img.RemoteDigest = checkData.RemoteDigest
+	img.IndexDigest = checkData.IndexDigest
+	img.Anonymous = checkData.Anonymous
+	img.FailureClass = checkData.FailureClass
+	img.FailureDetail = checkData.FailureDetail
+	img.LastCheckAt = checkData.LastCheckAt
+	img.LastSuccessAt = checkData.LastSuccessAt
+	img.SizeBytes = checkData.SizeBytes
+	setNodeSizes(img, winner.checks)
 }
 
 // setNodeSizes gives each node entry the size of the image built for that node's platform, from
@@ -307,149 +445,6 @@ func setNodeSizes(img *ImageJSON, checks []db.ImageCheck) {
 	}
 }
 
-// applyCheckDataToServiceAggregates picks, per service, the highest-priority update state among
-// its checks and applies that winning check's data (digest/failure/anonymous/timestamps) onto the
-// service's own aggregate — see buildImageAggregates' checksByResolvedRef comment for why this
-// must be per-service rather than a blanket merge by resolved key.
-func applyCheckDataToServiceAggregates(
-	agg map[string]*ImageJSON,
-	services []db.Service,
-	checksByResolvedRef map[string][]db.ImageCheck,
-	releasesByRef map[string]db.ImageReleaseCheck,
-	defaults labels.Defaults,
-) {
-	for idx := range services {
-		svc := &services[idx]
-		img := agg[svc.ImageRef]
-
-		if img == nil {
-			continue
-		}
-
-		resolvedRef := imagestate.ResolvedImageRef(svc, defaults)
-		svcChecks := checksByResolvedRef[resolvedRef]
-
-		checkData := &ImageJSON{}
-		applyCheckData(checkData, svcChecks)
-
-		var releaseRow *db.ImageReleaseCheck
-
-		stored, hasRelease := releasesByRef[resolvedRef]
-		if hasRelease {
-			releaseRow = &stored
-		}
-
-		state, src, rsn := serviceState(img, svc, checkData, releaseRow, defaults)
-
-		if state == "" ||
-			imageStatePriority(state) <= imageStatePriority(ptrOrEmpty(img.UpdateState)) {
-			continue
-		}
-
-		stateCopy := state
-		img.UpdateState = &stateCopy
-
-		img.PolicySource = &src
-		dec := string(checkmodel.DecisionForState(state, rsn))
-
-		img.Decision = &dec
-		if rsn != "" {
-			img.Reason = &rsn
-		}
-
-		// The winning service's own check data becomes the aggregate's displayed digest/
-		// failure/anonymous fields — the previous shared, declared-ref-keyed merge could show
-		// one service's registry state (including no-credential/anonymous) on a row backed by
-		// a different service's actual check.
-		// Never nil: the schema says this is a list, and an aggregate whose winning service has no
-		// check rows yet has an empty one rather than no answer at all.
-		img.Platforms = orEmptyStrings(checkData.Platforms)
-		img.RemoteDigest = checkData.RemoteDigest
-		img.IndexDigest = checkData.IndexDigest
-		img.Anonymous = checkData.Anonymous
-		img.FailureClass = checkData.FailureClass
-		img.FailureDetail = checkData.FailureDetail
-		img.LastCheckAt = checkData.LastCheckAt
-		img.LastSuccessAt = checkData.LastSuccessAt
-		img.SizeBytes = checkData.SizeBytes
-		setNodeSizes(img, svcChecks)
-	}
-}
-
-// serviceState is one service's contribution to its aggregate row: the state imagestate derives for
-// the service, including the major-available overlay, from the check data folded for that
-// service's own resolved reference (checkData) — never from the row's shared, blended fields,
-// which could carry a different service's check under the same declared reference. The caller
-// keeps the highest-priority answer across the services sharing the row.
-//
-// The comparison digest is the row's running digest, which is what this surface has always compared
-// against, rather than the service's own.
-func serviceState(
-	img *ImageJSON,
-	svc *db.Service,
-	checkData *ImageJSON,
-	release *db.ImageReleaseCheck,
-	defaults labels.Defaults,
-) (state, policySource, reason string) {
-	target := checkmodel.TargetFromService(svc)
-	target.RunningDigest = ptrOrEmpty(img.RunningDigest)
-
-	return imagestate.DeriveForTarget(&target, foldedCheck(checkData), release, defaults)
-}
-
-// foldedCheck restates the check data applyCheckData folded from a service's per-platform rows as
-// the single row imagestate derives from: the most recent attempt's failure class and the most
-// recent success's remote digest. Nil when the fold found neither, which imagestate reads as "no
-// check yet".
-func foldedCheck(checkData *ImageJSON) *db.ImageCheck {
-	if checkData.FailureClass == nil && checkData.RemoteDigest == nil {
-		return nil
-	}
-
-	chk := &db.ImageCheck{}
-
-	if checkData.FailureClass != nil {
-		chk.FailureClass = sql.NullString{String: *checkData.FailureClass, Valid: true}
-	}
-
-	if checkData.RemoteDigest != nil {
-		chk.RemoteDigest = sql.NullString{String: *checkData.RemoteDigest, Valid: true}
-	}
-
-	return chk
-}
-
-// applyCheckDataToContainerOnlyAggregates fills in check-derived fields (lastCheckAt,
-// lastSuccessAt, digests, failure info) for an aggregate whose ImageRef no current service
-// resolves to, so buildImageAggregates' services loop never touched it — it can still have real
-// image_checks rows: a service that used to declare this exact reference may have been removed
-// while a container using it remains (the same situation imagecheck.PublishStaleImageChecks
-// accounts for when deciding this row is still tracked, not orphaned). Containers carry no
-// runhold.declared-image/DeclaredImageRef override, so their own ImageRef is already the resolved
-// key to look up — no update-state/decision/policy fields apply here (those need a service's
-// labels.Policy), only the check-derived fields applyCheckData fills in.
-func applyCheckDataToContainerOnlyAggregates(
-	agg map[string]*ImageJSON,
-	containers []db.Container,
-	checksByResolvedRef map[string][]db.ImageCheck,
-) {
-	for idx := range containers {
-		cnt := &containers[idx]
-		img := agg[cnt.ImageRef]
-
-		if img == nil || img.LastCheckAt != nil {
-			continue
-		}
-
-		cntChecks := checksByResolvedRef[cnt.ImageRef]
-		if len(cntChecks) == 0 {
-			continue
-		}
-
-		applyCheckData(img, cntChecks)
-	}
-}
-
 // applyReleaseToAggregates folds one release row onto the aggregate row that shares its reference.
 //
 // The Images tab shows one row per reference, and that row has no single policy: the workloads
@@ -463,53 +458,33 @@ func applyCheckDataToContainerOnlyAggregates(
 // lookup rule the check data beside it uses.
 func applyReleaseToAggregates(
 	agg map[string]*ImageJSON,
-	services []db.Service,
-	containers []db.Container,
+	byRow map[string][]contributor,
 	releasesByRef map[string]db.ImageReleaseCheck,
 	defaults labels.Defaults,
 ) {
-	policies := make(map[string][]labels.Policy, len(agg))
-	resolved := make(map[string]string, len(agg))
-
-	for idx := range services {
-		svc := &services[idx]
-		if agg[svc.ImageRef] == nil {
+	for row, contributors := range byRow {
+		img := agg[row]
+		if img == nil {
 			continue
 		}
 
-		policies[svc.ImageRef] = append(
-			policies[svc.ImageRef],
-			labels.Read(labels.DecodeJSON(svc.Labels.String), defaults),
-		)
-		rememberResolved(
-			resolved,
-			svc.ImageRef,
-			imagestate.ResolvedImageRef(svc, defaults),
-			releasesByRef,
-		)
-	}
+		policies := make([]labels.Policy, 0, len(contributors))
+		resolved := map[string]string{}
 
-	for idx := range containers {
-		cnt := &containers[idx]
-		if agg[cnt.ImageRef] == nil {
-			continue
+		for idx := range contributors {
+			entry := &contributors[idx]
+
+			policies = append(policies,
+				labels.Read(labels.DecodeJSON(entry.target.Labels), defaults))
+			rememberResolved(resolved, row, entry.resolvedRef, releasesByRef)
 		}
 
-		policies[cnt.ImageRef] = append(
-			policies[cnt.ImageRef],
-			labels.Read(labels.DecodeJSON(cnt.Labels.String), defaults),
-		)
-		// A container carries no declared-image override, so its own reference is the resolved key.
-		rememberResolved(resolved, cnt.ImageRef, cnt.ImageRef, releasesByRef)
-	}
-
-	for imageRef, img := range agg {
-		row, ok := releasesByRef[resolved[imageRef]]
+		releaseRow, ok := releasesByRef[resolved[row]]
 		if !ok {
 			continue
 		}
 
-		view := releaseview.Aggregate(&row, policies[imageRef])
+		view := releaseview.Aggregate(&releaseRow, policies)
 		img.Release = &view
 	}
 }
@@ -544,21 +519,25 @@ func orEmptyStrings(values []string) []string {
 	return values
 }
 
+// getOrCreateAggregate is the row for a reference's base reference, so every spelling of one image
+// lands on one row.
 func getOrCreateAggregate(agg map[string]*ImageJSON, imageRef string) *ImageJSON {
-	img, ok := agg[imageRef]
+	row := image.BaseRefOf(imageRef)
+
+	img, ok := agg[row]
 	if ok {
 		return img
 	}
 
 	img = &ImageJSON{
-		ImageRef:         imageRef,
+		ImageRef:         row,
 		Platforms:        []string{},
 		Nodes:            []NodePlatformJSON{},
 		UsedByServices:   []string{},
 		UsedByContainers: []string{},
 	}
 
-	parsed, parseErr := image.Parse(imageRef)
+	parsed, parseErr := image.Parse(row)
 	if parseErr == nil {
 		img.Registry = parsed.Registry
 		img.Repository = parsed.Repository
@@ -569,7 +548,7 @@ func getOrCreateAggregate(agg map[string]*ImageJSON, imageRef string) *ImageJSON
 		}
 	}
 
-	agg[imageRef] = img
+	agg[row] = img
 
 	return img
 }

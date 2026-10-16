@@ -189,6 +189,15 @@ the table states the guarantee: re-checking never changes what is running.
 Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node
 platform and digest).
 
+A row is one image: its base reference, meaning the normalized registry, repository and tag without
+a digest. `nginx:1.27`, `docker.io/library/nginx:1.27` and the `nginx:1.27@sha256:…` that
+`docker stack deploy` writes into a spec are one row, and the row's detail, Re-check and refresh
+history all use that identity. Every workload on the row contributes a state: services, Compose
+services and standalone containers alike. Each state is derived from that workload's own running
+digest against the check's platform and index digests, and the most actionable one is the row's.
+One stale workload therefore makes the row stale. The digest the row shows is one of its workloads'
+digests, never the value a state was compared against.
+
 Images belong under Resources, but workload image/update panels should be the primary way users
 encounter image status. The Images tab supports cross-resource investigations by image reference,
 digest, registry failure, platform, and policy.

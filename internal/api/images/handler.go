@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
@@ -124,7 +125,8 @@ type checkBody struct {
 }
 
 // CheckAll handles POST /api/images/check.
-// With body {"ref":"<imageRef>"}: checks only services using that ref, returns []ImageCheckResult.
+// With body {"ref":"<imageRef>"}: checks the services and containers whose reference has that
+// ref's base reference, each under its own reference, and returns []ImageCheckResult.
 // Without body (or empty ref): sweeps all services, returns ImageCheckSummary.
 //
 //nolint:contextcheck // the diagnostics deliberately outlive the request; see diagnosticContext.
@@ -488,8 +490,11 @@ func (hdl *Handler) serveGet(resp http.ResponseWriter, req *http.Request, ref st
 		return
 	}
 
+	// The row is the base reference, so any spelling of the image finds it.
+	row := image.BaseRefOf(ref)
+
 	for idx := range items {
-		if items[idx].ImageRef == ref {
+		if items[idx].ImageRef == row {
 			apierr.WriteJSON(resp, "encode image", items[idx])
 
 			return
