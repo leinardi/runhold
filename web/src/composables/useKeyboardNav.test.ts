@@ -36,6 +36,10 @@ vi.mock('@/composables/useSidebar', () => ({
 vi.mock('@/composables/useCommandPalette', () => ({
   useCommandPalette: () => ({ open: mockOpenPalette }),
 }))
+// A viewer: no chord may depend on the role.
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: ref(false), isSessionPending: ref(false) }),
+}))
 
 function fireKey(opts: Partial<KeyboardEventInit>) {
   window.dispatchEvent(new KeyboardEvent('keydown', opts))
@@ -112,6 +116,8 @@ describe('useKeyboardNav / onKeyDown', () => {
     expect(mockPush).toHaveBeenCalledWith('/activity')
   })
 
+  // A viewer too: a viewer's Settings is Appearance alone (security.md), so g s never leads to a
+  // refusal.
   it('g then s navigates to /settings', () => {
     fireKey({ key: 'g' })
     fireKey({ key: 's' })

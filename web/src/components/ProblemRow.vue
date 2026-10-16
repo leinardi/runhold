@@ -39,9 +39,13 @@ const since = computed(() => {
 </script>
 
 <template>
-  <button
+  <!-- A row with nowhere to go is text, not a button: a control that does nothing when pressed
+       would be a lie to the keyboard and to assistive technology alike. -->
+  <component
+    :is="problem.navigate ? 'button' : 'div'"
     class="prob-row"
-    @click="problem.navigate()"
+    :class="{ 'prob-row--static': !problem.navigate }"
+    @click="problem.navigate?.()"
   >
     <span
       class="prob-ic"
@@ -69,12 +73,13 @@ const since = computed(() => {
       :class="problem.severity"
     >{{ problem.kind }}</span>
     <ChevronRight
+      v-if="problem.navigate"
       :size="16"
       :stroke-width="1.75"
       class="prob-row__chevron"
       aria-hidden="true"
     />
-  </button>
+  </component>
 </template>
 
 <style scoped>
@@ -98,6 +103,14 @@ const since = computed(() => {
 
 .prob-row:hover {
   background: var(--surface-1);
+}
+
+.prob-row--static {
+  cursor: default;
+}
+
+.prob-row--static:hover {
+  background: none;
 }
 
 .prob-row:focus-visible {

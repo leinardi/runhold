@@ -87,7 +87,6 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Use(requireCSRFHeader)
 
 			protectedRouter.Get("/me", srv.handleMe)
-			protectedRouter.Get("/server/info", srv.handleServerInfo)
 			// Any viewer may ask: the answer is the controller's own health, and a client that
 			// cannot read it has no way to tell "degraded" from "gone".
 			protectedRouter.Get("/controller/status", srv.handlers.controllerStatus.Status)
@@ -185,9 +184,14 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/maintenance/runs", srv.handlers.jobs.ListRuns)
 			protectedRouter.Get("/maintenance/runs/{runId}", srv.handlers.jobs.GetRun)
 
-			// Mutating endpoints — admin role required.
+			// Admin role required: every mutation, and the reads only an admin may see.
 			protectedRouter.Group(func(adminRouter chi.Router) {
 				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))
+
+				// Settings is admin-only (security.md): the auth mode, the token names and roles
+				// and the registry hosts are a map of the deployment's access, not something a
+				// viewer needs to read the runtime. A read, but it belongs with the admin routes.
+				adminRouter.Get("/server/info", srv.handleServerInfo)
 
 				adminRouter.Post("/services/{id}/restart", srv.handlers.services.Restart)
 				adminRouter.Post(

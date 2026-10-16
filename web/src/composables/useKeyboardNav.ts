@@ -34,6 +34,7 @@ const CHORD_ROUTES: Record<string, string> = {
   r: '/resources/networks',
   m: '/maintenance',
   a: '/activity',
+  // For every role, like the sidebar entry: a viewer's Settings opens on Appearance, its one section.
   s: '/settings',
 }
 

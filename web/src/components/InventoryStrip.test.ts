@@ -17,10 +17,17 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import InventoryStrip from './InventoryStrip.vue'
 import { mountWithI18n } from '@/test/mount'
 import { routerLinkStub } from '@/test/stubs'
+
+const session = vi.hoisted(() => ({ isAdmin: true }))
+
+vi.mock('@/composables/useSession', async () => {
+  const { computed } = await import('vue')
+  return { useSession: () => ({ isAdmin: computed(() => session.isAdmin) }) }
+})
 
 function mountStrip() {
   return mountWithI18n(InventoryStrip, {
@@ -39,6 +46,10 @@ function mountStrip() {
 // Each tile counts a list, so each tile opens it. Agents have no page of their own, so that tile opens
 // Settings > Agents, the one list with a row for every agent it counts.
 describe('InventoryStrip', () => {
+  afterEach(() => {
+    session.isAdmin = true
+  })
+
   it('links every tile to the list it counts', () => {
     const tiles = mountStrip().findAll('.inv-item')
 
@@ -56,5 +67,16 @@ describe('InventoryStrip', () => {
     expect(tiles[0]!.attributes('aria-label')).toBe('Nodes: 4 · View all nodes')
     expect(tiles[2]!.attributes('aria-label')).toBe('Containers: 18 / 20 · View all containers')
     expect(tiles[3]!.attributes('aria-label')).toBe('Agents: 3 / 4 · View all agents')
+  })
+
+  // Settings > Agents is admin-only (security.md): a viewer's Agents tile opens Nodes instead, where
+  // each bound agent's state is shown on its node.
+  it('sends a viewer to Nodes from the Agents tile', () => {
+    session.isAdmin = false
+
+    const tiles = mountStrip().findAll('.inv-item')
+
+    expect(tiles[3]!.attributes('href')).toBe('/nodes')
+    expect(tiles[3]!.attributes('aria-label')).toBe('Agents: 3 / 4 · View agents by node')
   })
 })

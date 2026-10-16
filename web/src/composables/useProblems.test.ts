@@ -26,9 +26,10 @@ import { makeTestI18n } from '@/test/i18n'
 import { PROBLEM_KINDS } from '@/api/problems'
 import type { Problem } from '@/api/problems'
 
-const { mockPush, mockUseQuery } = vi.hoisted(() => ({
+const { mockPush, mockUseQuery, session } = vi.hoisted(() => ({
   mockPush: vi.fn(),
   mockUseQuery: vi.fn(),
+  session: { isAdmin: true },
 }))
 
 vi.mock('vue-router', () => ({
@@ -37,6 +38,10 @@ vi.mock('vue-router', () => ({
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: mockUseQuery,
 }))
+vi.mock('@/composables/useSession', async () => {
+  const { computed } = await import('vue')
+  return { useSession: () => ({ isAdmin: computed(() => session.isAdmin) }) }
+})
 vi.mock('@/api/problems', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/problems')>(),
   listProblems: vi.fn(),
@@ -118,7 +123,7 @@ describe('useProblems', () => {
   ])('navigates a %s problem to the surface that shows it', (targetType, overrides, route) => {
     const { problems } = mountProblems([problem({ targetType, ...overrides })])
 
-    problems.value[0].navigate()
+    problems.value[0].navigate!()
     expect(mockPush).toHaveBeenCalledWith(route)
   })
 
@@ -130,10 +135,10 @@ describe('useProblems', () => {
       problem({ id: 'a2', kind: 'agent_offline', targetType: 'agent', targetId: 'agent-2' }),
     ])
 
-    problems.value[0].navigate()
+    problems.value[0].navigate!()
     expect(mockPush).toHaveBeenCalledWith('/nodes/node-9')
 
-    problems.value[1].navigate()
+    problems.value[1].navigate!()
     expect(mockPush).toHaveBeenCalledWith('/settings?section=agents')
   })
 
@@ -143,8 +148,26 @@ describe('useProblems', () => {
       problem({ id: 'd1', kind: 'agent_degraded', targetType: 'agent', targetId: 'agent-3' }),
     ])
 
-    problems.value[0].navigate()
+    problems.value[0].navigate!()
     expect(mockPush).toHaveBeenCalledWith('/settings?section=agents')
+  })
+
+  // Settings > Agents is admin-only (security.md), so a viewer's nodeless agent row goes nowhere,
+  // while a bound agent still opens its node.
+  it('gives a viewer no destination for a nodeless agent, and the node for a bound one', () => {
+    session.isAdmin = false
+    try {
+      const { problems } = mountProblems([
+        problem({ id: 'a1', kind: 'agent_offline', targetType: 'agent', targetId: 'agent-1', nodeId: 'node-9' }),
+        problem({ id: 'a2', kind: 'agent_offline', targetType: 'agent', targetId: 'agent-2' }),
+      ])
+
+      problems.value[0].navigate!()
+      expect(mockPush).toHaveBeenCalledWith('/nodes/node-9')
+      expect(problems.value[1].navigate).toBeNull()
+    } finally {
+      session.isAdmin = true
+    }
   })
 })
 

@@ -5705,7 +5705,8 @@ paths:
       description: >
         Returns sanitized, read-only server configuration: auth mode, RBAC role mapping,
         image policy default, and configured registry hostnames. No credentials or secrets
-        are ever included.
+        are ever included. Admin only: it is what the Settings sections read, and Settings is
+        admin-only (security.md). A viewer is answered 403.
       responses:
         "200":
           description: Server info
@@ -5715,6 +5716,8 @@ paths:
                 $ref: "#/components/schemas/ServerInfo"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/stream/events:
     get:

@@ -225,19 +225,6 @@ describe('SettingsPage — terminal sessions', () => {
     expect(wrapper.findAll('.tbl tbody tr')).toHaveLength(1)
   })
 
-  it('asks a viewer for the admin role instead of calling the admin-only endpoint', async () => {
-    sessionMocks.isAdmin = false
-    sessionsFixture = [attachedSession]
-
-    const wrapper = mountPage()
-    await openTerminalSection(wrapper)
-
-    expect(listTerminalSessionsMock).not.toHaveBeenCalled()
-    expect(wrapper.find('.tbl').exists()).toBe(false)
-    expect(wrapper.find(END_SESSION).exists()).toBe(false)
-    expect(wrapper.text()).toContain('Terminal sessions are admin-only')
-  })
-
   it('does not claim the list is empty while it is still loading', async () => {
     let resolveList: ((value: { items: TerminalSession[]; total: number }) => void) | undefined
     listTerminalSessionsMock.mockImplementation(() => new Promise((resolve) => {
@@ -259,6 +246,7 @@ describe('SettingsPage — terminal sessions', () => {
 describe('SettingsPage — section routing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionMocks.isAdmin = true
     routerMocks.route.query = {}
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
@@ -306,5 +294,55 @@ describe('SettingsPage — section routing', () => {
 
     expect(routerMocks.replace).toHaveBeenCalledWith({ query: { section: 'agents' } })
     expect(activeNavLabel(wrapper)).toBe('Agents')
+  })
+})
+
+// Settings is admin-only (security.md), Appearance aside: it is the reader's own preference.
+describe('SettingsPage — viewer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionMocks.isAdmin = false
+    routerMocks.route.query = {}
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionMocks.isAdmin = true
+    routerMocks.route.query = {}
+  })
+
+  it('shows a viewer the Appearance section and nothing else', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const nav = wrapper.findAll('.settings-nav .set-item').map((btn) => btn.text())
+    expect(nav).toEqual(['Appearance'])
+  })
+
+  it('never asks the admin-only reads behind the other sections', async () => {
+    const { getServerInfo } = await import('@/api/server')
+    const { listAgents } = await import('@/api/agents')
+
+    mountPage()
+    await flushPromises()
+
+    expect(getServerInfo).not.toHaveBeenCalled()
+    expect(listAgents).not.toHaveBeenCalled()
+    expect(listTerminalSessionsMock).not.toHaveBeenCalled()
+  })
+
+  it('opens Appearance when a viewer follows a link to an admin section', async () => {
+    routerMocks.route.query = { section: 'agents' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('.settings-nav .set-item.active').text()).toBe('Appearance')
+    expect(wrapper.text()).not.toContain('No agents enrolled yet.')
   })
 })

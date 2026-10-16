@@ -81,10 +81,16 @@ func newAuthTestServerWithProxies(
 func probeAgents(t *testing.T, serverURL string, modifyReq func(*http.Request)) int {
 	t.Helper()
 
+	return probePath(t, serverURL, "/api/agents", modifyReq)
+}
+
+func probePath(t *testing.T, serverURL, path string, modifyReq func(*http.Request)) int {
+	t.Helper()
+
 	req, err := http.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
-		serverURL+"/api/agents",
+		serverURL+path,
 		http.NoBody,
 	)
 	if err != nil {
@@ -342,6 +348,77 @@ func TestAuthMode_APITokens(t *testing.T) {
 			t.Errorf("got %d, want 401", resp.StatusCode)
 		}
 	})
+}
+
+// TestAuthMode_ViewerCannotReadSettings pins Settings as admin-only (security.md): the server info
+// behind it answers a viewer 403, while the reads other pages make for a viewer stay open.
+func TestAuthMode_ViewerCannotReadSettings(t *testing.T) {
+	t.Parallel()
+
+	const (
+		viewerToken = "settings-viewer-token"
+		adminToken  = "settings-admin-token"
+	)
+
+	dir := t.TempDir()
+	viewerFile := filepath.Join(dir, "viewer.token")
+	adminFile := filepath.Join(dir, "admin.token")
+
+	for path, token := range map[string]string{viewerFile: viewerToken, adminFile: adminToken} {
+		err := os.WriteFile(path, []byte(token), 0o600)
+		if err != nil {
+			t.Fatalf("write token file: %v", err)
+		}
+	}
+
+	testSrv := newAuthTestServer(t, config.AuthConfig{
+		Mode: config.AuthModeAPITokens,
+		APITokens: []config.APITokenAuthConfig{
+			{Name: "ci-viewer", Role: "viewer", TokenFile: viewerFile},
+			{Name: "ci-admin", Role: "admin", TokenFile: adminFile},
+		},
+	})
+
+	cases := []struct {
+		name  string
+		path  string
+		token string
+		want  int
+	}{
+		{
+			name:  "viewer_server_info_403",
+			path:  "/api/server/info",
+			token: viewerToken,
+			want:  http.StatusForbidden,
+		},
+		{
+			name:  "admin_server_info_200",
+			path:  "/api/server/info",
+			token: adminToken,
+			want:  http.StatusOK,
+		},
+		{name: "viewer_agents_200", path: "/api/agents", token: viewerToken, want: http.StatusOK},
+		{
+			name:  "viewer_controller_status_200",
+			path:  "/api/controller/status",
+			token: viewerToken,
+			want:  http.StatusOK,
+		},
+		{name: "viewer_readyz_200", path: "/readyz", token: viewerToken, want: http.StatusOK},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			status := probePath(t, testSrv.URL, tc.path, func(req *http.Request) {
+				req.Header.Set("Authorization", "Bearer "+tc.token)
+			})
+			if status != tc.want {
+				t.Errorf("GET %s: got %d, want %d", tc.path, status, tc.want)
+			}
+		})
+	}
 }
 
 // TestPublicEndpoints verifies that enroll, connect, healthz, readyz, and

@@ -58,6 +58,7 @@ const { t } = useI18n()
       >{{ ` ${t('shell.banner.lastContact', { time: banner.lastContact })}` }}</span>
     </span>
     <RouterLink
+      v-if="banner.to"
       :to="banner.to"
       class="agent-banner__link"
     >

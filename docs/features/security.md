@@ -125,6 +125,13 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at
 issuance.
 
+"View settings" covers every Settings section that reads the controller's configuration or acts on
+it — authentication, RBAC, agents, registries, notifications, maintenance, terminal policy and audit
+— and `GET /api/server/info`, which answers a viewer 403. Appearance is the exception: it is a
+personal preference stored in the browser, not controller configuration, so a viewer's Settings
+shows that section alone. A link that would take a viewer to an admin section (an agent with no
+node, the inventory strip's Agents tile) points to the node page or to no page instead.
+
 The Prometheus metrics endpoint (§7.8 of [Metrics](observability/metrics.md)) sits outside this
 role model entirely: it is not mounted under `/api` and carries no auth check of its own — when an
 operator enables it, anyone who can reach the configured path can scrape it. It is disabled by

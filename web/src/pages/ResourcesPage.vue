@@ -181,7 +181,7 @@ async function handleRecheckImage(imageRef: string) {
           reason: failed[0]?.failureDetail ?? failed[0]?.failureClass ?? '',
         }),
         actionLabel: t('toast.images.registrySettings'),
-        actionTo: '/settings',
+        actionTo: isAdmin.value ? '/settings?section=registries' : undefined,
       })
     } else {
       settleCheck(imageRef, true)
@@ -191,7 +191,7 @@ async function handleRecheckImage(imageRef: string) {
     settleCheck(imageRef, false)
     toast.error(t('toast.images.recheckError'), {
       actionLabel: t('toast.images.registrySettings'),
-      actionTo: '/settings',
+      actionTo: isAdmin.value ? '/settings?section=registries' : undefined,
     })
   }
 }

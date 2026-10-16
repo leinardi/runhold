@@ -33,6 +33,11 @@ import { makeAgent } from '@/test/fixtures'
 // Mutable refs controlled per test
 const mockOfflineAgents = ref<Agent[]>([])
 const mockDegradedAgents = ref<Agent[]>([])
+const mockIsAdmin = ref(true)
+
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: mockIsAdmin, isSessionPending: ref(false) }),
+}))
 
 vi.mock('@/composables/useOfflineAgents', () => ({
   useOfflineAgents: () => ({
@@ -98,6 +103,7 @@ describe('AppShell / agent banner', () => {
   beforeEach(() => {
     mockOfflineAgents.value = []
     mockDegradedAgents.value = []
+    mockIsAdmin.value = true
     mockIsUnreachable.value = false
     mockIsReconnecting.value = false
     mockRetryAt.value = null
@@ -181,6 +187,22 @@ describe('AppShell / agent banner', () => {
     const link = mountShell().get('.agent-banner__link')
     expect(link.attributes('href')).toBe('/settings?section=agents')
     expect(link.text()).toContain('View agent')
+  })
+
+  // Settings > Agents is admin-only (security.md), and no page a viewer can open says more about an
+  // agent with no node, so the banner states the problem and offers no link.
+  it('offers a viewer no link for a nodeless agent', () => {
+    mockIsAdmin.value = false
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', nodeId: null })]
+    const wrapper = mountShell()
+    expect(wrapper.find('.agent-banner').exists()).toBe(true)
+    expect(wrapper.find('.agent-banner__link').exists()).toBe(false)
+  })
+
+  it('still links a viewer to the node of a bound agent', () => {
+    mockIsAdmin.value = false
+    mockDegradedAgents.value = [makeAgent({ status: 'degraded', hostname: 'rhea', displayName: 'rhea', nodeId: 'node-7' })]
+    expect(mountShell().get('.agent-banner__link').attributes('href')).toBe('/nodes/node-7')
   })
 
   // The precedence assertion: offline wins over degraded, since an offline agent has no transport at

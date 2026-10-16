@@ -46,21 +46,26 @@ import SettingsTerminalSection from '@/components/settings/SettingsTerminalSecti
 import PageHead from '@/components/PageHead.vue'
 import { serverKeys, getServerInfo } from '@/api/server'
 import { agentKeys, listAgents } from '@/api/agents'
+import { useSession } from '@/composables/useSession'
 // The shell's own poll result, read rather than polled again: AppShell owns the probe, and a second
 // poller here would give a second, disagreeing answer.
 import { controllerStatus } from '@/composables/useControllerProbe'
 
 const { t } = useI18n()
+const { isAdmin } = useSession()
 
+// Both reads feed admin sections only, so a viewer never asks: server info answers a viewer 403.
 const { data: serverInfo, isError: serverInfoError } = useQuery({
   queryKey: serverKeys.info(),
   queryFn: ({ signal }) => getServerInfo(signal),
   staleTime: 60_000,
+  enabled: isAdmin,
 })
 
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
   queryFn: ({ signal }) => listAgents(signal),
+  enabled: isAdmin,
 })
 
 type Section = 'authentication' | 'rbac' | 'agents' | 'registries' | 'notifications' | 'maintenance' | 'terminal' | 'audit' | 'appearance'
@@ -77,21 +82,26 @@ const SECTIONS: { id: Section; icon: typeof Shield }[] = [
   { id: 'appearance', icon: Palette },
 ]
 
+// Settings is admin-only (security.md), except Appearance: theme and density are the reader's own
+// preference, kept in the browser, so a viewer's Settings is that one section.
+const visibleSections = computed(() => (isAdmin.value ? SECTIONS : SECTIONS.filter((s) => s.id === 'appearance')))
+
 const route = useRoute()
 const router = useRouter()
 
 const activeSection = ref<Section>('appearance')
 
 function sectionFromQuery(value: unknown): Section {
-  return SECTIONS.find((s) => s.id === value)?.id ?? 'appearance'
+  return visibleSections.value.find((s) => s.id === value)?.id ?? 'appearance'
 }
 
 // ?section= makes a section linkable: an agent problem with no node to point at lands on Agents,
 // the only surface listing enrolled-but-unbound agents and their last error. Watched rather than read
-// once so a link followed while Settings is already open still switches section.
+// once so a link followed while Settings is already open still switches section, and against the
+// role too, so a section asked for before the session loaded opens once it says admin.
 watch(
-  () => route.query.section,
-  (section) => {
+  [() => route.query.section, isAdmin],
+  ([section]) => {
     activeSection.value = sectionFromQuery(section)
   },
   { immediate: true },
@@ -151,7 +161,7 @@ function toggleReducedMotion() {
         :aria-label="t('settings.page.navAriaLabel')"
       >
         <button
-          v-for="s in SECTIONS"
+          v-for="s in visibleSections"
           :key="s.id"
           class="set-item"
           :class="{ active: activeSection === s.id }"

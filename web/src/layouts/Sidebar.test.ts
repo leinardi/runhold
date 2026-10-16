@@ -35,6 +35,11 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'dashboard' }),
 }))
 
+// A viewer: the sidebar must not depend on the role, and a viewer is the reader it could fail.
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: ref(false), isSessionPending: ref(false) }),
+}))
+
 vi.mock('@/composables/useProblems', () => ({
   useProblems: () => ({
     problems: computed(() => state.problems),
@@ -179,5 +184,16 @@ describe('Sidebar shortcut hint', () => {
     const hint = wrapper.find('.sidebar__hint')
     expect(hint.attributes('aria-hidden')).toBeUndefined()
     expect(hint.text()).toContain('for shortcuts')
+  })
+})
+
+// security.md: Settings is admin-only except Appearance, which is the reader's own preference. The
+// entry stays for a viewer, because what it opens is that one section rather than a refusal.
+describe('Sidebar Settings entry', () => {
+  it('lists Settings for a viewer', async () => {
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Settings').attributes('href')).toBe('/settings')
   })
 })

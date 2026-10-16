@@ -172,6 +172,11 @@ section buttons) and a right pane (a single `.card`).
 Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance
 config source, Terminal policy, Audit sinks, Appearance.
 
+Settings is admin-only ([Security](../security.md#53-authorization)), with one exception: Appearance
+is the reader's own preference, kept in the browser, so a viewer's left nav lists Appearance alone.
+The page asks for none of the admin sections' data for a viewer, and a `?section=` naming an admin
+section opens Appearance. The sidebar entry and `g s` stay for every role.
+
 ### Authentication
 
 Read-only: one `.set-row` with the configured **Auth mode** (`ServerInfo.authMode`) — reverse proxy

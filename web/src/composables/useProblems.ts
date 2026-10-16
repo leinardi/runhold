@@ -24,6 +24,7 @@ import { useI18n } from 'vue-i18n'
 import { CircleX, HardDrive, ImageOff, PlugZap, RefreshCw, ShieldAlert, Trash2, Undo2, WifiOff } from '@lucide/vue'
 import type { Component } from 'vue'
 import { listProblems, problemKeys } from '@/api/problems'
+import { useSession } from '@/composables/useSession'
 import type { Problem, ProblemKind } from '@/api/problems'
 
 // DisplayProblem is one API problem prepared for a row: the icon and tag the console renders it
@@ -41,7 +42,8 @@ export interface DisplayProblem {
   // When the problem started, if the projection dates it; an offline agent's is its last contact.
   since: string | null
   lastContact: boolean
-  navigate: () => void
+  // Null when the row has nowhere this reader may go; the row then renders as plain text.
+  navigate: (() => void) | null
 }
 
 const KIND_ICONS: Record<ProblemKind, Component> = {
@@ -88,8 +90,9 @@ function kindLabel(kind: ProblemKind, t: Translate): string {
 // not a filtered list of problems. An offline or degraded agent goes to its node, because the node
 // page is where its disabled actions and its heartbeat are (ui/dashboard.md). An agent bound to no
 // node — Docker unreachable since its first start, so no node row exists — goes to Settings > Agents
-// instead: it is the only surface listing that agent, and it shows the agent's last error.
-function problemRoute(problem: Problem): string {
+// instead: it is the only surface listing that agent, and it shows the agent's last error. That
+// section is admin-only, so for a viewer such a row goes nowhere.
+function problemRoute(problem: Problem, isAdmin: boolean): string | null {
   switch (problem.targetType) {
     case 'service':
       return `/workloads/${problem.targetId}`
@@ -101,7 +104,8 @@ function problemRoute(problem: Problem): string {
       return `/nodes/${problem.targetId}`
     case 'agent':
       // An agent has no page of its own; the node it runs on is what an operator acts on.
-      return problem.nodeId ? `/nodes/${problem.nodeId}` : '/settings?section=agents'
+      if (problem.nodeId) return `/nodes/${problem.nodeId}`
+      return isAdmin ? '/settings?section=agents' : null
     case 'job':
       return `/maintenance/${encodeURIComponent(problem.targetId)}`
     case 'image':
@@ -112,6 +116,7 @@ function problemRoute(problem: Problem): string {
 export function useProblems() {
   const router = useRouter()
   const { t } = useI18n()
+  const { isAdmin } = useSession()
 
   const { data, isPending, isError } = useQuery({
     queryKey: problemKeys.list(),
@@ -126,6 +131,10 @@ export function useProblems() {
 
   const items = computed<Problem[]>(() => data.value?.items ?? [])
 
+  function navigateTo(path: string | null): DisplayProblem['navigate'] {
+    return path ? () => { void router.push(path) } : null
+  }
+
   const problems = computed<DisplayProblem[]>(() =>
     items.value.map((problem) => ({
       id: problem.id,
@@ -136,7 +145,7 @@ export function useProblems() {
       kind: kindLabel(problem.kind, t),
       since: problem.since ?? null,
       lastContact: problem.kind === 'agent_offline',
-      navigate: () => { void router.push(problemRoute(problem)) },
+      navigate: navigateTo(problemRoute(problem, isAdmin.value)),
     })),
   )
 

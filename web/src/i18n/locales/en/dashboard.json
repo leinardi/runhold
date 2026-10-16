@@ -72,7 +72,8 @@
         "nodes": "View all nodes",
         "workloads": "View all workloads",
         "containers": "View all containers",
-        "agents": "View all agents"
+        "agents": "View all agents",
+        "agentsOnNodes": "View agents by node"
       },
       "tileAriaLabel": "{label}: {value} · {hint}"
     }

@@ -84,4 +84,13 @@ describe('ProblemRow', () => {
 
     expect(row.navigate).toHaveBeenCalledOnce()
   })
+
+  // A row with nowhere this reader may go (a viewer's nodeless agent) is text, not a dead button.
+  it('renders a row with no destination as plain text', () => {
+    const wrapper = mountWithI18n(ProblemRow, { props: { problem: problem({ navigate: null }) } })
+
+    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.get('.prob-row').classes()).toContain('prob-row--static')
+    expect(wrapper.find('.prob-row__chevron').exists()).toBe(false)
+  })
 })

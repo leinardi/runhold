@@ -37,6 +37,9 @@ export interface NavItem {
  * The console's navigation, in the sidebar's order: the one list the sidebar renders and the command
  * palette's Go to group is generated from (command-search.md), so the two cannot disagree on order,
  * label or icon. Every key is spelled out so the i18n linter sees it.
+ *
+ * Settings is listed for every role: its admin sections are gated on the page itself, and a viewer's
+ * Settings is Appearance alone (security.md), so the entry never leads a viewer to a refusal.
  */
 export function navItems(t: Translate): NavItem[] {
   return [

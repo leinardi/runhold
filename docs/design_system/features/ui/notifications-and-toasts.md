@@ -47,7 +47,8 @@ Banners cover cluster-wide or session-wide conditions that affect more than one 
 - Agent offline or degraded at the cluster level (one or more agents unreachable, or connected but
   unable to reach their local Docker daemon). Offline takes precedence when both are present; a
   single-agent degraded banner names the daemon error and carries no last-contact time, and its link
-  goes to Settings → Agents when the agent has no node.
+  goes to Settings → Agents when the agent has no node — for an admin. Settings → Agents is
+  admin-only, so a viewer's banner for a nodeless agent carries no link.
 - Controller upgrade available.
 - Read-only mode (e.g. controller in degraded state).
 - Maintenance window active.

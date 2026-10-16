@@ -42,7 +42,9 @@ A single horizontal row (`.inv-strip`) shows four bare numbers for quick orienta
 Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes, Workloads →
 Workloads, Healthy containers → Containers, and Agents online → Settings → Agents. Agents have no
 page of their own, and Settings → Agents is the one list with a row for every agent the tile counts
-— status and last error included — where Nodes cannot show an agent that never bound to a node. The
+— status and last error included — where Nodes cannot show an agent that never bound to a node.
+Settings → Agents is admin-only ([Security](../security.md#53-authorization)), so a viewer's tile
+opens Nodes instead ("View agents by node"), where each bound agent's state is shown. The
 tile's accessible name carries the figure and the destination ("Nodes: 4 · View all nodes"), and a
 chevron appears on hover and focus so the affordance is visible before the click.
 
@@ -114,7 +116,9 @@ they render inside a single `.card` as clickable `.prob-row` rows. Each row cont
 
 Clicking a row navigates directly to the affected workload, container, node, or job. For offline-
 and degraded-agent rows, the link targets the affected node detail, or Settings → Agents when the
-agent is bound to no node (Docker unreachable since its first start); node-local actions (logs,
+agent is bound to no node (Docker unreachable since its first start). For a viewer such a nodeless
+row has no destination, since Settings is admin-only: it renders as plain text, with no chevron and
+no button. Node-local actions (logs,
 terminal, prune) remain disabled until the agent reconnects (offline) or reaches its Docker daemon
 again (degraded). See [Nodes — Agent status](nodes.md#agent-status) for the canonical
 Online/Degraded/Offline matrix.

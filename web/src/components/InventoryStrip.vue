@@ -21,6 +21,7 @@
 import { computed } from 'vue'
 import { ArrowRight, Boxes, Container, Radio, Server } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { useSession } from '@/composables/useSession'
 
 const props = defineProps<{
   nodeCount: number
@@ -32,10 +33,12 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { isAdmin } = useSession()
 
 // Each tile is a link to the list it counts. Agents go to Settings > Agents: it is the one list with
 // a row for every agent the tile counts, including one that never bound to a node and so has no row
-// on Nodes.
+// on Nodes. Settings > Agents is admin-only, so a viewer's tile goes to Nodes, where each bound
+// agent's state is shown on its node.
 const tiles = computed(() => [
   {
     key: 'nodes',
@@ -64,11 +67,11 @@ const tiles = computed(() => [
   },
   {
     key: 'agents',
-    to: '/settings?section=agents',
+    to: isAdmin.value ? '/settings?section=agents' : '/nodes',
     icon: Radio,
     label: t('common.field.agents'),
     value: `${props.onlineAgents} / ${props.totalAgents}`,
-    hint: t('dashboard.inventory.hint.agents'),
+    hint: isAdmin.value ? t('dashboard.inventory.hint.agents') : t('dashboard.inventory.hint.agentsOnNodes'),
   },
 ])
 </script>

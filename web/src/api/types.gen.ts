@@ -3259,7 +3259,7 @@ export interface paths {
         };
         /**
          * Sanitized server configuration
-         * @description Returns sanitized, read-only server configuration: auth mode, RBAC role mapping, image policy default, and configured registry hostnames. No credentials or secrets are ever included.
+         * @description Returns sanitized, read-only server configuration: auth mode, RBAC role mapping, image policy default, and configured registry hostnames. No credentials or secrets are ever included. Admin only: it is what the Settings sections read, and Settings is admin-only (security.md). A viewer is answered 403.
          */
         get: operations["getServerInfo"];
         put?: never;
@@ -5189,6 +5189,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
