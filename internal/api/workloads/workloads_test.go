@@ -675,6 +675,44 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 	}
 }
 
+// TestWorkloads_StartFailedContainerIsFailed: a created container whose start failed is a failure,
+// not a container waiting to be started. Docker leaves it in "created" either way, and only its
+// error or its exit code tells the two apart; neither one known says nothing, so it stays pending.
+func TestWorkloads_StartFailedContainerIsFailed(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		exitCode   *int64
+		startError string
+		want       string
+	}{
+		{"start error", nil, `exec: "nope": executable file not found`, "failed"},
+		{"non-zero exit code", new(int64(127)), "", "failed"},
+		{"exit code 0 and no error", new(int64(0)), "", "pending"},
+		{"nothing reported", nil, "", "pending"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
+
+			seedContainer(t, queries, &containerSeed{
+				id: "ctr-created", name: "start-failed", image: "busybox:1", status: "created",
+				exitCode: testCase.exitCode, startError: testCase.startError,
+			})
+
+			got := listWorkloads(t, queries, "").Items[0].Status
+			if got != testCase.want {
+				t.Errorf("status = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks: the rollback-detected badge is also raised
 // for "rollback_completed", so counting the badge would park a service that recovered hours ago in
 // the operator's attention list until Docker happened to overwrite the field.
@@ -1221,6 +1259,8 @@ type containerSeed struct {
 	swarmServiceID string
 	swarmTaskID    string
 	nodeID         string
+	exitCode       *int64
+	startError     string
 }
 
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
@@ -1287,7 +1327,17 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 		},
 		SwarmTaskID: sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
 		NodeID:      sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
+		Error:       sql.NullString{String: seed.startError, Valid: seed.startError != ""},
+		ExitCode:    exitCodeOf(seed.exitCode),
 	})
+}
+
+func exitCodeOf(code *int64) sql.NullInt64 {
+	if code == nil {
+		return sql.NullInt64{}
+	}
+
+	return sql.NullInt64{Int64: *code, Valid: true}
 }
 
 func namesOf(items []workloadJSON) []string {

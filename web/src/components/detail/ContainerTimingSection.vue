@@ -25,6 +25,8 @@ import { formatUptime, formatUtcStamp } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 
+// A running container shows its uptime even when it carries a finish time: the engine keeps the
+// last run's FinishedAt across a restart, so a finish time alone does not mean it is stopped.
 defineProps<{
   container: Container
   finishedAt?: string | null
@@ -42,7 +44,7 @@ const { t } = useI18n()
       :rows="[
         { k: t('containers.detail.fields.created'), v: formatUtcStamp(container.createdAt, { seconds: true }), mono: true },
         { k: t('containers.detail.fields.started'), v: formatUtcStamp(container.startedAt, { seconds: true }), mono: true },
-        container.startedAt && !finishedAt
+        container.status === 'running' && container.startedAt
           ? { k: t('containers.detail.fields.uptime'), v: formatUptime(container.startedAt, { seconds: true }), mono: true }
           : { k: t('containers.detail.fields.finished'), v: formatUtcStamp(finishedAt, { seconds: true }), mono: true },
       ]"

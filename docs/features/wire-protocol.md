@@ -1165,9 +1165,19 @@ see the Go struct definitions) carries the same `version` field for the same rea
   "createdAt": "2026-01-02T10:00:00Z",
   "startedAt": "2026-01-02T10:00:01Z",
   "finishedAt": "",
-  "collectedAt": "2026-01-02T10:00:02Z"
+  "collectedAt": "2026-01-02T10:00:02Z",
+  "stateKnown": true,
+  "exitCode": 0,
+  "oomKilled": false,
+  "error": ""
 }
 ```
+
+`startedAt`, `finishedAt`, `exitCode`, `oomKilled` and `error` come from the agent's
+per-container inspect and mean something only when `stateKnown` is true; the engine's zero time
+(`0001-01-01T00:00:00Z`) is sent as `""`. The three exit fields are omitted by an agent that
+predates them, and the controller keeps what it has stored rather than reading the silence as a
+clean exit.
 
 ### Service object (manager only)
 

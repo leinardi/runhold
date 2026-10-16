@@ -3737,6 +3737,12 @@ export interface components {
              * @description When the container last stopped, from the agent's inspect. Null while it has never stopped, or when the agent did not report it.
              */
             finishedAt?: string | null;
+            /** @description The exit code of the container's last run, from the agent's inspect. Null when no agent has reported it, which is unknown, never a clean exit. */
+            exitCode?: number | null;
+            /** @description Whether the kernel killed the container's last run for exceeding its memory limit. Null when no agent has reported it. */
+            oomKilled?: boolean | null;
+            /** @description The engine's error for this container, typically why it could not start. Null when there is none or no agent has reported it. */
+            error?: string | null;
             /** Format: date-time */
             collectedAt: string;
             /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */

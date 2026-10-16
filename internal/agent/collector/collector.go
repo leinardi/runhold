@@ -995,6 +995,9 @@ func containerInfoToRecord(
 		Mounts:         mountRefsToWire(info.Mounts),
 		PlatformOS:     info.PlatformOS,
 		PlatformArch:   info.PlatformArch,
+		ExitCode:       info.ExitCode,
+		OOMKilled:      info.OOMKilled,
+		Error:          info.Error,
 	}
 }
 

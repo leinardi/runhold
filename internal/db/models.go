@@ -267,6 +267,12 @@ type Container struct {
 	// strings (migration 042). NULL means the agent reported none -- a locally built image has
 	// none -- or its image inspect failed; either way there is no list to show.
 	RepoDigestsJSON sql.NullString
+	// ExitCode, OOMKilled (0/1) and Error are how the container last stopped, or why it never
+	// started, from the agent's per-container inspect (migration 044). NULL is unknown -- never
+	// exit 0, not OOM-killed, or no error.
+	ExitCode  sql.NullInt64
+	OOMKilled sql.NullInt64
+	Error     sql.NullString
 }
 
 // AgentTelemetry mirrors a row in the agent_telemetry table: one agent's most recent host reading.

@@ -426,3 +426,161 @@ func TestUpsertNode_ReportsPreviousStatusAndStaleWrites(t *testing.T) {
 		t.Errorf("stale write: got %+v, want it skipped", got)
 	}
 }
+
+// TestUpsertContainer_RunStateRoundTrip pins how a container's run-state record is stored: a read
+// lands as read, an unreadable inspect keeps what is stored, an agent that predates the exit fields
+// keeps them while still moving the times, and an empty error string is no error.
+func TestUpsertContainer_RunStateRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	store, queries := newStore(t)
+	ctx := context.Background()
+
+	upsert := func(rec *wire.ContainerRecord) *db.Container {
+		t.Helper()
+
+		rec.ContainerID = "ctr-run"
+		rec.Name = "run"
+		rec.ImageRef = "nginx:1.27"
+		rec.Status = "exited"
+
+		_, err := store.UpsertContainer(ctx, testAgentID, rec)
+		if err != nil {
+			t.Fatalf("upsert container: %v", err)
+		}
+
+		cont, err := queries.GetContainerByID(ctx, "ctr-run")
+		if err != nil {
+			t.Fatalf("get container: %v", err)
+		}
+
+		return cont
+	}
+
+	cont := upsert(&wire.ContainerRecord{
+		StateKnown: true,
+		StartedAt:  "2026-04-01T00:00:00Z",
+		FinishedAt: "2026-04-01T01:00:00Z",
+		ExitCode:   new(int64(137)),
+		OOMKilled:  new(true),
+		Error:      new("cannot start"),
+	})
+
+	if cont.ExitCode != (sql.NullInt64{Int64: 137, Valid: true}) ||
+		cont.OOMKilled != (sql.NullInt64{Int64: 1, Valid: true}) ||
+		cont.Error != (sql.NullString{String: "cannot start", Valid: true}) ||
+		cont.StartedAt.String != "2026-04-01T00:00:00Z" ||
+		cont.FinishedAt.String != "2026-04-01T01:00:00Z" {
+		t.Fatalf("measured run state: got %+v", cont)
+	}
+
+	// The inspect unreadable: nothing was learned, so nothing moves.
+	cont = upsert(&wire.ContainerRecord{})
+
+	if cont.ExitCode.Int64 != 137 || cont.OOMKilled.Int64 != 1 ||
+		cont.Error.String != "cannot start" ||
+		cont.FinishedAt.String != "2026-04-01T01:00:00Z" {
+		t.Errorf("run state after an unreadable inspect: got %+v, want the stored record", cont)
+	}
+
+	// An agent that reads the state but predates the exit fields: its times land, its silence on
+	// the exit fields keeps them.
+	cont = upsert(&wire.ContainerRecord{StateKnown: true, StartedAt: "2026-04-02T00:00:00Z"})
+
+	if cont.StartedAt.String != "2026-04-02T00:00:00Z" || cont.FinishedAt.Valid {
+		t.Errorf(
+			"times from an older agent: got %v/%v, want its own reading",
+			cont.StartedAt,
+			cont.FinishedAt,
+		)
+	}
+
+	if cont.ExitCode.Int64 != 137 || cont.OOMKilled.Int64 != 1 || !cont.Error.Valid {
+		t.Errorf("exit fields after an older agent's snapshot: got %+v, want the stored ones", cont)
+	}
+
+	// A clean run: exit 0, not OOM-killed, and the daemon's empty error, which is no error.
+	cont = upsert(&wire.ContainerRecord{
+		StateKnown: true,
+		ExitCode:   new(int64(0)),
+		OOMKilled:  new(false),
+		Error:      new(""),
+	})
+
+	if cont.ExitCode != (sql.NullInt64{Int64: 0, Valid: true}) ||
+		cont.OOMKilled != (sql.NullInt64{Int64: 0, Valid: true}) || cont.Error.Valid {
+		t.Errorf(
+			"clean run: got exit %v, oom %v, error %v",
+			cont.ExitCode,
+			cont.OOMKilled,
+			cont.Error,
+		)
+	}
+}
+
+// TestUpsertContainer_RunStateIsNotCarriedAcrossARun: the run-state record belongs to one run, so a
+// status change the snapshot could not read the state for leaves it unknown. A running container
+// stores exit 0 from its inspect; if it then crashes and the next inspect fails, keeping that 0
+// would show a crash as a clean finish.
+func TestUpsertContainer_RunStateIsNotCarriedAcrossARun(t *testing.T) {
+	t.Parallel()
+
+	store, queries := newStore(t)
+	ctx := context.Background()
+
+	upsert := func(rec *wire.ContainerRecord) *db.Container {
+		t.Helper()
+
+		rec.ContainerID = "ctr-crash"
+		rec.Name = "crash"
+		rec.ImageRef = "nginx:1.27"
+
+		_, err := store.UpsertContainer(ctx, testAgentID, rec)
+		if err != nil {
+			t.Fatalf("upsert container: %v", err)
+		}
+
+		cont, err := queries.GetContainerByID(ctx, "ctr-crash")
+		if err != nil {
+			t.Fatalf("get container: %v", err)
+		}
+
+		return cont
+	}
+
+	upsert(&wire.ContainerRecord{
+		Status:     "running",
+		StateKnown: true,
+		StartedAt:  "2026-04-01T00:00:00Z",
+		ExitCode:   new(int64(0)),
+		OOMKilled:  new(false),
+		Error:      new(""),
+	})
+
+	// Crashed, and the inspect failed.
+	cont := upsert(&wire.ContainerRecord{Status: "exited"})
+
+	if cont.ExitCode.Valid || cont.OOMKilled.Valid || cont.Error.Valid || cont.StartedAt.Valid {
+		t.Errorf("run state after an unread status change: got exit %v, oom %v, error %v, "+
+			"started %v; want all unknown", cont.ExitCode, cont.OOMKilled, cont.Error, cont.StartedAt)
+	}
+
+	upsert(&wire.ContainerRecord{
+		Status: "running", StateKnown: true, ExitCode: new(int64(0)), OOMKilled: new(false),
+	})
+
+	// An agent that predates the exit fields reads the state but not them: the times land, the
+	// exit fields from the old run do not survive into the new one.
+	cont = upsert(&wire.ContainerRecord{
+		Status: "exited", StateKnown: true, FinishedAt: "2026-04-01T02:00:00Z",
+	})
+
+	if cont.ExitCode.Valid || cont.OOMKilled.Valid {
+		t.Errorf("exit fields after an older agent's status change: got %v, %v; want unknown",
+			cont.ExitCode, cont.OOMKilled)
+	}
+
+	if cont.FinishedAt.String != "2026-04-01T02:00:00Z" {
+		t.Errorf("finished_at = %v, want the agent's reading", cont.FinishedAt)
+	}
+}

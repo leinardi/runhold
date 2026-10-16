@@ -25,13 +25,15 @@ import type { Container } from '@/api/containers'
 import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { containerStatus } from '@/lib/containerStatus'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import Signal from '@/components/detail/Signal.vue'
 
 const props = defineProps<{
   container: Container
   agentStatus: 'online' | 'degraded' | 'offline' | 'unknown'
-  /** This container's Swarm task, if it has one — the source of exit code and desired state. */
+  /** This container's Swarm task, if it has one — the source of desired state, and of the exit code
+   *  when the container's own inspect has not reported one. */
   swarmTask: Task | undefined
   /** From the inspect document; an unsupported driver exposes no logs to the Docker API. */
   logDriver: string | null
@@ -78,10 +80,16 @@ const signals = computed(() => {
     result.push({ variant: 'warn', title: t('containers.detail.signals.agentDegraded.title'), body: t('containers.detail.signals.agentDegraded.body', { node: props.nodeLabel }) })
   }
   const status = props.container.status
-  if (status === 'failed') {
-    result.push({ variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code: props.swarmTask?.exitCode ?? '?' }) })
+  const code = props.container.exitCode ?? props.swarmTask?.exitCode ?? '?'
+  if (props.container.oomKilled) {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.oomKilled.title'), body: t('containers.detail.signals.oomKilled.body') })
+  }
+  if (status === 'created' && props.container.error) {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.startFailed.title'), body: t('containers.detail.signals.startFailed.body', { error: props.container.error }) })
+  } else if (status === 'failed' || (status === 'created' && containerStatus(props.container) === 'failed')) {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code }) })
   } else if (status === 'exited') {
-    result.push({ variant: 'danger', title: t('containers.detail.signals.exited.title'), body: t('containers.detail.signals.exited.body', { code: props.swarmTask?.exitCode ?? '?' }) })
+    result.push({ variant: 'danger', title: t('containers.detail.signals.exited.title'), body: t('containers.detail.signals.exited.body', { code }) })
   } else if (status === 'starting' || status === 'created') {
     result.push({ variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') })
   }

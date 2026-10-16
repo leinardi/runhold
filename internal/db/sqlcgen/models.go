@@ -155,6 +155,9 @@ type Container struct {
 	PlatformArch          sql.NullString
 	RestartCountChangedAt sql.NullString
 	RepoDigestsJson       sql.NullString
+	ExitCode              sql.NullInt64
+	OomKilled             sql.NullInt64
+	Error                 sql.NullString
 }
 
 type DockerEvent struct {

@@ -309,7 +309,11 @@ collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id
 | `labels` | TEXT |  | JSON object of all container labels. |
 | `ports` | TEXT |  | JSON array of port binding objects. |
 | `created_at` | TEXT |  |  |
-| `started_at` | TEXT |  |  |
+| `started_at` | TEXT |  | When the container last started, from the agent's per-container inspect. NULL when it never started, or no inspect has answered. |
+| `finished_at` | TEXT |  | When the container last stopped, from the same inspect. NULL when it has never stopped. A running container keeps its previous run's value. |
+| `exit_code` | INTEGER |  | Migration 044. The last run's exit code, from the same inspect. NULL = unknown, never a clean exit. |
+| `oom_killed` | INTEGER |  | Migration 044. 1 when the kernel OOM-killed the last run, 0 when not, NULL = unknown. |
+| `error` | TEXT |  | Migration 044. The engine's error string, typically why a `created` container could not start. NULL when there is none or it is unknown. |
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
 | `networks_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{id, name}` — the networks this container is attached to. |
 | `mounts_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{type, name, destination, driver}`. **The host-side source path is deliberately not carried** — see `wire.MountRef`. |

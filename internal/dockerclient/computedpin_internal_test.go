@@ -554,7 +554,15 @@ func TestComputedPin_ContainerPortsAndState(t *testing.T) {
 			"NetworkSettings": {"Networks": {}}}`,
 		),
 		"GET /containers/c-old/json": jsonResponse(`{"Id": "c-old", "RestartCount": 0,
-			"State": {"Status": "exited", "Running": false, "ExitCode": 0}}`),
+			"State": {"Status": "exited", "Running": false, "OOMKilled": true, "ExitCode": 137,
+			  "Error": "", "StartedAt": "2026-01-02T03:04:05.123456789Z",
+			  "FinishedAt": "2026-01-02T05:00:00.5+01:00"}}`),
+		// A container whose start failed: the daemon leaves it created, with the reason in Error,
+		// the runtime's exit code, and zero times for a run that never happened.
+		"GET /containers/c-new/json": jsonResponse(`{"Id": "c-new", "RestartCount": 0,
+			"State": {"Status": "created", "Running": false, "OOMKilled": false, "ExitCode": 127,
+			  "Error": "exec: \"nope\": executable file not found in $PATH",
+			  "StartedAt": "0001-01-01T00:00:00Z", "FinishedAt": "0001-01-01T00:00:00Z"}}`),
 	})
 
 	containers, err := cli.ListContainers(t.Context())
@@ -571,6 +579,11 @@ func TestComputedPin_ContainerPortsAndState(t *testing.T) {
 		imageDigest  string
 		platformOS   string
 		platformArch string
+		startedAt    string
+		finishedAt   string
+		exitCode     *int64
+		oomKilled    *bool
+		startError   *string
 	}
 
 	got := map[string]facts{}
@@ -579,6 +592,8 @@ func TestComputedPin_ContainerPortsAndState(t *testing.T) {
 			ports: info.Ports, status: info.Status, health: info.HealthStatus,
 			stateKnown: info.StateKnown, restarts: info.RestartCount, imageDigest: info.ImageDigest,
 			platformOS: info.PlatformOS, platformArch: info.PlatformArch,
+			startedAt: info.StartedAt, finishedAt: info.FinishedAt,
+			exitCode: info.ExitCode, oomKilled: info.OOMKilled, startError: info.Error,
 		}
 	}
 
@@ -588,14 +603,23 @@ func TestComputedPin_ContainerPortsAndState(t *testing.T) {
 			ports:  []string{"0.0.0.0:8080->80/tcp", ":::8080->80/tcp", "443/tcp"},
 			status: "running", health: "healthy", stateKnown: true, restarts: 2,
 			imageDigest: webDigest, platformOS: "linux", platformArch: "amd64",
+			// The zero FinishedAt of a container that has never stopped is no time at all.
+			startedAt: pinCreatedOld, exitCode: new(int64(0)), oomKilled: new(false),
+			startError: new(""),
 		},
 		"c-old": {
 			status: "exited", stateKnown: true, imageDigest: webDigest,
 			platformOS: "linux", platformArch: "amd64",
+			// Nanoseconds and offsets normalised to RFC 3339 UTC, like every other inventory time.
+			startedAt: "2026-01-02T03:04:05Z", finishedAt: "2026-01-02T04:00:00Z",
+			exitCode: new(int64(137)), oomKilled: new(true), startError: new(""),
+		},
+		"c-new": {
+			status: "created", stateKnown: true, exitCode: new(int64(127)), oomKilled: new(false),
+			startError: new(`exec: "nope": executable file not found in $PATH`),
 		},
 		// Inspect answers not-found for the rest: still reported, state unknown.
 		"c-prot":     {status: "exited"},
-		"c-new":      {status: "created"},
 		"c-prot-run": {status: "running"},
 	}
 

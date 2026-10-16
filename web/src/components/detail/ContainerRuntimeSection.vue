@@ -34,7 +34,8 @@ import { toStatus } from '@/lib/statusMap'
 
 const props = defineProps<{
   container: Container
-  /** This container's Swarm task, if it has one — the source of desired state and exit code. */
+  /** This container's Swarm task, if it has one — the source of desired state, and of the exit code
+   *  when the container's own inspect has not reported one. */
   swarmTask: Task | undefined
 }>()
 
@@ -83,7 +84,10 @@ const rows = computed(() => {
     { k: t('containers.detail.fields.restartCount'), v: String(cont.restartCount), mono: true },
   ]
   if (ownerType(cont) === 'Swarm' && task) result.push({ k: t('containers.detail.fields.desiredState'), v: task.desiredState, mono: true })
-  if (task?.exitCode != null) result.push({ k: t('containers.detail.fields.exitCode'), v: String(task.exitCode), mono: true })
+  const exitCode = cont.exitCode ?? task?.exitCode
+  if (exitCode != null) result.push({ k: t('containers.detail.fields.exitCode'), v: String(exitCode), mono: true })
+  if (cont.oomKilled) result.push({ k: t('containers.detail.fields.oomKilled'), v: t('containers.detail.fields.oomKilledYes') })
+  if (cont.error) result.push({ k: t('containers.detail.fields.error'), v: cont.error })
   if (task?.error) result.push({ k: t('containers.detail.fields.taskError'), v: task.error })
   result.push(
     { k: t('containers.detail.fields.cpuPct'), v: cpuText.value, mono: true },

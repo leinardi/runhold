@@ -129,8 +129,8 @@ function isStale(c: Container): boolean {
 }
 
 // Attention tiers, bounded by what the payload carries and agreeing with the card: tier 0 is the
-// card's failed badge (exited or dead — a finished job shares it, since task desired-state is not
-// projected); tier 1 is the "look at this" middle — restarts, an unhealthy check, or the same stale
+// card's failed badge (dead, a non-zero or unknown exit, or a failed start — a clean exit reads
+// complete and stays steady); tier 1 is the "look at this" middle — restarts, an unhealthy check, or the same stale
 // marker the card shows for an offline node; tier 2 is still coming up.
 // fallow-ignore-next-line complexity
 function attentionTier(c: Container): number {

@@ -585,6 +585,24 @@ components:
           description: >-
             When the container last stopped, from the agent's inspect. Null while it has never
             stopped, or when the agent did not report it.
+        exitCode:
+          type: integer
+          nullable: true
+          description: >-
+            The exit code of the container's last run, from the agent's inspect. Null when no agent
+            has reported it, which is unknown, never a clean exit.
+        oomKilled:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether the kernel killed the container's last run for exceeding its memory limit. Null
+            when no agent has reported it.
+        error:
+          type: string
+          nullable: true
+          description: >-
+            The engine's error for this container, typically why it could not start. Null when there
+            is none or no agent has reported it.
         collectedAt:
           type: string
           format: date-time

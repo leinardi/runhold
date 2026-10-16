@@ -73,6 +73,14 @@ type ContainerInfo struct {
 	FinishedAt     string // RFC 3339 UTC — empty from list; populated via inspect
 	CollectedAt    string // RFC 3339 UTC
 
+	// ExitCode, OOMKilled and Error are the daemon's account of how the container last stopped, or
+	// why it never started. Like the two times above they come from the per-container inspect, and
+	// they stay nil when it fails: 0, false and "" are all real readings, and a nil is what keeps
+	// "not read" from being stored as one of them.
+	ExitCode  *int64
+	OOMKilled *bool
+	Error     *string
+
 	// Networks and Mounts are the live-attachment evidence the v0.6 consumer projection needs
 	// ("what is using this network / this volume"). Both come from the list response itself —
 	// container.Summary already carries NetworkSettings.Networks and Mounts — so neither costs an
@@ -145,16 +153,19 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 	return result, nil
 }
 
-// applyContainerState fills the two fields the list response does not carry: the healthcheck verdict
-// and the restart counter. Both are per-container facts, so unlike the image inspect there is
-// nothing to deduplicate — one container is one call.
+// applyContainerState fills what the list response does not carry: the healthcheck verdict, the
+// restart counter, and the run state's own record — when it started and stopped, how it exited, and
+// the error that kept it from starting. All are per-container facts, so unlike the image inspect
+// there is nothing to deduplicate — one container is one call.
 //
 // The cost buys the only source there is. Health is what tells the console a container is running
 // but broken, and the restart counter is what separates a container that restarted once at boot
-// from one that is crash-looping now; a list response reports neither, so leaving them unfilled
-// would make both conditions invisible rather than cheap.
+// from one that is crash-looping now; the exit code is what separates a container that finished its
+// work from one that failed, OOMKilled says why, and the start error is the only explanation a
+// container that never ran leaves behind. A list response reports none of them, so leaving them
+// unfilled would make every one of those conditions invisible rather than cheap.
 //
-// A failed inspect leaves both fields at their zero value and StateKnown false, and the container is
+// A failed inspect leaves every one of these fields unset and StateKnown false, and the container is
 // still reported: inventory that is missing one container's health is a smaller loss than inventory
 // missing the container. StateKnown is what keeps that gap from being read as a measurement — zero
 // restarts and no healthcheck are both legitimate readings, and a consumer told nothing would
@@ -167,7 +178,7 @@ func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo)
 		client.ContainerInspectOptions{},
 	)
 	if err != nil {
-		logger.L().Warn("container inspect failed; health and restart count stay unknown",
+		logger.L().Warn("container inspect failed; its health, restarts and run state stay unknown",
 			slog.String("containerID", info.ContainerID),
 			slog.String("err", err.Error()))
 
@@ -187,6 +198,26 @@ func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo)
 	if inspected.State.Health != nil {
 		info.HealthStatus = string(inspected.State.Health.Status)
 	}
+
+	info.StartedAt = inspectTime(inspected.State.StartedAt)
+	info.FinishedAt = inspectTime(inspected.State.FinishedAt)
+	info.ExitCode = new(int64(inspected.State.ExitCode))
+	info.OOMKilled = new(inspected.State.OOMKilled)
+	info.Error = new(inspected.State.Error)
+}
+
+// inspectTime normalises one of the inspect's state timestamps to RFC 3339 UTC, or "" when there is
+// none. The daemon reports a time that never happened as the zero time (0001-01-01T00:00:00Z) rather
+// than leaving the field out: a container that never started, or has never stopped, says so that
+// way, and storing it would show an uptime of two thousand years. An unparsable value is no reading
+// either.
+func inspectTime(raw string) string {
+	parsed, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil || parsed.IsZero() {
+		return ""
+	}
+
+	return parsed.UTC().Format(time.RFC3339)
 }
 
 // imageFacts is what one image inspect answers about the image a container runs.
@@ -268,8 +299,6 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		SwarmTaskID:    summary.Labels[labelSwarmTaskID],
 		SwarmServiceID: summary.Labels[labelSwarmServiceID],
 		CreatedAt:      time.Unix(summary.Created, 0).UTC().Format(time.RFC3339),
-		StartedAt:      "",
-		FinishedAt:     "",
 		CollectedAt:    collectedAt,
 		Networks:       containerNetworkRefs(summary.NetworkSettings),
 		Mounts:         containerMountRefs(summary.Mounts),

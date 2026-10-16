@@ -378,6 +378,11 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
     // "—" is a start data.js does not know (the agent is offline), not one that happened just now.
     startedAt: c.since === '—' ? null : relativeToISO(stampOr(c.started, c.since)),
     collectedAt: DEMO_NOW,
+    // The container's own exit code, as the agent's inspect reports it. data.js records no OOM flag
+    // or engine error per container, so both stay unknown rather than being read out of prose.
+    exitCode: c.exitCode ?? null,
+    oomKilled: null,
+    error: null,
     // The inventory row carries these, as the real API does: a container inspect has neither. The
     // running digest is the one the first repo digest names, as the agent reports it.
     imageDigest: c.repoDigests?.[0]?.split('@')[1] ?? null,

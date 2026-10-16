@@ -66,8 +66,12 @@ const (
 const taskStateComplete = "complete"
 
 // statusDead is Docker's own container state for a container whose process could not be stopped or
-// whose runtime failed. It is the one container state Runhold reports as a workload failure.
+// whose runtime failed. It is one of the two container shapes Runhold reports as a workload failure;
+// startFailed is the other.
 const statusDead = "dead"
+
+// statusCreated is Docker's state for a container that exists and has never run.
+const statusCreated = "created"
 
 // Image states.
 const (
@@ -426,10 +430,10 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 
 	g.states[cont.Status]++
 
-	switch cont.Status {
-	case statusRunning:
+	switch {
+	case cont.Status == statusRunning:
 		g.running++
-	case statusDead:
+	case cont.Status == statusDead, startFailed(cont):
 		g.failed = true
 	}
 
@@ -453,6 +457,19 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 	}
 
 	g.foldPlatform(cont)
+}
+
+// startFailed reports whether a container is created-but-never-ran because its start failed, rather
+// than because nobody has started it yet. Docker leaves such a container in "created" with the
+// reason in its error, and a non-zero exit code when the runtime got as far as the process; an
+// unknown exit code or error says nothing either way, so it is not a failure.
+func startFailed(cont *db.Container) bool {
+	if cont.Status != statusCreated {
+		return false
+	}
+
+	return (cont.Error.Valid && cont.Error.String != "") ||
+		(cont.ExitCode.Valid && cont.ExitCode.Int64 != 0)
 }
 
 // foldPlatform keeps the platform the instances agree on, and empties it when they do not.

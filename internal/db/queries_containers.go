@@ -69,6 +69,12 @@ type UpsertContainerParams struct {
 	// there were none. Overwritten on update, not COALESCEd, like ImageDigest: both come from the
 	// same inspect, so a list that is gone now must not survive from an earlier reading.
 	RepoDigestsJSON sql.NullString
+
+	// ExitCode, OOMKilled (0/1) and Error are overwritten on update: the caller decides what a
+	// snapshot that could not read them carries (inventorystore.ContainerRunState).
+	ExitCode  sql.NullInt64
+	OOMKilled sql.NullInt64
+	Error     sql.NullString
 }
 
 // UpsertContainer inserts or updates a container row identified by container_id.
@@ -99,6 +105,9 @@ func (qrs *Queries) UpsertContainer(ctx context.Context, params *UpsertContainer
 		PlatformOs:      params.PlatformOS,
 		PlatformArch:    params.PlatformArch,
 		RepoDigestsJson: params.RepoDigestsJSON,
+		ExitCode:        params.ExitCode,
+		OomKilled:       params.OOMKilled,
+		Error:           params.Error,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert container %q: %w", params.ContainerID, err)
@@ -269,6 +278,9 @@ func containerFromRow(row *sqlcgen.Container) Container {
 		// Derived by the upsert, never supplied: see queries/containers.sql.
 		RestartCountChangedAt: row.RestartCountChangedAt,
 		RepoDigestsJSON:       row.RepoDigestsJson,
+		ExitCode:              row.ExitCode,
+		OOMKilled:             row.OomKilled,
+		Error:                 row.Error,
 	}
 }
 

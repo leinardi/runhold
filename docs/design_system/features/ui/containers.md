@@ -116,12 +116,14 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
   Attention tiers, coarse buckets with name as the tiebreak: `failed` or `rejected` → a restart
   count above zero, an unhealthy probe, or a stale reading → `starting` → everything else. A
   finished job (desired and current state `complete`) is a normal end state, not a fault, so it
-  stays steady. *Implementation limit:* the list payload carries the Engine state only — task
-  desired/current state is not projected onto a container — so `rejected` and `complete` cannot be
-  told apart from other exits: every `exited`/`dead` container takes the failed tier, a finished job
-  included, matching the card's `failed` badge. There is no CPU or memory option — those are sampled
-  on the open detail page, not carried per instance on the list payload, and a card grid cannot fan
-  out a sample per container.
+  stays steady. The list payload carries the Engine state and the container's own exit code, so an
+  `exited` container with exit code 0 reads `complete` and stays steady, while a non-zero code — or
+  one no agent has reported, because unknown is not success — takes the failed tier with `dead`. A
+  `created` container carrying an engine error or a non-zero exit code is one whose start failed,
+  and takes the failed tier too. Task desired/current state is still not projected onto a
+  container, so `rejected` cannot be told apart from other failures. There is no CPU or memory
+  option — those are sampled on the open detail page, not carried per instance on the list
+  payload, and a card grid cannot fan out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button;
@@ -195,8 +197,10 @@ State-driven signals follow in priority order:
 | --- | --- | --- |
 | Agent offline | `warn` | Node's agent status is `offline`; runtime actions disabled, "Open node" action offered. |
 | Agent degraded | `warn` | Node's agent status is `degraded` (connected to the controller but cannot reach its local Docker daemon); runtime actions disabled, as for offline. |
-| Container failed / exited | `danger` | `container.state === 'failed'` or `'exited'`, with exit code and finished time. |
-| Container starting | `info` | `container.state === 'starting'` or `'created'`. |
+| Killed: out of memory | `danger` | `container.oomKilled` — the kernel stopped the last run for exceeding its memory limit. |
+| Container could not start | `danger` | `container.state === 'created'` with a non-empty `container.error`; the body is the engine's error. |
+| Container failed / exited | `danger` | `container.state === 'failed'` or `'exited'`, or `'created'` with a non-zero exit code, with the exit code — the container's own, else its Swarm task's — and finished time. |
+| Container starting | `info` | `container.state === 'starting'` or `'created'`, with no start failure. |
 | Desired state mismatch | `info` | Task desired state ≠ container current state (Swarm only). |
 | Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |

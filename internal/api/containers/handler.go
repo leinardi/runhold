@@ -60,6 +60,9 @@ type containerJSON struct {
 	CreatedAt      *string          `json:"createdAt"`
 	StartedAt      *string          `json:"startedAt"`
 	FinishedAt     *string          `json:"finishedAt"`
+	ExitCode       *int64           `json:"exitCode"`
+	OOMKilled      *bool            `json:"oomKilled"`
+	Error          *string          `json:"error"`
 	CollectedAt    string           `json:"collectedAt"`
 	Flags          []string         `json:"flags,omitempty"`
 	// RepoDigests and Platform come from the inventory row, filled from the image inspect the agent
@@ -298,6 +301,18 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 		rec.CreatedAt = &row.CreatedAt.String
 	}
 
+	applyRunState(&rec, row)
+
+	rec.Flags = containerFlags(row, lookups)
+	rec.RepoDigests = storedRepoDigests(row)
+	rec.Platform = containerPlatform(row)
+
+	return rec
+}
+
+// applyRunState copies the container's run-state record — its last start and stop, exit code, OOM
+// kill and engine error — leaving each one null where the row holds no reading.
+func applyRunState(rec *containerJSON, row *db.Container) {
 	if row.StartedAt.Valid {
 		rec.StartedAt = &row.StartedAt.String
 	}
@@ -306,11 +321,17 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 		rec.FinishedAt = &row.FinishedAt.String
 	}
 
-	rec.Flags = containerFlags(row, lookups)
-	rec.RepoDigests = storedRepoDigests(row)
-	rec.Platform = containerPlatform(row)
+	if row.ExitCode.Valid {
+		rec.ExitCode = &row.ExitCode.Int64
+	}
 
-	return rec
+	if row.OOMKilled.Valid {
+		rec.OOMKilled = new(row.OOMKilled.Int64 != 0)
+	}
+
+	if row.Error.Valid {
+		rec.Error = &row.Error.String
+	}
 }
 
 // containerLookups holds cross-container/agent state used to compute drift condition flags.

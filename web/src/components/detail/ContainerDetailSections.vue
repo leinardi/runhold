@@ -241,7 +241,7 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
     <div class="col-6">
       <ContainerTimingSection
         :container="container"
-        :finished-at="swarmTask?.finishedAt"
+        :finished-at="container.finishedAt ?? swarmTask?.finishedAt"
       />
     </div>
 

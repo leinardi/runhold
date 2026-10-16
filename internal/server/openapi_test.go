@@ -282,6 +282,9 @@ func seedOpenAPIWorkloadFixtures(
 		// A running container that has stopped before keeps its last FinishedAt.
 		StartedAt:  sql.NullString{String: now, Valid: true},
 		FinishedAt: sql.NullString{String: "2026-01-02T15:04:30Z", Valid: true},
+		ExitCode:   sql.NullInt64{Int64: 137, Valid: true},
+		OOMKilled:  sql.NullInt64{Int64: 1, Valid: true},
+		Error:      sql.NullString{String: "fixture error", Valid: true},
 	})
 	if err != nil {
 		t.Fatalf("seed container: %v", err)

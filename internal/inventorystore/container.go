@@ -94,7 +94,8 @@ func (st *Store) UpsertContainer(
 	}
 
 	previousStatus := previous.Status
-	health, restarts := ContainerState(rec, previous)
+	health, restarts := ContainerState(rec, &previous)
+	run := ContainerRunState(rec, &previous)
 
 	params := &db.UpsertContainerParams{
 		ContainerID:    rec.ContainerID,
@@ -114,8 +115,8 @@ func (st *Store) UpsertContainer(
 		SwarmTaskID:    sql.NullString{String: rec.SwarmTaskID, Valid: rec.SwarmTaskID != ""},
 		SwarmServiceID: sql.NullString{String: rec.SwarmServiceID, Valid: rec.SwarmServiceID != ""},
 		CreatedAt:      sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-		StartedAt:      sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
-		FinishedAt:     sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
+		StartedAt:      run.StartedAt,
+		FinishedAt:     run.FinishedAt,
 		CollectedAt:    collectedAt,
 		NetworksJSON:   networksJSON,
 		MountsJSON:     mountsJSON,
@@ -129,6 +130,9 @@ func (st *Store) UpsertContainer(
 		PlatformOS:      sql.NullString{String: rec.PlatformOS, Valid: reportsEvidence},
 		PlatformArch:    sql.NullString{String: rec.PlatformArch, Valid: reportsEvidence},
 		RepoDigestsJSON: repoDigestsJSON,
+		ExitCode:        run.ExitCode,
+		OOMKilled:       run.OOMKilled,
+		Error:           run.Error,
 	}
 
 	err = st.queries.UpsertContainer(ctx, params)
@@ -162,6 +166,7 @@ type ContainerFacts struct {
 	Status       string
 	HealthStatus sql.NullString
 	RestartCount int64
+	Run          RunState
 }
 
 // PreviousContainer returns the previously collected facts for a container, all zero if the
@@ -183,6 +188,13 @@ func (st *Store) PreviousContainer(
 		Status:       cont.Status,
 		HealthStatus: cont.HealthStatus,
 		RestartCount: cont.RestartCount,
+		Run: RunState{
+			StartedAt:  cont.StartedAt,
+			FinishedAt: cont.FinishedAt,
+			ExitCode:   cont.ExitCode,
+			OOMKilled:  cont.OOMKilled,
+			Error:      cont.Error,
+		},
 	}, nil
 }
 
@@ -200,11 +212,75 @@ func (st *Store) PreviousContainer(
 // A pre-2.2 agent never populated either field, so its silence lands here too.
 func ContainerState(
 	rec *wire.ContainerRecord,
-	previous ContainerFacts,
+	previous *ContainerFacts,
 ) (health sql.NullString, restartCount int64) {
 	if !rec.StateKnown {
 		return previous.HealthStatus, previous.RestartCount
 	}
 
 	return sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""}, rec.RestartCount
+}
+
+// RunState is the run-state record of a container as stored: when it last started and stopped, how
+// it exited, whether it was OOM-killed (0/1), and the daemon's error string.
+type RunState struct {
+	StartedAt  sql.NullString
+	FinishedAt sql.NullString
+	ExitCode   sql.NullInt64
+	OOMKilled  sql.NullInt64
+	Error      sql.NullString
+}
+
+// ContainerRunState picks the run-state record to store for this snapshot, for the same reason
+// ContainerState picks health and restarts: it comes from the per-container inspect, and a
+// snapshot whose inspect failed has learned nothing about it.
+//
+// Unlike health and restarts, though, the record describes one particular run, and a listed status
+// that differs from the stored one says the run has changed — a running container that has since
+// crashed, or an exited one started again. What the stored record says about the old run is then
+// not an answer about the new one, so a field this snapshot did not read becomes unknown rather
+// than being carried across: a running container's exit 0 kept into an exited row would read as a
+// clean finish nobody observed. With the status unchanged, the stored record stands.
+//
+// Within a snapshot that did read the state, the two times are always the agent's answer — an empty
+// one is a container that never started or has never stopped. The exit fields are the agent's
+// answer when it sent them; nil is an agent that predates reporting them, whose silence is treated
+// like an unread inspect for those three fields. An empty error string is stored as NULL: the daemon
+// reports "no error" that way, and the column does not tell the two apart.
+func ContainerRunState(rec *wire.ContainerRecord, previous *ContainerFacts) RunState {
+	carried := previous.Run
+	if rec.Status != previous.Status {
+		carried = RunState{}
+	}
+
+	if !rec.StateKnown {
+		return carried
+	}
+
+	run := RunState{
+		StartedAt:  sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
+		FinishedAt: sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
+		ExitCode:   carried.ExitCode,
+		OOMKilled:  carried.OOMKilled,
+		Error:      carried.Error,
+	}
+
+	if rec.ExitCode != nil {
+		run.ExitCode = sql.NullInt64{Int64: *rec.ExitCode, Valid: true}
+	}
+
+	if rec.OOMKilled != nil {
+		var killed int64
+		if *rec.OOMKilled {
+			killed = 1
+		}
+
+		run.OOMKilled = sql.NullInt64{Int64: killed, Valid: true}
+	}
+
+	if rec.Error != nil {
+		run.Error = sql.NullString{String: *rec.Error, Valid: *rec.Error != ""}
+	}
+
+	return run
 }

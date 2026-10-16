@@ -113,6 +113,9 @@
         "desiredState": "Desired state",
         "exitCode": "Exit code",
         "taskError": "Task error",
+        "error": "Error",
+        "oomKilled": "OOM killed",
+        "oomKilledYes": "Yes",
         "cpuPct": "CPU",
         "memUsage": "Memory",
         "created": "Created",
@@ -169,6 +172,14 @@
         "failed": {
           "title": "Container failed",
           "body": "Exit code {code}."
+        },
+        "oomKilled": {
+          "title": "Killed: out of memory",
+          "body": "The kernel stopped this container's last run for exceeding its memory limit."
+        },
+        "startFailed": {
+          "title": "Container could not start",
+          "body": "{error}"
         },
         "exited": {
           "title": "Container exited",

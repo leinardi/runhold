@@ -24,15 +24,23 @@ export type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shu
 // The badge a container card shows for the Engine's raw state. Shared with the Containers page's
 // attention sort so a card's position always agrees with the badge it renders.
 //
-// exited and dead both read as failed: task desired-state is not projected onto a container, so a
-// job that finished cleanly shares that badge with one that crashed.
+// An exited container reads complete only when its exit code says it finished cleanly; a non-zero
+// code, or one no agent has reported, stays failed, because unknown is not success. A created
+// container that carries an error or a non-zero code is one whose start failed, not one waiting to
+// be started.
 // fallow-ignore-next-line complexity
-export function containerStatus(container: Pick<Container, 'status'>): ContainerStatus {
+export function containerStatus(container: Pick<Container, 'status' | 'exitCode' | 'error'>): ContainerStatus {
   const s = container.status.toLowerCase()
   if (s === 'running') return 'running'
-  if (s === 'exited' || s === 'dead') return 'failed'
+  if (s === 'exited') return container.exitCode === 0 ? 'complete' : 'failed'
+  if (s === 'dead') return 'failed'
+  if (s === 'created' && startFailed(container)) return 'failed'
   if (s === 'paused') return 'paused'
   if (s === 'restarting') return 'restarting'
 
   return 'pending'
+}
+
+function startFailed(container: Pick<Container, 'exitCode' | 'error'>): boolean {
+  return !!container.error || (container.exitCode != null && container.exitCode !== 0)
 }
