@@ -42,6 +42,11 @@ func (srv *Server) buildRouter() *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
+	router.Use(securityHeaders)
+	// HEAD runs the GET handler of any API route, as it does for any HTTP resource. Mounted here
+	// rather than on the /api subrouter: GetHead asks the context's router whether a HEAD route
+	// exists, which from inside the subrouter is this one, whose SPA catch-all answers every method.
+	router.Use(middleware.GetHead)
 
 	router.Get("/healthz", srv.handleHealthz)
 	router.Get("/readyz", srv.handleReadyz)
@@ -59,6 +64,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 	}
 
 	router.Route("/api", func(apiRouter chi.Router) {
+		apiRouter.Use(noStore)
+		apiRouter.NotFound(apiNotFound)
+		apiRouter.MethodNotAllowed(apiMethodNotAllowed(router))
+
 		// Public endpoints — no auth.
 		apiRouter.Post("/agents/enroll", srv.handlers.agents.Enroll)
 		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)

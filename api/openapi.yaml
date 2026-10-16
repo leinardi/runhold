@@ -21,6 +21,10 @@ info:
     controller is already busy comparing passwords, a request whose credential is not already
     known good is answered 429 with code `rate_limited` and a `Retry-After` header, and its
     credential is not checked. A successful authentication does not spend the budget.
+    Routing: an unknown `/api` path answers 404 `not_found` and a known one asked with an
+    unrouted method answers 405 `method_not_allowed` with an `Allow` header, both in the `Error`
+    envelope. `HEAD` is answered wherever `GET` is. Every `/api` answer carries
+    `Cache-Control: no-store`.
     Real-time event streaming: `GET /api/stream/events` (WebSocket — see note below).
 
 servers:

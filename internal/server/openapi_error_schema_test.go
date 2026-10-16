@@ -20,7 +20,10 @@
 package server_test
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 
@@ -143,6 +146,53 @@ func TestOpenAPIIncompleteRecordIsTheOneException(t *testing.T) {
 				"IncompleteRecord must require %q: a client reads it to decide not to retry",
 				field,
 			)
+		}
+	}
+}
+
+// QA-42: what the router itself answers — an unknown /api path and a known one asked with the wrong
+// method — is the same Error envelope every handler writes, not chi's plain text.
+func TestAPIRoutingErrorsUseTheErrorEnvelope(t *testing.T) {
+	doc := loadOpenAPIDocument(t)
+	errorSchema := doc.Components.Schemas["Error"].Value
+	handler := newOpenAPIRouteTestHandler(t)
+
+	cases := []struct {
+		method, path string
+		status       int
+		code         string
+	}{
+		{http.MethodGet, "/api/no-such-route", http.StatusNotFound, "not_found"},
+		{http.MethodDelete, "/api/me", http.StatusMethodNotAllowed, "method_not_allowed"},
+	}
+
+	for _, tc := range cases {
+		req := httptest.NewRequestWithContext(context.Background(), tc.method, tc.path, http.NoBody)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		if rec.Code != tc.status {
+			t.Errorf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.status)
+
+			continue
+		}
+
+		var body map[string]any
+
+		err := json.Unmarshal(rec.Body.Bytes(), &body)
+		if err != nil {
+			t.Errorf("%s %s: body %q is not JSON: %v", tc.method, tc.path, rec.Body.String(), err)
+
+			continue
+		}
+
+		err = errorSchema.VisitJSON(body)
+		if err != nil {
+			t.Errorf("%s %s: body does not match Error: %v", tc.method, tc.path, err)
+		}
+
+		if body["code"] != tc.code {
+			t.Errorf("%s %s: code = %v, want %s", tc.method, tc.path, body["code"], tc.code)
 		}
 	}
 }

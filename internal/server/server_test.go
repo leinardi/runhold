@@ -97,6 +97,51 @@ func TestHealthz(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Errorf("got %d, want %d", rec.Code, http.StatusOK)
 	}
+
+	assertSecurityHeaders(t, "/healthz", rec.Header())
+}
+
+// assertSecurityHeaders checks the headers every response carries, whatever serves it (QA-41).
+func assertSecurityHeaders(t *testing.T, path string, header http.Header) {
+	t.Helper()
+
+	for name, want := range map[string]string{
+		"X-Content-Type-Options": "nosniff",
+		"Referrer-Policy":        "same-origin",
+		"X-Frame-Options":        "DENY",
+	} {
+		if got := header.Get(name); got != want {
+			t.Errorf("%s: %s = %q, want %q", path, name, got, want)
+		}
+	}
+}
+
+// Every surface carries the security headers, and every API answer is no-store (QA-41, QA-42);
+// the SPA's HTML is the one place the CSP is sent.
+func TestSecurityHeaders_EverySurface(t *testing.T) {
+	handler := newTestServer(t)
+
+	for _, path := range []string{"/readyz", "/api/me", "/api/no-such-route", "/"} {
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			path,
+			http.NoBody,
+		)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		assertSecurityHeaders(t, path, rec.Header())
+
+		isAPI := strings.HasPrefix(path, "/api/")
+		if got := rec.Header().Get("Cache-Control"); isAPI && got != "no-store" {
+			t.Errorf("%s: Cache-Control = %q, want no-store", path, got)
+		}
+
+		if isAPI && rec.Header().Get("Content-Security-Policy") != "" {
+			t.Errorf("%s: an API answer carries the HTML's CSP", path)
+		}
+	}
 }
 
 func TestReadyz(t *testing.T) {

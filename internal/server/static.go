@@ -20,16 +20,35 @@
 package server
 
 import (
+	"bytes"
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
+	"time"
 
 	webstatic "github.com/leinardi/runhold/web"
 )
 
-// spaHandler serves the embedded Vue SPA. Any path that does not correspond to
-// an existing file in the embedded FS falls back to index.html so Vue Router
-// can handle client-side routing for deep-links.
+const (
+	// assetCacheControl is for /assets/: Vite names every file there after a hash of its content,
+	// so a name never changes meaning and the browser may keep it for good.
+	assetCacheControl = "public, max-age=31536000, immutable"
+	// indexCacheControl is for the SPA's HTML, which names the current assets: the browser may keep
+	// a copy but must revalidate it, or an upgrade would leave it loading assets that are gone.
+	indexCacheControl = "no-cache"
+
+	// contentSecurityPolicy is sent with the SPA's HTML. The bundle has no inline script, so
+	// script-src is 'self' alone; style-src allows inline styles because Vue's style bindings and
+	// xterm.js both write style attributes. connect-src 'self' covers the same-origin WebSockets.
+	contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; " +
+		"base-uri 'none'; form-action 'self'; object-src 'none'"
+
+	indexFile = "index.html"
+)
+
+// spaHandler serves the embedded Vue SPA.
 func spaHandler() http.Handler {
 	distFS, err := fs.Sub(webstatic.StaticFS, "dist")
 	if err != nil {
@@ -37,27 +56,48 @@ func spaHandler() http.Handler {
 		panic("static: sub dist: " + err.Error())
 	}
 
+	return spaHandlerFS(distFS)
+}
+
+// spaHandlerFS serves distFS as the SPA. A path naming a file serves that file; every other path
+// — a client-side route, or a directory, whose listing would only enumerate the build — serves
+// index.html so Vue Router can handle it.
+func spaHandlerFS(distFS fs.FS) http.Handler {
 	fileServer := http.FileServer(http.FS(distFS))
 
 	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
-		// Strip trailing slash for non-root paths to avoid double redirects.
-		urlPath := strings.TrimSuffix(req.URL.Path, "/")
-		if urlPath == "" {
-			urlPath = "/"
-		}
-
-		// Attempt to open the file; fall back to index.html on miss.
-		file, err := distFS.Open(strings.TrimPrefix(urlPath, "/"))
-		if err != nil {
-			req = req.Clone(req.Context())
-			req.URL.Path = "/"
-			fileServer.ServeHTTP(resp, req)
+		name := strings.TrimPrefix(path.Clean("/"+req.URL.Path), "/")
+		if name == "" || name == indexFile || !isFile(distFS, name) {
+			serveIndex(resp, req, distFS)
 
 			return
 		}
 
-		_ = file.Close()
+		if strings.HasPrefix(name, "assets/") {
+			resp.Header().Set("Cache-Control", assetCacheControl)
+		}
 
 		fileServer.ServeHTTP(resp, req)
 	})
+}
+
+func isFile(distFS fs.FS, name string) bool {
+	info, err := fs.Stat(distFS, name)
+
+	return err == nil && !info.IsDir()
+}
+
+// serveIndex answers with index.html itself rather than through the file server, which would
+// redirect a request for it and list the directory when it is missing.
+func serveIndex(resp http.ResponseWriter, req *http.Request, distFS fs.FS) {
+	page, err := fs.ReadFile(distFS, indexFile)
+	if err != nil {
+		http.NotFound(resp, req)
+
+		return
+	}
+
+	resp.Header().Set("Cache-Control", indexCacheControl)
+	resp.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+	http.ServeContent(resp, req, indexFile, time.Time{}, bytes.NewReader(page))
 }

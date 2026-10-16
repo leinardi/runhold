@@ -208,6 +208,16 @@ Default recommendation:
 - Restrict to trusted admin networks or VPN users.
 - Keep agents reachable only by the controller or connected outbound to the controller.
 
+Response headers: every response carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: same-origin` and `X-Frame-Options: DENY`. The console's HTML adds a Content
+Security Policy — `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none';
+form-action 'self'; object-src 'none'` — so the console loads nothing from another origin and runs
+no inline script; inline styles stay allowed because Vue's style bindings and the terminal write
+them. Every `/api` answer is `Cache-Control: no-store`; the hashed files under `/assets/` are
+`public, max-age=31536000, immutable`, and the HTML naming them is `no-cache`. A directory path
+serves the console rather than a listing of the build.
+
 ### 5.6 Auditability
 
 Every mutating action should create an audit record.
