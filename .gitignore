@@ -50,6 +50,9 @@ runhold.db-wal
 .cache/
 .fallow/
 
+# playwright-cli session output (snapshots, console logs), wherever it is run from; web/ has its own
+.playwright-cli/
+
 # Claude Code: the shared settings and the skills symlink are tracked; local settings
 # (settings.local.json) and session state never are.
 .claude/*
