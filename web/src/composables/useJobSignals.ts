@@ -69,7 +69,7 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
   })
 
   // A target names its host, not when it was last heard from; the agent row has that.
-  const offlineTargets = computed(() => unreachableTargetNodes(job.value?.targetNodes))
+  const offlineTargets = computed(() => unreachableTargetNodes(job.value))
   const { data: agentsData } = useQuery({
     queryKey: agentKeys.list(),
     queryFn: ({ signal }) => listAgents(signal),
@@ -108,7 +108,7 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
       const when = formatRelative(agent?.lastSeenAt, Date.now(), { seconds: true })
       return t('maintenance.detail.signals.targetNodeUnreachable.host', { host: node.hostname, when })
     }).join(', ')
-    const all = allTargetNodesUnreachable(job.value?.targetNodes)
+    const all = allTargetNodesUnreachable(job.value)
     // Whatever their number, View node goes to the first node with a page: a target on a plain
     // Docker host has no Swarm node, and a link built from its agent ID would resolve to nothing.
     const firstNode = offline.find(node => node.nodeId)

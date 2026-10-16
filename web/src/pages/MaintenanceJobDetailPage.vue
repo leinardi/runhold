@@ -131,7 +131,7 @@ const signals = useJobSignals(job, lastRunFull)
 
 // Run now / dry run / admin gating
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
-const allJobTargetsOffline = computed(() => allTargetNodesUnreachable(job.value?.targetNodes))
+const allJobTargetsOffline = computed(() => allTargetNodesUnreachable(job.value))
 const offlineBlockedReason = computed(() =>
   allJobTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
 )

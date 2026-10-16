@@ -150,6 +150,17 @@ Example output:
 
 This mode should be available manually and on a schedule.
 
+A scan checks every workload the Workloads view lists: Swarm services, Compose services and
+standalone containers. That is what its "All workloads" scope says, and its workload and node counts
+are those workloads and the nodes they run on. A line says what the check found, never more:
+
+- A pinned image reads `skipped: pinned`, and a semver-pinned one `skipped: semver-pinned`. Only a
+  current image reads `up to date`.
+- A Compose service whose containers run different images is skipped with that reason, because
+  there is no single digest to compare.
+- An image that names no registry repository is skipped too, because no check could succeed. A
+  container running a bare image ID is one.
+
 ### 10.5 Prune Job
 
 Purpose:

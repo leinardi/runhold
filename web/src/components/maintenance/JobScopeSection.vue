@@ -70,7 +70,7 @@ const scopeText = computed(() => {
   return kinds.join(' · ')
 })
 
-const offline = computed(() => new Set(unreachableTargetNodes(props.job.targetNodes)))
+const offline = computed(() => new Set(unreachableTargetNodes(props.job)))
 
 // Policy keys shown in the config file's own spelling (snake_case), not the camelCase JSON
 // field name — operators read these against the config, not the API response.

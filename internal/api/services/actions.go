@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/opctx"
@@ -358,16 +359,18 @@ func writeIneligibleResponse(resp http.ResponseWriter, eval *maintenance.Evaluat
 		)
 
 		return false
+	case maintenance.ClassPinned:
+		// A semver pin is a policy gate an override lifts, so it answers the way monitor-only
+		// does. A digest pin has no tag for a refresh to follow at all.
+		if eval.Check.UpdateState == checkmodel.StateSemverPinned {
+			writePolicyBlocked(resp, eval)
+		} else {
+			writeNotEligible(resp, eval)
+		}
+
+		return false
 	case maintenance.ClassPolicyBlocked:
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"policy_blocked",
-			fmt.Sprintf(
-				"service update state is %q; pass X-Runhold-Override: true to force refresh",
-				eval.Check.UpdateState,
-			),
-		)
+		writePolicyBlocked(resp, eval)
 
 		return false
 	case maintenance.ClassRegistryFailure:
@@ -384,20 +387,40 @@ func writeIneligibleResponse(resp http.ResponseWriter, eval *maintenance.Evaluat
 
 		return false
 	case maintenance.ClassNotEligible:
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"not_eligible",
-			fmt.Sprintf(
-				"service update state is %q; digest refresh not applicable",
-				eval.Check.UpdateState,
-			),
-		)
+		writeNotEligible(resp, eval)
 
 		return false
 	default:
-		return true
+		// Refusing is the safe answer for a class this switch was never taught: the caller
+		// dispatches on true.
+		writeNotEligible(resp, eval)
+
+		return false
 	}
+}
+
+func writePolicyBlocked(resp http.ResponseWriter, eval *maintenance.Evaluation) {
+	apierr.WriteError(
+		resp,
+		http.StatusConflict,
+		"policy_blocked",
+		fmt.Sprintf(
+			"service update state is %q; pass X-Runhold-Override: true to force refresh",
+			eval.Check.UpdateState,
+		),
+	)
+}
+
+func writeNotEligible(resp http.ResponseWriter, eval *maintenance.Evaluation) {
+	apierr.WriteError(
+		resp,
+		http.StatusConflict,
+		"not_eligible",
+		fmt.Sprintf(
+			"service update state is %q; digest refresh not applicable",
+			eval.Check.UpdateState,
+		),
+	)
 }
 
 // buildServicePrevState captures relevant service fields for audit (no spec_json — may reference secrets).

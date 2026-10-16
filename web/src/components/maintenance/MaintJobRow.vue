@@ -59,8 +59,8 @@ const nextRunLabel = computed(() => {
 
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
 
-const offlineTargets = computed(() => unreachableTargetNodes(props.job.targetNodes))
-const allTargetsOffline = computed(() => allTargetNodesUnreachable(props.job.targetNodes))
+const offlineTargets = computed(() => unreachableTargetNodes(props.job))
+const allTargetsOffline = computed(() => allTargetNodesUnreachable(props.job))
 const offlineTargetsTooltip = computed(() => offlineTargets.value.map(n => n.hostname).join(', '))
 const offlineBlockedReason = computed(() =>
   allTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,

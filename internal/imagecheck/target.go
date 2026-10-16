@@ -108,7 +108,7 @@ func checkableContainer(cont *db.Container) bool {
 		return false
 	}
 
-	if namesNoRepository(cont) {
+	if NamesNoRepository(cont) {
 		return false
 	}
 
@@ -119,7 +119,7 @@ func checkableContainer(cont *db.Container) bool {
 // algorithm prefix and at either the short or the full length Docker prints.
 var bareImageID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{12,64}$`)
 
-// namesNoRepository reports whether a container's reference names no image anyone could pull.
+// NamesNoRepository reports whether a container's reference names no image anyone could pull.
 //
 // Docker reports the image *ID* in a container's summary whenever its image no longer resolves to a
 // repository tag -- the ordinary state after a rebuild or a re-pull that untags the old image. That
@@ -130,8 +130,9 @@ var bareImageID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{12,64}$`)
 // show the 404 as a registry failure on a container that is perfectly healthy.
 //
 // An image nobody can name is not a check that can succeed. Answering nothing is the honest result;
-// answering with a fabricated question is a confidently wrong one.
-func namesNoRepository(cont *db.Container) bool {
+// answering with a fabricated question is a confidently wrong one. Exported for the image scan's run
+// report, which still owes such a workload a line saying why it was not checked.
+func NamesNoRepository(cont *db.Container) bool {
 	if cont.ImageID.Valid && cont.ImageID.String != "" && cont.ImageRef == cont.ImageID.String {
 		return true
 	}
@@ -158,6 +159,20 @@ func targetKey(target *checkmodel.CheckTarget, defaults labels.Defaults) string 
 	_, resolvedRef := checkmodel.DetermineResolveRefForTarget(target, &policy, parsed)
 
 	return resolvedRef + "\x00" + platformKey(target) + "\x00" + policyKey(&policy)
+}
+
+// questionKey is targetKey plus the running digests: what makes two targets the same question
+// *and* the same answer, since the update state compares the remote digest with what each runs.
+func questionKey(target *checkmodel.CheckTarget, defaults labels.Defaults) string {
+	running := make([]string, 0, len(target.Platforms))
+	for _, supplied := range target.Platforms {
+		running = append(running, supplied.Platform.String()+"="+supplied.RunningDigest)
+	}
+
+	sort.Strings(running)
+
+	return targetKey(target, defaults) + "\x00" + target.RunningDigest + "\x00" +
+		strings.Join(running, ",")
 }
 
 // policyKey renders the update policy, which is the rest of what decides the answer: two containers

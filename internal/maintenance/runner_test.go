@@ -40,6 +40,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/workloadid"
 )
 
 // fakeChecker implements maintenance.Checker, returning a per-service configured result.
@@ -54,6 +55,10 @@ type fakeChecker struct {
 	rechecks      []checkmodel.CheckTarget
 	recheckResult imagecheck.Result
 	recheckErr    error
+	// imageChecks are the non-service targets CheckTargets was asked about; targetErrs fails the
+	// check of a target by ID.
+	imageChecks []checkmodel.CheckTarget
+	targetErrs  map[string]error
 }
 
 var errReleasePassFailed = errors.New("registry would not list tags")
@@ -99,6 +104,32 @@ func (fkc *fakeChecker) CheckForce(
 	fkc.fCalls.Add(1)
 
 	return fkc.Check(ctx, svc)
+}
+
+// CheckTargets answers each target that is not a service from byID, keyed on the target's ID,
+// and records the targets so a test can see what the scan asked about.
+func (fkc *fakeChecker) CheckTargets(
+	_ context.Context,
+	targets []checkmodel.CheckTarget,
+) ([]imagecheck.TargetCheck, error) {
+	fkc.mu.Lock()
+	defer fkc.mu.Unlock()
+
+	fkc.imageChecks = append(fkc.imageChecks, targets...)
+
+	checks := make([]imagecheck.TargetCheck, len(targets))
+
+	for idx := range targets {
+		checks[idx].Result = imagecheck.Result{UpdateState: checkmodel.StateCurrent}
+
+		if res, ok := fkc.byID[targets[idx].ID]; ok {
+			checks[idx].Result = res
+		}
+
+		checks[idx].Err = fkc.targetErrs[targets[idx].ID]
+	}
+
+	return checks, nil
 }
 
 func (fkc *fakeChecker) RecheckImage(
@@ -835,5 +866,270 @@ func TestRunner_Run_ScanJob_ReleaseFailureDoesNotFailTheRun(t *testing.T) {
 
 	if got := releases.calls.Load(); got != 1 {
 		t.Errorf("release passes = %d, want 1", got)
+	}
+}
+
+// TestRunner_Run_ScanJob_ChecksEveryWorkload: a scan's scope reads "All workloads", and the
+// workloads view lists Compose services and standalone containers beside the services. Each gets
+// one line, a Compose service once however many replicas it runs, while a Swarm task's container
+// and a `compose run` one-off — neither a workload — get none. A Compose service on mixed images
+// and an image nobody can name are reported rather than asked about, and a line names the node its
+// container runs on, never the agent.
+func TestRunner_Run_ScanJob_ChecksEveryWorkload(t *testing.T) {
+	t.Parallel()
+
+	const bareID = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+	insertTestNode(t, queries, "node-a", "", "")
+	insertTestNode(t, queries, "node-b", "", "")
+
+	composeID := workloadid.Compose("agent-1", "media", "web")
+	media := scanContainer{
+		project: "media",
+		service: "web",
+		image:   "nginx:1",
+		digest:  "nginx@sha256:old",
+		node:    "node-a",
+	}
+
+	seedScanContainer(t, queries, "mixed-app-1", &scanContainer{
+		project: "mixed", service: "app", image: "nginx:1", digest: "nginx@sha256:one",
+	})
+	seedScanContainer(t, queries, "mixed-app-2", &scanContainer{
+		project: "mixed", service: "app", image: "nginx:2", digest: "nginx@sha256:two",
+	})
+	seedScanContainer(t, queries, "local-built-1", &scanContainer{
+		project: "local", service: "built", image: bareID, imageID: bareID,
+	})
+	seedScanContainer(t, queries, "broken", &scanContainer{image: "redis:7", node: "node-b"})
+
+	seedScanContainer(t, queries, "media-web-1", &media)
+	seedScanContainer(t, queries, "media-web-2", &media)
+	seedScanContainer(
+		t,
+		queries,
+		"solo",
+		&scanContainer{image: "redis:7", digest: "redis@sha256:aaa"},
+	)
+	seedScanContainer(t, queries, "untagged", &scanContainer{image: bareID, imageID: bareID})
+	seedScanContainer(
+		t,
+		queries,
+		"svc-1-task",
+		&scanContainer{image: "nginx:latest", taskID: "task-1"},
+	)
+	seedScanContainer(t, queries, "media-run", &scanContainer{
+		project: "media", service: "web", image: "nginx:1",
+		labels: `{"com.docker.compose.oneoff":"True"}`,
+	})
+
+	checker := &fakeChecker{
+		byID: map[string]imagecheck.Result{
+			composeID: {UpdateState: checkmodel.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+			"solo":    {UpdateState: checkmodel.StateSemverPinned},
+		},
+		targetErrs: map[string]error{"broken": errCheckFailed},
+	}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "admin"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	want := map[string]maintenance.TargetResult{
+		"svc-1": {
+			TargetType: "service", Result: "skipped", Detail: "up to date", OldDigest: "sha256:old",
+		},
+		"media/web": {
+			TargetType: "compose_service", Result: "would_refresh",
+			Detail: "would refresh to new digest", OldDigest: "sha256:old", NewDigest: "sha256:new",
+			Node: "node-a",
+		},
+		"solo": {
+			TargetType: "container", Result: "skipped", Detail: "skipped: semver-pinned",
+			OldDigest: "sha256:aaa",
+		},
+		"untagged": {
+			TargetType: "container", Result: "skipped",
+			Detail: "skipped: the image names no registry repository to check",
+		},
+		"mixed/app": {
+			TargetType: "compose_service",
+			Result:     "skipped",
+			OldDigest:  "sha256:one",
+			Detail:     "skipped: the instances run different images; there is no single digest to compare",
+		},
+		"local/built": {
+			TargetType: "compose_service", Result: "skipped",
+			Detail: "skipped: the image names no registry repository to check",
+		},
+		"broken": {
+			TargetType: "container", Result: "failed", Node: "node-b",
+			Detail: `check image "redis:7": parse image ref`,
+		},
+	}
+
+	if report.Summary.Scanned != len(want) || len(report.Targets) != len(want) {
+		t.Fatalf("scanned %d, %d lines; want %d: %+v",
+			report.Summary.Scanned, len(report.Targets), len(want), report.Targets)
+	}
+
+	for _, line := range report.Targets {
+		expected, ok := want[line.TargetName]
+		if !ok {
+			t.Errorf("unexpected line for %q: %+v", line.TargetName, line)
+
+			continue
+		}
+
+		if line.TargetType != expected.TargetType || line.Result != expected.Result ||
+			line.Detail != expected.Detail || line.OldDigest != expected.OldDigest ||
+			line.NewDigest != expected.NewDigest {
+			t.Errorf("line %q = %+v, want %+v", line.TargetName, line, expected)
+		}
+
+		// A service line's node is the run report's older field, which this test does not judge.
+		if line.TargetType != "service" && line.Node != expected.Node {
+			t.Errorf("line %q node = %q, want %q", line.TargetName, line.Node, expected.Node)
+		}
+
+		// Only a service line carries the legacy service pair: a container ID in serviceId would
+		// resolve to a service that does not exist.
+		if line.TargetType != "service" && (line.ServiceID != "" || line.Service != "") {
+			t.Errorf(
+				"line %q carries service fields %q/%q",
+				line.TargetName,
+				line.ServiceID,
+				line.Service,
+			)
+		}
+	}
+
+	if report.Summary.Updated != 1 || report.Summary.Skipped != 5 || report.Summary.Failed != 1 {
+		t.Errorf("summary = %+v, want 1 would-refresh, 5 skipped and 1 failed", report.Summary)
+	}
+
+	checked := checker.imageChecks
+	if len(checked) != 3 {
+		t.Fatalf(
+			"image checks = %+v, want the Compose service and the two named containers",
+			checked,
+		)
+	}
+
+	for _, target := range checked {
+		if target.ID == composeID &&
+			(len(target.Platforms) != 1 || !target.PlatformsComplete) {
+			t.Errorf(
+				"compose target platforms = %+v (complete %v), want its one platform, complete",
+				target.Platforms,
+				target.PlatformsComplete,
+			)
+		}
+	}
+}
+
+// TestRunner_Run_ScanJob_PinnedIsNotUpToDate: a pinned reference was never compared with anything,
+// so its line says it was skipped as pinned. Only a current image reads "up to date".
+func TestRunner_Run_ScanJob_PinnedIsNotUpToDate(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-current", "agent-1", nil)
+	upsertServiceForAgent(t, queries, "svc-digest", "agent-1")
+	upsertServiceForAgent(t, queries, "svc-semver", "agent-1")
+	upsertServiceForAgent(t, queries, "svc-major", "agent-1")
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-current": {UpdateState: checkmodel.StateCurrent},
+		"svc-digest":  {UpdateState: checkmodel.StatePinned},
+		"svc-semver":  {UpdateState: checkmodel.StateSemverPinned},
+		"svc-major":   {UpdateState: checkmodel.StateMajorAvailable},
+	}}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "admin"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	want := map[string]string{
+		"svc-current": "up to date",
+		"svc-digest":  "skipped: pinned",
+		"svc-semver":  "skipped: semver-pinned",
+		"svc-major":   "skipped: image state is " + checkmodel.StateMajorAvailable,
+	}
+
+	for _, line := range report.Targets {
+		if line.Result != "skipped" || line.Detail != want[line.TargetName] {
+			t.Errorf("line %q = %s %q, want skipped %q",
+				line.TargetName, line.Result, line.Detail, want[line.TargetName])
+		}
+	}
+
+	if len(report.Targets) != len(want) {
+		t.Errorf("lines = %d, want %d", len(report.Targets), len(want))
+	}
+}
+
+// scanContainer is what seedScanContainer varies between containers.
+type scanContainer struct {
+	project, service string
+	image, imageID   string
+	digest           string
+	taskID           string
+	labels           string
+	node             string
+}
+
+func seedScanContainer(t *testing.T, queries *db.Queries, containerID string, spec *scanContainer) {
+	t.Helper()
+
+	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+		ContainerID:    containerID,
+		AgentID:        sql.NullString{String: "agent-1", Valid: true},
+		NodeID:         sql.NullString{String: spec.node, Valid: spec.node != ""},
+		Name:           containerID,
+		ImageRef:       spec.image,
+		ImageID:        sql.NullString{String: spec.imageID, Valid: spec.imageID != ""},
+		ImageDigest:    sql.NullString{String: spec.digest, Valid: spec.digest != ""},
+		Status:         "running",
+		ComposeProject: sql.NullString{String: spec.project, Valid: spec.project != ""},
+		ComposeService: sql.NullString{String: spec.service, Valid: spec.service != ""},
+		SwarmTaskID:    sql.NullString{String: spec.taskID, Valid: spec.taskID != ""},
+		PlatformOS:     sql.NullString{String: "linux", Valid: true},
+		PlatformArch:   sql.NullString{String: "amd64", Valid: true},
+		Labels:         sql.NullString{String: spec.labels, Valid: spec.labels != ""},
+		CollectedAt:    time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed container %q: %v", containerID, err)
 	}
 }

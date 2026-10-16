@@ -190,42 +190,9 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 	// the whole reason the engine stopped being typed on a Swarm service.
 	targets = append(targets, containerTargets(ctx, eng.queries, eng.defaults)...)
 
-	// Captured before any check runs: reconciliation only deletes rows last written before the
-	// sweep began, so a row written while it was running — by one of these workers, or by a
-	// concurrent Check for a service this snapshot never saw — is never taken for a leftover.
-	sweepStart := time.Now().UTC().Unix()
-
-	results := make([]Result, len(targets))
-	outcomes := make([]checkOutcome, len(targets))
-
-	grp, gCtx := errgroup.WithContext(ctx)
-	grp.SetLimit(checkConcurrency)
-
-	for idx := range targets {
-		targetIdx := idx
-
-		grp.Go(func() error {
-			res, outcome, checkErr := eng.checkTarget(gCtx, &targets[targetIdx], checkOptions{})
-			results[targetIdx] = res
-			outcomes[targetIdx] = outcome
-
-			if checkErr != nil {
-				logger.L().Warn("image check failed",
-					slog.String("target", targets[targetIdx].ID),
-					slog.String("err", checkErr.Error()))
-			}
-
-			return nil
-		})
-	}
-
-	waitErr := grp.Wait()
-	if waitErr != nil {
-		return Summary{}, fmt.Errorf("wait for check group: %w", waitErr)
-	}
-
-	for resolvedRef, group := range platformGroupsFromOutcomes(outcomes) {
-		eng.reconcilePlatformGroup(ctx, resolvedRef, group, sweepStart)
+	results, _, err := eng.sweep(ctx, targets, true)
+	if err != nil {
+		return Summary{}, err
 	}
 
 	sum := Summary{Checked: len(results), Results: results}
@@ -246,6 +213,68 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 	}
 
 	return sum, nil
+}
+
+// CheckTargets checks the given targets as one sweep and answers one result per target, in order.
+//
+// It is CheckAll for a caller that chose the targets itself — the image scan, for the workloads
+// that are not Swarm services — with CheckAll's two economies. Targets that ask the same question
+// are checked once: the same resolved reference, platform set and policy, and the same running
+// digests, since the answer compares those too. A registry that is refusing is then asked once
+// per question rather than once per container, which is where amplification hurts, because the
+// registry client caches successes but not failures. And nothing is reconciled: inline per target
+// would re-list the fleet for every one, and after the sweep the platforms these targets run are
+// not every platform their references are checked for. Obsolete rows wait for CheckAll.
+//
+// A target whose check failed outright carries the error beside its result.
+func (eng *Engine) CheckTargets(
+	ctx context.Context,
+	targets []checkmodel.CheckTarget,
+) ([]TargetCheck, error) {
+	var (
+		unique []checkmodel.CheckTarget
+		byKey  = make(map[string]int, len(targets))
+		index  = make([]int, len(targets))
+	)
+
+	for idx := range targets {
+		key := questionKey(&targets[idx], eng.defaults)
+
+		first, seen := byKey[key]
+		if !seen {
+			first = len(unique)
+			byKey[key] = first
+
+			unique = append(unique, targets[idx])
+		}
+
+		index[idx] = first
+	}
+
+	results, errs, err := eng.sweep(ctx, unique, false)
+	if err != nil {
+		return nil, err
+	}
+
+	checks := make([]TargetCheck, len(targets))
+
+	for idx := range targets {
+		result := results[index[idx]]
+		result.ServiceID = targets[idx].ID
+		result.ServiceName = targets[idx].Name
+
+		checks[idx] = TargetCheck{Result: result, Err: errs[index[idx]]}
+	}
+
+	return checks, nil
+}
+
+// TargetCheck is one target's answer from CheckTargets.
+type TargetCheck struct {
+	Result Result
+	// Err is the check's own failure, nil when it produced an answer — a registry error is an
+	// answer, recorded in Result.
+	Err error
 }
 
 // CheckByRef checks everything tracked whose ImageRef matches the given ref -- Swarm services and
@@ -446,6 +475,64 @@ func (eng *Engine) CheckImageForce(
 	aggregate.Decision = checkmodel.DecisionForState(aggregate.UpdateState, aggregate.Reason)
 
 	return aggregate, nil
+}
+
+// sweep checks every target concurrently and answers each target's result and its own check error.
+// A whole sweep — every target tracked, as CheckAll's is — then reconciles platform rows once per
+// resolved reference (see CheckAll for why never inline).
+func (eng *Engine) sweep(
+	ctx context.Context,
+	targets []checkmodel.CheckTarget,
+	whole bool,
+) ([]Result, []error, error) {
+	// Captured before any check runs: reconciliation only deletes rows last written before the
+	// sweep began, so a row written while it was running — by one of these workers, or by a
+	// concurrent Check for a service this snapshot never saw — is never taken for a leftover.
+	sweepStart := time.Now().UTC().Unix()
+
+	results := make([]Result, len(targets))
+	errs := make([]error, len(targets))
+	outcomes := make([]checkOutcome, len(targets))
+
+	grp, gCtx := errgroup.WithContext(ctx)
+	grp.SetLimit(checkConcurrency)
+
+	for idx := range targets {
+		targetIdx := idx
+
+		grp.Go(func() error {
+			res, outcome, checkErr := eng.checkTarget(gCtx, &targets[targetIdx], checkOptions{})
+			results[targetIdx] = res
+			outcomes[targetIdx] = outcome
+			errs[targetIdx] = checkErr
+
+			if checkErr != nil {
+				logger.L().Warn("image check failed",
+					slog.String("target", targets[targetIdx].ID),
+					slog.String("err", checkErr.Error()))
+			}
+
+			return nil
+		})
+	}
+
+	waitErr := grp.Wait()
+	if waitErr != nil {
+		return nil, nil, fmt.Errorf("wait for check group: %w", waitErr)
+	}
+
+	// Only a sweep over everything tracked may judge a row obsolete: the union is the platforms
+	// *these* targets run, and a target this sweep never saw — a Swarm service sharing the reference
+	// on another platform — would lose its row to a sweep that had not asked about it.
+	if !whole {
+		return results, errs, nil
+	}
+
+	for resolvedRef, group := range platformGroupsFromOutcomes(outcomes) {
+		eng.reconcilePlatformGroup(ctx, resolvedRef, group, sweepStart)
+	}
+
+	return results, errs, nil
 }
 
 // checkService is the shared implementation behind Check and CheckAll's per-service worker. When

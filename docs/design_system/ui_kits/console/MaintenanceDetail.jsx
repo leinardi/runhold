@@ -138,9 +138,12 @@ function MaintenanceDetail({
     body: "Scheduled runs are paused. Run now and Dry run still work; enabling resumes the schedule."
   });
 
-  /* The workloads a digest refresh evaluates: every Swarm service and Compose workload — a standalone
-     container is no refresh target. Counted from the dataset, as the controller counts its own. */
-  const workloadCount = data.workloads.filter((w) => w.type !== "Standalone").length;
+  /* The workloads a run evaluates. A digest refresh takes every Swarm service and Compose workload — a
+     standalone container is no refresh target — and a scan checks every workload, standalone ones
+     included. Counted from the dataset, as the controller counts its own. */
+  const workloadCount = isScan
+      ? data.workloads.length
+      : data.workloads.filter((w) => w.type !== "Standalone").length;
 
   const scopeRows = m.category === "prune"
       ? [

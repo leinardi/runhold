@@ -200,6 +200,41 @@ func (q *Queries) ListRecentTasksByService(ctx context.Context, arg ListRecentTa
 	return items, nil
 }
 
+const listServiceTaskNodeIDs = `-- name: ListServiceTaskNodeIDs :many
+SELECT DISTINCT node_id
+FROM tasks
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND service_id IS NOT NULL
+  AND desired_state IN ('running', 'complete')
+ORDER BY node_id
+`
+
+// Nodes holding a service task Swarm still wants: desired running for a service that runs, and
+// desired complete for a job, whose tasks are meant to finish. Shut-down and replaced tasks are
+// left out, so a node a service was rescheduled away from is not listed.
+func (q *Queries) ListServiceTaskNodeIDs(ctx context.Context) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceTaskNodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullString{}
+	for rows.Next() {
+		var node_id sql.NullString
+		if err := rows.Scan(&node_id); err != nil {
+			return nil, err
+		}
+		items = append(items, node_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTasks = `-- name: ListTasks :many
 SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks ORDER BY collected_at DESC
 `

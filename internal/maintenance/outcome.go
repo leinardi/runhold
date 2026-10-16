@@ -22,6 +22,7 @@ package maintenance
 import (
 	"errors"
 
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
@@ -246,6 +247,8 @@ func registryFailureDetail(state, reason string) string {
 
 func policyBlockedDetail(state string) string {
 	switch state {
+	case checkmodel.StatePinned:
+		return "pinned"
 	case checkmodel.StateSemverPinned:
 		return "semver-pinned"
 	case checkmodel.StateMonitor:
@@ -253,4 +256,56 @@ func policyBlockedDetail(state string) string {
 	default:
 		return "policy blocked"
 	}
+}
+
+// evaluationLine fills in the report line for an evaluation that is not being applied: a dry run's
+// would-refresh, or the reason nothing happens. It returns the skip the audit log should carry, and
+// whether there is one.
+//
+// One mapping for every kind of target, so a Swarm service, a Compose service and a standalone
+// container in the same run read the same state the same way.
+func evaluationLine(eval *Evaluation, line *TargetResult) (refreshSkip, bool) {
+	state := eval.Check.UpdateState
+
+	switch eval.Class {
+	case ClassEligible:
+		line.NewDigest = eval.Check.RemoteDigest
+		line.Result = resultWouldRefresh
+		line.Detail = "would refresh to new digest"
+	case ClassNoRemoteDigest:
+		line.Result = resultFailed
+		line.Detail = "registry unreachable; cannot resolve remote digest"
+	case ClassRegistryFailure:
+		line.Result = resultFailed
+		line.Detail = registryFailureDetail(state, eval.Check.Reason)
+
+		// The state slug, and no detail: registryFailureDetail returns the engine's own failure
+		// text verbatim for a missing credential, which is arbitrary prose that can name a
+		// registry URL. It stays in the run report, which is not the audit record.
+		return refreshSkip{phase: audit.PhasePreflight, reason: reasonForImageState(state)}, true
+	case ClassPinned, ClassPolicyBlocked:
+		line.Result = resultSkipped
+		line.Detail = "skipped: " + policyBlockedDetail(state)
+
+		return refreshSkip{phase: audit.PhasePolicy, reason: reasonForImageState(state)}, true
+	case ClassDigestOnlyPinned:
+		line.Result = resultSkipped
+		line.Detail = "skipped: pinned digest"
+	case ClassNotEligible:
+		line.Result = resultSkipped
+		line.Detail = notEligibleDetail(state)
+	}
+
+	return refreshSkip{}, false
+}
+
+// notEligibleDetail is the line for a state no other class names. Only a current image is up to
+// date; anything else says which state it is, rather than claiming a comparison that came out
+// equal.
+func notEligibleDetail(state string) string {
+	if state == checkmodel.StateCurrent {
+		return "up to date"
+	}
+
+	return "skipped: " + skipReason(state, "")
 }

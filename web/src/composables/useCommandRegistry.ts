@@ -446,7 +446,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
   const maintenanceCandidates = computed<CommandCandidate[]>(() => {
     const offlineReason = allAgentsOffline.value ? t('shell.commandPalette.maintenanceJob.allAgentsOffline') : undefined
     const jobItems = itemsOrEmpty(jobsData.value).flatMap((job) => {
-      const jobOfflineReason = allTargetNodesUnreachable(job.targetNodes)
+      const jobOfflineReason = allTargetNodesUnreachable(job)
         ? t('shell.commandPalette.maintenanceJob.allAgentsOffline')
         : undefined
       return jobCandidates(job, jobOfflineReason, isAdmin.value, t)

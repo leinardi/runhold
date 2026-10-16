@@ -68,11 +68,15 @@ const (
 	// ClassEligible means the service can be refreshed now (state is update-available, or a
 	// policy gate — semver-pinned/monitor — was bypassed via override).
 	ClassEligible EligibilityClass = "eligible"
-	// ClassNotEligible means the service is already current, or in a state digest refresh does
-	// not apply to (e.g. digest-pinned without override).
+	// ClassNotEligible means the service is already current, or in a state no other class names
+	// and digest refresh does not act on.
 	ClassNotEligible EligibilityClass = "not_eligible"
-	// ClassPolicyBlocked means the service is semver-pinned or monitor-only and override was not
-	// requested.
+	// ClassPinned means the reference is pinned — to a digest, or to a semver tag without override
+	// — so there is no moving tag for a same-reference refresh to follow. Its own class rather than
+	// ClassNotEligible's default, because a run report that read "up to date" for a pinned image
+	// would claim a comparison nobody made.
+	ClassPinned EligibilityClass = "pinned"
+	// ClassPolicyBlocked means the service is monitor-only and override was not requested.
 	ClassPolicyBlocked EligibilityClass = "policy_blocked"
 	// ClassRegistryFailure means the last check failed for a registry reason (auth, forbidden,
 	// generic registry error, or manifest mismatch) — never override-eligible.
@@ -95,6 +99,12 @@ type Evaluation struct {
 type Checker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	// CheckTargets checks targets of any kind as one sweep (imagecheck.Engine.CheckTargets). The
+	// image scan uses it for the workloads that are not Swarm services.
+	CheckTargets(
+		ctx context.Context,
+		targets []checkmodel.CheckTarget,
+	) ([]imagecheck.TargetCheck, error)
 	// RecheckImage re-resolves a target after a refresh, keeping the last good check for any
 	// platform the registry fails for (imagecheck.Engine.RecheckImage).
 	RecheckImage(ctx context.Context, target *checkmodel.CheckTarget) (imagecheck.Result, error)
@@ -148,10 +158,57 @@ func (ref *Refresher) Evaluate(
 		return Evaluation{}, fmt.Errorf("check image %q: %w", svc.ImageRef, err)
 	}
 
+	return Evaluation{Check: checkResult, Class: classifyCheck(&checkResult, override)}, nil
+}
+
+// ImageEvaluation is one target's answer from EvaluateImages.
+type ImageEvaluation struct {
+	Evaluation
+
+	// Err is the check's own failure; Evaluation is empty when it is set.
+	Err error
+}
+
+// EvaluateImages checks targets that are not Swarm services, as one sweep, and classifies each
+// answer the way Evaluate classifies a service's, without override: only a service has a refresh
+// path that takes one. One answer per target, in order.
+func (ref *Refresher) EvaluateImages(
+	ctx context.Context,
+	targets []checkmodel.CheckTarget,
+) ([]ImageEvaluation, error) {
+	checks, err := ref.checker.CheckTargets(ctx, targets)
+	if err != nil {
+		return nil, fmt.Errorf("check images: %w", err)
+	}
+
+	evaluations := make([]ImageEvaluation, len(checks))
+
+	for idx := range checks {
+		if checks[idx].Err != nil {
+			evaluations[idx].Err = fmt.Errorf(
+				"check image %q: %w",
+				targets[idx].ImageRef,
+				checks[idx].Err,
+			)
+
+			continue
+		}
+
+		evaluations[idx].Evaluation = Evaluation{
+			Check: checks[idx].Result,
+			Class: classifyCheck(&checks[idx].Result, false),
+		}
+	}
+
+	return evaluations, nil
+}
+
+// classifyCheck is the eligibility one check result gives a target, whatever kind of target it is.
+func classifyCheck(checkResult *imagecheck.Result, override bool) EligibilityClass {
 	// digest_only_pinned is set by CheckForce when the ref has no mutable tag — check before the
-	// update-state switch so StatePinned does not fall through to ClassNotEligible.
+	// update-state switch, which would read its StatePinned as merely pinned.
 	if checkResult.FailureClass == checkmodel.FailureClassDigestOnlyPinned {
-		return Evaluation{Check: checkResult, Class: ClassDigestOnlyPinned}, nil
+		return ClassDigestOnlyPinned
 	}
 
 	class := classifyUpdateState(checkResult.UpdateState, override)
@@ -160,14 +217,22 @@ func (ref *Refresher) Evaluate(
 		class = ClassNoRemoteDigest
 	}
 
-	return Evaluation{Check: checkResult, Class: class}, nil
+	return class
 }
 
 func classifyUpdateState(state string, override bool) EligibilityClass {
 	switch state {
 	case checkmodel.StateUpdateAvailable:
 		return ClassEligible
-	case checkmodel.StateSemverPinned, checkmodel.StateMonitor:
+	case checkmodel.StatePinned:
+		return ClassPinned
+	case checkmodel.StateSemverPinned:
+		if override {
+			return ClassEligible
+		}
+
+		return ClassPinned
+	case checkmodel.StateMonitor:
 		if override {
 			return ClassEligible
 		}

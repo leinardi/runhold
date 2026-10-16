@@ -209,6 +209,22 @@ func (qrs *Queries) DeleteStaleTasks(ctx context.Context, before string) error {
 	return nil
 }
 
+// ListServiceTaskNodeIDs returns the IDs of the nodes holding a service task Swarm still wants —
+// desired running, or desired complete for a job — once each, in ID order.
+func (qrs *Queries) ListServiceTaskNodeIDs(ctx context.Context) ([]string, error) {
+	rows, err := qrs.generated.ListServiceTaskNodeIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list service task node IDs: %w", err)
+	}
+
+	nodeIDs := make([]string, 0, len(rows))
+	for idx := range rows {
+		nodeIDs = append(nodeIDs, rows[idx].String)
+	}
+
+	return nodeIDs, nil
+}
+
 // ListCurrentTasksByService returns the most recent task per slot for a service.
 // Historical (replaced) tasks for the same slot are excluded.
 func (qrs *Queries) ListCurrentTasksByService(

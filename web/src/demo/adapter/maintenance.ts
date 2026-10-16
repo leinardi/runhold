@@ -208,10 +208,9 @@ function stripTargets(run: MaintenanceRun): MaintenanceRun {
 }
 
 // Demo has no per-job label-filtered target resolution (unlike the real backend's
-// ResolveJobTargets) — every prune/digest_refresh job targets every demo node, which still
+// ResolveJobTargets) — every job targets every demo node, which still
 // exercises the offline/degraded pill against the fixture's mixed-reachability nodes.
-function jobTargetNodes(fx: DLMaintenanceJob): JobTargetNode[] {
-  if (fx.category === 'scan') return []
+function jobTargetNodes(): JobTargetNode[] {
   return ALL_NODES.map(n => ({
     nodeId: n.nodeId,
     hostname: n.hostname,
@@ -228,6 +227,14 @@ function jobScope(type: Job['type']): Job['scope'] {
   return {}
 }
 
+// A digest refresh takes every Swarm service and Compose workload — a standalone container is no
+// refresh target — and a scan checks every workload. Prune acts on nodes and counts none.
+function jobWorkloadCount(type: Job['type']): number | undefined {
+  if (type === 'scan') return DL.workloads.length
+  if (type === 'digest_refresh') return DL.workloads.filter(w => w.type !== 'Standalone').length
+  return undefined
+}
+
 function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
   const type = JOB_TYPE_BY_FIXTURE_ID[fx.id]!
   return {
@@ -239,12 +246,11 @@ function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
     schedule: fx.cron,
     notifyOnFailure: true,
     scope: jobScope(type),
-    // Every Swarm service and Compose workload; a standalone container is no digest-refresh target.
-    workloadCount: type === 'digest_refresh' ? DL.workloads.filter(w => w.type !== 'Standalone').length : undefined,
+    workloadCount: jobWorkloadCount(type),
     nextRun: fx.enabled ? relativeToISO(fx.nextAt) : null,
     lastRun: runs[0] ? stripTargets(runs[0]) : null,
     prunePolicy: fx.category === 'prune' && fx.policy ? toPrunePolicy(fx.policy) : undefined,
-    targetNodes: jobTargetNodes(fx),
+    targetNodes: jobTargetNodes(),
   }
 }
 

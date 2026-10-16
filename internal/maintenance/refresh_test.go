@@ -81,10 +81,17 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 			wantClass: maintenance.ClassDigestOnlyPinned,
 		},
 		{
-			name:      "semver-pinned without override is policy blocked",
+			// Its own class, not the not-eligible default: a run report must not read "up to
+			// date" for a reference nobody compared.
+			name:      "digest-pinned is pinned",
+			check:     imagecheck.Result{UpdateState: checkmodel.StatePinned},
+			wantClass: maintenance.ClassPinned,
+		},
+		{
+			name:      "semver-pinned without override is pinned",
 			check:     imagecheck.Result{UpdateState: checkmodel.StateSemverPinned},
 			override:  false,
-			wantClass: maintenance.ClassPolicyBlocked,
+			wantClass: maintenance.ClassPinned,
 		},
 		{
 			name: "semver-pinned with override is eligible",
@@ -554,3 +561,56 @@ func TestRefresher_RecordSkip_InsertsSkippedHistoryRow(t *testing.T) {
 		t.Errorf("runs = %+v, want a single skipped run", runs)
 	}
 }
+
+// TestRefresher_EvaluateImages_ClassifiesLikeAService: workloads that are not Swarm services are
+// checked as one batch and classified by the same rules, without override, one answer per target in
+// order — a target whose check failed outright carrying its error rather than a class.
+func TestRefresher_EvaluateImages_ClassifiesLikeAService(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	checker := &fakeChecker{
+		byID: map[string]imagecheck.Result{
+			"ctr-pinned": {UpdateState: checkmodel.StateSemverPinned},
+			"ctr-stale": {
+				UpdateState:  checkmodel.StateUpdateAvailable,
+				RemoteDigest: "sha256:new",
+			},
+		},
+		targetErrs: map[string]error{"ctr-broken": errCheckFailed},
+	}
+	refresher := maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil)
+
+	ids := []string{"ctr-pinned", "ctr-stale", "ctr-other", "ctr-broken"}
+
+	targets := make([]checkmodel.CheckTarget, 0, len(ids))
+	for _, id := range ids {
+		targets = append(targets, checkmodel.CheckTarget{ID: id, ImageRef: "redis:7"})
+	}
+
+	evaluations, err := refresher.EvaluateImages(context.Background(), targets)
+	if err != nil {
+		t.Fatalf("EvaluateImages: %v", err)
+	}
+
+	want := []maintenance.EligibilityClass{
+		maintenance.ClassPinned, maintenance.ClassEligible, maintenance.ClassNotEligible, "",
+	}
+
+	for idx, id := range ids {
+		if evaluations[idx].Class != want[idx] {
+			t.Errorf("%s: class = %q, want %q", id, evaluations[idx].Class, want[idx])
+		}
+	}
+
+	if !errors.Is(evaluations[3].Err, errCheckFailed) {
+		t.Errorf("ctr-broken: err = %v, want the check's own failure", evaluations[3].Err)
+	}
+
+	if checker.calls.Load() != 0 || len(checker.imageChecks) != len(ids) {
+		t.Errorf("service checks = %d, image checks = %d; want 0 and %d",
+			checker.calls.Load(), len(checker.imageChecks), len(ids))
+	}
+}
+
+var errCheckFailed = errors.New("parse image ref")

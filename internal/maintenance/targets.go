@@ -48,9 +48,9 @@ type JobTargetNode struct {
 // workloads, how many of them.
 type JobTargets struct {
 	Nodes []JobTargetNode
-	// WorkloadCount is the number of workloads a digest-refresh run would evaluate right now — the
-	// same discovery and label filters the run applies, so it matches a run's scanned count. Nil for
-	// a job that acts on nodes (prune) or reads registries (scan): neither has a workload set.
+	// WorkloadCount is the number of workloads a digest-refresh or scan run would evaluate right
+	// now — the same discovery and label filters the run applies, so it matches a run's scanned
+	// count. Nil for a prune job, which acts on nodes and has no workload set.
 	WorkloadCount *int
 }
 
@@ -59,7 +59,8 @@ type JobTargets struct {
 // each job's own filters — rather than letting each job's resolution re-query independently.
 //
 // Per-type semantics (maintenance.md §10.11):
-//   - scan: read-only and controller-side, never dispatches to a node — always empty.
+//   - scan: every workload — the nodes its services, Compose services and standalone containers
+//     run on. A scan never dispatches; the nodes say where what it checks is running.
 //   - digest_refresh: the nodes its enabled target kinds resolve to — Swarm services hosted on a
 //     node, Compose workloads owned by an agent, or both. A kind that is disabled contributes no
 //     nodes, because the job will never dispatch to them.
@@ -75,15 +76,26 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string]JobTargets,
 		return nil, fmt.Errorf("list services: %w", err)
 	}
 
-	// Read once for every job, and only when some job asks for it: a fleet's Compose workloads are
-	// the other half of what a digest-refresh job can target, but a deployment with no such job
-	// should not pay a container-table scan to be told so.
+	// Read once for every job, and only when some job asks for it: a fleet's containers are the
+	// other half of what a scan or a digest-refresh job can target, but a deployment with no such
+	// job should not pay a container-table scan to be told so.
 	var containers []db.Container
 
-	if rn.anyComposeTargets() {
+	if rn.anyContainerTargets() {
 		containers, err = rn.queries.ListContainers(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("list containers: %w", err)
+		}
+	}
+
+	// A scan's service nodes are where Swarm runs the tasks, which a service row does not say: its
+	// agent is the manager that reported it. Read only when a scan job asks for it.
+	var serviceTaskNodes []string
+
+	if rn.anyJobOfType(JobTypeScan) {
+		serviceTaskNodes, err = rn.queries.ListServiceTaskNodeIDs(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list service task nodes: %w", err)
 		}
 	}
 
@@ -118,7 +130,17 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string]JobTargets,
 
 		switch job.Type {
 		case JobTypeScan:
-			result[name] = JobTargets{Nodes: []JobTargetNode{}}
+			result[name] = scanTargets(
+				len(
+					services,
+				),
+				serviceTaskNodes,
+				containers,
+				nodes,
+				agentByID,
+				nodeByAgentID,
+				agentStatus,
+			)
 		case JobTypePrune:
 			result[name] = JobTargets{
 				Nodes: pruneTargetNodes(filterPruneTargets(nodes, &job), agentStatus),
@@ -132,16 +154,86 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string]JobTargets,
 	return result, nil
 }
 
-// anyComposeTargets reports whether any configured job would act on Compose workloads.
-func (rn *Runner) anyComposeTargets() bool {
+// anyContainerTargets reports whether any configured job would act on workloads that are not Swarm
+// services: every scan does, and a digest refresh that enables Compose workloads.
+func (rn *Runner) anyContainerTargets() bool {
 	for name := range rn.jobs {
 		job := rn.jobs[name]
-		if job.Type == JobTypeDigestRefresh && job.Targets.ComposeContainers.Enabled {
+		if job.Type == JobTypeScan ||
+			job.Type == JobTypeDigestRefresh && job.Targets.ComposeContainers.Enabled {
 			return true
 		}
 	}
 
 	return false
+}
+
+// anyJobOfType reports whether any configured job is of the given type.
+func (rn *Runner) anyJobOfType(jobType JobType) bool {
+	for name := range rn.jobs {
+		if rn.jobs[name].Type == jobType {
+			return true
+		}
+	}
+
+	return false
+}
+
+// scanTargets is what a scan run would check: every service and every other workload, and the
+// nodes they run on — a service's being the nodes of its current tasks, which Swarm placed.
+func scanTargets(
+	serviceCount int,
+	serviceTaskNodes []string,
+	containers []db.Container,
+	nodes []db.Node,
+	agents map[string]*db.Agent,
+	nodeByAgentID map[string]*db.Node,
+	agentStatus map[string]string,
+) JobTargets {
+	workloads := scanWorkloads(containers)
+
+	agentIDs := make([]string, 0, len(workloads))
+	for idx := range workloads {
+		agentIDs = append(agentIDs, workloads[idx].agentID)
+	}
+
+	seen := map[string]bool{}
+	targets := appendTargetNodes([]JobTargetNode{}, seen,
+		taskTargetNodes(serviceTaskNodes, nodes, agentStatus))
+	targets = appendTargetNodes(targets, seen,
+		agentTargetNodes(agentIDs, agents, nodeByAgentID, agentStatus))
+
+	count := serviceCount + len(workloads)
+
+	return JobTargets{Nodes: targets, WorkloadCount: &count}
+}
+
+// taskTargetNodes is the known nodes among those holding a service task, in node-list order.
+func taskTargetNodes(
+	taskNodeIDs []string,
+	nodes []db.Node,
+	agentStatus map[string]string,
+) []JobTargetNode {
+	holding := make(map[string]bool, len(taskNodeIDs))
+	for _, nodeID := range taskNodeIDs {
+		holding[nodeID] = true
+	}
+
+	targets := make([]JobTargetNode, 0, len(taskNodeIDs))
+
+	for idx := range nodes {
+		if !holding[nodes[idx].NodeID] {
+			continue
+		}
+
+		targets = append(targets, JobTargetNode{
+			NodeID:     nodes[idx].NodeID,
+			Hostname:   nodes[idx].Hostname,
+			AgentState: resolveAgentState(&nodes[idx], agentStatus),
+		})
+	}
+
+	return targets
 }
 
 func resolveAgentState(node *db.Node, agentStatus map[string]string) string {
@@ -202,8 +294,14 @@ func digestRefreshTargets(
 	if job.Targets.ComposeContainers.Enabled {
 		inScope := composeTargetsInScope(job, containers)
 		workloads += len(inScope)
+
+		agentIDs := make([]string, 0, len(inScope))
+		for idx := range inScope {
+			agentIDs = append(agentIDs, inScope[idx].agentID)
+		}
+
 		targets = appendTargetNodes(targets, seen,
-			composeTargetNodes(inScope, agents, nodeByAgentID, agentStatus))
+			agentTargetNodes(agentIDs, agents, nodeByAgentID, agentStatus))
 	}
 
 	return JobTargets{Nodes: targets, WorkloadCount: &workloads}
@@ -226,19 +324,18 @@ func composeTargetsInScope(job *JobDefinition, containers []db.Container) []comp
 	return inScope
 }
 
-// composeTargetNodes is the nodes the given Compose workloads run on.
-func composeTargetNodes(
-	candidates []composeTarget,
+// agentTargetNodes is the nodes the workloads owned by the given agents run on, one entry per
+// workload; appendTargetNodes folds the repeats.
+func agentTargetNodes(
+	agentIDs []string,
 	agents map[string]*db.Agent,
 	nodeByAgentID map[string]*db.Node,
 	agentStatus map[string]string,
 ) []JobTargetNode {
-	targets := make([]JobTargetNode, 0, len(candidates))
+	targets := make([]JobTargetNode, 0, len(agentIDs))
 
-	for idx := range candidates {
-		target := &candidates[idx]
-
-		node, bound := nodeByAgentID[target.agentID]
+	for _, agentID := range agentIDs {
+		node, bound := nodeByAgentID[agentID]
 		if bound {
 			targets = append(targets, JobTargetNode{
 				NodeID:     node.NodeID,
@@ -251,9 +348,9 @@ func composeTargetNodes(
 
 		// A standalone Docker host has no node row at all — nodes come from Swarm, and a
 		// non-manager reports none — and that is the deployment Compose refresh is documented for.
-		// Reporting no target node there would say a job that dispatches on every tick reaches
+		// Reporting no target node there would say a job that acts on its workloads reaches
 		// nothing, so the agent itself stands in for its host.
-		agent, known := agents[target.agentID]
+		agent, known := agents[agentID]
 		if !known {
 			continue
 		}

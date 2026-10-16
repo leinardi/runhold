@@ -4423,15 +4423,15 @@ export interface components {
         };
         TargetResult: {
             /**
-             * @description What this line is about. The same target vocabulary the audit log uses. `node` is a prune job's target; the digest-refresh job's are workloads. Absent on the one line that has no target: a run refused by a lock conflict is reported as a single skipped line for the run itself, before any target was resolved.
+             * @description What this line is about. The same target vocabulary the audit log uses. `node` is a prune job's target; the digest-refresh job's are workloads, and a scan's are every workload, a standalone `container` included. Absent on the one line that has no target: a run refused by a lock conflict is reported as a single skipped line for the run itself, before any target was resolved.
              * @enum {string}
              */
-            targetType?: "service" | "node" | "compose_service";
+            targetType?: "service" | "node" | "compose_service" | "container";
             targetId?: string;
             targetName?: string;
-            /** @description The Swarm spelling of the same identity, and — for a prune line — the node ID, which is what this field has always carried there. Omitted for a Compose workload, which has neither. */
+            /** @description The Swarm spelling of the same identity, and — for a prune line — the node ID, which is what this field has always carried there. Omitted for a Compose workload or a container, which have neither. */
             serviceId?: string;
-            /** @description The target's name under its legacy field. Omitted for a Compose workload. */
+            /** @description The target's name under its legacy field. Omitted for a Compose workload or a container. */
             service?: string;
             node?: string;
             image: string;
@@ -4655,11 +4655,11 @@ export interface components {
             /** @description Whether a failed run sends a notification (the job's notify.on_failure). */
             notifyOnFailure: boolean;
             scope: components["schemas"]["JobScope"];
-            /** @description digest_refresh only: the workloads a run would evaluate right now, through the same discovery and label filters the run applies, so it matches a run's scanned count. Absent for scan and prune, which have no workload set. */
+            /** @description The workloads a run would evaluate right now, through the same discovery and label filters the run applies, so it matches a run's scanned count. A scan counts every workload: Swarm services, Compose services and standalone containers. Absent for prune, which acts on nodes. */
             workloadCount?: number | null;
             /** @description The job's configured policy (maintenance.md §10.6). Only set when type is prune; always present for a prune job regardless of whether it has ever run, unlike MaintenanceRun.prunePolicy which only appears on a live dry-run report. */
             prunePolicy?: components["schemas"]["PrunePolicy"];
-            /** @description The node set this job would currently target, with live agent reachability. prune: the resolved node list itself. digest_refresh: nodes hosting the label-filtered service set. scan: always empty — scan is controller-side and read-only, it never dispatches to a node. */
+            /** @description The node set this job would currently target, with live agent reachability. prune: the resolved node list itself. digest_refresh: nodes hosting the label-filtered workloads of the kinds it enables. scan: the nodes every workload runs on — a scan never dispatches, so these say where what it checks is running. */
             targetNodes: components["schemas"]["JobTargetNode"][];
         };
         /** @description What the job is configured to act on, as the config file selects it. digest_refresh sets swarmServices and/or composeContainers, one per target kind it enables; prune sets nodes; scan sets nothing — it checks every tracked image reference. */

@@ -26,6 +26,8 @@ import (
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
 
@@ -203,5 +205,53 @@ func TestNoteRefreshSkip_UnwritableTriggerRecordsNothing(t *testing.T) {
 
 	if events := skipEvents(t, queries); len(events) != 0 {
 		t.Fatalf("an unwritable trigger recorded %d skip events, want 0", len(events))
+	}
+}
+
+// TestNoteRefreshSkip_PinnedServiceRecordsItsPolicy: a digest refresh that passes over a pinned
+// service says why, the way it does for a semver pin and a Compose workload, instead of letting
+// the run read as though the service had been compared and found current.
+func TestNoteRefreshSkip_PinnedServiceRecordsItsPolicy(t *testing.T) {
+	t.Parallel()
+
+	const pinnedID = "svc-pinned"
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, pinnedID, "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		pinnedID: {UpdateState: checkmodel.StatePinned},
+	}}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil, audit.New(queries), nil, maintenance.NewLockManager(), newTestJobs(t),
+	)
+
+	runRefreshJob(t, runner, maintenance.RunOptions{
+		Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true,
+	})
+
+	events, err := queries.ListAuditEventsFiltered(context.Background(), &db.AuditFilterParams{
+		Action:   skipAction,
+		TargetID: pinnedID,
+		Limit:    50,
+	})
+	if err != nil {
+		t.Fatalf("list audit events: %v", err)
+	}
+
+	if len(events) != 1 {
+		t.Fatalf("got %d skip events, want 1", len(events))
+	}
+
+	outcome, ok := audit.ParseOutcome([]byte(events[0].Outcome.String))
+	if !ok || outcome.Reason == nil {
+		t.Fatalf("outcome %q did not parse into a reason arm", events[0].Outcome.String)
+	}
+
+	if outcome.Reason.Phase != audit.PhasePolicy || outcome.Reason.Reason != audit.ReasonPinned {
+		t.Errorf("skip = %s/%s, want %s/%s", outcome.Reason.Phase, outcome.Reason.Reason,
+			audit.PhasePolicy, audit.ReasonPinned)
 	}
 }

@@ -2058,10 +2058,11 @@ components:
       properties:
         targetType:
           type: string
-          enum: [service, node, compose_service]
+          enum: [service, node, compose_service, container]
           description: >
             What this line is about. The same target vocabulary the audit log uses. `node` is a
-            prune job's target; the digest-refresh job's are workloads. Absent on the one line that
+            prune job's target; the digest-refresh job's are workloads, and a scan's are every
+            workload, a standalone `container` included. Absent on the one line that
             has no target: a run refused by a lock conflict is reported as a single skipped line for
             the run itself, before any target was resolved.
         targetId:
@@ -2072,11 +2073,13 @@ components:
           type: string
           description: >
             The Swarm spelling of the same identity, and — for a prune line — the node ID, which is
-            what this field has always carried there. Omitted for a Compose workload, which has
-            neither.
+            what this field has always carried there. Omitted for a Compose workload or a
+            container, which have neither.
         service:
           type: string
-          description: The target's name under its legacy field. Omitted for a Compose workload.
+          description: >
+            The target's name under its legacy field. Omitted for a Compose workload or a
+            container.
         node:
           type: string
         image:
@@ -2451,9 +2454,10 @@ components:
           type: integer
           nullable: true
           description: >
-            digest_refresh only: the workloads a run would evaluate right now, through the same
-            discovery and label filters the run applies, so it matches a run's scanned count.
-            Absent for scan and prune, which have no workload set.
+            The workloads a run would evaluate right now, through the same discovery and label
+            filters the run applies, so it matches a run's scanned count. A scan counts every
+            workload: Swarm services, Compose services and standalone containers. Absent for
+            prune, which acts on nodes.
         prunePolicy:
           allOf:
             - $ref: "#/components/schemas/PrunePolicy"
@@ -2468,8 +2472,8 @@ components:
           description: >
             The node set this job would currently target, with live agent reachability.
             prune: the resolved node list itself. digest_refresh: nodes hosting the
-            label-filtered service set. scan: always empty — scan is controller-side and
-            read-only, it never dispatches to a node.
+            label-filtered workloads of the kinds it enables. scan: the nodes every workload runs
+            on — a scan never dispatches, so these say where what it checks is running.
 
     JobScope:
       type: object

@@ -702,11 +702,13 @@ func pruneTargetResult(node *db.Node, result, detail string, start time.Time) Ta
 	return line
 }
 
-// evaluateRefreshTargets runs both halves of a digest-refresh job and merges what they report.
+// evaluateRefreshTargets runs both halves of a digest-refresh or scan job and merges what they
+// report.
 //
-// Which halves run is the job's own configuration: a Compose-only deployment enables one, a Swarm
-// one the other, and a mixed fleet both. A scan job has no target selectors at all and evaluates
-// every service, which is why it is not gated here.
+// Which halves a digest refresh runs is the job's own configuration: a Compose-only deployment
+// enables one, a Swarm one the other, and a mixed fleet both. A scan job has no target selectors
+// at all and evaluates every workload — every service, then every Compose service and standalone
+// container — which is why it is not gated here.
 func (rn *Runner) evaluateRefreshTargets(
 	ctx context.Context,
 	job *JobDefinition,
@@ -727,26 +729,34 @@ func (rn *Runner) evaluateRefreshTargets(
 		results, summary = rn.evaluateTargets(ctx, job, services, dryRun, identity)
 	}
 
-	if job.Type != JobTypeDigestRefresh || !job.Targets.ComposeContainers.Enabled {
+	var (
+		more        []TargetResult
+		moreSummary RunSummary
+		err         error
+	)
+
+	switch {
+	case job.Type == JobTypeScan:
+		// The services above are half of what the workloads view lists; a scan scoped to every
+		// workload checks the Compose services and standalone containers too.
+		more, moreSummary, err = rn.evaluateScanWorkloads(ctx)
+	case job.Type == JobTypeDigestRefresh && job.Targets.ComposeContainers.Enabled:
+		more, moreSummary, err = rn.evaluateComposeTargets(ctx, job, dryRun, identity)
+	default:
 		return results, summary, nil
 	}
 
-	composeResults, composeSummary, err := rn.evaluateComposeTargets(ctx, job, dryRun, identity)
 	if err != nil {
 		return nil, RunSummary{}, err
 	}
 
-	merged := make([]TargetResult, 0, len(results)+len(composeResults))
+	merged := make([]TargetResult, 0, len(results)+len(more))
 	merged = append(merged, results...)
-	merged = append(merged, composeResults...)
-	results = merged
+	merged = append(merged, more...)
 
-	summary.Scanned += composeSummary.Scanned
-	summary.Updated += composeSummary.Updated
-	summary.Skipped += composeSummary.Skipped
-	summary.Failed += composeSummary.Failed
+	summary.merge(moreSummary)
 
-	return results, summary, nil
+	return merged, summary, nil
 }
 
 func (rn *Runner) evaluateTargets(
@@ -756,46 +766,10 @@ func (rn *Runner) evaluateTargets(
 	dryRun bool,
 	identity runIdentity,
 ) ([]TargetResult, RunSummary) {
-	limit := job.Concurrency
-	if limit < 1 {
-		limit = defaultConcurrency
-	}
-
-	var (
-		resultsMu sync.Mutex
-		results   = make([]TargetResult, 0, len(targets))
-		summary   RunSummary
-	)
-
-	grp, gctx := errgroup.WithContext(ctx)
-	grp.SetLimit(limit)
-
-	for idx := range targets {
-		svc := &targets[idx]
-
-		grp.Go(func() error {
-			target := rn.evaluateTarget(gctx, svc, dryRun, identity)
-
-			resultsMu.Lock()
-			defer resultsMu.Unlock()
-
-			results = append(results, target)
-			summary.Scanned++
-
-			switch target.Result {
-			case resultUpdated, resultWouldRefresh:
-				summary.Updated++
-			case resultSkipped:
-				summary.Skipped++
-			case resultFailed:
-				summary.Failed++
-			}
-
-			return nil
+	results, summary := evaluateConcurrently(ctx, job.Concurrency, targets,
+		func(gctx context.Context, svc *db.Service) TargetResult {
+			return rn.evaluateTarget(gctx, svc, dryRun, identity)
 		})
-	}
-
-	_ = grp.Wait()
 
 	sort.Slice(results, func(i, j int) bool { return results[i].Service < results[j].Service })
 
@@ -806,9 +780,9 @@ func (rn *Runner) evaluateTargets(
 //
 // The legacy pair keeps exactly what it holds today for the two kinds that already appear in run
 // reports: a service line carries its service ID and name, and a prune line has always carried the
-// node's ID and hostname in the same two fields. Only a Compose target leaves them empty, because
-// it has neither -- and a client that resolved a project ID as a Swarm service would be acting on
-// something Runhold made up.
+// node's ID and hostname in the same two fields. A Compose service or a standalone container
+// leaves them empty, because it has neither -- and a client that resolved a project or container
+// ID as a Swarm service would be acting on something Runhold made up.
 func newTargetResult(target TargetRef, imageRef string) TargetResult {
 	result := TargetResult{
 		TargetType: string(target.Type),
@@ -817,7 +791,7 @@ func newTargetResult(target TargetRef, imageRef string) TargetResult {
 		Image:      imageRef,
 	}
 
-	if target.Type != audit.TargetComposeService {
+	if target.Type == audit.TargetService || target.Type == audit.TargetNode {
 		result.ServiceID = target.ID
 		result.Service = target.Name
 	}
@@ -892,44 +866,11 @@ func (rn *Runner) evaluateTarget(
 		return target
 	}
 
-	switch eval.Class {
-	case ClassEligible:
+	if eval.Class == ClassEligible && !dryRun {
 		target.NewDigest = eval.Check.RemoteDigest
-
-		if dryRun {
-			target.Result = resultWouldRefresh
-			target.Detail = "would refresh to new digest"
-		} else {
-			rn.applyEligibleTarget(ctx, svc, &eval, identity.Actor, &target)
-		}
-	case ClassNoRemoteDigest:
-		target.Result = resultFailed
-		target.Detail = "registry unreachable; cannot resolve remote digest"
-	case ClassRegistryFailure:
-		target.Result = resultFailed
-		target.Detail = registryFailureDetail(eval.Check.UpdateState, eval.Check.Reason)
-
-		// The state slug, and no detail: registryFailureDetail returns the engine's own failure
-		// text verbatim for a missing credential, which is arbitrary prose that can name a
-		// registry URL. It stays in the run report, which is not the audit record.
-		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
-			phase:  audit.PhasePreflight,
-			reason: reasonForImageState(eval.Check.UpdateState),
-		})
-	case ClassPolicyBlocked:
-		target.Result = resultSkipped
-		target.Detail = "skipped: " + policyBlockedDetail(eval.Check.UpdateState)
-
-		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
-			phase:  audit.PhasePolicy,
-			reason: reasonForImageState(eval.Check.UpdateState),
-		})
-	case ClassDigestOnlyPinned:
-		target.Result = resultSkipped
-		target.Detail = "skipped: pinned digest"
-	case ClassNotEligible:
-		target.Result = resultSkipped
-		target.Detail = "up to date"
+		rn.applyEligibleTarget(ctx, svc, &eval, identity.Actor, &target)
+	} else if skip, audited := evaluationLine(&eval, &target); audited {
+		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, skip)
 	}
 
 	target.DurationMS = time.Since(start).Milliseconds()

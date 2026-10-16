@@ -259,6 +259,18 @@ func (fkc *fakeImageChecker) CheckForce(
 	return fkc.result, fkc.err
 }
 
+func (fkc *fakeImageChecker) CheckTargets(
+	_ context.Context,
+	targets []checkmodel.CheckTarget,
+) ([]imagecheck.TargetCheck, error) {
+	checks := make([]imagecheck.TargetCheck, len(targets))
+	for idx := range checks {
+		checks[idx] = imagecheck.TargetCheck{Result: fkc.result, Err: fkc.err}
+	}
+
+	return checks, nil
+}
+
 func (fkc *fakeImageChecker) RecheckImage(
 	_ context.Context,
 	_ *checkmodel.CheckTarget,
@@ -982,5 +994,58 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 
 	if item.Decision != "applied" {
 		t.Errorf("decision: got %q, want %q", item.Decision, "applied")
+	}
+}
+
+// TestRefreshDigest_Pinned_KeepsItsAnswers: pinned states have a class of their own now, and the
+// endpoint still answers each the way a client expects — a semver pin is a policy gate an override
+// lifts, a digest pin has no tag to follow — without dispatching either.
+func TestRefreshDigest_Pinned_KeepsItsAnswers(t *testing.T) {
+	t.Parallel()
+
+	for state, wantCode := range map[string]string{
+		checkmodel.StateSemverPinned: "policy_blocked",
+		checkmodel.StatePinned:       "not_eligible",
+	} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+
+			agentID, serviceID := "agent-"+state, "svc-"+state
+
+			queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:running")
+			checker := &fakeImageChecker{result: imagecheck.Result{UpdateState: state}}
+			// No dispatcher: a handler that tried to dispatch would panic rather than pass.
+			hdl := services.New(queries, nil, nil, checker, nil, nil)
+
+			router := chi.NewRouter()
+			router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+			ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+			defer cancel()
+
+			req := httptest.NewRequestWithContext(
+				ctx,
+				http.MethodPost,
+				"/services/"+serviceID+"/refresh-digest",
+				http.NoBody,
+			)
+
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("status: got %d, want 409", rec.Code)
+			}
+
+			var body struct {
+				Code string `json:"code"`
+			}
+
+			_ = json.NewDecoder(rec.Body).Decode(&body)
+
+			if body.Code != wantCode {
+				t.Errorf("code: got %q, want %q", body.Code, wantCode)
+			}
+		})
 	}
 }

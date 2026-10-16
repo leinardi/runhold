@@ -111,3 +111,14 @@ WHERE node_id IS NOT NULL AND node_id != ''
   AND service_id IS NOT NULL
   AND desired_state = 'running'
 GROUP BY node_id;
+
+-- name: ListServiceTaskNodeIDs :many
+-- Nodes holding a service task Swarm still wants: desired running for a service that runs, and
+-- desired complete for a job, whose tasks are meant to finish. Shut-down and replaced tasks are
+-- left out, so a node a service was rescheduled away from is not listed.
+SELECT DISTINCT node_id
+FROM tasks
+WHERE node_id IS NOT NULL AND node_id != ''
+  AND service_id IS NOT NULL
+  AND desired_state IN ('running', 'complete')
+ORDER BY node_id;

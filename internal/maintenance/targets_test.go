@@ -54,12 +54,28 @@ func upsertServiceForAgent(
 	}
 }
 
-func TestResolveJobTargets_Scan_AlwaysEmpty(t *testing.T) {
+// TestResolveJobTargets_Scan_EveryWorkload: a scan's scope reads "All workloads", so its count is
+// every service, Compose service and standalone container, and its nodes are where they run. A
+// service runs where Swarm placed its tasks — a worker whose agent reports nothing included, a job's
+// node included although its task is meant to complete, and a node that only holds a shut-down
+// task not — and a host with no Swarm node stands in as its agent, the way a digest refresh reports
+// one.
+func TestResolveJobTargets_Scan_EveryWorkload(t *testing.T) {
 	t.Parallel()
 
 	queries := newTestQueries(t)
 	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	insertTestNode(t, queries, "node-2", "", "")
+	insertTestNode(t, queries, "node-3", "", "")
 	upsertServiceForAgent(t, queries, "svc-1", "agent-1")
+	upsertServiceTask(t, queries, "task-1", "svc-1", "node-2", "running")
+	upsertServiceTask(t, queries, "task-old", "svc-1", "node-3", "shutdown")
+	insertTestNode(t, queries, "node-4", "", "")
+	upsertServiceForAgent(t, queries, "job-1", "agent-1")
+	upsertServiceTask(t, queries, "task-job", "job-1", "node-4", "complete")
+	insertStandaloneAgent(t, queries, "agent-standalone")
+	upsertComposeContainer(t, queries, "agent-standalone")
+	upsertStandaloneContainer(t, queries, "solo-1", "agent-standalone")
 
 	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
 	runner := maintenance.NewRunner(
@@ -76,15 +92,49 @@ func TestResolveJobTargets_Scan_AlwaysEmpty(t *testing.T) {
 		t.Fatal("expected an entry for the scan job")
 	}
 
-	if len(scanTargets.Nodes) != 0 {
-		t.Errorf("scan targetNodes = %+v, want empty — scan never dispatches", scanTargets.Nodes)
+	if scanTargets.WorkloadCount == nil || *scanTargets.WorkloadCount != 4 {
+		t.Errorf("scan WorkloadCount = %v, want 4: two services, a Compose service and a container",
+			scanTargets.WorkloadCount)
 	}
 
-	if scanTargets.WorkloadCount != nil {
-		t.Errorf(
-			"scan WorkloadCount = %d, want nil — a scan has no workload set",
-			*scanTargets.WorkloadCount,
-		)
+	got := map[string]string{}
+	for _, node := range scanTargets.Nodes {
+		got[node.NodeID+node.AgentID] = node.AgentState
+	}
+
+	want := map[string]string{"node-2": "none", "node-4": "none", "agent-standalone": "online"}
+	if len(got) != len(want) || len(scanTargets.Nodes) != len(want) {
+		t.Fatalf("scan targetNodes = %+v, want node-2, node-4 and agent-standalone, once each",
+			scanTargets.Nodes)
+	}
+
+	for key, state := range want {
+		if got[key] != state {
+			t.Errorf("target %q agent state = %q, want %q (nodes %+v)",
+				key, got[key], state, scanTargets.Nodes)
+		}
+	}
+}
+
+// upsertServiceTask places one task of a service on a node.
+func upsertServiceTask(
+	t *testing.T,
+	queries *db.Queries,
+	taskID, serviceID, nodeID, desiredState string,
+) {
+	t.Helper()
+
+	err := queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       taskID,
+		ServiceID:    sql.NullString{String: serviceID, Valid: true},
+		NodeID:       sql.NullString{String: nodeID, Valid: true},
+		ImageRef:     "nginx:latest",
+		CurrentState: desiredState,
+		DesiredState: desiredState,
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert task %q: %v", taskID, err)
 	}
 }
 
@@ -366,6 +416,24 @@ func insertStandaloneAgent(t *testing.T, queries *db.Queries, agentID string) {
 		context.Background(), db.UpdateAgentStatusParams{AgentID: agentID, Status: "online"})
 	if err != nil {
 		t.Fatalf("set agent %q online: %v", agentID, err)
+	}
+}
+
+// upsertStandaloneContainer puts one running container that no Compose project or Swarm service
+// owns on an agent.
+func upsertStandaloneContainer(t *testing.T, queries *db.Queries, containerID, agentID string) {
+	t.Helper()
+
+	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+		ContainerID: containerID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        containerID,
+		ImageRef:    "redis:latest",
+		Status:      "running",
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed standalone container %q: %v", containerID, err)
 	}
 }
 

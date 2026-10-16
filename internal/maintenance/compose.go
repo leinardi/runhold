@@ -49,6 +49,9 @@ type composeTarget struct {
 	service   string
 	id        string
 	instances []*db.Container
+	// backing is every container of the service, stopped ones included: the set fold reads, and
+	// the one an image scan checks the service's platforms from.
+	backing []*db.Container
 	// imageRef and imageDigest are what every instance runs. A group that disagreed about either is
 	// not refreshable at all — there is no single digest to move — and is reported as such.
 	imageRef    string
@@ -118,8 +121,9 @@ func composeTargets(containers []db.Container) []composeTarget {
 		// service, stopped ones included, because that is what the projection reports mixed images,
 		// platform and policy labels from — and a scheduler judging those from a narrower set would
 		// dispatch a workload the console shows as refresh-blocked.
-		target.instances = runningInstances(backing[candidate])
-		target.fold(backing[candidate])
+		target.backing = backing[candidate]
+		target.instances = runningInstances(target.backing)
+		target.fold(target.backing)
 
 		targets = append(targets, target)
 	}
@@ -224,16 +228,7 @@ func (rn *Runner) evaluateComposeTargets(
 		result := rn.evaluateComposeTarget(ctx, inputs, target, dryRun, identity)
 
 		results = append(results, result)
-		summary.Scanned++
-
-		switch result.Result {
-		case resultUpdated, resultWouldRefresh:
-			summary.Updated++
-		case resultSkipped:
-			summary.Skipped++
-		case resultFailed:
-			summary.Failed++
-		}
+		summary.add(result.Result)
 	}
 
 	//nolint:nilerr // the loop's ctx check is a stopping condition, not an error this run reports:

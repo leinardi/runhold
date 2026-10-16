@@ -1888,3 +1888,141 @@ func TestUpsertImageCheck_AnonymousLifecycle(t *testing.T) {
 		t.Error("anonymous: got true after a credentialed success, want false (cleared)")
 	}
 }
+
+// countingRegistryClient answers every resolution the same way and counts how many it was asked.
+type countingRegistryClient struct {
+	fakeRegistryClient
+
+	mu    sync.Mutex
+	calls int
+}
+
+func (cc *countingRegistryClient) ResolveDigest(
+	ctx context.Context,
+	ref image.Ref,
+	platform registry.Platform,
+) (registry.RemoteDigest, error) {
+	cc.mu.Lock()
+	cc.calls++
+	cc.mu.Unlock()
+
+	return cc.fakeRegistryClient.ResolveDigest(ctx, ref, platform)
+}
+
+// TestCheckTargets_AsksEachQuestionOnce: containers that ask the same question — reference,
+// platform, policy and running digest — are one registry call however many there are, which is
+// what keeps a refusing registry from being hit once per container. Each still gets its own
+// answer, in order and under its own identity, and one whose reference will not parse carries its
+// error instead.
+func TestCheckTargets_AsksEachQuestionOnce(t *testing.T) {
+	t.Parallel()
+
+	const (
+		running = "sha256:running0000000000000000000000000000000000000000000000000000000"
+		other   = "sha256:other000000000000000000000000000000000000000000000000000000000"
+	)
+
+	queries := newCheckTestDB(t)
+	client := &countingRegistryClient{
+		fakeRegistryClient: fakeRegistryClient{err: registry.ErrAuthFailed},
+	}
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+	target := func(id, digest string) checkmodel.CheckTarget {
+		return checkmodel.CheckTarget{
+			ID:            id,
+			Name:          id,
+			ImageRef:      "ghcr.io/acme/app:latest",
+			RunningDigest: digest,
+			Platforms: []checkmodel.TargetPlatform{{
+				Platform:      registry.Platform{OS: "linux", Arch: "amd64"},
+				RunningDigest: digest,
+			}},
+			PlatformsComplete: true,
+		}
+	}
+
+	targets := []checkmodel.CheckTarget{
+		target("ctr-a", running),
+		target("ctr-b", running),
+		target("ctr-c", other),
+		{ID: "ctr-bad", ImageRef: "::not a ref::"},
+	}
+
+	checks, err := eng.CheckTargets(context.Background(), targets)
+	if err != nil {
+		t.Fatalf("CheckTargets: %v", err)
+	}
+
+	if len(checks) != len(targets) {
+		t.Fatalf("got %d answers, want %d", len(checks), len(targets))
+	}
+
+	for idx, id := range []string{"ctr-a", "ctr-b", "ctr-c"} {
+		if checks[idx].Result.ServiceID != id || checks[idx].Err != nil {
+			t.Errorf("answer %d = %s (err %v), want %s with no error",
+				idx, checks[idx].Result.ServiceID, checks[idx].Err, id)
+		}
+
+		if checks[idx].Result.UpdateState != checkmodel.StateAuthFailed {
+			t.Errorf("%s state = %q, want %q", id, checks[idx].Result.UpdateState,
+				checkmodel.StateAuthFailed)
+		}
+	}
+
+	if checks[3].Err == nil || checks[3].Result.ServiceID != "ctr-bad" {
+		t.Errorf("ctr-bad = %+v, want its own parse error", checks[3])
+	}
+
+	// ctr-a and ctr-b are one question; ctr-c runs another digest and is a second.
+	if client.calls != 2 {
+		t.Errorf("registry calls = %d, want 2", client.calls)
+	}
+}
+
+// TestCheckTargets_LeavesOtherPlatformsRowsAlone: CheckTargets sweeps only the targets it was
+// handed. A Swarm service sharing the reference on a platform none of them runs keeps its row —
+// a partial sweep cannot know that platform is obsolete, so it must not reconcile it away.
+func TestCheckTargets_LeavesOtherPlatformsRowsAlone(t *testing.T) {
+	t.Parallel()
+
+	const ref = "ghcr.io/acme/app:latest"
+
+	queries := newCheckTestDB(t)
+
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      ref,
+		Platform:      "linux/arm64",
+		RemoteDigest:  sql.NullString{String: "sha256:servicearm64", Valid: true},
+		LastCheckAt:   time.Now().UTC().Add(-time.Hour).Unix(),
+		LastSuccessAt: sql.NullInt64{Int64: time.Now().UTC().Add(-time.Hour).Unix(), Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seed the service's arm64 row: %v", err)
+	}
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:remote"}}
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+	_, err = eng.CheckTargets(context.Background(), []checkmodel.CheckTarget{{
+		ID:       "ctr-amd64",
+		ImageRef: ref,
+		Platforms: []checkmodel.TargetPlatform{{
+			Platform: registry.Platform{OS: "linux", Arch: "amd64"},
+		}},
+		PlatformsComplete: true,
+	}})
+	if err != nil {
+		t.Fatalf("CheckTargets: %v", err)
+	}
+
+	_, err = queries.GetImageCheck(context.Background(), ref, "linux/arm64")
+	if err != nil {
+		t.Errorf("the service's arm64 row is gone after a container-only sweep: %v", err)
+	}
+
+	_, err = queries.GetImageCheck(context.Background(), ref, "linux/amd64")
+	if err != nil {
+		t.Errorf("the container's own amd64 row was not written: %v", err)
+	}
+}

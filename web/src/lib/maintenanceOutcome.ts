@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { JobTargetNode, MaintenanceRun, TargetResult } from '@/api/maintenance'
+import type { Job, JobTargetNode, MaintenanceRun, TargetResult } from '@/api/maintenance'
 import { elapsedClock } from '@/lib/duration'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
@@ -122,12 +122,20 @@ function isTargetNodeReachable(node: Pick<JobTargetNode, 'agentState'>): boolean
   return node.agentState === 'online'
 }
 
-export function unreachableTargetNodes(targetNodes: JobTargetNode[] | undefined): JobTargetNode[] {
-  return (targetNodes ?? []).filter(node => !isTargetNodeReachable(node))
+// The job fields reachability is read from. A scan is never blocked by one: it checks registries
+// from the controller and dispatches to no node, so the nodes it reports say where its workloads
+// run, not where it has to reach.
+type JobReach = Pick<Job, 'type' | 'targetNodes'>
+
+export function unreachableTargetNodes(job: JobReach | undefined): JobTargetNode[] {
+  if (!job || job.type === 'scan') return []
+  return job.targetNodes.filter(node => !isTargetNodeReachable(node))
 }
 
 // True only when the job has at least one target and every one of them is unreachable — an
-// empty target list (e.g. scan, or a job with no matching nodes/services yet) is not "blocked".
-export function allTargetNodesUnreachable(targetNodes: JobTargetNode[] | undefined): boolean {
-  return !!targetNodes?.length && targetNodes.every(node => !isTargetNodeReachable(node))
+// empty target list (a job with no matching nodes/services yet) is not "blocked", and neither is
+// a scan.
+export function allTargetNodesUnreachable(job: JobReach | undefined): boolean {
+  if (!job || job.type === 'scan') return false
+  return job.targetNodes.length > 0 && job.targetNodes.every(node => !isTargetNodeReachable(node))
 }
