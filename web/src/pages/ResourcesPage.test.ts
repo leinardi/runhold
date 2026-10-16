@@ -48,26 +48,32 @@ const queryItems = vi.hoisted(() => ({
   images: [] as Record<string, unknown>[],
 }))
 
+// The query functions the page registered, by key root, so a test can run one against the API.
+const queryFns = vi.hoisted(() => ({} as Record<string, (ctx: { signal: AbortSignal }) => Promise<unknown>>))
+
 // A query held back by `enabled` answers nothing, as TanStack's would.
 vi.mock('@tanstack/vue-query', () => ({
-  useQuery: ({ queryKey, enabled }: { queryKey: readonly string[]; enabled?: { value: boolean } }) => ({
-    data: ref(enabled?.value === false ? undefined : { items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
-    isPending: ref(false),
-    isError: ref(false),
-  }),
+  useQuery: ({ queryKey, queryFn, enabled }: {
+    queryKey: readonly string[]
+    queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown>
+    enabled?: { value: boolean }
+  }) => {
+    queryFns[queryKey[0]!] = queryFn
+
+    return {
+      data: ref(enabled?.value === false ? undefined : { items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
+      isPending: ref(false),
+      isError: ref(false),
+    }
+  },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
-vi.mock('@/api/swarmResources', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
-  listConfigs: vi.fn(),
-  listNetworks: vi.fn(),
-  listSecrets: vi.fn(),
-}))
+const apiFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('@/api/volumes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/volumes')>()),
-  listVolumes: vi.fn(),
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  apiFetch,
 }))
 
 const sessionState = vi.hoisted(() => ({ admin: true }))
@@ -169,6 +175,34 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+// A server holding `count` rows of every kind, answering each request with the window it asks for.
+function serveRows(count: number) {
+  apiFetch.mockImplementation((url: string) => {
+    const q = new URL(url, 'http://x').searchParams
+    const offset = Number(q.get('offset') ?? 0)
+    const limit = Number(q.get('limit') ?? 100)
+    const window = Math.max(0, Math.min(limit, count - offset))
+
+    return Promise.resolve({ items: Array.from({ length: window }, (_, i) => ({ id: offset + i })), total: count })
+  })
+}
+
+describe('ResourcesPage lists', () => {
+  // The API answers 100 rows when no limit is asked for, and a lab node holds 961 volumes: every tab
+  // must page past that, or its table, its count and its filters describe the first hundred.
+  it.each(['networks', 'volumes', 'configs', 'secrets'])('fetches every %s, page by page', async (kind) => {
+    apiFetch.mockReset()
+    serveRows(961)
+    await mountPage()
+
+    const result = await queryFns[kind]!({ signal: new AbortController().signal }) as { items: unknown[] }
+
+    expect(result.items).toHaveLength(961)
+    expect(apiFetch.mock.calls.map((call) => new URL(call[0] as string, 'http://x').searchParams.get('offset')))
+      .toEqual(['0', '500'])
+  })
 })
 
 describe('ResourcesPage routing', () => {

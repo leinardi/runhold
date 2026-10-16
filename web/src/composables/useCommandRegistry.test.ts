@@ -36,19 +36,26 @@ vi.mock('@/composables/useSession', () => ({
 
 // Buckets are the real key factories' root segment -- 'services', 'nodes', 'maintenance' and so
 // on -- because the registry's queries are one per resource and no two share a root.
+const queryFnByKey = vi.hoisted(() => ({} as Record<string, (ctx: { signal: AbortSignal }) => Promise<unknown>>))
+
 vi.mock('@tanstack/vue-query', () => ({
-  useQuery: (opts: { queryKey: readonly unknown[]; enabled: unknown }) => {
+  useQuery: (opts: {
+    queryKey: readonly unknown[]
+    queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown>
+    enabled: unknown
+  }) => {
     const key = opts.queryKey[0] as string
     enabledByKey[key] = opts.enabled
+    queryFnByKey[key] = opts.queryFn
     return { data: ref(dataByKey[key]) }
   },
 }))
 
-vi.mock('@/api/swarmResources', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
-  listNetworks: vi.fn(),
-  listConfigs: vi.fn(),
-  listSecrets: vi.fn(),
+const apiFetch = vi.hoisted(() => vi.fn())
+
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  apiFetch,
 }))
 
 function mountRegistry(active: Ref<boolean>): { candidates: CommandCandidate[] } {
@@ -82,6 +89,27 @@ const imageFixture = {
   imageRef: 'registry/api:latest', updateState: 'update-available', runningDigest: 'sha256:old', remoteDigest: 'sha256:new',
   registry: 'registry', repository: 'api', usedByServices: ['svc-1'],
 } as unknown as Image
+
+describe('useCommandRegistry resource lists', () => {
+  // The palette finds a resource by name only if it has the resource: a list that stopped at the
+  // API's default page of 100 would leave the rest unfindable.
+  it.each(['networks', 'volumes', 'configs', 'secrets'])('fetches every %s, page by page', async (kind) => {
+    apiFetch.mockReset()
+    apiFetch.mockImplementation((url: string) => {
+      const q = new URL(url, 'http://x').searchParams
+      const offset = Number(q.get('offset') ?? 0)
+      const window = Math.max(0, Math.min(Number(q.get('limit') ?? 100), 961 - offset))
+
+      return Promise.resolve({ items: Array.from({ length: window }, (_, i) => ({ id: offset + i })), total: 961 })
+    })
+    mountRegistry(ref(true))
+
+    const result = await queryFnByKey[kind]!({ signal: new AbortController().signal }) as { items: unknown[] }
+
+    expect(result.items).toHaveLength(961)
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('useCommandRegistry', () => {
   beforeEach(() => {

@@ -17,7 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { apiFetch } from './client'
+import { apiFetch, appendListParams, listUrl } from './client'
+import { listAllPages } from './listResource'
 import type { components } from './types.gen'
 
 export type Volume = components['schemas']['Volume']
@@ -36,11 +37,15 @@ export const volumeKeys = {
   list: (params?: ListVolumesParams) => [...volumeKeys.all, 'list', params ?? {}] as const,
 }
 
+// Every volume the filter matches, every page of it: a node routinely holds more volumes than the
+// API's default page of 100.
 export function listVolumes(params: ListVolumesParams = {}, signal?: AbortSignal): Promise<ListVolumesResponse> {
-  const q = new URLSearchParams()
-  if (params.agentId) q.set('agent_id', params.agentId)
-  const qs = q.toString()
-  return apiFetch<ListVolumesResponse>(`/api/volumes${qs ? `?${qs}` : ''}`, { signal })
+  return listAllPages((page, pageSignal) => {
+    const q = new URLSearchParams()
+    if (params.agentId) q.set('agent_id', params.agentId)
+    appendListParams(q, page)
+    return apiFetch<ListVolumesResponse>(listUrl('/api/volumes', q), { signal: pageSignal })
+  }, signal)
 }
 
 // agentId is required, not optional: a volume name identifies a volume only together with the node

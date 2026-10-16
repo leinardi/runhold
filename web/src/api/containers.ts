@@ -18,6 +18,7 @@
  */
 
 import { apiFetch, appendListParams, listUrl } from './client'
+import { listAllPages } from './listResource'
 import type { components } from './types.gen'
 
 export type Container = components['schemas']['Container']
@@ -66,29 +67,14 @@ export function listContainers(params: ListContainersParams = {}, signal?: Abort
   return apiFetch<ListContainersResponse>(listUrl('/api/containers', q), { signal })
 }
 
-// The API clamps limit to 500 (apierr.ParsePagination), so a full inventory is paged by offset.
-const CONTAINER_PAGE_SIZE = 500
-
-// Every container the filter matches, fetched page by page until the total the server reports is
-// reached. For pages that filter and sort client-side: a filter or an order applied to the first
-// page only would describe that page, not the cluster — an exited container on page two would never
-// lead the grid.
-export async function listAllContainers(
+// Every container the filter matches, every page of it. For pages that filter and sort
+// client-side: a filter or an order applied to the first page only would describe that page, not
+// the cluster — an exited container on page two would never lead the grid.
+export function listAllContainers(
   filter: ContainerInventoryFilter = {},
   signal?: AbortSignal,
 ): Promise<ListContainersResponse> {
-  const items: Container[] = []
-  let total = 0
-  for (;;) {
-    const page = await listContainers({ ...filter, limit: CONTAINER_PAGE_SIZE, offset: items.length }, signal)
-    items.push(...page.items)
-    total = page.total
-    // An empty page means the inventory shrank while paging; stop rather than loop on a total that
-    // can no longer be reached.
-    if (items.length >= total || page.items.length === 0) break
-  }
-
-  return { items, total: items.length }
+  return listAllPages((page, pageSignal) => listContainers({ ...filter, ...page }, pageSignal), signal)
 }
 
 export function getContainer(containerId: string, signal?: AbortSignal): Promise<Container> {
