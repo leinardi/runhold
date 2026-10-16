@@ -59,7 +59,7 @@ func TestInspect_RecordsNoAudit(t *testing.T) {
 			Items []struct {
 				ContainerID    string `json:"containerId"`
 				Status         string `json:"status"`
-				SwarmServiceID string `json:"swarmServiceId"`
+				SwarmServiceID string `json:"serviceId"`
 			} `json:"items"`
 		}
 

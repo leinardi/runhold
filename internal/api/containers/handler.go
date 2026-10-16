@@ -55,8 +55,8 @@ type containerJSON struct {
 	Labels         *json.RawMessage `json:"labels"`
 	ComposeProject *string          `json:"composeProject"`
 	ComposeService *string          `json:"composeService"`
-	SwarmTaskID    *string          `json:"swarmTaskId"`
-	SwarmServiceID *string          `json:"swarmServiceId"`
+	SwarmTaskID    *string          `json:"taskId"`
+	SwarmServiceID *string          `json:"serviceId"`
 	CreatedAt      *string          `json:"createdAt"`
 	StartedAt      *string          `json:"startedAt"`
 	FinishedAt     *string          `json:"finishedAt"`

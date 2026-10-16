@@ -279,9 +279,31 @@ func seedOpenAPIWorkloadFixtures(
 		ImageRef:    "nginx:1.27",
 		Status:      "running",
 		CollectedAt: now,
+		// A running container that has stopped before keeps its last FinishedAt.
+		StartedAt:  sql.NullString{String: now, Valid: true},
+		FinishedAt: sql.NullString{String: "2026-01-02T15:04:30Z", Valid: true},
 	})
 	if err != nil {
 		t.Fatalf("seed container: %v", err)
+	}
+
+	// A Swarm task container, so the Swarm ownership fields carry values in the validated
+	// response: a null satisfies a nullable property of any name, and the containers list shipped
+	// swarmServiceId and swarmTaskId against the spec's serviceId and taskId for exactly that
+	// reason.
+	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID:    "ctr-task-fixture",
+		AgentID:        agentRef,
+		NodeID:         sql.NullString{String: "node-fixture", Valid: true},
+		Name:           "fixture-svc.1.task-fixture",
+		ImageRef:       "nginx:1.27",
+		Status:         "running",
+		SwarmTaskID:    sql.NullString{String: "task-fixture", Valid: true},
+		SwarmServiceID: sql.NullString{String: "svc-fixture", Valid: true},
+		CollectedAt:    now,
+	})
+	if err != nil {
+		t.Fatalf("seed swarm task container: %v", err)
 	}
 
 	seedOpenAPITelemetryFixtures(t, queries, agentRef.String, now)

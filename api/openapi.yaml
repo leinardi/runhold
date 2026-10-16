@@ -369,6 +369,11 @@ components:
       properties:
         serviceId:
           type: string
+        agentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The agent whose inventory reported this object.
         name:
           type: string
         imageRef:
@@ -438,6 +443,12 @@ components:
           description: >-
             The `runhold.description` label, absent when unset. Free prose from the declaration,
             shown verbatim.
+        ports:
+          type: array
+          nullable: true
+          items:
+            type: object
+          description: The service's published ports, as its endpoint reports them.
         labels:
           type: object
           nullable: true
@@ -488,6 +499,10 @@ components:
           nullable: true
         image:
           type: string
+        imageDigest:
+          type: string
+          nullable: true
+          description: The digest part of the task's image reference, when it carries one.
         containerId:
           type: string
           nullable: true
@@ -563,6 +578,13 @@ components:
           type: string
           format: date-time
           nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When the container last stopped, from the agent's inspect. Null while it has never
+            stopped, or when the agent did not report it.
         collectedAt:
           type: string
           format: date-time
@@ -626,6 +648,11 @@ components:
       properties:
         networkId:
           type: string
+        agentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The agent whose inventory reported this object.
         name:
           type: string
         driver:
@@ -637,6 +664,16 @@ components:
           type: boolean
         internal:
           type: boolean
+        ingress:
+          type: boolean
+        ipam:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: The network's IPAM configuration as the engine reports it.
+        collectedAt:
+          type: string
+          format: date-time
         labels:
           type: object
           nullable: true
@@ -703,6 +740,9 @@ components:
         mountPoint:
           type: string
           nullable: true
+        collectedAt:
+          type: string
+          format: date-time
         usedBy:
           type: array
           items:
@@ -743,8 +783,16 @@ components:
       properties:
         configId:
           type: string
+        agentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The agent whose inventory reported this object.
         name:
           type: string
+        collectedAt:
+          type: string
+          format: date-time
         labels:
           type: object
           nullable: true
@@ -784,8 +832,16 @@ components:
       properties:
         secretId:
           type: string
+        agentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The agent whose inventory reported this object.
         name:
           type: string
+        collectedAt:
+          type: string
+          format: date-time
         labels:
           type: object
           nullable: true

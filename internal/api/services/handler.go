@@ -72,7 +72,7 @@ type serviceJSON struct {
 	// policy. Separate from updateState, which answers whether the tag it already runs has moved.
 	Release   *releaseview.ReleaseJSON `json:"release,omitempty"`
 	Forensics *forensicsJSON           `json:"forensics,omitempty"`
-	Stack     *string                  `json:"stack"`
+	Stack     *string                  `json:"stackName"`
 	// Group and Description are runhold.group and runhold.description read out of the label blob.
 	// They are already in Labels, and are lifted here so a client does not have to know the label
 	// vocabulary to render the two fields the console shows; both are read-only, because the

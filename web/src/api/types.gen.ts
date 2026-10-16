@@ -3640,6 +3640,11 @@ export interface components {
         };
         Service: {
             serviceId: string;
+            /**
+             * Format: uuid
+             * @description The agent whose inventory reported this object.
+             */
+            agentId?: string | null;
             name: string;
             imageRef: string;
             /** @description Resolved current digest (v0.2+). */
@@ -3668,6 +3673,8 @@ export interface components {
             group?: string;
             /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim. */
             description?: string;
+            /** @description The service's published ports, as its endpoint reports them. */
+            ports?: Record<string, never>[] | null;
             labels?: {
                 [key: string]: string;
             } | null;
@@ -3691,6 +3698,8 @@ export interface components {
             error?: string | null;
             exitCode?: number | null;
             image: string;
+            /** @description The digest part of the task's image reference, when it carries one. */
+            imageDigest?: string | null;
             containerId?: string | null;
             /** Format: date-time */
             createdAt?: string | null;
@@ -3723,6 +3732,11 @@ export interface components {
             createdAt?: string | null;
             /** Format: date-time */
             startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the container last stopped, from the agent's inspect. Null while it has never stopped, or when the agent did not report it.
+             */
+            finishedAt?: string | null;
             /** Format: date-time */
             collectedAt: string;
             /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
@@ -3748,12 +3762,24 @@ export interface components {
         SafeToRemove: "safe" | "in-use" | "unknown";
         Network: {
             networkId: string;
+            /**
+             * Format: uuid
+             * @description The agent whose inventory reported this object.
+             */
+            agentId?: string | null;
             name: string;
             driver: string;
             /** @enum {string} */
             scope: "swarm" | "local" | "global";
             attachable?: boolean;
             internal?: boolean;
+            ingress?: boolean;
+            /** @description The network's IPAM configuration as the engine reports it. */
+            ipam?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            collectedAt?: string;
             labels?: {
                 [key: string]: string;
             } | null;
@@ -3779,6 +3805,8 @@ export interface components {
                 [key: string]: string;
             } | null;
             mountPoint?: string | null;
+            /** Format: date-time */
+            collectedAt?: string;
             usedBy: components["schemas"]["ResourceConsumer"][];
             safeToRemove: components["schemas"]["SafeToRemove"];
             unknownReason?: string | null;
@@ -3796,7 +3824,14 @@ export interface components {
         };
         SwarmConfig: {
             configId: string;
+            /**
+             * Format: uuid
+             * @description The agent whose inventory reported this object.
+             */
+            agentId?: string | null;
             name: string;
+            /** Format: date-time */
+            collectedAt?: string;
             labels?: {
                 [key: string]: string;
             } | null;
@@ -3813,7 +3848,14 @@ export interface components {
         };
         SwarmSecret: {
             secretId: string;
+            /**
+             * Format: uuid
+             * @description The agent whose inventory reported this object.
+             */
+            agentId?: string | null;
             name: string;
+            /** Format: date-time */
+            collectedAt?: string;
             labels?: {
                 [key: string]: string;
             } | null;

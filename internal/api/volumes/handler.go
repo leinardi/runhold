@@ -56,10 +56,12 @@ type volumeJSON struct {
 	// mountPoint, not mountpoint: the OpenAPI Volume schema, the generated TS types and
 	// ResourcesPage.vue all spell it camelCase. The mismatch made the column render "—"
 	// against a real controller while working in demo mode, which is why it went unnoticed.
-	Mountpoint  *string          `json:"mountPoint"`
-	Labels      *json.RawMessage `json:"labels"`
-	Options     *json.RawMessage `json:"options"`
-	CollectedAt string           `json:"collectedAt"`
+	Mountpoint *string          `json:"mountPoint"`
+	Labels     *json.RawMessage `json:"labels"`
+	// The volume's driver options are deliberately not served: a local volume mounting CIFS or
+	// NFS carries its mount credentials in the "o" option, every viewer can list volumes, and
+	// nothing in the console reads them.
+	CollectedAt string `json:"collectedAt"`
 
 	// LastSeenUsedAt, Protected and ReclaimCandidate are volume-only: reclaim candidacy is a
 	// judgement about storage that has sat unused, which has no analog for the other kinds.
@@ -410,11 +412,6 @@ func volumeToJSON(
 	if row.Labels.Valid {
 		raw := json.RawMessage(row.Labels.String)
 		rec.Labels = &raw
-	}
-
-	if row.Options.Valid {
-		raw := json.RawMessage(row.Options.String)
-		rec.Options = &raw
 	}
 
 	return rec

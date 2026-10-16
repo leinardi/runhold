@@ -31,6 +31,34 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 )
 
+// openAPIResponseCases are the requests whose live responses are held to the spec, against the
+// fixture rows seedOpenAPIFixtures writes. TestOpenAPIResponses validates each body against its
+// schema; TestOpenAPIResponseKeys holds every key the body carries to a property the schema names.
+var openAPIResponseCases = []struct {
+	method string
+	path   string
+}{
+	{method: http.MethodGet, path: "/healthz"},
+	{method: http.MethodGet, path: "/readyz"},
+	{method: http.MethodGet, path: "/api/agents"},
+	{method: http.MethodGet, path: "/api/nodes"},
+	{method: http.MethodGet, path: "/api/services"},
+	{method: http.MethodGet, path: "/api/tasks"},
+	{method: http.MethodGet, path: "/api/containers"},
+	{method: http.MethodGet, path: "/api/workloads"},
+	{method: http.MethodGet, path: "/api/images"},
+	{method: http.MethodGet, path: "/api/networks"},
+	{method: http.MethodGet, path: "/api/volumes"},
+	{method: http.MethodGet, path: "/api/configs"},
+	{method: http.MethodGet, path: "/api/secrets"},
+	{method: http.MethodGet, path: "/api/audit"},
+	{method: http.MethodGet, path: "/api/jobs"},
+	{method: http.MethodGet, path: "/api/maintenance/runs"},
+	{method: http.MethodGet, path: "/api/controller/status"},
+	{method: http.MethodGet, path: "/api/problems"},
+	{method: http.MethodGet, path: "/api/terminal/sessions"},
+}
+
 func TestOpenAPIResponses(t *testing.T) {
 	doc := loadOpenAPIDocument(t)
 
@@ -40,32 +68,8 @@ func TestOpenAPIResponses(t *testing.T) {
 	}
 
 	handler := newOpenAPITestHandler(t)
-	cases := []struct {
-		method string
-		path   string
-	}{
-		{method: http.MethodGet, path: "/healthz"},
-		{method: http.MethodGet, path: "/readyz"},
-		{method: http.MethodGet, path: "/api/agents"},
-		{method: http.MethodGet, path: "/api/nodes"},
-		{method: http.MethodGet, path: "/api/services"},
-		{method: http.MethodGet, path: "/api/tasks"},
-		{method: http.MethodGet, path: "/api/containers"},
-		{method: http.MethodGet, path: "/api/workloads"},
-		{method: http.MethodGet, path: "/api/images"},
-		{method: http.MethodGet, path: "/api/networks"},
-		{method: http.MethodGet, path: "/api/volumes"},
-		{method: http.MethodGet, path: "/api/configs"},
-		{method: http.MethodGet, path: "/api/secrets"},
-		{method: http.MethodGet, path: "/api/audit"},
-		{method: http.MethodGet, path: "/api/jobs"},
-		{method: http.MethodGet, path: "/api/maintenance/runs"},
-		{method: http.MethodGet, path: "/api/controller/status"},
-		{method: http.MethodGet, path: "/api/problems"},
-		{method: http.MethodGet, path: "/api/terminal/sessions"},
-	}
 
-	for _, tc := range cases {
+	for _, tc := range openAPIResponseCases {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			req := httptest.NewRequestWithContext(
 				context.Background(),
