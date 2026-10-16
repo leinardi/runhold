@@ -706,23 +706,18 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 	}
 
 	running := svc.ReplicasRunning.Int64
-
-	// A global service has no replica count — Docker schedules one task per eligible node, and the
-	// column is stored as 0. Reading that as "scaled to zero" would report every healthy global
-	// service as stopped.
-	if isGlobalMode(svc) {
-		if running == 0 {
-			return statusExited
-		}
-
-		return statusRunning
-	}
-
+	// A global service's desired count is the daemon's — one task per eligible node — so it is
+	// read like a replicated one's.
 	desired := svc.ReplicasDesired.Int64
 
 	switch {
+	case desired == 0 && running > 0:
+		// No count to compare against: an inventory that did not carry the daemon's task counts,
+		// or a scale-down still draining. What runs is running.
+		return statusRunning
 	case desired == 0:
-		// Scaled to zero deliberately. Not a failure: it is a state an operator chose.
+		// Scaled to zero deliberately, or a global service no node is eligible for. Not a
+		// failure: it is a state an operator chose.
 		return statusExited
 	case running == 0 && startingUp(live) &&
 		!failedRecently(lkp.allTasksByService[svc.ServiceID], lkp.now):

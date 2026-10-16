@@ -466,29 +466,60 @@ func TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent(t *testing.T) {
 	}
 }
 
-// TestWorkloads_GlobalServiceIsNotStopped: a global service has no replica count — Docker schedules
-// one task per eligible node and stores desired as 0. Reading that as "scaled to zero" would report
-// every healthy global service as stopped.
+// TestWorkloads_GlobalServiceIsNotStopped: a global service's desired count is the daemon's, one
+// task per eligible node, so it is read like a replicated one's — a node short reads pending. A row
+// an older agent reported carries no desired count at all, and what runs on it is still running
+// rather than "scaled to zero".
 func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
 	t.Parallel()
 
-	queries := dbtest.Queries(t)
-	seedAgent(t, queries, "online")
-	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
+	cases := []struct {
+		name             string
+		desired, running int64
+		want             string
+	}{
+		{"every node runs it", 3, 3, "running"},
+		{"a node short", 3, 2, "pending"},
+		{"no desired count reported", 0, 3, "running"},
+		{"no eligible node", 0, 0, "exited"},
+	}
 
-	seedService(t, queries, &serviceSeed{
-		id: "svc-global", name: "node-exporter", mode: "global", image: "exporter:1",
-		desired: 0, running: 3,
-	})
-	seedTask(t, queries, &taskSeed{
-		id: "task-1", serviceID: "svc-global", nodeID: "node-1", image: "exporter:1",
-		current: "running", desired: "running",
-	})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	item := listWorkloads(t, queries, "").Items[0]
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
 
-	if item.Status != "running" {
-		t.Errorf("status = %q, want running for a healthy global service", item.Status)
+			seedService(t, queries, &serviceSeed{
+				id: "svc-global", name: "node-exporter", mode: "global", image: "exporter:1",
+				desired: tc.desired,
+			})
+
+			// The running count is the live tasks', one per node.
+			for idx := range tc.running {
+				nodeID := fmt.Sprintf("node-%d", idx+1)
+				apitest.SeedNode(
+					t,
+					queries,
+					&db.UpsertNodeParams{NodeID: nodeID, Hostname: nodeID + "-host"},
+				)
+				seedTask(t, queries, &taskSeed{
+					id:        "task-" + nodeID,
+					serviceID: "svc-global",
+					nodeID:    nodeID,
+					image:     "exporter:1",
+					current:   "running",
+					desired:   "running",
+				})
+			}
+
+			item := listWorkloads(t, queries, "").Items[0]
+
+			if item.Status != tc.want {
+				t.Errorf("status = %q, want %q", item.Status, tc.want)
+			}
+		})
 	}
 }
 
@@ -535,7 +566,7 @@ func TestWorkloads_JobStateComesFromItsTasks(t *testing.T) {
 			item := list.Items[0]
 
 			if item.Status != tc.want {
-				t.Errorf("status = %q, want %q", item.Status, tc.want)
+				t.Errorf("status = %q, want %q (%+v)", item.Status, tc.want, item)
 			}
 
 			if len(tc.current) > 0 && strings.Join(item.Nodes, ",") != "castor" {

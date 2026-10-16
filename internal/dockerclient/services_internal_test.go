@@ -141,6 +141,56 @@ func TestServiceInfoFromSwarm_RollbackInProgress(t *testing.T) {
 	}
 }
 
+// TestServiceInfoFromSwarm_DesiredCount: a replicated service's desired count is its spec's, and a
+// global one's — which declares none — is the daemon's DesiredTasks. Without a ServiceStatus there
+// is nothing to read, and a global service keeps no count rather than an invented one.
+func TestServiceInfoFromSwarm_DesiredCount(t *testing.T) {
+	t.Parallel()
+
+	replicas := uint64(2)
+
+	cases := []struct {
+		name   string
+		mode   swarm.ServiceMode
+		status *swarm.ServiceStatus
+		want   int64
+	}{
+		{
+			"replicated reads its spec",
+			swarm.ServiceMode{Replicated: &swarm.ReplicatedService{Replicas: &replicas}},
+			&swarm.ServiceStatus{RunningTasks: 2, DesiredTasks: 2},
+			2,
+		},
+		{
+			"global reads the daemon",
+			swarm.ServiceMode{Global: &swarm.GlobalService{}},
+			&swarm.ServiceStatus{RunningTasks: 1, DesiredTasks: 3},
+			3,
+		},
+		{
+			"global job reads the daemon",
+			swarm.ServiceMode{GlobalJob: &swarm.GlobalJob{}},
+			&swarm.ServiceStatus{DesiredTasks: 0, CompletedTasks: 3},
+			0,
+		},
+		{"global without a status", swarm.ServiceMode{Global: &swarm.GlobalService{}}, nil, 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			info := serviceInfoFromSwarm(&swarm.Service{
+				Spec:          swarm.ServiceSpec{Mode: tc.mode},
+				ServiceStatus: tc.status,
+			}, nil, "")
+			if info.ReplicasDesired != tc.want {
+				t.Errorf("ReplicasDesired = %d, want %d", info.ReplicasDesired, tc.want)
+			}
+		})
+	}
+}
+
 // The mode is stored and served verbatim, so it has to be the API's spelling: every reader compares
 // against "replicated-job", and any other form reads as a long-running service.
 func TestResolveServiceMode_JobModesUseTheAPISpelling(t *testing.T) {

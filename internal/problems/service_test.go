@@ -55,6 +55,36 @@ func TestReplicaDeficit(t *testing.T) {
 	}
 }
 
+// A global service's desired count is the daemon's, one task per eligible node, so a node missing
+// its task is a deficit like any replicated service's; one at strength is not.
+func TestGlobalServiceDeficit(t *testing.T) {
+	t.Parallel()
+
+	short := service(testDigest)
+	short.Mode = "global"
+	short.ReplicasDesired = number(3)
+	short.ReplicasRunning = number(2)
+
+	prob := find(
+		t,
+		problems.Project(&problems.Snapshot{Services: []db.Service{short}}, testOptions()),
+		problems.KindReplicaDeficit,
+	)
+	if prob.Detail != "2/3 replicas running" {
+		t.Errorf("detail = %q", prob.Detail)
+	}
+
+	full := short
+	full.ReplicasRunning = number(3)
+
+	if has(
+		problems.Project(&problems.Snapshot{Services: []db.Service{full}}, testOptions()),
+		problems.KindReplicaDeficit,
+	) {
+		t.Error("a global service running on every eligible node is not a deficit")
+	}
+}
+
 // Run-to-completion job modes finish with fewer running tasks than declared by design.
 func TestJobModesAreNotDeficits(t *testing.T) {
 	t.Parallel()

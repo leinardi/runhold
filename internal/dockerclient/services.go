@@ -107,8 +107,14 @@ func serviceInfoFromSwarm(
 	running := int64(0)
 
 	if svc.ServiceStatus != nil {
-		runningTasks := svc.ServiceStatus.RunningTasks
-		running = int64(runningTasks) //nolint:gosec // replica count safely fits int64
+		running = taskCount(svc.ServiceStatus.RunningTasks)
+
+		// A global service declares no count — Swarm runs one task on every eligible node — so
+		// the daemon's own desired task count is the only answer there is. A replicated service
+		// keeps its spec's count, which DesiredTasks agrees with: the spec is what was declared.
+		if svc.Spec.Mode.Global != nil || svc.Spec.Mode.GlobalJob != nil {
+			desired = taskCount(svc.ServiceStatus.DesiredTasks)
+		}
 	}
 
 	imageRef, imageDigest := resolveServiceImage(svc)
@@ -380,6 +386,11 @@ func formatSwarmTime(t *time.Time) string {
 	}
 
 	return t.UTC().Format(time.RFC3339)
+}
+
+// taskCount is a task count the daemon reports, in the column's type.
+func taskCount(count uint64) int64 {
+	return int64(count) //nolint:gosec // a task count safely fits int64
 }
 
 func resolveServiceMode(svc *swarm.Service) (mode string, desired int64) {

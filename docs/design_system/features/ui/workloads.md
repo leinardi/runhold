@@ -432,13 +432,16 @@ empty page.
 | Recent activity | Docker service/task events, Runhold actions, notifications, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
 | Last action | Most recent Runhold action and result | Most recent Runhold action and result | Most recent Runhold action and result |
 
-A Swarm service's status follows two rules:
+A Swarm service's status follows these rules:
 
-- **A replicated service with nothing running.** It is `pending` while every live task is still on
-  its way: new, pending, assigned, accepted, ready, preparing or starting. A task that failed or
-  was rejected in the last 30 minutes makes it `failed`. That is the crash-loop window the problems
+- **A service with nothing running.** It is `pending` while every live task is still on its way:
+  new, pending, assigned, accepted, ready, preparing or starting. A task that failed or was
+  rejected in the last 30 minutes makes it `failed`. That is the crash-loop window the problems
   feed uses for failing tasks (`internal/taskfailure`); the feed lists a service with nothing
   running as a replica deficit either way. A service with no live task at all is `failed`.
+- **A global service.** Its desired count is the daemon's, one task per eligible node, so it reads
+  like a replicated service: a node short is `pending`, and the problems feed lists the deficit. A
+  global service no node is eligible for desires nothing and is `exited`.
 - **A job.** Its status comes from the newest attempt in each slot, or on each node for a global
   job, whatever that attempt's desired state. A failed or rejected newest attempt makes the job
   `failed` for as long as Swarm keeps the task, with no window: a job's outcome is terminal and

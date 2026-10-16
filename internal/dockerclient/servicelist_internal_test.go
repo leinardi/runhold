@@ -465,3 +465,33 @@ func TestListServices_ErrorClassMatchesTheSDK(t *testing.T) {
 		})
 	}
 }
+
+// TestListServices_GlobalDesiredComesFromTheDaemon: a global service declares no count, so the
+// list's own DesiredTasks — one per eligible node — is the desired count; a global service short
+// of a node is then visibly short.
+func TestListServices_GlobalDesiredComesFromTheDaemon(t *testing.T) {
+	t.Parallel()
+
+	const body = `[{
+    "ID": "svc-global",
+    "Version": {"Index": 3},
+    "Spec": {
+      "Name": "agent",
+      "TaskTemplate": {"ContainerSpec": {"Image": "agent:1"}},
+      "Mode": {"Global": {}}
+    },
+    "Endpoint": {},
+    "ServiceStatus": {"RunningTasks": 2, "DesiredTasks": 3, "CompletedTasks": 0}
+  }]`
+
+	cli, _ := newRecordingClient(t, serviceListRoutes(body))
+
+	services, err := cli.ListServices(t.Context())
+	if err != nil {
+		t.Fatalf("list services: %v", err)
+	}
+
+	if len(services) != 1 || services[0].ReplicasDesired != 3 || services[0].ReplicasRunning != 2 {
+		t.Fatalf("services = %+v, want desired 3 and running 2 from the daemon's counts", services)
+	}
+}
