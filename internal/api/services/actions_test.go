@@ -259,6 +259,13 @@ func (fkc *fakeImageChecker) CheckForce(
 	return fkc.result, fkc.err
 }
 
+func (fkc *fakeImageChecker) RecheckImage(
+	_ context.Context,
+	_ *checkmodel.CheckTarget,
+) (imagecheck.Result, error) {
+	return fkc.result, fkc.err
+}
+
 func (*fakeImageChecker) Defaults() labels.Defaults {
 	return labels.Defaults{}
 }

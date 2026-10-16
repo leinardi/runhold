@@ -74,6 +74,71 @@ func (eng *Engine) resolvePerPlatform(
 	infos []platformInfo,
 	baseResult *Result,
 ) (Result, bool) {
+	return eng.resolvePlatforms(ctx, &platformPass{
+		target:     target,
+		policy:     policy,
+		resolveRef: resolveRef,
+		infos:      infos,
+		baseResult: baseResult,
+	})
+}
+
+// platformPass is one resolvePlatforms call: the target, how it resolves, the platforms to resolve
+// it for, and whether a platform the registry failed for may be persisted at all.
+type platformPass struct {
+	target     *checkmodel.CheckTarget
+	policy     *labels.Policy
+	resolveRef image.Ref
+	infos      []platformInfo
+	baseResult *Result
+	// keepLastGood is RecheckImage's rule: a platform whose resolution failed persists nothing and
+	// announces nothing, so its last good row stands.
+	keepLastGood bool
+}
+
+// recordPlatform persists one platform's result and announces it, reporting whether the row was
+// written. Under keepLastGood a platform the registry failed for is neither persisted nor announced:
+// a re-check that learned nothing must not turn the image a refresh just landed into a failure state
+// on every surface until the next scan, so the last good row stands and the failure is only logged.
+func (eng *Engine) recordPlatform(
+	ctx context.Context,
+	pass *platformPass,
+	platResult *Result,
+	platform string,
+) bool {
+	if pass.keepLastGood && platResult.FailureClass != "" {
+		logger.L().Warn("image re-check failed; the last check stands",
+			slog.String("image", pass.target.ImageRef),
+			slog.String("platform", platform),
+			slog.String("failure_class", platResult.FailureClass))
+
+		return false
+	}
+
+	persistErr := eng.persistCheck(ctx, platResult, platform)
+
+	eng.bus.Publish(eventbus.Event{
+		Type:    eventbus.EventImageCheckCompleted,
+		Payload: *platResult,
+	})
+
+	if platResult.FailureClass == checkmodel.FailureClassAuth {
+		eng.bus.Publish(eventbus.Event{
+			Type: eventbus.EventRegistryAuthFailed,
+			Payload: map[string]string{
+				"imageRef": pass.target.ImageRef,
+				"registry": pass.resolveRef.Registry,
+			},
+		})
+	}
+
+	return persistErr == nil
+}
+
+// resolvePlatforms is resolvePerPlatform with every input named.
+func (eng *Engine) resolvePlatforms(ctx context.Context, pass *platformPass) (Result, bool) {
+	target, policy, resolveRef, infos, baseResult := pass.target, pass.policy, pass.resolveRef,
+		pass.infos, pass.baseResult
 	aggregate := *baseResult
 	aggregate.UpdateState = ""
 	allPersisted := true
@@ -109,24 +174,8 @@ func (eng *Engine) resolvePerPlatform(
 			)
 		}
 
-		persistErr := eng.persistCheck(ctx, &platResult, info.platform.String())
-		if persistErr != nil {
+		if !eng.recordPlatform(ctx, pass, &platResult, info.platform.String()) {
 			allPersisted = false
-		}
-
-		eng.bus.Publish(eventbus.Event{
-			Type:    eventbus.EventImageCheckCompleted,
-			Payload: platResult,
-		})
-
-		if platResult.FailureClass == checkmodel.FailureClassAuth {
-			eng.bus.Publish(eventbus.Event{
-				Type: eventbus.EventRegistryAuthFailed,
-				Payload: map[string]string{
-					"imageRef": target.ImageRef,
-					"registry": resolveRef.Registry,
-				},
-			})
 		}
 
 		if statePriority(platResult.UpdateState) > statePriority(aggregate.UpdateState) {

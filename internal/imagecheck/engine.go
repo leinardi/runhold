@@ -205,7 +205,7 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 		targetIdx := idx
 
 		grp.Go(func() error {
-			res, outcome, checkErr := eng.checkTarget(gCtx, &targets[targetIdx], false)
+			res, outcome, checkErr := eng.checkTarget(gCtx, &targets[targetIdx], checkOptions{})
 			results[targetIdx] = res
 			outcomes[targetIdx] = outcome
 
@@ -301,9 +301,35 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 // CheckImage is Check for any target, Swarm service or not. Both paths run the same code from here
 // down; what a Compose target brings instead of tasks is its own platform set.
 func (eng *Engine) CheckImage(ctx context.Context, target *checkmodel.CheckTarget) (Result, error) {
-	result, _, err := eng.checkTarget(ctx, target, true)
+	result, _, err := eng.checkTarget(ctx, target, checkOptions{reconcileInline: true})
 
 	return result, err
+}
+
+// RecheckImage re-resolves a target's reference after a refresh changed what it runs, so the cached
+// check holds the registry's current answer for the image that is now running.
+//
+// It is CheckImage with one difference, and the difference is why it exists: a platform the
+// registry could not answer for this time persists nothing, so its last good row stands. A refresh
+// that succeeded has just landed an image; a registry that is down a moment later must not make that
+// image read as a registry failure everywhere until the next scan. Nothing is reconciled either —
+// a re-check is one target's answer, not a sweep's account of every platform.
+func (eng *Engine) RecheckImage(
+	ctx context.Context,
+	target *checkmodel.CheckTarget,
+) (Result, error) {
+	result, _, err := eng.checkTarget(ctx, target, checkOptions{keepLastGood: true})
+
+	return result, err
+}
+
+// checkOptions is how one checkTarget call persists what it learns.
+type checkOptions struct {
+	// reconcileInline deletes the resolved reference's obsolete platform rows right after the
+	// check, when the platform set it checked is authoritative.
+	reconcileInline bool
+	// keepLastGood persists nothing for a platform the registry failed for (RecheckImage).
+	keepLastGood bool
 }
 
 // CheckForce resolves the remote digest for one service, bypassing the digest-pinned,
@@ -436,7 +462,7 @@ func (eng *Engine) CheckImageForce(
 func (eng *Engine) checkTarget(
 	ctx context.Context,
 	target *checkmodel.CheckTarget,
-	reconcileInline bool,
+	opts checkOptions,
 ) (Result, checkOutcome, error) {
 	metrics.RecordImageScan()
 
@@ -509,14 +535,14 @@ func (eng *Engine) checkTarget(
 
 	infos, platformsAuthoritative := eng.platformsFor(ctx, target)
 
-	checkResult, allPersisted := eng.resolvePerPlatform(
-		ctx,
-		target,
-		&policy,
-		resolveRef,
-		infos,
-		&result,
-	)
+	checkResult, allPersisted := eng.resolvePlatforms(ctx, &platformPass{
+		target:       target,
+		policy:       &policy,
+		resolveRef:   resolveRef,
+		infos:        infos,
+		baseResult:   &result,
+		keepLastGood: opts.keepLastGood,
+	})
 
 	outcome := checkOutcome{
 		resolvedRef:   checkResult.ResolvedRef,
@@ -524,7 +550,7 @@ func (eng *Engine) checkTarget(
 		authoritative: platformsAuthoritative && allPersisted,
 	}
 
-	if reconcileInline && outcome.authoritative {
+	if opts.reconcileInline && outcome.authoritative {
 		eng.reconcilePlatforms(
 			ctx,
 			target.ID,

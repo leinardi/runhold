@@ -94,6 +94,17 @@ it retries on a timer with nobody watching. Everything else is recorded as a ski
 never omitted: a run that quietly passed over half the fleet would look identical to one where
 everything was already current.
 
+Every Compose refresh, manual or scheduled, ends in the same completion, which keeps two facts
+apart. The audit event and the history row record the digest the agent observed running after the
+refresh, never the registry's; when the agent could not confirm one, the outcome reads "updated,
+running digest not confirmed" and nothing is inferred from the registry or an inventory row. Then,
+as a separate step, the reference is re-checked so the cached check holds the registry's current
+answer. A re-check that fails is logged and keeps the last good check: it never turns a successful
+refresh into a failed one and never rewrites what was recorded. The workload's state is still
+derived when it is read, from current inventory against that check, so it reads current once the
+replacement containers report the digest the registry resolves — and "update available" if the tag
+moved again in between, or briefly before the agent's next inventory arrives.
+
 Required behavior:
 
 1. Discover eligible targets.

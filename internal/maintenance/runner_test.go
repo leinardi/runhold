@@ -49,6 +49,11 @@ type fakeChecker struct {
 	err    error
 	calls  atomic.Int32
 	fCalls atomic.Int32
+	// rechecks are the targets RecheckImage was asked about, in order; recheckResult and
+	// recheckErr are what it answers.
+	rechecks      []checkmodel.CheckTarget
+	recheckResult imagecheck.Result
+	recheckErr    error
 }
 
 var errReleasePassFailed = errors.New("registry would not list tags")
@@ -94,6 +99,25 @@ func (fkc *fakeChecker) CheckForce(
 	fkc.fCalls.Add(1)
 
 	return fkc.Check(ctx, svc)
+}
+
+func (fkc *fakeChecker) RecheckImage(
+	_ context.Context,
+	target *checkmodel.CheckTarget,
+) (imagecheck.Result, error) {
+	fkc.mu.Lock()
+	defer fkc.mu.Unlock()
+
+	fkc.rechecks = append(fkc.rechecks, *target)
+
+	return fkc.recheckResult, fkc.recheckErr
+}
+
+func (fkc *fakeChecker) recheckedTargets() []checkmodel.CheckTarget {
+	fkc.mu.Lock()
+	defer fkc.mu.Unlock()
+
+	return append([]checkmodel.CheckTarget(nil), fkc.rechecks...)
 }
 
 // fakeDispatcher implements maintenance.Dispatcher.

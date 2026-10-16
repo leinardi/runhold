@@ -441,14 +441,17 @@ func (rn *Runner) applyComposeTarget(
 		OutcomeFn: ComposeOutcomeOf,
 	})
 
-	recordErr := rn.refresher.RecordDispatch(ctx, &DispatchRecord{
-		Target:    composeTargetRef(target),
-		ImageRef:  target.imageRef,
-		OldDigest: target.imageDigest,
-		Actor:     identity.Actor,
-		StartedAt: startedAt,
-		Result:    result,
-		Err:       err,
+	recordErr := rn.refresher.SettleComposeRefresh(ctx, &ComposeSettlement{
+		Record: DispatchRecord{
+			Target:    composeTargetRef(target),
+			ImageRef:  target.imageRef,
+			OldDigest: target.imageDigest,
+			Actor:     identity.Actor,
+			StartedAt: startedAt,
+			Result:    result,
+			Err:       err,
+		},
+		Instance: target.instances[0],
 	})
 	if recordErr != nil {
 		logger.L().Warn("record compose refresh history",

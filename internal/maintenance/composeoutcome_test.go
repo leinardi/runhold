@@ -257,6 +257,26 @@ func TestComposeOutcomeOf_Instances(t *testing.T) {
 	}
 }
 
+// TestComposeOutcomeOf_RepoDigestIsRecordedBare: the agent reads the digest its containers run from
+// RepoDigests, so it reports repo@sha256. That is the digest the refresh landed, and the outcome
+// records it bare rather than as "digest unreadable".
+func TestComposeOutcomeOf_RepoDigestIsRecordedBare(t *testing.T) {
+	t.Parallel()
+
+	outcome, err := maintenance.ComposeOutcomeOf(refreshResult(&wire.ComposeRefreshResult{
+		Version:       wire.ComposeRefreshResultVersion,
+		Determination: string(composecli.DeterminationRefreshed),
+		Digest:        "localhost:5000/team/app@" + landedDigest,
+	}))
+	if err != nil {
+		t.Fatalf("ComposeOutcomeOf: %v", err)
+	}
+
+	if outcome == nil || outcome.Digest == nil || outcome.Digest.To != landedDigest {
+		t.Fatalf("outcome = %+v, want the bare %q", outcome, landedDigest)
+	}
+}
+
 // TestComposeOutcomeOf_Unreadable: a determination outside the vocabulary is an answer nobody can
 // read. The error makes the dispatcher record malformed_payload and indeterminate, which is the
 // honest pair — not the success the status claimed.

@@ -546,3 +546,44 @@ func TestHostOrEmpty(t *testing.T) {
 		})
 	}
 }
+
+// TestDigestRefresh_StoresTheBareDigest: a Compose agent reports what its containers run as the
+// repo digest it read from RepoDigests. That is the same image as its bare digest, so it is stored
+// bare rather than dropped as unreadable; anything that is not a digest in either form still is.
+func TestDigestRefresh_StoresTheBareDigest(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "bare", in: digest, want: digest},
+		{name: "repo digest", in: "nginx@" + digest, want: digest},
+		{name: "registry with a port", in: "localhost:5000/team/app@" + digest, want: digest},
+		{name: "not a digest", in: "nginx@sha256:short", want: ""},
+		{name: "empty", in: "", want: ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			outcome := DigestRefresh(DigestRefreshed, tc.in, tc.in, nil)
+			if outcome.Digest.From != tc.want || outcome.Digest.To != tc.want {
+				t.Errorf(
+					"from/to = %q/%q, want %q",
+					outcome.Digest.From,
+					outcome.Digest.To,
+					tc.want,
+				)
+			}
+
+			if !outcome.Valid() {
+				t.Errorf("outcome %+v does not validate", outcome.Digest)
+			}
+		})
+	}
+}

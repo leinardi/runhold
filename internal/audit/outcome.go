@@ -23,6 +23,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"regexp"
+
+	"github.com/leinardi/runhold/internal/image"
 )
 
 // An Outcome says what an audited operation actually did, in a form the console can render as a
@@ -182,10 +184,14 @@ func DigestRefresh(
 	}
 }
 
-// storableDigest returns val when it is a digest this package may store, and empty otherwise.
+// storableDigest returns the bare form of val when that is a digest this package may store, and
+// empty otherwise. A repo digest (repo@sha256:...) is the same image as its bare digest — it is how
+// a Compose agent reports what its containers run — so it is stored bare rather than dropped as
+// unreadable.
 func storableDigest(val string) string {
-	if digestPattern.MatchString(val) {
-		return val
+	bare := image.DigestOf(val)
+	if digestPattern.MatchString(bare) {
+		return bare
 	}
 
 	return ""

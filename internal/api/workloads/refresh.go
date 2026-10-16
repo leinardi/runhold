@@ -193,6 +193,9 @@ type refreshPlan struct {
 	imageRef  string
 	oldDigest string
 	command   []string
+	// instance is one of the instances the refresh covers, which the registry re-check after it is
+	// built from: its reference, labels and platform, never its digest.
+	instance *db.Container
 }
 
 // runRefresh waits out the dispatch and records what it did.
@@ -230,14 +233,18 @@ func (hdl *Handler) runRefresh(
 	recordCtx, cancel := context.WithTimeout(operation.Ctx, historyWriteTimeout)
 	defer cancel()
 
-	recordErr := hdl.refresher.RecordDispatch(recordCtx, &maintenance.DispatchRecord{
-		Target:    plan.target,
-		ImageRef:  plan.imageRef,
-		OldDigest: plan.oldDigest,
-		Actor:     actor,
-		StartedAt: startedAt,
-		Result:    result,
-		Err:       err,
+	// The same completion the scheduled path runs: the history row, then the registry re-check.
+	recordErr := hdl.refresher.SettleComposeRefresh(recordCtx, &maintenance.ComposeSettlement{
+		Record: maintenance.DispatchRecord{
+			Target:    plan.target,
+			ImageRef:  plan.imageRef,
+			OldDigest: plan.oldDigest,
+			Actor:     actor,
+			StartedAt: startedAt,
+			Result:    result,
+			Err:       err,
+		},
+		Instance: plan.instance,
 	})
 	if recordErr != nil {
 		logger.L().Warn("record compose refresh history",
@@ -358,6 +365,7 @@ func buildPlan(
 		},
 		imageRef:  instances[0].ImageRef,
 		oldDigest: digestOf(instances[0]),
+		instance:  instances[0],
 		command: composeplan.Command(
 			composeplan.ProjectInvocation(capability, wanted.Project),
 			wanted.Project,

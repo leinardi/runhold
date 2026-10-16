@@ -125,6 +125,8 @@ type imageChecker interface {
 	// CheckForce is like Check but bypasses pin/semver/monitor early exits so force
 	// refresh (X-Runhold-Override) can reach the registry for pinned/monitor services.
 	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	// RecheckImage is what the shared refresher re-checks a refreshed target with.
+	RecheckImage(ctx context.Context, target *checkmodel.CheckTarget) (imagecheck.Result, error)
 	// DefaultsSource is where label resolution gets the controller-wide policy defaults.
 	labels.DefaultsSource
 }

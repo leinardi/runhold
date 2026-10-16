@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/logger"
@@ -94,6 +95,9 @@ type Evaluation struct {
 type Checker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	// RecheckImage re-resolves a target after a refresh, keeping the last good check for any
+	// platform the registry fails for (imagecheck.Engine.RecheckImage).
+	RecheckImage(ctx context.Context, target *checkmodel.CheckTarget) (imagecheck.Result, error)
 }
 
 // Dispatcher is the subset of dispatcher.Dispatcher used by Refresher.
@@ -329,10 +333,18 @@ type DispatchRecord struct {
 func (ref *Refresher) RecordDispatch(ctx context.Context, record *DispatchRecord) error {
 	outcome := OutcomeOfDispatch(record.Result, record.Err)
 
+	// Both digests bare: the agent reports a container's digest as the repo digest it read from
+	// RepoDigests, and history compares and renders them against the bare digests every other
+	// refresh records.
 	newDigest := sql.NullString{}
-	if compose := record.Result.ComposeRefresh; compose != nil && compose.Digest != "" {
-		newDigest = sql.NullString{String: compose.Digest, Valid: true}
+
+	if compose := record.Result.ComposeRefresh; compose != nil {
+		if digest := image.DigestOf(compose.Digest); digest != "" {
+			newDigest = sql.NullString{String: digest, Valid: true}
+		}
 	}
+
+	oldDigest := image.DigestOf(record.OldDigest)
 
 	detail := dispatchDetail(record)
 
@@ -349,7 +361,7 @@ func (ref *Refresher) RecordDispatch(ctx context.Context, record *DispatchRecord
 		TargetID:      record.Target.ID,
 		TargetName:    sql.NullString{String: record.Target.Name, Valid: record.Target.Name != ""},
 		ImageRef:      record.ImageRef,
-		OldDigest:     sql.NullString{String: record.OldDigest, Valid: record.OldDigest != ""},
+		OldDigest:     sql.NullString{String: oldDigest, Valid: oldDigest != ""},
 		NewDigest:     newDigest,
 		Outcome:       outcome,
 		FailureClass:  dispatchFailureClass(record, outcome),

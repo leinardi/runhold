@@ -164,7 +164,7 @@
         "mixed": "instances ended on different digests",
         "unknown": "the digest afterwards could not be read",
         "instances": "{refreshed} of {total} instances refreshed",
-        "refreshedUnnamed": "updated, digest unreadable"
+        "refreshedUnnamed": "updated, running digest not confirmed"
       },
       "prune": {
         "reclaimed": "reclaimed {bytes}",
