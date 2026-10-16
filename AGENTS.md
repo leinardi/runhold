@@ -125,7 +125,7 @@ missing or stale.
 | --- | --- |
 | `internal/config` | koanf config (YAML + `RUNHOLD_*` env), validation, startup warnings |
 | `internal/logger` | slog wrapper — the only place logging is configured |
-| `internal/redact` | Strips credentials (URL userinfo, WebSocket tickets) from free text before it is stored or exported |
+| `internal/redact` | Strips credentials (URL userinfo, WebSocket tickets) from free text before it is stored or exported, and environment values and log-driver secrets from inspect documents |
 | `internal/metrics` | The canonical Prometheus metric set |
 | `internal/buildinfo` | What this binary says it is; controller and agent report it the same way |
 | `internal/pprofserve` | The loopback-only profiling listener, linked only into a binary built with the `pprof` tag |

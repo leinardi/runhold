@@ -398,7 +398,12 @@ func TestServiceInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 	})
 
 	agentHub := hub.New(queries, nil)
-	actions := apitest.AnswerOnce(t, agentHub, claimantID, []byte(`{"ID":"svc-inspect"}`))
+	// Environment values and a log driver's token, in the spec and the previous spec: what the
+	// daemon returns and the browser must never see.
+	actions := apitest.AnswerOnce(t, agentHub, claimantID, []byte(`{"ID":"svc-inspect",`+
+		`"Spec":{"TaskTemplate":{"ContainerSpec":{"Env":["DB_PASSWORD=hunter2"]},`+
+		`"LogDriver":{"Name":"splunk","Options":{"splunk-token":"tok","max-size":"10m"}}}},`+
+		`"PreviousSpec":{"TaskTemplate":{"ContainerSpec":{"Env":["DB_PASSWORD=older"]}}}}`))
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	swarmRouter := dispatcher.NewRouter(apitest.Presence{Claimant: claimantID})
@@ -408,8 +413,16 @@ func TestServiceInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 
 	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	if rec.Body.String() != `{"ID":"svc-inspect"}` {
-		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
+	want := `{"ID":"svc-inspect",` +
+		`"PreviousSpec":{"TaskTemplate":{"ContainerSpec":{"Env":["DB_PASSWORD=[redacted]"]}}},` +
+		`"Spec":{"TaskTemplate":{"ContainerSpec":{"Env":["DB_PASSWORD=[redacted]"]},` +
+		`"LogDriver":{"Name":"splunk","Options":{"max-size":"10m","splunk-token":"[redacted]"}}}}}`
+	if rec.Body.String() != want {
+		t.Errorf(
+			"body = %s, want the daemon document with its secrets redacted, %s",
+			rec.Body.String(),
+			want,
+		)
 	}
 
 	if action := <-actions; action != wire.ActionInspectService {

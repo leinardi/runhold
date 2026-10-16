@@ -108,7 +108,8 @@ function buildContainerInspectState(status: string, src?: (typeof DL.containers)
 function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containers)[number]) {
   return {
     Image: imageRef,
-    Env: src?.envNames ? src.envNames.map(name => `${name}=`) : [],
+    // As the controller serves it: the name kept, the value redacted (redact.InspectEnv).
+    Env: src?.envNames ? src.envNames.map(name => `${name}=[redacted]`) : [],
     Entrypoint: src?.entrypoint ?? null,
     Cmd: src?.command ?? null,
     WorkingDir: src?.workdir ?? '/',

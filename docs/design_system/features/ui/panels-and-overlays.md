@@ -251,6 +251,13 @@ Toolbar contents:
 Function contract:
 
 - The tab loads JSON via the existing inspect endpoints for workloads/services and containers.
+- The document is the daemon's, redacted by the controller before it leaves: every `Env` entry
+  reads `NAME=[redacted]`, and every log-driver option keeps its key but reads `[redacted]` unless
+  the key is a known setting (`max-size`, `max-file`, `compress`, `mode`, `max-buffer-size`, `tag`,
+  `labels`, `env` and their `-regex` forms), so an unknown driver's options are hidden by default.
+  The marker is a fixed string, never a hash, and the panel shows it as it comes. Redacting
+  rebuilds the document, so its keys arrive sorted rather than in the daemon's order. Volume and
+  mount driver options are not redacted.
 - Loading, error, and empty states must render inline inside the tab body.
 - Pretty mode should use syntax-aware token colouring when practical.
 

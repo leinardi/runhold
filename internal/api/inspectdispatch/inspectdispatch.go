@@ -17,8 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package inspectdispatch runs a read-only inspect on an agent and writes the raw Docker document
-// back to the caller.
+// Package inspectdispatch runs a read-only inspect on an agent and writes the Docker document back
+// to the caller, its environment values and log-driver secrets redacted.
 //
 // Every /inspect endpoint answers the same shape of question — dispatch one read, hand back what
 // the daemon said — and the ways it can fail are identical: the agent may not answer, the daemon
@@ -36,12 +36,13 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/redact"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const contentTypeJSON = "application/json"
 
-// Write dispatches the inspect described by opts and writes its raw JSON payload to resp.
+// Write dispatches the inspect described by opts and writes its redacted JSON payload to resp.
 func Write(
 	resp http.ResponseWriter,
 	disp dispatcher.Caller,
@@ -57,8 +58,10 @@ func Write(
 	_, _ = resp.Write(payload) //nolint:gosec // daemon JSON served as JSON
 }
 
-// Fetch dispatches the inspect described by opts and returns the agent's raw document. When it
-// returns false it has already written the error response, and the caller must write nothing more.
+// Fetch dispatches the inspect described by opts and returns the agent's document, with every
+// environment value and every log-driver option that is not known to be safe redacted
+// (redact.InspectEnv). When it returns false it has already written the error response, and the
+// caller must write nothing more.
 //
 // It exists apart from Write for a caller that decorates the document before answering.
 func Fetch(
@@ -99,5 +102,19 @@ func Fetch(
 		return nil, false
 	}
 
-	return result.OutputRef.Inline, true
+	// Never the raw document: environment values and log-driver options are as secret as anything
+	// Runhold holds. One that cannot be read cannot be redacted either, so it is not sent at all.
+	redacted, err := redact.InspectEnv(result.OutputRef.Inline)
+	if err != nil {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"bad_agent_output",
+			"agent returned an inspect payload that is not a JSON document",
+		)
+
+		return nil, false
+	}
+
+	return redacted, true
 }

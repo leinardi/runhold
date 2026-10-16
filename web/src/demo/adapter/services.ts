@@ -34,7 +34,8 @@ export function getServiceData(id: string): Service | undefined {
 }
 
 function mapServiceEnv(envNames?: string[]): string[] {
-  return envNames ? envNames.map(name => `${name}=`) : []
+  // As the controller serves it: the name kept, the value redacted (redact.InspectEnv).
+  return envNames ? envNames.map(name => `${name}=[redacted]`) : []
 }
 
 function mapServiceMounts(mounts?: { type: string; src: string; dest: string; ro: boolean }[]) {

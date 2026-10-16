@@ -75,6 +75,14 @@ describe('containerInspect service branch', () => {
     expect(serviceSecretNames(serviceInspect)).toEqual(['db-pass', 'api-key'])
   })
 
+  // The controller hands out every inspect with its environment values redacted. The names are
+  // what the console shows, and they come through whole.
+  it('reads the names from a redacted environment', () => {
+    const redacted = { Spec: { TaskTemplate: { ContainerSpec: { Env: ['TOKEN=[redacted]', 'MODE=[redacted]', 'BARE'] } } } }
+    expect(serviceEnvNames(redacted)).toEqual(['TOKEN', 'MODE', 'BARE'])
+    expect(inspectEnvNames({ Config: { Env: ['API_KEY=[redacted]'] } })).toEqual(['API_KEY'])
+  })
+
   it('reads nothing from a missing document', () => {
     expect(serviceEnvNames(undefined)).toEqual([])
     expect(serviceConstraints(null)).toEqual([])
@@ -89,8 +97,9 @@ describe('containerInspect service branch', () => {
 
 /**
  * The same container, inspected by a Docker 29 daemon at API 1.47 and at API 1.56. The agent passes
- * the document through untouched, so which one the console receives depends on the version the
- * agent negotiated: 1.47 against Docker 27, up to 1.56 against Docker 29 once the agent speaks it.
+ * the document through untouched and the controller only redacts values in it, so which shape the
+ * console receives depends on the version the agent negotiated: 1.47 against Docker 27, up to 1.56
+ * against Docker 29 once the agent speaks it.
  *
  * API 1.52 dropped the deprecated top-level NetworkSettings addresses (IPAddress, Gateway,
  * MacAddress and the rest) and stopped sending an empty Config.OnBuild; the image-side omissions of

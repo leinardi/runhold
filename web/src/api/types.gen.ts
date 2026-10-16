@@ -482,7 +482,7 @@ export interface paths {
         };
         /**
          * Sanitized engine inspect for a node
-         * @description The node's own agent describes its engine: an allow-listed projection of `docker info` (identity, versions, OS, CPU and memory, storage driver, container and image counts, runtimes, plugins, labels, Swarm membership, warnings, registry names and mirrors) with URL userinfo scrubbed from every string. Proxy settings, SystemStatus and raw security options are never included. An agent predating protocol 3 still answers with the Swarm `docker node inspect` document. Either way Runhold adds a `Runhold` block with what it knows beside the engine: the bound agent's status and heartbeat, whether the node leads the Swarm, and a note when the agent is not online.
+         * @description The node's own agent describes its engine: an allow-listed projection of `docker info` (identity, versions, OS, CPU and memory, storage driver, container and image counts, runtimes, plugins, labels, Swarm membership, warnings, registry names and mirrors) with URL userinfo scrubbed from every string. Proxy settings, SystemStatus and raw security options are never included. An agent predating protocol 3 still answers with the Swarm `docker node inspect` document. Either way Runhold adds a `Runhold` block with what it knows beside the engine: the bound agent's status and heartbeat, whether the node leads the Swarm, and a note when the agent is not online. Like every inspect, the document passes through the controller's environment and log-option redaction, which finds nothing to change in it.
          */
         get: {
             parameters: {
@@ -737,8 +737,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Raw Docker inspect JSON for a service
-         * @description A read. Returns the daemon's own `docker service inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a service, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker service inspect` document; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *     Never raw: every `Env` entry keeps its name and loses its value (`NAME=[redacted]`), and every log-driver option (`HostConfig.LogConfig.Config`, `TaskTemplate.LogDriver.Options`, `PreviousSpec` included) keeps its key and loses its value unless the key is a known setting — `max-size`, `max-file`, `compress`, `mode`, `max-buffer-size`, `tag`, `labels`, `labels-regex`, `env`, `env-regex`. An unknown driver's options are therefore redacted by default. The marker is the fixed string `[redacted]`, never a hash. A payload that is not a JSON document is answered with 502 `bad_agent_output` rather than passed through. The document is rebuilt to redact it, so its object keys come back in sorted order rather than the daemon's. Volume and mount driver options are not redacted.
          *
          *     Service inspect is manager-only, so it is dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), not to the agent that last reported the service. The claim need not be confirmed yet: the worst a stale claim does to a read is an error from that node.
          */
@@ -753,7 +754,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1574,7 +1575,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Raw Docker inspect JSON for a container */
+        /**
+         * Docker inspect JSON for a container, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker container inspect` document; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *     Never raw: every `Env` entry keeps its name and loses its value (`NAME=[redacted]`), and every log-driver option (`HostConfig.LogConfig.Config`, `TaskTemplate.LogDriver.Options`, `PreviousSpec` included) keeps its key and loses its value unless the key is a known setting — `max-size`, `max-file`, `compress`, `mode`, `max-buffer-size`, `tag`, `labels`, `labels-regex`, `env`, `env-regex`. An unknown driver's options are therefore redacted by default. The marker is the fixed string `[redacted]`, never a hash. A payload that is not a JSON document is answered with 502 `bad_agent_output` rather than passed through. The document is rebuilt to redact it, so its object keys come back in sorted order rather than the daemon's. Volume and mount driver options are not redacted.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1586,7 +1591,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1597,6 +1602,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2369,8 +2375,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Raw Docker inspect JSON for a network
-         * @description A read. Returns the daemon's own `docker network inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a network, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker network inspect` document, passed through the same redaction every inspect is (environment values, log-driver options); nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
          *     Dispatched by the network's Docker scope, like its removal: a `local`-scope network is inspected on its owning node. A `swarm`-scope one goes to the leader claimant (the connected agent currently claiming Swarm leadership), confirmed or not, where its removal waits for a confirmed manager.
          */
@@ -2385,7 +2391,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2396,6 +2402,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2542,8 +2549,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Raw Docker inspect JSON for a volume
-         * @description A read. Returns the daemon's own `docker volume inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a volume, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker volume inspect` document, passed through the same redaction every inspect is (environment values, log-driver options); nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
          *     `agentId` is required for the same reason it is on removal: a volume name identifies a volume only together with the node it lives on.
          */
@@ -2561,7 +2568,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2572,6 +2579,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2715,8 +2723,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Raw Docker inspect JSON for a config
-         * @description A read. Returns the daemon's own `docker config inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a config, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker config inspect` document, passed through the same redaction every inspect is (environment values, log-driver options); nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
          *     Dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), where the Raft store lives. Unlike a removal it does not wait for the claim to be confirmed: the worst a stale claim does to a read is an error from that node.
          */
@@ -2731,7 +2739,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2742,6 +2750,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2840,8 +2849,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Raw Docker inspect JSON for a secret
-         * @description A read. Returns the daemon's own `docker secret inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a secret, environment values and log-driver options redacted
+         * @description A read. Returns the daemon's own `docker secret inspect` document, passed through the same redaction every inspect is (environment values, log-driver options); nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
          *     Dispatched to the leader claimant (the connected agent currently claiming Swarm leadership). Unlike a removal it does not wait for the claim to be confirmed: the worst a stale claim does to a read is an error from that node. Metadata only: the daemon never returns a secret's value on any read path, so the document carries name, labels, driver and timestamps. Runhold does not read, store or export secret values.
          */
@@ -2856,7 +2865,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Raw inspect JSON */
+                /** @description Inspect JSON, redacted */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2867,6 +2876,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };

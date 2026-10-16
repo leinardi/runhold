@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -332,6 +333,44 @@ func TestContainerStop_NoAgent(t *testing.T) {
 	}
 }
 
+// A payload that is not JSON cannot be redacted, so it is not sent: the raw bytes could carry every
+// environment value the redaction exists to hide.
+func TestContainerInspect_RefusesAPayloadItCannotRedact(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID     = "agent-ctr-garbled"
+		containerID = "ctr-garbled"
+	)
+
+	queries := setupContainerDB(t, agentID, containerID, "garbled", sql.NullString{})
+	agentHub := hub.New(queries, nil)
+	apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"Config":{"Env":["API_KEY=secret"]`))
+
+	hdl := containers.New(queries, dispatcher.New(agentHub, contNoopAuditor{}, queries), nil, nil)
+
+	router := chi.NewRouter()
+	router.Get("/containers/{id}/inspect", hdl.Inspect)
+
+	ctx, cancel := context.WithTimeout(newContAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		"/containers/"+containerID+"/inspect",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusBadGateway)
+
+	if strings.Contains(rec.Body.String(), "secret") {
+		t.Errorf("body = %s, want nothing of the payload", rec.Body.String())
+	}
+}
+
 // An inspect is a read: it goes through the unaudited Call, so the document comes back and the
 // append-only audit log is left exactly as it was.
 func TestContainerInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
@@ -344,7 +383,11 @@ func TestContainerInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 
 	queries := setupContainerDB(t, agentID, containerID, "inspected", sql.NullString{})
 	agentHub := hub.New(queries, nil)
-	actions := apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"Id":"ctr-inspect"}`))
+	// An environment value and a log driver's token: what the daemon returns and the browser must
+	// never see.
+	actions := apitest.AnswerOnce(t, agentHub, agentID, []byte(`{"Id":"ctr-inspect",`+
+		`"Config":{"Env":["API_KEY=secret","PATH=/usr/bin"]},`+
+		`"HostConfig":{"LogConfig":{"Type":"loki","Config":{"loki-url":"https://u:p@loki","max-file":"3"}}}}`))
 
 	disp := dispatcher.New(agentHub, contNoopAuditor{}, queries)
 	hdl := containers.New(queries, disp, nil, nil)
@@ -366,8 +409,15 @@ func TestContainerInspect_ReturnsTheDocumentUnaudited(t *testing.T) {
 
 	apitest.RequireStatus(t, rec, http.StatusOK)
 
-	if rec.Body.String() != `{"Id":"ctr-inspect"}` {
-		t.Errorf("body = %s, want the daemon document unchanged", rec.Body.String())
+	want := `{"Config":{"Env":["API_KEY=[redacted]","PATH=[redacted]"]},` +
+		`"HostConfig":{"LogConfig":{"Config":{"loki-url":"[redacted]","max-file":"3"},"Type":"loki"}},` +
+		`"Id":"ctr-inspect"}`
+	if rec.Body.String() != want {
+		t.Errorf(
+			"body = %s, want the daemon document with its secrets redacted, %s",
+			rec.Body.String(),
+			want,
+		)
 	}
 
 	if action := <-actions; action != wire.ActionInspectContainer {
