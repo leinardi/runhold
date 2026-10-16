@@ -30,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apitest"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/api/resourceremove/resourceremovetest"
+	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -116,17 +117,8 @@ func TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedNetwork(t, queries, "net-overlay", "app_overlay", "overlay", "swarm")
 
-	// A config can only exist in a Swarm, so it establishes one for the consumer projection: the
-	// removal must get past the safety gate for the routing to be what refuses it.
-	err := queries.UpsertConfig(context.Background(), &db.UpsertConfigParams{
-		ConfigID:    "cfg-swarm-evidence",
-		AgentID:     sql.NullString{String: coveredAgent, Valid: true},
-		Name:        "swarm-evidence",
-		CollectedAt: apitest.Now(),
-	})
-	if err != nil {
-		t.Fatalf("seed config: %v", err)
-	}
+	// The removal must get past the safety gate for the routing to be what refuses it.
+	seedSwarmEvidence(t, queries)
 
 	disp := &apitest.RecordingDispatcher{}
 	hdl := networks.New(
@@ -147,6 +139,113 @@ func TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant(t *testing.T) {
 
 	if disp.Calls != 0 {
 		t.Errorf("dispatched %d times; an unconfirmed claim must remove nothing", disp.Calls)
+	}
+}
+
+// TestNetworksRemove_AuditNamesTheNode: a local network exists on one node, so its removal — and
+// an override of its protect label — is recorded under that node, which is what the Activity node
+// filter matches. A Swarm-scoped network exists on the whole cluster, and naming the node of
+// whichever agent reported it last would file a cluster-wide removal under one machine.
+func TestNetworksRemove_AuditNamesTheNode(t *testing.T) {
+	cases := []struct {
+		name, scope, driver string
+		protected           bool
+		wantNode            string
+	}{
+		{name: "local network", scope: "local", driver: "bridge", wantNode: networkNodeID},
+		{
+			name: "protected local network", scope: "local", driver: "bridge", protected: true,
+			wantNode: networkNodeID,
+		},
+		{name: "swarm network", scope: "swarm", driver: "overlay", wantNode: ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			queries := dbtest.Queries(t)
+			networkID := "net-" + tc.scope
+
+			if tc.protected {
+				seedProtectedNetwork(t, queries, networkID)
+			} else {
+				seedNetwork(t, queries, networkID, "app-net", tc.driver, tc.scope)
+			}
+
+			bindAgentToNode(t, queries)
+
+			if tc.scope == "swarm" {
+				seedSwarmEvidence(t, queries)
+			}
+
+			auditor := &audittest.Recorder{}
+			disp := &apitest.RecordingDispatcher{}
+			hdl := networks.New(
+				queries,
+				resourceremovetest.SafeProjector(t, queries),
+				disp,
+				dispatcher.NewRouter(apitest.Presence{Authority: coveredAgent}),
+				auditor,
+			)
+
+			var rec *httptest.ResponseRecorder
+			if tc.protected {
+				rec = removeNetworkWithOverride(t, hdl, networkID)
+			} else {
+				rec = removeNetwork(t, hdl, networkID)
+			}
+
+			apitest.RequireStatus(t, rec, http.StatusAccepted)
+
+			if disp.Last.NodeID != tc.wantNode {
+				t.Errorf("removal node = %q, want %q", disp.Last.NodeID, tc.wantNode)
+			}
+
+			if !tc.protected {
+				return
+			}
+
+			events := auditor.Events()
+			if len(events) != 1 || events[0].NodeID != tc.wantNode {
+				t.Errorf("override events = %+v, want one under node %q", events, tc.wantNode)
+			}
+		})
+	}
+}
+
+// networkNodeID is the node bindAgentToNode puts the fixture networks' agent on.
+const networkNodeID = "node-1"
+
+func bindAgentToNode(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: networkNodeID})
+
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    coveredAgent,
+		State:      db.AgentNodeBindingStateSwarmNode,
+		NodeID:     networkNodeID,
+		SessionID:  "session-1",
+		ObservedAt: apitest.Now(),
+	})
+	if err != nil {
+		t.Fatalf("bind agent to node: %v", err)
+	}
+}
+
+// seedSwarmEvidence establishes a Swarm for the consumer projection: a config can only exist in one.
+func seedSwarmEvidence(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	err := queries.UpsertConfig(context.Background(), &db.UpsertConfigParams{
+		ConfigID:    "cfg-swarm-evidence",
+		AgentID:     sql.NullString{String: coveredAgent, Valid: true},
+		Name:        "swarm-evidence",
+		CollectedAt: apitest.Now(),
+	})
+	if err != nil {
+		t.Fatalf("seed config: %v", err)
 	}
 }
 

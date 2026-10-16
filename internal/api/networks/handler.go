@@ -211,9 +211,10 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 		recordOverride = func(ctx context.Context) error {
 			return protectoverride.Record(ctx, hdl.auditor, protectoverride.Target{
-				Type: audit.TargetNetwork,
-				ID:   row.NetworkID,
-				Name: row.Name,
+				Type:   audit.TargetNetwork,
+				ID:     row.NetworkID,
+				Name:   row.Name,
+				NodeID: networkNodeID(ctx, hdl.queries, row),
 			})
 		}
 	}
@@ -240,11 +241,23 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		TargetID:       row.NetworkID,
 		TargetType:     audit.TargetNetwork,
 		TargetName:     row.Name,
+		NodeID:         networkNodeID(req.Context(), hdl.queries, row),
 		PrevState:      buildPrevState(row),
 		Forget: func(ctx context.Context) error {
 			return hdl.queries.ForgetNetwork(ctx, row.NetworkID, row.CollectedAt)
 		},
 	})
+}
+
+// networkNodeID is the node a network's removal happens on, for its audit rows. A local network exists on
+// its reporting agent's node alone. A Swarm-scoped one exists on the whole cluster, and naming the
+// node of whoever reported it last would put a cluster-wide removal under one machine's filter.
+func networkNodeID(ctx context.Context, nodes resourceremove.NodeLookup, row *db.Network) string {
+	if row.Scope != removal.ScopeLocal {
+		return ""
+	}
+
+	return resourceremove.NodeIDForAgent(ctx, nodes, row.AgentID.String)
 }
 
 // buildPrevState records what the network was, so the audit event says what was removed rather

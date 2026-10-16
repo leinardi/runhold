@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 )
 
@@ -67,6 +68,7 @@ func (mgr *Manager) RecordEndRequest(
 		Actor:      ident.Actor,
 		TargetType: audit.TargetContainer,
 		TargetID:   sess.containerID,
+		TargetName: sess.containerName,
 		NodeID:     sess.nodeID,
 		Action:     "terminal.end_requested",
 		PrevState: marshalDetails(endRequestedDetails{
@@ -127,6 +129,7 @@ func (mgr *Manager) queueDetachAudit(sess *session, reason string) {
 		Actor:      sess.owner.Actor,
 		TargetType: audit.TargetContainer,
 		TargetID:   sess.containerID,
+		TargetName: sess.containerName,
 		NodeID:     sess.nodeID,
 		Action:     "terminal.detach",
 		PrevState: marshalDetails(detachDetails{
@@ -183,6 +186,7 @@ func (mgr *Manager) recordEndAudit(sess *session) {
 		Actor:      sess.owner.Actor,
 		TargetType: audit.TargetContainer,
 		TargetID:   sess.containerID,
+		TargetName: sess.containerName,
 		NodeID:     sess.nodeID,
 		Action:     "terminal.end",
 		PrevState:  marshalDetails(details),
@@ -240,8 +244,11 @@ func (mgr *Manager) recordStartAuditSync(
 	ctx context.Context,
 	owner Owner,
 	params StartParams,
-	sessionID, agentID, nodeID string,
+	sessionID string,
+	cont *db.Container,
 ) error {
+	agentID, nodeID := cont.AgentID.String, cont.NodeID.String
+
 	type startDetails struct {
 		SessionID string `json:"sessionId"`
 		AgentID   string `json:"agentId"`
@@ -262,6 +269,7 @@ func (mgr *Manager) recordStartAuditSync(
 		Actor:      owner.Actor,
 		TargetType: audit.TargetContainer,
 		TargetID:   params.ContainerID,
+		TargetName: cont.Name,
 		NodeID:     nodeID,
 		Action:     "terminal.start",
 		PrevState:  marshalDetails(details),
@@ -336,6 +344,7 @@ func (mgr *Manager) recordAttachAuditSync(
 		Actor:      owner.Actor,
 		TargetType: audit.TargetContainer,
 		TargetID:   decision.containerID,
+		TargetName: decision.containerName,
 		NodeID:     decision.nodeID,
 		Action:     "terminal.attach",
 		PrevState: marshalDetails(attachDetails{

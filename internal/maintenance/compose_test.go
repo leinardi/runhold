@@ -41,6 +41,8 @@ import (
 
 const (
 	composeAgentID = "agent-compose"
+	// composeNodeID is the node the Compose workload's containers run on.
+	composeNodeID  = "node-compose"
 	composeProject = "media"
 	composeService = "web"
 	composeImage   = "nginx:1"
@@ -247,6 +249,11 @@ func TestRunner_ComposeTargets(t *testing.T) {
 
 			if line.Result != testCase.wantResult {
 				t.Errorf("result = %q (%s), want %q", line.Result, line.Detail, testCase.wantResult)
+			}
+
+			// The node the project's containers run on, whatever the line's outcome.
+			if line.Node != composeNodeID {
+				t.Errorf("node = %q, want %q", line.Node, composeNodeID)
 			}
 
 			if testCase.wantDetail != "" && !strings.Contains(line.Detail, testCase.wantDetail) {
@@ -489,9 +496,12 @@ func seedComposeWorkload(t *testing.T, queries *db.Queries) {
 		t.Fatalf("set protocol version: %v", err)
 	}
 
+	insertTestNode(t, queries, composeNodeID, "", "")
+
 	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
 		ContainerID:    "cont-compose-1",
 		AgentID:        sql.NullString{String: composeAgentID, Valid: true},
+		NodeID:         sql.NullString{String: composeNodeID, Valid: true},
 		Name:           "media-web-1",
 		ImageRef:       composeImage,
 		ImageDigest:    sql.NullString{String: "nginx@sha256:old", Valid: true},
@@ -540,6 +550,7 @@ func setComposeLabels(t *testing.T, queries *db.Queries, raw string) {
 	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
 		ContainerID:    "cont-compose-1",
 		AgentID:        sql.NullString{String: composeAgentID, Valid: true},
+		NodeID:         sql.NullString{String: composeNodeID, Valid: true},
 		Name:           "media-web-1",
 		ImageRef:       composeImage,
 		ImageDigest:    sql.NullString{String: "nginx@sha256:old", Valid: true},
@@ -563,6 +574,7 @@ func seedComposeInstance(t *testing.T, queries *db.Queries, id, status, imageRef
 	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
 		ContainerID:    id,
 		AgentID:        sql.NullString{String: composeAgentID, Valid: true},
+		NodeID:         sql.NullString{String: composeNodeID, Valid: true},
 		Name:           "media-web-2",
 		ImageRef:       imageRef,
 		ImageDigest:    sql.NullString{String: "nginx@sha256:old", Valid: true},

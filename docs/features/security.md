@@ -202,9 +202,9 @@ asked for: never the command itself, and never a shell name.
 
 Terminal sessions record `terminal.start` (acceptance, before the start is dispatched),
 `terminal.attach`, `terminal.detach`, `terminal.end_requested` (the admin who asked, who need not
-be the owner) and `terminal.end` (the reason, and whether the agent confirmed the stop). None of
-them carry PTY input or output — the replay buffer is memory-only and never reaches an audit
-record, a log line or a sink.
+be the owner) and `terminal.end` (the reason, and whether the agent confirmed the stop). Each names
+the container by its ID and its name. None of them carry PTY input or output — the replay buffer
+is memory-only and never reaches an audit record, a log line or a sink.
 
 ### 5.7 External Audit Sinks
 

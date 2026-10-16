@@ -304,6 +304,11 @@ could only name services would have to leave it anonymous. Reports and history r
 services keep carrying `serviceId` alongside the generic identity, so existing consumers are
 unaffected.
 
+A line's node is a node ID: the pruned node, or the node a Compose service's or a standalone
+container's containers run on. A Swarm service line names none. Its tasks run on however many nodes
+Swarm placed them, and the agent that reported the service is the manager that listed it, not one
+of them.
+
 Reports should be visible in the UI, available through the API, and linked from related audit
 entries.
 

@@ -101,7 +101,8 @@ Rules:
 Heads-up:
 
 - Overlay networks may be cluster-scoped.
-- Local networks are node-scoped.
+- Local networks are node-scoped, so a local network's removal is audited under its node. A
+  Swarm-scoped network's names no node: it exists on the whole cluster.
 - Removing networks created by IaC may be undone by the next deployment.
 
 ### 8.7 Volume Remove

@@ -38,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/consumerview"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/opctx"
@@ -234,6 +235,27 @@ func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 // acceptedMessage is what a resource removal's 202 says. The body around it is the one every
 // dispatched action answers with, so it comes from apierr rather than from a copy here.
 const acceptedMessage = "removal accepted"
+
+// NodeLookup is the one inventory question NodeIDForAgent asks.
+type NodeLookup interface {
+	GetNodeByAgentID(ctx context.Context, agentID string) (*db.Node, error)
+}
+
+// NodeIDForAgent resolves the node an agent is bound to, so the audit event can say which machine a
+// node-scoped resource was removed from. Best-effort: an unresolvable node leaves the field empty
+// rather than failing a removal that is otherwise fully authorized.
+func NodeIDForAgent(ctx context.Context, nodes NodeLookup, agentID string) string {
+	if agentID == "" {
+		return ""
+	}
+
+	node, err := nodes.GetNodeByAgentID(ctx, agentID)
+	if err != nil {
+		return ""
+	}
+
+	return node.NodeID
+}
 
 // IdentityPrevState is the prior state of a Swarm object whose content Runhold must never record:
 // its name and when it was created, and nothing else.

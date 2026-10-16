@@ -231,3 +231,62 @@ func TestAudit_EndRequestedOutcome(t *testing.T) {
 		t.Errorf("outcome = %+v, want an end_requested event", evt.Outcome)
 	}
 }
+
+// TestAudit_EveryEventNamesTheContainer: each record is filed under the container's name as well as
+// its ID. An Activity row that names only a 64-character ID tells an operator nothing about which
+// workload a shell was opened in.
+func TestAudit_EveryEventNamesTheContainer(t *testing.T) {
+	t.Parallel()
+
+	mgr, fake, auditor := setupManager(t, enabledCfg())
+
+	att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+
+	second, err := mgr.Attach(context.Background(), aliceIdent, terminal.AttachParams{
+		SessionID: att.SessionID,
+		Takeover:  true,
+		Cols:      80,
+		Rows:      24,
+	})
+	if err != nil {
+		t.Fatalf("Attach: %v", err)
+	}
+
+	mgr.Detach(att.SessionID, second.ID, "client_disconnected")
+
+	err = mgr.RecordEndRequest(
+		context.Background(), aliceIdent, att.SessionID, audit.ResultSuccess, nil,
+	)
+	if err != nil {
+		t.Fatalf("RecordEndRequest: %v", err)
+	}
+
+	closeErr := mgr.Close(context.Background())
+	if closeErr != nil {
+		t.Fatalf("Close: %v", closeErr)
+	}
+
+	for _, action := range []string{
+		"terminal.start",
+		"terminal.attach",
+		"terminal.detach",
+		"terminal.end_requested",
+		"terminal.end",
+	} {
+		evt, ok := auditor.lastOf(action)
+		if !ok {
+			t.Errorf("no %s recorded", action)
+
+			continue
+		}
+
+		if evt.TargetName != testContainerID+"-name" {
+			t.Errorf(
+				"%s target name = %q, want %q",
+				action,
+				evt.TargetName,
+				testContainerID+"-name",
+			)
+		}
+	}
+}

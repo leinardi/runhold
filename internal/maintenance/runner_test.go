@@ -613,6 +613,12 @@ func TestRunner_Run_DigestRefresh_SkipsQuarantinedService(t *testing.T) {
 		t.Errorf("detail = %q, want it to name the quarantine as the reason",
 			report.Targets[0].Detail)
 	}
+
+	// A service line names no node: the agent that reported the service is not a node, and its
+	// tasks run wherever Swarm placed them.
+	if report.Targets[0].Node != "" {
+		t.Errorf("node = %q, want none for a Swarm service", report.Targets[0].Node)
+	}
 }
 
 // seedQuarantine blocks a service the way production does: an intent, then a settle that records
@@ -1003,8 +1009,8 @@ func TestRunner_Run_ScanJob_ChecksEveryWorkload(t *testing.T) {
 			t.Errorf("line %q = %+v, want %+v", line.TargetName, line, expected)
 		}
 
-		// A service line's node is the run report's older field, which this test does not judge.
-		if line.TargetType != "service" && line.Node != expected.Node {
+		// A service line names no node: its reporting agent is not where its tasks run.
+		if line.Node != expected.Node {
 			t.Errorf("line %q node = %q, want %q", line.TargetName, line.Node, expected.Node)
 		}
 

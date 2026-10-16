@@ -305,6 +305,7 @@ func (rn *Runner) evaluateComposeTarget(
 
 	line := newTargetResult(ref, target.imageRef)
 
+	line.Node = composeBackingNode(target)
 	line.OldDigest = target.imageDigest
 
 	finish := func(result, detail string) TargetResult {

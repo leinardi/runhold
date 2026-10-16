@@ -4436,6 +4436,7 @@ export interface components {
             serviceId?: string;
             /** @description The target's name under its legacy field. Omitted for a Compose workload or a container. */
             service?: string;
+            /** @description The node ID the line is about: the pruned node, or the node a Compose service's or a container's containers run on. Omitted for a Swarm service, whose tasks run on however many nodes Swarm placed them. */
             node?: string;
             image: string;
             oldDigest?: string;

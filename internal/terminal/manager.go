@@ -327,7 +327,7 @@ func (mgr *Manager) Start(
 
 	sessionID := uuid.New().String()
 
-	auditErr := mgr.recordStartAuditSync(ctx, owner, params, sessionID, agentID, cont.NodeID.String)
+	auditErr := mgr.recordStartAuditSync(ctx, owner, params, sessionID, cont)
 	if auditErr != nil {
 		mgr.release(owner, agentID)
 

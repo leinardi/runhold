@@ -807,10 +807,10 @@ func (rn *Runner) evaluateTarget(
 ) TargetResult {
 	start := time.Now()
 
+	// No node: a Swarm service runs tasks on however many nodes Swarm chose, and the agent that
+	// reported the service is the manager that collected it, not where anything runs. The line's
+	// node is a node ID everywhere else, so an agent ID here would name a machine that is not one.
 	target := newTargetResult(ServiceTarget(svc), svc.ImageRef)
-	if svc.AgentID.Valid {
-		target.Node = svc.AgentID.String
-	}
 
 	if svc.ImageDigest.Valid {
 		target.OldDigest = svc.ImageDigest.String
@@ -823,10 +823,8 @@ func (rn *Runner) evaluateTarget(
 		target.Detail = "agent offline"
 		target.DurationMS = time.Since(start).Milliseconds()
 
-		// No node ID: target.Node holds the agent ID, and a Swarm service runs tasks on however
-		// many nodes Swarm chose. audit_events.node_id is a node ID everywhere else and is what
-		// the Activity node filter matches on, so the honest answer is to leave it empty — the
-		// same thing a service action records.
+		// No node ID, for the reason the line has none: audit_events.node_id is what the
+		// Activity node filter matches on, and a service action records it empty too.
 		rn.noteRefreshSkip(ctx, identity, ref, "", dryRun, refreshSkip{
 			phase:  audit.PhasePreflight,
 			reason: audit.ReasonAgentOffline,

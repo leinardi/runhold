@@ -97,6 +97,7 @@ type attachDecision struct {
 	agentID         string
 	shell           string
 	containerID     string
+	containerName   string
 	nodeID          string
 }
 
@@ -294,6 +295,7 @@ func (sess *session) onReserveAttach(cmd *command) {
 		agentID:         sess.agentID,
 		shell:           sess.shell,
 		containerID:     sess.containerID,
+		containerName:   sess.containerName,
 		nodeID:          sess.nodeID,
 	}
 

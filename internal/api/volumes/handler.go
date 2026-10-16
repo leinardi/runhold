@@ -243,7 +243,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 				Type:   audit.TargetVolume,
 				ID:     volumeTargetID(row.AgentID.String, row.VolumeName),
 				Name:   row.VolumeName,
-				NodeID: hdl.nodeIDForAgent(ctx, row.AgentID.String),
+				NodeID: resourceremove.NodeIDForAgent(ctx, hdl.queries, row.AgentID.String),
 			})
 		}
 	}
@@ -274,7 +274,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		WireTargetID: row.VolumeName,
 		TargetType:   audit.TargetVolume,
 		TargetName:   row.VolumeName,
-		NodeID:       hdl.nodeIDForAgent(req.Context(), row.AgentID.String),
+		NodeID:       resourceremove.NodeIDForAgent(req.Context(), hdl.queries, row.AgentID.String),
 		PrevState:    buildPrevState(row),
 		Forget: func(ctx context.Context) error {
 			return hdl.queries.DeleteVolumeByNameAndAgent(ctx, &db.DeleteVolumeByNameAndAgentParams{
@@ -347,22 +347,6 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		// identity removal uses exists only for its lease and audit row, and a read has neither.
 		TargetID: row.VolumeName,
 	})
-}
-
-// nodeIDForAgent resolves the node an agent is bound to, so the audit event can say which machine
-// the data was removed from. Best-effort: an unresolvable node leaves the field empty rather than
-// failing a removal that is otherwise fully authorized.
-func (hdl *Handler) nodeIDForAgent(ctx context.Context, agentID string) string {
-	if agentID == "" {
-		return ""
-	}
-
-	node, err := hdl.queries.GetNodeByAgentID(ctx, agentID)
-	if err != nil {
-		return ""
-	}
-
-	return node.NodeID
 }
 
 // buildPrevState records what the volume was. The mount point matters most: it is the one field

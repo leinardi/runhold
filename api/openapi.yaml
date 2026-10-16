@@ -2088,6 +2088,10 @@ components:
             container.
         node:
           type: string
+          description: >-
+            The node ID the line is about: the pruned node, or the node a Compose service's or a
+            container's containers run on. Omitted for a Swarm service, whose tasks run on however
+            many nodes Swarm placed them.
         image:
           type: string
         oldDigest:
