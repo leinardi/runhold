@@ -257,17 +257,20 @@ func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
 	return "", "", false
 }
 
-// checkDigestState compares a successfully resolved remote digest against the service's running
-// digest. Returns empty strings when the check never resolved a digest (chk.RemoteDigest unset).
+// checkDigestState compares a successfully resolved check against the target's running digest,
+// using both of the check's digests (checkmodel.RunningIsCurrent). Returns empty strings when the
+// check never resolved a digest (chk.RemoteDigest unset).
 func checkDigestState(target *checkmodel.CheckTarget, chk *db.ImageCheck) (state, reason string) {
 	if !chk.RemoteDigest.Valid || chk.RemoteDigest.String == "" {
 		return "", ""
 	}
 
-	runningDigest := target.RunningDigest
-
-	if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
-		return checkmodel.StateCurrent, "running digest matches remote digest; image is up to date"
+	if checkmodel.RunningIsCurrent(
+		target.RunningDigest,
+		chk.RemoteDigest.String,
+		chk.IndexDigest.String,
+	) {
+		return checkmodel.StateCurrent, "running digest matches the remote platform or index digest; image is up to date"
 	}
 
 	return checkmodel.StateUpdateAvailable, fmt.Sprintf(

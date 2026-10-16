@@ -229,8 +229,9 @@ func buildImageAggregates(
 		img := getOrCreateAggregate(agg, cnt.ImageRef)
 		img.UsedByContainers = append(img.UsedByContainers, cnt.ContainerID)
 
+		// Bare, like a service's: the row keeps the repo digest the agent picked from RepoDigests.
 		if img.RunningDigest == nil && cnt.ImageDigest.Valid && cnt.ImageDigest.String != "" {
-			digest := cnt.ImageDigest.String
+			digest := image.DigestOf(cnt.ImageDigest.String)
 			img.RunningDigest = &digest
 		}
 	}

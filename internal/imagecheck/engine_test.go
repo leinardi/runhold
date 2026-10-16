@@ -32,7 +32,12 @@ func TestComputeState_MonitorPolicy(t *testing.T) {
 
 	pol := &labels.Policy{Update: labels.UpdateMonitorOnly}
 
-	state, _ := computeState(pol, "sha256:old", "sha256:abc", "nginx:latest")
+	state, _ := computeState(
+		pol,
+		"sha256:old",
+		&registry.RemoteDigest{Digest: "sha256:abc"},
+		"nginx:latest",
+	)
 
 	if state != checkmodel.StateMonitor {
 		t.Errorf("state: got %q, want %q", state, checkmodel.StateMonitor)
@@ -44,17 +49,52 @@ func TestComputeState_Current(t *testing.T) {
 
 	const digest = "sha256:aaaa"
 
-	state, _ := computeState(&labels.Policy{}, digest, digest, "nginx:latest")
+	state, _ := computeState(
+		&labels.Policy{},
+		digest,
+		&registry.RemoteDigest{Digest: digest},
+		"nginx:latest",
+	)
 
 	if state != checkmodel.StateCurrent {
 		t.Errorf("state: got %q, want %q", state, checkmodel.StateCurrent)
 	}
 }
 
+// TestComputeState_IndexDigestIsCurrent: a running digest that names the manifest list rather than
+// the platform manifest is the same image the tag names, in either spelling — a container's
+// RepoDigests entry included.
+func TestComputeState_IndexDigestIsCurrent(t *testing.T) {
+	t.Parallel()
+
+	remote := &registry.RemoteDigest{Digest: "sha256:platform", IndexDigest: "sha256:index"}
+
+	for _, running := range []string{"sha256:index", "registry.example/app@sha256:index", "app@sha256:platform"} {
+		state, _ := computeState(&labels.Policy{}, running, remote, "app:latest")
+		if state != checkmodel.StateCurrent {
+			t.Errorf("running %q: state %q, want %q", running, state, checkmodel.StateCurrent)
+		}
+	}
+
+	state, _ := computeState(&labels.Policy{}, "sha256:other", remote, "app:latest")
+	if state != checkmodel.StateUpdateAvailable {
+		t.Errorf(
+			"an unrelated running digest: state %q, want %q",
+			state,
+			checkmodel.StateUpdateAvailable,
+		)
+	}
+}
+
 func TestComputeState_UpdateAvailable(t *testing.T) {
 	t.Parallel()
 
-	state, _ := computeState(&labels.Policy{}, "sha256:old", "sha256:new", "nginx:latest")
+	state, _ := computeState(
+		&labels.Policy{},
+		"sha256:old",
+		&registry.RemoteDigest{Digest: "sha256:new"},
+		"nginx:latest",
+	)
 
 	if state != checkmodel.StateUpdateAvailable {
 		t.Errorf("state: got %q, want %q", state, checkmodel.StateUpdateAvailable)
@@ -64,7 +104,12 @@ func TestComputeState_UpdateAvailable(t *testing.T) {
 func TestComputeState_NoRunningDigest_UpdateAvailable(t *testing.T) {
 	t.Parallel()
 
-	state, _ := computeState(&labels.Policy{}, "", "sha256:new", "nginx:latest")
+	state, _ := computeState(
+		&labels.Policy{},
+		"",
+		&registry.RemoteDigest{Digest: "sha256:new"},
+		"nginx:latest",
+	)
 
 	if state != checkmodel.StateUpdateAvailable {
 		t.Errorf("state: got %q, want %q", state, checkmodel.StateUpdateAvailable)

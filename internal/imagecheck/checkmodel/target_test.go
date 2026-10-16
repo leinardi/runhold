@@ -20,8 +20,10 @@
 package checkmodel_test
 
 import (
+	"database/sql"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
@@ -92,4 +94,71 @@ func mustParseRef(t *testing.T, ref string) image.Ref {
 	}
 
 	return parsed
+}
+
+// TestTargetFromContainer_RunsTheBareDigest: a container's digest is stored as the repo digest the
+// agent picked from RepoDigests, and the target carries it bare — the form a Swarm task and a
+// registry check use — on the target and on its platform alike.
+func TestTargetFromContainer_RunsTheBareDigest(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	target := checkmodel.TargetFromContainer(&db.Container{
+		ContainerID:  "ctr-1",
+		ImageRef:     "localhost:5000/team/app:latest",
+		ImageDigest:  sql.NullString{String: "localhost:5000/team/app@" + digest, Valid: true},
+		PlatformOS:   sql.NullString{String: "linux", Valid: true},
+		PlatformArch: sql.NullString{String: "amd64", Valid: true},
+	})
+
+	if target.RunningDigest != digest {
+		t.Errorf("running digest = %q, want %q", target.RunningDigest, digest)
+	}
+
+	if len(target.Platforms) != 1 || target.Platforms[0].RunningDigest != digest {
+		t.Errorf("platforms = %+v, want one carrying %q", target.Platforms, digest)
+	}
+}
+
+func TestRunningIsCurrent(t *testing.T) {
+	t.Parallel()
+
+	const (
+		remote = "sha256:platform"
+		index  = "sha256:index"
+	)
+
+	cases := []struct {
+		name    string
+		running string
+		index   string
+		want    bool
+	}{
+		{name: "platform manifest", running: remote, index: index, want: true},
+		{name: "index", running: index, index: index, want: true},
+		{name: "repo digest of the index", running: "app@" + index, index: index, want: true},
+		{name: "single-arch, no index", running: remote, want: true},
+		{name: "different digest", running: "sha256:other", index: index},
+		{name: "nothing running", running: "", index: index},
+		{name: "empty index never matches an empty running digest", running: "", index: ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := checkmodel.RunningIsCurrent(tc.running, remote, tc.index)
+			if got != tc.want {
+				t.Errorf(
+					"RunningIsCurrent(%q, %q, %q) = %v, want %v",
+					tc.running,
+					remote,
+					tc.index,
+					got,
+					tc.want,
+				)
+			}
+		})
+	}
 }

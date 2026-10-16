@@ -226,3 +226,42 @@ func TestContainersGet_ImageFacts(t *testing.T) {
 		requireImageFacts(t, rec.Body.Bytes(), tc)
 	}
 }
+
+// TestContainersList_ImageDigestIsBare: the row keeps the repo digest the agent picked from
+// RepoDigests, and the API serves its bare form — the one every other digest takes, and the one the
+// console's formatter expects. Served raw, a registry with a port rendered as "sha256:localhost…".
+func TestContainersList_ImageDigestIsBare(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	queries := dbtest.Queries(t)
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID: "ctr-local-registry",
+		ImageRef:    "localhost:5000/team/app:latest",
+		ImageDigest: sql.NullString{String: "localhost:5000/team/app@" + digest, Valid: true},
+		Status:      "running",
+	})
+
+	hdl := containers.New(queries, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/containers",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	body := apitest.Decode[struct {
+		Items []struct {
+			ImageDigest string `json:"imageDigest"`
+		} `json:"items"`
+	}](t, rec)
+
+	if len(body.Items) != 1 || body.Items[0].ImageDigest != digest {
+		t.Errorf("items = %+v, want one whose imageDigest is %q", body.Items, digest)
+	}
+}

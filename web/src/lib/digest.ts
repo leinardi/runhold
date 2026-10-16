@@ -9,10 +9,13 @@
  * (at your option) any later version.
  */
 
+// A repo digest (repo@sha256:…) is shortened to its digest: the repository is not part of the
+// image's identity, and prefixing "sha256:" onto a registry host would print "sha256:localhost…".
 export function formatDigest(digest: string | null | undefined): string {
   if (!digest || digest === '—') return '—'
 
-  const normalized = digest.startsWith('sha256:') ? digest : `sha256:${digest}`
+  const bare = digest.slice(digest.lastIndexOf('@') + 1)
+  const normalized = bare.startsWith('sha256:') ? bare : `sha256:${bare}`
   const hash = normalized.slice(7)
   if (hash.length <= 13) return normalized
 

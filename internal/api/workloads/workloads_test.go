@@ -59,6 +59,7 @@ type workloadJSON struct {
 	ReplicasRunning *int64   `json:"replicasRunning"`
 	ImageRef        string   `json:"imageRef"`
 	ImageState      string   `json:"imageState"`
+	ImageDigest     *string  `json:"imageDigest"`
 	RemoteDigest    *string  `json:"remoteDigest"`
 	ImageRefs       []string `json:"imageRefs"`
 	UpdateState     *string  `json:"updateState"`
@@ -1261,6 +1262,7 @@ type containerSeed struct {
 	nodeID         string
 	exitCode       *int64
 	startError     string
+	imageDigest    string
 }
 
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
@@ -1329,6 +1331,7 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 		NodeID:      sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
 		Error:       sql.NullString{String: seed.startError, Valid: seed.startError != ""},
 		ExitCode:    exitCodeOf(seed.exitCode),
+		ImageDigest: sql.NullString{String: seed.imageDigest, Valid: seed.imageDigest != ""},
 	})
 }
 

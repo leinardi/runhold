@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
@@ -536,7 +537,7 @@ func composeCheckTarget(target *composeTarget) checkmodel.CheckTarget {
 		ID:            target.id,
 		Name:          target.project + "/" + target.service,
 		ImageRef:      target.imageRef,
-		RunningDigest: target.imageDigest,
+		RunningDigest: image.DigestOf(target.imageDigest),
 		Labels:        target.labels,
 	}
 }

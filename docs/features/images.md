@@ -150,6 +150,14 @@ Heads-up:
 - A multi-arch tag may have a top-level index digest and per-platform image digests.
 - Comparing the wrong digest can show false positives or false negatives.
 
+Rule: a workload's running digest is current when it equals either the platform digest or the
+index digest the latest check resolved for its platform. What a workload runs can be either,
+depending on how its image was pinned or pulled — a container's repo digests and a service pinned
+by `docker stack deploy` usually name the index — so matching only one of the two reports a current
+image as outdated. Digests are compared bare
+(`sha256:...`): a container's repo digest (`repo@sha256:...`) names the same image as its bare
+digest, and the API serves every running digest in the bare form.
+
 ### 9.8 Registry Authentication
 
 Support credentials for:

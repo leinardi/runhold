@@ -86,3 +86,61 @@ func TestWorkloads_RemoteDigestComesFromTheCheck(t *testing.T) {
 		}
 	}
 }
+
+// TestWorkloads_RepoDigestOnTheIndexReadsCurrentAndUniform: a container's digest arrives as the repo
+// digest the agent picked from RepoDigests, and two instances on the same image can carry it under
+// different repositories. The workload compares it bare: both instances run one image, the digest
+// it serves is bare, and a repo digest naming the index the check resolved is current.
+func TestWorkloads_RepoDigestOnTheIndexReadsCurrentAndUniform(t *testing.T) {
+	t.Parallel()
+
+	const (
+		platformDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		indexDigest    = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	)
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-1", name: "media-web-1", project: "media", service: "web",
+		image: "nginx:1", status: "running", imageDigest: "nginx@" + indexDigest,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-2", name: "media-web-2", project: "media", service: "web",
+		image: "nginx:1", status: "running", imageDigest: "mirror.example/nginx@" + indexDigest,
+	})
+
+	now := time.Now().UTC().Unix()
+
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:1",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: platformDigest, Valid: true},
+		IndexDigest:   sql.NullString{String: indexDigest, Valid: true},
+		LastCheckAt:   now,
+		LastSuccessAt: sql.NullInt64{Int64: now, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seed image check: %v", err)
+	}
+
+	items := listWorkloads(t, queries, "").Items
+	if len(items) != 1 {
+		t.Fatalf("workloads = %v, want one", namesOf(items))
+	}
+
+	wkl := items[0]
+
+	if wkl.ImageState != "uniform" {
+		t.Errorf("imageState = %q, want uniform", wkl.ImageState)
+	}
+
+	if wkl.ImageDigest == nil || *wkl.ImageDigest != indexDigest {
+		t.Errorf("imageDigest = %v, want the bare %q", wkl.ImageDigest, indexDigest)
+	}
+
+	if wkl.UpdateState == nil || *wkl.UpdateState != "current" {
+		t.Errorf("updateState = %v, want current", wkl.UpdateState)
+	}
+}

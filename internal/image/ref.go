@@ -155,3 +155,18 @@ func BaseRef(ref Ref) string {
 
 	return builder.String()
 }
+
+// DigestOf returns the bare digest (algorithm:hex) a value names, whether the value is already bare
+// or is a repo digest of the form repo@algorithm:hex. Empty in, empty out.
+//
+// Digests reach the controller in both forms: a container's comes from its image's RepoDigests and
+// names the repository, while a Swarm task's, a service's and a registry's are bare. Equal digests
+// in different forms are still the same image, so every comparison goes through this one spelling.
+func DigestOf(value string) string {
+	at := strings.LastIndexByte(value, '@')
+	if at < 0 {
+		return value
+	}
+
+	return value[at+1:]
+}

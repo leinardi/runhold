@@ -609,7 +609,9 @@ components:
         imageDigest:
           type: string
           nullable: true
-          description: Running image digest (populated when agent reports RepoDigests, v0.2+).
+          description: >-
+            Running image digest, bare (sha256:...), taken from the image's repo digests. Null when
+            the agent reported none.
         repoDigests:
           type: array
           nullable: true

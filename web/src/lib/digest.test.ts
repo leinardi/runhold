@@ -23,4 +23,9 @@ describe('formatDigest', () => {
     expect(formatDigest(`sha256:${'a'.repeat(60)}beef`)).toBe('sha256:aaaaaaaaa…beef')
     expect(formatDigest(`sha256:${'a'.repeat(60)}cafe`)).toBe('sha256:aaaaaaaaa…cafe')
   })
+
+  it('shortens a repo digest to its digest, registry port included', () => {
+    expect(formatDigest(`localhost:5000/team/app@sha256:${'a'.repeat(60)}beef`)).toBe('sha256:aaaaaaaaa…beef')
+    expect(formatDigest('nginx@sha256:abc')).toBe('sha256:abc')
+  })
 })

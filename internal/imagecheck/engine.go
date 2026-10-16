@@ -566,14 +566,16 @@ func isPolicyGated(resolveRef image.Ref, policy *labels.Policy) bool {
 
 func computeState(
 	policy *labels.Policy,
-	runningDigest, remoteDigest, imageRef string,
+	runningDigest string,
+	remote *registry.RemoteDigest,
+	imageRef string,
 ) (updateState, reason string) {
 	if policy.Update == labels.UpdateMonitorOnly {
 		return checkmodel.StateMonitor, "monitor-only policy; showing status without updating"
 	}
 
-	if runningDigest != "" && runningDigest == remoteDigest {
-		return checkmodel.StateCurrent, "running digest matches remote digest; image is up to date"
+	if checkmodel.RunningIsCurrent(runningDigest, remote.Digest, remote.IndexDigest) {
+		return checkmodel.StateCurrent, "running digest matches the remote platform or index digest; image is up to date"
 	}
 
 	return checkmodel.StateUpdateAvailable, fmt.Sprintf(

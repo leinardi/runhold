@@ -30,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
@@ -420,8 +421,10 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 		g.labels = cont.Labels.String
 	}
 
-	if cont.ImageDigest.Valid && cont.ImageDigest.String != "" {
-		g.digests = append(g.digests, cont.ImageDigest.String)
+	// Bare, like a service's and a task's: a container's digest comes from its image's RepoDigests,
+	// and the repository prefix would make two containers on the same image read as mixed.
+	if digest := image.DigestOf(cont.ImageDigest.String); digest != "" {
+		g.digests = append(g.digests, digest)
 	}
 
 	if g.states == nil {

@@ -3745,7 +3745,7 @@ export interface components {
             error?: string | null;
             /** Format: date-time */
             collectedAt: string;
-            /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
+            /** @description Running image digest, bare (sha256:...), taken from the image's repo digests. Null when the agent reported none. */
             imageDigest?: string | null;
             /** @description Every repo digest the agent's image inspect reported for the image this container runs. Null when there are none (a locally built image has none) or the agent could not inspect the image. */
             repoDigests?: string[] | null;

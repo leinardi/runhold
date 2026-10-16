@@ -87,12 +87,16 @@ func TargetFromService(svc *db.Service) CheckTarget {
 // to infer and no task to infer it from. A container whose platform was not collected supplies no
 // platform set at all — the engine then falls back to the default platform, and the set is not
 // authoritative, which is what keeps reconciliation from deleting a row on a guess.
+//
+// The running digest is the bare form of the container's repo digest, the spelling a Swarm task and
+// a registry check use, so it compares as the same image wherever it is compared.
 func TargetFromContainer(cont *db.Container) CheckTarget {
+	running := image.DigestOf(cont.ImageDigest.String)
 	target := CheckTarget{
 		ID:            cont.ContainerID,
 		Name:          cont.Name,
 		ImageRef:      cont.ImageRef,
-		RunningDigest: cont.ImageDigest.String,
+		RunningDigest: running,
 		Labels:        cont.Labels.String,
 	}
 
@@ -103,7 +107,7 @@ func TargetFromContainer(cont *db.Container) CheckTarget {
 				OS:   cont.PlatformOS.String,
 				Arch: cont.PlatformArch.String,
 			},
-			RunningDigest: cont.ImageDigest.String,
+			RunningDigest: running,
 		}}
 		// One container is one platform, and it is the whole truth about this target — but not
 		// about the image_checks rows for its reference, which a Swarm service may share. Nothing

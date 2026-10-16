@@ -104,7 +104,7 @@ func (eng *Engine) resolvePerPlatform(
 			platResult.UpdateState, platResult.Reason = computeState(
 				policy,
 				runningDigest,
-				remote.Digest,
+				&remote,
 				target.ImageRef,
 			)
 		}

@@ -218,3 +218,53 @@ func TestDecisionForState_MajorAvailableIsInformational(t *testing.T) {
 		checkmodel.DecisionForState(checkmodel.StateMajorAvailable, ""),
 	)
 }
+
+// TestDeriveForTarget_EitherDigestOfTheCheckIsCurrent: a check resolves the platform manifest and
+// the manifest list above it, and a workload running either one runs the image the tag names now —
+// in either spelling, since a container's digest arrives as a repo digest. Anything else is an
+// update.
+func TestDeriveForTarget_EitherDigestOfTheCheckIsCurrent(t *testing.T) {
+	t.Parallel()
+
+	const indexDigest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+	check := &db.ImageCheck{
+		RemoteDigest:  sql.NullString{String: remoteDigest, Valid: true},
+		IndexDigest:   sql.NullString{String: indexDigest, Valid: true},
+		LastCheckAt:   1_700_000_000,
+		LastSuccessAt: sql.NullInt64{Int64: 1_700_000_000, Valid: true},
+	}
+
+	tests := []struct {
+		name    string
+		running string
+		want    string
+	}{
+		{name: "the platform manifest", running: remoteDigest, want: checkmodel.StateCurrent},
+		{name: "the index", running: indexDigest, want: checkmodel.StateCurrent},
+		{
+			name:    "the index as a repo digest",
+			running: "localhost:5000/team/app@" + indexDigest,
+			want:    checkmodel.StateCurrent,
+		},
+		{name: "another digest", running: runningDigest, want: checkmodel.StateUpdateAvailable},
+		{name: "nothing known", running: "", want: checkmodel.StateUpdateAvailable},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := checkmodel.CheckTarget{
+				ID:            "ctr-a",
+				Name:          "ctr-a",
+				ImageRef:      "localhost:5000/team/app:latest",
+				RunningDigest: tc.running,
+			}
+
+			state, _, _ := imagestate.DeriveForTarget(&target, check, nil, labels.Defaults{})
+
+			assert.Equal(t, tc.want, state)
+		})
+	}
+}

@@ -91,6 +91,41 @@ func TestCheckImage_ComposeTargetIsCheckedOnItsOwnPlatform(t *testing.T) {
 	}
 }
 
+// TestCheckImage_ContainerOnTheIndexDigestIsCurrent: a container's running digest comes from its
+// image's RepoDigests, which names the repository and usually the manifest list rather than the
+// platform's manifest. The check resolves both; a container running the index the tag names now is
+// up to date, not one platform-manifest comparison away from "update available".
+func TestCheckImage_ContainerOnTheIndexDigestIsCurrent(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+	client := &fakeRegistryClient{
+		remote: registry.RemoteDigest{Digest: "sha256:platform", IndexDigest: "sha256:index"},
+	}
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+	target := checkmodel.TargetFromContainer(&db.Container{
+		ContainerID:  "ctr-index",
+		Name:         "media-web-1",
+		ImageRef:     "nginx:latest",
+		ImageDigest:  sql.NullString{String: "nginx@sha256:index", Valid: true},
+		PlatformOS:   sql.NullString{String: "linux", Valid: true},
+		PlatformArch: sql.NullString{String: "amd64", Valid: true},
+	})
+
+	result, err := eng.CheckImage(context.Background(), &target)
+	if err != nil {
+		t.Fatalf("CheckImage: %v", err)
+	}
+
+	if result.UpdateState != checkmodel.StateCurrent {
+		t.Errorf(
+			"state = %q, want current: the container runs the index the tag names",
+			result.UpdateState,
+		)
+	}
+}
+
 func TestCheckImage_ComposeTargetWithNoPlatformFallsBackWithoutClaimingAuthority(t *testing.T) {
 	t.Parallel()
 

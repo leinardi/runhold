@@ -270,3 +270,28 @@ func TestBaseRef(t *testing.T) {
 	// Both have the same base ref regardless of digest.
 	assert.Equal(t, image.BaseRef(ref1), image.BaseRef(ref2))
 }
+
+func TestDigestOf(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "bare digest", input: digest, want: digest},
+		{name: "repo digest", input: "nginx@" + digest, want: digest},
+		{name: "registry with a port", input: "localhost:5000/team/app@" + digest, want: digest},
+		{name: "empty", input: "", want: ""},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tc.want, image.DigestOf(tc.input))
+		})
+	}
+}

@@ -34,6 +34,7 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/runtimestats"
 )
@@ -263,8 +264,10 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 		rec.ImageID = &row.ImageID.String
 	}
 
+	// Bare, the form every other digest the API serves takes: the row keeps the repo digest the
+	// agent picked from RepoDigests, whose repository the repoDigests list already names.
 	if row.ImageDigest.Valid {
-		rec.ImageDigest = &row.ImageDigest.String
+		rec.ImageDigest = new(image.DigestOf(row.ImageDigest.String))
 	}
 
 	if row.HealthStatus.Valid {
