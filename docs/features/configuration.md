@@ -153,8 +153,13 @@ means "no authentication".
 | --- | --- | --- |
 | `reverse_proxy` | Trust the user header set by an upstream proxy | non-empty `server.trusted_proxies`; `role_map` values must be `viewer` or `admin` |
 | `local_admin` | HTTP Basic against a bcrypt password file | `local_admin.password_file` |
-| `api_tokens` | Bearer tokens read from files | at least one `api_tokens[]` entry with `name`, `role` (`viewer`/`admin`), `token_file` |
+| `api_tokens` | Bearer tokens read from files; API only, the console cannot sign in | at least one `api_tokens[]` entry with `name`, `role` (`viewer`/`admin`), `token_file` |
 | `none` | Authentication disabled; every request is an anonymous admin | — (logs a startup warning; development only) |
+
+`api_tokens` is an API-only mode for the first release. A browser has no way to present a bearer
+token — the console has no token-entry screen — so in this mode the web console cannot be used;
+automation and scripts can. Pick `local_admin` or `reverse_proxy` for a controller people operate
+through the console. A token-entry screen is later work.
 
 A config path passed with `-config` must exist: a missing file is a startup error, not a fall-back
 to defaults. Without `-config`, only defaults and environment variables apply, so

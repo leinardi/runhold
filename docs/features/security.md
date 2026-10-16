@@ -25,7 +25,9 @@ Recommended options:
 - Reverse proxy authentication.
 - OIDC.
 - Local admin user as a bootstrap/simple mode.
-- API tokens for automation.
+- API tokens for automation. This mode is API-only for the first release: a browser cannot present
+  a bearer token, so the console cannot be used in it (see
+  [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
 
 OIDC should be supported as the preferred multi-user authentication integration after the
 bootstrap/simple mode.
@@ -153,7 +155,7 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 | View settings |  | ✓ |
 
 OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at
-issuance.
+issuance; they are for automation only, since the console has no way to sign in with one.
 
 "View settings" covers every Settings section that reads the controller's configuration or acts on
 it — authentication, RBAC, agents, registries, notifications, maintenance, terminal policy and audit

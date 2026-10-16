@@ -181,15 +181,20 @@ section opens Appearance. The sidebar entry and `g s` stay for every role.
 
 Read-only: one `.set-row` with the configured **Auth mode** (`ServerInfo.authMode`) — reverse proxy
 (trusted header), local admin (bcrypt password file), API tokens (bearer token files) or none
-(development only). In reverse-proxy mode a second row names the trusted header that carries the
-username. The mode is set in the controller's config file ([Configuration § Authentication
-Mode](../configuration.md#1311-authentication-mode-authmode)); there is no in-console editor.
+(development only). API tokens is API-only for the first release: the console has no way to
+present a bearer token, so in practice this section shows that mode only in the demo or behind
+something in front of the controller that supplies the token. In reverse-proxy mode a second row
+names the trusted header that carries the username. The mode is set in the controller's config file
+([Configuration § Authentication Mode](../configuration.md#1311-authentication-mode-authmode));
+there is no in-console editor.
 
 ### RBAC
 
 Read-only: the role each actor holds, derived from the auth mode — one row per API token name in
 `api_tokens` mode, one per role-map actor in `reverse_proxy` mode, each with an Admin or Viewer
-role. A mode with no role assignments shows an empty state instead of an empty table.
+role. The token rows are seen in practice only in the demo or behind something that supplies the
+token, since `api_tokens` is API-only. A mode with no role assignments shows an empty state instead
+of an empty table.
 
 ### Maintenance config source
 

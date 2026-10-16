@@ -74,7 +74,8 @@ auth:
     password_file: /run/secrets/runhold_admin_password
 ```
 
-API tokens for automation (role assigned at issuance):
+API tokens for automation (role assigned at issuance). The mode is API-only for the first release:
+the console cannot sign in with a bearer token.
 
 ```yaml
 auth:

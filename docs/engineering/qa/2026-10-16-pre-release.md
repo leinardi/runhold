@@ -91,7 +91,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   `serviceId` / `taskId` (`web/src/composables/useContainerWorkloads.ts:115`). It also sends
   `finishedAt`, which the spec lacks — the response-parity test did not catch either drift.
 - **Evidence:** verified (live API).
-- **Status:** Open.
+- **Status:** Fixed in e25fa3f4.
 
 ### QA-02: container start time, finish time and exit code are always null
 
@@ -101,7 +101,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   container Failed — jobs that exited 0 and tasks replaced by a normal restart included
   (`web/src/lib/containerStatus.ts`).
 - **Evidence:** verified (live API).
-- **Status:** Open.
+- **Status:** Fixed in f746928b.
 
 ### QA-03: Compose and standalone workloads can never read "current"
 
@@ -112,7 +112,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** `checkDigestState` (`internal/imagestate/imagestate.go:269`) compares the running value
   in `repo@sha256:…` form with the remote `sha256:…`.
 - **Evidence:** code read and API values.
-- **Status:** Open.
+- **Status:** Fixed in 70853b75.
 
 ### QA-04: the Volumes tab shows only the first 100 volumes
 
@@ -121,7 +121,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** `listVolumes` is called with no limit and the server defaults to 100
   (`web/src/pages/ResourcesPage.vue:205`, `web/src/composables/useCommandRegistry.ts:364`).
 - **Evidence:** verified (live API: 100 items, `total` 961).
-- **Status:** Open.
+- **Status:** Fixed in 1a553f52.
 
 ### QA-05: Activity Export does not open on a mouse click
 
@@ -150,7 +150,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   [Panels and overlays](../../features/ui/panels-and-overlays.md) both say the shell exits on
   end-of-input, which a TTY shell does not.
 - **Evidence:** observed (`docker top`).
-- **Status:** Open.
+- **Status:** Fixed in c3bf33f0.
 
 ### QA-08: a Swarm service waiting to be scheduled reads "Failed"
 
@@ -160,7 +160,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** `swarmStatus` returns failed whenever no replica runs
   (`internal/api/workloads/derive.go`).
 - **Evidence:** observed.
-- **Status:** Open.
+- **Status:** Fixed in 6b984545.
 
 ### QA-09: the page is stale after a Compose refresh
 
@@ -169,7 +169,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   says "updated, digest unreadable" although Docker reports the repo digest. May share a cause with
   QA-03.
 - **Evidence:** observed.
-- **Status:** Open.
+- **Status:** Fixed in 27c70fa5.
 
 ### QA-10: the Networks "Safe to remove" column ignores the server
 
@@ -189,7 +189,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   its Compose and standalone containers are `update-available`. Each reference and its
   `tag@sha256` form are separate rows, the digest row with no state.
 - **Evidence:** observed.
-- **Status:** Open. The Pinned half waits on D-1.
+- **Status:** Fixed in f005eeb8 and ea653e1a.
 
 ### QA-12: image scan and digest refresh misreport Swarm services and their scope
 
@@ -199,14 +199,14 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** a resolved `tag@digest` lands in `ClassNotEligible` → "up to date"
   (`internal/maintenance/runner.go:930`) instead of `ClassDigestOnlyPinned`.
 - **Evidence:** observed.
-- **Status:** Open. Waits on D-1, which changes what these services are.
+- **Status:** Fixed in f005eeb8 and c2bd8284.
 
 ### QA-13: run reports name the agent, not the node
 
 - **Observed:** the NODE column of the digest-refresh and image-scan dry-run sheets and their last
   run outcome shows a truncated agent UUID (`f1d3bebc-2b5`); the prune dry run shows `ch7`.
 - **Evidence:** observed.
-- **Status:** Open.
+- **Status:** Fixed in 80b811ba.
 
 ### QA-14: global services report zero desired replicas
 
@@ -215,7 +215,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** `resolveServiceMode` never sets `desired` for global modes
   (`internal/dockerclient/services.go:394`).
 - **Evidence:** observed.
-- **Status:** Open.
+- **Status:** Fixed in 77938042.
 
 ### QA-15: workload cards disable Logs and Restart for single-container workloads
 
@@ -269,7 +269,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
 - **Cause:** the wrong-password branch of `internal/auth/localadmin/localadmin.go:80` skips the
   header set at :70.
 - **Evidence:** observed (curl).
-- **Status:** Open.
+- **Status:** Fixed in 7fcfb988.
 
 ### QA-21: failed authentication is neither throttled nor logged
 
@@ -278,7 +278,7 @@ QA-19 still gives the console an honest "authentication required" state instead 
   after 10 attempts. A user header from an untrusted peer in `reverse_proxy` mode is also dropped
   silently, which hides a common misconfiguration (`localhost` arriving over `::1`).
 - **Evidence:** observed (curl).
-- **Status:** Open. Read the `trust-boundary` skill first.
+- **Status:** Fixed in 7fcfb988.
 
 ### QA-22: the terminal does not take focus
 
@@ -334,13 +334,13 @@ QA-19 still gives the console an honest "authentication required" state instead 
 
 - **Observed:** see D-2.
 - **Evidence:** observed (API).
-- **Status:** Open.
+- **Status:** Fixed in ce7fc271.
 
 ### QA-29: a viewer can read Settings
 
 - **Observed:** see D-3.
 - **Evidence:** observed (auth controllers).
-- **Status:** Open. Read the `trust-boundary` skill first.
+- **Status:** Fixed in 98be68d4.
 
 ## Low
 
@@ -350,21 +350,21 @@ QA-19 still gives the console an honest "authentication required" state instead 
 | QA-31 | A paused update disables Restart with "Update in progress — wait for completion"; a paused update never completes on its own. | `web/src/components/WorkloadCard.vue:135`, `workloads.json` `inFlight` | Open |
 | QA-32 | The workload card shows Node(s) "—" for a failed service whose detail lists `ch7`. | workload list | Open |
 | QA-33 | Dates use the browser's locale ("16 ott 2026", "16/10/2026") in an English UI; [Theming and i18n](../../features/ui/theming-and-i18n.md) formats through the i18n locale. | `useTimeFormat.ts:43,74`, `eventFormat.ts:21`, `logsRange.ts:25` | Open |
-| QA-34 | Terminal audit events have no `targetName`; Activity shows a truncated container ID. | terminal audit | Open |
+| QA-34 | Terminal audit events have no `targetName`; Activity shows a truncated container ID. | terminal audit | Fixed in 80b811ba |
 | QA-35 | Many audit actions fall back to a 1 px dot icon (`network.remove`, `config.remove`, `container.stop`, `job.dry_run`, `job.run`, `compose.refresh_digest`, …). | `web/src/components/ActivityRow.vue:47` | Open |
 | QA-36 | The account chip has a chevron but no handler or menu ([Navigation](../../features/ui/navigation.md) promises session controls); its aria-label is hard-coded English. | `web/src/layouts/Topbar.vue:255` | Open |
 | QA-37 | A dry-run prune reads "would reclaim 15.1 GB · 687 removed" in Activity; its `job.dry_run` audit records `updated: 1`; node "Recent node events" shows it as a plain `node.prune` ✓. | `web/src/lib/auditOutcome.ts:284` | Open |
 | QA-38 | Maintenance copy: policy shows a raw Go duration ("unused ≥ 168h0m0s"); "18 across 1 nodes"; the prune sheet says "27 unused images" under a dangling-only policy; the Swarm-only digest-refresh footer says "won't change your Compose files". | `maintenance.json:143` | Open |
 | QA-39 | Invisible `.tip` tooltips widen the Maintenance page sideways (41 px at 1440, 52 px at 768). | `web/src/styles/overflow.css:151` | Open |
 | QA-40 | The Secrets Labels column is always "—" by design (`kinds.ts:259`) but reads as "no labels". | `kinds.ts:259` | Open |
-| QA-41 | No security headers on HTML, assets or API (CSP / `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`); `/assets/` serves a directory listing. | `internal/server` | Open |
-| QA-42 | HTTP edges: unknown `/api/*` answers plain-text 404, not the error envelope; `HEAD /api/me` is 405; a Bearer 401 has no `WWW-Authenticate: Bearer`; API JSON has no `Cache-Control: no-store`; hashed assets have no long-lived cache header. | `internal/server` | Open |
+| QA-41 | No security headers on HTML, assets or API (CSP / `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`); `/assets/` serves a directory listing. | `internal/server` | Fixed in 20184149 |
+| QA-42 | HTTP edges: unknown `/api/*` answers plain-text 404, not the error envelope; `HEAD /api/me` is 405; a Bearer 401 has no `WWW-Authenticate: Bearer`; API JSON has no `Cache-Control: no-store`; hashed assets have no long-lived cache header. | `internal/server` | Fixed in 7fcfb988 and 20184149 |
 | QA-43 | The terminal replica picker lists tasks by service ID (`qfbpfv4j….1`) instead of `rhlab_replicated-shell.1 on ch7`; global and job task names keep their node ID on container cards. | terminal panel, container cards | Open |
-| QA-44 | `rhlab-start-failed` (created, exit 127, missing entrypoint) reads Pending; the start error is shown nowhere. | container status | Open |
-| QA-45 | `rhlab_job-fail` reads "Exited" on Workloads but is a Failed tasks problem on the Dashboard. | workload status | Open |
-| QA-46 | Searching Workloads for a project name finds nothing, against [Workloads](../../features/ui/workloads.md) saying the project is searchable. | `internal/api/workloads/handler.go:415` | Open |
-| QA-47 | `network.remove` audit has `nodeId: null` for a node-local bridge network, so the node's events miss it. | network removal audit | Open |
-| QA-48 | The consumers drawer for `rhlab_appnet` says "41 workloads declare this network": 24 task containers plus 17 services. | consumers drawer | Open |
+| QA-44 | `rhlab-start-failed` (created, exit 127, missing entrypoint) reads Pending; the start error is shown nowhere. | container status | Fixed in f746928b |
+| QA-45 | `rhlab_job-fail` reads "Exited" on Workloads but is a Failed tasks problem on the Dashboard. | workload status | Fixed in 6b984545 |
+| QA-46 | Searching Workloads for a project name finds nothing, against [Workloads](../../features/ui/workloads.md) saying the project is searchable. | `internal/api/workloads/handler.go:415` | Fixed in 85a4f45d |
+| QA-47 | `network.remove` audit has `nodeId: null` for a node-local bridge network, so the node's events miss it. | network removal audit | Fixed in 80b811ba |
+| QA-48 | The consumers drawer for `rhlab_appnet` says "41 workloads declare this network": 24 task containers plus 17 services. | consumers drawer | Fixed in 85a4f45d |
 | QA-49 | Copy and accessibility nits: the toast's "View in activity" overlaps its ✕; rollout detail repeats "Update completed · update completed"; container remove dialog says "USED BY" the container itself; log search does not highlight matches; confirm dialogs and the "All projects" menu item have no accessible name; Activity search has two clear buttons; Settings → Authentication repeats its sentence; the status popover's "Audit sinks: none configured" alarms and "Last scan" is ambiguous; unknown `?section=` and `/resources/<tab>` silently fall back; a missing workload gets a bare line instead of the empty state; the dashboard maintenance row omits the project; the collapsed sidebar hides attention badges; compact density changes nothing on workload cards. | various | Open |
 
 ## To investigate
