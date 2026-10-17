@@ -249,15 +249,15 @@ Features:
   is advisory, and **Unknown** never permits removal). Removability is an explicit allowlist:
   built-in network drivers at `local`/`swarm` scope, `local`-driver volumes at `local` scope, and
   Swarm configs and secrets. Everything else — plugin drivers, `global` scope, the Swarm ingress
-  network, Docker's predefined `bridge`/`host`/`none` — stays observable with the removal action
-  disabled and the reason shown. Dispatch is routed by Docker **scope**, not by the inventory row's
-  `agent_id`, which names only the last agent to report the object: `local`-scope networks and
-  volumes run on the owning node, `swarm`-scope objects on a confirmed manager. A volume is
-  addressed, leased, quarantined and audited by `(node, name)`, since the same name routinely names
-  different data on different nodes. Manual removal may override `runhold.prune.protect` with an
-  admin confirmation, which emits a `prune.protect_override` audit event — the same rule that
-  already governed scheduled prune, now enforced (and recorded) for container and service removal
-  too.
+  network and gateway bridge, Docker's predefined `bridge`/`host`/`none` — stays observable with
+  the removal action disabled and the reason shown. Dispatch is routed by Docker **scope**, not by
+  the inventory row's `agent_id`, which names only the last agent to report the object:
+  `local`-scope networks and volumes run on the owning node, `swarm`-scope objects on a confirmed
+  manager. A volume is addressed, leased, quarantined and audited by `(node, name)`, since the same
+  name routinely names different data on different nodes. Manual removal may override
+  `runhold.prune.protect` with an admin confirmation, which emits a `prune.protect_override` audit
+  event — the same rule that already governed scheduled prune, now enforced (and recorded) for
+  container and service removal too.
 - Compose container actions (restart, stop, remove). **Landed (Phase 4)** — instance-scoped by
   default, each behind the canonical dangerous-action preflight, with "all instances" as a separate
   confirmed sequential run whose rules (up-front refusal, frozen target set, continue-on-failure,

@@ -95,12 +95,13 @@ function removeBlockedReason(row: RemovableRow): string {
 // offering a viewer a destructive button that ends in a 403 after a full preflight is worse than
 // telling them up front why it is unavailable.
 //
-// A decided "in use" blocks here too, with the consumers named in the tooltip: there is nothing to
-// review in a preflight that could only say no (layout.md § Alert dialogs). Unknown safety, an
-// unsupported kind and the protect label still open it, where the operator reads the server's own
-// reason — or, for the label, may override it.
+// A decided "in use" blocks here too, with the consumers named in the tooltip, and so does an object
+// the server says Runhold cannot remove at all, with the server's reason: there is nothing to review
+// in a preflight that could only say no (layout.md § Alert dialogs). Unknown safety and the protect
+// label still open it, where the operator reads the server's own reason — or, for the label, may
+// override it.
 function canAttemptRemoval(row: RemovableRow): boolean {
-  return isAdmin.value && row.safeToRemove !== 'in-use'
+  return isAdmin.value && row.removalEligible && row.safeToRemove !== 'in-use'
 }
 </script>
 
@@ -228,6 +229,8 @@ function canAttemptRemoval(row: RemovableRow): boolean {
                 <SafeToRemoveCell
                   :safe-to-remove="row.safeToRemove"
                   :unknown-reason="row.unknownReason"
+                  :removal-eligible="row.removalEligible"
+                  :removal-blocked-reason="row.removalBlockedReason"
                 />
               </td>
               <td

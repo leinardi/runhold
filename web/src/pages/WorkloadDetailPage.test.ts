@@ -163,6 +163,11 @@ vi.mock('@/api/nodes', async (importOriginal) => ({
   listNodes: vi.fn().mockResolvedValue([]),
 }))
 
+vi.mock('@/api/swarmResources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/swarmResources')>()),
+  listNetworks: vi.fn().mockResolvedValue({ items: [{ networkId: 'net-frontend-id', name: 'shop_frontend' }], total: 1 }),
+}))
+
 const globalStubs = {
   ...baseStubs,
   DigestRefreshDialog: true,
@@ -1374,6 +1379,22 @@ describe('WorkloadDetailPage declared labels', () => {
 
     expect(wrapper.findAll('.rt-grid .section-label').map((label) => label.text()))
       .toEqual(['Published ports', 'Networks', 'Mounts'])
+  })
+
+  // Swarm stores the attachment by network id; the row shows the name and the service's VIP on it.
+  it('names a service network from the network list and shows its virtual IP', async () => {
+    const { inspectService } = await import('@/api/services')
+    vi.mocked(inspectService).mockResolvedValueOnce({
+      Spec: { TaskTemplate: { Networks: [{ Target: 'net-frontend-id' }] } },
+      Endpoint: { VirtualIPs: [{ NetworkID: 'net-frontend-id', Addr: '10.0.1.4/24' }] },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const cells = wrapper.findAll('.rt-grid .spectbl tbody td').map((cell) => cell.text())
+    expect(cells).toEqual(expect.arrayContaining(['shop_frontend', '10.0.1.4']))
+    expect(cells).not.toContain('net-frontend-id')
   })
 
   it('shows neither when the workload declares neither', async () => {

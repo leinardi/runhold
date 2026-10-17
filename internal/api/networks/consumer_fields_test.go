@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,6 +72,7 @@ func TestNetworksList_CarriesConsumerAndRemovalFields(t *testing.T) {
 	queries := dbtest.Queries(t)
 	seedNetwork(t, queries, "net-ok", "app_backend", "overlay", "swarm")
 	seedNetwork(t, queries, "net-plugin", "weave0", "weaveworks/net-plugin", "local")
+	seedNetwork(t, queries, "net-gwbridge", "docker_gwbridge", "bridge", "local")
 
 	hdl := networks.New(queries, apitest.TestProjector(queries), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
@@ -107,6 +109,18 @@ func TestNetworksList_CarriesConsumerAndRemovalFields(t *testing.T) {
 
 	if plugin.RemovalBlockedReason == nil || *plugin.RemovalBlockedReason == "" {
 		t.Error("a blocked resource must explain why")
+	}
+
+	// A local bridge by driver and scope, and still Swarm's: the gateway_* endpoints on it are no
+	// container's, so nothing else would stop it reading as unused and removable.
+	gwbridge := byID["net-gwbridge"]
+	if gwbridge.RemovalEligible {
+		t.Error("docker_gwbridge must not be removal-eligible")
+	}
+
+	if gwbridge.RemovalBlockedReason == nil ||
+		!strings.Contains(*gwbridge.RemovalBlockedReason, "Swarm gateway bridge") {
+		t.Errorf("docker_gwbridge must say it is Swarm's, got %v", gwbridge.RemovalBlockedReason)
 	}
 
 	for id, item := range byID {

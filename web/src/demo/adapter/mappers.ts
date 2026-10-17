@@ -75,7 +75,7 @@ export function serviceId(slug: string) { return DATA_SERVICE_IDS.get(slug) ?? s
 const CONTAINER_FULL_IDS = new Map(DL.containers.map(c => [c.id, c.fullId]))
 export function containerId(slug: string) { return CONTAINER_FULL_IDS.get(slug) ?? slugToId('container:' + slug) }
 function taskId(slot: string) { return slugToId('task:' + slot) }
-function networkId(name: string) { return slugToId('network:' + name) }
+export function networkId(name: string) { return slugToId('network:' + name) }
 function configId(name: string) { return slugToId('config:' + name) }
 function secretId(name: string) { return slugToId('secret:' + name) }
 export function auditId(index: number) { return slugToId('audit:' + index) }
@@ -446,13 +446,19 @@ export function toVolume(v: (typeof DL.resources.volumes)[number]): Volume {
   }
 }
 
-export function toConfig(c: (typeof DL.resources.configs)[number]): SwarmConfig {
+// The prototype writes labels as "key=value" strings; the API answers with a map.
+function labelMap(list: readonly string[] | undefined): Record<string, string> {
   const labels: Record<string, string> = {}
-  for (const label of c.labels) {
+  for (const label of list ?? []) {
     const eq = label.indexOf('=')
     if (eq >= 0) labels[label.slice(0, eq)] = label.slice(eq + 1)
     else labels[label] = ''
   }
+  return labels
+}
+
+export function toConfig(c: (typeof DL.resources.configs)[number]): SwarmConfig {
+  const labels = labelMap(c.labels)
   return {
     configId: configId(c.name),
     name: c.name,
@@ -469,7 +475,7 @@ export function toSecret(s: (typeof DL.resources.secrets)[number]): SwarmSecret 
   return {
     secretId: secretId(s.name),
     name: s.name,
-    labels: {},
+    labels: labelMap(s.labels),
     createdAt: fixtureDateToISO(s.created),
     updatedAt: fixtureDateToISO(s.created),
     usedBy: demoConsumers('secret', s.name),

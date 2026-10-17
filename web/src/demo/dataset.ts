@@ -237,6 +237,8 @@ export interface DLSecretEntry {
   name: string
   created: string
   usedBy: number | null
+  /** "key=value" strings, as configs carry them; absent on a secret the prototype labels nothing. */
+  labels?: string[]
   removable: boolean
 }
 

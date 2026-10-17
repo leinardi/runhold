@@ -59,8 +59,11 @@ dropped from a URL that names it:
 
 - **Search** — live substring match against resource name. The `✕` button clears the input.
 - **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current
-  consumers (unused networks, volumes, configs, secrets, or dangling images). Hidden on the
-  **Images** tab. Live count reflects the filtered result.
+  consumers that Runhold may also remove (unused networks, volumes, configs, secrets, or dangling
+  images). A resource the server reports as not removable — Docker's predefined `bridge`, `host`
+  and `none`, the Swarm ingress network and gateway bridge `docker_gwbridge`, a plugin driver — is
+  left out however unused it is. Hidden on the **Images** tab. Live count reflects the filtered
+  result.
 - **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
   references whose last update check failed. The failure is a state of the Update badge and its own
   **Failure** column, never a third verdict; this chip is how an operator finds those rows across a
@@ -75,8 +78,11 @@ dropped from a URL that names it:
   states](error-empty-loading-states.md).
 
 > **Implementation availability:** live as of v0.6. The **Safe to remove** chip shows only
-> resources whose consumer answer is `safe`; `unknown` is excluded, since it means the evidence
-> needed to prove nothing is using the resource was missing.
+> resources whose consumer answer is `safe` and whose `removalEligible` is true; `unknown` is
+> excluded, since it means the evidence needed to prove nothing is using the resource was missing.
+> The **Safe to remove?** column reads **Not removable** (lock icon, the server's
+> `removalBlockedReason` as its tooltip) whenever `removalEligible` is false, whatever the consumer
+> answer, and Remove is disabled with the same reason.
 
 ## Shared actions
 

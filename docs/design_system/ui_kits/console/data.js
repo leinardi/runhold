@@ -1404,7 +1404,7 @@ window.DL = (function() {
        workload list does. `smtp_password` is declared by nothing on purpose — it
        is the unused, safe-to-remove case. */
     secrets: [
-      { name: "pg_password", created: "2026-05-04" },
+      { name: "pg_password", created: "2026-05-04", labels: ["com.docker.stack.namespace=core"] },
       { name: "cf_dns_token", created: "2026-05-04" },
       { name: "registry_token", created: "2026-05-04" },
       { name: "pay_webhook_secret", created: "2026-04-02" },

@@ -248,14 +248,14 @@ const imageRows = computed(() =>
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
 
-// The chip shows only resources nothing is using. `unknown` is deliberately excluded: it means the
-// evidence needed to prove nothing is using the resource was missing, so including it would be the
-// falsely-safe answer the consumer model exists to prevent.
-function isSafe(row: { safeToRemove: SafeToRemove }): boolean {
-  return row.safeToRemove === 'safe'
+// The chip shows only resources nothing is using and Runhold may remove. `unknown` would be the
+// falsely-safe answer the consumer model exists to prevent; an object the server will not remove
+// (`host` is unused, and still not a candidate) is no candidate either.
+function isSafe(row: { safeToRemove: SafeToRemove; removalEligible: boolean }): boolean {
+  return row.removalEligible && row.safeToRemove === 'safe'
 }
 
-function bySafety<T extends { safeToRemove: SafeToRemove }>(rows: T[]): T[] {
+function bySafety<T extends { safeToRemove: SafeToRemove; removalEligible: boolean }>(rows: T[]): T[] {
   return safeOnly.value ? rows.filter(isSafe) : rows
 }
 

@@ -34,6 +34,7 @@ import { agentReadKeys } from '@/api/agentReads'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { listTasks, taskKeys, type Task } from '@/api/tasks'
 import { listNodes, nodeKeys } from '@/api/nodes'
+import { listNetworks, networkKeys } from '@/api/swarmResources'
 import type { Workload } from '@/api/workloads'
 import {
   serviceConfigNames,
@@ -184,7 +185,14 @@ const constraints = computed(() => serviceConstraints(serviceInspect.value))
 const logDriver = computed(() => serviceLogDriver(serviceInspect.value))
 const mounts = computed(() => serviceMounts(serviceInspect.value))
 const ports = computed(() => servicePorts(serviceInspect.value))
-const networks = computed(() => serviceNetworks(serviceInspect.value))
+// The spec names each network by id; the Resources page's network list, from the shared cache,
+// turns it back into the name an operator recognizes.
+const { data: networkList } = useQuery({
+  queryKey: networkKeys.list(),
+  queryFn: ({ signal }) => listNetworks(signal),
+})
+const networkNames = computed(() => new Map((networkList.value?.items ?? []).map(net => [net.networkId, net.name])))
+const networks = computed(() => serviceNetworks(serviceInspect.value, networkNames.value))
 const configNames = computed(() => serviceConfigNames(serviceInspect.value))
 const secretNames = computed(() => serviceSecretNames(serviceInspect.value))
 

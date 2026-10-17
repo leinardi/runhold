@@ -365,7 +365,10 @@ CPU% and memory from `GET /api/services/{id}/stats`. That endpoint samples the s
 task containers through their owning agents while the page is open (polled every 5 s, paused when
 the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no
 history behind these tiles. When some replicas cannot be sampled the section says so rather than
-silently reporting a low figure; a service with no running replica reads `—`.
+silently reporting a low figure; a service with no running replica reads `—`. Each network row
+shows the network's name, resolved from the network list because the service spec stores only the
+network ID (the ID stands in for a network the list does not carry), and the service's virtual IP
+on that network.
 
 The **Event timeline** section no longer reads audit events directly: it consumes
 `GET /api/services/{id}/timeline`, which merges five lanes time-ordered — audit (Runhold

@@ -144,6 +144,7 @@
       "safe": "Safe to remove",
       "inUse": "In use",
       "unknown": "Unknown",
+      "notRemovable": "Not removable",
       "unknownFallback": "Consumer inventory is incomplete for this resource",
       "filterChip": "Safe to remove"
     },

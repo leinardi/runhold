@@ -419,30 +419,46 @@ describe('ResourcesPage consumer safety', () => {
       .toBe('Requires the admin role')
   })
 
-  it('prefers the backend removal-blocked reason over the consumer answer', async () => {
+  // QA-10: the server's "not removable" outranks the consumer answer. An unused predefined network
+  // is not safe to remove, it is not removable at all, and a Remove that could only open a refusal
+  // is not offered.
+  it('reads not removable from the server, over the consumer answer', async () => {
+    sessionState.admin = true
     startTab = 'networks'
     queryItems.networks = [{
-      networkId: 'net-plugin',
-      name: 'weave0',
-      driver: 'weaveworks/net-plugin',
+      networkId: 'net-host',
+      name: 'host',
+      driver: 'host',
       scope: 'local',
       attachable: false,
       internal: false,
       ...safeConsumerBlock,
       removalEligible: false,
-      removalBlockedReason: 'network driver "weaveworks/net-plugin" is not one Runhold supports removing',
+      removalBlockedReason: 'network "host" is predefined by Docker',
     }]
 
     const wrapper = await mountPage(true)
 
-    expect(wrapper.get('tbody td.col-actions')
-      .findComponent({ name: 'BlockedBtn' }).exists()).toBe(false)
+    const cell = wrapper.getComponent({ name: 'SafeToRemoveCell' })
+    expect(cell.text()).toContain('Not removable')
+    expect(cell.text()).not.toContain('Safe to remove')
 
-    return wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click').then(async () => {
-      await flushPromises()
+    const actions = wrapper.get('tbody td.col-actions')
+    expect(actions.find('button.iconact--danger').exists()).toBe(false)
+    expect(actions.findComponent({ name: 'BlockedBtn' }).props('reason'))
+      .toBe('network "host" is predefined by Docker')
+  })
 
-      expect(verdictText()).toContain('weaveworks/net-plugin')
-    })
+  it('leaves a not-removable resource out of the Safe to remove chip', async () => {
+    startTab = 'networks'
+    queryItems.networks = [
+      { ...mixedNetworks[0], networkId: 'net-host', name: 'host', removalEligible: false, removalBlockedReason: 'predefined' },
+      { ...mixedNetworks[0], networkId: 'net-free', name: 'free' },
+    ]
+
+    const wrapper = await mountPage(true)
+
+    expect(wrapper.text()).toMatch(/Safe to remove\s*1/)
   })
 
   it('matches the canonical volume column order and reclaim rendering', async () => {
@@ -529,6 +545,19 @@ describe('ResourcesPage consumer safety', () => {
         'Name', 'Created', 'Used by services', 'Labels', 'Safe to remove?', 'Actions',
       ])
     }
+  })
+
+  // QA-40: a secret's labels are metadata like a config's, never its value. An empty column on every
+  // secret read as "no labels" while the secret carried some.
+  it('lists a secret\'s labels as a config\'s are, and a dash only when it has none', async () => {
+    startTab = 'secrets'
+    queryItems.secrets = [
+      { ...resourceFixtures.secrets[0], secretId: 's-1', name: 'pg_password', labels: { 'com.docker.stack.namespace': 'core' } },
+      { ...resourceFixtures.secrets[0], secretId: 's-2', name: 'smtp_password', labels: {} },
+    ]
+
+    const cells = (await mountPage()).findAll('tbody td[data-label="Labels"]')
+    expect(cells.map((cell) => cell.text())).toEqual(['com.docker.stack.namespace=core', '—'])
   })
 
   // Created is a calendar date, stated in UTC as Settings → Agents' Enrolled is, not localized.
@@ -792,12 +821,11 @@ describe('ResourcesPage removal preflight', () => {
     expect(deleteNetwork).toHaveBeenCalledWith('net-safe', true)
   })
 
-  // A hard block — safety unknown, removal unsupported — is never overridable, protected or not: a
-  // switch meant for the label must not enable a removal the server already refuses for another
-  // reason. A decided "in use" never opens the preflight at all.
+  // Unknown safety is a hard block that is never overridable, protected or not: a switch meant for
+  // the label must not enable a removal the server already refuses for another reason. A decided
+  // "in use" and a removal the server does not support never open the preflight at all.
   it.each([
     ['unknown', { safeToRemove: 'unknown', unknownReason: 'agent "agent-1" has no fresh, complete container inventory' }],
-    ['unsupported', { removalEligible: false, removalBlockedReason: 'network driver "weave" is not one Runhold supports removing' }],
   ])('offers no override on a protected resource whose safety is %s', async (_, block) => {
     vi.mocked(deleteNetwork).mockClear()
     startTab = 'networks'
@@ -817,6 +845,23 @@ describe('ResourcesPage removal preflight', () => {
     confirmButton().click()
     await flushPromises()
     expect(deleteNetwork).not.toHaveBeenCalled()
+  })
+
+  it('offers no removal at all on a protected resource the server will not remove', async () => {
+    startTab = 'networks'
+    sessionState.admin = true
+    queryItems.networks = [{
+      ...mixedNetworks[0],
+      labels: { 'runhold.prune.protect': 'true' },
+      removalEligible: false,
+      removalBlockedReason: 'network driver "weave" is not one Runhold supports removing',
+    }]
+
+    const wrapper = await mountPage(true)
+
+    expect(wrapper.find('tbody td.col-actions button.iconact--danger').exists()).toBe(false)
+    expect(wrapper.get('tbody td.col-actions').findComponent({ name: 'BlockedBtn' }).props('reason'))
+      .toBe('network driver "weave" is not one Runhold supports removing')
   })
 
   it('offers no removal at all on a protected resource that is in use', async () => {

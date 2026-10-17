@@ -80,6 +80,12 @@ var predefinedNetworkNames = map[string]bool{
 	"none":   true,
 }
 
+// swarmGatewayBridge is the bridge Swarm creates on every node to connect overlay-network containers
+// to the host. Docker manages it as it manages ingress: it carries the gateway_* endpoints of every
+// task on the node, and those are not containers in any inventory, so a consumer check reads it as
+// unused while removing it would cut every Swarm task on the node off from the outside.
+const swarmGatewayBridge = "docker_gwbridge"
+
 // Network decides removal support for one network.
 //
 // Routing is by **scope**, not driver: scope is one of local, swarm or global, while drivers are
@@ -97,6 +103,13 @@ func Network(name, driver, scope string, ingress bool) Verdict {
 	if ingress {
 		return blocked(
 			"the Swarm ingress network is managed by Docker and is not removable through Runhold",
+		)
+	}
+
+	if name == swarmGatewayBridge {
+		return blocked(
+			"%q is the Swarm gateway bridge, managed by Docker, and is not removable through Runhold",
+			name,
 		)
 	}
 

@@ -256,8 +256,8 @@ export const SECRETS: RemovableKind<SwarmSecret> = {
     { cell: 'rowhead', label: (t) => t('resources.table.secrets.name'), sortKey: 'name', text: (row) => row.name },
     { cell: 'utcDate', label: (t) => t('resources.table.secrets.created'), date: (row) => row.createdAt },
     { cell: 'usedBy', label: (t) => t('resources.table.secrets.usedBy'), sortKey: 'usedBy' },
-    // A secret's labels are never listed: the column is kept for the shape the other kinds share.
-    { cell: 'labels', label: (t) => t('resources.table.secrets.labels'), labels: () => [] },
+    // A secret's labels are metadata, never its value, and are listed as a config's are.
+    { cell: 'labels', label: (t) => t('resources.table.secrets.labels'), labels: (row) => fmtLabels(row.labels) },
     { cell: 'safeToRemove', label: (t) => t('resources.table.secrets.safeToRemove') },
     { ...actions, label: (t) => t('resources.table.secrets.actions') },
   ],

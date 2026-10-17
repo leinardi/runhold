@@ -370,7 +370,9 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                               <th scope="row" className="rowhead">{s.name}</th>
                               <td data-label="Created" className="subtle">{s.created}</td>
                               <td data-label="Used by services" className="num">{s.usedBy == null ? <span className="subtle">?</span> : s.usedBy}</td>
-                              <td data-label="Labels"><span className="subtle">—</span></td>
+                              <td data-label="Labels">{s.labels && s.labels.length ? s.labels.map((l) => <span key={l}
+                                                                                                               className="label-chip mono">{l}</span>) :
+                                  <span className="subtle">—</span>}</td>
                               <td data-label="Safe to remove?"><SafeCell state={s.safety} /></td>
                               <td className="col-actions"><ResActions label={s.name} safety={s.safety} consumers={data.consumersOf("secret", s.name).map((x) => x.w.id)} removable={s.removable}
                                                                       onOpen={open("secret", s)}

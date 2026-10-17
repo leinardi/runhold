@@ -54,9 +54,13 @@ const serviceInspect = {
       },
       Placement: { Constraints: ['node.role==manager'] },
       LogDriver: { Name: 'json-file' },
-      Networks: [{ Target: 'frontend' }, {}],
+      // The daemon stores a network attachment by id, whatever the stack file named it.
+      Networks: [{ Target: 'net-frontend-id' }, { Target: 'net-unlisted-id' }, {}],
     },
     EndpointSpec: { Ports: [{ PublishedPort: 8080, TargetPort: 80, Protocol: 'tcp' }] },
+  },
+  Endpoint: {
+    VirtualIPs: [{ NetworkID: 'net-ingress-id', Addr: '10.0.0.7/24' }, { NetworkID: 'net-frontend-id', Addr: '10.0.1.4/24' }],
   },
 }
 
@@ -70,7 +74,11 @@ describe('containerInspect service branch', () => {
       { type: 'bind', src: '/etc', dest: '/cfg', ro: false },
     ])
     expect(servicePorts(serviceInspect)).toEqual([{ published: 8080, target: 80, proto: 'tcp' }])
-    expect(serviceNetworks(serviceInspect)).toEqual([{ name: 'frontend', ip: undefined }, { name: '—', ip: undefined }])
+    expect(serviceNetworks(serviceInspect, new Map([['net-frontend-id', 'frontend']]))).toEqual([
+      { name: 'frontend', ip: '10.0.1.4' },
+      { name: 'net-unlisted-id', ip: undefined },
+      { name: '—', ip: undefined },
+    ])
     expect(serviceConfigNames(serviceInspect)).toEqual(['app.yaml', 'fallback-config', '?'])
     expect(serviceSecretNames(serviceInspect)).toEqual(['db-pass', 'api-key'])
   })
@@ -90,6 +98,8 @@ describe('containerInspect service branch', () => {
     expect(serviceMounts(undefined)).toEqual([])
     expect(servicePorts(undefined)).toEqual([])
     expect(serviceNetworks(undefined)).toEqual([])
+    // Before the network list arrives, each network reads as its id rather than as nothing.
+    expect(serviceNetworks(serviceInspect).map(net => net.name)).toEqual(['net-frontend-id', 'net-unlisted-id', '—'])
     expect(serviceConfigNames(undefined)).toEqual([])
     expect(serviceSecretNames(undefined)).toEqual([])
   })

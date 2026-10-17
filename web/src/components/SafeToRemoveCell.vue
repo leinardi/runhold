@@ -20,7 +20,10 @@
 <!--
   SafeToRemoveCell — the consumer-safety answer for one resource.
 
-  Three states, not two. The console prototype had only safe/in-use, but consumer inventory can
+  Four states. Not removable comes first and wins over the rest: Runhold does not support removing
+  this object at all (a predefined or Swarm-managed network, say), so whether anything uses it is
+  beside the point, and calling it safe would offer an action the server refuses. The other three
+  are the consumer answer. The console prototype had only safe/in-use, but consumer inventory can
   fail to establish either: stale, incomplete, offline or degraded agent inventory reports
   `unknown`, never `safe` (docs/features/ui/resources.md, docs/features/data-model.md). Rendering
   that as "in use" would understate it and rendering it as "safe" would be exactly the falsely-safe
@@ -46,15 +49,25 @@ import type { components } from '@/api/types.gen'
 
 type SafeToRemove = components['schemas']['SafeToRemove']
 
-const props = defineProps<{
+// removalEligible defaults to true explicitly: Vue reads an absent boolean prop as false, which would
+// mark every caller that has no removal answer to give as not removable.
+const props = withDefaults(defineProps<{
   safeToRemove: SafeToRemove
   /** Present only when safeToRemove is 'unknown'; explains what evidence was missing. */
   unknownReason?: string | null
-}>()
+  /** False when Runhold does not support removing this object at all; absent means it does. */
+  removalEligible?: boolean
+  /** The server's reason removal is unsupported, present when removalEligible is false. */
+  removalBlockedReason?: string | null
+}>(), { unknownReason: null, removalEligible: true, removalBlockedReason: null })
 
 const { t } = useI18n()
 
+const notRemovable = computed(() => props.removalEligible === false)
+
 const view = computed(() => {
+  if (notRemovable.value) return { cls: 'no', icon: Lock, label: t('resources.safety.notRemovable') }
+
   switch (props.safeToRemove) {
     case 'safe':
       return { cls: 'yes', icon: Check, label: t('resources.safety.safe') }
@@ -65,13 +78,13 @@ const view = computed(() => {
   }
 })
 
-// Only the unknown state carries an explanation, and the backend owns its wording — the UI
-// renders it and never re-derives it.
-const reason = computed(() =>
-  props.safeToRemove === 'unknown'
-    ? (props.unknownReason ?? t('resources.safety.unknownFallback'))
-    : '',
-)
+// Not removable and unknown carry an explanation, and the backend owns its wording — the UI renders
+// it and never re-derives it.
+const reason = computed(() => {
+  if (notRemovable.value) return props.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
+
+  return props.safeToRemove === 'unknown' ? (props.unknownReason ?? t('resources.safety.unknownFallback')) : ''
+})
 
 // The reason this pill gives is the whole answer to "why can I not remove this", and on a phone
 // there is no hover to ask with. Long-press is the substitute viewports.md names.

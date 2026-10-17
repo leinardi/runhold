@@ -20,7 +20,7 @@
 import { slugToId } from '../ids'
 import { relativeToISO } from '../time'
 import { DL, type DLRefreshRun, type DLWorkload } from '../dataset'
-import { serviceId, paginate, parseDemoMem, CPU_FRACTION_TO_PERCENT, DEMO_MEM_LIMIT_BYTES, type Service, type RefreshRun, type RefreshHistoryList, type ServiceTimelineEntry, type ServiceTimelineList, type ServiceStats } from './mappers'
+import { serviceId, networkId, paginate, parseDemoMem, CPU_FRACTION_TO_PERCENT, DEMO_MEM_LIMIT_BYTES, type Service, type RefreshRun, type RefreshHistoryList, type ServiceTimelineEntry, type ServiceTimelineList, type ServiceStats } from './mappers'
 import { ALL_SERVICES, SERVICE_BY_ID } from './indexes'
 
 export function listServicesData(params: URLSearchParams): { items: Service[]; total: number } {
@@ -64,10 +64,12 @@ function mapServiceSecrets(secrets?: string[]) {
   }))
 }
 
+// The daemon stores each attachment by network id; the console turns it back into a name through
+// the network list, so a network the fixture lists is targeted by its id, as a real service is.
 function mapServiceNetworks(networks?: string[]) {
   if (!networks) return []
   return networks.map(name => ({
-    Target: name,
+    Target: DL.resources.networks.some(n => n.name === name) ? networkId(name) : name,
   }))
 }
 

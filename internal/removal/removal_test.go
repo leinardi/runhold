@@ -82,6 +82,13 @@ func TestNetwork(t *testing.T) {
 			ingress:     true,
 		},
 		{
+			// A plain local bridge by driver and scope; only its name says Swarm owns it.
+			name:        "swarm gateway bridge",
+			networkName: "docker_gwbridge",
+			driver:      "bridge",
+			scope:       "local",
+		},
+		{
 			name:        "global scope",
 			networkName: "spanning",
 			driver:      "overlay",

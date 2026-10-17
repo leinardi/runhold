@@ -267,14 +267,25 @@ export function servicePorts(inspect: Inspect): ServicePort[] {
   })
 }
 
-/** The networks the service's tasks attach to, by the name or id the spec targets. */
-export function serviceNetworks(inspect: Inspect): InspectNetwork[] {
+/**
+ * The networks the service's tasks attach to. The daemon stores each Target as a network id, so the
+ * name comes from nameById (the network list) and the id stands in for a network not listed there.
+ * The address is the service's virtual IP on that network, without its prefix length.
+ */
+export function serviceNetworks(inspect: Inspect, nameById: ReadonlyMap<string, string> = new Map()): InspectNetwork[] {
   const nets = inspectPath<unknown[]>(inspect, ['Spec', 'TaskTemplate', 'Networks']) ?? []
+  const vips = inspectPath<unknown[]>(inspect, ['Endpoint', 'VirtualIPs']) ?? []
+  const vipById = new Map(vips.map((vip) => {
+    const obj = vip as Record<string, unknown>
+
+    return [obj['NetworkID'] as string | undefined, (obj['Addr'] as string | undefined)?.split('/')[0]]
+  }))
 
   return nets.map((net) => {
-    const obj = net as Record<string, unknown>
+    const target = (net as Record<string, unknown>)['Target'] as string | undefined
+    if (!target) return { name: '—', ip: undefined }
 
-    return { name: obj['Target'] as string ?? '—', ip: undefined }
+    return { name: nameById.get(target) ?? target, ip: vipById.get(target) }
   })
 }
 
