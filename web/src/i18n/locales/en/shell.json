@@ -24,7 +24,7 @@
         "uptimeHours": "{n}h",
         "uptimeDays": "{n}d",
         "auditSinks": "Audit sinks",
-        "sinksNone": "none configured",
+        "sinksNone": "database only (no external sinks)",
         "sinksHealthy": "{n} delivering",
         "sinksFailing": "failing: {targets}",
         "eventStream": "Event stream",
@@ -40,9 +40,16 @@
         "agentCounts": "{online} online · {degraded} degraded · {offline} offline of {total}",
         "agentsRevoked": "{n} revoked, outside the counts above",
         "agentsUnknown": "Counts unavailable",
-        "lastScan": "Last scan",
+        "lastScan": "Last image scan",
         "lastScanLine": "{status} · {when}",
         "lastScanNever": "No scan has run yet",
+        "scanStatus": {
+          "running": "running",
+          "completed": "completed",
+          "partial": "partial",
+          "failed": "failed",
+          "skipped": "skipped"
+        },
         "unknown": "unknown"
       },
       "refreshTitle": "Refresh backend data (updated {freshness})",

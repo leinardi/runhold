@@ -91,6 +91,18 @@ describe('TimelineSection', () => {
     expect(wrapper.text()).toContain('task exited with code 1')
   })
 
+  // The server drops a rollout message that only restates the state (QA-49), so a completed rollout
+  // reads as its label alone rather than "Update completed · update completed".
+  it('reads a rollout milestone with no summary as its label alone', () => {
+    const wrapper = mountTimeline([
+      entry({ source: 'swarm', kind: 'ok', action: 'completed', summary: '', outcome: undefined }),
+    ])
+
+    const row = wrapper.get('.tx').text()
+    expect(row).toContain('Update completed')
+    expect(row).not.toContain('·')
+  })
+
   // A token is humanized; a sentence is left as written, so a task name keeps its dot.
   it.each([
     ['service.image_digest_refresh', 'service image digest refresh'],

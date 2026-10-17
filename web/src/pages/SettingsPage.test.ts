@@ -276,6 +276,20 @@ describe('SettingsPage — section routing', () => {
     expect(wrapper.text()).toContain('No agents enrolled yet.')
   })
 
+  // The section head says what authentication is; the mode's help says where it is set, rather
+  // than repeating the head's sentence word for word (QA-49, activity-settings.md, Authentication).
+  it('says where the auth mode is set, without repeating the section head', async () => {
+    routerMocks.route.query = { section: 'authentication' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(activeNavLabel(wrapper)).toBe('Authentication')
+    expect(wrapper.get('.set-row .set-help').text()).toBe("Set in the controller's config file. There is no in-console editor.")
+    expect(wrapper.text().match(/How the controller authenticates incoming requests\./g)).toHaveLength(1)
+    expect(wrapper.get('.set-row .set-value').text()).toBe('Local admin (bcrypt password file)')
+  })
+
   it('falls back to Appearance for a missing or unknown section', async () => {
     routerMocks.route.query = { section: 'nope' }
 

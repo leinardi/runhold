@@ -135,11 +135,14 @@ The topbar holds exactly five elements:
   same freshness the refresh tooltip shows, from one computation), **Agents** (counts only, plus a
   separate line for revoked agents when there are any — they have left the fleet the other numbers
   describe, and without that line the total would simply shrink on a revocation with nothing saying
-  where the host went) and **Last scan**. The popover renders the controller probe's last answer
-  (polled every 60 s while healthy, 10 s while suspect). Opening the popover, a manual refresh and
-  an `agent.status_changed` or `agent.revoked` stream event each re-probe immediately, so its counts
-  never trail the Dashboard by a poll interval. It never restates which agent is offline: that is
-  the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
+  where the host went) and **Last image scan** (its run status in the console's words, and how long
+  ago it finished). An empty audit sink list reads "database only (no external sinks)": the audit
+  log is always in the database, and only the external copies are optional. The popover renders
+  the controller probe's last answer (polled every 60 s while healthy, 10 s while suspect). Opening
+  the popover, a manual refresh and an `agent.status_changed` or `agent.revoked` stream event each
+  re-probe immediately, so its counts never trail the Dashboard by a poll interval. It never
+  restates which agent is offline: that is the Nodes page's answer, and a second list here would go
+  stale on its own and disagree with it.
 
   A failed request moves the indicator by what the response says about the controller, decided in
   one place for every request:

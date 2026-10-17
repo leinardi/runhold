@@ -432,7 +432,7 @@ func swarmTimelineEntries(
 			source:  sourceSwarm,
 			kind:    updateStateKind(transition.State),
 			action:  transition.State,
-			summary: transition.Message,
+			summary: rolloutSummary(transition.State, transition.Message),
 		})
 	}
 
@@ -489,7 +489,7 @@ func swarmTimelineEntriesFromCurrentState(svc *db.Service) []timelineEntry {
 		source:  sourceSwarm,
 		kind:    updateStateKind(state),
 		action:  state,
-		summary: summary,
+		summary: rolloutSummary(state, summary),
 	})
 }
 
@@ -618,11 +618,40 @@ func dockerActionKind(action string) string {
 	}
 }
 
+// Swarm rollout states the timeline reads in more than one place.
+const (
+	rolloutPaused    = "paused"
+	rolloutCompleted = "completed"
+)
+
+// rolloutRepeats are the messages Swarm writes beside each rollout state that only restate it. The
+// row's label already names the state ("Update completed"), so the same words again after it say
+// nothing; a message with more in it ("update paused due to failure of task …") is kept whole.
+var rolloutRepeats = map[string][]string{
+	"updating":           {"updating", "update started", "update in progress"},
+	rolloutPaused:        {rolloutPaused, "update paused"},
+	rolloutCompleted:     {rolloutCompleted, "update completed"},
+	"rollback_started":   {"rollback started", "rollback in progress"},
+	"rollback_paused":    {"rollback paused"},
+	"rollback_completed": {"rollback completed", "update rolled back"},
+}
+
+// rolloutSummary is the message a rollout row shows after its label, or nothing when the message
+// only repeats the state.
+func rolloutSummary(state, message string) string {
+	normalized := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(message)), ".")
+	if slices.Contains(rolloutRepeats[state], normalized) {
+		return ""
+	}
+
+	return message
+}
+
 func updateStateKind(state string) string {
 	switch state {
-	case "completed", "rollback_completed":
+	case rolloutCompleted, "rollback_completed":
 		return kindOK
-	case "paused", "rollback_paused":
+	case rolloutPaused, "rollback_paused":
 		return kindWarn
 	case "rollback_started":
 		return kindDanger

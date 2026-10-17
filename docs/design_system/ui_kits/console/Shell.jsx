@@ -202,7 +202,7 @@ function HealthMenu({ connLost, freshness, agentSummary }) {
     },
     { title: "Cached data", note: "Updated " + freshness },
     { title: "Agents", note: agentSummary },
-    { title: "Last scan", note: "partial · 12m ago" }
+    { title: "Last image scan", note: "partial · 12m ago" }
   ];
   return (
       <div className="hm-menu" role="dialog" aria-label="Controller diagnostics">

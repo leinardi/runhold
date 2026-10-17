@@ -384,7 +384,7 @@ function AuthenticationSection() {
   return (
       <div>
         <SecHead title="Authentication" desc="How the controller authenticates incoming requests." />
-        <SetRow label="Auth mode" help="How the controller authenticates incoming requests.">
+        <SetRow label="Auth mode" help="Set in the controller's config file. There is no in-console editor.">
           <span style={{ fontSize: "var(--text-sm)", fontWeight: "var(--weight-medium)", whiteSpace: "nowrap" }}>
             API tokens (bearer token files)
           </span>

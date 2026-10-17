@@ -95,7 +95,25 @@ describe('ControllerStatusPopover', () => {
     expect(text).toContain('Event stream')
     expect(text).toContain('Cached data')
     expect(text).toContain('Agents')
-    expect(text).toContain('Last scan')
+    expect(text).toContain('Last image scan')
+  })
+
+  // "none configured" read as an alarm: the audit log itself is always written, to the database.
+  it('reads an empty sink list as the database alone, not as a missing audit log', () => {
+    statusData.value = { ...healthyStatus(), auditSinks: [] }
+
+    expect(mountPopover().text()).toContain('database only (no external sinks)')
+  })
+
+  // The scan run's status in the console's own words, and as sent when it is one it does not know.
+  it.each([
+    ['partial', 'partial ·'],
+    ['completed', 'completed ·'],
+    ['something-new', 'something-new ·'],
+  ])('states a %s scan in the console\'s words', (scanStatus, expected) => {
+    statusData.value = { ...healthyStatus(), lastScan: { runId: 'run-1', status: scanStatus, finishedAt: '2026-09-03T10:58:00Z' } }
+
+    expect(mountPopover().text()).toContain(expected)
   })
 
   it('reports the database, version and uptime', () => {
@@ -195,7 +213,7 @@ describe('ControllerStatusPopover', () => {
 
     const text = mountPopover().text()
 
-    expect(text).not.toContain('none configured')
+    expect(text).not.toContain('no external sinks')
     expect(text).not.toContain('No scan has run yet')
   })
 })

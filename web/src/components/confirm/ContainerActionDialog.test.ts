@@ -70,11 +70,31 @@ describe('ContainerActionDialog', () => {
   })
 
   it.each(['stop', 'remove'] as const)('%s is a danger preflight', async (action) => {
-    await mountDialog(action, standalone)
+    await mountDialog(action, compose, { workloadName: 'web' })
 
     expect(modal().dataset.variant).toBe('preflight')
     expect(modal().getAttribute('role')).toBe('alertdialog')
-    expect(document.querySelector('.preflight')?.textContent).toContain('api · node pollux')
+    expect(document.querySelector('.preflight')?.textContent).toContain('Used by')
+    expect(document.querySelector('.preflight')?.textContent).toContain('web · node pollux')
+  })
+
+  // A standalone container is its own workload; "Used by scratch" on scratch's own dialog says the
+  // container uses itself (QA-49). Its node stays: it is what tells two same-named containers apart.
+  it.each([
+    ['a standalone container', standalone, 'scratch'],
+    ['a container named as its own workload', compose, 'media-web-1'],
+  ] as const)('names only the node for %s', async (_label, container, workloadName) => {
+    await mountDialog('remove', container, { workloadName })
+
+    const preflight = document.querySelector('.preflight')?.textContent ?? ''
+    expect(preflight).toContain('node pollux')
+    expect(preflight).not.toContain(`${workloadName} ·`)
+  })
+
+  it('names nothing for a standalone container whose node is unknown', async () => {
+    await mountDialog('remove', standalone, { workloadName: 'scratch', nodeName: null })
+
+    expect(document.querySelector('.preflight')?.textContent).not.toContain('Used by')
   })
 
   it.each([

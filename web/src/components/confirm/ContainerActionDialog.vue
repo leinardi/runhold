@@ -133,7 +133,12 @@ const ownerLabel = computed(() => {
   return owner.value === 'Compose' ? 'com.docker.compose.project' : null
 })
 
+// A standalone container is its own workload: naming it under "Used by" reads as the container
+// using itself, so it keeps only its node, which still tells two same-named containers apart.
 const usedBy = computed(() => {
+  if (owner.value === 'Standalone' || props.workloadName === name.value) {
+    return props.nodeName ? t('containers.dialog.usedByNode', { node: props.nodeName }) : undefined
+  }
   if (props.workloadName && props.nodeName) {
     return t('containers.dialog.usedBy', { workload: props.workloadName, node: props.nodeName })
   }

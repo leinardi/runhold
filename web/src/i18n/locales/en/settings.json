@@ -21,7 +21,7 @@
     "authentication": {
       "desc": "How the controller authenticates incoming requests.",
       "modeLabel": "Auth mode",
-      "modeHelp": "How the controller authenticates incoming requests.",
+      "modeHelp": "Set in the controller's config file. There is no in-console editor.",
       "modes": {
         "reverse_proxy": "Reverse proxy (trusted header)",
         "local_admin": "Local admin (bcrypt password file)",

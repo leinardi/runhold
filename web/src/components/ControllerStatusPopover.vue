@@ -112,6 +112,20 @@ const streamLabel = computed(() => {
 })
 
 const agents = computed(() => status.value?.agents ?? null)
+// The run's status in the console's words; a status this console does not know reads as sent.
+const scanStatus = computed(() => {
+  const value = status.value?.lastScan?.status
+  const labels: Record<string, string> = {
+    running: t('shell.topbar.status.scanStatus.running'),
+    completed: t('shell.topbar.status.scanStatus.completed'),
+    partial: t('shell.topbar.status.scanStatus.partial'),
+    failed: t('shell.topbar.status.scanStatus.failed'),
+    skipped: t('shell.topbar.status.scanStatus.skipped'),
+  }
+
+  return (value && labels[value]) || value || t('shell.topbar.status.unknown')
+})
+
 const lastScan = useRelativeTime(() => {
   const finished = status.value?.lastScan?.finishedAt
 
@@ -215,7 +229,7 @@ const lastScan = useRelativeTime(() => {
       <p class="ctrl-pop__line">
         <template v-if="status?.lastScan">
           {{ t('shell.topbar.status.lastScanLine', {
-            status: status.lastScan.status,
+            status: scanStatus,
             when: lastScan ?? t('shell.topbar.status.unknown'),
           }) }}
         </template>

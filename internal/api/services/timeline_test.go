@@ -683,3 +683,90 @@ func TestServicesTimeline_ResultOnlyOnTheAuditLane(t *testing.T) {
 
 // sourceAuditLane is the lane name the handler uses for Runhold's own records.
 const sourceAuditLane = "audit"
+
+// TestServicesTimeline_RolloutSummaryDropsARepeatedState: Swarm writes "update completed" beside the
+// completed state, and the row's label already says "Update completed". The repeat goes; a message
+// that adds something stays as Swarm wrote it.
+func TestServicesTimeline_RolloutSummaryDropsARepeatedState(t *testing.T) {
+	queries := dbtest.Queries(t)
+	seedTimelineFixture(t, queries)
+
+	ctx := context.Background()
+	base := time.Date(2026, time.January, 2, 15, 0, 0, 0, time.UTC)
+
+	transitions := []struct{ state, message string }{
+		{"updating", "update in progress"},
+		{"paused", "update paused due to failure or early termination of task abc123"},
+		{"completed", "Update completed."},
+		{"rollback_completed", "update rolled back"},
+	}
+
+	for idx, tr := range transitions {
+		err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+			ServiceID:  "svc-1",
+			State:      tr.state,
+			Message:    tr.message,
+			OccurredAt: base.Add(time.Duration(idx) * time.Minute),
+		})
+		if err != nil {
+			t.Fatalf("insert service update transition %s: %v", tr.state, err)
+		}
+	}
+
+	summaries := map[string]string{}
+
+	for _, item := range getTimeline(t, queries, "").Items {
+		if item.Source == "swarm" {
+			summaries[item.Action] = item.Summary
+		}
+	}
+
+	want := map[string]string{
+		"updating":           "",
+		"paused":             "update paused due to failure or early termination of task abc123",
+		"completed":          "",
+		"rollback_completed": "",
+	}
+
+	for action, summary := range want {
+		if got, ok := summaries[action]; !ok || got != summary {
+			t.Errorf("%s summary: got %q (present %v), want %q", action, got, ok, summary)
+		}
+	}
+}
+
+// TestServicesTimeline_FallbackRolloutSummaryDropsARepeatedState: a service with no transition rows
+// yet is read from its current-state columns, and the same rule applies there: "update completed"
+// beside the completed state is a repeat.
+func TestServicesTimeline_FallbackRolloutSummaryDropsARepeatedState(t *testing.T) {
+	queries := dbtest.Queries(t)
+	seedTimelineFixture(t, queries)
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID:         "svc-1",
+		Name:              "web",
+		ImageRef:          "nginx:1.27",
+		UpdateState:       sql.NullString{String: "completed", Valid: true},
+		UpdateMsg:         sql.NullString{String: "update completed", Valid: true},
+		UpdateStartedAt:   sql.NullString{String: "2026-01-02T15:04:00Z", Valid: true},
+		UpdateCompletedAt: sql.NullString{String: "2026-01-02T15:06:00Z", Valid: true},
+	})
+
+	found := false
+
+	for _, item := range getTimeline(t, queries, "").Items {
+		if item.Source != "swarm" || item.Action != "completed" {
+			continue
+		}
+
+		found = true
+
+		if item.Summary != "" {
+			t.Errorf("completed summary: got %q, want none", item.Summary)
+		}
+	}
+
+	if !found {
+		t.Fatal("the fallback path produced no completed row")
+	}
+}
