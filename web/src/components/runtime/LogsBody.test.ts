@@ -24,14 +24,15 @@ import { mountWithI18n } from '@/test/mount'
 
 const CONTENT = 1000
 
-function mountBody() {
+function mountBody(highlight = '') {
   const wrapper = mountWithI18n(LogsBody, {
     props: {
-      lines: [{ line: { line: 'hello' }, seq: 0 }],
+      lines: [{ line: { line: 'hello' }, seq: 0 }, { line: { line: 'world' }, seq: 1 }],
       newestFirst: false,
       live: true,
       wrap: false,
       searching: false,
+      highlight,
       streamHeader: 'header',
       truncated: false,
       truncatedNote: '',
@@ -62,5 +63,12 @@ describe('LogsBody', () => {
 
     expect(wrapper.text()).toContain('stream ended')
     expect(view.scrollTop).toBe(CONTENT)
+  })
+
+  it('marks the search where it matches each line', () => {
+    const { wrapper } = mountBody('LO')
+
+    expect(wrapper.findAll('.ln mark.hl').map((mark) => mark.text())).toEqual(['lo'])
+    expect(wrapper.findAll('.ln').map((line) => line.text())).toEqual(expect.arrayContaining(['hello', 'world']))
   })
 })

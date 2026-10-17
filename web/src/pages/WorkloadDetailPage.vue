@@ -27,7 +27,8 @@ import { useWorkloadDetailActions } from '@/composables/useWorkloadDetailActions
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import SwarmWorkloadDetail from '@/components/detail/SwarmWorkloadDetail.vue'
-import { RotateCw } from '@lucide/vue'
+import { RotateCw, SearchX } from '@lucide/vue'
+import EmptyState from '@/components/EmptyState.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import ServiceRemoveDialog from '@/components/confirm/ServiceRemoveDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
@@ -43,7 +44,7 @@ const workloadId = computed(() => route.params['workloadId'] as string)
 // be done to it and what that does (actions), and which of the two per-kind grids renders it.
 const queries = useWorkloadDetailQueries(workloadId)
 const {
-  identity, containerIdentity, workload, workloadPending, workloadErrored, service,
+  identity, containerIdentity, workload, workloadPending, workloadErrored, workloadNotFound, service,
   confirmedOffline, reachabilityUnknown, isBlocked, inFlight, reachableTaskNodeNames,
 } = queries
 
@@ -55,6 +56,15 @@ const {
   confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh, handleCopyId,
   instanceRequest, restartWorkload, removeWorkload, stopWorkload,
 } = actions
+
+// "Not found" is said only when it is known: a malformed link names nothing, a 404 is a workload
+// that is gone, and any other failure leaves open whether it exists at all.
+const missing = computed(() => {
+  if (!identity.value) return { heading: t('workloads.detail.missing.malformed.heading'), body: t('workloads.detail.missing.malformed.body') }
+  if (workloadNotFound.value) return { heading: t('workloads.detail.missing.notFound.heading'), body: t('workloads.detail.missing.notFound.body') }
+
+  return { heading: t('workloads.detail.missing.failed.heading'), body: t('workloads.detail.missing.failed.body') }
+})
 </script>
 
 <template>
@@ -81,12 +91,20 @@ const {
     <!-- An id that does not decode, or one no workload answers to any more. Checked before the
          loading state: a malformed id never starts a request, so its query stays "pending" forever
          and would leave a skeleton spinning at a page that is never going to load. -->
-    <div
+    <EmptyState
       v-if="!identity || workloadErrored"
-      class="wd-missing"
+      :heading="missing.heading"
+      :body="missing.body"
+      :cta-label="t('workloads.detail.missing.cta')"
+      cta-to="/workloads"
     >
-      {{ t('workloads.detail.notFound') }}
-    </div>
+      <template #icon>
+        <SearchX
+          :size="24"
+          :stroke-width="1.75"
+        />
+      </template>
+    </EmptyState>
 
     <!-- Loading -->
     <div

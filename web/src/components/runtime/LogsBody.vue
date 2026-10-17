@@ -39,6 +39,8 @@ const props = defineProps<{
   wrap: boolean
   // Whether a search is narrowing the lines, so an empty view says "no matches" instead of waiting.
   searching: boolean
+  // The search, marked where it matches each line's own text.
+  highlight: string
   streamHeader: string
   truncated: boolean
   truncatedNote: string
@@ -154,7 +156,10 @@ function unsupportedText(): string {
         :key="shown.seq"
         class="ln"
       >
-        {{ formatLogLinePrefix(shown.line) }}<AnsiText :text="shown.line.line" />
+        {{ formatLogLinePrefix(shown.line) }}<AnsiText
+          :text="shown.line.line"
+          :highlight="highlight"
+        />
       </div>
       <div
         v-if="endLine && !newestFirst"

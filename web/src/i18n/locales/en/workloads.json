@@ -114,7 +114,21 @@
         "activity": "Recent activity",
         "timeline": "Event timeline"
       },
-      "notFound": "This workload no longer exists, or its link is malformed.",
+      "missing": {
+        "malformed": {
+          "heading": "No such workload",
+          "body": "This link does not name a workload. It may have been cut short or mistyped."
+        },
+        "notFound": {
+          "heading": "Workload not found",
+          "body": "This workload no longer exists. It may have been removed, or its stack or project taken down."
+        },
+        "failed": {
+          "heading": "Couldn't load this workload",
+          "body": "The controller did not return this workload just now. It may still exist; try again shortly."
+        },
+        "cta": "Back to Workloads"
+      },
       "logsFromInstance": "Logs for this workload are read from an instance — open them from a row in the Instances section.",
       "noInstances": "No instances found.",
       "runtimeFromInstance": "From instance {name}. Other instances of this workload may differ.",

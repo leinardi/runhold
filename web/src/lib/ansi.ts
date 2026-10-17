@@ -300,3 +300,41 @@ export function ansiSegments(text: string): AnsiSegment[] {
   }
   return segments
 }
+
+/** A segment of a highlighted line: an ANSI segment, or the part of one a search matched. */
+export interface HighlightedSegment extends AnsiSegment {
+  hit: boolean
+}
+
+/**
+ * Splits a line's segments at every case-insensitive match of the query, so a match keeps the
+ * colour of the text it sits in, even when it spans two segments. Matched on the line's own text
+ * with a literal pattern, so a query is never read as a regular expression and the offsets are the
+ * text's own, whatever lower-casing would do to its length.
+ */
+export function highlightSegments(segments: AnsiSegment[], query: string): HighlightedSegment[] {
+  const needle = query.trim()
+  if (!needle) return segments.map((segment) => ({ ...segment, hit: false }))
+
+  const plain = segments.map((segment) => segment.text).join('')
+  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')
+  const ranges = [...plain.matchAll(pattern)].map((match) => [match.index, match.index + match[0].length] as const)
+
+  const out: HighlightedSegment[] = []
+  let offset = 0
+  for (const segment of segments) {
+    const end = offset + segment.text.length
+    let cursor = offset
+    for (const [from, to] of ranges) {
+      if (to <= cursor || from >= end) continue
+      if (from > cursor) out.push({ text: plain.slice(cursor, from), classes: segment.classes, hit: false })
+      const hitEnd = Math.min(to, end)
+      out.push({ text: plain.slice(Math.max(from, cursor), hitEnd), classes: segment.classes, hit: true })
+      cursor = hitEnd
+    }
+    if (cursor < end) out.push({ text: plain.slice(cursor, end), classes: segment.classes, hit: false })
+    offset = end
+  }
+
+  return out
+}

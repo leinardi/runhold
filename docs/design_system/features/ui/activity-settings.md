@@ -189,7 +189,9 @@ config source, Terminal policy, Audit sinks, Appearance.
 Settings is admin-only ([Security](../security.md#53-authorization)), with one exception: Appearance
 is the reader's own preference, kept in the browser, so a viewer's left nav lists Appearance alone.
 The page asks for none of the admin sections' data for a viewer, and a `?section=` naming an admin
-section opens Appearance. The sidebar entry and `g s` stay for every role.
+section opens Appearance. The sidebar entry and `g s` stay for every role. A `?section=` naming no
+section at all is a stale or mistyped link: the page opens its default section and replaces the
+query with that section's name, so the address bar never shows a section the page is not on.
 
 ### Authentication
 

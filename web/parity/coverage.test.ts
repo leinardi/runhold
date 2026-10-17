@@ -135,8 +135,8 @@ describe('sections and tabs', () => {
       /id: "([^"]+)"/g,
       'the prototype Resources tabs',
     )
-    const union = /export type ResTab = ([^\n]+)/.exec(source('../src/pages/resources/kinds.ts'))?.[1] ?? ''
-    const vue = captures(union, /'([^']+)'/g, 'ResTab in pages/resources/kinds.ts')
+    const ids = /export const RES_TAB_IDS = ([^\n]+)/.exec(source('../src/pages/resources/kinds.ts'))?.[1] ?? ''
+    const vue = captures(ids, /'([^']+)'/g, 'RES_TAB_IDS in pages/resources/kinds.ts')
     expect(sorted(vue), 'the consoles list different Resources tabs').toEqual(sorted(kit))
     expect(sorted(scenarioIds('resources/')), 'RESOURCE_TABS in scenarios.ts is out of date').toEqual(sorted(kit))
   })

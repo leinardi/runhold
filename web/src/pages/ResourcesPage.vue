@@ -53,9 +53,11 @@ import {
   matchesSearch,
   NETWORKS,
   REMOVABLE_KINDS,
+  RES_TAB_IDS,
   RESOURCE_SORT_KEYS,
   SECRETS,
   tabChipParsers,
+  tabFromRouteParam,
   VOLUMES,
   type RemovableKind,
   type RemovableRow,
@@ -70,26 +72,17 @@ const toast = useToast()
 const { isAdmin } = useSession()
 const removal = useResourceRemoval()
 
-const RES_TABS: { id: ResTab; icon: typeof Network }[] = [
-  { id: 'networks', icon: Network },
-  { id: 'volumes', icon: HardDrive },
-  { id: 'configs', icon: FileCog },
-  { id: 'secrets', icon: KeyRound },
-  { id: 'images', icon: Layers },
-]
+const TAB_ICONS: Record<ResTab, typeof Network> = {
+  networks: Network, volumes: HardDrive, configs: FileCog, secrets: KeyRound, images: Layers,
+}
 
 const route = useRoute()
 const router = useRouter()
 
-function tabFromRouteParam(value: unknown): ResTab {
-  const raw = Array.isArray(value) ? value[0] : value
-  return RES_TABS.some((tab) => tab.id === raw) ? raw as ResTab : 'networks'
-}
-
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 // The tab's own icon heads its empty state when nothing is filtered: a filter icon there would
 // promise a Clear filters that has nothing to clear.
-const activeTabIcon = computed(() => RES_TABS.find((tab) => tab.id === activeTab.value)?.icon ?? Layers)
+const activeTabIcon = computed(() => TAB_ICONS[activeTab.value])
 // The search box is kept under ?q=, which is also the command palette's deep link: a resource found
 // in the palette lands pre-filtered on this page (command-search.md), and a later ?q= link
 // re-scopes it.
@@ -115,8 +108,12 @@ const sortKey = computed(() =>
 const sortDir = computed<SortDir>(() => (sortKey.value ? dirParam.value as SortDir : null))
 
 // Only the tab follows the path: arriving on a new tab path reconciles every query key to what the
-// link names (router/listQuery.ts), which resets the search, the chips and the sort.
-watch(() => route.params['type'], (value) => { activeTab.value = tabFromRouteParam(value) })
+// link names (router/listQuery.ts), which resets the search, the chips and the sort. A path naming
+// no tab is replaced by the tab shown, so a mistyped or stale link is not passed on as it was.
+watch(() => route.params['type'], (value) => {
+  activeTab.value = tabFromRouteParam(value)
+  if (value && value !== activeTab.value) void router.replace({ path: `/resources/${activeTab.value}`, query: route.query })
+}, { immediate: true })
 
 function handleSort(key: string, dir: SortDir) {
   sortParam.value = dir ? key : ''
@@ -407,22 +404,22 @@ function kindNoun(kind: ResourceKind): string {
     <div class="resources__tabs">
       <div class="tabs">
         <button
-          v-for="tab in RES_TABS"
-          :key="tab.id"
+          v-for="tab in RES_TAB_IDS"
+          :key="tab"
           class="tab"
-          :class="{ active: activeTab === tab.id }"
-          @click="changeTab(tab.id)"
+          :class="{ active: activeTab === tab }"
+          @click="changeTab(tab)"
         >
           <component
-            :is="tab.icon"
+            :is="TAB_ICONS[tab]"
             :size="15"
             :stroke-width="1.75"
           />
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{ t(`resources.page.tabs.${tab.id}`) }}
+          {{ t(`resources.page.tabs.${tab}`) }}
           <span
             class="faint mono"
-          >{{ tabCounts[tab.id] }}</span>
+          >{{ tabCounts[tab] }}</span>
         </button>
       </div>
     </div>

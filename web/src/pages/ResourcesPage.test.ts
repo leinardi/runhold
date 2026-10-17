@@ -1422,6 +1422,23 @@ describe('ResourcesPage URL state', () => {
     expect(urlOf(router)).toBe('/resources/volumes?safe=1')
   })
 
+  // A path naming no tab is a stale or mistyped link: the page shows Networks and the URL says so
+  // (QA-49), so the link an operator copies next names what they are looking at.
+  it('replaces a path naming no tab with the tab it shows', async () => {
+    const wrapper = await mountPage(false, '/resources/widgets')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/resources/networks')
+    expect(wrapper.get('button.tab.active').text()).toContain('Networks')
+  })
+
+  it('leaves the bare resources path alone', async () => {
+    await mountPage(false, '/resources')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/resources')
+  })
+
   it('keeps a chip on the tab that shows it', async () => {
     queryItems.images = resourceFixtures.images
     await mountPage(false, '/resources/images?failed=1')

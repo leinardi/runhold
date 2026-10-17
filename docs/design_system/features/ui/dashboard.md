@@ -135,10 +135,13 @@ Show useful maintenance opportunities:
 - Newer major releases (v0.7): one row per service whose `release.status` is `major-available`.
 
 The console renders one row per Swarm or Compose service with an available same-reference digest,
-ordered by name, then one per service on a newer major, then one per enabled prune job. A Compose
-service is offered when Runhold may refresh it — the server reports no reason it would refuse — and
-its Refresh digest goes through the workload-scoped endpoint and confirmation the Workloads card
-uses, which show the exact command it will run.
+ordered by its label, then one per service on a newer major, then one per enabled prune job. A
+Compose service is offered when Runhold may refresh it — the server reports no reason it would
+refuse — and its Refresh digest goes through the workload-scoped endpoint and confirmation the
+Workloads card uses, which show the exact command it will run. A row names its workload as
+`project / name` — the Compose project or Swarm stack, without the stack prefix a stack deploy puts
+on the service name — since two projects' `web` are two workloads; a workload with neither reads
+as its name.
 
 The prune row states what a prune would free, summed from the reading each node's own agent
 reported and counting only nodes a prune could currently run on: `≈ 10.3 GB reclaimable across 2

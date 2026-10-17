@@ -24,6 +24,11 @@ import source from './AnsiText.vue?raw'
 
 const E = '\u001b'
 
+// The line as rendered, spaces included: text() trims each element, and the root is a fragment.
+function rendered(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('span, mark').map((part) => part.element.textContent).join('')
+}
+
 function spans(text: string) {
   return mount(AnsiText, { props: { text } }).findAll('span')
 }
@@ -69,6 +74,45 @@ describe('AnsiText', () => {
 
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.text()).toBe('<img src=x onerror=alert(1)>')
+  })
+
+  it('marks every case-insensitive match of the search', () => {
+    const wrapper = mount(AnsiText, { props: { text: 'Error: error again', highlight: 'ERROR' } })
+
+    expect(wrapper.findAll('mark.hl').map((mark) => mark.text())).toEqual(['Error', 'error'])
+    expect(rendered(wrapper)).toBe('Error: error again')
+  })
+
+  it('keeps a match its colours, even across two ANSI segments', () => {
+    const wrapper = mount(AnsiText, { props: { text: `${E}[31mfail${E}[32med ok`, highlight: 'ailed' } })
+    const marks = wrapper.findAll('mark')
+
+    expect(marks.map((mark) => mark.text())).toEqual(['ail', 'ed'])
+    expect(marks.map((mark) => mark.classes())).toEqual([
+      ['ansi', 'hl', 'ansi-fg-red'],
+      ['ansi', 'hl', 'ansi-fg-green'],
+    ])
+    expect(rendered(wrapper)).toBe('failed ok')
+  })
+
+  it('matches the search literally, never as a pattern', () => {
+    const wrapper = mount(AnsiText, { props: { text: 'axb a.b (x', highlight: 'a.b' } })
+
+    expect(wrapper.findAll('mark').map((mark) => mark.text())).toEqual(['a.b'])
+    expect(mount(AnsiText, { props: { text: 'a (x', highlight: '(x' } }).find('mark').text()).toBe('(x')
+  })
+
+  it('marks nothing for a blank search', () => {
+    expect(mount(AnsiText, { props: { text: 'a b', highlight: '  ' } }).find('mark').exists()).toBe(false)
+  })
+
+  it('highlights as text, never as markup', () => {
+    const wrapper = mount(AnsiText, { props: { text: '<img src=x onerror=alert(1)>', highlight: 'img' } })
+
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.get('mark.hl').text()).toBe('img')
+    expect(source).not.toContain('v-html')
+    expect(rule('.ansi.hl')).toBe('background: var(--warn-bg);\n  color: var(--warn-fg);\n  border-radius: var(--radius-xs);')
   })
 
   it('renders a line with no escapes as one plain span', () => {

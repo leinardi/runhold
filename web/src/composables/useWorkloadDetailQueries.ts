@@ -22,6 +22,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { getService, serviceKeys } from '@/api/services'
 import { listTasks, taskKeys } from '@/api/tasks'
 import { getWorkload, workloadKeys } from '@/api/workloads'
+import { ApiError } from '@/api/errors'
 import { agentKeys, listAgents } from '@/api/agents'
 import { listNodes, nodeKeys } from '@/api/nodes'
 import { parseWorkloadId } from '@/lib/workloadId'
@@ -64,7 +65,7 @@ export function useWorkloadDetailQueries(workloadId: MaybeRefOrGetter<string>) {
   // The projection: the only source that answers for all three kinds, and what the header, the
   // signals and the per-type sections read. The Swarm-specific queries add what it does not
   // carry — inspect, tasks, rollout forensics, refresh history — and only for a Swarm workload.
-  const { data: workload, isPending: workloadPending, isError: workloadErrored } = useQuery({
+  const { data: workload, isPending: workloadPending, isError: workloadErrored, error: workloadError } = useQuery({
     queryKey: computed(() => workloadKeys.detail(id.value)),
     queryFn: ({ signal }) => getWorkload(id.value, signal),
     enabled: computed(() => !!identity.value),
@@ -193,6 +194,8 @@ export function useWorkloadDetailQueries(workloadId: MaybeRefOrGetter<string>) {
     workload,
     workloadPending,
     workloadErrored,
+    // Only a 404 says the workload is gone; any other failure says nothing about whether it exists.
+    workloadNotFound: computed(() => workloadError.value instanceof ApiError && workloadError.value.status === 404),
     service,
     tasks,
     containerInstances,

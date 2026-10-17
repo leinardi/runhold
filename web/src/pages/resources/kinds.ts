@@ -32,7 +32,16 @@ type Network = components['schemas']['Network']
 type SwarmConfig = components['schemas']['SwarmConfig']
 type SwarmSecret = components['schemas']['SwarmSecret']
 
-export type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
+/** The Resources tabs, in the order the tab strip shows them. */
+export const RES_TAB_IDS = ['networks', 'volumes', 'configs', 'secrets', 'images'] as const
+
+export type ResTab = typeof RES_TAB_IDS[number]
+
+/** The tab a /resources/:type path names, or Networks for a path naming none, or none it knows. */
+export function tabFromRouteParam(value: unknown): ResTab {
+  const raw = Array.isArray(value) ? value[0] : value
+  return RES_TAB_IDS.find((tab) => tab === raw) ?? 'networks'
+}
 
 export type SafeToRemove = components['schemas']['SafeToRemove']
 

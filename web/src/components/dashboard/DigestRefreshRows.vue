@@ -39,6 +39,13 @@ defineProps<{ refreshes: DigestRefresh[]; isAdmin: boolean }>()
 const { t } = useI18n()
 const mutateWithFeedback = useMutateWithFeedback()
 
+// "project / name", as two projects' "web" are two workloads.
+function rowName(row: DigestRefresh): string {
+  return row.project
+    ? t('dashboard.page.maintenance.digestUpdate.inProject', { project: row.project, name: row.shortName })
+    : row.name
+}
+
 // Each kind is confirmed through its own dialog: a Swarm refresh names the nodes its rollout
 // reaches, a Compose one the exact command it will run on the node that owns the project.
 const swarmTarget = ref<Service | null>(null)
@@ -114,7 +121,7 @@ function confirmCompose() {
       />
     </span>
     <span class="mo-main">
-      <span class="mo-main__nm">{{ t('dashboard.page.maintenance.digestUpdate.name', { name: row.name }) }}</span>
+      <span class="mo-main__nm">{{ t('dashboard.page.maintenance.digestUpdate.name', { name: rowName(row) }) }}</span>
       <span class="mo-main__dt">{{ t('dashboard.page.maintenance.digestUpdate.description') }}</span>
     </span>
     <button

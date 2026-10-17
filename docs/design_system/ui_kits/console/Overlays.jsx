@@ -322,16 +322,19 @@ function ansiSegments(msg) {
 }
 
 function highlight(text, q) {
-  if (!q) return text;
-  const idx = text.toLowerCase().indexOf(q.toLowerCase());
-  if (idx === -1) return text;
-  return (
-      <React.Fragment>
-        {text.slice(0, idx)}
-        <span className="hl">{text.slice(idx, idx + q.length)}</span>
-        {text.slice(idx + q.length)}
-      </React.Fragment>
-  );
+  const needle = (q || "").trim().toLowerCase();
+  if (!needle) return text;
+  // Every match is marked, case-insensitively, as the Logs tab marks them.
+  const lower = text.toLowerCase();
+  const parts = [];
+  let from = 0;
+  for (let idx = lower.indexOf(needle); idx !== -1; idx = lower.indexOf(needle, idx + needle.length)) {
+    parts.push(text.slice(from, idx), <mark key={idx} className="hl">{text.slice(idx, idx + needle.length)}</mark>);
+    from = idx + needle.length;
+  }
+  if (parts.length === 0) return text;
+  parts.push(text.slice(from));
+  return <React.Fragment>{parts}</React.Fragment>;
 }
 
 /* Tasks for a workload — same resolution the detail view uses, so Logs,

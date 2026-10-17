@@ -187,8 +187,10 @@ function InventoryStrip({ data, onNav }) {
 function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onNav, onReleaseInfo }) {
   const problems = computeProblems(data);
   /* Swarm and Compose alike, ordered by name as the services API orders its own (dashboard.md). */
+  /* "project / name", ordered as it reads: two projects' "web" are two workloads. */
+  const digestLabel = (w) => (projectOf(w) ? projectOf(w) + " / " + w.id : w.id);
   const digestRefreshes = data.workloads.filter((w) => w.update === "available")
-      .sort((a, b) => a.id.localeCompare(b.id));
+      .sort((a, b) => digestLabel(a).localeCompare(digestLabel(b)));
   const majors = data.workloads.filter((w) => w.update === "major");
   const pruneJobs = (data.maintenance || []).filter((job) => job.category === "prune" && job.enabled);
   /* What a prune would free: the last reclaimable reading of each node a prune can run on now
@@ -265,7 +267,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onOpenJob, onRefresh, onN
                     <div key={w.id} className="maint-opp">
                       <span className="mo-ic info"><Icon name="arrow-down-circle" size={16} /></span>
                       <span className="mo-main">
-                <span className="nm">{w.id} · Digest refresh available</span>
+                <span className="nm">{digestLabel(w)} · Digest refresh available</span>
                 <span className="dt">Same reference, new digest — Runhold can apply this.</span>
               </span>
                       <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>

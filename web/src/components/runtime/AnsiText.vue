@@ -16,23 +16,32 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ansiSegments } from '@/lib/ansi'
+import { ansiSegments, highlightSegments } from '@/lib/ansi'
 
 /**
- * One log line with its ANSI colour and style shown. The text is interpolated, never parsed as
- * markup: log output is untrusted.
+ * One log line with its ANSI colour and style shown, and what a search matched marked. The text is
+ * interpolated, never parsed as markup: log output is untrusted, and a highlight is an element
+ * around interpolated text rather than markup built from it.
  */
-const props = defineProps<{ text: string }>()
+const props = defineProps<{ text: string; highlight?: string }>()
 
-const segments = computed(() => ansiSegments(props.text))
+const segments = computed(() => highlightSegments(ansiSegments(props.text), props.highlight ?? ''))
 </script>
 
 <template>
-  <span
+  <template
     v-for="(segment, index) in segments"
     :key="index"
-    :class="['ansi', ...segment.classes]"
-  >{{ segment.text }}</span>
+  >
+    <mark
+      v-if="segment.hit"
+      :class="['ansi', 'hl', ...segment.classes]"
+    >{{ segment.text }}</mark>
+    <span
+      v-else
+      :class="['ansi', ...segment.classes]"
+    >{{ segment.text }}</span>
+  </template>
 </template>
 
 <style scoped>
@@ -81,6 +90,14 @@ const segments = computed(() => ansiSegments(props.text))
 .ansi-bg-bright-white { --ansi-bg: var(--ansi-bright-white); }
 /* Reverse with no foreground set: the background takes the log text's own colour. */
 .ansi-bg-default-fg { --ansi-bg: var(--term-fg); }
+
+/* A search match, as the prototype marks one (console.css .term .hl): over any ANSI colour, since a
+   match the line's own red or green hid would be no highlight at all. */
+.ansi.hl {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-radius: var(--radius-xs);
+}
 
 .ansi-bold { font-weight: var(--weight-bold); }
 .ansi-dim { color: color-mix(in oklch, var(--ansi-fg, var(--term-fg)) 60%, transparent); }

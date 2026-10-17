@@ -207,6 +207,41 @@ describe('DashboardPage maintenance opportunities', () => {
     expect(section.findAll('button.mo-btn--primary')).toHaveLength(2)
   })
 
+  // Two projects' "web" are two workloads, so a row names its project (QA-49). A stack deploy
+  // already prefixes the service with its stack, which is not repeated; a workload with no project
+  // reads as its name alone. The rows are ordered as they read, not by the raw name: zoo's "api"
+  // comes last although "api" sorts first.
+  it('names each digest refresh with its project', async () => {
+    fixtures.services = [
+      { ...service('svc-edge', 'edge_traefik', 'update-available'), stackName: 'edge' },
+      { ...service('svc-loose', 'loose', 'update-available'), stackName: null },
+    ]
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [
+        makeWorkload({
+          id: 'cmp_web', name: 'web', type: 'compose', project: 'media', updateState: 'update-available',
+          refreshCommand: ['docker', 'compose', 'up', '-d'],
+        }),
+        makeWorkload({
+          id: 'cmp_api', name: 'api', type: 'compose', project: 'zoo', updateState: 'update-available',
+          refreshCommand: ['docker', 'compose', 'up', '-d'],
+        }),
+      ],
+      total: 2,
+    } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAll('[aria-label="Available maintenance"] .maint-opp .mo-main__nm').map((row) => row.text())
+    expect(rows).toEqual([
+      'edge / traefik · Digest refresh available',
+      'loose · Digest refresh available',
+      'media / web · Digest refresh available',
+      'zoo / api · Digest refresh available',
+    ])
+  })
+
   it('renders maintenance empty state without digest updates or prune jobs', async () => {
     fixtures.services = [service('svc-current', 'postgres', 'current')]
     fixtures.jobs = [
@@ -433,9 +468,9 @@ describe('DashboardPage maintenance opportunities', () => {
     // whose agent is offline — so the section shows the informational rows beside the actionable
     // ones.
     expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text())).toEqual([
-      'jellyfin · Digest refresh available',
-      'payments · Digest refresh available',
-      'traefik · Digest refresh available',
+      'core / payments · Digest refresh available',
+      'edge / traefik · Digest refresh available',
+      'media / jellyfin · Digest refresh available',
       'postgres · New major available — 16.2 → 17.0',
       'redis-cache · New major available — 7.2 → 7.4',
       'prune · Prune preview available',

@@ -26,6 +26,8 @@ import { RotateCw } from '@lucide/vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import InstanceActionDialog from '@/components/detail/InstanceActionDialog.vue'
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
@@ -1301,7 +1303,28 @@ describe('WorkloadDetailPage per-type rendering', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('no longer exists')
+    expect(wrapper.text()).toContain('This link does not name a workload.')
+    expect(wrapper.text()).not.toContain('Workload not found')
+    expect(wrapper.findComponent(EmptyState).props('ctaTo')).toBe('/workloads')
+    expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
+  })
+
+  // "Not found" only on a 404 (QA-49): any other failure says nothing about whether it exists, and
+  // telling an operator their workload is gone when the controller merely hiccuped sends them
+  // looking for an outage that is not there.
+  it.each([
+    [404, 'Workload not found', "Couldn't load this workload"],
+    [500, "Couldn't load this workload", 'Workload not found'],
+  ])('reads a %i as its own empty state', async (status, heading, notHeading) => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockRejectedValueOnce(new ApiError(status, status === 404 ? 'not_found' : 'internal_error', 'nope'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.props('heading')).toBe(heading)
+    expect(wrapper.text()).not.toContain(notHeading)
     expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
   })
 

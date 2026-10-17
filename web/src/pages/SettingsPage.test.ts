@@ -290,13 +290,24 @@ describe('SettingsPage — section routing', () => {
     expect(wrapper.get('.set-row .set-value').text()).toBe('Local admin (bcrypt password file)')
   })
 
-  it('falls back to Appearance for a missing or unknown section', async () => {
+  // A section no Settings page has is corrected in the URL, not just ignored (QA-49): the link the
+  // operator copies next must name the section they are looking at.
+  it('falls back to Appearance for an unknown section and puts that in the URL', async () => {
     routerMocks.route.query = { section: 'nope' }
 
     const wrapper = mountPage()
     await flushPromises()
 
     expect(activeNavLabel(wrapper)).toBe('Appearance')
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: { section: 'appearance' } })
+  })
+
+  it('opens Appearance with no section asked, and leaves the URL alone', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(activeNavLabel(wrapper)).toBe('Appearance')
+    expect(routerMocks.replace).not.toHaveBeenCalled()
   })
 
   it('writes the chosen section into the query on nav click', async () => {
@@ -358,5 +369,7 @@ describe('SettingsPage — viewer', () => {
 
     expect(wrapper.get('.settings-nav .set-item.active').text()).toBe('Appearance')
     expect(wrapper.text()).not.toContain('No agents enrolled yet.')
+    // A real section the role hides is not a broken link: the session may yet say admin.
+    expect(routerMocks.replace).not.toHaveBeenCalled()
   })
 })

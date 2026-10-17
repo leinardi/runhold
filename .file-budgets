@@ -35,5 +35,5 @@ web/src/layouts/Topbar.vue	510
 web/src/lib/auditOutcome.ts	439
 web/src/pages/DashboardPage.vue	481
 web/src/pages/MaintenanceJobDetailPage.vue	491
-web/src/pages/ResourcesPage.vue	592
+web/src/pages/ResourcesPage.vue	589
 web/src/pages/WorkloadsPage.vue	424

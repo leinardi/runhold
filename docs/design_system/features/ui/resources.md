@@ -18,7 +18,9 @@ and Images. Observation and actions remain together on the same surface.
 ## Layout
 
 A tab strip across the top shows each resource type with an item count (e.g. "Networks 12"). Tabs:
-**Networks / Volumes / Configs / Secrets / Images**.
+**Networks / Volumes / Configs / Secrets / Images**. A path naming no tab (`/resources/widgets`)
+opens Networks and replaces the path with `/resources/networks`; the bare `/resources` opens
+Networks as it is.
 
 Below the tab strip, a filter bar appears (see [Filter Bar](#filter-bar) below). Below the filter
 bar, the data renders inside a single `.card` as a `.tbl` table. Every `<td>` carries a `data-label`

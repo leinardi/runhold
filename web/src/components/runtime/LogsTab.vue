@@ -192,6 +192,7 @@ function downloadLogs() {
       :live="logsLive"
       :wrap="logsWrap"
       :searching="!!logsSearch.trim()"
+      :highlight="logsSearch"
       :stream-header="logsStreamHeader"
       :truncated="logsTruncated"
       :truncated-note="logsTruncatedNote"

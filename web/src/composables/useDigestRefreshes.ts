@@ -23,10 +23,26 @@ import type { Service } from '@/api/services'
 import { listWorkloads, workloadKeys, type Workload } from '@/api/workloads'
 import { refreshGate } from '@/lib/refreshGate'
 
-/** One same-reference digest refresh on offer, and the endpoint its kind is refreshed through. */
-export type DigestRefresh =
-  | { kind: 'swarm'; id: string; name: string; service: Service }
-  | { kind: 'compose'; id: string; name: string; workload: Workload }
+/**
+ * One same-reference digest refresh on offer, and the endpoint its kind is refreshed through. The
+ * project is the Swarm stack or Compose project the name belongs to: two projects' "web" are two
+ * different workloads, and the row has to say which. shortName is the name within that project: a
+ * stack deploy prefixes a service's name with its stack ("edge_traefik"), which would otherwise read
+ * "edge / edge_traefik".
+ */
+export type DigestRefresh = { id: string; name: string; project: string | null; shortName: string } & (
+  | { kind: 'swarm'; service: Service }
+  | { kind: 'compose'; workload: Workload }
+)
+
+function withinProject(name: string, project: string | null): string {
+  return project && name.startsWith(`${project}_`) ? name.slice(project.length + 1) : name
+}
+
+// The order the rows read in, "project / name" with a project and the bare name without one.
+function sortKey(row: DigestRefresh): string {
+  return row.project ? `${row.project} / ${row.shortName}` : row.shortName
+}
 
 // The params useContainerWorkloads asks with, so the two share one fetch.
 const COMPOSE_PARAMS = { type: 'compose', limit: 500 } as const
@@ -50,9 +66,15 @@ export function useDigestRefreshes(services: MaybeRefOrGetter<Service[]>) {
     && !refreshGate({ workload, isAdmin: true, rolloutState: null }).blocked))
 
   const refreshes = computed<DigestRefresh[]>(() => [
-    ...toValue(services).map((service) => ({ kind: 'swarm' as const, id: service.serviceId, name: service.name, service })),
-    ...composeRefreshes.value.map((workload) => ({ kind: 'compose' as const, id: workload.id, name: workload.name, workload })),
-  ].sort((left, right) => left.name.localeCompare(right.name)))
+    ...toValue(services).map((service): DigestRefresh => {
+      const project = service.stackName ?? null
+      return { kind: 'swarm', id: service.serviceId, name: service.name, project, shortName: withinProject(service.name, project), service }
+    }),
+    ...composeRefreshes.value.map((workload): DigestRefresh => {
+      const project = workload.project ?? null
+      return { kind: 'compose', id: workload.id, name: workload.name, project, shortName: withinProject(workload.name, project), workload }
+    }),
+  ].sort((left, right) => sortKey(left).localeCompare(sortKey(right))))
 
   return { refreshes, isPending, isError }
 }

@@ -37,6 +37,7 @@
         },
         "digestUpdate": {
           "name": "{name} · Digest refresh available",
+          "inProject": "{project} / {name}",
           "description": "Same reference, new digest — Runhold can apply this.",
           "action": "Refresh digest",
           "viewAction": "View workload"

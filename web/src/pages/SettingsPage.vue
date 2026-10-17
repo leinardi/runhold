@@ -99,10 +99,17 @@ function sectionFromQuery(value: unknown): Section {
 // the only surface listing enrolled-but-unbound agents and their last error. Watched rather than read
 // once so a link followed while Settings is already open still switches section, and against the
 // role too, so a section asked for before the session loaded opens once it says admin.
+//
+// A section no Settings page has is a stale or mistyped link, and the URL is corrected to the
+// section shown so it is not passed on as it was. One the role hides is left as asked: the session
+// may not have said admin yet, and the watch opens it once it does.
 watch(
   [() => route.query.section, isAdmin],
   ([section]) => {
     activeSection.value = sectionFromQuery(section)
+    if (section !== undefined && !SECTIONS.some((s) => s.id === section)) {
+      void router.replace({ query: { ...route.query, section: activeSection.value } })
+    }
   },
   { immediate: true },
 )
