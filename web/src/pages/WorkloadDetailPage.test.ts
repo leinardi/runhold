@@ -572,6 +572,11 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
     routeMocks.query = {}
   })
 
+  afterEach(async () => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+  })
+
   it('disables the Restart action bar button for a viewer', async () => {
     sessionMocks.isAdmin.value = false
     const wrapper = mountPage()
@@ -586,6 +591,33 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
     await flushPromises()
 
     expectActionEnabled(wrapper, 'Restart')
+  })
+
+  // The same gate the card and the palette read: a rollout in flight owns the service, and a paused
+  // one is not reported as one that will complete.
+  it.each([
+    ['updating', 'Update in progress — wait for completion'],
+    ['paused', 'Update paused — resume or roll back the service before restarting'],
+    ['rollback_paused', 'Rollback paused — resolve it before restarting'],
+  ])('disables Restart while the rollout is %s, with its own reason', async (updateState, reason) => {
+    sessionMocks.isAdmin.value = true
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, forensics: { updateState } })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Restart', reason)
+  })
+
+  it('does not open the restart confirmation from a deep link while an update is paused', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, forensics: { updateState: 'paused' } })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(restartDialog(wrapper).props('open')).toBe(false)
   })
 
   it('disables the Remove menu item for a viewer', async () => {

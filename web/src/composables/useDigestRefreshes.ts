@@ -47,7 +47,7 @@ export function useDigestRefreshes(services: MaybeRefOrGetter<Service[]>) {
   // reasons to hide the row: a viewer still sees it, with a link instead of the action.
   const composeRefreshes = computed(() => (data.value?.items ?? []).filter((workload) =>
     workload.updateState === 'update-available'
-    && !refreshGate({ workload, isAdmin: true, inFlight: false }).blocked))
+    && !refreshGate({ workload, isAdmin: true, rolloutState: null }).blocked))
 
   const refreshes = computed<DigestRefresh[]>(() => [
     ...toValue(services).map((service) => ({ kind: 'swarm' as const, id: service.serviceId, name: service.name, service })),

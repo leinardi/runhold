@@ -64,7 +64,7 @@ export function useWorkloadActionReasons(
   const {
     isSwarm, containerIdentity, serviceId, workload, service,
     containerInstancesPending, soleInstance, confirmedOffline, reachabilityUnknown,
-    isBlocked, reachability, inFlight,
+    isBlocked, reachability, inFlight, rolloutState,
   } = queries
 
   const { t } = useI18n()
@@ -159,7 +159,7 @@ export function useWorkloadActionReasons(
   const actionGate = useActionGate(
     workloadActions,
     () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
-    () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value }),
+    () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value, rolloutState: rolloutState.value }),
   )
   // On a Compose or standalone workload, Restart, Stop and Remove act on the sole backing container
   // through its instance row's confirmation (InstancesSection); with several there is no single
@@ -171,12 +171,14 @@ export function useWorkloadActionReasons(
     if (code === 'agentOffline') return offlineReason('runtime')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
     if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
-    if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
+    if (code === 'updateInFlight') return t('workloads.detail.actionReason.inFlight')
+    if (code === 'updatePaused') return t('workloads.detail.actionReason.updatePaused')
+    if (code === 'rollbackPaused') return t('workloads.detail.actionReason.rollbackPaused')
 
     return undefined
   })
   const restartBlocked = computed(
-    () => !!instanceActionTargetReason.value || restartGateBlocked.value || inFlight.value || actionPending.value,
+    () => !!instanceActionTargetReason.value || restartGateBlocked.value || actionPending.value,
   )
 
   const { blocked: removeGateBlocked, reason: removeReason } = actionGate('remove', (code) => {
@@ -227,7 +229,7 @@ export function useWorkloadActionReasons(
   // analogue: a Compose refresh is refused by facts about the node, all of which the server already
   // stated.
   const gate = computed(() => (workload.value
-    ? refreshGate({ workload: workload.value, isAdmin: isAdmin.value, inFlight: inFlight.value })
+    ? refreshGate({ workload: workload.value, isAdmin: isAdmin.value, rolloutState: rolloutState.value })
     : null))
 
   /** A Compose refresh runs the pinned plugin on a node; a Swarm one rewrites the service spec. */
@@ -259,6 +261,10 @@ export function useWorkloadActionReasons(
         return t('workloads.detail.actionReason.adminOnlyAction')
       case 'inFlight':
         return t('workloads.detail.actionReason.inFlight')
+      case 'updatePaused':
+        return t('workloads.detail.actionReason.refreshUpdatePaused')
+      case 'rollbackPaused':
+        return t('workloads.detail.actionReason.refreshRollbackPaused')
       case 'noCommand':
         return t('workloads.detail.actionReason.refreshNoCommand')
       case 'unsupportedType':

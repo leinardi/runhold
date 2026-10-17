@@ -22,7 +22,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Box, Boxes, Copy, MoreHorizontal, RefreshCw } from '@lucide/vue'
-import { workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
+import { actionRoute, workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
 import {
   DropdownMenuRoot as RootDropdownMenu,
   DropdownMenuTrigger as RootDropdownMenuTrigger,
@@ -40,7 +40,7 @@ import { workloadKeys } from '@/api/workloads'
 import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { refreshGate } from '@/lib/refreshGate'
 import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
-import { workloadBadgeStatus } from '@/lib/workloadStatus'
+import { isRolloutMoving, isRolloutPaused, workloadBadgeStatus } from '@/lib/workloadStatus'
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
@@ -127,13 +127,8 @@ const showRefreshDigest = computed(() =>
   (isSwarm.value || isCompose.value) && props.workload.updateState === 'update-available',
 )
 
-// Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
-// while an update/rollback is in flight") — mirrors WorkloadDetailPage.vue's inFlight computed so
-// the card and detail page never drift on when overlapping actions are blocked.
-// completed/rollback_completed are terminal, not in-flight; an absent updateState means the
-// service has no update history at all.
-const inFlightUpdateStates = new Set(['updating', 'paused', 'rollback_started', 'rollback_paused'])
-const inFlight = computed(() => inFlightUpdateStates.has(props.workload.rolloutState ?? ''))
+// A rollout moving or paused; Restart and Refresh digest read it through their gates instead.
+const inFlight = computed(() => isRolloutMoving(props.workload.rolloutState) || isRolloutPaused(props.workload.rolloutState))
 
 // Whether a refresh may be offered, and which operation it would be — decided by the shared gate so
 // this card and the detail page cannot disagree about it. The server's own sentence wins over
@@ -142,7 +137,7 @@ const inFlight = computed(() => inFlightUpdateStates.has(props.workload.rolloutS
 const gate = computed(() => refreshGate({
   workload: props.workload,
   isAdmin: isAdmin.value,
-  inFlight: inFlight.value,
+  rolloutState: props.workload.rolloutState,
 }))
 
 const refreshDigestBlocked = computed(() => gate.value.blocked)
@@ -154,6 +149,10 @@ const refreshDigestBlockedHint = computed(() => {
       return t('workloads.card.hint.adminOnly')
     case 'inFlight':
       return t('workloads.card.hint.inFlight')
+    case 'updatePaused':
+      return t('workloads.card.hint.refreshUpdatePaused')
+    case 'rollbackPaused':
+      return t('workloads.card.hint.refreshRollbackPaused')
     case 'noCommand':
       return t('workloads.card.hint.refreshNoCommand')
     case 'unsupportedType':
@@ -192,7 +191,7 @@ function handleKeyDown(e: KeyboardEvent) {
 
 async function handleRestart(e: Event) {
   e.stopPropagation()
-  if (inFlight.value) return
+  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, restartDef))
   await mutateWithFeedback({
     run: () => restartService(serviceId.value),
     success: () => t('toast.workload.restartStarted', { name: props.workload.name }),
@@ -215,6 +214,8 @@ async function handleRemove(override: boolean) {
 
 function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
+  // A container-backed workload's logs are its sole container's, which the detail page resolves.
+  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, logsDef))
   const { name: title, imageRef: subtitle } = props.workload
   openRuntimePanel({ kind: 'runtime', targetType: 'service', targetId: serviceId.value, title, subtitle, tab }, e.currentTarget as HTMLElement)
 }
@@ -275,15 +276,13 @@ async function handleForceRefresh(e: Event) {
   await doRefreshDigest(true)
 }
 
-const staleTooltip = 'Agent offline — action unavailable'
-
 // Icons sourced from the shared action def catalog (actions/actionDefs.ts) — the same defs
 // the command palette's Actions group renders from.
-const logsIcon = workloadActions.find((def) => def.id === 'logs')!.icon
+const logsDef = workloadActions.find((def) => def.id === 'logs')!
 const inspectIcon = workloadActions.find((def) => def.id === 'inspect')!.icon
 
 function actionCtx(): WorkloadActionCtx {
-  return { isBlocked: props.workload.stale, isAdmin: isAdmin.value }
+  return { isBlocked: props.workload.stale, isAdmin: isAdmin.value, rolloutState: props.workload.rolloutState ?? null }
 }
 
 function actionTarget(): WorkloadActionTarget {
@@ -293,16 +292,20 @@ function actionTarget(): WorkloadActionTarget {
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
 // sourced from the shared action def so the card and the command palette never drift.
 const actionGate = useActionGate(workloadActions, actionTarget, actionCtx)
-const { def: { icon: restartIcon }, blocked: restartGateBlocked, reason: restartHint } = actionGate('restart', (code) => {
-  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
-  if (code === 'agentOffline') return staleTooltip
+// A Compose or standalone workload's Logs and Restart are its sole container's, which the detail page
+// resolves (?runtime=logs, ?confirm=restart); with several, each is acted on from its row there.
+const instanceReason = computed(() => (isSwarm.value || props.workload.replicasDesired === 1 ? undefined : t('workloads.detail.actionReason.useInstanceActions')))
+
+const { def: restartDef, blocked: restartGateBlocked, reason: restartHint } = actionGate('restart', (code) => {
+  if (code === 'agentOffline') return t('workloads.detail.actionReason.agentOffline')
+  if (instanceReason.value) return instanceReason.value
   if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
-  if (inFlight.value) return t('workloads.card.hint.inFlight')
+  if (code === 'updateInFlight') return t('workloads.card.hint.inFlight')
+  if (code === 'updatePaused') return t('workloads.card.hint.updatePaused')
+  if (code === 'rollbackPaused') return t('workloads.card.hint.rollbackPaused')
   return undefined
 })
-const restartDisabled = computed(
-  () => !isSwarm.value || restartGateBlocked.value || inFlight.value,
-)
+const restartDisabled = computed(() => !!instanceReason.value || restartGateBlocked.value)
 
 const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHint } = actionGate('remove', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
@@ -314,15 +317,12 @@ const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHin
 // Not disabled when protected: Remove opens the blocked preflight, where an admin may override.
 const removeBlocked = computed(() => !isSwarm.value || removeGateBlocked.value)
 
-// Logs, Inspect and Terminal open the runtime panel with target type "service" and this card's
-// serviceId, which is empty for the two derived kinds. An empty service id is not a narrower
-// request but an unfiltered one — listTasks drops a falsy filter — so Terminal would offer every
-// running task in the cluster and auto-attach when exactly one came back. Their per-kind sources
-// arrive with the instance actions in 4.6.
-const logsDisabled = computed(() => !isSwarm.value || stale.value)
-const logsHint = computed(() =>
-  isSwarm.value ? staleTooltip : t('workloads.card.hint.swarmOnly'),
-)
+// Inspect and Terminal open the runtime panel with target type "service" and this card's serviceId,
+// which is empty for the two derived kinds. An empty service id is not a narrower request but an
+// unfiltered one — listTasks drops a falsy filter — so Terminal would offer every running task in
+// the cluster and auto-attach when exactly one came back; Logs goes through the detail page instead.
+const logsDisabled = computed(() => !!instanceReason.value || stale.value)
+const logsHint = computed(() => (stale.value ? t('workloads.detail.actionReason.agentOffline') : instanceReason.value))
 
 const inspectDisabled = computed(() => !isSwarm.value)
 
@@ -446,7 +446,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         <!-- Logs -->
         <CardActionBtn
           :label="t('workloads.card.action.logs')"
-          :icon="logsIcon"
+          :icon="logsDef.icon"
           :blocked="logsDisabled"
           :reason="logsHint"
           @click="openRuntime($event, 'logs')"
@@ -455,7 +455,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         <!-- Restart -->
         <CardActionBtn
           :label="t('workloads.card.action.restart')"
-          :icon="restartIcon"
+          :icon="restartDef.icon"
           :blocked="restartDisabled"
           :reason="restartHint"
           @click="handleRestart"

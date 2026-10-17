@@ -305,9 +305,7 @@ export function useWorkloadDetailActions(
       return
     }
 
-    if (action === 'restart' && !queries.isBlocked.value && !inFlight.value) {
-      showRestartConfirm.value = true
-    }
+    if (action === 'restart' && !restartBlocked.value) showRestartConfirm.value = true
     if (action === 'remove') showRemoveConfirm.value = true
   }
 

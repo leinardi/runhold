@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { workloadBadgeStatus } from './workloadStatus'
+import { isRolloutMoving, isRolloutPaused, rolloutHold, workloadBadgeStatus } from './workloadStatus'
 
 describe('workloadBadgeStatus', () => {
   // Docker's rollout states verbatim, as rolloutState carries them, over the replica-derived status
@@ -38,5 +38,23 @@ describe('workloadBadgeStatus', () => {
   // Failed sorts above any rollout (ui/workloads.md § Sort), so the badge says failed too.
   it('keeps failed over a rollout in flight', () => {
     expect(workloadBadgeStatus({ status: 'failed', rolloutState: 'updating' })).toBe('failed')
+  })
+})
+
+// One definition of "in flight", read by the badge, the action gates and the refresh gate alike.
+describe('rollout state', () => {
+  it.each([
+    ['updating', true, false, 'moving'],
+    ['rollback_started', true, false, 'moving'],
+    ['paused', false, true, 'updatePaused'],
+    ['rollback_paused', false, true, 'rollbackPaused'],
+    ['completed', false, false, null],
+    ['rollback_completed', false, false, null],
+    [null, false, false, null],
+    [undefined, false, false, null],
+  ] as const)('%s: moving %s, paused %s, hold %s', (state, moving, paused, hold) => {
+    expect(isRolloutMoving(state)).toBe(moving)
+    expect(isRolloutPaused(state)).toBe(paused)
+    expect(rolloutHold(state)).toBe(hold)
   })
 })

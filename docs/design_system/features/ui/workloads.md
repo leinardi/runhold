@@ -63,7 +63,11 @@ Cards](viewports.md#tables--cards).
   Terminal / Copy ID / Force refresh / Stop / Remove). A primary **"Refresh digest"** button appears
   conditionally in the footer when an update is available — for a Swarm service and, since v0.6
   Phase 6, for a Compose service too, which confirms through the command its node reported before
-  anything is dispatched.
+  anything is dispatched. On a Compose or standalone workload backed by one container, Logs and
+  Restart hand off to the detail page (`?runtime=logs`, `?confirm=restart`), which acts on that
+  container; with several, both stay disabled with "Open this from an instance in the Instances
+  section". Restart reads the same gate on the card, the detail page and the command palette (see
+  the Restart row of the detail action bar below).
 
 Use badges instead of plain text for states such as Running, Update available, Rollback detected,
 Registry auth failed, Agent offline, Monitor only, and Pinned. Major available is a v0.7 state
@@ -300,7 +304,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | --- | --- | --- |
 | Logs | Agent-gated | Opens the runtime panel on Logs; disabled-with-reason when the agent is offline. |
 | Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task. Not a milestone stub. |
-| Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. |
+| Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. A moving rollout reads "Update in progress — wait for completion"; a paused one never completes on its own, so it reads "Update paused — resume or roll back the service before restarting", or "Rollback paused — resolve it before restarting" for a paused rollback. Refresh digest names a paused rollout the same way, "before refreshing". |
 | Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
 | Inspect | Enabled | Opens `RuntimePanel`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
@@ -542,7 +546,7 @@ blast radii, and an operator who meant one must not get the other. Its rules:
 
 | Rule | Behaviour |
 | --- | --- |
-| Known-ineligible members | Any target already ineligible — offline agent, protect label, not running for Stop, viewer role — blocks the run **up front**, naming each one. A run that starts knowing it will skip or fail partway leaves the operator working out which half of the workload was touched |
+| Known-ineligible members | A viewer cannot start a run: the "all" buttons are disabled with "Admin role required". Any target already ineligible — offline agent, protect label, not running for Stop — blocks the run **up front**, naming each one. A run that starts knowing it will skip or fail partway leaves the operator working out which half of the workload was touched |
 | Target set | Frozen when the run starts. Instances that appear or disappear while it is in flight are **reported afterwards**, never silently acted on or silently ignored |
 | Ordering | Sequential, in the order the table displayed |
 | Target-local failure | The run continues; that instance's outcome is recorded |

@@ -20,10 +20,18 @@
 import type { Component } from 'vue'
 import { ScrollText, SquareTerminal, FileJson, RotateCcw, Trash2, Square, Search } from '@lucide/vue'
 import { isUnreachable } from '@/composables/useConnectionState'
+import { rolloutHold } from '@/lib/workloadStatus'
 
 export type ActionKind = 'confirm' | 'runtime'
 
-export type ActionReasonCode = 'agentOffline' | 'adminOnly' | 'notRunning' | 'controllerUnreachable'
+export type ActionReasonCode =
+  | 'agentOffline'
+  | 'adminOnly'
+  | 'notRunning'
+  | 'controllerUnreachable'
+  | 'updateInFlight'
+  | 'updatePaused'
+  | 'rollbackPaused'
 
 // Shared catalog backing row/card action bars, detail-page action bars, and the command
 // palette's Actions group (docs/design_system/features/ui/command-search.md). Each surface
@@ -61,6 +69,8 @@ export interface WorkloadActionTarget {
 export interface WorkloadActionCtx {
   isBlocked: boolean
   isAdmin: boolean
+  /** Docker's Swarm rollout state, verbatim; null when no rollout is reported. */
+  rolloutState: string | null
 }
 
 // An unreachable controller blocks every action here, and it is checked first: nothing dispatches
@@ -87,6 +97,22 @@ function adminGatedOfflineReason(ctx: { isBlocked: boolean; isAdmin: boolean }):
   return undefined
 }
 
+// A rollout in flight owns the service: a restart would start a second mutation on top of it
+// (workloads.md: "disabled while an update/rollback is in flight"). A paused one is named apart from
+// a moving one, because it never clears by waiting — an update or a rollback has to be resolved.
+function rolloutReason(rolloutState: string | null): ActionReasonCode | undefined {
+  switch (rolloutHold(rolloutState)) {
+    case 'moving':
+      return 'updateInFlight'
+    case 'updatePaused':
+      return 'updatePaused'
+    case 'rollbackPaused':
+      return 'rollbackPaused'
+    default:
+      return undefined
+  }
+}
+
 export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>[] = [
   {
     id: 'restart',
@@ -96,7 +122,7 @@ export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>
     confirmKey: 'restart',
     danger: true,
     adminOnly: true,
-    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx),
+    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx) ?? rolloutReason(ctx.rolloutState),
   },
   {
     id: 'remove',

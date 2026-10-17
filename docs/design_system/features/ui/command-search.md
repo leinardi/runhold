@@ -61,7 +61,9 @@ Candidate rules:
 - A command must only appear when its target data is loaded and the current user is allowed to see
   or invoke it.
 - Disabled or blocked mutating actions should either be omitted or shown with the same blocked
-  reason used by the action bar; they must never execute directly.
+  reason used by the action bar; they must never execute directly. A workload's Restart reads the
+  service's rollout state through the same gate as the card and the detail page, so it is blocked
+  while an update or rollback is moving or paused.
 - Destructive commands (`restart`, `remove`, `prune`, `refresh digest`) navigate to the shared
   confirmation or preflight surface before doing anything.
 - Search matches both labels and hints, so queries such as image names, node addresses, digests,

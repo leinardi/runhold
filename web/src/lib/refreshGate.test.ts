@@ -28,7 +28,7 @@ function gate(
   return refreshGate({
     workload: { refreshBlockedReason: null, ...workload },
     isAdmin: true,
-    inFlight: false,
+    rolloutState: null,
     ...overrides,
   })
 }
@@ -54,7 +54,7 @@ describe('refreshGate', () => {
   it('carries the server reason verbatim and prefers it over every derived one', () => {
     const decided = gate(
       { type: 'compose', refreshBlockedReason: 'the agent holds no registry credential for ghcr.io' },
-      { isAdmin: false, inFlight: true },
+      { isAdmin: false, rolloutState: 'updating' },
     )
 
     expect(decided.blocked).toBe(true)
@@ -68,13 +68,25 @@ describe('refreshGate', () => {
   })
 
   it('blocks while a rollout is in flight, after the role check', () => {
-    expect(gate({ type: 'swarm' }, { inFlight: true }).code).toBe('inFlight')
-    expect(gate({ type: 'swarm' }, { isAdmin: false, inFlight: true }).code).toBe('adminOnly')
+    expect(gate({ type: 'swarm' }, { rolloutState: 'updating' }).code).toBe('inFlight')
+    expect(gate({ type: 'swarm' }, { rolloutState: 'rollback_started' }).code).toBe('inFlight')
+    expect(gate({ type: 'swarm' }, { isAdmin: false, rolloutState: 'updating' }).code).toBe('adminOnly')
+  })
+
+  // A paused rollout never finishes on its own, so it is not reported as one that will.
+  it('names a paused update and a paused rollback apart from a moving rollout', () => {
+    expect(gate({ type: 'swarm' }, { rolloutState: 'paused' }).code).toBe('updatePaused')
+    expect(gate({ type: 'swarm' }, { rolloutState: 'rollback_paused' }).code).toBe('rollbackPaused')
+  })
+
+  it('lets a finished rollout through', () => {
+    expect(gate({ type: 'swarm' }, { rolloutState: 'completed' }).blocked).toBe(false)
+    expect(gate({ type: 'swarm' }, { rolloutState: 'rollback_completed' }).blocked).toBe(false)
   })
 
   // A kind with no refresh operation never gains one, so it is answered before the transient gates.
   it('blocks a standalone container as an unsupported kind, even for a blocked viewer', () => {
-    expect(gate({ type: 'standalone' }, { isAdmin: false, inFlight: true }).code)
+    expect(gate({ type: 'standalone' }, { isAdmin: false, rolloutState: 'updating' }).code)
       .toBe('unsupportedType')
   })
 

@@ -297,6 +297,26 @@ describe('InstancesSection instance-scoped actions', () => {
     expect(rowAction(wrapper, 0, 'Remove this instance').attributes('disabled')).toBeDefined()
   })
 
+  // The bulk actions dispatch to the same admin-only endpoints, so a viewer is told so up front
+  // rather than by a dialog whose copy is about partly eligible instances.
+  it('blocks the all-instance actions for a viewer, with the reason', () => {
+    sessionMocks.isAdmin.value = false
+
+    const wrapper = mountSection([container()])
+
+    for (const label of ['Restart all', 'Stop all', 'Remove all']) {
+      expect(allButton(wrapper, label).attributes('disabled')).toBeDefined()
+      expect(allButton(wrapper, label).attributes('title')).toBe('Admin role required')
+    }
+  })
+
+  it('offers the all-instance actions to an admin', () => {
+    const wrapper = mountSection([container()])
+
+    expect(allButton(wrapper, 'Restart all').attributes('disabled')).toBeUndefined()
+    expect(allButton(wrapper, 'Restart all').attributes('title')).toBeUndefined()
+  })
+
   // Reachability outranks role, the same order the action bar uses — on a sole-instance workload
   // the bar button and this row are the same container, and the two must not explain one block two
   // ways. An unreachable agent makes the action impossible for anyone, so "Admin role required"

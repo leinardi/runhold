@@ -31,6 +31,7 @@ import { reasonOf } from '@/test/actions'
 // isAdmin is a real ref, as useSession returns: the template unwraps it, where a plain { value }
 // object would reach a boolean prop as an object.
 const mocks = await vi.hoisted(async () => ({
+  restartService: vi.fn(),
   push: vi.fn(),
   invalidateQueries: vi.fn(),
   isAdmin: (await import('vue')).ref(false),
@@ -67,7 +68,7 @@ vi.mock('@/api/client', () => ({
 }))
 
 vi.mock('@/api/mutations', () => ({
-  restartService: vi.fn(),
+  restartService: mocks.restartService,
   deleteService: vi.fn(),
   refreshDigest: mocks.refreshDigest,
   refreshWorkloadDigest: mocks.refreshWorkloadDigest,
@@ -306,16 +307,46 @@ describe('WorkloadCard Swarm-only action gating', () => {
     refreshBlockedReason: 'this node cannot refresh this Compose project',
   })
 
-  it('disables Restart on a Compose workload and says why', () => {
+  // A single-container workload's Logs and Restart are that container's, and the detail page is
+  // what resolves it: the card hands the action over as the same deep link the palette uses.
+  it.each([
+    ['Restart', (w: VueWrapper) => restartButton(w), '/workloads/cmp_abc?confirm=restart'],
+    ['Logs', (w: VueWrapper) => logsButton(w), '/workloads/cmp_abc?runtime=logs'],
+  ])('hands %s on a single-container Compose workload to the detail page', async (_label, find, route) => {
     mocks.isAdmin.value = true
+    mocks.push.mockClear()
+
+    const wrapper = mountCard(composeWorkload)
+
+    const btn = find(wrapper)
+    expect(btn.attributes('aria-disabled')).toBeUndefined()
+    await btn.trigger('click')
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith(route)
+    expect(mocks.restartService).not.toHaveBeenCalled()
+  })
+
+  // With several containers there is no single target; each is acted on from its instance row.
+  it.each([
+    ['Restart', (w: VueWrapper) => restartButton(w)],
+    ['Logs', (w: VueWrapper) => logsButton(w)],
+  ])('sends %s on a multi-container workload to the instance rows', (_label, find) => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(withWorkload({ ...composeWorkload, replicasDesired: 2, replicasRunning: 2 }))
+
+    const btn = find(wrapper)
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe('Open this from an instance in the Instances section')
+  })
+
+  it('keeps a single-container Restart from a viewer, as the detail page does', () => {
+    mocks.isAdmin.value = false
 
     const wrapper = mountCard(composeWorkload)
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('aria-disabled')).toBeDefined()
-    expect(reasonOf(wrapper, btn)).toBe(
-      'Available for Swarm services only',
-    )
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('disables Remove on a Compose workload and says why', () => {
@@ -346,7 +377,6 @@ describe('WorkloadCard Swarm-only action gating', () => {
   // standalone workload does not have. An empty one is not a narrower request but an unfiltered
   // one — the terminal would list every running task in the cluster and attach to a stranger.
   it.each([
-    ['Logs', (w: VueWrapper) => logsButton(w)],
     ['Terminal', (w: VueWrapper) => terminalItem(w)],
     ['Inspect', (w: VueWrapper) => inspectItem(w)],
   ])('disables %s on a Compose workload', (_label, find) => {
@@ -623,6 +653,21 @@ describe('WorkloadCard in-flight update gating', () => {
     expect(reasonOf(wrapper, btn)).toBe(
       'Update in progress — wait for completion',
     )
+  })
+
+  // A paused rollout never completes on its own, so "wait for completion" would be a promise
+  // nothing keeps. The two pauses are resolved differently, and the reason says which.
+  it.each([
+    ['paused', 'Update paused — resume or roll back the service before restarting'],
+    ['rollback_paused', 'Rollback paused — resolve it before restarting'],
+  ])('names a %s rollout as paused, not in progress', (rolloutState, reason) => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(withWorkload({ rolloutState }))
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('aria-disabled')).toBeDefined()
+    expect(reasonOf(wrapper, btn)).toBe(reason)
   })
 
   it('enables Restart when no update is in flight', () => {

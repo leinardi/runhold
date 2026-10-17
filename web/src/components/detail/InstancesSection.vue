@@ -374,9 +374,9 @@ const busy = computed(() => run.running.value)
         v-for="action in (['restart', 'stop', 'remove'] as InstanceAction[])"
         :key="action"
         type="button"
-        class="allbtn"
-        :class="{ 'allbtn--danger': action === 'remove' }"
-        :disabled="!instances.length || busy"
+        :class="['allbtn', { 'allbtn--danger': action === 'remove' }]"
+        :disabled="!isAdmin || !instances.length || busy"
+        :title="isAdmin ? undefined : t('workloads.detail.actionReason.adminOnlyAction')"
         @click="askAll(action)"
       >
         {{ actionLabel(action, 'all') }}

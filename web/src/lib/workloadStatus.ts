@@ -21,9 +21,37 @@ import type { Workload } from '@/api/workloads'
 import type { Status } from './statusMap'
 
 // Docker's rollout states that mean a rollout is moving, and those that mean it stopped mid-flight
-// and waits on a human (rolloutState carries them verbatim).
+// and waits on a human (rolloutState carries them verbatim). completed and rollback_completed are
+// neither: they are where a rollout ends.
 const ROLLOUT_MOVING = new Set(['updating', 'rollback_started'])
 const ROLLOUT_PAUSED = new Set(['paused', 'rollback_paused'])
+
+/** Whether Docker reports this rollout state as an update or a rollback still under way. */
+export function isRolloutMoving(state: string | null | undefined): boolean {
+  return ROLLOUT_MOVING.has(state ?? '')
+}
+
+/**
+ * Whether Docker reports this rollout state as stopped mid-flight. A paused rollout never finishes
+ * on its own: something has to resume it, roll it back or resolve the rollback.
+ */
+export function isRolloutPaused(state: string | null | undefined): boolean {
+  return ROLLOUT_PAUSED.has(state ?? '')
+}
+
+/**
+ * What a rollout in flight means for a mutation that would overlap it, as the gates name it: still
+ * moving, an update paused, or a rollback paused — the two pauses are resolved differently, so they
+ * are told apart. Null when no rollout is in flight.
+ */
+export type RolloutHold = 'moving' | 'updatePaused' | 'rollbackPaused'
+
+export function rolloutHold(state: string | null | undefined): RolloutHold | null {
+  if (isRolloutMoving(state)) return 'moving'
+  if (!isRolloutPaused(state)) return null
+
+  return state === 'rollback_paused' ? 'rollbackPaused' : 'updatePaused'
+}
 
 /**
  * The state a workload's badge shows: its rollout when one is in flight, its own status otherwise.
@@ -35,9 +63,8 @@ const ROLLOUT_PAUSED = new Set(['paused', 'rollback_paused'])
  */
 export function workloadBadgeStatus(workload: Pick<Workload, 'status' | 'rolloutState'>): Status {
   if (workload.status === 'failed') return 'failed'
-  const rollout = workload.rolloutState ?? ''
-  if (ROLLOUT_MOVING.has(rollout)) return 'updating'
-  if (ROLLOUT_PAUSED.has(rollout)) return 'update-paused'
+  if (isRolloutMoving(workload.rolloutState)) return 'updating'
+  if (isRolloutPaused(workload.rolloutState)) return 'update-paused'
 
   return workload.status
 }

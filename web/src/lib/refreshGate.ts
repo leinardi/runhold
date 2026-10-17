@@ -34,6 +34,7 @@
  */
 
 import type { Workload } from '@/api/workloads'
+import { rolloutHold } from './workloadStatus'
 
 /**
  * Which refresh operation a workload gets.
@@ -51,13 +52,23 @@ export type RefreshKind = 'swarm' | 'compose' | null
  * `serverReason` rather than restated here. Restating it would let Runhold's UI and its API give an
  * operator two different explanations of one refusal.
  */
-export type RefreshBlockCode = 'server' | 'adminOnly' | 'inFlight' | 'noCommand' | 'unsupportedType'
+export type RefreshBlockCode =
+  | 'server'
+  | 'adminOnly'
+  | 'inFlight'
+  | 'updatePaused'
+  | 'rollbackPaused'
+  | 'noCommand'
+  | 'unsupportedType'
 
 export interface RefreshGateInput {
   workload: Pick<Workload, 'type' | 'refreshBlockedReason' | 'refreshCommand'>
   isAdmin: boolean
-  /** A Swarm rollout or rollback is running, so a second overlapping mutation must not start. */
-  inFlight: boolean
+  /**
+   * Docker's Swarm rollout state, verbatim. A rollout or rollback in flight — moving or paused —
+   * blocks a second, overlapping mutation; a paused one is named apart, since waiting never clears it.
+   */
+  rolloutState: string | null | undefined
 }
 
 export interface RefreshGate {
@@ -91,7 +102,16 @@ export function refreshGate(input: RefreshGateInput): RefreshGate {
   // that answers 403 on click.
   if (!input.isAdmin) return blocked('adminOnly')
 
-  if (input.inFlight) return blocked('inFlight')
+  switch (rolloutHold(input.rolloutState)) {
+    case 'moving':
+      return blocked('inFlight')
+    case 'updatePaused':
+      return blocked('updatePaused')
+    case 'rollbackPaused':
+      return blocked('rollbackPaused')
+    default:
+      break
+  }
 
   // A Compose refresh is authorized by showing the exact command it will run, so a node that has
   // not reported one leaves nothing to authorize. The endpoint would still accept it; the

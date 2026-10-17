@@ -289,6 +289,24 @@ describe('useCommandRegistry', () => {
       expect(remove!.route).toBeUndefined()
     })
 
+    // The card and the detail page block Restart while the service's rollout is in flight; the
+    // palette reads the same gate, so it never offers what they refuse (command-search.md).
+    it.each([
+      ['updating', 'Update in progress — wait for completion'],
+      ['paused', 'Update paused — resume or roll back the service before restarting'],
+      ['rollback_paused', 'Rollback paused — resolve it before restarting'],
+    ])('blocks workload restart while the rollout is %s, with the action bar\'s reason', (updateState, reason) => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.services = { items: [{ ...serviceFixture, forensics: { updateState } }] }
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-workload-restart-svc-1')
+      const logs = candidates.find((c) => c.id === 'action-workload-logs-svc-1')
+
+      expect(restart!.blockedReason).toBe(reason)
+      expect(restart!.route).toBeUndefined()
+      expect(logs!.route).toBe('/workloads/svc-1?runtime=logs')
+    })
+
     it('blocks workload mutating actions with the agent-offline reason when every node is offline, regardless of role', () => {
       sessionMocks.isAdmin.value = true
       dataByKey.services = { items: [serviceFixture] }

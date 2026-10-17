@@ -25,6 +25,7 @@ import { getWorkload, workloadKeys } from '@/api/workloads'
 import { agentKeys, listAgents } from '@/api/agents'
 import { listNodes, nodeKeys } from '@/api/nodes'
 import { parseWorkloadId } from '@/lib/workloadId'
+import { isRolloutMoving, isRolloutPaused } from '@/lib/workloadStatus'
 import { type Reachability } from '@/lib/forceRefresh'
 import { hostnamesOf } from '@/composables/useNodeNames'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
@@ -179,14 +180,10 @@ export function useWorkloadDetailQueries(workloadId: MaybeRefOrGetter<string>) {
     return 'reachable'
   })
 
-  // Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
-  // while an update/rollback is in flight"). completed/rollback_completed are terminal, not
-  // in-flight; an absent updateState means the service has no update history at all.
-  const inFlight = computed(() => {
-    const state = service.value?.forensics?.updateState
-
-    return !!state && IN_FLIGHT_UPDATE_STATES.has(state)
-  })
+  // Docker's rollout state, which the action gates read (ui/workloads.md: "disabled while an
+  // update/rollback is in flight"). Absent when the service has no update history at all.
+  const rolloutState = computed(() => service.value?.forensics?.updateState ?? null)
+  const inFlight = computed(() => isRolloutMoving(rolloutState.value) || isRolloutPaused(rolloutState.value))
 
   return {
     identity,
@@ -206,13 +203,7 @@ export function useWorkloadDetailQueries(workloadId: MaybeRefOrGetter<string>) {
     reachabilityUnknown,
     isBlocked,
     reachability,
+    rolloutState,
     inFlight,
   }
 }
-
-const IN_FLIGHT_UPDATE_STATES = new Set([
-  'updating',
-  'paused',
-  'rollback_started',
-  'rollback_paused',
-])

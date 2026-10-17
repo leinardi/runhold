@@ -409,8 +409,12 @@ function WorkloadDetail({
   const acts = data.activity.filter((a) => a.target === w.id || (w.type !== "Swarm" && instanceNames.indexOf(a.target) >= 0)).slice(0, 5);
 
   // Refresh digest reason matrix (stays visible but greyed for any non-available outcome).
+  // A paused rollout never completes on its own, so it says what has to happen to it.
+  const pausedTip = (verb) => w.status !== "update-paused" ? null
+      : w.forensics && w.forensics.rollbackPhase === "paused" ? "Rollback paused — resolve it before " + verb
+          : "Update paused — resume or roll back the service before " + verb;
   const refreshTip = blocked ? "Agent offline — runtime actions disabled"
-      : inFlight ? "Update in progress — let it settle before refreshing"
+      : inFlight ? pausedTip("refreshing") || "Update in progress — let it settle before refreshing"
           : w.update === "current" ? "Already current — running the declared digest."
               : w.update === "pinned" ? (w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag.")
                   : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload."
@@ -516,7 +520,7 @@ function WorkloadDetail({
                          disabled={blocked || w.noShell || w.status === "complete" || w.status === "failed"}
                          reason={blocked ? "Agent offline — terminal unavailable" : w.noShell ? "Distroless image — no shell to attach" : "No running task to attach to"} />
               <ActionBtn icon="rotate-cw" label="Restart" onClick={() => onRestart(w)} disabled={blocked || inFlight}
-                         reason={blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"} />
+                         reason={blocked ? "Agent offline — runtime actions disabled" : pausedTip("restarting") || "Update in progress — let it settle first"} />
               <ActionBtn icon="refresh-cw" label="Refresh digest" primary onClick={() => onRefresh(w)}
                          disabled={w.update !== "available" || blocked || inFlight} reason={refreshTip} />
               <button className="btn secondary" onClick={() => onInspect(w)}><Icon name="file-json" size={15} />Inspect</button>
