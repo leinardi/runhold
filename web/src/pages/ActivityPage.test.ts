@@ -102,63 +102,58 @@ describe('ActivityPage', () => {
     facetsFixture = undefined
   })
 
-  it('seeds the search box from ?q=', async () => {
-    setRouteQuery({ q: 'bob' })
+  // A search from the URL is in the very first request: the unsearched log is never fetched first.
+  it('seeds the search box from ?q= and sends it with the first request', async () => {
+    setRouteQuery({ q: ' bob ' })
     const wrapper = await mountPage()
     await flushPromises()
 
     const input = wrapper.find('input')
-    expect((input.element as HTMLInputElement).value).toBe('bob')
-    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(1)
+    expect((input.element as HTMLInputElement).value).toBe(' bob ')
+    expect(listAuditEventsMock).toHaveBeenCalledTimes(1)
+    expect(lastParams()).toMatchObject({ q: 'bob', facets: true, offset: 0 })
   })
 
-  // The kit searches the detail column, and so does this: an operator types what the row shows
-  // them. The stored form is enums and byte counts, so matching it would find nothing.
-  it('searches the rendered detail phrase, not the stored outcome', async () => {
-    eventsFixture = [
-      event({
-        operationId: 'op-rolling',
-        outcome: {
-          kind: 'lifecycle',
-          lifecycle: { op: 'restart', objectKind: 'service', mode: 'rolling' },
-        } as AuditEvent['outcome'],
-      }),
-      event({
-        operationId: 'op-removed',
-        action: 'container.remove',
-        outcome: {
-          kind: 'lifecycle',
-          lifecycle: { op: 'remove', objectKind: 'container', priorState: 'exited' },
-        } as AuditEvent['outcome'],
-      }),
-    ]
-
-    setRouteQuery({ q: 'rolling restart' })
-
+  // The server searches every event, so the page shows what it answered rather than narrowing the
+  // loaded page again: the tally's X and Y both come from that answer.
+  it('shows the server\'s matches as they are, and tallies them', async () => {
+    setRouteQuery({ q: 'a container id' })
     const wrapper = await mountPage()
     await flushPromises()
 
-    const rows = wrapper.findAllComponents(ActivityRow)
-    expect(rows).toHaveLength(1)
-    expect((rows[0].props() as { event: AuditEvent }).event.operationId).toBe('op-rolling')
+    expect(wrapper.findAllComponents(ActivityRow)).toHaveLength(2)
+    expect(wrapper.text()).toContain('2 of 2')
   })
 
-  // A row with no outcome shows the error the action reported. That is the text an operator sees
-  // during an incident, so it has to be the text they can search for.
-  it('finds a row by the error its detail cell shows', async () => {
-    eventsFixture = [
-      event({ operationId: 'op-failed', result: 'failure', errorDetails: 'no such container' }),
-      event({ operationId: 'op-ok' }),
-    ]
-
-    setRouteQuery({ q: 'no such container' })
-
+  // The server refuses a search over 200 characters, and a refusal would read as "nothing matches".
+  // The box stops a paste at the cap, and a longer search from a URL is cut before it is sent.
+  it('never sends a search longer than the server accepts', async () => {
+    setRouteQuery({ q: 'é'.repeat(201) })
     const wrapper = await mountPage()
     await flushPromises()
 
-    const rows = wrapper.findAllComponents(ActivityRow)
-    expect(rows).toHaveLength(1)
-    expect((rows[0].props() as { event: AuditEvent }).event.operationId).toBe('op-failed')
+    expect(wrapper.get('input').attributes('maxlength')).toBe('200')
+    expect(lastParams().q).toBe('é'.repeat(200))
+  })
+
+  // One request per word, not per keystroke; emptying the box is not typing, and applies at once.
+  it('sends the search once typing pauses, and clears it at once', async () => {
+    const wrapper = await mountPage()
+    await flushPromises()
+    const input = wrapper.get('input')
+
+    await input.setValue('3f')
+    await input.setValue('3f9c')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flushPromises()
+
+    const searches = listAuditEventsMock.mock.calls.map((call) => (call[0] as { q?: string }).q)
+    expect(searches).toEqual([undefined, '3f9c'])
+
+    await input.setValue('')
+    await flushPromises()
+
+    expect(lastParams().q).toBeUndefined()
   })
 
   it('?runId= filters server-side and shows a dismissible chip', async () => {

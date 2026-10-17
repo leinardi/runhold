@@ -888,3 +888,88 @@ func TestList_TerminalCommandNotInResponse(t *testing.T) {
 		t.Errorf("response %q lost the outcome the Activity row renders", encoded)
 	}
 }
+
+// The search runs on the server over every event, so the total and the facet counts describe the
+// matching set rather than the page the console happened to load.
+func TestList_SearchesStoredFieldsAndCountsTheMatches(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+	now := time.Now().UTC().Truncate(time.Second)
+
+	insertEvent(
+		t,
+		aud,
+		"op-1",
+		"alice",
+		"container",
+		"3f9c2a71be04",
+		"container.restart",
+		"success",
+		now,
+	)
+	insertEvent(
+		t,
+		aud,
+		"op-2",
+		"bob",
+		"container",
+		"77aa01bb02cc",
+		"container.stop",
+		"failure",
+		now,
+	)
+	insertEvent(t, aud, "op-3", "alice", "service", "svc-1", "service.restart", "success", now)
+
+	// Trimmed and case-insensitive: the box is typed into, not composed.
+	const search = "/api/audit?facets=true&limit=1&q=%202A71BE%20"
+
+	body := listAudit(t, queries, search)
+	if body.Meta.Total != 1 || !slices.Equal(operationIDs(body), []string{"op-1"}) {
+		t.Fatalf(
+			"search by part of a container ID: total %d, events %v",
+			body.Meta.Total,
+			operationIDs(body),
+		)
+	}
+
+	facets := listFacets(t, queries, search)
+
+	wantActions := []facetCount{{Value: "container.restart", Count: 1}}
+	if facets.Facets == nil || !slices.Equal(facets.Facets.Actions, wantActions) {
+		t.Errorf("facets under a search = %+v, want actions %v", facets.Facets, wantActions)
+	}
+
+	combined := listAudit(t, queries, "/api/audit?q=restart&actor=alice&target_type=service")
+	if got := operationIDs(combined); !slices.Equal(got, []string{"op-3"}) {
+		t.Errorf("search combined with filters = %v, want [op-3]", got)
+	}
+}
+
+func TestList_SearchTooLong_Returns400(t *testing.T) {
+	t.Parallel()
+
+	target := "/api/audit?q=" + strings.Repeat("x", 201)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
+	rec := httptest.NewRecorder()
+
+	apiAudit.New(dbtest.Queries(t)).List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusBadRequest)
+
+	atCap := listAudit(t, dbtest.Queries(t), "/api/audit?q="+strings.Repeat("x", 200))
+	if atCap.Meta.Total != 0 {
+		t.Errorf("total at the cap = %d, want 0", atCap.Meta.Total)
+	}
+
+	// The cap is on q as sent, which is what the spec's maxLength describes: surrounding spaces
+	// count, even though the search itself is trimmed.
+	padded := "/api/audit?q=%20" + strings.Repeat("x", 199) + "%20"
+	padReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, padded, http.NoBody)
+	padRec := httptest.NewRecorder()
+
+	apiAudit.New(dbtest.Queries(t)).List(padRec, padReq)
+
+	apitest.RequireStatus(t, padRec, http.StatusBadRequest)
+}

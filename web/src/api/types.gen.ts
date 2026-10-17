@@ -2967,6 +2967,8 @@ export interface paths {
                     run_id?: string;
                     since?: string;
                     until?: string;
+                    /** @description Search: an event matches when the text, trimmed, is a case-insensitive substring of any stored field — actor, action, target type, ID and name, node, operation, run, or the error text as it is returned (redacted). Matched as plain characters, so % and _ are not wildcards. Combines with every other filter, and the total and facet counts include it. */
+                    q?: string;
                     /** @description When true, the response also carries per-value counts for the filter-bar facets. Opt-in because it costs a grouped scan of the matching events, which the per-target activity tabs have no menu to spend it on. */
                     facets?: boolean;
                     /** @description `desc` lists newest first, `asc` oldest first. Events that started in the same second are ordered by id in the same direction, so offset paging never repeats or skips one. */
@@ -3034,6 +3036,8 @@ export interface paths {
                     run_id?: string;
                     since?: string;
                     until?: string;
+                    /** @description Search: an event matches when the text, trimmed, is a case-insensitive substring of any stored field — actor, action, target type, ID and name, node, operation, run, or the error text as it is returned (redacted). Matched as plain characters, so % and _ are not wildcards. The same search GET /api/audit takes. */
+                    q?: string;
                     order?: "desc" | "asc";
                 };
                 header?: never;

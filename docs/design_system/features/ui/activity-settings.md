@@ -19,9 +19,9 @@
 Activity is the full audit/event log for all Runhold operations.
 
 The page header includes an **Export** menu. **Export as CSV** and **Export as NDJSON** download
-every event the current filters match, through `GET /api/audit/export` — the whole filtered log,
-not the pages loaded so far. CSV is one row per event with the structured outcome as a JSON cell;
-NDJSON is one audit event object per line, the shape `GET /api/audit` returns.
+every event the current filters and search match, through `GET /api/audit/export` — the whole
+filtered log, not the pages loaded so far. CSV is one row per event with the structured outcome as
+a JSON cell; NDJSON is one audit event object per line, the shape `GET /api/audit` returns.
 
 A filter bar sits above the results — the same bar every list view uses (see the **Filter bar**
 spec card). The audit log has no single exclusive axis, so it uses the search and six facet menus
@@ -39,11 +39,15 @@ filter that only narrowed the page already fetched would answer a different ques
 asked. Every menu except the time range shows a per-value count, taken server-side (`facets=true` on
 `GET /api/audit`) over the whole matching log with every other filter applied but its own; a value
 with no matching events is left out. A selected value the menu no longer offers is shown as itself,
-and the chip stays selected. The free-text search narrows the loaded page only, so the counts do not
-reflect it. **Clear filters** appears the moment any control leaves its default, followed by the "X
-of Y events" tally: the events loaded against every event the filters match, as a paged list counts
-(the search narrows X only). On a phone the facets collapse into the filter bottom sheet
-([Viewports](viewports.md)).
+and the chip stays selected. The search is applied server-side too (`q`), as the operator stops
+typing: an event matches when the text is a case-insensitive substring of a **stored** field —
+actor, action, target type, ID and name, node, operation ID, run ID, or the error text as the API
+returns it — so a container ID typed in part finds its events however old they are. It matches
+stored fields, not the rendered detail phrases ("reclaimed 1.8 GB"), and `%` and `_` are plain
+characters. The facet counts and the total include it. **Clear filters** appears the moment any
+control leaves its default, followed by the "X of Y events" tally: the events loaded against every
+event the filters and the search match, as a paged list counts. On a phone the facets collapse
+into the filter bottom sheet ([Viewports](viewports.md)).
 
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 
@@ -72,7 +76,9 @@ When an event carries no outcome — an action whose own name is the whole phras
 (`inventory.refresh`, and the historical `inspect.*` rows written while inspects were still
 audited), a row written before outcomes existed, or a stored value that failed validation on read —
 the cell falls back to the error the action reported, and then to the target type and trigger. The
-free-text search reads the same three rungs, so what an operator can see is what they can find.
+search reads the stored fields behind the cell — the error text included — rather than the phrase it
+renders, which is assembled in the browser in the operator's language and so cannot be searched by
+the server.
 
 `terminal.start` records that the controller **accepted** a session, not that a shell was opened:
 the row is written before anything is dispatched, so an agent that refuses the start would still

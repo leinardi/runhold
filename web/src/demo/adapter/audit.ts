@@ -112,6 +112,13 @@ const AUDIT_FACET_FIELDS: Record<AuditFilterKey, (e: AuditEvent) => string | nul
   trigger: e => e.trigger,
 }
 
+// The stored fields GET /api/audit's q searches (internal/db/queries/audit_events.sql), as plain
+// case-insensitive substrings.
+function matchesSearch(e: AuditEvent, query: string): boolean {
+  return [e.actor, e.action, e.targetType, e.targetId, e.targetName, e.nodeId, e.operationId, e.runId, e.errorDetails]
+    .some(field => (field ?? '').toLowerCase().includes(query))
+}
+
 export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; meta: PaginationMeta; facets?: AuditFacets } {
   const targetId = params.get('target_id') ?? params.get('targetId')
   const actor = params.get('actor')
@@ -127,6 +134,8 @@ export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; 
   if (runId) base = base.filter(e => e.runId === runId)
   if (since) base = base.filter(e => e.startedAt >= since)
   if (until) base = base.filter(e => e.startedAt <= until)
+  const query = params.get('q')?.trim().toLowerCase()
+  if (query) base = base.filter(e => matchesSearch(e, query))
 
   // The facet filters, applied all together for the list and all-but-one for each facet's counts.
   const facetFilters = (Object.keys(AUDIT_FACET_FIELDS) as AuditFilterKey[])

@@ -18,14 +18,7 @@
   -->
 
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  ref,
-  useTemplateRef,
-  watch,
-  type ComponentPublicInstance,
-} from 'vue'
+import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
@@ -50,6 +43,7 @@ import PageHead from '@/components/PageHead.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { countedOptions } from '@/lib/facets'
 
@@ -89,9 +83,6 @@ const {
   queryKeys: { chip: 'filter' },
   parsers: { chip: parseChip, type: oneOf(['swarm', 'compose', 'standalone']) },
   trimSearch: true,
-  onClear: () => {
-    debouncedSearch.value = ''
-  },
 })
 
 // Presentation order, kept outside useResourceFilters: a sort is not narrowing, so Clear filters
@@ -108,19 +99,8 @@ const sortOptions = computed(() => [
   { value: 'lastAction', label: t('workloads.page.sort.lastAction') },
 ])
 
-// Server-side search means one request per keystroke without this. It starts at the search the URL
-// restored, so a restored search does not fetch the unfiltered list first.
-const debouncedSearch = ref(searchQuery.value.trim())
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-watch(searchQuery, (value) => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    debouncedSearch.value = value.trim()
-  }, 250)
-})
-
-onBeforeUnmount(() => clearTimeout(searchTimer))
+// Server-side search: one request per word typed, not per keystroke.
+const debouncedSearch = useDebouncedSearch(searchQuery)
 
 // Every narrowing is part of the key, so changing one starts a fresh first page rather than keeping
 // pages fetched under a filter that no longer applies.

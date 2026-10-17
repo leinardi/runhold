@@ -61,6 +61,13 @@ describe('listAuditEvents', () => {
     expect(url).toContain('actor=alice')
   })
 
+  // The search goes to the server, encoded: a container ID or an error text may carry anything.
+  it('appends the search as q', async () => {
+    await listAuditEvents({ q: '50% & a_b' })
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(new URL(url, 'http://x').searchParams.get('q')).toBe('50% & a_b')
+  })
+
   it('appends targetType param', async () => {
     await listAuditEvents({ targetType: 'service' })
     const url = apiFetch.mock.calls[0][0] as string

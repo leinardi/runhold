@@ -46,6 +46,12 @@ ORDER BY started_at DESC
 LIMIT ? OFFSET ?;
 
 -- name: CountAuditEventsFiltered :one
+-- q is the search, matched case-insensitively (ASCII, as SQLite's lower folds) as a plain
+-- substring of every stored field the list can be read by. instr rather than LIKE: sqlc's SQLite
+-- parser cannot read an ESCAPE clause, and a substring has no wildcards to escape, so a % or _ in
+-- the search is just a character. Error text is matched as the API shows it, through runhold_redact_credentials
+-- (internal/db/functions.go): a row stored before the insert site redacted must not answer a
+-- search for the credential it still holds.
 SELECT COUNT(*) FROM audit_events
 WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
@@ -56,7 +62,17 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
   AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
-  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'));
+  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0);
 
 -- name: GetAuditEventByOperationID :one
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
@@ -80,6 +96,7 @@ LIMIT 1;
 -- One grouped count per filter-bar facet, each with every filter applied except its own, so a
 -- count is what the list would show if that value were chosen. One statement so the five scans
 -- share a round trip.
+-- The search (q) is not a facet, so every arm applies it.
 SELECT 'target_type' AS facet, target_type AS value, COUNT(*) AS count FROM audit_events
 WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
@@ -90,6 +107,16 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0)
 GROUP BY target_type
 UNION ALL
 SELECT 'node_id' AS facet, node_id AS value, COUNT(*) AS count FROM audit_events
@@ -103,6 +130,16 @@ WHERE node_id IS NOT NULL AND node_id != ''
   AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0)
 GROUP BY node_id
 UNION ALL
 SELECT 'action' AS facet, action AS value, COUNT(*) AS count FROM audit_events
@@ -115,6 +152,16 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0)
 GROUP BY action
 UNION ALL
 SELECT 'result' AS facet, result AS value, COUNT(*) AS count FROM audit_events
@@ -127,6 +174,16 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0)
 GROUP BY result
 UNION ALL
 SELECT 'trigger' AS facet, trigger AS value, COUNT(*) AS count FROM audit_events
@@ -139,6 +196,16 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
+  AND (sqlc.narg('q') IS NULL
+      OR instr(lower(actor), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(action), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_type), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(target_name), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(node_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(operation_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(run_id), lower(sqlc.narg('q'))) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(sqlc.narg('q'))) > 0)
 GROUP BY trigger;
 
 -- name: ListAuditLastActionByTarget :many

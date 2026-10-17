@@ -5443,6 +5443,16 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: q
+          in: query
+          description: >-
+            Search: an event matches when the text, trimmed, is a case-insensitive substring of any
+            stored field — actor, action, target type, ID and name, node, operation, run, or the error
+            text as it is returned (redacted). Matched as plain characters, so % and _ are not
+            wildcards. Combines with every other filter, and the total and facet counts include it.
+          schema:
+            type: string
+            maxLength: 200
         - name: facets
           in: query
           description: >-
@@ -5553,6 +5563,16 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: q
+          in: query
+          description: >-
+            Search: an event matches when the text, trimmed, is a case-insensitive substring of any
+            stored field — actor, action, target type, ID and name, node, operation, run, or the error
+            text as it is returned (redacted). Matched as plain characters, so % and _ are not
+            wildcards. The same search GET /api/audit takes.
+          schema:
+            type: string
+            maxLength: 200
         - name: order
           in: query
           schema:

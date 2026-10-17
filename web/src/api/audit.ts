@@ -27,6 +27,14 @@ export type AuditFacets = components['schemas']['AuditFacets']
 // actions whose name is the whole phrase.
 export type AuditOutcome = components['schemas']['AuditOutcome']
 
+/** The longest search GET /api/audit accepts (q, in characters); a longer one is a 400. */
+export const AUDIT_SEARCH_MAX_CHARS = 200
+
+/** The search cut to what the server accepts, counted in characters as the server counts them. */
+export function clampAuditSearch(search: string): string {
+  return Array.from(search).slice(0, AUDIT_SEARCH_MAX_CHARS).join('')
+}
+
 export interface ListAuditParams {
   actor?: string
   targetType?: string
@@ -38,6 +46,11 @@ export interface ListAuditParams {
   runId?: string
   since?: string
   until?: string
+  /**
+   * Search: a case-insensitive substring of any stored field — actor, action, target type, ID and
+   * name, node, operation, run, or the error text as returned.
+   */
+  q?: string
   /** Ask for the filter-bar facet counts too. Costs a grouped scan, so only the Activity page does. */
   facets?: boolean
   /** desc (the server default) is newest first, asc oldest first. */
@@ -76,6 +89,7 @@ function auditQuery(params: ListAuditParams): URLSearchParams {
   if (params.runId) q.set('run_id', params.runId)
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
+  if (params.q) q.set('q', params.q)
   if (params.facets) q.set('facets', 'true')
   if (params.order) q.set('order', params.order)
   return q

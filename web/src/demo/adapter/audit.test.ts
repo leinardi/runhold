@@ -41,6 +41,21 @@ function byAction(action: string): AuditEvent {
 }
 
 describe('demo audit adapter', () => {
+  // The same search the server runs: stored fields, any case, counted over every event.
+  it('searches the stored fields for q, the total included', () => {
+    const sample = events().find((e) => e.targetId.length > 6)!
+    const part = sample.targetId.slice(1, 6).toUpperCase()
+    const found = listAuditData(new URLSearchParams({ q: ` ${part} `, limit: '200' }))
+
+    expect(found.events.length).toBeGreaterThan(0)
+    const stored = (e: AuditEvent) => [e.actor, e.action, e.targetType, e.targetId, e.targetName, e.nodeId,
+      e.operationId, e.runId, e.errorDetails].join('\n').toLowerCase()
+    expect(found.events.map((e) => e.operationId)).toContain(sample.operationId)
+    expect((found.events as AuditEvent[]).every((e) => stored(e).includes(part.toLowerCase()))).toBe(true)
+    expect(found.meta.total).toBe(found.events.length)
+    expect(listAuditData(new URLSearchParams({ q: 'no event says this' })).meta.total).toBe(0)
+  })
+
   // The fixtures speak the product's own dotted action vocabulary. The target type used to be
   // guessed from an action's underscore prefix, so every dotted action resolved to a service — and
   // the id resolver guessed again on its own, minting a service id for a container.

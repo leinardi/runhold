@@ -36,6 +36,13 @@ describe('SearchInput', () => {
     expect(input.attributes('placeholder')).toBe('Filter by name, image, node…')
   })
 
+  // A server-side search has a longest query; the box cuts a paste there rather than sending one the
+  // server refuses. Unbounded unless the caller says so.
+  it('caps the input at the caller\'s maxlength', () => {
+    expect(mountSearch({ maxlength: 200 }).get('input').attributes('maxlength')).toBe('200')
+    expect(mountSearch().get('input').attributes('maxlength')).toBeUndefined()
+  })
+
   it('takes its clear label from the message catalogue', () => {
     const wrapper = mountSearch({ modelValue: 'api' })
 

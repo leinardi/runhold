@@ -23,8 +23,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-
-	_ "modernc.org/sqlite" // register "sqlite" driver
 )
 
 const (
@@ -39,6 +37,11 @@ const (
 
 // Open opens a SQLite database at path with production-safe pragmas applied.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	err := registerFunctions()
+	if err != nil {
+		return nil, err
+	}
+
 	database, err := sql.Open(driverName, path)
 	if err != nil {
 		return nil, fmt.Errorf("open database %q: %w", path, err)

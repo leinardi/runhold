@@ -22,7 +22,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useInfiniteQuery } from '@tanstack/vue-query'
 import { FilterX, History } from '@lucide/vue'
-import { auditKeys, listAuditEvents } from '@/api/audit'
+import { AUDIT_SEARCH_MAX_CHARS, auditKeys, clampAuditSearch, listAuditEvents } from '@/api/audit'
 import type { ListAuditParams, ListAuditResponse } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
@@ -33,9 +33,9 @@ import SortChip from '@/components/SortChip.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useNodeNames } from '@/composables/useNodeNames'
-import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useResourceFilters } from '@/composables/useResourceFilters'
+import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { countedOptions } from '@/lib/facets'
 import EmptyState from '@/components/EmptyState.vue'
@@ -47,7 +47,6 @@ import PageHead from '@/components/PageHead.vue'
 const { t } = useI18n()
 const { namedNodes } = useNodeNames()
 const auditResultLabel = useAuditResultLabel()
-const detailText = useAuditDetailText()
 
 const PAGE_SIZE = 20
 
@@ -109,8 +108,13 @@ watch(rangeFilter, (range) => {
   sinceIso.value = minutes === undefined ? '' : new Date(Date.now() - minutes * 60_000).toISOString()
 }, { immediate: true })
 
+// The search narrows server-side like every facet, over the stored fields of the whole log.
+const debouncedSearch = useDebouncedSearch(searchQuery)
+
 const queryParams = computed<ListAuditParams>(() => ({
   limit: PAGE_SIZE,
+  // Cut rather than sent whole: a URL can carry a longer search than the box lets anyone type.
+  q: clampAuditSearch(debouncedSearch.value) || undefined,
   order: order.value === 'oldest' ? 'asc' : 'desc',
   facets: true,
   runId: runIdFilter.value || undefined,
@@ -144,32 +148,10 @@ const events = computed(() => pages.value.flatMap((page) => page.events))
 // response is the most current answer. Either way it is the number the pager walks through.
 const latestPage = computed(() => pages.value.at(-1))
 const matchingTotal = computed(() => latestPage.value?.meta.total ?? 0)
-// fallow-ignore-next-line complexity
-const filtered = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return events.value
-  return events.value.filter(
-    // fallow-ignore-next-line complexity
-    (e) =>
-      e.actor.toLowerCase().includes(q) ||
-      e.action.toLowerCase().includes(q) ||
-      (e.targetName ?? '').toLowerCase().includes(q) ||
-      e.targetType.toLowerCase().includes(q) ||
-      e.operationId.toLowerCase().includes(q) ||
-      (e.runId ?? '').toLowerCase().includes(q) ||
-      // The detail column as it is rendered, not as it is stored: an operator searching for
-      // "rolling restart", "reclaimed" or the error a failed action reported is searching for what
-      // they can see, and the stored form is enums and byte counts. Same function the column uses,
-      // so the two cannot drift apart.
-      detailText(e).toLowerCase().includes(q),
-  )
-})
-
 // Facet option lists, counted by the server over the whole matching log (each facet ignoring only
 // its own filter), because the only rows the browser holds are the loaded page and a number taken
 // from those would describe the page while appearing to describe the log. A value with no matching
-// events is left out, as the console's menus do. The free-text search is client-side over the loaded
-// page, so these counts do not reflect it.
+// events is left out, as the console's menus do. The search is one of the filters they apply.
 const facetCounts = computed(() => latestPage.value?.facets)
 
 // Labels for the closed vocabularies the API defines. Every key spelled out rather than
@@ -270,7 +252,7 @@ const activeSheetFilters = computed(
 
     <FilterBar
       :label="t('activity.page.filterAriaLabel')"
-      :shown="filtered.length"
+      :shown="events.length"
       :total="matchingTotal"
       :unit="t('activity.page.tallyUnit')"
       :dirty="isFiltered"
@@ -286,6 +268,7 @@ const activeSheetFilters = computed(
 
       <SearchInput
         v-model="searchQuery"
+        :maxlength="AUDIT_SEARCH_MAX_CHARS"
         :placeholder="t('activity.page.searchPlaceholder')"
         size="wide"
       />
@@ -355,10 +338,10 @@ const activeSheetFilters = computed(
       <template v-if="isPending">
         <SkeletonCard :rows="8" />
       </template>
-      <template v-else-if="filtered.length">
+      <template v-else-if="events.length">
         <ActivityListHeader />
         <ActivityRow
-          v-for="event in filtered"
+          v-for="event in events"
           :key="event.operationId"
           :event="event"
         />

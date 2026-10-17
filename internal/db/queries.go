@@ -39,6 +39,8 @@ import (
 // suffixes below, never by interpolating a caller-supplied value. id breaks ties between events
 // that started in the same second (started_at is second-resolution RFC3339), so paging by offset
 // never repeats or skips a row across pages.
+// The search clause is the one CountAuditEventsFiltered documents in audit_events.sql, and must stay
+// the same text: the list and its total answer one question.
 // New columns are appended last here and in the Scan below — never inserted mid-list — because the
 // two are coupled by position with no compiler check between them.
 const auditListFilteredSQL = `SELECT id, operation_id, trigger, actor,
@@ -55,6 +57,16 @@ WHERE (? IS NULL OR actor = ?)
   AND (? IS NULL OR node_id = ?)
   AND (? IS NULL OR started_at >= ?)
   AND (? IS NULL OR started_at <= ?)
+  AND (? IS NULL
+    OR instr(lower(actor), lower(?)) > 0
+    OR instr(lower(action), lower(?)) > 0
+    OR instr(lower(target_type), lower(?)) > 0
+    OR instr(lower(target_id), lower(?)) > 0
+    OR instr(lower(target_name), lower(?)) > 0
+    OR instr(lower(node_id), lower(?)) > 0
+    OR instr(lower(operation_id), lower(?)) > 0
+    OR instr(lower(run_id), lower(?)) > 0
+    OR instr(lower(runhold_redact_credentials(error_details)), lower(?)) > 0)
 `
 
 const (
@@ -268,8 +280,11 @@ type AuditFilterParams struct {
 	NodeID     string
 	Since      time.Time
 	Until      time.Time
-	Limit      int64
-	Offset     int64
+	// Query is the search: an ASCII case-insensitive substring of any stored field the list can be
+	// read by — actor, action, target type, ID and name, node, operation, run and error text.
+	Query  string
+	Limit  int64
+	Offset int64
 	// Ascending lists oldest first. The zero value is newest first, the log's default reading
 	// order. Only ListAuditEventsFiltered reads it; counts and facets are order-independent.
 	Ascending bool
@@ -292,6 +307,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 	nodeID := toNullString(params.NodeID)
 	since := nullTimeString(params.Since)
 	until := nullTimeString(params.Until)
+	query := toNullString(params.Query)
 
 	statement := auditListFilteredSQL + auditOrderDescSQL
 	if params.Ascending {
@@ -309,6 +325,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 		nodeID, nodeID,
 		since, since,
 		until, until,
+		query, query, query, query, query, query, query, query, query, query,
 		params.Limit,
 		params.Offset,
 	)
@@ -370,6 +387,7 @@ func (qrs *Queries) CountAuditEventsFiltered(
 			NodeID:     toNullString(params.NodeID),
 			Since:      nullTimeString(params.Since),
 			Until:      nullTimeString(params.Until),
+			Q:          toNullString(params.Query),
 		},
 	)
 	if err != nil {
@@ -406,6 +424,7 @@ func (qrs *Queries) CountAuditEventFacets(
 			NodeID:     toNullString(params.NodeID),
 			Since:      nullTimeString(params.Since),
 			Until:      nullTimeString(params.Until),
+			Q:          toNullString(params.Query),
 		},
 	)
 	if err != nil {

@@ -36,9 +36,12 @@ withDefaults(defineProps<{
    */
   size?: 'default' | 'wide' | 'fill'
   variant?: 'default' | 'filter'
+  /** The longest search the caller's server accepts, so a paste is cut at the box, not refused. */
+  maxlength?: number
 }>(), {
   size: 'default',
   variant: 'default',
+  maxlength: undefined,
 })
 
 const emit = defineEmits<{
@@ -64,6 +67,7 @@ const { t } = useI18n()
       :value="modelValue"
       :placeholder="placeholder"
       :aria-label="placeholder"
+      :maxlength="maxlength"
       type="search"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     >

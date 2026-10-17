@@ -21,12 +21,22 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?7 IS NULL OR node_id = ?7)
   AND (?8 IS NULL OR started_at >= ?8)
   AND (?9 IS NULL OR started_at <= ?9)
+  AND (?10 IS NULL
+      OR instr(lower(actor), lower(?10)) > 0
+      OR instr(lower(action), lower(?10)) > 0
+      OR instr(lower(target_type), lower(?10)) > 0
+      OR instr(lower(target_id), lower(?10)) > 0
+      OR instr(lower(target_name), lower(?10)) > 0
+      OR instr(lower(node_id), lower(?10)) > 0
+      OR instr(lower(operation_id), lower(?10)) > 0
+      OR instr(lower(run_id), lower(?10)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?10)) > 0)
 GROUP BY target_type
 UNION ALL
 SELECT 'node_id' AS facet, node_id AS value, COUNT(*) AS count FROM audit_events
 WHERE node_id IS NOT NULL AND node_id != ''
   AND (?1 IS NULL OR actor = ?1)
-  AND (?10 IS NULL OR target_type = ?10)
+  AND (?11 IS NULL OR target_type = ?11)
   AND (?2 IS NULL OR target_id = ?2)
   AND (?3 IS NULL OR action = ?3)
   AND (?4 IS NULL OR result = ?4)
@@ -34,11 +44,21 @@ WHERE node_id IS NOT NULL AND node_id != ''
   AND (?6 IS NULL OR trigger = ?6)
   AND (?8 IS NULL OR started_at >= ?8)
   AND (?9 IS NULL OR started_at <= ?9)
+  AND (?10 IS NULL
+      OR instr(lower(actor), lower(?10)) > 0
+      OR instr(lower(action), lower(?10)) > 0
+      OR instr(lower(target_type), lower(?10)) > 0
+      OR instr(lower(target_id), lower(?10)) > 0
+      OR instr(lower(target_name), lower(?10)) > 0
+      OR instr(lower(node_id), lower(?10)) > 0
+      OR instr(lower(operation_id), lower(?10)) > 0
+      OR instr(lower(run_id), lower(?10)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?10)) > 0)
 GROUP BY node_id
 UNION ALL
 SELECT 'action' AS facet, action AS value, COUNT(*) AS count FROM audit_events
 WHERE (?1 IS NULL OR actor = ?1)
-  AND (?10 IS NULL OR target_type = ?10)
+  AND (?11 IS NULL OR target_type = ?11)
   AND (?2 IS NULL OR target_id = ?2)
   AND (?4 IS NULL OR result = ?4)
   AND (?5 IS NULL OR run_id = ?5)
@@ -46,11 +66,21 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?7 IS NULL OR node_id = ?7)
   AND (?8 IS NULL OR started_at >= ?8)
   AND (?9 IS NULL OR started_at <= ?9)
+  AND (?10 IS NULL
+      OR instr(lower(actor), lower(?10)) > 0
+      OR instr(lower(action), lower(?10)) > 0
+      OR instr(lower(target_type), lower(?10)) > 0
+      OR instr(lower(target_id), lower(?10)) > 0
+      OR instr(lower(target_name), lower(?10)) > 0
+      OR instr(lower(node_id), lower(?10)) > 0
+      OR instr(lower(operation_id), lower(?10)) > 0
+      OR instr(lower(run_id), lower(?10)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?10)) > 0)
 GROUP BY action
 UNION ALL
 SELECT 'result' AS facet, result AS value, COUNT(*) AS count FROM audit_events
 WHERE (?1 IS NULL OR actor = ?1)
-  AND (?10 IS NULL OR target_type = ?10)
+  AND (?11 IS NULL OR target_type = ?11)
   AND (?2 IS NULL OR target_id = ?2)
   AND (?3 IS NULL OR action = ?3)
   AND (?5 IS NULL OR run_id = ?5)
@@ -58,11 +88,21 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?7 IS NULL OR node_id = ?7)
   AND (?8 IS NULL OR started_at >= ?8)
   AND (?9 IS NULL OR started_at <= ?9)
+  AND (?10 IS NULL
+      OR instr(lower(actor), lower(?10)) > 0
+      OR instr(lower(action), lower(?10)) > 0
+      OR instr(lower(target_type), lower(?10)) > 0
+      OR instr(lower(target_id), lower(?10)) > 0
+      OR instr(lower(target_name), lower(?10)) > 0
+      OR instr(lower(node_id), lower(?10)) > 0
+      OR instr(lower(operation_id), lower(?10)) > 0
+      OR instr(lower(run_id), lower(?10)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?10)) > 0)
 GROUP BY result
 UNION ALL
 SELECT 'trigger' AS facet, trigger AS value, COUNT(*) AS count FROM audit_events
 WHERE (?1 IS NULL OR actor = ?1)
-  AND (?10 IS NULL OR target_type = ?10)
+  AND (?11 IS NULL OR target_type = ?11)
   AND (?2 IS NULL OR target_id = ?2)
   AND (?3 IS NULL OR action = ?3)
   AND (?4 IS NULL OR result = ?4)
@@ -70,6 +110,16 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?7 IS NULL OR node_id = ?7)
   AND (?8 IS NULL OR started_at >= ?8)
   AND (?9 IS NULL OR started_at <= ?9)
+  AND (?10 IS NULL
+      OR instr(lower(actor), lower(?10)) > 0
+      OR instr(lower(action), lower(?10)) > 0
+      OR instr(lower(target_type), lower(?10)) > 0
+      OR instr(lower(target_id), lower(?10)) > 0
+      OR instr(lower(target_name), lower(?10)) > 0
+      OR instr(lower(node_id), lower(?10)) > 0
+      OR instr(lower(operation_id), lower(?10)) > 0
+      OR instr(lower(run_id), lower(?10)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?10)) > 0)
 GROUP BY trigger
 `
 
@@ -83,6 +133,7 @@ type CountAuditEventFacetsParams struct {
 	NodeID     interface{}
 	Since      interface{}
 	Until      interface{}
+	Q          interface{}
 	TargetType interface{}
 }
 
@@ -95,6 +146,7 @@ type CountAuditEventFacetsRow struct {
 // One grouped count per filter-bar facet, each with every filter applied except its own, so a
 // count is what the list would show if that value were chosen. One statement so the five scans
 // share a round trip.
+// The search (q) is not a facet, so every arm applies it.
 func (q *Queries) CountAuditEventFacets(ctx context.Context, arg CountAuditEventFacetsParams) ([]CountAuditEventFacetsRow, error) {
 	rows, err := q.db.QueryContext(ctx, countAuditEventFacets,
 		arg.Actor,
@@ -106,6 +158,7 @@ func (q *Queries) CountAuditEventFacets(ctx context.Context, arg CountAuditEvent
 		arg.NodeID,
 		arg.Since,
 		arg.Until,
+		arg.Q,
 		arg.TargetType,
 	)
 	if err != nil {
@@ -141,6 +194,16 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?8 IS NULL OR node_id = ?8)
   AND (?9 IS NULL OR started_at >= ?9)
   AND (?10 IS NULL OR started_at <= ?10)
+  AND (?11 IS NULL
+      OR instr(lower(actor), lower(?11)) > 0
+      OR instr(lower(action), lower(?11)) > 0
+      OR instr(lower(target_type), lower(?11)) > 0
+      OR instr(lower(target_id), lower(?11)) > 0
+      OR instr(lower(target_name), lower(?11)) > 0
+      OR instr(lower(node_id), lower(?11)) > 0
+      OR instr(lower(operation_id), lower(?11)) > 0
+      OR instr(lower(run_id), lower(?11)) > 0
+      OR instr(lower(runhold_redact_credentials(error_details)), lower(?11)) > 0)
 `
 
 type CountAuditEventsFilteredParams struct {
@@ -154,8 +217,15 @@ type CountAuditEventsFilteredParams struct {
 	NodeID     interface{}
 	Since      interface{}
 	Until      interface{}
+	Q          interface{}
 }
 
+// q is the search, matched case-insensitively (ASCII, as SQLite's lower folds) as a plain
+// substring of every stored field the list can be read by. instr rather than LIKE: sqlc's SQLite
+// parser cannot read an ESCAPE clause, and a substring has no wildcards to escape, so a % or _ in
+// the search is just a character. Error text is matched as the API shows it, through runhold_redact_credentials
+// (internal/db/functions.go): a row stored before the insert site redacted must not answer a
+// search for the credential it still holds.
 func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEventsFilteredParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countAuditEventsFiltered,
 		arg.Actor,
@@ -168,6 +238,7 @@ func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEv
 		arg.NodeID,
 		arg.Since,
 		arg.Until,
+		arg.Q,
 	)
 	var count int64
 	err := row.Scan(&count)

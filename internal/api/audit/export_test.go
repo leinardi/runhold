@@ -238,7 +238,52 @@ func TestExport_RejectsAnUnknownFormatOrFilter(t *testing.T) {
 
 	queries := dbtest.Queries(t)
 
-	for _, target := range []string{"/api/audit/export?format=xml", "/api/audit/export?since=yesterday"} {
+	for _, target := range []string{
+		"/api/audit/export?format=xml",
+		"/api/audit/export?since=yesterday",
+		"/api/audit/export?q=" + strings.Repeat("x", 201),
+	} {
 		apitest.RequireStatus(t, exportAudit(t, queries, target), http.StatusBadRequest)
+	}
+}
+
+// TestExport_HonorsTheSearch: the export is what the list shows, search included.
+func TestExport_HonorsTheSearch(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	aud := audit.New(queries)
+	now := time.Now().UTC().Truncate(time.Second)
+
+	insertEvent(
+		t,
+		aud,
+		"op-1",
+		"alice",
+		"container",
+		"3f9c2a71be04",
+		"container.restart",
+		"success",
+		now,
+	)
+	insertEvent(
+		t,
+		aud,
+		"op-2",
+		"bob",
+		"container",
+		"77aa01bb02cc",
+		"container.stop",
+		"failure",
+		now,
+	)
+
+	rec := exportAudit(t, queries, "/api/audit/export?q=77aa01")
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	records := readCSV(t, rec)
+	if len(records) != 2 || records[1][2] != "op-2" {
+		t.Fatalf("export under a search = %v, want the header and op-2", records)
 	}
 }

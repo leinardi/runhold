@@ -2354,3 +2354,162 @@ func TestDeleteImageCheckIfNotRefreshed_KeepsRefreshedRow(t *testing.T) {
 		t.Errorf("last_check_at: got %d, want %d", row.LastCheckAt, reconcileStart+1)
 	}
 }
+
+// insertSearchable stores one audit event whose stored fields the search reads.
+func insertSearchable(t *testing.T, queries *db.Queries, operationID, targetID, errorText string) {
+	t.Helper()
+
+	params := &db.InsertAuditEventParams{
+		OperationID: operationID,
+		Trigger:     "manual",
+		Actor:       "Admin",
+		TargetType:  "container",
+		TargetID:    targetID,
+		TargetName:  sql.NullString{String: "api-" + operationID, Valid: true},
+		Action:      "container.restart",
+		Result:      "failure",
+		StartedAt:   time.Date(2026, time.October, 17, 9, 0, 0, 0, time.UTC),
+	}
+	if errorText != "" {
+		params.ErrorDetails = sql.NullString{String: errorText, Valid: true}
+	}
+
+	err := queries.InsertAuditEvent(context.Background(), params)
+	if err != nil {
+		t.Fatalf("insert %s: %v", operationID, err)
+	}
+}
+
+// searchAll answers one search the three ways the API asks it — the page, its total and the facet
+// counts — and fails the test when they disagree, since the Activity page shows all three at once.
+func searchAll(t *testing.T, queries *db.Queries, query string) []string {
+	t.Helper()
+
+	ctx := context.Background()
+	params := &db.AuditFilterParams{Query: query, Limit: 100}
+
+	events, err := queries.ListAuditEventsFiltered(ctx, params)
+	if err != nil {
+		t.Fatalf("list %q: %v", query, err)
+	}
+
+	total, err := queries.CountAuditEventsFiltered(ctx, params)
+	if err != nil {
+		t.Fatalf("count %q: %v", query, err)
+	}
+
+	facets, err := queries.CountAuditEventFacets(ctx, params)
+	if err != nil {
+		t.Fatalf("facets %q: %v", query, err)
+	}
+
+	var actionTotal int64
+
+	for _, facet := range facets {
+		if facet.Facet == "action" {
+			actionTotal += facet.Count
+		}
+	}
+
+	if total != int64(len(events)) || actionTotal != total {
+		t.Fatalf(
+			"search %q: list %d, count %d, action facet %d",
+			query,
+			len(events),
+			total,
+			actionTotal,
+		)
+	}
+
+	ids := make([]string, 0, len(events))
+	for idx := range events {
+		ids = append(ids, events[idx].OperationID)
+	}
+
+	slices.Sort(ids)
+
+	return ids
+}
+
+// The search reaches older events than the loaded page because it runs in the database, over the
+// stored fields: a container ID typed in part finds its events.
+func TestAuditSearch_MatchesStoredFieldsCaseInsensitively(t *testing.T) {
+	queries := migratedDB(t)
+
+	insertSearchable(t, queries, "op-a", "3f9c2a71be04d5e6", "")
+	insertSearchable(t, queries, "op-b", "77aa01bb02cc03dd", "engine said: no such container")
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{"op-a", "op-b"}},
+		{"2a71be", []string{"op-a"}},
+		{"3F9C", []string{"op-a"}},
+		{"admin", []string{"op-a", "op-b"}},
+		{"api-op-b", []string{"op-b"}},
+		{"op-a", []string{"op-a"}},
+		{"NO SUCH", []string{"op-b"}},
+		{"container.rest", []string{"op-a", "op-b"}},
+		{"nothing matches this", []string{}},
+	}
+
+	for _, tc := range cases {
+		got := searchAll(t, queries, tc.query)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("search %q: got %v, want %v", tc.query, got, tc.want)
+		}
+	}
+}
+
+// %, _ and a backslash are characters to look for, not patterns: a search for "50%" must not match
+// every event that contains "50".
+func TestAuditSearch_TreatsWildcardsLiterally(t *testing.T) {
+	queries := migratedDB(t)
+
+	insertSearchable(t, queries, "op-pct", "ctr-1", "disk 50% full")
+	insertSearchable(t, queries, "op-plain", "ctr-2", "disk 500 MB free")
+	insertSearchable(t, queries, "op-under", "ctr-3", "bad name a_b")
+	insertSearchable(t, queries, "op-slash", "ctr-4", `path C:\data`)
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"50%", []string{"op-pct"}},
+		{"%", []string{"op-pct"}},
+		{"a_b", []string{"op-under"}},
+		{`\`, []string{"op-slash"}},
+		{`C:\d`, []string{"op-slash"}},
+	}
+
+	for _, tc := range cases {
+		got := searchAll(t, queries, tc.query)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("search %q: got %v, want %v", tc.query, got, tc.want)
+		}
+	}
+}
+
+// A row stored before the insert site redacted still holds the credential. The search reads error
+// text as the API shows it, so it cannot be used to test guesses against what the API hides.
+func TestAuditSearch_ReadsErrorTextRedacted(t *testing.T) {
+	database := dbtest.Open(t)
+	queries := db.New(database)
+
+	_, err := database.ExecContext(context.Background(), `INSERT INTO audit_events
+		(operation_id, trigger, actor, target_type, target_id, action, result, error_details, started_at)
+		VALUES ('op-legacy', 'manual', 'admin', 'node', 'n1', 'node.prune', 'failure',
+		        'Cannot connect to tcp://deploy:hunter2@10.0.0.5:2376', '2026-10-17T09:00:00Z')`)
+	if err != nil {
+		t.Fatalf("insert raw legacy row: %v", err)
+	}
+
+	if got := searchAll(t, queries, "hunter2"); len(got) != 0 {
+		t.Errorf("search for the stored password matched %v", got)
+	}
+
+	if got := searchAll(t, queries, "cannot connect"); !slices.Equal(got, []string{"op-legacy"}) {
+		t.Errorf("search for the visible error text: got %v, want [op-legacy]", got)
+	}
+}

@@ -21,10 +21,13 @@
 package audit
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -98,9 +101,14 @@ const (
 	orderAsc  = "asc"
 )
 
+// maxSearchRunes caps the q parameter. A search is something typed into a box; anything longer is
+// not one, and each character is matched against every stored field of every event.
+const maxSearchRunes = 200
+
 // List handles GET /api/audit.
 // Optional filters: actor, target_type, target_id, action, result, trigger, node_id,
-// run_id, since, until. order is desc (default, newest first) or asc.
+// run_id, since, until, and q, a search over the stored fields. order is desc (default, newest
+// first) or asc.
 // Pagination: limit (default 100, max 500), offset (default 0).
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	limit, offset := apierr.ParsePagination(req)
@@ -174,6 +182,15 @@ func parseFilters(queryParams url.Values) (filterParams db.AuditFilterParams, in
 		Trigger:    queryParams.Get("trigger"),
 		NodeID:     queryParams.Get("node_id"),
 	}
+
+	// The cap applies to q as sent, which is what the spec's maxLength describes; trimming is only
+	// so that surrounding spaces typed into the box do not narrow the search.
+	search := queryParams.Get("q")
+	if utf8.RuneCountInString(search) > maxSearchRunes {
+		return filterParams, fmt.Sprintf("q must be at most %d characters", maxSearchRunes)
+	}
+
+	filterParams.Query = strings.TrimSpace(search)
 
 	sinceStr := queryParams.Get("since")
 	if sinceStr != "" {
