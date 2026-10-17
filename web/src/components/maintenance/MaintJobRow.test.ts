@@ -298,4 +298,19 @@ describe('MaintJobRow', () => {
     const reasons = blocked.map((b) => b.props('reason'))
     expect(reasons.filter((r) => r === 'All targeted nodes are unreachable')).toHaveLength(2)
   })
+
+  // The row's actions sit at its right edge: a tip centred on them would hang past the page and,
+  // hidden or not, widen it sideways (QA-39).
+  it('opens both refusal tips leftward from the right edge', () => {
+    const job = digestJob({
+      targetNodes: [{ nodeId: 'node-1', hostname: 'castor.local', agentState: 'offline' }],
+    })
+    const blocked = mountRow(job).findAllComponents(BlockedBtn)
+
+    expect(blocked).toHaveLength(2)
+    for (const btn of blocked) {
+      expect(btn.props('tipEnd')).toBe(true)
+      expect(btn.get('.has-tip').classes()).toContain('tip-end')
+    }
+  })
 })

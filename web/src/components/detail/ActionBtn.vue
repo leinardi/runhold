@@ -40,6 +40,8 @@ withDefaults(defineProps<{
   size?: 'default' | 'sm'
   /** A native tooltip for an action that is available — a reason is for one that is not. */
   title?: string
+  /** Open the refusal's tip leftward from the right edge, for a button near the page's right side. */
+  tipEnd?: boolean
 }>(), {
   icon: undefined,
   reason: undefined,
@@ -57,6 +59,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
     v-if="disabled && reason"
     v-slot="{ describedBy }"
     :reason="reason"
+    :tip-end="tipEnd"
   >
     <Button
       :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"

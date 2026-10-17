@@ -165,11 +165,11 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
         <div className="qa" role="toolbar" aria-label={"Actions for " + m.name} onClick={(e) => e.stopPropagation()}>
           <ProgressBtn icon="play" label="Run now" runningLabel="Running…" doneLabel="Done"
                        sm state={runState} onClick={() => onRun(m)}
-                       disabled={allOffline} reason="All targeted agents are offline — nothing to run against" />
+                       disabled={allOffline} reason="All targeted agents are offline — nothing to run against" tipEnd />
           {m.dryRun
               ? <button className="btn secondary sm" onClick={() => onDryRun(m)}><Icon name="flask-conical" size={13} />Dry run</button>
               : <BlockedBtn className="btn secondary sm" icon="flask-conical" iconSize={13} label="Dry run"
-                            reason="Monitor-only — every scan run is already non-mutating" />}
+                            reason="Monitor-only — every scan run is already non-mutating" tipEnd />}
         </div>
         <span className="m-chev" aria-hidden="true"><Icon name="chevron-right" size={15} /></span>
       </div>
@@ -186,7 +186,7 @@ function Maintenance({ data, runStates, onOpenJob, onRunJob, onDryRun, onNewJob,
           </div>
           <div className="actions">
             {/* Jobs are configured in the config file: Runhold ships no UI job authoring. */}
-            <BlockedBtn className="btn secondary" icon="plus" iconSize={15} label="New job" reason="Configured by file — UI editing disabled" />
+            <BlockedBtn className="btn secondary" icon="plus" iconSize={15} label="New job" reason="Configured by file — UI editing disabled" tipEnd />
           </div>
         </div>
 

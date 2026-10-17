@@ -600,6 +600,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         v-slot="{ describedBy }"
         class="refresh-primary"
         :reason="refreshDigestBlockedHint"
+        tip-end
       >
         <Button
           variant="default"
@@ -839,7 +840,5 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
   flex-wrap: wrap;
 }
 
-.refresh-primary {
-  margin-left: auto;
-}
+.refresh-primary { margin-left: auto; }
 </style>

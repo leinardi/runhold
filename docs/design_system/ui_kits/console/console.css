@@ -3677,7 +3677,10 @@ button {
 
     .topbar .search {
         min-width: 0;
-        flex: 1;
+        flex: 0 0 44px;
+        height: 44px;
+        padding: 0;
+        justify-content: center;
     }
 
     .topbar .search span:not(.kbd) {
@@ -5097,6 +5100,29 @@ html {
     height: 1px;
     background: var(--border-subtle);
     margin: var(--space-1-5) var(--space-1);
+}
+
+/* The account chip's popover opens from the right edge of the bar, not the left. */
+.account-menu {
+    left: auto;
+    right: 0;
+}
+
+.account-menu-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-1-5) var(--space-2);
+    border: none;
+    background: none;
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+    text-align: left;
+}
+
+.account-menu-link:hover {
+    color: var(--fg);
 }
 
 .demo-wrap {

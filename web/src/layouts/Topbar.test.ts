@@ -19,7 +19,7 @@
 
 import { ref } from 'vue'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
 import { mountWithI18n } from '@/test/mount'
 import { __resetRuntimePanel, openRuntimePanel } from '@/composables/useRuntimePanel'
@@ -70,6 +70,25 @@ vi.mock('@/composables/useToast', async () => {
 })
 
 
+const session = vi.hoisted(() => ({
+  user: null as null | { subject: string; displayName: string; role: 'admin' | 'viewer'; source: string },
+}))
+
+vi.mock('@/composables/useSession', async () => {
+  const { computed, ref } = await import('vue')
+  const user = ref(session.user)
+  return {
+    useSession: () => {
+      user.value = session.user
+      return {
+        user,
+        isAdmin: computed(() => user.value?.role === 'admin'),
+        userInitials: () => user.value?.displayName.slice(0, 2) ?? '—',
+      }
+    },
+  }
+})
+
 vi.mock('@/lib/shortcuts', () => ({
   commandPaletteShortcutLabel: () => '⌘K',
 }))
@@ -81,6 +100,7 @@ vi.mock('@vueuse/core', async (importOriginal) => ({
 }))
 
 const stubs = {
+  RouterLink: RouterLinkStub,
   ChevronDown: true,
   Menu: true,
   Monitor: true,
@@ -268,5 +288,51 @@ describe('Topbar theme toggle', () => {
 
     expect(toggle.attributes('aria-label')).toBe('Theme: System. Click to switch theme.')
     expect(toggle.attributes('title')).toBe('Theme: System · click to switch')
+  })
+})
+
+// The chip opens what the session knows about the operator, and where an admin changes how the
+// controller authenticates. There is no sign-out to offer: the session is the auth mode's.
+describe('Topbar account chip', () => {
+  function popoverText(): string {
+    return document.body.querySelector('[role="dialog"][aria-label="Account details"]')?.textContent ?? ''
+  }
+
+  async function openAccount(user: NonNullable<typeof session.user>) {
+    session.user = user
+    const wrapper = mountWithI18n(Topbar, { stubs, attach: true })
+    await wrapper.get('button.topbar__user-chip').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('names the operator in one translated label, for both its name and its tooltip', () => {
+    session.user = { subject: 'roberto', displayName: 'roberto', role: 'admin', source: 'reverse_proxy' }
+    const chip = mountWithI18n(Topbar, { stubs }).get('button.topbar__user-chip')
+
+    expect(chip.attributes('aria-label')).toBe('Account: roberto, admin. Open account details.')
+    expect(chip.attributes('title')).toBe(chip.attributes('aria-label'))
+    expect(chip.attributes('aria-haspopup')).toBe('dialog')
+  })
+
+  it('shows the name, the role and the authentication mode, with a settings link for an admin', async () => {
+    const wrapper = await openAccount({ subject: 'roberto', displayName: 'roberto', role: 'admin', source: 'reverse_proxy' })
+
+    expect(wrapper.get('button.topbar__user-chip').attributes('aria-expanded')).toBe('true')
+    const text = popoverText()
+    expect(text).toContain('roberto')
+    expect(text).toContain('admin')
+    expect(text).toContain('Reverse proxy')
+    const link = wrapper.findComponent(RouterLinkStub)
+    expect(link.props('to')).toBe('/settings?section=authentication')
+    expect(link.text()).toBe('Authentication settings')
+    expect(text).not.toMatch(/sign out|log out|logout/i)
+  })
+
+  it('offers a viewer no settings link, and reads an unknown mode as sent', async () => {
+    const wrapper = await openAccount({ subject: 'ops', displayName: 'ops', role: 'viewer', source: 'oidc' })
+
+    expect(popoverText()).toContain('oidc')
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
   })
 })

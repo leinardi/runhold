@@ -29,8 +29,8 @@ import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ControllerStatusPopover from '@/components/ControllerStatusPopover.vue'
+import AccountMenu from '@/components/AccountMenu.vue'
 import { refreshControllerStatus } from '@/composables/useControllerProbe'
-import { useSession } from '@/composables/useSession'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
 import { isRuntimePanelOpen } from '@/composables/useRuntimePanel'
@@ -51,7 +51,6 @@ const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { connectionState, isUnreachable } = useConnectionState()
 const { theme, setTheme } = useTheme()
-const { user, userInitials } = useSession()
 
 const refreshing = ref(false)
 const lastRefresh = ref(Date.now())
@@ -252,26 +251,7 @@ function cycleTheme() {
           aria-hidden="true"
         />
       </button>
-      <button
-        class="topbar__user-chip"
-        :aria-label="`Account: ${user?.displayName ?? '—'}, ${user?.role ?? ''}`"
-        :title="`${user?.displayName ?? '—'} · ${user?.role ?? ''}`"
-      >
-        <span
-          class="topbar__avatar"
-          aria-hidden="true"
-        >{{ userInitials() }}</span>
-        <span class="topbar__who">
-          <span class="topbar__name">{{ user?.displayName ?? '—' }}</span>
-          <span class="topbar__role">{{ user?.role ?? '' }}</span>
-        </span>
-        <ChevronDown
-          :size="14"
-          :stroke-width="1.75"
-          class="topbar__chevron"
-          aria-hidden="true"
-        />
-      </button>
+      <AccountMenu />
     </div>
   </header>
 </template>
@@ -490,72 +470,10 @@ function cycleTheme() {
   }
 }
 
-.topbar__user-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 34px;
-  padding: 0 var(--space-2-5) 0 var(--space-1-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-
-.topbar__user-chip:hover {
-  background: var(--surface-3);
-  border-color: var(--border-default);
-}
-
-.topbar__user-chip:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 0;
-}
-
-.topbar__avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-full);
-  background: var(--primary-bg);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-nano);
-  font-weight: var(--weight-bold);
-  font-family: var(--font-sans);
-  text-transform: uppercase;
-  flex-shrink: 0;
-}
-
-.topbar__who {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.15;
-}
-
-.topbar__name {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-}
-
-.topbar__role {
-  font-size: var(--text-nano);
-  color: var(--fg-subtle);
-}
-
-.topbar__chevron {
-  color: var(--fg-faint);
-}
-
 @media (max-width: 768px) {
   .topbar {
-    padding: 0 var(--space-4);
+    gap: var(--space-2-5);
+    padding: 0 var(--space-3);
   }
 
   .topbar__hamburger {
@@ -574,8 +492,18 @@ function cycleTheme() {
     display: none;
   }
 
-  .topbar__who,
-  .topbar__chevron {
+  /* Icon-only (viewports.md): the label and the shortcut hints would push refresh, theme and the
+     account chip off a phone's screen. Still a 44px target. */
+  .topbar__search {
+    flex: 0 0 44px;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .topbar__search-text,
+  .topbar__kbd-group {
     display: none;
   }
 }

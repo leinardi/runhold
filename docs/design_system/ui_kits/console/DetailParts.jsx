@@ -62,7 +62,7 @@ function ActionBtn({ icon, label, onClick, primary, danger, disabled, reason, ti
    state. The caller owns the state machine ("idle" | "running" | "done") and
    resets to idle after ~3s. Supports the disabled-with-reason tooltip like
    <ActionBtn>. Added by the Maintenance pass — the only DetailParts extension. */
-function ProgressBtn({ icon, label, runningLabel = "Running…", doneLabel = "Done", state = "idle", onClick, primary = true, sm, disabled, reason }) {
+function ProgressBtn({ icon, label, runningLabel = "Running…", doneLabel = "Done", state = "idle", onClick, primary = true, sm, disabled, reason, tipEnd }) {
   const base = "btn " + (primary ? "primary" : "secondary") + (sm ? " sm" : "");
   const isz = sm ? 13 : 15;
   if (state === "running") {
@@ -73,7 +73,7 @@ function ProgressBtn({ icon, label, runningLabel = "Running…", doneLabel = "Do
     return <button className={base + " is-done"} disabled aria-live="polite"><Icon name="check" size={isz} />{doneLabel} ✓</button>;
   }
   if (disabled) {
-    return <BlockedBtn className={base} icon={icon} iconSize={isz} label={label} reason={reason} />;
+    return <BlockedBtn className={base} icon={icon} iconSize={isz} label={label} reason={reason} tipEnd={tipEnd} />;
   }
   return <button className={base} onClick={onClick}><Icon name={icon} size={isz} />{label}</button>;
 }

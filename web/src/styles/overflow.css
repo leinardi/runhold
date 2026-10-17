@@ -180,8 +180,9 @@
   transform: none;
 }
 
-/* Controller diagnostics popover (Topbar health pill) — mirrors console.css .hm-menu. The
-   shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it wins. */
+/* Top bar popovers (the health pill's diagnostics, the account chip's details) — mirror console.css
+   .hm-menu. The shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it
+   wins. */
 .topbar__status-pop {
   width: 298px;
   max-width: calc(100vw - var(--space-4));

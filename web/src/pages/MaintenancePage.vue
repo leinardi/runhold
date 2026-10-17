@@ -112,6 +112,7 @@ function openJob(jobName: string) {
           :label="t('maintenance.action.newJob')"
           :reason="t('maintenance.page.newJobBlocked')"
           disabled
+          tip-end
         />
       </template>
     </PageHead>

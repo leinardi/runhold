@@ -24,14 +24,14 @@ web/src/components/ResourcePanel.vue	467
 web/src/components/RuntimePanel.vue	556
 web/src/components/TerminalSession.vue	1216
 web/src/components/TimePicker.vue	502
-web/src/components/WorkloadCard.vue	845
+web/src/components/WorkloadCard.vue	844
 web/src/components/detail/ContainerWorkloadDetail.vue	472
 web/src/components/detail/InstancesSection.vue	795
 web/src/components/resources/ImagesTable.vue	515
 web/src/components/settings/SettingsAgentsSection.vue	408
 web/src/composables/useCommandRegistry.ts	458
 web/src/layouts/Sidebar.vue	411
-web/src/layouts/Topbar.vue	582
+web/src/layouts/Topbar.vue	510
 web/src/lib/auditOutcome.ts	439
 web/src/pages/DashboardPage.vue	481
 web/src/pages/MaintenanceJobDetailPage.vue	491

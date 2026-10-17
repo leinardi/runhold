@@ -98,7 +98,7 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
         {w.update === "available" && (
             blocked || inFlight
                 ? <BlockedBtn className="btn primary sm" icon="refresh-cw" iconSize={14} label="Refresh digest"
-                              reason={offline || inFlight} />
+                              reason={offline || inFlight} tipEnd />
                 : <button className="btn primary sm" onClick={(e) => {
                   e.stopPropagation();
                   onRefresh(w);

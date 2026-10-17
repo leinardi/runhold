@@ -184,7 +184,11 @@ The topbar holds exactly five elements:
 - **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System`
   over the same persisted preference controlled by `Settings → Appearance`; the full labelled
   selector remains in Settings.
-- **User chip** — current user name, role, and session controls.
+- **User chip** — current user name and role. It opens an account popover with the name, the role
+  and the authentication mode that produced the identity (`source` from `GET /api/me`), plus a link
+  to **Settings → Authentication** for admins. There is no sign-out: the session belongs to the
+  authentication mode (a reverse proxy, the browser's credentials), not to the console, so a button
+  here could only pretend to end it. At ≤ 768 px the chip shows the avatar alone.
 
 ### Operator-initiated refresh
 

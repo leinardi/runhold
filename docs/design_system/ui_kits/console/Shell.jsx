@@ -221,6 +221,23 @@ function HealthMenu({ connLost, freshness, agentSummary }) {
   );
 }
 
+// The account chip's details. No sign-out: the session belongs to the authentication mode (a
+// reverse proxy, the browser's credentials), not to the console (navigation.md, Top Bar).
+function AccountMenu({ onNav, onClose }) {
+  return (
+      <div className="hm-menu account-menu" role="dialog" aria-label="Account details">
+        <div className="hm-hd">Signed in as</div>
+        {[["Name", "roberto"], ["Role", "admin"], ["Authentication", "Reverse proxy"]].map(([k, v]) => (
+            <div className="hm-row" key={k}><span className="hm-k">{k}</span><span className="hm-v">{v}</span></div>
+        ))}
+        <div className="hm-sep" role="separator" />
+        <button className="account-menu-link" onClick={() => { onClose(); onNav("settings"); }}>
+          <Icon name="shield" size={14} />Authentication settings
+        </button>
+      </div>
+  );
+}
+
 function Topbar({
                   connLost,
                   agentOffline,
@@ -241,6 +258,11 @@ function Topbar({
   const healthPopRef = React.useRef(null);
   const closeHealth = React.useCallback(() => setHealthOpen(false), []);
   usePopoverDismiss(healthOpen, closeHealth, React.useMemo(() => [healthBtnRef, healthPopRef], []));
+  const [accountOpen, setAccountOpen] = React.useState(false);
+  const accountBtnRef = React.useRef(null);
+  const accountPopRef = React.useRef(null);
+  const closeAccount = React.useCallback(() => setAccountOpen(false), []);
+  usePopoverDismiss(accountOpen, closeAccount, React.useMemo(() => [accountBtnRef, accountPopRef], []));
   const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
   const healthLabel = connLost ? "Controller unreachable" : "Connected";
   return (
@@ -311,14 +333,24 @@ function Topbar({
           </button>
           {/* The role is the /api/me enum (viewer | admin), shown as returned. The
             initials repeat the name read right after them, so they stay hidden. */}
-          <button className="user-chip" aria-label="Account: roberto, admin" title="roberto · admin">
-            <span className="avatar" aria-hidden="true">ro</span>
-            <span className="who">
-            <span className="nm">roberto</span>
-            <span className="ro">admin</span>
-          </span>
-            <Icon name="chevron-down" size={14} className="faint" />
-          </button>
+          <div className="health-wrap">
+            <button ref={accountBtnRef} className="user-chip" onClick={() => setAccountOpen((o) => !o)}
+                    aria-haspopup="dialog" aria-expanded={accountOpen}
+                    aria-label="Account: roberto, admin. Open account details."
+                    title="Account: roberto, admin. Open account details.">
+              <span className="avatar" aria-hidden="true">ro</span>
+              <span className="who">
+              <span className="nm">roberto</span>
+              <span className="ro">admin</span>
+            </span>
+              <Icon name="chevron-down" size={14} className="faint" />
+            </button>
+            {accountOpen && (
+                <div ref={accountPopRef}>
+                  <AccountMenu onNav={onNav} onClose={closeAccount} />
+                </div>
+            )}
+          </div>
         </div>
       </header>
   );

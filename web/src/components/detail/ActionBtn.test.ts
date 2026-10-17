@@ -41,6 +41,15 @@ describe('ActionBtn blocked state', () => {
     expect(wrapper.emitted('click')).toBeUndefined()
   })
 
+  // A button near the page's right edge opens its refusal leftward, or the hidden tip still widens
+  // the page sideways (QA-39).
+  it('anchors the refusal tip to its right edge only when asked', () => {
+    expect(mountBtn({ disabled: true, reason: 'Configured by file', tipEnd: true }).find('.has-tip').classes())
+      .toContain('tip-end')
+    expect(mountBtn({ disabled: true, reason: 'Configured by file' }).find('.has-tip').classes())
+      .not.toContain('tip-end')
+  })
+
   // aria-disabled rather than disabled, so the control keeps its place in the tab order and
   // the reason tooltip stays reachable by keyboard (components/states.md).
   it('leaves a blocked action focusable', () => {

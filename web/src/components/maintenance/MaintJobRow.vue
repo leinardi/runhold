@@ -183,6 +183,7 @@ async function confirmRun(optIn: boolean) {
         v-if="runBlockedReason"
         v-slot="{ describedBy }"
         :reason="runBlockedReason"
+        tip-end
       >
         <Button
           size="sm"
@@ -228,6 +229,7 @@ async function confirmRun(optIn: boolean) {
         v-if="dryRunBlockedReason"
         v-slot="{ describedBy }"
         :reason="dryRunBlockedReason"
+        tip-end
       >
         <Button
           variant="secondary"

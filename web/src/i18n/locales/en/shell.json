@@ -56,6 +56,21 @@
         "system": "System",
         "light": "Light",
         "dark": "Dark"
+      },
+      "accountAriaLabel": "Account: {name}, {role}. Open account details.",
+      "account": {
+        "dialogLabel": "Account details",
+        "signedInAs": "Signed in as",
+        "name": "Name",
+        "role": "Role",
+        "source": "Authentication",
+        "sources": {
+          "localAdmin": "Local admin",
+          "reverseProxy": "Reverse proxy",
+          "apiToken": "API token",
+          "none": "None (unauthenticated)"
+        },
+        "authSettings": "Authentication settings"
       }
     },
     "auth": {
