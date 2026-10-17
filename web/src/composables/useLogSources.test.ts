@@ -34,6 +34,17 @@ vi.mock('@/api/containers', async (importOriginal) => ({
   listAllContainers: api.listAllContainers,
 }))
 
+vi.mock('@/api/nodes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/nodes')>()),
+  listNodes: vi.fn().mockResolvedValue([{ nodeId: 'k3x9q2m7v5n8b4c6z1w0p5r7t', hostname: 'ch7' }]),
+}))
+
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
+  listAgents: vi.fn().mockResolvedValue([]),
+}))
+
+const GLOBAL_NODE = 'k3x9q2m7v5n8b4c6z1w0p5r7t'
 const LONG_TASK = 'k1m9c7x8d4f2a6b3e5c0d1f2'
 const REPLACED_TASK = 'p0q4r8s2t6u1v5w9x3y7z0a4'
 
@@ -96,7 +107,7 @@ describe('useLogSources', () => {
   it('labels a replicated, a global, a replaced and a stopped task by its container name', async () => {
     api.listAllContainers.mockResolvedValue(listing(
       task({ containerId: 'rep', name: `/web.1.${LONG_TASK}`, taskId: LONG_TASK }),
-      task({ containerId: 'glob', name: '/web.node7abc.t2', taskId: 't2' }),
+      task({ containerId: 'glob', name: `/web.${GLOBAL_NODE}.t2`, taskId: 't2' }),
       task({ containerId: 'gone', name: `/web.1.${REPLACED_TASK}`, taskId: REPLACED_TASK, status: 'exited' }),
       task({ containerId: 'dead', name: '/web.2.t4', taskId: 't4', status: 'dead' }),
     ))
@@ -105,7 +116,7 @@ describe('useLogSources', () => {
 
     expect(Object.fromEntries(result.sources.value.map((source) => [source.value, source.label]))).toEqual({
       rep: `web.1.${LONG_TASK.slice(0, 12)}`,
-      glob: 'web.node7abc.t2',
+      glob: 'web.ch7.t2',
       gone: `web.1.${REPLACED_TASK.slice(0, 12)} · exited`,
       dead: 'web.2.t4 · dead',
     })

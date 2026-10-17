@@ -54,6 +54,12 @@ vi.mock('@tanstack/vue-query', () => ({
   useQuery: () => ({ data: { value: undefined } }),
 }))
 
+// The one node this card's tests know by name, as the node inventory would answer.
+vi.mock('@/composables/useNodeNames', async () => {
+  const { computed } = await import('vue')
+  return { useNodeNames: () => ({ nameOf: computed(() => (id: string) => (id === 'k3x9q2m7v5n8b4c6z1w0p5r7t' ? 'ch7' : null)) }) }
+})
+
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ error: mocks.error, success: mocks.success }),
 }))
@@ -105,6 +111,15 @@ describe('ContainerCard', () => {
     expect(card.attributes('aria-label')).toBe('Open container detail for api.1.abcdef')
     await card.trigger('click')
     expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
+  })
+
+  // A global task's container carries its node ID where a replica carries its slot; the card names
+  // the host instead, the one thing that tells two global tasks apart at a glance.
+  it('names the host of a global task instead of its node ID', () => {
+    const globalTask = makeContainer({ ...container, name: 'agent.k3x9q2m7v5n8b4c6z1w0p5r7t.abcdefghijklmnopqrstuvwxy' })
+    const wrapper = mountWithI18n(ContainerCard, { props: { container: globalTask }, stubs })
+
+    expect(wrapper.get('[role="button"]').attributes('aria-label')).toBe('Open container detail for agent.ch7.abcdef')
   })
 
   // The middle dot is plain text, as every other separator in the console is: hiding this one from

@@ -48,9 +48,11 @@ Workloads, with `.ccard` cards.
 
 `.ccard` anatomy (top to bottom):
 
-- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle
+- Header: container name (monospace, small) + owning workload name with uptime in the subtitle
   (`workload · Uptime 12h`); workload type chip (`Swarm` / `Compose` / `Standalone`) rendered on the
-  right side of the header row.
+  right side of the header row. A Swarm task's name reads as Docker writes it,
+  `<service>.<slot>.<taskId>`, with the task ID cut to 6 characters; a task with no slot (a global
+  service's) carries its node there instead, shown as the host's name rather than the node ID.
 - Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is
   unreachable (replaces the generic stale marker).
 - Field list: Image (monospace), Update (the owning workload's `UpdateBadge`, whatever its kind — a

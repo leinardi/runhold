@@ -22,6 +22,8 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { containerKeys, listAllContainers, type Container } from '@/api/containers'
 import { errorMessage } from '@/api/errors'
+import { readableTaskName } from '@/lib/taskName'
+import { useNodeNames } from './useNodeNames'
 
 /** The selection that streams the service's aggregated logs rather than one task's container. */
 export const ALL_LOG_SOURCES = 'all'
@@ -35,14 +37,10 @@ export interface LogSource {
 // The same short task ID useLogLineFormat names a slotless task by.
 const TASK_ID_SHORT = 12
 
-// Docker names a task's container <service>.<slot|nodeId>.<taskId>, so the name alone already
-// tells two slots, and a replaced task from its successor, apart. Only the task ID is shortened.
-function sourceLabel(container: Container): string {
-  let name = container.name.replace(/^\//, '')
-  const taskId = container.taskId
-  if (taskId && taskId.length > TASK_ID_SHORT && name.endsWith(`.${taskId}`)) {
-    name = `${name.slice(0, -taskId.length)}${taskId.slice(0, TASK_ID_SHORT)}`
-  }
+// Docker's container name already tells two slots, and a replaced task from its successor, apart.
+// Only the task ID is shortened, and a global task's node ID is read as its host.
+function sourceLabel(container: Container, hostOf: (nodeId: string) => string | null): string {
+  const name = readableTaskName(container.name, hostOf, TASK_ID_SHORT)
 
   return container.status === 'running' ? name : `${name} · ${container.status}`
 }
@@ -78,6 +76,7 @@ export function useLogSources(input: {
   title: MaybeRefOrGetter<string>
 }) {
   const { t } = useI18n()
+  const { nameOf } = useNodeNames()
   const selected = ref<string>(ALL_LOG_SOURCES)
 
   const query = useQuery({
@@ -90,7 +89,7 @@ export function useLogSources(input: {
   const sources = computed<LogSource[]>(() => (
     [...(query.data.value?.items ?? [])]
       .sort(compareSources)
-      .map((container) => ({ value: container.containerId, label: sourceLabel(container) }))
+      .map((container) => ({ value: container.containerId, label: sourceLabel(container, nameOf.value) }))
   ))
 
   const selectedLabel = computed(() => (

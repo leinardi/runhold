@@ -73,6 +73,7 @@ const inspectMocks = vi.hoisted(() => ({
 vi.mock('@/api/nodes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/nodes')>()),
   inspectNode: inspectMocks.inspectNode,
+  listNodes: vi.fn().mockResolvedValue([{ nodeId: 'node-castor', hostname: 'castor' }]),
 }))
 
 vi.mock('@/api/logEvents', async (importOriginal) => ({
@@ -829,7 +830,7 @@ describe('RuntimePanel terminal', () => {
   it('shows a task picker when a service has multiple running replicas', async () => {
     taskMocks.listTasks.mockResolvedValueOnce({
       items: [
-        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 },
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1, nodeId: 'node-castor' },
         { taskId: 'task-2', serviceId: 'svc-1', containerId: 'ctr-b', currentState: 'running', desiredState: 'running', image: 'img', slot: 2 },
       ],
       total: 2,
@@ -839,14 +840,38 @@ describe('RuntimePanel terminal', () => {
 
     await flushPromises()
     const select = wrapper.get('select')
-    // "Choose a task…" placeholder + one option per running replica.
-    expect(select.findAll('option')).toHaveLength(3)
+    // "Choose a task…" placeholder + one option per running replica, named by the service and its
+    // slot and the host it runs on — never by the service ID.
+    expect(select.findAll('option').map((option) => option.text())).toEqual([
+      'Choose a task…',
+      'my-service.1 on castor',
+      'my-service.2',
+    ])
     expect(wrapper.text()).toContain('Choose a task above to attach a terminal session.')
     expect(wrapper.find('[data-test="term"]').exists()).toBe(false)
 
     await select.setValue('ctr-b')
     await flushPromises()
     expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+  })
+
+  // A global service's tasks have no slot: the host is what tells them apart.
+  it('names a global task by its service and host', async () => {
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', nodeId: 'node-castor' },
+        { taskId: 'task-2', serviceId: 'svc-1', containerId: 'ctr-b', currentState: 'running', desiredState: 'running', image: 'img', nodeId: 'k3x9q2m7v5n8b4c6z1w0p5r7t' },
+      ],
+      total: 2,
+    })
+
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'agent' })
+
+    await flushPromises()
+    expect(wrapper.get('select').findAll('option').slice(1).map((option) => option.text())).toEqual([
+      'agent on castor',
+      'agent on k3x9q2m7v5n8',
+    ])
   })
 
   it('shows an empty state when a service has no running task', async () => {

@@ -42,7 +42,8 @@ import {
 import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
 import { ApiError } from '@/api/errors'
 import { agentServesOwnLogs } from '@/composables/useAgentReachability'
-import { listTasks } from '@/api/tasks'
+import { listTasks, type Task } from '@/api/tasks'
+import { useTerminalTaskOptions } from '@/composables/useTerminalTaskOptions'
 import InspectTab from '@/components/runtime/InspectTab.vue'
 import LogsTab from '@/components/runtime/LogsTab.vue'
 import TerminalTab from '@/components/runtime/TerminalTab.vue'
@@ -111,12 +112,11 @@ const {
 // A picked task streams its own container; "All tasks" is the service's aggregated stream.
 const logsTaskContainerId = computed(() => (logsSource.value === ALL_LOG_SOURCES ? null : logsSource.value))
 
-interface TerminalTaskOption {
-  containerId: string
-  label: string
-}
-
-const terminalContainers = ref<TerminalTaskOption[]>([])
+// The tasks, not their labels, are what a load stores: a label names the host, and the node list
+// that names it may answer after the tasks did.
+const terminalTasks = ref<Task[]>([])
+const terminalTaskOptions = useTerminalTaskOptions()
+const terminalContainers = computed(() => terminalTaskOptions(terminalTasks.value, props.target.title))
 const terminalContainerId = ref<string | null>(null)
 const terminalTasksLoading = ref(false)
 const terminalTasksError = ref<string | null>(null)
@@ -338,12 +338,7 @@ async function loadTerminalTasks() {
   try {
     const res = await listTasks({ serviceId: targetId.value, currentState: 'running' })
     if (request !== terminalTasksRequest) return
-    terminalContainers.value = res.items
-      .filter((task): task is typeof task & { containerId: string } => !!task.containerId)
-      .map((task) => ({
-        containerId: task.containerId,
-        label: task.slot != null ? `${targetId.value}.${task.slot}` : task.taskId.slice(0, 12),
-      }))
+    terminalTasks.value = res.items
     if (!terminalContainers.value.some((c) => c.containerId === terminalContainerId.value)) {
       // Auto-attach only when there is a single running task — with multiple replicas the
       // operator must explicitly pick one via the task selector rather than silently attaching.

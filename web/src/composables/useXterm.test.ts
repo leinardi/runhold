@@ -24,6 +24,8 @@ import { useXterm } from './useXterm'
 
 const xtermMocks = vi.hoisted(() => ({
   instance: null as null | { cols: number; rows: number; dataHandler: ((d: string) => void) | null },
+  constructed: null as null | Record<string, unknown>,
+  familySets: [] as string[],
   open: vi.fn(),
   dispose: vi.fn(),
   fit: vi.fn(),
@@ -34,8 +36,15 @@ vi.mock('@xterm/xterm', () => ({
     cols = 80
     rows = 24
     dataHandler: ((d: string) => void) | null = null
-    constructor() {
+    // Records every family set after construction: xterm re-measures its cell on each set.
+    options = {
+      set fontFamily(value: string) {
+        xtermMocks.familySets.push(value)
+      },
+    }
+    constructor(options: Record<string, unknown>) {
       xtermMocks.instance = this
+      xtermMocks.constructed = options
     }
     loadAddon() {}
     open = xtermMocks.open
@@ -68,12 +77,14 @@ describe('useXterm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     observers.length = 0
+    xtermMocks.familySets.length = 0
     vi.stubGlobal('ResizeObserver', MockResizeObserver)
   })
 
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, 'fonts')
   })
 
   function mountHost(onData = vi.fn(), onResize = vi.fn()) {
@@ -95,6 +106,53 @@ describe('useXterm', () => {
     expect(xtermMocks.fit).toHaveBeenCalledOnce()
     expect(onResize).toHaveBeenCalledWith(80, 24)
     expect(api().size()).toEqual({ cols: 80, rows: 24 })
+  })
+
+  // xterm draws on a canvas and never resolves CSS: a var() would reach it as a family name.
+  it('hands xterm the resolved font tokens, never a var()', () => {
+    document.documentElement.style.setProperty('--font-mono', '"IBM Plex Mono", monospace')
+    document.documentElement.style.setProperty('--text-sm', '13px')
+    document.documentElement.style.setProperty('--lh-tight', '1.15')
+    try {
+      mountHost()
+    } finally {
+      for (const name of ['--font-mono', '--text-sm', '--lh-tight']) document.documentElement.style.removeProperty(name)
+    }
+
+    const options = xtermMocks.constructed!
+    expect(JSON.stringify(options)).not.toContain('var(')
+    expect(options).toMatchObject({ fontFamily: '"IBM Plex Mono", monospace', fontSize: 13, lineHeight: 1.15 })
+  })
+
+  it('falls back to usable values when the tokens are unset', () => {
+    mountHost()
+
+    expect(xtermMocks.constructed).toMatchObject({ fontFamily: 'monospace', fontSize: 13, lineHeight: 1.15 })
+  })
+
+  // The web font arrives after open(): the cell is measured again, through a different family
+  // first because setting the same one changes nothing, and the grid is refitted.
+  it('re-measures and refits once the web font has loaded', async () => {
+    document.documentElement.style.setProperty('--font-mono', '"IBM Plex Mono", monospace')
+    let loaded!: () => void
+    const load = vi.fn(() => new Promise<void>((resolve) => { loaded = resolve }))
+    Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
+    try {
+      mountHost()
+    } finally {
+      document.documentElement.style.removeProperty('--font-mono')
+    }
+
+    expect(xtermMocks.open).toHaveBeenCalledOnce()
+    expect(xtermMocks.fit).toHaveBeenCalledOnce()
+    expect(load).toHaveBeenCalledWith('13px "IBM Plex Mono", monospace')
+
+    loaded()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(xtermMocks.familySets).toEqual(['monospace', '"IBM Plex Mono", monospace'])
+    expect(xtermMocks.fit).toHaveBeenCalledTimes(2)
   })
 
   it('reports a resize only when the size changed', () => {

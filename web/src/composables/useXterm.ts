@@ -39,8 +39,35 @@ export interface XtermOptions {
 // sent. The terminal itself still refits on every step.
 const REPORT_SETTLE_MS = 150
 
+// A terminal line is denser than prose: the tight token keeps box-drawing and full-screen programs
+// close to how a native terminal draws them.
+const LINE_HEIGHT_TOKEN = '--lh-tight'
+
+// What xterm falls back to when a token is unset (a test document has no stylesheet). xterm would
+// otherwise take NaN for a size and draw nothing.
+const FALLBACK_FONT_FAMILY = 'monospace'
+const FALLBACK_FONT_SIZE = 13
+const FALLBACK_LINE_HEIGHT = 1.15
+
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
+function cssNumber(name: string, fallback: number): number {
+  const value = Number.parseFloat(cssVar(name))
+
+  return Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+// xterm draws on a canvas and measures its cell from the family it is given; it does not resolve
+// CSS, so a var() reaches it as a family name nobody has and the cell is measured in the browser's
+// default font. Every value is resolved from the tokens before it is handed over.
+function buildFont() {
+  return {
+    fontFamily: cssVar('--font-mono') || FALLBACK_FONT_FAMILY,
+    fontSize: cssNumber('--text-sm', FALLBACK_FONT_SIZE),
+    lineHeight: cssNumber(LINE_HEIGHT_TOKEN, FALLBACK_LINE_HEIGHT),
+  }
 }
 
 function buildTheme() {
@@ -83,13 +110,29 @@ export function useXterm(el: Ref<HTMLElement | null>, options: XtermOptions) {
 
   const reportSettled = useDebounceFn(report, REPORT_SETTLE_MS)
 
+  // The web font is usually still loading when the terminal opens, so the first cell is measured in
+  // a fallback face and the grid is the wrong size once the real one arrives. When it has loaded,
+  // the family is set again so xterm measures it anew — through another value first, because
+  // setting an option to the value it already holds changes nothing — and the grid is refitted.
+  function remeasureWhenFontLoads(font: ReturnType<typeof buildFont>) {
+    void document.fonts?.load(`${font.fontSize}px ${font.fontFamily}`).then(() => {
+      if (!term) return
+      term.options.fontFamily = FALLBACK_FONT_FAMILY
+      term.options.fontFamily = font.fontFamily
+      fit()
+      void reportSettled()
+    }, () => undefined)
+  }
+
   onMounted(() => {
-    term = new Terminal({ theme: buildTheme(), fontFamily: 'var(--font-mono)', cursorBlink: true })
+    const font = buildFont()
+    term = new Terminal({ theme: buildTheme(), ...font, cursorBlink: true })
     fitAddon = new FitAddon()
     term.loadAddon(fitAddon)
     if (el.value) term.open(el.value)
     fit()
     report()
+    remeasureWhenFontLoads(font)
 
     term.onData((data) => {
       options.onData(data)
@@ -127,6 +170,7 @@ export function useXterm(el: Ref<HTMLElement | null>, options: XtermOptions) {
 
   function dispose() {
     term?.dispose()
+    term = null
   }
 
   return { size, write, reset, focus, stopObserving, dispose }

@@ -207,6 +207,17 @@ describe('TerminalSession', () => {
     expect(xtermMocks.write).toHaveBeenCalledWith(bytes)
   })
 
+  // The operator opened a terminal to type into it: the keyboard goes there without a click.
+  it('focuses the terminal once a fresh session has started', async () => {
+    const wrapper = mountSession()
+    xtermMocks.focus.mockClear()
+
+    lastHandlers!.onStarted(attachInfo())
+    await wrapper.vm.$nextTick()
+
+    expect(xtermMocks.focus).toHaveBeenCalled()
+  })
+
   it('forwards xterm keystrokes as stdin only while running', () => {
     mountSession()
     const onDataCb = xtermMocks.onData.mock.calls[0][0] as (data: string) => void
@@ -397,6 +408,46 @@ describe('TerminalSession resume', () => {
       previousAttachmentId: 'att-1',
       takeover: true,
     })
+  })
+
+  it('focuses the terminal when a remembered session is resumed', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+    xtermMocks.focus.mockClear()
+
+    const resume = second.findAll('button').find((b) => b.text().includes('Resume'))
+    await resume!.trigger('click')
+    expect(xtermMocks.focus).toHaveBeenCalled()
+
+    xtermMocks.focus.mockClear()
+    lastHandlers!.onAttached(attachInfo({ attachmentId: 'att-2' }))
+    await second.vm.$nextTick()
+
+    expect(xtermMocks.focus).toHaveBeenCalled()
+  })
+
+  // A dropped socket reconnects in the background, possibly while the operator types somewhere
+  // else. Taking the keyboard then would send their next keystrokes into the shell.
+  it('does not take focus when a scheduled reconnect attaches', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    lastHandlers!.onClose()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(lastParams()).toMatchObject({ sessionId: 'sess-1' })
+
+    xtermMocks.focus.mockClear()
+    lastHandlers!.onAttached(attachInfo({ attachmentId: 'att-2' }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('live')
+    expect(xtermMocks.focus).not.toHaveBeenCalled()
   })
 
   it('retries three times with the previous attachment, then offers the manual prompt', async () => {

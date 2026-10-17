@@ -42,6 +42,8 @@ import UpdateBadge, { type UpdateBadgeProps } from './UpdateBadge.vue'
 import ContainerActionDialog from './confirm/ContainerActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
 import { containerStatus as statusOf } from '@/lib/containerStatus'
+import { readableTaskName } from '@/lib/taskName'
+import { useNodeNames } from '@/composables/useNodeNames'
 
 export interface CardWorkload {
   id: string
@@ -87,16 +89,9 @@ function openRuntime(tab: RuntimeTab, event: Event) {
   openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId, title, subtitle, tab }, event.currentTarget as HTMLElement)
 }
 
-// Shorten Swarm-task names: "service.slot.taskid25charhash" → "service.slot.taskid6"
-const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
-
-function shortContainerName(name: string): string {
-  const m = TASK_NAME_RE.exec(name)
-  if (m) return `${m[1]}.${m[2]}.${m[3].slice(0, 6)}`
-  return name
-}
-
-const displayName = computed(() => shortContainerName(props.container.name))
+// A task's name as an operator reads it: the task ID cut short, a global task's node read as its host.
+const { nameOf } = useNodeNames()
+const displayName = computed(() => readableTaskName(props.container.name, nameOf.value, 6))
 const uptime = computed(() => formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }))
 
 function openContainer() {

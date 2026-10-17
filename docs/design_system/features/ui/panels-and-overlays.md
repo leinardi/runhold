@@ -156,7 +156,9 @@ Toolbar contents:
   container. The list is the service's containers in inventory, exited ones included, running ones
   first — a task whose container was pruned has no logs to read and is not listed. While the list
   loads the selector holds only "All tasks", disabled; when it cannot be loaded, the selector's slot
-  says "Task list unavailable" with a Retry, and the aggregated stream keeps running.
+  says "Task list unavailable" with a Retry, and the aggregated stream keeps running. A task is
+  named by its container name with the task ID cut to 12 characters, and a global task's node ID
+  replaced by the host's name.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
 - **Live tail toggle** — when enabled, add incoming lines at the live edge and keep the viewport
   pinned to that edge unless the operator intentionally scrolls away. The live edge is the bottom
@@ -212,7 +214,10 @@ The Terminal tab is the privileged runtime shell surface for containers and task
 
 Toolbar contents:
 
-- **Target selector** — choose the task/container when more than one instance exists.
+- **Target selector** — choose the task/container when more than one instance exists. A task reads
+  `<service>.<slot> on <host>`, and a global service's task, which has no slot, `<service> on
+  <host>`. The host falls back to the short node ID only while the node is not yet known, and a task
+  with no node at all to `<service>.<slot>`, or the short task ID in place of a missing slot.
 - **Shell / command selector** — preferred shell candidates such as `/bin/sh`, `/bin/bash`,
   `/busybox/sh`, plus a custom command entry point.
 - **Session status** — a pill in the session bar reading live, reconnecting, detached or closed,

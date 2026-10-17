@@ -59,31 +59,16 @@ const props = defineProps<{
  * after those ran out or after a code that must never be retried on its own.
  */
 type SessionPhase =
-  | 'identity'
-  | 'prompt'
-  | 'connecting'
-  | 'running'
-  | 'reconnecting'
-  | 'detached'
-  | 'exited'
-  | 'shell_not_found'
-  | 'error'
-  | 'signInRequired'
-  | 'adminRequired'
+  | 'identity' | 'prompt' | 'connecting' | 'running' | 'reconnecting' | 'detached' | 'exited'
+  | 'shell_not_found' | 'error' | 'signInRequired' | 'adminRequired'
 
 /**
  * Server error codes that mean "someone or something else decided", so retrying on our own would
  * either loop or take a session away from whoever holds it. Each shows the manual prompt instead.
  */
 const MANUAL_ONLY_CODES = new Set([
-  'superseded',
-  'slow_client',
-  'already_attached',
-  'not_owner',
-  'session_not_found',
-  'session_starting',
-  'session_ending',
-  'closing',
+  'superseded', 'slow_client', 'already_attached', 'not_owner', 'session_not_found', 'session_starting',
+  'session_ending', 'closing',
 ])
 
 /** Codes after which a remembered session ID is worthless and must not be offered again. */
@@ -237,6 +222,9 @@ const canResume = computed(
 interface Connection {
   gen: number
   sessionId: string
+  // Only a connect the operator asked for takes the keyboard: a background reconnect must not pull
+  // it out of whatever they are typing into, or their next keystrokes would run in the shell.
+  takesFocus: boolean
 }
 
 function isCurrent(conn: Connection): boolean {
@@ -251,7 +239,7 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
 
   // An attach knows its session up front; a start learns it from the started frame, and until then
   // "" is what its callbacks are fenced against.
-  const conn: Connection = { gen: generation, sessionId: params.sessionId ?? '' }
+  const conn: Connection = { gen: generation, sessionId: params.sessionId ?? '', takesFocus: nextPhase === 'connecting' }
 
   sessionId.value = conn.sessionId
   sessionOver = false
@@ -270,12 +258,12 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
       onStarted: (info) => {
         if (!isCurrent(conn)) return
         conn.sessionId = info.sessionId
-        adoptSession(info)
+        adoptSession(info, conn)
       },
       onAttached: (info) => {
         if (!isCurrent(conn)) return
         conn.sessionId = info.sessionId
-        adoptSession(info)
+        adoptSession(info, conn)
         replayTruncated.value = info.replayTruncated === true
       },
       onStdout: (data) => {
@@ -298,7 +286,7 @@ function connect(params: Omit<TerminalStreamParams, 'cols' | 'rows'>, nextPhase:
   )
 }
 
-function adoptSession(info: TerminalAttachInfo) {
+function adoptSession(info: TerminalAttachInfo, conn: Connection) {
   sessionId.value = info.sessionId
   attachmentId.value = info.attachmentId
   runningShell.value = info.shell
@@ -315,6 +303,8 @@ function adoptSession(info: TerminalAttachInfo) {
   // attach asked for.
   const { cols, rows } = xterm.size()
   if (cols > 0 && rows > 0) handle?.sendResize(cols, rows)
+  // The operator opened a terminal to type into it; isTypingTarget keeps shortcuts off its textarea.
+  if (conn.takesFocus) xterm.focus()
 }
 
 /**
@@ -474,6 +464,7 @@ function startFresh(cmd?: string) {
   runningShell.value = ''
   tried.value = undefined
   connect({ containerId: props.containerId, cmd }, 'connecting')
+  xterm.focus()
 }
 
 function resumeSession(takeover: boolean) {
@@ -504,6 +495,7 @@ function resumeSession(takeover: boolean) {
     },
     'connecting',
   )
+  xterm.focus()
 }
 
 async function confirmEnd() {

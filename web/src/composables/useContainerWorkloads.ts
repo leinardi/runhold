@@ -26,14 +26,7 @@ import type { CardWorkload } from '@/components/ContainerCard.vue'
 import type { UpdateBadgeProps } from '@/components/UpdateBadge.vue'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
-
-// Strip Swarm-task suffix: "service.slot.taskid" → "service"
-const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
-
-function baseWorkloadName(name: string): string {
-  const m = TASK_NAME_RE.exec(name)
-  return m ? m[1]! : name
-}
+import { parseTaskName } from '@/lib/taskName'
 
 // The card shows no badge at all until a check has answered: an absent state is not "current".
 function cardUpdate(
@@ -123,7 +116,7 @@ export function useContainerWorkloads() {
 
     const workload = workloadById.value.get(standaloneWorkloadId(container.agentId, container.containerId))
 
-    return { id: baseWorkloadName(container.name), type: 'standalone', update: ownUpdate(workload) }
+    return { id: parseTaskName(container.name)?.service ?? container.name, type: 'standalone', update: ownUpdate(workload) }
   }
 
   return { serviceById, workloadFor }
