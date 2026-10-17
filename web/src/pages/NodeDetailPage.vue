@@ -196,7 +196,8 @@ function openRuntime(tab: RuntimeTab) {
 
 .detail-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  /* minmax(0, …): a bare 1fr never shrinks below its widest unbreakable content. */
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--space-4);
   align-items: start;
 }

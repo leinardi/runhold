@@ -421,7 +421,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                         <tbody>{rows.map((im) => (
                             <tr key={im.ref}>
                               {/* Platform is surfaced through the multi-arch row expansion (resources.md § Images), not printed beside the reference. */}
-                              <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{im.ref}</th>
+                              <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)", overflowWrap: "anywhere" }}>{im.ref}</th>
                               <td data-label="Registry" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{im.registry || "—"}</td>
                               <td data-label="Update state"><UpdateBadge update={im.update} from={im.from} to={im.to} /></td>
                               <td data-label="Release"><ReleasePill release={im.release} /></td>

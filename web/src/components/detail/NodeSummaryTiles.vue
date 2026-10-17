@@ -22,8 +22,8 @@ import { useI18n } from 'vue-i18n'
 import { Cpu } from '@lucide/vue'
 import type { Node } from '@/api/nodes'
 import { formatBytes } from '@/lib/pruneFormat'
-import { formatMemorySize, formatUsedOfTotal } from '@/lib/statsFormat'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { formatMemorySize, formatUsedOfTotal, NO_VALUE } from '@/lib/statsFormat'
+import { useRelativeTime } from '@/composables/useTimeFormat'
 import AgentPill from '@/components/AgentPill.vue'
 
 const props = defineProps<{
@@ -44,9 +44,8 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   return 'offline'
 }
 
-function lastSeen() {
-  return formatRelative(props.node.lastSeenAt, Date.now(), { seconds: true })
-}
+// Counted in seconds on a clock of its own: the node is refetched far less often than this moves.
+const lastSeenAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: true })
 </script>
 
 <template>
@@ -62,7 +61,7 @@ function lastSeen() {
         />
       </div>
       <div class="sub">
-        {{ t('nodes.detail.sumcard.lastSeen', { relative: lastSeen() }) }}
+        {{ t('nodes.detail.sumcard.lastSeen', { relative: lastSeenAgo ?? NO_VALUE }) }}
       </div>
     </div>
     <div class="sumcard">

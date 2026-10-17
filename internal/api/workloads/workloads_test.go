@@ -1315,6 +1315,90 @@ func TestWorkloads_NodesAreHostnames(t *testing.T) {
 	}
 }
 
+// TestWorkloads_FailingServiceNamesTheNodeItLastRanOn: a failing service's replacement task waits
+// with no node while the attempt that failed ran on one, and the detail page lists that node. The
+// card falls back to the nodes of the newest placed attempts rather than reading "—", but never to
+// an attempt a newer one in the same slot has replaced, never for a service a live task places, and
+// never for one scaled to zero.
+func TestWorkloads_FailingServiceNamesTheNodeItLastRanOn(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-old", Hostname: "old-host"})
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-ch7", Hostname: "ch7"})
+
+	slot := int64(1)
+	base := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-fail", name: "broken", mode: "replicated", image: "broken:1", desired: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-older", serviceID: "svc-fail", nodeID: "node-old", image: "broken:1",
+		current: "failed", desired: "shutdown", slot: &slot, createdAt: base,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-newest", serviceID: "svc-fail", nodeID: "node-ch7", image: "broken:1",
+		current: "failed", desired: "shutdown", slot: &slot, createdAt: base.Add(time.Minute),
+	})
+	// Swarm's replacement takes the failed attempt's slot and is the newest task in it.
+	seedTask(t, queries, &taskSeed{
+		id: "task-waiting", serviceID: "svc-fail", image: "broken:1",
+		current: "pending", desired: "running", slot: &slot, createdAt: base.Add(2 * time.Minute),
+	})
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-live", name: "healthy", mode: "replicated", image: "healthy:1",
+		desired: 1, running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-live", serviceID: "svc-live", nodeID: "node-ch7", image: "healthy:1",
+		current: "running", desired: "running",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-moved", serviceID: "svc-live", nodeID: "node-old", image: "healthy:1",
+		current: "shutdown", desired: "shutdown",
+	})
+
+	// Scaled to zero on purpose: its retained task ran on node-old, which is history, not placement.
+	seedService(t, queries, &serviceSeed{
+		id: "svc-zero", name: "parked", mode: "replicated", image: "parked:1",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-parked", serviceID: "svc-zero", nodeID: "node-old", image: "parked:1",
+		current: "shutdown", desired: "shutdown", slot: &slot, createdAt: base,
+	})
+
+	byName := map[string]workloadJSON{}
+	for _, item := range listWorkloads(t, queries, "").Items {
+		byName[item.Name] = item
+	}
+
+	if got := strings.Join(byName["broken"].Nodes, ","); got != "ch7" {
+		t.Errorf("failing service nodes = %q, want ch7, the node of its newest attempt", got)
+	}
+
+	if got := strings.Join(byName["healthy"].Nodes, ","); got != "ch7" {
+		t.Errorf("placed service nodes = %q, want only the live task's node", got)
+	}
+
+	if got := byName["parked"].Nodes; len(got) != 0 {
+		t.Errorf("scaled-to-zero service nodes = %v, want none", got)
+	}
+
+	// The node filter agrees with the chips: a card that names ch7 is found under ch7, and nothing
+	// is found under a node only retired or replaced attempts ran on.
+	filtered := listWorkloads(t, queries, "?node=node-ch7&sort=name")
+	if got := strings.Join(namesOf(filtered.Items), ","); got != "broken,healthy" {
+		t.Errorf("node-ch7 workloads = %q, want broken,healthy", got)
+	}
+
+	if got := namesOf(listWorkloads(t, queries, "?node=node-old").Items); len(got) != 0 {
+		t.Errorf("node-old workloads = %v, want none", got)
+	}
+}
+
 // TestWorkloads_SameProjectOnTwoAgentsStaysSeparate: a project name is not an identity. Two nodes
 // each running a project called "media" are running two unrelated projects, and collapsing them
 // would offer an action against one node's containers from the other node's card.

@@ -242,6 +242,13 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 		}
 	}
 
+	if len(wkl.nodeIDs) == 0 {
+		for _, nodeID := range lastAttemptNodeIDs(svc, tasks, lkp) {
+			wkl.Nodes = appendUnique(wkl.Nodes, lkp.nodeDisplay(nodeID))
+			wkl.nodeIDs = appendUnique(wkl.nodeIDs, nodeID)
+		}
+	}
+
 	if len(refs) == 0 {
 		// A service with no running task still declares an image, and reporting nothing there
 		// would read as "no image" rather than "nothing running yet".
@@ -282,6 +289,39 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl, lkp)
 
 	return wkl
+}
+
+// lastAttemptNodeIDs names the nodes of a service's newest placed attempts, for when no live task is
+// placed on a node: a failing service's replacement waits unscheduled while the attempt that failed
+// ran somewhere, and the detail page lists that node, so the card reading "—" would contradict it.
+//
+// Only placed attempts compete for a slot. The waiting replacement shares the failed attempt's slot
+// and is newer, so letting it in would win the slot with no node and name nothing. A service that
+// no longer wants anything running (scaled to zero, its tasks shut down) names nothing either: the
+// nodes its retired tasks ran on are history, not where it is.
+//
+// Only the nodes fall back. AgentIDs stay with the live tasks, because they decide whether an action
+// can reach the workload now, and an agent on the node of an attempt that has ended answers nothing.
+func lastAttemptNodeIDs(svc *db.Service, live []*db.Task, lkp *lookups) []string {
+	wantsToRun := len(live) > 0 || (svc.ReplicasDesired.Valid && svc.ReplicasDesired.Int64 > 0)
+	if !wantsToRun {
+		return nil
+	}
+
+	var placed []*db.Task
+
+	for _, task := range lkp.allTasksByService[svc.ServiceID] {
+		if task.NodeID.String != "" {
+			placed = append(placed, task)
+		}
+	}
+
+	var nodeIDs []string
+	for _, task := range newestAttempts(placed, isGlobalMode(svc)) {
+		nodeIDs = appendUnique(nodeIDs, task.NodeID.String)
+	}
+
+	return nodeIDs
 }
 
 // containerWorkloads projects the containers that are workloads in their own right.

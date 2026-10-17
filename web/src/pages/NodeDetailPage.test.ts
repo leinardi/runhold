@@ -829,3 +829,49 @@ describe('NodeDetailPage recent node events', () => {
     expect(row).not.toMatch(/\d removed/)
   })
 })
+
+// The node is refetched far less often than a seconds-counted age moves, so each of these ages runs
+// on a clock of its own rather than being read once when the page renders.
+describe('NodeDetailPage relative times', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('moves every heartbeat age with the clock, without a refetch', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:10Z'))
+    vi.mocked(getNode).mockResolvedValueOnce(makeNode({
+      hostname: 'castor',
+      agentStatus: 'offline',
+      lastSeenAt: '2026-01-01T00:00:00Z',
+    }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const ages = () => ({
+      header: wrapper.findAll('.nd-head .meta .mono').at(-1)?.text(),
+      banner: wrapper.get('.banner.warn .body').text(),
+      tile: wrapper.get('.nd-grid .sumcard .sub').text(),
+      events: wrapper.get('.card-note').text(),
+    })
+    expect(ages()).toEqual({
+      header: '10s ago',
+      banner: expect.stringContaining('Last contact 10s ago.'),
+      tile: 'last seen 10s ago',
+      events: expect.stringContaining('went offline at 10s ago'),
+    })
+
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+
+    expect(ages()).toEqual({
+      header: '15s ago',
+      banner: expect.stringContaining('Last contact 15s ago.'),
+      tile: 'last seen 15s ago',
+      events: expect.stringContaining('went offline at 15s ago'),
+    })
+    expect(getNode).toHaveBeenCalledTimes(1)
+  })
+})

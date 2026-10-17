@@ -207,4 +207,10 @@ function imageLabel(workload: Workload): string {
 .table-strong {
   font-weight: var(--weight-semibold);
 }
+
+/* A digest reference has no space to break at; unwrapped, it widens the page past the viewport and
+   pushes Recent node events off-screen. */
+td.img {
+  overflow-wrap: anywhere;
+}
 </style>

@@ -455,13 +455,9 @@ function releasePillClass(status: string): string {
   white-space: nowrap;
 }
 
-.imgtbl .dg.diff {
-  color: var(--warn-fg);
-}
+.imgtbl .dg.diff { color: var(--warn-fg); }
 
-.imgtbl .dg.none {
-  color: var(--fg-faint);
-}
+.imgtbl .dg.none { color: var(--fg-faint); }
 
 .imgtbl .reg { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-subtle); }
 
@@ -475,12 +471,14 @@ function releasePillClass(status: string): string {
   white-space: nowrap;
 }
 
-.imgtbl .lc.fail {
-  color: var(--danger-fg);
-}
+.imgtbl .lc.fail { color: var(--danger-fg); }
 
-.imgtbl .lc.none {
-  color: var(--fg-faint);
+.imgtbl .lc.none { color: var(--fg-faint); }
+
+/* A digest reference has no space to break at; unwrapped, it pushes Releases under the sticky
+   Actions column. */
+.imgtbl .rowhead {
+  overflow-wrap: anywhere;
 }
 
 .multiarch-row td {

@@ -22,7 +22,8 @@ import { useI18n } from 'vue-i18n'
 import { Box, FileJson, HardDrive, Search, ScrollText, Trash2, WifiOff } from '@lucide/vue'
 import type { Node } from '@/api/nodes'
 import type { Problem } from '@/api/problems'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { useRelativeTime } from '@/composables/useTimeFormat'
+import { NO_VALUE } from '@/lib/statsFormat'
 import AgentPill from '@/components/AgentPill.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 
@@ -56,9 +57,8 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   return 'offline'
 }
 
-function heartbeat() {
-  return formatRelative(props.node.lastSeenAt, Date.now(), { seconds: true })
-}
+// Counted in seconds on a clock of its own: the node is refetched far less often than this moves.
+const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: true })
 </script>
 
 <template>
@@ -95,7 +95,7 @@ function heartbeat() {
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
         <span>Docker <span class="mono">{{ node.engineVersion }}</span></span>
         <span class="faint">·</span>
-        <span>{{ t('nodes.detail.heartbeat') }} <span class="mono">{{ heartbeat() }}</span></span>
+        <span>{{ t('nodes.detail.heartbeat') }} <span class="mono">{{ heartbeatAgo ?? NO_VALUE }}</span></span>
       </div>
     </div>
   </div>
@@ -112,7 +112,7 @@ function heartbeat() {
       />
     </span>
     <div class="body">
-      {{ t('nodes.detail.offlineBanner', { relative: heartbeat() }) }}
+      {{ t('nodes.detail.offlineBanner', { relative: heartbeatAgo ?? NO_VALUE }) }}
     </div>
   </div>
 

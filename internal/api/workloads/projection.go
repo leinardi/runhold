@@ -175,8 +175,9 @@ type lookups struct {
 	// from — the service row carries the spec, the tasks carry what is actually running.
 	tasksByService map[string][]*db.Task
 	// allTasksByService is every task Swarm retained for a service, shut-down and replaced ones
-	// included. Only status reads it: a job's outcome lives on tasks whose desired state is no
-	// longer complete, and a crash loop on tasks that have already been replaced.
+	// included. Status reads it, because a job's outcome lives on tasks whose desired state is no
+	// longer complete and a crash loop on tasks that have already been replaced; so does the node
+	// fallback for a service with no live task placed anywhere.
 	allTasksByService map[string][]*db.Task
 	// now is the moment the projection describes, for the questions that depend on how long ago a
 	// task finished.

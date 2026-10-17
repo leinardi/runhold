@@ -26,7 +26,8 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import { eventKind, fmtEventTime } from '@/lib/eventFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { useRelativeTime } from '@/composables/useTimeFormat'
+import { NO_VALUE } from '@/lib/statsFormat'
 import Section from '@/components/detail/Section.vue'
 
 const props = defineProps<{
@@ -50,6 +51,8 @@ const { data: auditData } = useQuery({
 })
 
 const auditEvents = computed(() => auditData.value?.events ?? [])
+// Counted in seconds on a clock of its own: nothing refetches an offline node's card to move it.
+const lastSeenAgo = useRelativeTime(() => props.lastSeenAt, { seconds: true })
 </script>
 
 <template>
@@ -68,7 +71,7 @@ const auditEvents = computed(() => auditData.value?.events ?? [])
         v-if="isOffline"
         class="subtle card-note card-note--compact"
       >
-        {{ t('nodes.detail.noEventsOffline', { relative: formatRelative(lastSeenAt, Date.now(), { seconds: true }) }) }}
+        {{ t('nodes.detail.noEventsOffline', { relative: lastSeenAgo ?? NO_VALUE }) }}
       </div>
       <div
         v-else-if="auditEvents.length"

@@ -213,7 +213,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
           </div>
         </div>
 
-        <div className="detail-grid" style={{ gridTemplateColumns: "1fr 320px" }}>
+        <div className="detail-grid" style={{ gridTemplateColumns: "minmax(0, 1fr) 320px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
             <div className="card" style={{ overflow: "hidden" }}>
               <div className="card-h">
@@ -242,7 +242,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
                           }
                         }}>
                       <td data-label="Workload" style={{ fontWeight: "var(--weight-semibold)" }}>{s.id}</td>
-                      <td data-label="Image" className="img">{s.image}</td>
+                      <td data-label="Image" className="img" style={{ overflowWrap: "anywhere" }}>{s.image}</td>
                       <td data-label="State">
                       <span style={{ display: "inline-flex", gap: "var(--space-2)", alignItems: "center" }}>
                         <StatusBadge status={s.status} />
