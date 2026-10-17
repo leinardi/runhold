@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import SearchInput from './SearchInput.vue'
+import searchInputSource from './SearchInput.vue?raw'
 import { mountWithI18n } from '@/test/mount'
 
 function mountSearch(props: Record<string, unknown> = {}) {
@@ -47,6 +48,18 @@ describe('SearchInput', () => {
     const wrapper = mountSearch({ modelValue: 'api' })
 
     expect(wrapper.get('.search-input__clear').attributes('aria-label')).toBe('Clear search')
+  })
+
+  // type="search" stays for its semantics, but Chromium and Safari draw their own cancel cross in
+  // it, beside the clear button above: two controls for one action (QA-49). The pseudo-element is
+  // hidden by the stylesheet, which jsdom does not apply, so the rule itself is what is pinned;
+  // checked in Chromium when written.
+  it('offers one clear control, its own, not the browser\'s as well', () => {
+    const wrapper = mountSearch({ modelValue: 'api' })
+
+    expect(wrapper.get('input').attributes('type')).toBe('search')
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(searchInputSource).toMatch(/\.search-input__field::-webkit-search-cancel-button \{\s*appearance: none;/)
   })
 
   it('offers nothing to clear while the box is empty', () => {

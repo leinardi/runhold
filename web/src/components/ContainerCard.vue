@@ -313,11 +313,11 @@ const {
 .ccard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--density-cell-padding-y);
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-3-5) var(--space-4) var(--space-3);
+  padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4) var(--density-cell-padding-y);
   cursor: pointer;
   text-align: left;
   transition:

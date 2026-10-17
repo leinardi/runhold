@@ -17,10 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import Sidebar from './Sidebar.vue'
+import sidebarSource from './Sidebar.vue?raw'
+import { useSidebar } from '@/composables/useSidebar'
 import { mountWithI18n } from '@/test/mount'
 import { routerLinkStub } from '@/test/stubs'
 import { clearAuthRequired, recordAuthRequired } from '@/composables/useConnectionState'
@@ -196,6 +198,39 @@ describe('Sidebar attention badges', () => {
 })
 
 // The hint is the only on-screen pointer to the shortcuts, so assistive technology reads it too.
+// Collapsing the sidebar must not hide what needs attention (QA-49). jsdom resolves no layout, so
+// the badges are checked in the DOM and the rail's rules in the stylesheet: the tablet rail and the
+// collapsed sidebar are both 60px wide, and the rules that keep a badge on the icon are keyed to
+// that width rather than to the tablet's media query alone. Measured in Chromium when written.
+describe('Sidebar collapsed', () => {
+  beforeEach(() => {
+    state.problems = [{ severity: 'warn' }]
+    state.needsAttention = 2
+    state.maintenanceCount = 0
+    state.maintenanceHasError = false
+  })
+
+  afterEach(() => {
+    useSidebar().collapsed.value = false
+  })
+
+  it('keeps its attention badges and their accessible names', async () => {
+    useSidebar().collapsed.value = true
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(wrapper.get('aside').classes()).toContain('sidebar--collapsed')
+    expect(link(wrapper, 'Workloads').find('.sidebar__count').text()).toBe('2')
+    expect(link(wrapper, 'Workloads').attributes('aria-label')).toBe('Workloads, 2 items need attention')
+  })
+
+  it('lays the badge out as the rail does, from the sidebar\'s own width', () => {
+    expect(sidebarSource).toContain('container: sidebar / inline-size;')
+    const rail = sidebarSource.slice(sidebarSource.indexOf('@container sidebar (max-width: 80px)'))
+    expect(rail).toMatch(/\.sidebar__count \{\s*position: absolute;/)
+  })
+})
+
 describe('Sidebar shortcut hint', () => {
   it('is exposed to assistive technology', async () => {
     const wrapper = mountSidebar()

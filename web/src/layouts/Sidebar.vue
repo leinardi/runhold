@@ -161,10 +161,12 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   overflow-x: hidden;
   transition: width var(--dur-base) var(--ease-out);
   flex-shrink: 0;
+  container: sidebar / inline-size;
 }
 
 .sidebar--collapsed {
   width: 60px;
+  padding: var(--space-3-5) var(--space-2);
 }
 
 .sidebar__logo {
@@ -269,13 +271,6 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-fast) var(--ease-out);
 }
 
-.sidebar--collapsed .sidebar__label {
-  opacity: 0;
-  visibility: hidden;
-  width: 0;
-  pointer-events: none;
-}
-
 .sidebar__count {
   font-family: var(--font-mono);
   font-size: var(--text-micro);
@@ -317,11 +312,6 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   display: block;
 }
 
-.sidebar--collapsed .sidebar__hint {
-  opacity: 0;
-  visibility: hidden;
-}
-
 kbd {
   font-family: var(--font-mono);
   font-size: var(--text-nano);
@@ -332,13 +322,17 @@ kbd {
   color: var(--fg-muted);
 }
 
-/* Tablet: icon rail, keeping the logomark, icons and badges (viewports.md). Phones get the drawer. */
+/* Tablet: icon rail (viewports.md). Phones get the drawer. */
 @media (min-width: 769px) and (max-width: 1024px) {
   .sidebar {
     width: 60px;
     padding: var(--space-3-5) var(--space-2);
   }
+}
 
+/* The rail keeps the logomark, icons and badges, whether the tablet width or the collapse toggle
+   made it: read off the sidebar's own width, which both set to 60px and the drawer never is. */
+@container sidebar (max-width: 80px) {
   .sidebar__logo {
     justify-content: center;
     gap: 0;

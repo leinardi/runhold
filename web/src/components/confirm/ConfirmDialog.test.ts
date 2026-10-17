@@ -96,6 +96,20 @@ describe('ConfirmDialog', () => {
     expect(modal().dataset.variant).toBe('confirm')
   })
 
+  // Both roles take their accessible name from the title, through the primitive's aria-labelledby
+  // (QA-49): a dialog announced without its question is a dialog the reader cannot answer.
+  it.each([
+    ['danger', Trash2, 'Remove api?'],
+    ['primary', RotateCw, 'Restart traefik?'],
+  ] as const)('names the %s dialog by its title', async (kind, icon, title) => {
+    const wrapper = await mountDialog({ kind, icon, title })
+
+    const labelledBy = modal().getAttribute('aria-labelledby')
+    expect(labelledBy).toBeTruthy()
+    expect(document.getElementById(labelledBy!)?.textContent?.trim()).toBe(title)
+    wrapper.unmount()
+  })
+
   it('focuses Cancel for danger, so a stray Enter never destroys', async () => {
     await mountDialog()
     expect(document.activeElement).toBe(button('Cancel'))

@@ -183,6 +183,12 @@ html {
   font-weight: var(--weight-medium) !important;
 }
 
+/* The close cross sits over the toast's top-right corner, out of the flow: without room kept for
+   it, a long title or the "View in activity" action runs underneath it. */
+.toaster [data-sonner-toast]:has([data-close-button]) {
+  padding-right: var(--space-10) !important;
+}
+
 .toaster [data-close-button] {
   top: var(--space-3) !important;
   right: var(--space-3) !important;

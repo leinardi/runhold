@@ -148,6 +148,12 @@ const { t } = useI18n()
   box-shadow: 0 0 0 3px var(--ring);
 }
 
+/* type="search" stays for its semantics, but the browser's own cancel cross would sit beside the
+   clear button below: two controls doing one thing. */
+.search-input__field::-webkit-search-cancel-button {
+  appearance: none;
+}
+
 .search-input__field::placeholder {
   font-family: var(--font-sans);
   color: var(--fg-faint);

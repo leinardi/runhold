@@ -30,7 +30,7 @@ web/src/components/detail/InstancesSection.vue	795
 web/src/components/resources/ImagesTable.vue	515
 web/src/components/settings/SettingsAgentsSection.vue	408
 web/src/composables/useCommandRegistry.ts	458
-web/src/layouts/Sidebar.vue	411
+web/src/layouts/Sidebar.vue	405
 web/src/layouts/Topbar.vue	510
 web/src/lib/auditOutcome.ts	439
 web/src/pages/DashboardPage.vue	481

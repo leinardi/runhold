@@ -3226,6 +3226,17 @@ button {
     transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
 }
 
+/* Workload and container cards, and their grids, follow the density setting (tokens.md):
+   comfortable keeps the shell's 12px gap and 14/12px padding, compact tightens them. */
+.wcard, .ccard {
+    gap: var(--density-cell-padding-y);
+    padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4) var(--density-cell-padding-y);
+}
+
+.cardgrid:not(.narrow) {
+    gap: calc(var(--density-cell-padding-y) + var(--space-0-5));
+}
+
 .wcard:hover, .ncard:hover, .ccard:hover {
     cursor: pointer;
     border-color: var(--border-default);

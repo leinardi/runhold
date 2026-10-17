@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import FacetChip from './FacetChip.vue'
 
 const OPTIONS = [
@@ -52,6 +52,21 @@ describe('FacetChip', () => {
   it('names both the facet and its current value for a screen reader', () => {
     expect(mountChip().get('.facet-chip').attributes('aria-label')).toBe('Node: All nodes')
     expect(mountChip('castor').get('.facet-chip').attributes('aria-label')).toBe('Node: castor')
+  })
+
+  // The reset entry is named like every other item, by a label of its own (QA-49).
+  it('names the reset entry by its label', async () => {
+    const wrapper = mount(FacetChip, {
+      props: { label: 'Node', allLabel: 'All nodes', options: OPTIONS, modelValue: '' },
+      attachTo: document.body,
+    })
+    await wrapper.get('.facet-chip').trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+
+    const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
+    expect(items.map((item) => item.querySelector('.fc-label')?.textContent)).toEqual(['All nodes', 'castor', 'pollux'])
+    expect(items[0]!.textContent?.trim()).toBe('All nodes')
+    wrapper.unmount()
   })
 
   // A value the menu no longer offers (a deleted project, an offline node, restored from a URL) is

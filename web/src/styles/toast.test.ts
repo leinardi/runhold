@@ -1,0 +1,38 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// Read from disk, relative to web/ where Vitest runs: a stylesheet imported with ?raw goes through
+// Vitest's CSS handling and comes back empty.
+const mainCss = readFileSync(resolve(process.cwd(), 'src/styles/main.css'), 'utf8')
+
+// The console's toasts are sonner's, styled in main.css, and the close cross is absolutely
+// positioned over the toast's top-right corner. A toast with a close button keeps room for it on
+// the right, or a long title or the "View in activity" action runs underneath it (QA-49). jsdom
+// applies no stylesheet, so the rule is what is pinned here; measured in Chromium when written.
+describe('toast close button', () => {
+  it('keeps the right edge clear for the close cross', () => {
+    expect(mainCss).toMatch(
+      /\.toaster \[data-sonner-toast\]:has\(\[data-close-button\]\) \{\s*padding-right: var\(--space-10\) !important;/,
+    )
+  })
+})

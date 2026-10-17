@@ -102,11 +102,13 @@ const selectedLabel = computed(() =>
         :side-offset="6"
       >
         <DropdownMenuRadioGroup v-model="model">
+          <!-- The label in its own span, as every other item's: a bare text node beside the check
+               reads as an unnamed item to accessibility snapshot tools. -->
           <DropdownMenuRadioItem
             value=""
             class="ovf-item"
           >
-            {{ allLabel }}
+            <span class="fc-label">{{ allLabel }}</span>
             <span class="ovf-check">
               <DropdownMenuItemIndicator as-child>
                 <Check

@@ -348,7 +348,7 @@ const activeSheetFilters = computed(
 .containers__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: var(--space-3-5);
+  gap: calc(var(--density-cell-padding-y) + var(--space-0-5));
 }
 
 .containers__error {
