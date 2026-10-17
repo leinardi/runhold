@@ -151,8 +151,8 @@ means "no authentication".
 
 | Mode | Meaning | Required fields |
 | --- | --- | --- |
-| `reverse_proxy` | Trust the user header set by an upstream proxy | non-empty `server.trusted_proxies`; `role_map` values must be `viewer` or `admin` |
-| `local_admin` | HTTP Basic against a bcrypt password file | `local_admin.password_file` |
+| `reverse_proxy` | Trust the user header set by an upstream proxy; an authenticated user missing from `role_map` is a `viewer` | non-empty `server.trusted_proxies`; `role_map` values must be `viewer` or `admin` |
+| `local_admin` | HTTP Basic against a bcrypt password file; only the password is checked, the username is ignored and the actor is always `admin` | `local_admin.password_file` |
 | `api_tokens` | Bearer tokens read from files; API only, the console cannot sign in | at least one `api_tokens[]` entry with `name`, `role` (`viewer`/`admin`), `token_file` |
 | `none` | Authentication disabled; every request is an anonymous admin | — (logs a startup warning; development only) |
 

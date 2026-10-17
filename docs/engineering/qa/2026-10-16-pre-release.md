@@ -366,22 +366,36 @@ QA-19 still gives the console an honest "authentication required" state instead 
 | QA-47 | `network.remove` audit has `nodeId: null` for a node-local bridge network, so the node's events miss it. | network removal audit | Fixed in 80b811ba |
 | QA-48 | The consumers drawer for `rhlab_appnet` says "41 workloads declare this network": 24 task containers plus 17 services. | consumers drawer | Fixed in 85a4f45d |
 | QA-49 | Copy and accessibility nits: the toast's "View in activity" overlaps its ✕; rollout detail repeats "Update completed · update completed"; container remove dialog says "USED BY" the container itself; log search does not highlight matches; confirm dialogs and the "All projects" menu item have no accessible name; Activity search has two clear buttons; Settings → Authentication repeats its sentence; the status popover's "Audit sinks: none configured" alarms and "Last scan" is ambiguous; unknown `?section=` and `/resources/<tab>` silently fall back; a missing workload gets a bare line instead of the empty state; the dashboard maintenance row omits the project; the collapsed sidebar hides attention badges; compact density changes nothing on workload cards. | various | Open |
+| QA-50 | On list pages, L/T/I/R/X do nothing on a row focused with j/k, and the `?` overlay agrees; [Keyboard shortcuts](../../features/ui/keyboard-shortcuts.md) promises them "when a row or detail view is focused" and lists them in the row context. Only the detail pages call `bindActions`. *Verified.* | `web/src/composables/useListRowFocus.ts` | Open |
+| QA-51 | Node detail relative times ("heartbeat 56s ago") only change when the node is refetched: the node files call `formatRelative(…, Date.now())` during render, which no clock re-runs. *Verified.* | `NodeDetailHeader.vue:60`, `NodeSummaryTiles.vue:48`, `NodeEventsCard.vue:67` | Open |
 
 ## To investigate
 
-Seen once, or possibly by design; each needs a look before it becomes a finding or is dropped.
+Seen once, or possibly by design. Each was looked at on 2026-10-17; what remains open is re-checked
+in the final lab pass of the fix plan.
 
-- The dashboard's Available maintenance was empty while five workloads read `update-available` —
-  probably the false positives of QA-03, so check again after it.
-- On list pages, L/T/I/R/X do nothing on a row focused with j/k; the `?` overlay agrees, but
-  [Keyboard shortcuts](../../features/ui/keyboard-shortcuts.md) says "when a row or detail view is
-  focused".
-- Node detail relative times ("heartbeat 56s ago") looked frozen for about 10 s.
-- Node "Disk reclaimable" stays "—" after a prune preview found about 15 GB.
-- For the first minutes after start, `ingress` and `rhlab_appnet` read "Unknown — no agent
-  currently holds confirmed Swarm cluster authority" on a single-node manager, then settled.
-- `local_admin` accepts any username with the right password, and the actor is always `admin`.
-- In `reverse_proxy` mode a user outside `role_map` becomes a viewer; the docs do not say so.
+- **The dashboard's Available maintenance was empty while five workloads read
+  `update-available`.** By design: the section lists a Compose service only when Runhold may
+  refresh it ([Dashboard](../../features/ui/dashboard.md#available-maintenance)), and the five
+  readings were the false positives of QA-03. Re-check it in the final lab pass.
+- **On list pages, L/T/I/R/X do nothing on a row focused with j/k.** A real bug: QA-50.
+- **Node detail relative times looked frozen for about 10 s.** A real bug: QA-51.
+- **Node "Disk reclaimable" stays "—" after a prune preview found about 15 GB.** The tile reads the
+  agent's disk telemetry (`internal/agent/collector/telemetry.go`, `readReclaimable`), not the
+  prune dry run, so the two are not expected to agree. The agent sends no figure when the engine's
+  disk-usage call fails or the volume interval is zero. Check `volume_interval` and the agent's
+  debug log in the final lab pass, then either open a finding or drop this.
+- **For the first minutes after start, `ingress` and `rhlab_appnet` read "Unknown — no agent
+  currently holds confirmed Swarm cluster authority".** By design, fail closed: authority is
+  confirmed only after consecutive cluster-wide snapshots from the same session
+  (`clusterAuthorityConfirmThreshold`, `internal/transport/hub/authority.go`), and until then the
+  removal verdict says it does not know.
+- **`local_admin` accepts any username with the right password, and the actor is always `admin`.**
+  By design, but undocumented. Documented now in
+  [Configuration](../../features/configuration.md#1311-authentication-mode-authmode) and
+  [Security §5.3](../../features/security.md#53-authorization).
+- **In `reverse_proxy` mode a user outside `role_map` becomes a viewer; the docs do not say so.**
+  By design, but undocumented. Documented now in the same two places.
 
 ## By design, no action
 

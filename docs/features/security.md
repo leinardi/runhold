@@ -157,6 +157,13 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at
 issuance; they are for automation only, since the console has no way to sign in with one.
 
+How each mode assigns a role:
+
+- `reverse_proxy`: `auth.reverse_proxy.role_map` maps actors to roles. An authenticated user the
+  map does not name is a `viewer`, not refused; keep untrusted users out at the proxy.
+- `local_admin`: a single identity, `admin`. Only the password is checked; the Basic username is
+  ignored, and every login is recorded with the actor `admin`.
+
 "View settings" covers every Settings section that reads the controller's configuration or acts on
 it — authentication, RBAC, agents, registries, notifications, maintenance, terminal policy and audit
 — and `GET /api/server/info`, which answers a viewer 403. Appearance is the exception: it is a
