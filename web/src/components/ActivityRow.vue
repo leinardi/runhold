@@ -18,20 +18,27 @@
   -->
 
 <script setup lang="ts">
-import { computed, defineComponent } from 'vue'
+import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   ArrowUpRight,
+  Ban,
+  CircleStop,
   Dot,
   FileJson,
+  Play,
   RefreshCw,
   RotateCw,
   ScanSearch,
+  ShieldCheck,
+  ShieldOff,
+  SkipForward,
   TerminalSquare,
   Trash2,
 } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { AuditEvent } from '@/api/audit'
+import type { components } from '@/api/types.gen'
 import RelTime from './RelTime.vue'
 import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
@@ -45,32 +52,49 @@ const props = defineProps<{
   compact?: boolean
 }>()
 
-const ACT_ICON: Record<string, ReturnType<typeof defineComponent>> = {
-  'image.digest.refresh': RefreshCw,
-  'image_digest_refresh': RefreshCw,
-  'inspect.container': FileJson,
-  'inspect.node': FileJson,
-  'container_inspect': FileJson,
-  'node_inspect': FileJson,
-  'service.restart': RotateCw,
-  'service_restart': RotateCw,
+// Keyed by the API's AuditAction enum, so an action the controller can record and this map lacks
+// fails the typecheck instead of rendering as a dot. The event's own action stays an open string: a
+// newer controller's action still renders, with the dot.
+const ACT_ICON: Record<components['schemas']['AuditAction'], Component> = {
   'container.restart': RotateCw,
+  'container.stop': CircleStop,
   'container.remove': Trash2,
-  'container_remove': Trash2,
+  'service.restart': RotateCw,
+  'service.remove': Trash2,
+  'service.image_digest_refresh': RefreshCw,
+  'compose.image_digest_refresh': RefreshCw,
+  'refresh.skipped': SkipForward,
   'node.prune': Trash2,
-  'node_prune': Trash2,
-  // The terminal lifecycle records five distinct actions (start, attach, detach, end_requested,
-  // end); the singular terminal.session key was never emitted by any of them.
+  'network.remove': Trash2,
+  'volume.remove': Trash2,
+  'config.remove': Trash2,
+  'secret.remove': Trash2,
+  'prune.protect_override': ShieldOff,
+  'job.run': Play,
+  // A dry run previews: the prune preview and the image scan change nothing.
+  'job.dry_run': ScanSearch,
+  'job.skip': SkipForward,
   'terminal.start': TerminalSquare,
   'terminal.attach': TerminalSquare,
   'terminal.detach': TerminalSquare,
   'terminal.end_requested': TerminalSquare,
   'terminal.end': TerminalSquare,
-  'image.scan': ScanSearch,
-  'image_scan': ScanSearch,
+  'agent.revoke': Ban,
+  'quarantine.acknowledge': ShieldCheck,
+  // Historical rows: inspects and inventory refreshes are no longer audited.
+  'inspect.container': FileJson,
+  'inspect.service': FileJson,
+  'inspect.node': FileJson,
+  'inspect.network': FileJson,
+  'inspect.volume': FileJson,
+  'inspect.config': FileJson,
+  'inspect.secret': FileJson,
+  'inventory.refresh': RefreshCw,
 }
 
-const iconComponent = computed(() => ACT_ICON[props.event.action] ?? Dot)
+const iconComponent = computed(
+  () => (ACT_ICON as Partial<Record<string, Component>>)[props.event.action] ?? Dot,
+)
 
 const iconClass = computed(() => {
   switch (props.event.result) {
@@ -88,7 +112,7 @@ const resultLabel = computed(() => auditResultLabel(props.event.result))
 
 const detailText = useAuditDetailText()
 
-// The same chain the Activity search reads, so what an operator can see is what they can find.
+// The same chain the node events card reads, so a row says the same thing wherever it is listed.
 const detail = computed(() => detailText(props.event))
 
 // The jump opens the event's SUBJECT, when that subject has a page of its own: a job with a run

@@ -280,26 +280,25 @@ function prunePhrase(t: Translate, arm: NonNullable<AuditOutcome['prune']>): str
       : t('activity.outcome.prune.nothingRemoved')
   }
 
+  // A dry run removed nothing: it says what a prune would do, in both halves of the phrase.
+  const bytes = formatBytes(arm.reclaimedBytes)
   const head = arm.dryRun
-    ? t('activity.outcome.prune.wouldReclaim', { bytes: formatBytes(arm.reclaimedBytes) })
-    : t('activity.outcome.prune.reclaimed', { bytes: formatBytes(arm.reclaimedBytes) })
-
+    ? join([t('activity.outcome.prune.wouldReclaim', { bytes }), t('activity.outcome.prune.wouldRemove', { count: arm.removed })])
+    : join([t('activity.outcome.prune.reclaimed', { bytes }), t('activity.outcome.prune.removed', { count: arm.removed })])
   const protectedSkipped = arm.protectedSkipped
     ? t('activity.outcome.prune.protectedSkipped', { count: arm.protectedSkipped })
     : ''
 
-  return join([head, t('activity.outcome.prune.removed', { count: arm.removed }), protectedSkipped])
+  return join([head, protectedSkipped])
 }
 
 function runPhrase(t: Translate, arm: NonNullable<AuditOutcome['run']>): string {
-  const counts = t('activity.outcome.run.counts', {
-    scanned: arm.scanned,
-    updated: arm.updated,
-    skipped: arm.skipped,
-    failed: arm.failed,
-  })
+  const counts = { scanned: arm.scanned, updated: arm.updated, skipped: arm.skipped, failed: arm.failed }
 
-  return arm.dryRun ? join([t('activity.outcome.run.dryRun'), counts]) : counts
+  // A dry run updated nothing; its "updated" count is what a real run would have updated.
+  return arm.dryRun
+    ? join([t('activity.outcome.run.dryRun'), t('activity.outcome.run.countsDryRun', counts)])
+    : t('activity.outcome.run.counts', counts)
 }
 
 function reasonPhrase(t: Translate, arm: NonNullable<AuditOutcome['reason']>): string {

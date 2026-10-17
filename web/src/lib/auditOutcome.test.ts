@@ -96,17 +96,31 @@ describe('auditOutcomePhrase', () => {
     expect(phrase({ kind: 'prune', prune: { dryRun, reclaimedBytes: 0, removed: 0 } })).toBe(expected)
   })
 
-  it('renders a dry-run prune as what it would reclaim', () => {
+  // A dry run removed nothing, so neither half of its phrase may say it did (QA-37).
+  it('renders a dry-run prune as what it would reclaim and remove', () => {
     expect(
       phrase({ kind: 'prune', prune: { dryRun: true, reclaimedBytes: 2_000_000, removed: 3, protectedSkipped: 1 } }),
     ).toBe(
-      'activity.outcome.prune.wouldReclaim(bytes=2.0 MB) · activity.outcome.prune.removed(count=3) · activity.outcome.prune.protectedSkipped(count=1)',
+      'activity.outcome.prune.wouldReclaim(bytes=2.0 MB) · activity.outcome.prune.wouldRemove(count=3) · activity.outcome.prune.protectedSkipped(count=1)',
     )
+  })
+
+  it('renders a real prune as what it reclaimed and removed', () => {
+    expect(
+      phrase({ kind: 'prune', prune: { dryRun: false, reclaimedBytes: 2_000_000, removed: 3 } }),
+    ).toBe('activity.outcome.prune.reclaimed(bytes=2.0 MB) · activity.outcome.prune.removed(count=3)')
   })
 
   it('renders a run as its four counts', () => {
     expect(phrase({ kind: 'run', run: { scanned: 4, updated: 1, skipped: 3, failed: 0 } })).toBe(
       'activity.outcome.run.counts(scanned=4,updated=1,skipped=3,failed=0)',
+    )
+  })
+
+  // The run's "updated" count of a dry run is what a real run would have updated.
+  it('renders a dry run\'s counts as what it would update', () => {
+    expect(phrase({ kind: 'run', run: { dryRun: true, scanned: 4, updated: 1, skipped: 3, failed: 0 } })).toBe(
+      'activity.outcome.run.dryRun · activity.outcome.run.countsDryRun(scanned=4,updated=1,skipped=3,failed=0)',
     )
   })
 

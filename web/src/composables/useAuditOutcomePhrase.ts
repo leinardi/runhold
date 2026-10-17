@@ -28,8 +28,8 @@ import { auditDetailText } from '@/lib/auditOutcome'
  * The formatting itself lives in `lib/auditOutcome.ts`, as a pure mapping from an event to the
  * sentence its Detail column shows: it is a long explicit switch — @intlify/vue-i18n/no-dynamic-keys
  * is an error here, so no key may be interpolated — and that is worth testing directly rather than
- * through a component. Both the column and the Activity search call this, so an operator can always
- * find what they can see.
+ * through a component. The Activity column and the node events card both call this, so one event
+ * reads the same wherever it is listed.
  */
 export function useAuditDetailText(): (event: AuditEvent) => string {
   const { t } = useI18n()

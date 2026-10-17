@@ -18,6 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { Ban, CircleStop, Dot, Play, ScanSearch, ShieldOff, SkipForward, Trash2 } from '@lucide/vue'
 import ActivityRow from './ActivityRow.vue'
 import { mountWithI18n } from '@/test/mount'
 import { routerLinkStub } from '@/test/stubs'
@@ -43,6 +44,24 @@ function mountRow(props: { event: AuditEvent; compact?: boolean }) {
 }
 
 describe('ActivityRow', () => {
+  // Every action the controller records has a glyph of its own — the map is typed by the API's
+  // AuditAction enum — and only a name newer than this console falls back to the dot (QA-35).
+  it.each([
+    ['container.stop', CircleStop],
+    ['network.remove', Trash2],
+    ['config.remove', Trash2],
+    ['job.run', Play],
+    ['job.dry_run', ScanSearch],
+    ['refresh.skipped', SkipForward],
+    ['prune.protect_override', ShieldOff],
+    ['agent.revoke', Ban],
+    ['some.future_action', Dot],
+  ])('draws %s with its own icon', (action, icon) => {
+    const wrapper = mountRow({ event: event({ action }) })
+
+    expect(wrapper.get('.act-ic').findComponent(icon).exists()).toBe(true)
+  })
+
   it('a job event with a runId jumps to the job\'s run report, scoped by runId', () => {
     const wrapper = mountRow({
       event: event({ targetType: 'job', targetId: 'digest-refresh', runId: 'run-1', action: 'job.run' }),

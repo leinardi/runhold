@@ -97,21 +97,29 @@ text); the jump button is hidden.
 
 ### Action Icons
 
-Audit `action` is an open string in the API, so the UI owns a known-action icon mapping and falls
-back to a neutral dot for unknown actions. Known actions may use either dotted API names or legacy
-snake_case aliases while the backend/frontend contract settles.
+Audit `action` is an open string in the API, so a log written by a newer controller still renders.
+The names the controller records — historical ones included — are the API's `AuditAction` enum,
+held equal to `audit.AllActions()` by a parity test, and the console's icon map is typed by that
+enum: an action without an icon fails the build rather than rendering as a dot. Only an action
+newer than the console falls back to the neutral dot.
 
 | Action(s) | Icon | Notes |
 | --- | --- | --- |
-| `inspect.container`, `container_inspect` | `file-json` | Same glyph as the Inspect action button. Historical rows only: inspects are no longer audited. |
-| `inspect.node`, `node_inspect` | `file-json` | Same glyph as the Inspect action button. Historical rows only: inspects are no longer audited. |
-| `image.digest.refresh`, `image_digest_refresh` | `refresh-cw` | Same-reference digest refresh. |
-| `service.restart`, `service_restart` | `rotate-cw` | Service rolling restart. |
-| `container.restart` | `rotate-cw` | Container restart. |
-| `container.remove`, `container_remove` | `trash-2` | Container removal. |
-| `node.prune`, `node_prune` | `trash-2` | Node prune. |
+| `container.restart`, `service.restart` | `rotate-cw` | Container restart; service rolling restart. |
+| `container.stop` | `circle-stop` | Container stop. |
+| `container.remove`, `service.remove` | `trash-2` | Container and service removal. |
+| `network.remove`, `volume.remove`, `config.remove`, `secret.remove` | `trash-2` | Resource removal. |
+| `node.prune` | `trash-2` | Node prune, and the node's prune preview. |
+| `prune.protect_override` | `shield-off` | A manual removal or prune that set `runhold.prune.protect` aside. |
+| `service.image_digest_refresh`, `compose.image_digest_refresh` | `refresh-cw` | Same-reference digest refresh. |
+| `refresh.skipped`, `job.skip` | `skip-forward` | A refresh skipped by policy; a job run that never started. |
+| `job.run` | `play` | A maintenance job run. |
+| `job.dry_run` | `scan-search` | A dry run: prune preview or image scan, which change nothing. |
 | `terminal.start`, `terminal.attach`, `terminal.detach`, `terminal.end_requested`, `terminal.end` | `terminal-square` | The five records one terminal session produces: it starts, an attachment comes and goes as the browser reconnects, an operator asks for it to end, and it ends. |
-| `image.scan`, `image_scan` | `scan-search` | Image scan / monitor-only run. |
+| `agent.revoke` | `ban` | An agent's credential withdrawn. |
+| `quarantine.acknowledge` | `shield-check` | An operator cleared a quarantined target. |
+| `inspect.container`, `inspect.service`, `inspect.node`, `inspect.network`, `inspect.volume`, `inspect.config`, `inspect.secret` | `file-json` | Historical rows only: inspects are no longer audited. |
+| `inventory.refresh` | `refresh-cw` | Historical rows only. |
 | unknown action | `dot` | Preserve the row even when the action type is newer than the UI. |
 
 ### Timestamp precision rules

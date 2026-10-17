@@ -172,10 +172,17 @@ function Nodes({ data, onOpenNode, onInspect }) {
   );
 }
 
-/* Activity action_type → glyph. */
+/* Activity action → glyph: the API's AuditAction names (activity-settings.md, Action Icons). */
 const ACT_ICON = {
-  image_digest_refresh: "refresh-cw", service_restart: "rotate-cw", node_prune: "trash-2",
-  container_remove: "trash-2", terminal_session: "terminal-square", image_scan: "scan-search"
+  "container.restart": "rotate-cw", "service.restart": "rotate-cw", "container.stop": "circle-stop",
+  "container.remove": "trash-2", "service.remove": "trash-2", "network.remove": "trash-2",
+  "volume.remove": "trash-2", "config.remove": "trash-2", "secret.remove": "trash-2",
+  "node.prune": "trash-2", "prune.protect_override": "shield-off",
+  "service.image_digest_refresh": "refresh-cw", "compose.image_digest_refresh": "refresh-cw",
+  "refresh.skipped": "skip-forward", "job.skip": "skip-forward", "job.run": "play",
+  "job.dry_run": "scan-search", "terminal.start": "terminal-square", "terminal.attach": "terminal-square",
+  "terminal.detach": "terminal-square", "terminal.end_requested": "terminal-square",
+  "terminal.end": "terminal-square", "agent.revoke": "ban", "quarantine.acknowledge": "shield-check",
 };
 
 /* Shared activity rows — used by the Dashboard stream and the full Activity log.

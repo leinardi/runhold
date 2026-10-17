@@ -3955,6 +3955,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string | null;
         };
+        /**
+         * @description Every action name the audit log can hold: what the controller records today, and the historical names (every `inspect.*`, `inventory.refresh`) earlier builds recorded and the append-only log still carries. AuditEvent.action is not typed by this enum, so a newer controller's action still parses; the enum is what a client can know by name.
+         * @enum {string}
+         */
+        AuditAction: "container.restart" | "container.stop" | "container.remove" | "service.restart" | "service.remove" | "service.image_digest_refresh" | "compose.image_digest_refresh" | "refresh.skipped" | "node.prune" | "network.remove" | "volume.remove" | "config.remove" | "secret.remove" | "prune.protect_override" | "job.run" | "job.dry_run" | "job.skip" | "terminal.start" | "terminal.attach" | "terminal.detach" | "terminal.end_requested" | "terminal.end" | "agent.revoke" | "quarantine.acknowledge" | "inspect.container" | "inspect.service" | "inspect.node" | "inspect.network" | "inspect.volume" | "inspect.config" | "inspect.secret" | "inventory.refresh";
         AuditEvent: {
             /** Format: uuid */
             operationId: string;
@@ -3971,7 +3976,10 @@ export interface components {
             targetId: string;
             targetName?: string | null;
             nodeId?: string | null;
-            /** @example service.restart */
+            /**
+             * @description Open on purpose: a log written by a newer controller can hold an action this client has never seen. The names the controller records, historical ones included, are listed by AuditAction.
+             * @example service.restart
+             */
             action: string;
             /**
              * @description `indeterminate` means the mutation may or may not have taken effect — a forced kill, a lost transport, or an intent settled without ever learning the answer. It is a terminal decision about what is knowable, never "still running": an audit event is appended only once an outcome is decided. A target settled this way is quarantined from further dispatch until an operator acknowledges it.

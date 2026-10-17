@@ -252,6 +252,11 @@ Requirements:
 The preview is also available for one node on its own — the node detail page's **Prune preview** —
 using the same policy and reporting the same per-target shape as the job's own dry run.
 
+A dry run is recorded in the audit log as one, never as the operation it previews: a job's dry run
+is `job.dry_run`, and its row and a node's prune preview read what they **would** do — "would
+reclaim 15.1 GB · would remove 687", and a dry run's counts "would update" — wherever the event is
+listed, the node's Recent node events included.
+
 ### 10.6.1 Per-node prune (v0.7)
 
 A node can also be pruned on its own, from its detail page, without waiting for the schedule or

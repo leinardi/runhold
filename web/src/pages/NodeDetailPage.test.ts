@@ -25,6 +25,7 @@ import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import { makeNode, makeWorkload } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
+import { listAuditEvents } from '@/api/audit'
 
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
   const { routerHandles } = await import('@/test/mocks')
@@ -788,5 +789,43 @@ describe('NodeDetailPage agent logs availability', () => {
     await flushPromises()
 
     expect(findActionBtn(wrapper, 'View agent logs').props('disabled')).toBe(true)
+  })
+})
+
+// A node's events say what happened, as Activity does: the action name alone cannot tell a prune
+// from its dry-run preview, or say what either reclaimed (QA-37).
+describe('NodeDetailPage recent node events', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.mocked(listAuditEvents).mockResolvedValue({ events: [], meta: { total: 0, limit: 10, offset: 0 } })
+  })
+
+  it('reads a dry-run prune as what it would remove, with the phrase Activity shows', async () => {
+    vi.mocked(listAuditEvents).mockResolvedValue({
+      events: [{
+        operationId: 'op-preview',
+        trigger: 'manual',
+        actor: 'admin',
+        targetType: 'node',
+        targetId: 'node-1',
+        action: 'node.prune',
+        result: 'success',
+        startedAt: '2026-10-17T09:00:00Z',
+        outcome: { kind: 'prune', prune: { dryRun: true, reclaimedBytes: 15_100_000_000, removed: 687 } },
+      }],
+      meta: { total: 1, limit: 10, offset: 0 },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const row = wrapper.get('.tl-row .tx').text()
+    expect(row).toContain('node.prune · would reclaim')
+    expect(row).toContain('would remove 687')
+    expect(row).not.toMatch(/\d removed/)
   })
 })

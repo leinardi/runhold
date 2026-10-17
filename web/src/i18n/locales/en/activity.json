@@ -170,13 +170,15 @@
         "reclaimed": "reclaimed {bytes}",
         "wouldReclaim": "would reclaim {bytes}",
         "removed": "{count} removed",
+        "wouldRemove": "would remove {count}",
         "protectedSkipped": "{count} protected",
         "nothingToPrune": "nothing to prune",
         "nothingRemoved": "nothing removed"
       },
       "run": {
         "dryRun": "dry run",
-        "counts": "{scanned} scanned · {updated} updated · {skipped} skipped · {failed} failed"
+        "counts": "{scanned} scanned · {updated} updated · {skipped} skipped · {failed} failed",
+        "countsDryRun": "{scanned} scanned · {updated} would update · {skipped} skipped · {failed} failed"
       },
       "terminal": {
         "accepted": "session accepted",

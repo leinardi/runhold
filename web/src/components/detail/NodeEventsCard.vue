@@ -25,6 +25,7 @@ import { History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { eventKind, fmtEventTime } from '@/lib/eventFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
+import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
 import { formatRelative } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
 
@@ -37,6 +38,9 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const auditResultLabel = useAuditResultLabel()
+// The phrase Activity shows for the same event: an action name alone cannot tell a prune from its
+// dry-run preview, or say what either reclaimed.
+const detailText = useAuditDetailText()
 
 const EVENT_LIMIT = 10
 
@@ -83,7 +87,7 @@ const auditEvents = computed(() => auditData.value?.events ?? [])
             :title="auditResultLabel(event.result)"
             :aria-label="auditResultLabel(event.result)"
           />
-          <span class="tx">{{ event.action }}</span>
+          <span class="tx">{{ [event.action, detailText(event)].filter(Boolean).join(' · ') }}</span>
         </div>
       </div>
       <p
