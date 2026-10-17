@@ -400,7 +400,9 @@ action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml
 `vue-page-patterns` (any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`,
 `web/src/components/detail/**`), `demo-parity` (prototype vs demo differences,
 `docs/design_system/ui_kits/console/**`, `web/src/demo/**`, `web/parity/**`), `parity-triage`
-(working through the parity differences as clusters in `.parity-triage.json`; `/parity-triage`).
+(working through the parity differences as clusters in `.parity-triage.json`; `/parity-triage`),
+`qa-round` (an exploratory QA round against the lab, written to `docs/engineering/qa/`;
+`/qa-round`).
 
 ## Quality rules not enforced by tooling
 
