@@ -27,11 +27,23 @@ import {
   connectionState,
   controllerHealthy,
   heartbeatDeadlineMs,
+  recordRestAnswered,
+  recordRestError,
   recordRestSuccess,
   streamConnected,
 } from './useConnectionState'
 
 const getControllerStatus = vi.hoisted(() => vi.fn())
+
+vi.mock('./useConnectionState', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./useConnectionState')>()
+
+  return {
+    ...actual,
+    recordRestAnswered: vi.fn(actual.recordRestAnswered),
+    recordRestError: vi.fn(actual.recordRestError),
+  }
+})
 
 vi.mock('@/api/server', () => ({ getControllerStatus }))
 
@@ -225,27 +237,48 @@ describe('useControllerProbe', () => {
     wrapper.unmount()
   })
 
-  // An expired token or a proxy that does not route this path is an answer from a controller that
-  // is plainly there. Calling that unreachable would flap against every ordinary query, which is
-  // still succeeding.
-  it.each([401, 403, 404])('treats HTTP %d as reachable', async (status) => {
-    getControllerStatus.mockRejectedValue(new ApiError(status, 'nope', 'nope'))
+  // An HTTP failure reaches the probe already classified and recorded by the client, once. The
+  // probe adds only its own column: a request that got no health answer degrades the console, a
+  // response with no controller envelope is no answer at all, and the rest adds nothing.
+  it.each<[string, ApiError, string, number]>([
+    ['a 401', new ApiError(401, 'unauthorized', 'sign in'), 'connected', 0],
+    ['a 403', new ApiError(403, 'forbidden', 'nope'), 'degraded', 1],
+    ['a 404', new ApiError(404, 'not_found', 'nope'), 'degraded', 1],
+    ['the controller\'s internal_error', new ApiError(500, 'internal_error', 'boom'), 'connected', 0],
+    ['an agent code', new ApiError(502, 'no_agent', 'no agent'), 'degraded', 1],
+    ['an unknown structured code', new ApiError(500, 'some_future_code', 'new'), 'degraded', 1],
+    ['an unstructured 5xx', new ApiError(503, '503', 'Service Unavailable', undefined, 'unstructured'), 'unreachable', 0],
+  ])('adds the probe column for %s, without recording the response again', async (_name, err, state, errors) => {
+    vi.mocked(recordRestAnswered).mockClear()
+    vi.mocked(recordRestError).mockClear()
+    getControllerStatus.mockRejectedValue(err)
 
     const wrapper = mountProbe()
     await flush()
 
-    expect(connectionState.value).not.toBe('unreachable')
+    expect(connectionState.value).toBe(state)
+    expect(recordRestAnswered).not.toHaveBeenCalled()
+    expect(recordRestError).toHaveBeenCalledTimes(errors)
 
     wrapper.unmount()
   })
 
-  it('marks the controller unreachable on a 5xx', async () => {
-    getControllerStatus.mockRejectedValue(new ApiError(503, 'unavailable', 'unavailable'))
-
+  // A controller that answered keeps its last readings; one that did not answer loses them.
+  it('keeps the last answer on a structured failure and drops it on an unstructured one', async () => {
     const wrapper = mountProbe()
     await flush()
 
-    expect(connectionState.value).toBe('unreachable')
+    getControllerStatus.mockRejectedValue(new ApiError(502, 'no_agent', 'no agent'))
+    refreshControllerStatus()
+    await flush()
+
+    expect(controllerStatus.value).not.toBeNull()
+
+    getControllerStatus.mockRejectedValue(new ApiError(502, '502', 'Bad Gateway', undefined, 'unstructured'))
+    refreshControllerStatus()
+    await flush()
+
+    expect(controllerStatus.value).toBeNull()
 
     wrapper.unmount()
   })

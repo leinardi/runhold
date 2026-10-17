@@ -24,7 +24,6 @@ import { getControllerStatus, type ControllerStatus } from '@/api/server'
 import {
   recordProbeFailure,
   recordProbeSuccess,
-  recordRestAnswered,
   recordRestError,
   restReachable,
   setHeartbeatIntervalSeconds,
@@ -73,10 +72,9 @@ async function requestStatus(signal: AbortSignal): Promise<void> {
 //     accepts the connection and never answers looks identical to a healthy one otherwise.
 //   * An abort that is not the timeout is this composable stopping or superseding itself. Reporting
 //     it would flash the banner on every navigation.
-//   * An HTTP status below 500 came from a controller that answered — an expired token, a proxy
-//     that does not route this path. Marking that unreachable would flap against every ordinary
-//     query, which is still succeeding.
-//   * Everything else — a refused socket, DNS, a 5xx — is the controller failing to serve.
+//   * An HTTP failure was already classified and recorded by the client, once. The probe adds only
+//     what follows from the request being the health check: see probeEffect.
+//   * Everything else — a refused socket, DNS — is the controller failing to serve.
 function reportProbeError(err: unknown, outcome: ProbeOutcome): void {
   if (outcome.stopped) return
 
@@ -88,17 +86,38 @@ function reportProbeError(err: unknown, outcome: ProbeOutcome): void {
 
   if (outcome.aborted) return
 
-  if (err instanceof ApiError && err.status < 500) {
-    // The controller answered, so it is not gone — but the probe still did not get a status, so
-    // the console is degraded rather than healthy. Recording a success here would claim an answer
-    // nobody received and erase a degradation some other endpoint recorded.
-    recordRestAnswered()
-    recordRestError()
+  if (err instanceof ApiError) {
+    probeEffect(err)
 
     return
   }
 
   failProbe(err instanceof Error ? err.message : 'probe failed')
+}
+
+// The probe's column of the classification table, on top of what the client recorded.
+//
+//   * A 4xx other than 401, or a 5xx reporting trouble beyond the controller, came from a
+//     controller that answered — but the probe still got no status, so the console is degraded
+//     rather than healthy. Recording a success here would claim an answer nobody received.
+//   * A 5xx without the controller's envelope is no answer at all: unreachable, as it always was.
+//   * A 401 and the controller's own internal_error add nothing: the client's record is the whole
+//     story.
+function probeEffect(err: ApiError): void {
+  switch (err.failure) {
+    case 'rejected':
+    case 'downstream-error':
+      recordRestError()
+
+      return
+    case 'unstructured':
+      failProbe(err.message || 'probe failed')
+
+      return
+    case 'auth-required':
+    case 'controller-error':
+      return
+  }
 }
 
 // A failed probe drops the last body along with the verdict. Keeping it would leave the popover

@@ -24,6 +24,8 @@ import {
   recordRestSuccess,
 } from '@/composables/useConnectionState'
 
+import { classifyFailure, type FailureClass } from '@/lib/responseClass'
+
 import { useAuthToken } from './auth'
 import { ApiError } from './errors'
 
@@ -54,16 +56,26 @@ async function sendRequest(
   }
 }
 
-// Every failed response degrades the console, and none of them makes it unreachable — that verdict
-// belongs to the probe and to a fetch that never got a response at all.
-//
-// Only a 4xx additionally clears an earlier unreachable verdict. A 5xx may not have come from the
-// controller: behind a reverse proxy, a dead controller answers every request with 502, and
-// treating that as proof of life would erase the one state that says nothing will work.
-function recordFailureOutcome(status: number): void {
-  if (status < 500) recordRestAnswered()
+// What a failed response does to the connection state, by the class classifyFailure gave it.
+// Answered means the controller is not gone, which may clear an earlier unreachable verdict;
+// degraded means something the console asked for did not work. Unreachable belongs to the probe and
+// to a fetch that never got a response at all.
+function recordFailure(failure: FailureClass): void {
+  switch (failure) {
+    case 'auth-required':
+    case 'rejected':
+    case 'downstream-error':
+      recordRestAnswered()
 
-  recordRestError()
+      return
+    case 'controller-error':
+      recordRestAnswered()
+      recordRestError()
+
+      return
+    case 'unstructured':
+      recordRestError()
+  }
 }
 
 // X-Runhold-CSRF is the controller's CSRF defence for ambient credentials (Basic auth, proxy
@@ -85,24 +97,29 @@ function requestHeaders(options: RequestInit): Record<string, string> {
   return headers
 }
 
-// The error a failed response answers with, recorded against the controller's health first.
-async function failure(response: Response): Promise<ApiError> {
-  recordFailureOutcome(response.status)
-
-  let code = String(response.status)
-  let message = response.statusText
-  let operationId: string | undefined
-
+// The body is JSON when it came from the controller's error writer, and anything at all otherwise.
+async function readBody(response: Response): Promise<unknown> {
   try {
-    const body = (await response.json()) as { code?: string; message?: string; operationId?: string }
-    code = body.code ?? code
-    message = body.message ?? message
-    operationId = body.operationId
+    return (await response.json()) as unknown
   } catch {
-    // use defaults
+    return undefined
   }
+}
 
-  return new ApiError(response.status, code, message, operationId)
+// The error a failed response answers with. The body is read first because it decides the class:
+// a 502 carrying the controller's envelope is an agent's trouble, and a bare one is a proxy's.
+async function failure(response: Response): Promise<ApiError> {
+  const body = await readBody(response)
+  const failureClass = classifyFailure(response.status, body)
+
+  recordFailure(failureClass)
+
+  const fields = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const code = typeof fields.code === 'string' ? fields.code : String(response.status)
+  const message = typeof fields.message === 'string' ? fields.message : response.statusText
+  const operationId = typeof fields.operationId === 'string' ? fields.operationId : undefined
+
+  return new ApiError(response.status, code, message, operationId, failureClass)
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

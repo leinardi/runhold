@@ -17,15 +17,26 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { classifyFailure, type FailureClass } from '@/lib/responseClass'
+
 export class ApiError extends Error {
+  /**
+   * failure is what the response meant for the console's connection state. The client passes the
+   * class it took from the real body; an error built anywhere else carries an envelope by
+   * construction, so the default classifies exactly that.
+   */
+  public readonly failure: FailureClass
+
   constructor(
     public readonly status: number,
     public readonly code: string,
     message: string,
     public readonly operationId?: string,
+    failure?: FailureClass,
   ) {
     super(message)
     this.name = 'ApiError'
+    this.failure = failure ?? classifyFailure(status, { code, message })
   }
 }
 

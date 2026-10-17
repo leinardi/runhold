@@ -139,6 +139,25 @@ The topbar holds exactly five elements:
   an `agent.status_changed` or `agent.revoked` stream event each re-probe immediately, so its counts
   never trail the Dashboard by a poll interval. It never restates which agent is offline: that is
   the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
+
+  A failed request moves the indicator by what the response says about the controller, decided in
+  one place for every request:
+
+  - **No response at all** (a refused socket, DNS, a probe timeout): unreachable.
+  - **A 401, or a redirect to a sign-in page:** the controller answered and the console needs a
+    sign-in; not degraded.
+  - **Any other 4xx** (a missing workload, a conflict, a role that may not act): the controller
+    answered; not degraded.
+  - **A 5xx whose error envelope says `internal_error`:** the controller's own failure; degraded.
+  - **A 5xx with any other envelope code**, including codes this console does not know: trouble
+    beyond the controller (no agent, an agent that refused, a dispatch that timed out), which the
+    agent banner and the failing action report; not degraded.
+  - **A 5xx with no envelope** (a reverse proxy's 502/503/504, a plain-text error): degraded, and
+    not proof that the controller answered, so it never ends an unreachable verdict.
+
+  The health probe adds its own rules: a probe that got no status answer because of a 4xx
+  other than 401, or of a 5xx with an envelope code other than `internal_error`, leaves the console
+  degraded, and one that got a 5xx with no envelope marks the controller unreachable.
 - **Search / command palette trigger** — a combined input that opens both global search and the
   command palette. See [Command palette and search](command-search.md).
 - **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an

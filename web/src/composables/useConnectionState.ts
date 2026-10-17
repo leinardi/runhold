@@ -125,8 +125,9 @@ export function recordRestSuccess(at: number = Date.now()): void {
 }
 
 /**
- * recordProbeFailure marks the controller unreachable: a network error, a timeout or a 5xx, which
- * are the failures that say nothing about the request and everything about the connection.
+ * recordProbeFailure marks the controller unreachable: a network error, a timeout or a 5xx without
+ * the controller's envelope, which are the failures that say nothing about the request and
+ * everything about the connection.
  */
 export function recordProbeFailure(message: string, at: number = Date.now()): void {
   restReachable.value = false
@@ -154,8 +155,8 @@ export function recordRestError(at: number = Date.now()): void {
 
 /**
  * recordRestAnswered is for a failure that could only have come from the application itself — a
- * 4xx, which a proxy standing in for a dead controller does not produce. It restores reachability
- * without claiming anything worked.
+ * 4xx, which a proxy standing in for a dead controller does not produce, or a 5xx carrying the
+ * controller's error envelope. It restores reachability without claiming anything worked.
  */
 export function recordRestAnswered(): void {
   restReachable.value = true

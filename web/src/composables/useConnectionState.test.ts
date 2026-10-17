@@ -153,13 +153,23 @@ describe('connectionState', () => {
     expect(connectionState.value).toBe('connected')
   })
 
-  // A 4xx is the exception: a proxy standing in for a dead controller does not produce one, so the
-  // application itself answered — reachable, and degraded because the request still failed.
-  it('is reachable but degraded once a request fails on the application it reached', () => {
+  // A response only the controller could have produced — a 4xx, or a 5xx carrying its envelope —
+  // ends the unreachable verdict. Whether it also degrades is the classifier's call: the
+  // controller's own internal_error does.
+  it('is reachable but degraded once the controller answers with its own failure', () => {
     recordProbeFailure('HTTP 503', 2_000)
     recordRestAnswered()
     recordRestError(2_100)
 
     expect(connectionState.value).toBe('degraded')
+  })
+
+  // A missing workload, or an agent that refused an action, is an answer and not a health problem:
+  // the console is connected again, with nothing to degrade it.
+  it('is connected once the controller answers with a refusal that does not degrade', () => {
+    recordProbeFailure('HTTP 503', 2_000)
+    recordRestAnswered()
+
+    expect(connectionState.value).toBe('connected')
   })
 })
