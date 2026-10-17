@@ -26,6 +26,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { X, Loader2, GitCompare, Trash2 } from '@lucide/vue'
 import type { Job } from '@/api/maintenance'
 import { runJob } from '@/api/mutations'
@@ -99,133 +100,124 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
 </script>
 
 <template>
-  <!-- Pointer backdrop is supplemental; Escape from focused dialog content also dismisses. -->
-  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
-  <div
-    v-if="open"
-    class="dryrun-scrim"
-    @click.self="emit('close')"
-    @keydown.esc="emit('close')"
+  <DialogRoot
+    :open="open"
+    @update:open="(isOpen) => !isOpen && emit('close')"
   >
-    <div
-      class="dryrun-modal"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('maintenance.dryRun.title', { name: job?.name ?? '' })"
-    >
-      <div class="dr-head">
-        <span class="dr-ic">
-          <Trash2
-            v-if="isPrune"
-            :size="17"
-            :stroke-width="1.75"
-          />
-          <GitCompare
-            v-else
-            :size="17"
-            :stroke-width="1.75"
-          />
-        </span>
-        <div class="dr-sub">
-          <div class="dr-title">
-            {{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}
-          </div>
-          <div class="dr-schedule mono">
-            {{ job?.schedule }}
-          </div>
-        </div>
-        <button
-          class="iconact"
-          :aria-label="t('common.close')"
-          @click="emit('close')"
+    <DialogPortal>
+      <div
+        v-if="open"
+        class="modal-wrap"
+      >
+        <!-- Escape and a click on the scrim both reach Reka's dismiss, which closes through update:open. -->
+        <DialogOverlay class="scrim" />
+        <DialogContent
+          class="modal wide dryrun"
+          aria-modal="true"
+          :aria-describedby="undefined"
         >
-          <X :size="16" />
-        </button>
-      </div>
+          <div class="dr-head">
+            <span class="dr-ic">
+              <Trash2
+                v-if="isPrune"
+                :size="17"
+                :stroke-width="1.75"
+              />
+              <GitCompare
+                v-else
+                :size="17"
+                :stroke-width="1.75"
+              />
+            </span>
+            <div class="dr-sub">
+              <DialogTitle class="dr-title">
+                {{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}
+              </DialogTitle>
+              <div class="dr-schedule mono">
+                {{ job?.schedule }}
+              </div>
+            </div>
+            <button
+              class="iconact"
+              :aria-label="t('common.close')"
+              @click="emit('close')"
+            >
+              <X :size="16" />
+            </button>
+          </div>
 
-      <div class="dr-body">
-        <div
-          v-if="phase === 'loading'"
-          class="dr-running"
-        >
-          <Loader2
-            :size="16"
-            class="spin"
-            aria-hidden="true"
-          />
-          {{ t('maintenance.dryRun.computing') }}
-        </div>
-        <div
-          v-else-if="phase === 'error'"
-          class="dr-error"
-        >
-          {{ errorMsg }}
-        </div>
-        <template v-else-if="report">
-          <div class="dr-blast">
-            <span class="dr-blast-t">{{ blastHeadline }}</span>
+          <div class="dr-body">
+            <div
+              v-if="phase === 'loading'"
+              class="dr-running"
+            >
+              <Loader2
+                :size="16"
+                class="spin"
+                aria-hidden="true"
+              />
+              {{ t('maintenance.dryRun.computing') }}
+            </div>
+            <div
+              v-else-if="phase === 'error'"
+              class="dr-error"
+            >
+              {{ errorMsg }}
+            </div>
+            <template v-else-if="report">
+              <div class="dr-blast">
+                <span class="dr-blast-t">{{ blastHeadline }}</span>
+              </div>
+              <div
+                v-if="policyNote"
+                class="dr-policy"
+              >
+                {{ policyNote }}
+              </div>
+              <PrunePlanCategories
+                v-if="isPrune"
+                :result="pruneAggregate"
+              />
+              <TargetResultsTable :rows="report.targets ?? []" />
+              <ul class="dr-notes">
+                <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
+                <li v-if="isPrune">
+                  {{ t('maintenance.dryRun.noteNeverTouched') }}
+                </li>
+                <li>{{ t('dialogs.confirm.iacNote') }}</li>
+              </ul>
+            </template>
           </div>
-          <div
-            v-if="policyNote"
-            class="dr-policy"
-          >
-            {{ policyNote }}
-          </div>
-          <PrunePlanCategories
-            v-if="isPrune"
-            :result="pruneAggregate"
-          />
-          <TargetResultsTable :rows="report.targets ?? []" />
-          <ul class="dr-notes">
-            <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
-            <li v-if="isPrune">
-              {{ t('maintenance.dryRun.noteNeverTouched') }}
-            </li>
-            <li>{{ t('dialogs.confirm.iacNote') }}</li>
-          </ul>
-        </template>
-      </div>
 
-      <div class="dr-foot">
-        <Button
-          variant="secondary"
-          @click="emit('close')"
-        >
-          {{ t('common.close') }}
-        </Button>
-        <Button
-          :variant="isPrune ? 'danger-solid' : 'default'"
-          :disabled="phase !== 'done' || !job"
-          @click="job && emit('runNow', job)"
-        >
-          {{ t('maintenance.action.runNow') }}…
-        </Button>
+          <div class="dr-foot">
+            <Button
+              variant="secondary"
+              @click="emit('close')"
+            >
+              {{ t('common.close') }}
+            </Button>
+            <Button
+              :variant="isPrune ? 'danger-solid' : 'default'"
+              :disabled="phase !== 'done' || !job"
+              @click="job && emit('runNow', job)"
+            >
+              {{ t('maintenance.action.runNow') }}…
+            </Button>
+          </div>
+        </DialogContent>
       </div>
-    </div>
-  </div>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
-.dryrun-scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-scrim, rgb(0 0 0 / 0.5));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 60;
-}
-
-.dryrun-modal {
-  width: min(660px, calc(100vw - var(--space-6)));
-  max-height: calc(100vh - var(--space-8));
-  overflow-y: auto;
-  background: var(--surface-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg, 0 20px 40px rgb(0 0 0 / 0.3));
-  display: flex;
-  flex-direction: column;
+/* The kit's dry-run sheet is wider than .wide: the per-target table needs the room. On a phone,
+   dialog.css's bottom sheet takes the full width instead. */
+@media (min-width: 769px) {
+  .modal.dryrun {
+    width: min(660px, calc(100vw - var(--space-8)));
+    max-width: 660px;
+  }
 }
 
 .dr-head {
@@ -247,6 +239,7 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
 }
 
 .dr-title {
+  margin: 0;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   color: var(--fg);

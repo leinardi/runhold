@@ -47,7 +47,9 @@ withDefaults(defineProps<{
   size: 'default',
 })
 
-const emit = defineEmits<{ click: [] }>()
+// The event goes out with the click, as a primitive's would: a Reka trigger wrapped around this
+// button (as-child) reads it to decide whether the click opens its menu.
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
 </script>
 
 <template>
@@ -80,7 +82,7 @@ const emit = defineEmits<{ click: [] }>()
     :class="{ 'act-btn--sm': size === 'sm' }"
     :title="title"
     :aria-disabled="disabled || undefined"
-    @click="!disabled && emit('click')"
+    @click="!disabled && emit('click', $event)"
   >
     <component
       :is="icon"

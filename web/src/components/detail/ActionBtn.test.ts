@@ -55,6 +55,16 @@ describe('ActionBtn blocked state', () => {
     await btn.trigger('click')
     expect(wrapper.emitted('click')).toHaveLength(1)
   })
+
+  // A Reka trigger wrapping this button (as-child) is handed the emitted value as its click event and
+  // reads its button and modifier keys; without the event, the menu it opens never opens.
+  it('emits the click with its MouseEvent, as a native button would', async () => {
+    const wrapper = mountBtn({})
+
+    await wrapper.find('button').trigger('click')
+
+    expect(wrapper.emitted<[MouseEvent]>('click')?.[0]?.[0]).toBeInstanceOf(MouseEvent)
+  })
 })
 
 // The class is a hook as much as a style: DetailActionBar's compact sheet dismisses itself on a

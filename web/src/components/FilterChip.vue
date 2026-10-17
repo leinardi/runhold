@@ -24,7 +24,7 @@ defineProps<{
 }>()
 
 defineEmits<{
-  click: []
+  click: [event: MouseEvent]
 }>()
 </script>
 
@@ -33,7 +33,7 @@ defineEmits<{
     class="filter-chip"
     :class="{ 'filter-chip--active': active }"
     :aria-pressed="active"
-    @click="$emit('click')"
+    @click="$emit('click', $event)"
   >
     <slot />
     <span

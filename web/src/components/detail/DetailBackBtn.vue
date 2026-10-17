@@ -34,7 +34,7 @@ defineProps<{
   label: string
 }>()
 
-const emit = defineEmits<{ click: [] }>()
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
 </script>
 
 <template>
@@ -42,7 +42,7 @@ const emit = defineEmits<{ click: [] }>()
     variant="ghost"
     size="sm"
     class="detail-back-btn"
-    @click="emit('click')"
+    @click="emit('click', $event)"
   >
     <ChevronLeft :size="15" />
     {{ label }}

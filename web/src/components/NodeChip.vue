@@ -27,7 +27,7 @@ const props = defineProps<{
   clickable?: boolean
 }>()
 
-const emit = defineEmits<{ click: [] }>()
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 const { hostname } = useNodeHostname(
   () => props.nodeId,
@@ -39,7 +39,7 @@ const { hostname } = useNodeHostname(
   <button
     v-if="hostname && clickable"
     class="node-chip node-chip--clickable"
-    @click="emit('click')"
+    @click="emit('click', $event)"
   >
     {{ hostname }}
   </button>

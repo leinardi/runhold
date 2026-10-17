@@ -18,6 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import DryRunSheet from './DryRunSheet.vue'
 import { Button } from '@/components/ui/button'
@@ -43,11 +44,35 @@ const runReport = {
   targets: [],
 } as unknown as MaintenanceRun
 
+// The sheet portals into the body, so assertions read the document rather than the wrapper.
 function mountSheet(open: boolean, currentJob: Job | null) {
   return mountWithI18n(DryRunSheet, {
     props: { open, job: currentJob },
     stubs: globalStubs,
+    attach: true,
   })
+}
+
+function sheet(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.modal.dryrun')
+}
+
+function sheetText(): string {
+  return sheet()?.textContent ?? ''
+}
+
+function sheetButton(label: string): HTMLButtonElement {
+  const found = Array.from(sheet()?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    .find((b) => b.textContent?.includes(label))
+  if (!found) throw new Error(`button ${label} not found`)
+
+  return found
+}
+
+// Reka moves focus into the content on the tick after it mounts.
+async function settle(): Promise<void> {
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 describe('DryRunSheet', () => {
@@ -56,62 +81,53 @@ describe('DryRunSheet', () => {
   })
 
   it('renders nothing when closed', () => {
-    const wrapper = mountSheet(false, null)
-    expect(wrapper.find('.dryrun-modal').exists()).toBe(false)
+    mountSheet(false, null)
+    expect(sheet()).toBeNull()
   })
 
   it('requests a dry run and shows a computing state while it is in flight', async () => {
     let resolveRun!: (value: MaintenanceRun) => void
     vi.mocked(runJob).mockReturnValue(new Promise((resolve) => { resolveRun = resolve }))
 
-    const wrapper = mountWithI18n(DryRunSheet, {
-      props: { open: false, job: null },
-      stubs: globalStubs,
-    })
+    const wrapper = mountSheet(false, null)
     await wrapper.setProps({ open: true, job })
     await flushPromises()
 
     expect(runJob).toHaveBeenCalledWith('digest-refresh', true)
-    expect(wrapper.text()).toContain('Computing preview…')
+    expect(sheetText()).toContain('Computing preview…')
 
     resolveRun(runReport)
     await flushPromises()
-    expect(wrapper.text()).not.toContain('Computing preview…')
+    expect(sheetText()).not.toContain('Computing preview…')
   })
 
   it('shows the blast headline and enables Run now on a successful preview', async () => {
     vi.mocked(runJob).mockResolvedValue(runReport)
 
-    const wrapper = mountWithI18n(DryRunSheet, {
-      props: { open: false, job: null },
-      stubs: globalStubs,
-    })
+    const wrapper = mountSheet(false, null)
     await wrapper.setProps({ open: true, job })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Would refresh 2 of 3 scanned services')
-    expect(wrapper.text()).toContain('Nothing is mutated by a dry run')
+    expect(sheetText()).toContain('Would refresh 2 of 3 scanned services')
+    expect(sheetText()).toContain('Nothing is mutated by a dry run')
 
-    const runNowBtn = wrapper.findAll('button').find((b) => b.text().includes('Run now'))!
-    expect(runNowBtn.attributes('disabled')).toBeUndefined()
+    const runNowBtn = sheetButton('Run now')
+    expect(runNowBtn.disabled).toBe(false)
 
-    await runNowBtn.trigger('click')
+    runNowBtn.click()
     expect(wrapper.emitted('runNow')).toEqual([[job]])
   })
 
   it('shows an error message and keeps Run now disabled when the preview request fails', async () => {
     vi.mocked(runJob).mockRejectedValue(new Error('boom'))
 
-    const wrapper = mountWithI18n(DryRunSheet, {
-      props: { open: false, job: null },
-      stubs: globalStubs,
-    })
+    const wrapper = mountSheet(false, null)
     await wrapper.setProps({ open: true, job })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Failed to compute dry-run preview.')
-    const runNowBtn = wrapper.findAll('button').find((b) => b.text().includes('Run now'))!
-    expect(runNowBtn.attributes('disabled')).toBeDefined()
+    expect(sheetText()).toContain('Failed to compute dry-run preview.')
+    const runNowBtn = sheetButton('Run now')
+    expect(runNowBtn.disabled).toBe(true)
   })
 
   it('emits close from both the header dismiss and footer Close button', async () => {
@@ -119,12 +135,45 @@ describe('DryRunSheet', () => {
     const wrapper = mountSheet(true, job)
     await flushPromises()
 
-    await wrapper.find('.dr-head button.iconact').trigger('click')
+    sheet()!.querySelector<HTMLButtonElement>('.dr-head button.iconact')!.click()
     expect(wrapper.emitted('close')).toHaveLength(1)
 
-    const closeBtn = wrapper.findAll('button').find((b) => b.text() === 'Close')!
-    await closeBtn.trigger('click')
+    const closeBtn = Array.from(sheet()!.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Close')!
+    closeBtn.click()
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  // A dialog primitive, not a positioned div: focus moves in, Escape leaves, and focus goes back to
+  // the control that opened it.
+  it('takes focus on open, closes on Escape and hands focus back to its trigger', async () => {
+    vi.mocked(runJob).mockResolvedValue(runReport)
+    const closes = ref(0)
+    const Host = defineComponent({
+      setup() {
+        const open = ref(false)
+
+        return () => [
+          h('button', { id: 'dry-run-trigger', onClick: () => { open.value = true } }, 'Dry run'),
+          h(DryRunSheet, { open: open.value, job, onClose: () => { open.value = false; closes.value += 1 } }),
+        ]
+      },
+    })
+    mountWithI18n(Host, { stubs: globalStubs, attach: true })
+
+    const trigger = document.getElementById('dry-run-trigger')!
+    trigger.focus()
+    trigger.click()
+    await settle()
+
+    expect(sheet()).not.toBeNull()
+    expect(sheet()!.contains(document.activeElement)).toBe(true)
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle()
+
+    expect(closes.value).toBe(1)
+    expect(sheet()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('renders the prune-specific blast headline, policy note, and a danger Run now button', async () => {
@@ -145,17 +194,14 @@ describe('DryRunSheet', () => {
     } as unknown as MaintenanceRun
     vi.mocked(runJob).mockResolvedValue(pruneReport)
 
-    const wrapper = mountWithI18n(DryRunSheet, {
-      props: { open: false, job: null },
-      stubs: globalStubs,
-    })
+    const wrapper = mountSheet(false, null)
     await wrapper.setProps({ open: true, job: pruneJob })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Would delete 3 stopped containers, 5 unused images across castor')
-    expect(wrapper.text()).toContain('helios skipped: agent offline')
-    expect(wrapper.text()).toContain('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
-    expect(wrapper.text()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
+    expect(sheetText()).toContain('Would delete 3 stopped containers, 5 unused images across castor')
+    expect(sheetText()).toContain('helios skipped: agent offline')
+    expect(sheetText()).toContain('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
+    expect(sheetText()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
 
     // Through Button, whose scoped .dl-btn rules a raw <button> with the same classes never gets.
     const runNowBtn = wrapper.findAllComponents(Button).find((b) => b.text().includes('Run now'))!
@@ -167,10 +213,7 @@ describe('DryRunSheet', () => {
     let resolveFirst!: (value: MaintenanceRun) => void
     vi.mocked(runJob).mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
 
-    const wrapper = mountWithI18n(DryRunSheet, {
-      props: { open: false, job: null },
-      stubs: globalStubs,
-    })
+    const wrapper = mountSheet(false, null)
 
     // Open for `job`, request left in flight.
     await wrapper.setProps({ open: true, job })
@@ -188,12 +231,12 @@ describe('DryRunSheet', () => {
     await wrapper.setProps({ open: true, job: secondJob })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Would refresh 5 of 5 scanned services')
+    expect(sheetText()).toContain('Would refresh 5 of 5 scanned services')
 
     // The stale first request now resolves — it must not clobber the second job's report.
     resolveFirst(runReport)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Would refresh 5 of 5 scanned services')
+    expect(sheetText()).toContain('Would refresh 5 of 5 scanned services')
   })
 })

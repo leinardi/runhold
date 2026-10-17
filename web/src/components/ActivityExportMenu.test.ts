@@ -19,7 +19,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import ActivityExportMenu from './ActivityExportMenu.vue'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { mountWithI18n } from '@/test/mount'
 
 const mocks = vi.hoisted(() => ({
@@ -39,24 +38,40 @@ vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ error: mocks.toastError, success: vi.fn() }),
 }))
 
-vi.mock('reka-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('reka-ui')>()
-  const { passThrough } = await import('@/test/stubs')
-  return {
-    ...actual,
-    DropdownMenuRoot: passThrough,
-    DropdownMenuTrigger: passThrough,
-    DropdownMenuPortal: passThrough,
-    DropdownMenuContent: passThrough,
-    DropdownMenuItem: passThrough,
-  }
-})
+// The real Reka menu, not a pass-through: the export button is a trigger Reka wraps (as-child), and
+// whether a click on it opens the menu is the behaviour under test. The menu portals into the body.
+async function openMenu(filters: Record<string, unknown>) {
+  const wrapper = mountWithI18n(ActivityExportMenu, { props: { filters }, attach: true })
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+
+  return wrapper
+}
+
+function menuItems(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+}
 
 describe('ActivityExportMenu', () => {
   beforeEach(() => {
     mocks.exportAuditEvents.mockReset()
     mocks.saveFile.mockReset()
     mocks.toastError.mockReset()
+  })
+
+  // The trigger is ActionBtn under as-child. Reka opens the menu from the click event it is handed,
+  // so a button that emitted its click without the event left the menu shut.
+  it('opens the menu when the Export button is clicked', async () => {
+    const wrapper = mountWithI18n(ActivityExportMenu, { props: { filters: {} }, attach: true })
+    const trigger = wrapper.get('button')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(menuItems()).toHaveLength(0)
+
+    await trigger.trigger('click')
+    await flushPromises()
+
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(menuItems()).toHaveLength(2)
   })
 
   // The file is what the page is filtered to, not what it has loaded: the filters go to the export
@@ -66,11 +81,11 @@ describe('ActivityExportMenu', () => {
     mocks.exportAuditEvents.mockResolvedValue({ blob, filename: `runhold-audit-1.${format}` })
     const filters = { actor: 'alice', limit: 20 }
 
-    const wrapper = mountWithI18n(ActivityExportMenu, { props: { filters } })
-    const items = wrapper.findAllComponents(DropdownMenuItem)
-    expect(items.map((i) => i.text())).toEqual(['Export as CSV', 'Export as NDJSON'])
+    await openMenu(filters)
+    const items = menuItems()
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Export as CSV', 'Export as NDJSON'])
 
-    items[item]!.vm.$emit('select', new Event('select'))
+    items[item]!.click()
     await flushPromises()
 
     expect(mocks.exportAuditEvents).toHaveBeenCalledWith(filters, format)
@@ -80,8 +95,8 @@ describe('ActivityExportMenu', () => {
   it('says so when the export fails', async () => {
     mocks.exportAuditEvents.mockRejectedValue(new Error(''))
 
-    const wrapper = mountWithI18n(ActivityExportMenu, { props: { filters: {} } })
-    wrapper.findAllComponents(DropdownMenuItem)[0]!.vm.$emit('select', new Event('select'))
+    await openMenu({})
+    menuItems()[0]!.click()
     await flushPromises()
 
     expect(mocks.saveFile).not.toHaveBeenCalled()
