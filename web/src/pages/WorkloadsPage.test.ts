@@ -45,6 +45,9 @@ const response = vi.hoisted(() => ({
 }))
 
 const listWorkloads = vi.hoisted(() => vi.fn())
+const toastError = vi.hoisted(() => vi.fn())
+
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ error: toastError, success: vi.fn() }) }))
 
 vi.mock('@/api/workloads', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workloads')>()),
@@ -473,6 +476,84 @@ describe('WorkloadsPage keyboard list navigation', () => {
     expect(openFocused()).toBe(false)
     await flushPromises()
     expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads')
+  })
+
+  // QA-50: a card focused with j/k answers the letters its detail page does, and each goes where the
+  // palette's command for it goes.
+  it('opens the focused card\'s logs on its detail page with L', async () => {
+    response.items = [makeWorkload({ id: 'svc-a', name: 'alpha' })]
+    response.total = 1
+
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+
+    expect(shortcuts.activeContext()).toMatchObject({ entityType: 'workload', actionKeys: ['L', 'T', 'I', 'R', 'X'] })
+    expect(shortcuts.runAction('L')).toBe(true)
+    await flushPromises()
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads/svc-a?runtime=logs')
+  })
+
+  // The signed-out test session is no admin: Restart is the card's blocked action, and R says so.
+  it('answers R on a card the viewer may not restart with the reason', async () => {
+    toastError.mockClear()
+    response.items = [makeWorkload({ id: 'svc-a', name: 'alpha' })]
+    response.total = 1
+
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+    shortcuts.runAction('R')
+    await flushPromises()
+
+    expect(toastError).toHaveBeenCalledExactlyOnceWith('Admin role required')
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads')
+  })
+
+  // The detail page refuses an instance-scoped action on a workload with several containers, and
+  // drops a deep link it refuses without a word: the letter has to say so before going anywhere.
+  it('answers L on a multi-container Compose card with the instance rows\' reason', async () => {
+    toastError.mockClear()
+    response.items = [makeWorkload({ id: 'cmp_web', name: 'web', type: 'compose', replicasDesired: 2, replicasRunning: 2 })]
+    response.total = 1
+
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+    shortcuts.runAction('L')
+    shortcuts.runAction('I')
+    await flushPromises()
+
+    expect(toastError.mock.calls).toEqual([
+      ['Open this from an instance in the Instances section'],
+      ['Open an instance from the Instances section, then Inspect there'],
+    ])
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads')
+  })
+
+  it('opens a single-container Compose card\'s logs on its detail page', async () => {
+    response.items = [makeWorkload({ id: 'cmp_web', name: 'web', type: 'compose', replicasDesired: 1, replicasRunning: 1 })]
+    response.total = 1
+
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+    shortcuts.runAction('L')
+    await flushPromises()
+
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/workloads/cmp_web?runtime=logs')
   })
 
   it('stops answering once the page is gone', async () => {

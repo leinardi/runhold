@@ -90,6 +90,15 @@ resource type; the contextual overlay (`?`) lists the actual bindings.
 | `D` | Refresh digest |
 | `X` | Remove (preflight required — see [dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight)) |
 
+On a list page the letters act on the row `j`/`k` focused — a workload or a container card. Each
+goes where the command palette's command for it goes: the row's detail page, with the runtime panel
+(`L`, `T`, `I`) or the confirmation (`R`, `X`) already open, so a keystroke never restarts or
+removes anything by itself. `D` is a detail-page action and has no row binding. A letter the row's
+action gate blocks — agent offline, viewer role, a rollout in flight, or a Compose or standalone
+workload with several containers, whose actions belong to its instance rows — stays bound and
+answers with that reason as a toast, because the row it applies to changes with every `j`/`k`. A
+detail page leaves a blocked letter out instead.
+
 ## Pane Control
 
 | Key | Action |

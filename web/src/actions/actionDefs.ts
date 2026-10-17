@@ -55,6 +55,14 @@ export interface ActionDef<TTarget, TCtx> {
   blockedReason: (target: TTarget, ctx: TCtx) => ActionReasonCode | undefined
 }
 
+// Translates a reason code into the sentence the action bar would show
+// (shell.commandPalette.actionReason.*), for the surfaces that have no wording of their own: the
+// command palette and a list row's letter shortcuts.
+export function actionReasonText(code: ActionReasonCode | undefined, t: (key: string) => string): string | undefined {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return code ? t(`shell.commandPalette.actionReason.${code}`) : undefined
+}
+
 export function actionRoute<TTarget, TCtx>(basePath: string, def: ActionDef<TTarget, TCtx>): string {
   if (def.kind === 'confirm') return `${basePath}?confirm=${encodeURIComponent(def.confirmKey!)}`
   const param = def.queryParam ?? 'runtime'

@@ -95,7 +95,8 @@ interface ShortcutActionsContext {
   // Only the keys the surface can actually perform right now. An action that is blocked (agent
   // offline, viewer role, container not running) must be left out rather than registered and
   // silently ignored: the overlay lists what is registered, and offering a key that does nothing is
-  // worse than not offering it.
+  // worse than not offering it. A list row is the one exception (useRowShortcuts): its letters stay
+  // bound and answer a blocked press with the reason, since the row they act on moves with j/k.
   //
   // This object is read as given, not observed: when availability changes, release the registration
   // and register again. Mutating it in place leaves both the overlay and the dispatch describing the

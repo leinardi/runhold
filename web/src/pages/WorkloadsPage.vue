@@ -41,6 +41,7 @@ import SortChip from '@/components/SortChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import PageHead from '@/components/PageHead.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useWorkloadRowActions } from '@/composables/useRowShortcuts'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
@@ -157,10 +158,9 @@ const hasMore = computed(() => hasNextPage.value)
 // j/k walk the cards in the order they are rendered, which is the server's order.
 const rowIds = computed(() => workloads.value.map((item) => item.id))
 
-// No `open`: a card is a role="button" and owns Enter itself, so pressing it on a focused card runs
-// the card's own handler and navigates. Registering a second opener here would be a second
-// destination that could disagree with the one a click produces.
-const { rowTabIndex } = useListRowFocus({ rows: rowIds })
+// No `open`: a card is a role="button" and owns Enter itself; a second opener here could disagree
+// with the one a click produces. The focused card's letters are the detail page's (L/T/I/R/X).
+const { rowTabIndex } = useListRowFocus({ rows: rowIds, actions: useWorkloadRowActions(() => workloads.value) })
 
 // `/` lands in this page's own filter rather than the command palette.
 const searchRef = useTemplateRef<ComponentPublicInstance>('searchRef')

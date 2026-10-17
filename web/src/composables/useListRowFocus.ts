@@ -19,6 +19,7 @@
 
 import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useShortcutContext } from './useShortcutContext'
+import { useRowShortcuts, type RowActions } from './useRowShortcuts'
 
 // The list half of the shortcut contract (docs/features/ui/keyboard-shortcuts.md): j/k move between
 // rows, Enter opens the focused one. Shared by every list page rather than repeated in each, because
@@ -33,7 +34,7 @@ import { useShortcutContext } from './useShortcutContext'
 
 export const SHORTCUT_ROW_ATTR = 'data-shortcut-row'
 
-interface ListRowFocusOptions {
+interface ListRowFocusOptions<TTarget, TCtx> {
   // Row ids in display order, as a getter: filters and refetches change what is on screen, and j/k
   // must move through the current list rather than the one that was there at mount.
   rows: MaybeRefOrGetter<readonly string[]>
@@ -51,6 +52,9 @@ interface ListRowFocusOptions {
   // destination that can disagree with the card's own. Returning false declines a particular row,
   // for a list where only some rows open anything.
   open?: (id: string) => boolean | void
+  // The letter actions (L/T/I/R/X) of the focused row, for a list whose rows are entities with an
+  // action bar of their own. Omitted by a list whose rows have none.
+  actions?: RowActions<TTarget, TCtx>
 }
 
 // Located by walking the rows rather than by building a selector for the id: these ids are image
@@ -67,11 +71,12 @@ function rowElement(id: string): HTMLElement | null {
   return null
 }
 
-export function useListRowFocus(options: ListRowFocusOptions) {
+export function useListRowFocus<TTarget = never, TCtx = never>(options: ListRowFocusOptions<TTarget, TCtx>) {
   const focusedId = ref<string | null>(null)
   const { registerListNav } = useShortcutContext()
 
   registerListNav({ rows: options.rows, focusedId, open: options.open })
+  if (options.actions) useRowShortcuts(options.actions, focusedId)
 
   const rowIds = computed(() => toValue(options.rows))
 

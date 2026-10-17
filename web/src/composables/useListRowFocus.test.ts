@@ -22,6 +22,15 @@ import { defineComponent, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from './useListRowFocus'
 import { useShortcutContext, __resetShortcutContext } from './useShortcutContext'
+import { workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
+import type { RowActions } from './useRowShortcuts'
+import { makeTestI18n } from '@/test/i18n'
+
+const rowActionMocks = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.fn() }))
+
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: rowActionMocks.push }) }))
+
+vi.mock('./useToast', () => ({ useToast: () => ({ error: rowActionMocks.toastError, success: vi.fn() }) }))
 
 // A list page in miniature: rows carrying the attribute the composable focuses by, with the roving
 // tabindex it hands back.
@@ -30,12 +39,14 @@ const ListPage = defineComponent({
     ids: { type: Array as () => string[], required: true },
     open: { type: Function as unknown as () => (id: string) => void, default: undefined },
     singleTabStop: { type: Boolean, default: false },
+    actions: { type: Object as () => RowActions<WorkloadActionTarget, WorkloadActionCtx>, default: undefined },
   },
   setup(props) {
     const { focusedId, rowTabIndex } = useListRowFocus({
       rows: () => props.ids,
       open: props.open,
       singleTabStop: props.singleTabStop,
+      actions: props.actions,
     })
 
     return { focusedId, rowTabIndex, SHORTCUT_ROW_ATTR }
@@ -216,6 +227,90 @@ describe('useListRowFocus', () => {
 
     // 'a' is no longer rendered; the next move lands on the current list.
     expect(document.activeElement?.getAttribute(SHORTCUT_ROW_ATTR)).toBe('x')
+
+    wrapper.unmount()
+  })
+})
+
+// QA-50: the row context of keyboard-shortcuts.md. A row focused with j/k answers L/T/I/R/X the way
+// its detail page does, from the same catalog defs.
+describe('useListRowFocus row actions', () => {
+  function workloadRows(blocked: boolean): RowActions<WorkloadActionTarget, WorkloadActionCtx> {
+    return {
+      entityType: 'workload',
+      defs: workloadActions,
+      resolve: (id) => ({
+        target: { serviceId: id, name: id },
+        ctx: { isBlocked: blocked, isAdmin: true, rolloutState: null },
+        path: `/workloads/${id}`,
+      }),
+    }
+  }
+
+  function mountActions(blocked = false) {
+    return mount(ListPage, {
+      props: { ids: ['api', 'web'], actions: workloadRows(blocked) },
+      attachTo: document.body,
+      global: { plugins: [makeTestI18n()] },
+    })
+  }
+
+  beforeEach(() => {
+    __resetShortcutContext()
+    rowActionMocks.push.mockClear()
+    rowActionMocks.toastError.mockClear()
+  })
+
+  it('binds no letter until a row is focused', () => {
+    const wrapper = mountActions()
+
+    expect(useShortcutContext().activeContext().actionKeys).toEqual([])
+    expect(useShortcutContext().runAction('L')).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  // Each letter goes where the palette's command for it goes: the detail page, with the panel or the
+  // confirmation open. R and X never act on a keystroke alone.
+  it('binds the focused row\'s letters to its detail page, as the palette routes them', async () => {
+    const wrapper = mountActions()
+    const shortcuts = useShortcutContext()
+
+    shortcuts.moveFocus(1)
+    shortcuts.moveFocus(1)
+    await nextTick()
+
+    expect(shortcuts.activeContext()).toMatchObject({ entityType: 'workload', actionKeys: ['L', 'T', 'I', 'R', 'X'] })
+
+    shortcuts.runAction('L')
+    shortcuts.runAction('R')
+    shortcuts.runAction('X')
+
+    expect(rowActionMocks.push.mock.calls).toEqual([
+      ['/workloads/web?runtime=logs'],
+      ['/workloads/web?confirm=restart'],
+      ['/workloads/web?confirm=remove'],
+    ])
+
+    wrapper.unmount()
+  })
+
+  // The row moves with j/k, so a letter that came and went with each row would read as a key that
+  // sometimes does nothing. A blocked one stays bound and says why.
+  it('answers a blocked letter with the gate\'s reason and goes nowhere', async () => {
+    const wrapper = mountActions(true)
+    const shortcuts = useShortcutContext()
+
+    shortcuts.moveFocus(1)
+    await nextTick()
+    shortcuts.runAction('R')
+
+    expect(rowActionMocks.toastError).toHaveBeenCalledExactlyOnceWith('Agent offline — action unavailable')
+    expect(rowActionMocks.push).not.toHaveBeenCalled()
+
+    // Inspect has no gate here and still opens.
+    shortcuts.runAction('I')
+    expect(rowActionMocks.push).toHaveBeenCalledExactlyOnceWith('/workloads/api?runtime=inspect')
 
     wrapper.unmount()
   })

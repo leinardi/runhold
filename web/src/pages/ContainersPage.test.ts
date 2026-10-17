@@ -42,6 +42,10 @@ const queryData = vi.hoisted(() => ({
 
 // The page reads five queries with different shapes: containers, services and workloads answer
 // {items}, agents and nodes answer bare arrays.
+const toastError = vi.hoisted(() => vi.fn())
+
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ error: toastError, success: vi.fn() }) }))
+
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: ({ queryKey, queryFn }: {
     queryKey: readonly unknown[]
@@ -137,6 +141,37 @@ describe('ContainersPage keyboard list navigation', () => {
     await nextTick()
     await nextTick()
     expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('ctr-b')
+  })
+
+  // QA-50: a focused card answers the letters its detail page binds, each going where the palette's
+  // command for it goes.
+  it('opens the focused card\'s inspect on its detail page with I', async () => {
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+
+    expect(shortcuts.activeContext()).toMatchObject({ entityType: 'container', actionKeys: ['L', 'T', 'I', 'R', 'X'] })
+    shortcuts.runAction('I')
+    await flushPromises()
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/containers/ctr-a?runtime=inspect')
+  })
+
+  it('answers X on a container the viewer may not remove with the reason', async () => {
+    toastError.mockClear()
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    const shortcuts = useShortcutContext()
+    shortcuts.moveFocus(1)
+    await nextTick()
+    shortcuts.runAction('X')
+    await flushPromises()
+
+    expect(toastError).toHaveBeenCalledExactlyOnceWith('Admin role required')
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/containers')
   })
 
   // The rows are what the filter left on screen, not everything the page fetched.

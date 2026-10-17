@@ -22,6 +22,8 @@ import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { workloadActions } from '@/actions/actionDefs'
 import { useShortcutContext, __resetShortcutContext } from './useShortcutContext'
+import { useListRowFocus } from './useListRowFocus'
+import { makeTestI18n } from '@/test/i18n'
 
 const mockPush = vi.fn()
 const mockToggle = vi.fn()
@@ -41,6 +43,16 @@ vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: ref(false), isSessionPending: ref(false) }),
 }))
 
+const mockToastError = vi.fn()
+vi.mock('./useToast', () => ({
+  useToast: () => ({ error: mockToastError, success: vi.fn() }),
+}))
+
+// A component that runs setup and renders nothing, which is all a composable under test needs.
+function host(setup: () => void) {
+  return defineComponent({ setup, template: '<div/>' })
+}
+
 function fireKey(opts: Partial<KeyboardEventInit>) {
   window.dispatchEvent(new KeyboardEvent('keydown', opts))
 }
@@ -52,13 +64,7 @@ describe('useKeyboardNav / onKeyDown', () => {
     vi.clearAllMocks()
     __resetShortcutContext()
     const { useKeyboardNav } = await import('./useKeyboardNav')
-    wrapper = mount(
-      defineComponent({
-        setup() { useKeyboardNav() },
-        template: '<div/>',
-      }),
-      { attachTo: document.body },
-    )
+    wrapper = mount(host(() => { useKeyboardNav() }), { attachTo: document.body })
   })
 
   afterEach(() => {
@@ -226,6 +232,42 @@ describe('useKeyboardNav / onKeyDown', () => {
 
     expect(logs).toHaveBeenCalledOnce()
     expect(remove).toHaveBeenCalledOnce()
+  })
+
+  // QA-50: on a list page the letters act on the row j/k landed on, from the keyboard itself.
+  it('runs the focused row\'s letters, and answers a blocked one with its reason', async () => {
+    const list = mount(
+      host(() => {
+        useListRowFocus({
+            rows: ['a', 'b'],
+            actions: {
+              entityType: 'workload',
+              defs: workloadActions,
+              resolve: (id) => ({
+                target: { serviceId: id, name: id },
+                ctx: { isBlocked: false, isAdmin: false, rolloutState: null },
+                path: `/workloads/${id}`,
+              }),
+            },
+          })
+      }),
+      { attachTo: document.body, global: { plugins: [makeTestI18n()] } },
+    )
+
+    fireKey({ key: 'l' })
+    expect(mockPush).not.toHaveBeenCalled()
+
+    fireKey({ key: 'j' })
+    fireKey({ key: 'j' })
+    await Promise.resolve()
+    fireKey({ key: 'l' })
+    expect(mockPush).toHaveBeenCalledExactlyOnceWith('/workloads/b?runtime=logs')
+
+    fireKey({ key: 'r' })
+    expect(mockToastError).toHaveBeenCalledExactlyOnceWith('Admin role required')
+    expect(mockPush).toHaveBeenCalledOnce()
+
+    list.unmount()
   })
 
   it('F toggles the registered panel', () => {

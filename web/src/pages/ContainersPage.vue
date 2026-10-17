@@ -41,6 +41,7 @@ import { containerStatus } from '@/lib/containerStatus'
 import { useNodeNames } from '@/composables/useNodeNames'
 import { useContainerWorkloads } from '@/composables/useContainerWorkloads'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useContainerRowActions } from '@/composables/useRowShortcuts'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useResourceFilters } from '@/composables/useResourceFilters'
 import { oneOf, useQueryParam } from '@/composables/useQueryParam'
@@ -180,9 +181,10 @@ const filtered = computed(() =>
 
 // No `open`: a card is a role="button" and owns Enter itself, so Enter on a focused card runs the
 // card's own handler. Repeating its destination here would be a second answer that can disagree
-// with it.
+// with it. The focused card's letters (L/T/I/R/X) are the ones its detail page binds.
 const { rowTabIndex } = useListRowFocus({
   rows: () => filtered.value.map((container) => container.containerId),
+  actions: useContainerRowActions(() => filtered.value, isStale),
 })
 
 // `/` lands in this page's own filter rather than the command palette.

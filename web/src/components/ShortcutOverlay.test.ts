@@ -19,11 +19,15 @@
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { ref, nextTick } from 'vue'
+import { defineComponent, ref, nextTick } from 'vue'
 import ShortcutOverlay from './ShortcutOverlay.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { workloadActions } from '@/actions/actionDefs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
+import { useListRowFocus } from '@/composables/useListRowFocus'
+
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 
 function mountOverlay() {
   return mount(ShortcutOverlay, {
@@ -90,6 +94,41 @@ describe('ShortcutOverlay', () => {
     expect(text).not.toContain('Terminal')
 
     wrapper.unmount()
+  })
+
+  // QA-50: a list page's row letters are listed once a row is focused, and only then — before that
+  // they act on nothing.
+  it('lists a focused list row\'s letters', async () => {
+    const list = mount(defineComponent({
+      setup() {
+        useListRowFocus({
+          rows: ['api'],
+          actions: {
+            entityType: 'workload',
+            defs: workloadActions,
+            resolve: (id) => ({ target: { serviceId: id, name: id }, ctx: { isBlocked: false, isAdmin: true, rolloutState: null }, path: `/workloads/${id}` }),
+          },
+        })
+      },
+      template: '<div/>',
+    }), { attachTo: document.body, global: { plugins: [makeTestI18n()] } })
+    const wrapper = mountOverlay()
+
+    await openOverlay()
+    expect(document.body.textContent).not.toContain('Actions on the focused workload')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+
+    useShortcutContext().moveFocus(1)
+    await nextTick()
+    await openOverlay()
+
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('Actions on the focused workload')
+    for (const label of ['Logs', 'Terminal', 'Inspect', 'Restart', 'Remove']) expect(text).toContain(label)
+
+    wrapper.unmount()
+    list.unmount()
   })
 
   // Sampled before the overlay opens, so what it lists is what a key would have reached. With a

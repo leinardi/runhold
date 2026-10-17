@@ -48,12 +48,12 @@ import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import { navigationCandidates } from './commandNavigation'
 import { isAgentUnreachable } from './useAgentReachability'
 import {
+  actionReasonText,
   actionRoute,
   workloadActions,
   containerActions,
   nodeActions,
   type ActionDef,
-  type ActionReasonCode,
   type WorkloadActionCtx,
   type ContainerActionCtx,
   type NodeActionCtx,
@@ -256,14 +256,6 @@ function refreshOpportunityCandidate(serviceId: string, name: string, img: Image
   return offlineReason
     ? { ...base, blockedReason: offlineReason }
     : { ...base, danger: true, route: `/workloads/${serviceId}?confirm=refresh-digest` }
-}
-
-// Translates an ActionDef's reason code into the same copy the action bar would show
-// (shell.commandPalette.actionReason.*), keeping the palette's blocked state legible without
-// duplicating strings.
-function actionReasonText(code: ActionReasonCode | undefined, t: Translate): string | undefined {
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return code ? t(`shell.commandPalette.actionReason.${code}`) : undefined
 }
 
 function actionCandidate<TTarget, TCtx>(
