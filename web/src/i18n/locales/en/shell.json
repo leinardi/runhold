@@ -131,6 +131,14 @@
         "activity": "Go to Activity",
         "settings": "Go to Settings"
       },
+      "view": {
+        "attention": "Show workloads that need attention",
+        "attentionKeywords": "failed failing services workloads unhealthy rolling back",
+        "updates": "Show workloads with updates available",
+        "updatesKeywords": "update available outdated services digest refresh",
+        "problems": "Show problems",
+        "problemsKeywords": "degraded replica deficit unhealthy restarting offline issues dashboard"
+      },
       "maintenanceJob": {
         "runNow": "Run {name} now",
         "dryRun": "Dry run {name}",

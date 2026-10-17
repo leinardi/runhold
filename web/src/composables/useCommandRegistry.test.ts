@@ -21,6 +21,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
+import { matchCommands } from '@/lib/commandMatch'
 import { useCommandRegistry, type CommandCandidate } from '@/composables/useCommandRegistry'
 import { makeContainer, makeJob, makeNode, makeService } from '@/test/fixtures'
 import { makeTestI18n } from '@/test/i18n'
@@ -121,7 +122,7 @@ describe('useCommandRegistry', () => {
 
   it('always includes the fixed goto entries with their routes', () => {
     const { candidates } = mountRegistry(ref(true))
-    const goto = candidates.filter((c) => c.group === 'goto')
+    const goto = candidates.filter((c) => c.group === 'goto' && c.id.startsWith('goto-'))
     expect(goto).toHaveLength(8)
     expect(goto.find((c) => c.id === 'goto-maintenance')?.route).toBe('/maintenance')
   })
@@ -133,7 +134,32 @@ describe('useCommandRegistry', () => {
     expect(candidates.filter((c) => c.group === 'goto').map((c) => c.id)).toEqual([
       'goto-dashboard', 'goto-workloads', 'goto-containers', 'goto-resources',
       'goto-nodes', 'goto-maintenance', 'goto-activity', 'goto-settings',
+      'view-workloads-attention', 'view-workloads-updates', 'view-problems',
     ])
+  })
+
+  // An operator asks for a view by what is wrong ("show failed services"), and lands on the list
+  // already narrowed to it (QA-17).
+  it.each([
+    ['show failed services', 'view-workloads-attention', '/workloads?filter=needsAttention'],
+    ['show updates', 'view-workloads-updates', '/workloads?filter=updatesAvailable'],
+    ['degraded', 'view-problems', '/'],
+  ])('finds the %s view, routed to the filtered list', (query, id, route) => {
+    const { candidates } = mountRegistry(ref(true))
+
+    const [first] = matchCommands(candidates, query, 9)
+
+    expect(first).toMatchObject({ id, route })
+  })
+
+  // The action labels read "Logs — name", and an operator types the verb and the name either way
+  // round; the keywords carry both so the order does not matter.
+  it.each(['logs api', 'api logs'])('finds the logs action for %s', (query) => {
+    dataByKey.services = { items: [serviceFixture] }
+    const { candidates } = mountRegistry(ref(true))
+
+    expect(matchCommands(candidates, query, 9).map((c) => c.id)).toContain('action-workload-logs-svc-1')
+    expect(candidates.find((c) => c.id === 'action-workload-logs-svc-1')!.keywords).toEqual(['logs', 'api'])
   })
 
   it('gates every list query on the active ref so idle pages pay no fetches', () => {

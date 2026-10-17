@@ -31,7 +31,9 @@ Ctrl+K
 > show failed services
 ```
 
-For an operations tool, this can be faster than clicking through pages.
+For an operations tool, this can be faster than clicking through pages. A query is read as words,
+in any order: `traefik logs` and `logs traefik` find the same command, and `show failed services`
+finds the view of the workloads that need attention.
 
 The command palette must respect permissions and show warnings before dangerous actions.
 
@@ -66,8 +68,15 @@ Candidate rules:
   while an update or rollback is moving or paused.
 - Destructive commands (`restart`, `remove`, `prune`, `refresh digest`) navigate to the shared
   confirmation or preflight surface before doing anything.
-- Search matches both labels and hints, so queries such as image names, node addresses, digests,
-  labels, and event targets can surface the relevant object.
+- Search matches labels, hints and keywords, so queries such as image names, node addresses,
+  digests, labels, and event targets can surface the relevant object. The query is split into words,
+  and a candidate matches when every word appears in one of those, in any order. A candidate whose
+  label is the query, then one whose label starts with it, ranks first; at most nine are shown, in
+  group order.
+- Action candidates carry their verb and their target's name as keywords. `Go to` also offers views
+  an operator asks for by what is wrong, each opening the list already narrowed to it: workloads
+  that need attention (failed or rolling back), workloads with updates available, and the
+  Dashboard's problems, which is where a degraded service's replica deficit is listed.
 - As new milestones add data domains, they extend the same candidate builder instead of introducing
   separate palette implementations.
 

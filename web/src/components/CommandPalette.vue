@@ -25,6 +25,7 @@ import { Search, ShieldAlert } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useCommandRegistry, type CommandCandidate, type CommandGroup } from '@/composables/useCommandRegistry'
+import { matchCommands } from '@/lib/commandMatch'
 
 const { t } = useI18n()
 const { isOpen, close } = useCommandPalette()
@@ -49,17 +50,14 @@ watch(query, () => {
   selectedIndex.value = 0
 })
 
-const filteredCommands = computed(() => {
-  const normalizedQuery = query.value.trim().toLowerCase()
-  return candidates.value
-    .filter((cmd) => {
-      if (!normalizedQuery) return true
-      if (cmd.label.toLowerCase().includes(normalizedQuery)) return true
-      if (cmd.hint?.toLowerCase().includes(normalizedQuery)) return true
-      return cmd.keywords?.some((keyword) => keyword.toLowerCase().includes(normalizedQuery)) ?? false
-    })
-    .slice(0, 9)
-})
+const MAX_RESULTS = 9
+
+// The best matches are chosen first, then shown in group order. The list the arrow keys walk and
+// Enter reads must be the one on screen, so it is reordered here rather than only when rendered.
+const filteredCommands = computed(() => matchCommands(candidates.value, query.value, MAX_RESULTS)
+  .map((cmd, rank) => ({ cmd, rank }))
+  .sort((left, right) => GROUP_ORDER.indexOf(left.cmd.group) - GROUP_ORDER.indexOf(right.cmd.group) || left.rank - right.rank)
+  .map(({ cmd }) => cmd))
 
 const groupedCommands = computed(() => {
   const groups: Array<{ key: CommandGroup; name: string; items: CommandCandidate[] }> = []

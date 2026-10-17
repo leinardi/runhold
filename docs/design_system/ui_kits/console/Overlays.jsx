@@ -151,6 +151,14 @@ function CommandPalette({ data, onClose, onNav, onOpenWorkload, onOpenNode, onRe
   // Build candidate commands + navigable objects.
   const cmds = [];
   NAV.forEach((n) => cmds.push({ group: "Go to", icon: n.icon, label: "Go to " + n.label, run: () => onNav(n.id) }));
+  /* Views asked for by what is wrong ("show failed services"), each opening the list narrowed to it;
+     the keywords are the words such a request is made of. */
+  cmds.push({ group: "Go to", icon: "circle-x", label: "Show workloads that need attention",
+    keywords: "failed failing services workloads unhealthy rolling back", run: () => onNav("workloads") });
+  cmds.push({ group: "Go to", icon: "refresh-cw", label: "Show workloads with updates available",
+    keywords: "update available outdated services digest refresh", run: () => onNav("workloads") });
+  cmds.push({ group: "Go to", icon: "alert-triangle", label: "Show problems",
+    keywords: "degraded replica deficit unhealthy restarting offline issues dashboard", run: () => onNav("dashboard") });
   cmds.push({ group: "Actions", icon: "refresh-cw", label: "Refresh images (re-check all)", run: () => onRecheck() });
   data.workloads.forEach((w) => {
     cmds.push({ group: "Workloads", icon: "box", label: w.id, hint: w.image, run: () => onOpenWorkload(w.id) });
@@ -180,7 +188,18 @@ function CommandPalette({ data, onClose, onNav, onOpenWorkload, onOpenNode, onRe
   const GROUP_RANK = ["Go to", "Workloads", "Containers", "Nodes", "Resources", "Actions", "Recent events", "Maintenance"];
   cmds.sort((a, b) => GROUP_RANK.indexOf(a.group) - GROUP_RANK.indexOf(b.group));
 
-  const filtered = cmds.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()) || (c.hint || "").toLowerCase().includes(q.toLowerCase())).slice(0, 9);
+  /* The query is read as words, in any order: every word must appear in the label, hint or
+     keywords. An exact label, then a label prefix, ranks first; the nine kept stay in group order. */
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const phrase = words.join(" ");
+  const rankOf = (c) => c.label.toLowerCase() === phrase ? 0 : c.label.toLowerCase().startsWith(phrase) ? 1 : 2;
+  const filtered = cmds
+      .map((c, i) => ({ c, i, hay: [c.label, c.hint || "", c.keywords || ""].join("\n").toLowerCase() }))
+      .filter((e) => words.every((w) => e.hay.includes(w)))
+      .sort((a, b) => (words.length ? rankOf(a.c) - rankOf(b.c) : 0) || a.i - b.i)
+      .slice(0, 9)
+      .sort((a, b) => a.i - b.i)
+      .map((e) => e.c);
   const groups = filtered.reduce((acc, c) => {
     (acc[c.group] = acc[c.group] || []).push(c);
     return acc;

@@ -45,7 +45,7 @@ import { imageKeys, listImages, type Image } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
-import { navItems, type NavItem } from '@/lib/navigation'
+import { navigationCandidates } from './commandNavigation'
 import { isAgentUnreachable } from './useAgentReachability'
 import {
   actionRoute,
@@ -83,7 +83,7 @@ export interface CommandCandidate {
   blockedReason?: string
 }
 
-type Translate = (key: string, params?: Record<string, unknown>) => string
+export type Translate = (key: string, params?: Record<string, unknown>) => string
 
 const RECENT_EVENTS_LIMIT = 10
 
@@ -98,16 +98,6 @@ function itemsOrEmpty<T>(list: { items: T[] } | undefined): T[] {
 }
 
 // From the sidebar's own navigation, never a hand-written copy that drifts (command-search.md).
-function gotoCandidate(item: NavItem): CommandCandidate {
-  return {
-    id: `goto-${item.routeName}`,
-    group: 'goto',
-    label: item.gotoLabel,
-    icon: item.icon,
-    route: item.to,
-  }
-}
-
 function workloadCandidate(svc: Service): CommandCandidate {
   return {
     id: `workload-${svc.serviceId}`,
@@ -291,6 +281,8 @@ function actionCandidate<TTarget, TCtx>(
     group: 'actions' as const,
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
     label: t(`shell.commandPalette.action.${def.labelKey}`, { name }),
+    // The verb and the target, so "logs traefik" finds the action however its label is phrased.
+    keywords: [def.id, name],
     icon: def.icon,
   }
   return reason
@@ -390,7 +382,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     enabled: active,
   })
 
-  const gotoCandidates = computed<CommandCandidate[]>(() => navItems(t).map(gotoCandidate))
+  const gotoCandidates = computed<CommandCandidate[]>(() => navigationCandidates(t))
 
   const workloadCandidates = computed<CommandCandidate[]>(() => itemsOrEmpty(servicesData.value).map(workloadCandidate))
 
