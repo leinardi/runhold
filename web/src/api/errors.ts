@@ -33,6 +33,8 @@ export class ApiError extends Error {
     message: string,
     public readonly operationId?: string,
     failure?: FailureClass,
+    /** The scheme of the response's WWW-Authenticate challenge, when it carried one. */
+    public readonly challenge?: string,
   ) {
     super(message)
     this.name = 'ApiError'

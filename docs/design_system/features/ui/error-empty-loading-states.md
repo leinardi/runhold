@@ -73,7 +73,7 @@ Empty state visual contract (icon + copy + ghost CTA):
 
 ## Error
 
-Errors fall into four families. Each has a defined rendering.
+Errors fall into these families. Each has a defined rendering.
 
 ### Connection lost (controller unreachable)
 
@@ -85,6 +85,20 @@ Lost connection to the controller. Reconnecting…
 
 Cached data remains visible with a stale badge per row. The command palette and any mutating actions
 are disabled until reconnection.
+
+### Sign-in required
+
+A 401, or a reverse proxy redirecting to its sign-in page, replaces the page area — not the top bar
+or the sidebar — with a sign-in state whose copy and action follow the scheme that challenged:
+
+```text
+Sign-in required
+Sign in through your proxy; this page reconnects by itself.
+```
+
+The health indicator reads `Sign-in required`, the runtime panel, command palette and live updates
+close until the console has signed back in, and the console recovers without a reload once
+`/api/me` answers. See [Navigation](navigation.md#top-bar).
 
 ### Agent offline
 

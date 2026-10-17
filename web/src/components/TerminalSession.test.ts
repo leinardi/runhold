@@ -350,6 +350,30 @@ describe('TerminalSession resume', () => {
     expect(lastParams().sessionId).toBeUndefined()
   })
 
+  // Losing the sign-in unmounts the terminal; recovery may come back as anyone. Only the identity
+  // that started the session is offered it again.
+  it('offers the resume after recovery only to the same identity', async () => {
+    const before = mountSession()
+    await running(before)
+    before.unmount()
+
+    sessionMocks.user = { ...ADMIN, subject: 'someone-else', source: 'reverse_proxy' }
+    const other = mountSession()
+    await other.vm.$nextTick()
+
+    expect(other.text()).not.toContain('Session still running')
+    expect(lastParams().sessionId).toBeUndefined()
+    other.unmount()
+
+    sessionMocks.user = ADMIN
+    streamMocks.useTerminalStream.mockClear()
+    const same = mountSession()
+    await same.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(same.text()).toContain('Session still running')
+  })
+
   // Deliberately not an automatic attach: the remembered ID may belong to a session another tab is
   // using now, and taking it without asking is how two tabs fight over one PTY.
   it('prompts rather than auto-attaching to a remembered session', async () => {

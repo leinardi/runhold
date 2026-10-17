@@ -18,10 +18,12 @@
  */
 
 import {
+  recordAuthRequired,
   recordProbeFailure,
   recordRestAnswered,
   recordRestError,
   recordRestSuccess,
+  type AuthScheme,
 } from '@/composables/useConnectionState'
 
 import { classifyFailure, type FailureClass } from '@/lib/responseClass'
@@ -46,7 +48,9 @@ async function sendRequest(
   headers: Record<string, string>,
 ): Promise<Response> {
   try {
-    return await fetch(path, { ...options, headers })
+    // A proxy that has lost the session redirects to its login page. Followed, that page would come
+    // back as a 200 of HTML; not followed, it is an opaqueredirect the classifier can name.
+    return await fetch(path, { redirect: 'manual', ...options, headers })
   } catch (err) {
     if (!isAbort(err)) {
       recordProbeFailure(err instanceof Error ? err.message : 'request failed')
@@ -60,9 +64,13 @@ async function sendRequest(
 // Answered means the controller is not gone, which may clear an earlier unreachable verdict;
 // degraded means something the console asked for did not work. Unreachable belongs to the probe and
 // to a fetch that never got a response at all.
-function recordFailure(failure: FailureClass): void {
+function recordFailure(failure: FailureClass, challenge: string | undefined): void {
   switch (failure) {
     case 'auth-required':
+      recordRestAnswered()
+      recordAuthRequired(authScheme(challenge))
+
+      return
     case 'rejected':
     case 'downstream-error':
       recordRestAnswered()
@@ -97,6 +105,22 @@ function requestHeaders(options: RequestInit): Record<string, string> {
   return headers
 }
 
+// The scheme of a WWW-Authenticate challenge, as the controller writes it: `Basic realm="…"`.
+function challengeScheme(response: Response): string | undefined {
+  return response.headers.get('WWW-Authenticate')?.trim().split(/\s+/)[0] || undefined
+}
+
+function authScheme(challenge: string | undefined): AuthScheme {
+  switch (challenge?.toLowerCase()) {
+    case 'basic':
+      return 'basic'
+    case 'bearer':
+      return 'bearer'
+    default:
+      return 'proxy'
+  }
+}
+
 // The body is JSON when it came from the controller's error writer, and anything at all otherwise.
 async function readBody(response: Response): Promise<unknown> {
   try {
@@ -111,15 +135,16 @@ async function readBody(response: Response): Promise<unknown> {
 async function failure(response: Response): Promise<ApiError> {
   const body = await readBody(response)
   const failureClass = classifyFailure(response.status, body)
+  const challenge = challengeScheme(response)
 
-  recordFailure(failureClass)
+  recordFailure(failureClass, challenge)
 
   const fields = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
   const code = typeof fields.code === 'string' ? fields.code : String(response.status)
   const message = typeof fields.message === 'string' ? fields.message : response.statusText
   const operationId = typeof fields.operationId === 'string' ? fields.operationId : undefined
 
-  return new ApiError(response.status, code, message, operationId, failureClass)
+  return new ApiError(response.status, code, message, operationId, failureClass, challenge)
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

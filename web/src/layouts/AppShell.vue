@@ -26,10 +26,13 @@ import Topbar from './Topbar.vue'
 import AgentBanner from './AgentBanner.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
-import { useEventStream } from '@/composables/useEventStream'
+import { suspendEventStream, useEventStream } from '@/composables/useEventStream'
 import { useControllerProbe } from '@/composables/useControllerProbe'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useAgentBanner } from '@/composables/useAgentBanner'
+import { useCommandPalette } from '@/composables/useCommandPalette'
+import { useSessionRecovery } from '@/composables/useSession'
+import AuthRequiredState from '@/components/AuthRequiredState.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
@@ -43,7 +46,15 @@ import {
 
 const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
-const { isUnreachable, streamDegraded, isReconnecting, retryAt, retryAttempt } = useConnectionState()
+const {
+  isUnreachable,
+  isAuthRequired,
+  streamDegraded,
+  isReconnecting,
+  retryAt,
+  retryAttempt,
+} = useConnectionState()
+const { close: closePalette } = useCommandPalette()
 
 const agentBanner = useAgentBanner()
 
@@ -59,7 +70,21 @@ registerRuntimePanelFallback(() => mainEl.value)
 const route = useRoute()
 watch(() => route.path, () => closeRuntimePanel())
 
+// Losing the sign-in tears down everything that runs as the old identity, before the auth state
+// renders and whichever request noticed: an ordinary 401, the probe's, the stream ticket's, a
+// proxy's login redirect. The page goes with the slot; the panel, the palette and the stream live
+// outside it, so they are closed here. Nothing reopens on recovery — the operator opens them again,
+// as whoever they now are.
+watch(isAuthRequired, (required) => {
+  if (!required) return
+
+  closeRuntimePanel()
+  closePalette()
+  suspendEventStream()
+}, { flush: 'sync', immediate: true })
+
 useKeyboardNav()
+useSessionRecovery()
 useEventStream()
 // REST is authoritative for reachability, so the console asks the controller directly rather than
 // inferring it from a WebSocket that answers a different question.
@@ -134,7 +159,8 @@ useControllerProbe()
           class="shell__content"
           tabindex="-1"
         >
-          <slot />
+          <AuthRequiredState v-if="isAuthRequired" />
+          <slot v-else />
         </main>
         <RuntimePanelHost :workspace="workspaceEl" />
       </div>

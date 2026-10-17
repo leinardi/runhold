@@ -27,7 +27,15 @@ import { computed, ref } from 'vue'
  * still dispatches, and telling an operator the controller is unreachable because a socket dropped
  * sends them looking for a problem that is not there.
  */
-type ConnectionState = 'connected' | 'degraded' | 'unreachable'
+type ConnectionState = 'connected' | 'degraded' | 'unauthenticated' | 'unreachable'
+
+/**
+ * How the controller wants the console to sign in, from the challenge of the response that asked:
+ * a Basic challenge is answered by the browser's own prompt, a Bearer one by nothing the console has
+ * (D-4), and anything else — a proxy's redirect to its login page, a 401 with no challenge — by the
+ * proxy in front of the controller.
+ */
+export type AuthScheme = 'basic' | 'bearer' | 'proxy'
 
 /** streamConnected is the WebSocket, and only the WebSocket. */
 export const streamConnected = ref(false)
@@ -52,6 +60,19 @@ export const heartbeatOverdue = ref(false)
  * connected, and not unreachable either.
  */
 export const controllerHealthy = ref(true)
+/**
+ * authRequired is set by a response that said the console is no longer signed in, and cleared only
+ * by session recovery once /api/me has said who the console is now. No other success clears it: a
+ * 200 on some endpoint proves the controller answered, not whose session it answered.
+ */
+const authRequired = ref(false)
+export const authScheme = ref<AuthScheme>('proxy')
+export const isAuthRequired = computed(() => authRequired.value)
+
+// Session recovery is useSession's; it registers itself here so this module, which every request
+// reports to, does not import the module that makes requests.
+let sessionRecovery: () => void = () => undefined
+
 /** heartbeatIntervalMs is the server's own interval, so "overdue" is not a constant duplicated here. */
 const heartbeatIntervalMs = ref(15_000)
 
@@ -88,6 +109,7 @@ const restErroredSinceSuccess = computed(() => lastRestErrorAt.value !== null)
  */
 export const connectionState = computed<ConnectionState>(() => {
   if (!restReachable.value) return 'unreachable'
+  if (authRequired.value) return 'unauthenticated'
 
   const degraded = !streamConnected.value
     || isReconnecting.value
@@ -122,6 +144,9 @@ export function recordRestSuccess(at: number = Date.now()): void {
   // caused is over, and comparing timestamps to decide that would turn two events in the same
   // millisecond into a coin flip.
   lastRestErrorAt.value = null
+
+  // Not a sign-in: the success says the controller answered, and recovery asks it who for.
+  if (authRequired.value) sessionRecovery()
 }
 
 /**
@@ -163,6 +188,25 @@ export function recordRestAnswered(): void {
   lastProbeError.value = null
 }
 
+/** recordAuthRequired is the client's, for a response classified auth-required. */
+export function recordAuthRequired(scheme: AuthScheme): void {
+  authScheme.value = scheme
+  authRequired.value = true
+}
+
+/** clearAuthRequired is session recovery's alone, once the identity has been restored. */
+export function clearAuthRequired(): void {
+  authRequired.value = false
+}
+
+/**
+ * registerSessionRecovery names what a success while signed out triggers. requestSessionRecovery
+ * must be single-flight: every success while authRequired calls it.
+ */
+export function registerSessionRecovery(requestSessionRecovery: () => void): void {
+  sessionRecovery = requestSessionRecovery
+}
+
 export function recordHeartbeat(at: number = Date.now()): void {
   lastHeartbeatAt.value = at
   heartbeatOverdue.value = false
@@ -194,6 +238,8 @@ export function useConnectionState() {
     heartbeatIntervalMs,
     connectionState,
     isUnreachable,
+    isAuthRequired,
+    authScheme,
     streamDegraded,
     retryAt,
     retryAttempt,

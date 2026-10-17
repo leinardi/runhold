@@ -18,13 +18,22 @@
  */
 
 import { ref } from 'vue'
+import { isAuthRequired } from './useConnectionState'
 
 const isOpen = ref(false)
 
+// The palette's actions and searches all need a signed-in console, so it stays shut while the
+// console needs a sign-in. Every way in — the shortcut, the top-bar search — goes through open or
+// toggle.
 export function useCommandPalette() {
-  function open() { isOpen.value = true }
+  function open() {
+    if (!isAuthRequired.value) isOpen.value = true
+  }
   function close() { isOpen.value = false }
-  function toggle() { isOpen.value = !isOpen.value }
+  function toggle() {
+    if (isOpen.value) close()
+    else open()
+  }
 
   return { isOpen, open, close, toggle }
 }

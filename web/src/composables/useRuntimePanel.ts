@@ -19,6 +19,7 @@
 
 import { computed, ref, shallowRef } from 'vue'
 import type { RuntimePanelTarget } from '@/lib/runtimePanelTarget'
+import { isAuthRequired } from './useConnectionState'
 
 // The one runtime panel (docs/features/ui/panels-and-overlays.md § Runtime Panel). It docks at the
 // bottom of the workspace, so there is exactly one of it, mounted once by the shell; every Logs,
@@ -73,6 +74,10 @@ function menuTrigger(el: Element | null): Element | null {
  * the palette, never sends focus somewhere that is about to disappear.
  */
 export function openRuntimePanel(next: RuntimePanelTarget, opener?: HTMLElement | null): void {
+  // Every opener — buttons, shortcuts, the palette, deep links — comes through here, and none of
+  // them may start a terminal or a log stream for an identity the controller no longer knows.
+  if (isAuthRequired.value) return
+
   const candidate = menuTrigger(opener ?? document.activeElement)
 
   if (qualifies(candidate)) returnTarget = candidate

@@ -20,6 +20,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  authScheme,
+  clearAuthRequired,
   connectionState,
   recordProbeFailure,
   recordRestAnswered,
@@ -89,6 +91,7 @@ describe('apiFetch failure classification', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
     streamConnected.value = true
+    clearAuthRequired()
     recordRestSuccess()
     vi.mocked(classifyFailure).mockClear()
     vi.mocked(recordRestAnswered).mockClear()
@@ -100,6 +103,7 @@ describe('apiFetch failure classification', () => {
       ok: false,
       status,
       statusText: 'status text',
+      headers: new Headers(),
       json: () => (body === undefined ? Promise.reject(new SyntaxError('not JSON')) : Promise.resolve(body)),
     }))
   }
@@ -131,6 +135,7 @@ describe('apiFetch failure classification', () => {
       ok: false,
       status: 502,
       statusText: 'Bad Gateway',
+      headers: new Headers(),
       json: () => new Promise((resolve) => { resolveBody = resolve }),
     }))
 
@@ -179,11 +184,53 @@ describe('apiFetch failure classification', () => {
     expect(connectionState.value).toBe('unreachable')
   })
 
-  it('reports a 401 as auth-required without degrading', async () => {
-    const err = await failWith(401, { code: 'unauthorized', message: 'sign in' })
+  // A 401 is a sign-in the console needs, not a health problem: it is never degraded, and the
+  // challenge names the scheme the auth-required state asks for.
+  it.each([
+    ['Basic realm="runhold"', 'basic'],
+    ['Bearer', 'bearer'],
+    [null, 'proxy'],
+  ])('reports a 401 with challenge %s as auth-required for %s, without degrading', async (header, scheme) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: new Headers(header === null ? {} : { 'WWW-Authenticate': header }),
+      json: () => Promise.resolve({ code: 'unauthorized', message: 'sign in' }),
+    }))
+
+    const err = await apiFetch('/api/x').then(
+      () => { throw new Error('expected a failure') },
+      (e: unknown) => e as ApiError,
+    )
 
     expect(err.failure).toBe('auth-required')
+    expect(err.challenge).toBe(header === null ? undefined : header.split(' ')[0])
     expect(recordRestError).not.toHaveBeenCalled()
-    expect(connectionState.value).toBe('connected')
+    expect(connectionState.value).toBe('unauthenticated')
+    expect(authScheme.value).toBe(scheme)
+  })
+
+  // A proxy that lost the session redirects to its login page. Not followed, that is an
+  // opaqueredirect: status 0, no body.
+  it('asks fetch not to follow redirects, and reads a redirect as a sign-in the console needs', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      type: 'opaqueredirect',
+      status: 0,
+      statusText: '',
+      headers: new Headers(),
+      json: () => Promise.reject(new SyntaxError('no body')),
+    }))
+
+    const err = await apiFetch('/api/x').then(
+      () => { throw new Error('expected a failure') },
+      (e: unknown) => e as ApiError,
+    )
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(init?.redirect).toBe('manual')
+    expect(err.failure).toBe('auth-required')
+    expect(connectionState.value).toBe('unauthenticated')
   })
 })

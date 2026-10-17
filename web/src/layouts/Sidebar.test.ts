@@ -23,6 +23,7 @@ import { computed, ref } from 'vue'
 import Sidebar from './Sidebar.vue'
 import { mountWithI18n } from '@/test/mount'
 import { routerLinkStub } from '@/test/stubs'
+import { clearAuthRequired, recordAuthRequired } from '@/composables/useConnectionState'
 
 const state = vi.hoisted(() => ({
   problems: [] as { severity: 'danger' | 'warn' }[],
@@ -132,6 +133,25 @@ describe('Sidebar attention badges', () => {
       expect(link(wrapper, name).findAll('.sidebar__count')).toHaveLength(0)
       expect(link(wrapper, name).attributes('aria-label')).toBe(name)
     }
+  })
+
+  // Counts read before the sign-in was lost describe a session that is gone.
+  it('hides every badge while the console needs a sign-in', async () => {
+    state.problems = [{ severity: 'warn' }]
+    state.needsAttention = 3
+    state.maintenanceCount = 1
+    recordAuthRequired('basic')
+
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(wrapper.findAll('.sidebar__count')).toHaveLength(0)
+    expect(link(wrapper, 'Workloads').attributes('aria-label')).toBe('Workloads')
+
+    clearAuthRequired()
+    await flushPromises()
+
+    expect(link(wrapper, 'Workloads').find('.sidebar__count').text()).toBe('3')
   })
 
   // Warn by default, error when a counted item is itself at error severity.

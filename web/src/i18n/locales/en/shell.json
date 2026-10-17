@@ -7,6 +7,7 @@
       "connected": "Connected",
       "controllerUnreachable": "Controller unreachable",
       "degraded": "Degraded",
+      "authRequired": "Sign-in required",
       "statusAriaLabel": "Controller status: {state}. Open details.",
       "statusDialogLabel": "Controller status details",
       "statusTitle": "Controller connectivity — click for diagnostics",
@@ -56,6 +57,14 @@
         "light": "Light",
         "dark": "Dark"
       }
+    },
+    "auth": {
+      "heading": "Sign-in required",
+      "basic": "The controller no longer accepts this session. Sign in to continue; this page reconnects without a reload.",
+      "proxy": "Sign in through your proxy; this page reconnects by itself.",
+      "bearer": "This controller accepts API tokens only, and the console cannot sign in with one. Use the API, or a controller in local_admin or reverse_proxy mode.",
+      "signIn": "Sign in",
+      "checkAgain": "Check again"
     },
     "sidebar": {
       "mainNav": "Main navigation",

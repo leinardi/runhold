@@ -26,7 +26,7 @@ import { __resetRuntimePanel, openRuntimePanel } from '@/composables/useRuntimeP
 
 const invalidateQueries = vi.fn().mockResolvedValue(undefined)
 const isUnreachable = ref(false)
-const connectionState = ref<'connected' | 'degraded' | 'unreachable'>('connected')
+const connectionState = ref<'connected' | 'degraded' | 'unauthenticated' | 'unreachable'>('connected')
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/workloads', name: 'workloads', params: {} }),
@@ -40,6 +40,7 @@ const refreshControllerStatus = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useControllerProbe', () => ({ controllerStatus: ref(null), refreshControllerStatus }))
 
 vi.mock('@/composables/useConnectionState', () => ({
+  isAuthRequired: { value: false },
   useConnectionState: () => ({
     isUnreachable,
     connectionState,
@@ -169,9 +170,9 @@ describe('Topbar controller health', () => {
   })
 })
 
-// Three states, three appearances. A degraded controller is answering, so painting it in danger
+// Each state has its own appearance. A degraded controller is answering, so painting it in danger
 // tokens beside a working console would send an operator looking for an outage that is not there.
-describe('Topbar three-state health indicator', () => {
+describe('Topbar health indicator states', () => {
   beforeEach(() => {
     isUnreachable.value = false
     connectionState.value = 'connected'
@@ -180,6 +181,8 @@ describe('Topbar three-state health indicator', () => {
   it.each([
     ['connected', 'Connected', false, false],
     ['degraded', 'Degraded', false, true],
+    // A sign-in the console needs is not an outage: warn tokens, and it says what is needed.
+    ['unauthenticated', 'Sign-in required', false, true],
     ['unreachable', 'Controller unreachable', true, false],
   ] as const)('renders %s', (state, label, bad, degraded) => {
     connectionState.value = state

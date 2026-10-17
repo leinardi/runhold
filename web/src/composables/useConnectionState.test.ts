@@ -17,20 +17,25 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  authScheme,
+  clearAuthRequired,
   connectionState,
   controllerHealthy,
+  isAuthRequired,
   heartbeatOverdue,
   isReconnecting,
   isUnreachable,
   recordHeartbeat,
   recordProbeFailure,
+  recordAuthRequired,
   recordProbeSuccess,
   recordRestAnswered,
   recordRestError,
   recordRestSuccess,
+  registerSessionRecovery,
   streamConnected,
   streamDegraded,
 } from './useConnectionState'
@@ -39,6 +44,8 @@ import {
 // from whatever the previous one left behind. recordRestSuccess is what clears the error and probe
 // history, which is the same thing a working request does in production.
 function reset(): void {
+  clearAuthRequired()
+  registerSessionRecovery(() => undefined)
   streamConnected.value = true
   isReconnecting.value = false
   heartbeatOverdue.value = false
@@ -171,5 +178,49 @@ describe('connectionState', () => {
     recordRestAnswered()
 
     expect(connectionState.value).toBe('connected')
+  })
+})
+
+describe('connectionState while a sign-in is needed', () => {
+  beforeEach(reset)
+
+  it('is unauthenticated, ranked above degraded and below unreachable', () => {
+    streamConnected.value = false
+    recordAuthRequired('basic')
+
+    expect(connectionState.value).toBe('unauthenticated')
+    expect(isAuthRequired.value).toBe(true)
+    expect(authScheme.value).toBe('basic')
+    expect(streamDegraded.value).toBe(false)
+
+    recordProbeFailure('timeout', 2_000)
+
+    expect(connectionState.value).toBe('unreachable')
+  })
+
+  // A 200 on some endpoint proves the controller answered, not who it answered for: only session
+  // recovery, which asks /api/me, may end the state.
+  it.each([
+    ['a REST success', () => recordRestSuccess()],
+    ['a probe success', () => recordProbeSuccess(true)],
+  ])('asks for session recovery on %s and does not clear the flag', (_name, succeed) => {
+    const recover = vi.fn()
+    registerSessionRecovery(recover)
+    recordAuthRequired('proxy')
+
+    succeed()
+
+    expect(recover).toHaveBeenCalledTimes(1)
+    expect(isAuthRequired.value).toBe(true)
+    expect(connectionState.value).toBe('unauthenticated')
+  })
+
+  it('asks for nothing while signed in', () => {
+    const recover = vi.fn()
+    registerSessionRecovery(recover)
+
+    recordRestSuccess()
+
+    expect(recover).not.toHaveBeenCalled()
   })
 })

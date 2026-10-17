@@ -22,6 +22,7 @@ import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from './App.vue'
 import { router } from './router'
 import { i18n } from './i18n'
+import { ApiError } from './api/errors'
 import './styles/main.css'
 
 const app = createApp(App)
@@ -35,7 +36,10 @@ app.use(VueQueryPlugin, {
         // Stated rather than inherited: the console now derives "unreachable" from failed REST
         // calls, and how many times a query retries before it reports failure is part of how long
         // that verdict takes to appear. TanStack's default is three retries with backoff.
-        retry: 2,
+        // A 4xx, or a sign-in the console needs, is an answer: asking again gets the same one, and
+        // only delays the state the answer should produce.
+        retry: (failureCount, error) => failureCount < 2
+          && !(error instanceof ApiError && (error.failure === 'rejected' || error.failure === 'auth-required')),
       },
     },
   },

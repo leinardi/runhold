@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { useProblems } from '@/composables/useProblems'
 import { useMaintenanceAttention } from '@/composables/useMaintenanceAttention'
 import { listWorkloads, workloadKeys } from '@/api/workloads'
+import { isAuthRequired } from '@/composables/useConnectionState'
 
 export function useSidebarAttention() {
   const { t } = useI18n()
@@ -71,6 +72,9 @@ export function useSidebarAttention() {
   })
 
   function badgeFor(routeName: string): { count: number; error: boolean } | null {
+    // Counts read before the sign-in was lost describe a session that is gone.
+    if (isAuthRequired.value) return null
+
     const badge = attention.value[routeName]
     // Never a zero badge: the badge exists to say something is wrong, and a 0 says nothing.
     if (!badge || badge.count === 0) return null

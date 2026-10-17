@@ -125,9 +125,10 @@ the degradation rules.
 The topbar holds exactly five elements:
 
 - **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller
-  status (connected / degraded / unreachable), with `degraded` on warn tokens: the controller is
-  answering while something behind it is not, which is a different thing from an outage and must not
-  be painted like one. As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`,
+  status (connected / degraded / sign-in required / unreachable), with `degraded` and
+  `sign-in required` on warn tokens: the controller is answering while something behind it is not,
+  or answering and asking who the console is, and neither is an outage nor must be painted like
+  one. As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`,
   Esc closes and returns focus) opening the controller diagnostics popover, which states the facts
   the indicator is derived from: **Controller readiness** (database, version, uptime, audit sinks),
   **Event stream** (state, last heartbeat, retry countdown while backing off), **Cached data** (the
@@ -145,7 +146,7 @@ The topbar holds exactly five elements:
 
   - **No response at all** (a refused socket, DNS, a probe timeout): unreachable.
   - **A 401, or a redirect to a sign-in page:** the controller answered and the console needs a
-    sign-in; not degraded.
+    sign-in; not degraded, and the console enters the sign-in required state below.
   - **Any other 4xx** (a missing workload, a conflict, a role that may not act): the controller
     answered; not degraded.
   - **A 5xx whose error envelope says `internal_error`:** the controller's own failure; degraded.
@@ -158,6 +159,20 @@ The topbar holds exactly five elements:
   The health probe adds its own rules: a probe that got no status answer because of a 4xx
   other than 401, or of a 5xx with an envelope code other than `internal_error`, leaves the console
   degraded, and one that got a 5xx with no envelope marks the controller unreachable.
+
+  **Sign-in required.** It ranks below unreachable and above degraded. While it holds, the page
+  area shows a sign-in state instead of the page, the sidebar hides its attention badges, and the
+  copy follows the scheme that challenged: HTTP Basic offers **Sign in**, which brings the
+  browser's own prompt back; a reverse proxy says to sign in through the proxy and that the page
+  reconnects by itself; an `api_tokens` controller says the console cannot sign in at all (D-4).
+  Entering it closes the runtime panel (which detaches a terminal without ending its shell and stops
+  a log stream), closes the command palette and suspends the event stream, and none of them can be
+  reopened until it ends. No ordinary success ends it, because a 200 says the controller answered,
+  not who for: any success — the health probe's included, which keeps polling every 10 s — asks
+  `/api/me` instead. Once `/api/me` answers, the console takes that identity and role, drops every
+  cached query fetched under the old one, and only then leaves the state and reconnects the event
+  stream; nothing that was open is reopened. A 401 there keeps the state, and any other failure is
+  read by the rules above, never as signed out.
 - **Search / command palette trigger** — a combined input that opens both global search and the
   command palette. See [Command palette and search](command-search.md).
 - **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an

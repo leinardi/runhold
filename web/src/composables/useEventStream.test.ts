@@ -659,3 +659,129 @@ describe('useEventStream reconnect behavior', () => {
     expect(mockIsReconnecting.value).toBe(true)
   })
 })
+
+describe('useEventStream sign-in suspension', () => {
+  let wrapper: ReturnType<typeof mount>
+  let stream: typeof import('./useEventStream')
+  const wsInstances: MockWs[] = []
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    vi.resetModules()
+    wsInstances.length = 0
+    lastWs = null
+    mockTickets.issued = 0
+    mockTickets.fail = false
+    mockIsConnected.value = false
+    mockIsReconnecting.value = false
+
+    class TrackingWebSocket extends MockWebSocket {
+      constructor(url: string) {
+        super(url)
+        wsInstances.push(lastWs!)
+      }
+    }
+    vi.stubGlobal('WebSocket', TrackingWebSocket)
+
+    stream = await import('./useEventStream')
+    wrapper = mount(
+      defineComponent({
+        setup() { stream.useEventStream() },
+        template: '<div/>',
+      }),
+      { attachTo: document.body },
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    lastWs!.onopen!(new Event('open'))
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  async function refuseNextTicket(): Promise<void> {
+    const { ApiError } = await import('@/api/errors')
+    mockCreateStreamTicket.mockImplementationOnce(() => Promise.reject(new ApiError(401, 'unauthorized', 'sign in')))
+  }
+
+  // A refused ticket is a sign-in, not a flaky stream: retrying would only ask again as nobody.
+  it('stops on a ticket 401 and reconnects exactly once on recovery', async () => {
+    await refuseNextTicket()
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(mockIsReconnecting.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+
+    stream.resumeEventStream()
+    await vi.advanceTimersByTimeAsync(0)
+    lastWs!.onopen!(new Event('open'))
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(3)
+    expect(wsInstances).toHaveLength(2)
+    expect(mockIsConnected.value).toBe(true)
+  })
+
+  // An ordinary request's 401 suspends a healthy stream: its socket goes, and neither its close nor
+  // a ticket already on its way brings it back.
+  it('closes a connected stream and lets nothing reconnect it', async () => {
+    const socket = lastWs!
+
+    stream.suspendEventStream()
+
+    expect(socket.close).toHaveBeenCalled()
+    expect(mockIsConnected.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(600_000)
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(1)
+    expect(wsInstances).toHaveLength(1)
+  })
+
+  it('opens nothing for a ticket that was already in flight when the stream was suspended', async () => {
+    let release: (ticket: { ticket: string; route: 'events'; expiresAt: string }) => void = () => {}
+    mockCreateStreamTicket.mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
+
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+
+    stream.suspendEventStream()
+    release({ ticket: 'tk-late', route: 'events', expiresAt: '' })
+    await vi.advanceTimersByTimeAsync(600_000)
+
+    expect(wsInstances).toHaveLength(1)
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens one socket for two concurrent resumes', async () => {
+    stream.suspendEventStream()
+
+    stream.resumeEventStream()
+    stream.resumeEventStream()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2)
+    expect(wsInstances).toHaveLength(2)
+  })
+
+  it('opens nothing for a resume after the last consumer left', async () => {
+    stream.suspendEventStream()
+    wrapper.unmount()
+
+    stream.resumeEventStream()
+    await vi.advanceTimersByTimeAsync(600_000)
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(1)
+    expect(wsInstances).toHaveLength(1)
+  })
+})

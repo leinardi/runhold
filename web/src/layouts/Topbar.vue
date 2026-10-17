@@ -92,8 +92,8 @@ watch(statusOpen, (open) => {
 
 const healthLabel = computed(() => {
   if (isUnreachable.value) return t('shell.topbar.controllerUnreachable')
+  if (connectionState.value === 'unauthenticated') return t('shell.topbar.authRequired')
   if (connectionState.value === 'degraded') return t('shell.topbar.degraded')
-
   return t('shell.topbar.connected')
 })
 
@@ -161,7 +161,7 @@ function cycleTheme() {
           class="topbar__health"
           :class="{
             'topbar__health--bad': isUnreachable,
-            'topbar__health--degraded': connectionState === 'degraded',
+            'topbar__health--degraded': connectionState === 'degraded' || connectionState === 'unauthenticated',
           }"
           type="button"
           aria-haspopup="dialog"

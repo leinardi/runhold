@@ -37,6 +37,8 @@ const mockIsAdmin = ref(true)
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: mockIsAdmin, isSessionPending: ref(false) }),
+  useSessionRecovery: vi.fn(),
+  recoverSession: vi.fn(),
 }))
 
 vi.mock('@/composables/useOfflineAgents', () => ({
@@ -51,12 +53,16 @@ vi.mock('@/composables/useSidebar', () => ({
   useSidebar: () => ({ collapsed: ref(false), mobileOpen: ref(false), closeMobile: vi.fn() }),
 }))
 vi.mock('@/composables/useKeyboardNav', () => ({ useKeyboardNav: vi.fn() }))
-vi.mock('@/composables/useEventStream', () => ({ useEventStream: vi.fn() }))
+vi.mock('@/composables/useEventStream', () => ({ useEventStream: vi.fn(), suspendEventStream: vi.fn() }))
 const mockIsUnreachable = ref(false)
 const mockIsReconnecting = ref(false)
 const mockRetryAt = ref<number | null>(null)
+const authMocks = vi.hoisted(() => ({ required: { value: false } }))
 vi.mock('@/composables/useConnectionState', () => ({
+  isAuthRequired: authMocks.required,
   useConnectionState: () => ({
+    isAuthRequired: authMocks.required,
+    authScheme: { value: 'basic' },
     isUnreachable: mockIsUnreachable,
     streamDegraded: ref(false),
     isReconnecting: mockIsReconnecting,
