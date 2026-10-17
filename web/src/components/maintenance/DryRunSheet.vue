@@ -85,7 +85,7 @@ const isPrune = computed(() => props.job?.type === 'prune')
 
 const blastHeadline = computed(() => {
   if (!report.value) return ''
-  if (isPrune.value) return pruneBlastHeadline(report.value)
+  if (isPrune.value) return pruneBlastHeadline(report.value, report.value.prunePolicy)
   const summary = report.value.summary
   if (!summary) return ''
   return t('maintenance.dryRun.blast', { would: summary.updated, scanned: summary.scanned })
@@ -184,7 +184,7 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
                 <li v-if="isPrune">
                   {{ t('maintenance.dryRun.noteNeverTouched') }}
                 </li>
-                <li>{{ t('dialogs.confirm.iacNote') }}</li>
+                <li>{{ t('maintenance.dryRun.noteIac') }}</li>
               </ul>
             </template>
           </div>

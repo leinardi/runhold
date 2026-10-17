@@ -125,7 +125,8 @@ const rows = computed(() => {
       ? []
       : [{
           k: t('maintenance.detail.fields.workloads'),
-          v: t('maintenance.detail.fields.workloadsValue', { count: job.workloadCount, nodes: job.targetNodes.length }),
+          // Pluralised on the node count, the noun the plural belongs to: "18 across 1 node".
+          v: t('maintenance.detail.fields.workloadsValue', { workloads: job.workloadCount, count: job.targetNodes.length }, job.targetNodes.length),
           mono: true,
         }]),
     ...nodesRow.value,

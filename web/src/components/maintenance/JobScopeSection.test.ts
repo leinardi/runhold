@@ -62,6 +62,17 @@ describe('JobScopeSection', () => {
     expect(kv(wrapper)['What a refresh is']).toMatch(/^Pulls the new digest for the same declared reference/)
   })
 
+  // The plural belongs to the nodes, so it follows their count, not the workloads' (QA-38).
+  it.each([
+    [18, 1, '18 across 1 node'],
+    [1, 2, '1 across 2 nodes'],
+  ])('counts %i workloads across %i node(s) in the right number', (workloadCount, nodeCount, want) => {
+    const targetNodes = Array.from({ length: nodeCount }, (_, idx) => ({ nodeId: `n${idx}`, hostname: `host-${idx}`, agentState: 'online' as const }))
+    const wrapper = mountWithI18n(JobScopeSection, { props: { job: makeJob({ workloadCount, targetNodes }) } })
+
+    expect(kv(wrapper)['Workloads']).toBe(want)
+  })
+
   it('names the target kinds and labels a filtered job takes', () => {
     const wrapper = mountWithI18n(JobScopeSection, {
       props: {

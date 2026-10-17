@@ -41,11 +41,15 @@ export function usePruneCopy() {
   // Written out rather than built from the category name: a key assembled at runtime is invisible
   // to the i18n lint, which is what keeps an unused or missing message from going unnoticed.
   // fallow-ignore-next-line complexity
-  function categoryLabel(category: (typeof PRUNE_CATEGORIES)[number]): string {
+  function categoryLabel(category: (typeof PRUNE_CATEGORIES)[number], policy: PrunePolicy | null | undefined): string {
     switch (category) {
       case 'containers': return t('maintenance.prune.blast.label.containers')
       case 'networks': return t('maintenance.prune.blast.label.networks')
-      case 'images': return t('maintenance.prune.blast.label.images')
+      // A dangling-only policy deletes untagged layers, not every image no container uses: "unused"
+      // would promise a sweep the run does not make.
+      case 'images': return policy && !policy.allImages
+        ? t('maintenance.prune.blast.label.danglingImages')
+        : t('maintenance.prune.blast.label.images')
       case 'buildCache': return t('maintenance.prune.blast.label.buildCache')
       case 'volumes': return t('maintenance.prune.blast.label.volumes')
     }
@@ -57,7 +61,7 @@ export function usePruneCopy() {
    * castor, pollux, and rhea · ~11.1 GB reclaimable · helios skipped: agent offline.").
    */
   // fallow-ignore-next-line complexity
-  function pruneBlastHeadline(run: MaintenanceRun): string {
+  function pruneBlastHeadline(run: MaintenanceRun, policy: PrunePolicy | null | undefined): string {
     const targets = run.targets ?? []
     const totals = aggregatePruneResult(targets)
     const parts = PRUNE_CATEGORIES.filter(cat => totals[cat] && totals[cat].count > 0).map((cat) => {
@@ -65,7 +69,7 @@ export function usePruneCopy() {
 
       return cat === 'buildCache'
         ? t('maintenance.prune.blast.buildCache', { size: formatBytes(entry.spaceReclaimed) })
-        : t('maintenance.prune.blast.category', { count: entry.count, label: categoryLabel(cat) })
+        : t('maintenance.prune.blast.category', { count: entry.count, label: categoryLabel(cat, policy) })
     })
 
     const wouldNodes = targets.filter(target => target.result === 'would_prune').map(target => target.service)

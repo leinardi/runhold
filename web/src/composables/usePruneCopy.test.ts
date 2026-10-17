@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { defineComponent } from 'vue'
-import type { MaintenanceRun } from '@/api/maintenance'
+import type { MaintenanceRun, PrunePolicy } from '@/api/maintenance'
 import { usePruneCopy } from '@/composables/usePruneCopy'
 import { mountWithI18n } from '@/test/mount'
 
@@ -43,31 +43,49 @@ function run(targets: unknown[]): MaintenanceRun {
   return { targets } as unknown as MaintenanceRun
 }
 
+function policy(allImages: boolean): PrunePolicy {
+  return { until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages, volumes: false }
+}
+
 describe('pruneBlastHeadline', () => {
   it('names categories, nodes, total reclaimable, and offline skips', () => {
     const headline = pruneCopy().pruneBlastHeadline(run([
       { service: 'castor', result: 'would_prune', prune: { containers: { count: 3, spaceReclaimed: 400_000_000 } } },
       { service: 'helios', result: 'failed', detail: 'agent offline' },
-    ]))
+    ]), policy(false))
 
     expect(headline).toBe('Would delete 3 stopped containers across castor · ~400.0 MB reclaimable · helios skipped: agent offline')
+  })
+
+  // A dangling-only policy deletes untagged layers; "unused images" would promise every image no
+  // container uses (QA-38). Without a policy to read, the headline cannot narrow it.
+  it.each([
+    [policy(false), '27 dangling images'],
+    [policy(true), '27 unused images'],
+    [undefined, '27 unused images'],
+  ])('names images by what the policy deletes (%#)', (prunePolicy, want) => {
+    const headline = pruneCopy().pruneBlastHeadline(run([
+      { service: 'castor', result: 'would_prune', prune: { images: { count: 27, spaceReclaimed: 1_000_000_000 } } },
+    ]), prunePolicy)
+
+    expect(headline).toBe(`Would delete ${want} across castor · ~1.0 GB reclaimable`)
   })
 
   it('names build cache by the space it holds rather than by a count', () => {
     const headline = pruneCopy().pruneBlastHeadline(run([
       { service: 'castor', result: 'would_prune', prune: { buildCache: { count: 12, spaceReclaimed: 1_800_000_000 } } },
-    ]))
+    ]), policy(false))
 
     expect(headline).toBe('Would delete 1.8 GB of build cache across castor · ~1.8 GB reclaimable')
   })
 
   it('reports nothing to prune when no target has anything to remove', () => {
-    expect(pruneCopy().pruneBlastHeadline(run([{ service: 'castor', result: 'would_prune' }])))
+    expect(pruneCopy().pruneBlastHeadline(run([{ service: 'castor', result: 'would_prune' }]), policy(false)))
       .toBe('Nothing to prune on any targeted node.')
   })
 
   it('says which node was skipped when there is nothing to prune on the rest', () => {
-    expect(pruneCopy().pruneBlastHeadline(run([{ service: 'helios', result: 'failed' }])))
+    expect(pruneCopy().pruneBlastHeadline(run([{ service: 'helios', result: 'failed' }]), policy(false)))
       .toBe('Nothing to prune · helios skipped: agent offline')
   })
 })

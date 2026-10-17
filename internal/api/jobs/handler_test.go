@@ -392,7 +392,7 @@ func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {
 
 	prune := body.Items[1]
 	require.NotNil(t, prune.PrunePolicy, "the prune job must always echo its configured policy")
-	assert.Equal(t, "168h0m0s", prune.PrunePolicy.Until)
+	assert.Equal(t, "168h", prune.PrunePolicy.Until)
 	assert.True(t, prune.PrunePolicy.Containers)
 	assert.False(t, prune.PrunePolicy.Volumes)
 }

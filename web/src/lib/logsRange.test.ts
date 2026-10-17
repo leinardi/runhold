@@ -17,8 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { describeLogsRange, logsWindow } from './logsRange'
+import { datetimeFormats } from '@/i18n'
+import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
 const t = (key: string) => `<${key}>`
 
@@ -37,6 +39,23 @@ describe('describeLogsRange', () => {
 
   it('names a custom window by its two ends', () => {
     expect(describeLogsRange({ from, to }, null, t)).toMatch(/^[^<]+ -> [^<]+$/)
+  })
+
+  describe('under a non-English browser locale', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('spells both ends in the UI locale', () => {
+      useBrowserLocale('it-IT')
+      const octFrom = new Date('2026-10-16T08:00:00Z')
+      const octTo = new Date('2026-10-16T09:30:00Z')
+      const short = datetimeFormats.en.short
+
+      expect(describeLogsRange({ from: octFrom, to: octTo }, null, t))
+        .toBe(`${inUiLocale(octFrom, short)} -> ${inUiLocale(octTo, short)}`)
+      expect(describeLogsRange({ from: octFrom, to: octTo }, null, t)).not.toContain('ott')
+    })
   })
 })
 

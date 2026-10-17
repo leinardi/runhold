@@ -994,3 +994,36 @@ func TestRunner_Run_Prune_ScheduledTriggerIgnoresOverride(t *testing.T) {
 		)
 	}
 }
+
+// TestNewPrunePolicySummary_UntilReadsAsConfigured: the age filter is shown to an operator, who
+// configured "168h", not "168h0m0s". Only trailing zero units are dropped, so the result still
+// parses back to the same duration.
+func TestNewPrunePolicySummary_UntilReadsAsConfigured(t *testing.T) {
+	t.Parallel()
+
+	cases := map[time.Duration]string{
+		168 * time.Hour:                            "168h",
+		90 * time.Minute:                           "1h30m",
+		10 * time.Minute:                           "10m",
+		45 * time.Second:                           "45s",
+		time.Hour + 5*time.Second:                  "1h0m5s",
+		2*time.Hour + 10*time.Minute + time.Second: "2h10m1s",
+		0: "",
+	}
+
+	for until, want := range cases {
+		got := maintenance.NewPrunePolicySummary(config.PrunePolicyConfig{Until: until}).Until
+		if got != want {
+			t.Errorf("until %v: got %q, want %q", until, got, want)
+		}
+
+		if want == "" {
+			continue
+		}
+
+		parsed, err := time.ParseDuration(got)
+		if err != nil || parsed != until {
+			t.Errorf("until %v: %q parses back as %v (%v)", until, got, parsed, err)
+		}
+	}
+}

@@ -123,6 +123,23 @@ export default [
     },
   },
   {
+    // A date spelled in the browser's locale is the drift theming-and-i18n.md rules out: with no
+    // locale, or an empty list, toLocale*String follows the browser, not the UI. Dates go through
+    // formatDateAs (lib/dateFormat.ts) and the i18n datetimeFormats instead. Tests may still call
+    // these to build what a browser-locale rendering would have looked like.
+    files: ['src/**/*.vue', 'src/**/*.ts'],
+    ignores: ['src/test/**', 'src/**/*.test.ts', 'src/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.length=0]',
+        message: 'Format dates through formatDateAs (lib/dateFormat.ts), in the UI locale, not the browser\'s.',
+      }, {
+        selector: 'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/] > ArrayExpression.arguments:first-child[elements.length=0]',
+        message: 'An empty locale list is the browser\'s locale: format dates through formatDateAs (lib/dateFormat.ts).',
+      }],
+    },
+  },
+  {
     files: ['src/**/*.vue', 'src/**/*.ts'],
     ignores: [...unbudgetedFiles, ...budgetedFiles],
     rules: {

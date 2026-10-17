@@ -20,6 +20,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatUtcDate, formatUtcStamp } from './useTimeFormat'
+import { datetimeFormats } from '@/i18n'
+import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
 describe('useTimeFormat utility and composables', () => {
   beforeEach(() => {
@@ -40,11 +42,31 @@ describe('useTimeFormat utility and composables', () => {
   })
 
   describe('formatDateTimeWithZone', () => {
-    it('includes the local timezone in the formatting options', () => {
-      const toLocaleString = vi.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('Jun 7, 2026, 12:00:00 PM UTC')
+    it('names the timezone, in the UI locale whatever the browser speaks', () => {
+      useBrowserLocale('it-IT')
+      const iso = '2026-10-16T12:00:00Z'
 
-      expect(formatDateTimeWithZone('2026-06-07T12:00:00Z')).toBe('Jun 7, 2026, 12:00:00 PM UTC')
-      expect(toLocaleString).toHaveBeenCalledWith([], expect.objectContaining({ timeZoneName: 'short' }))
+      expect(formatDateTimeWithZone(iso)).toBe(inUiLocale(iso, datetimeFormats.en.withZone))
+      expect(formatDateTimeWithZone(iso)).toContain('Oct')
+      expect(formatDateTimeWithZone(iso)).not.toContain('ott')
+    })
+  })
+
+  // An English console reads its dates in English, even in an Italian browser (QA-33).
+  describe('under a non-English browser locale', () => {
+    it('spells absolute times in the UI locale', () => {
+      useBrowserLocale('it-IT')
+      const iso = '2026-10-16T14:05:30Z'
+
+      expect(formatDateTime(iso)).toBe(inUiLocale(iso, datetimeFormats.en.dateTime))
+      expect(formatDateTime(iso)).not.toBe(new Date(iso).toLocaleString())
+    })
+
+    it('reads a time still to come from the catalog', () => {
+      useBrowserLocale('it-IT')
+      const base = new Date('2026-06-07T12:00:00Z').getTime()
+
+      expect(formatRelative(base + 3 * 3600 * 1000, base)).toBe('in 3h')
     })
   })
 
@@ -199,10 +221,10 @@ describe('time format contracts reproduce the former local copies', () => {
   // and time; ResourcesPage fmtDate the locale date alone. Both rendered a missing value as a dash.
   it('formats absolute times the way the former fmtDate copies did', () => {
     const iso = '2026-06-07T11:58:30Z'
-    expect(formatDateTime(iso)).toBe(new Date(iso).toLocaleString())
-    expect(formatDateTime(iso, { dateOnly: true })).toBe(new Date(iso).toLocaleDateString())
+    expect(formatDateTime(iso)).toBe(inUiLocale(iso, datetimeFormats.en.dateTime))
+    expect(formatDateTime('not-a-date')).toBe('Invalid Date')
     expect(formatDateTime(null)).toBe('—')
-    expect(formatDateTime(undefined, { dateOnly: true })).toBe('—')
+    expect(formatDateTime(undefined)).toBe('—')
     expect(formatDateTime('')).toBe('—')
   })
 

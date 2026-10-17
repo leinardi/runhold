@@ -17,17 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { formatDateAs } from '@/lib/dateFormat'
 import type { DateRangeValue } from '@/lib/pickers'
 
 type Translate = (key: string) => string
 
 function shortDateTime(value: Date): string {
-  return value.toLocaleString([], {
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    month: 'short',
-  })
+  return formatDateAs(value, 'short')
 }
 
 // What the Logs stream header calls a committed range: a preset by its name, a custom window by its

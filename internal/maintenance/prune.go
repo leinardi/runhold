@@ -395,10 +395,26 @@ func NewPrunePolicySummary(policy config.PrunePolicyConfig) PrunePolicySummary {
 	}
 
 	if policy.Until > 0 {
-		summary.Until = policy.Until.String()
+		summary.Until = compactDuration(policy.Until)
 	}
 
 	return summary
+}
+
+// compactDuration spells a duration the way an operator configures it and reads it back: 168h,
+// 1h30m, 45s. time.Duration's own String always carries the zero minutes and seconds ("168h0m0s").
+// Only trailing zero units go, so 1h0m5s keeps its 0m and the result still parses back.
+func compactDuration(duration time.Duration) string {
+	text := duration.String()
+	if strings.HasSuffix(text, "m0s") {
+		text = strings.TrimSuffix(text, "0s")
+	}
+
+	if strings.HasSuffix(text, "h0m") {
+		text = strings.TrimSuffix(text, "0m")
+	}
+
+	return text
 }
 
 // NodePrunePlan is the node-scoped prune preview response (maintenance.md §10.6; ui/maintenance.md

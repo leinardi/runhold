@@ -95,7 +95,12 @@ Frontend code must still wrap every user-visible string in the project's i18n he
 - Keys are namespaced by surface: `workloads.list.columns.name`, `actions.preflight.confirm`,
   `errors.connection.lost`, etc.
 - Date, time, and number formatting goes through the i18n helper as well, even though the default
-  locale is `en` — this prevents `toLocaleString()` drift between components.
+  locale is `en` — this prevents `toLocaleString()` drift between components. Dates are printed in
+  the UI's locale, never the browser's: an English console in an Italian browser reads "Oct 16",
+  not "16 ott". The named formats (`short`, `dateTime`, `time`, `withZone`) are the i18n
+  `datetimeFormats`, applied through `formatDateAs` (`web/src/lib/dateFormat.ts`); the timezone
+  stays the viewer's own. An ESLint rule refuses `toLocale*String` with no locale, or an empty
+  list, in production code.
 - Pluralisation and gender are handled by the helper; do not concatenate strings.
 
 ### What does **not** need wrapping

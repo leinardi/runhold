@@ -22,6 +22,8 @@ import type { ComputedRef } from 'vue'
 import { useIntervalFn, useNow } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 import { coarseUptime } from '@/lib/duration'
+import { formatDateAs } from '@/lib/dateFormat'
+import { i18n } from '@/i18n'
 
 type TimeInput = string | number | Date
 
@@ -33,20 +35,19 @@ function isMissing(value: TimeInput | null | undefined): value is null | undefin
 }
 
 /**
- * Absolute time contract: the viewer's locale date and time, or the date alone with dateOnly. A
- * missing value (null, undefined or an empty string) renders as an em dash; an unparseable one as
- * the browser's "Invalid Date".
+ * Absolute time contract: the date and time to the second, in the viewer's timezone and the UI's
+ * locale (never the browser's). A missing value (null, undefined or an empty string) renders as an
+ * em dash; an unparseable one as "Invalid Date".
  */
-export function formatDateTime(dateVal: TimeInput | null | undefined, options: { dateOnly?: boolean } = {}): string {
+export function formatDateTime(dateVal: TimeInput | null | undefined): string {
   if (isMissing(dateVal)) return MISSING
-  const date = new Date(dateVal)
-  return options.dateOnly ? date.toLocaleDateString() : date.toLocaleString()
+  return formatDateAs(dateVal, 'dateTime')
 }
 
 /**
  * Calendar date contract: the UTC date as YYYY-MM-DD. The date is stated, not localized, so it reads
- * the same in every timezone and locale — formatDateTime's dateOnly would move it a day for a viewer
- * far enough from UTC and spell it per locale. A missing value renders as an em dash; an unparseable
+ * the same in every timezone and locale — a local date would move it a day for a viewer far enough
+ * from UTC. A missing value renders as an em dash; an unparseable
  * one as "Invalid Date", as formatDateTime does, rather than letting toISOString throw.
  */
 export function formatUtcDate(dateVal: TimeInput | null | undefined): string {
@@ -71,25 +72,18 @@ export function formatUtcStamp(dateVal: TimeInput | null | undefined, options: {
 }
 
 export function formatDateTimeWithZone(dateVal: string | number | Date): string {
-  return new Date(dateVal).toLocaleString([], {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZoneName: 'short',
-  })
+  return formatDateAs(dateVal, 'withZone')
 }
 
 // A time still to come, as a schedule reads it: "in 12h". Rounded to the nearest unit, so a run due
 // in 11h55m reads "in 12h" — the hour it is due in — rather than an hour that has nearly passed.
 function formatAhead(ms: number): string {
+  const { t } = i18n.global
   const mins = Math.round(ms / 60_000)
-  if (mins < 60) return `in ${mins}m`
+  if (mins < 60) return t('common.ahead.minutes', { n: mins })
   const hours = Math.round(ms / 3_600_000)
-  if (hours < 24) return `in ${hours}h`
-  return `in ${Math.round(ms / 86_400_000)}d`
+  if (hours < 24) return t('common.ahead.hours', { n: hours })
+  return t('common.ahead.days', { n: Math.round(ms / 86_400_000) })
 }
 
 /**

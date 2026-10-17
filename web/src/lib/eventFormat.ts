@@ -17,8 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { formatDateAs } from '@/lib/dateFormat'
+
 export function fmtEventTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return formatDateAs(dateStr, 'time')
 }
 
 export function eventKind(result: string): 'ok' | 'danger' | 'warn' | 'unknown' {

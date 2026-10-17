@@ -17,8 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { fmtEventTime, eventKind } from './eventFormat'
+import { datetimeFormats } from '@/i18n'
+import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
 describe('fmtEventTime', () => {
   it('returns a formatted time string', () => {
@@ -30,6 +32,21 @@ describe('fmtEventTime', () => {
     const result = fmtEventTime('2024-01-15T08:05:00.000Z')
     expect(typeof result).toBe('string')
     expect(result.length).toBeGreaterThan(0)
+  })
+
+  describe('under a non-English browser locale', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    // A Japanese browser would write 14時30分-style times; the console keeps its own locale.
+    it('spells the time in the UI locale', () => {
+      useBrowserLocale('ja-JP')
+      const iso = '2024-06-01T14:30:00.000Z'
+
+      expect(fmtEventTime(iso)).toBe(inUiLocale(iso, datetimeFormats.en.time))
+      expect(fmtEventTime(iso)).toMatch(/[AP]M$/)
+    })
   })
 })
 

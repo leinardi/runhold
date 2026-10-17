@@ -198,10 +198,14 @@ describe('DryRunSheet', () => {
     await wrapper.setProps({ open: true, job: pruneJob })
     await flushPromises()
 
-    expect(sheetText()).toContain('Would delete 3 stopped containers, 5 unused images across castor')
+    // The policy is dangling-only, so the images are named for what it deletes.
+    expect(sheetText()).toContain('Would delete 3 stopped containers, 5 dangling images across castor')
     expect(sheetText()).toContain('helios skipped: agent offline')
     expect(sheetText()).toContain('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
     expect(sheetText()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
+    // Every dry run, Swarm or Compose, says IaC is untouched, not that Compose files are.
+    expect(sheetText()).toContain('IaC will not be affected.')
+    expect(sheetText()).not.toContain('Compose files')
 
     // Through Button, whose scoped .dl-btn rules a raw <button> with the same classes never gets.
     const runNowBtn = wrapper.findAllComponents(Button).find((b) => b.text().includes('Run now'))!

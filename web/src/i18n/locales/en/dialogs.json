@@ -2,7 +2,6 @@
   "dialogs": {
     "confirm": {
       "cancel": "Cancel",
-      "iacNote": "Runhold won't change your Compose files.",
       "whatWillHappen": {
         "jobRunPrune": {
           "objectsDeleted": "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed",

@@ -28,6 +28,11 @@
     },
     "sort": {
       "label": "Sort"
+    },
+    "ahead": {
+      "minutes": "in {n}m",
+      "hours": "in {n}h",
+      "days": "in {n}d"
     }
   }
 }
