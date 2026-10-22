@@ -67,6 +67,9 @@ func newAuthTestServerWithProxies(
 			Auth:      authCfg,
 			Inventory: config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 			Resources: config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+			// Enabled so the public-endpoint tests reach the real /metrics rather than the SPA
+			// fallback, which answers 404 in a tree without a web build.
+			Metrics: config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
 		},
 		audit.New(queries),
 		queries,
