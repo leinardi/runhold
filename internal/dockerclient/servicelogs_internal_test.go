@@ -303,8 +303,25 @@ func (src *readerSource) open(ctx context.Context, follow bool) (io.ReadCloser, 
 	src.follow = append(src.follow, follow)
 	src.mu.Unlock()
 
+	// The daemon serves a request without follow to the end of what it has and closes it, so a
+	// body that waits on the stream's context gets one that has already ended. Without this, a
+	// test whose until window closed before the stream opened would block forever rather than
+	// fail.
+	if !follow {
+		ended, cancel := context.WithCancel(ctx)
+		cancel()
+
+		ctx = ended
+	}
+
 	return src.body(ctx), nil
 }
+
+// untilWindow is how far ahead a test puts the until bound when it needs the deadline path. It has
+// to outlast the time between building the options and opening the stream, which under -race on a
+// loaded machine can exceed tens of milliseconds; a window that closes first opens the stream
+// without follow instead.
+const untilWindow = 200 * time.Millisecond
 
 func (src *readerSource) opened() []bool {
 	src.mu.Lock()
@@ -700,7 +717,7 @@ func TestStreamServiceLogs_UntilDeadlineReturnsNil(t *testing.T) {
 
 	for _, multiplexed := range []bool{true, false} {
 		src := &readerSource{body: blockingBody}
-		opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(20 * time.Millisecond)}
+		opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(untilWindow)}
 
 		err := runServiceStream(
 			t.Context(),
@@ -769,7 +786,7 @@ func TestStreamServiceLogs_ErrorAtDeadlineIsNotEOF(t *testing.T) {
 		src := &readerSource{body: afterDeadlineBody(tc.body)}
 		// Until is in the past as far as the line's stamp goes, but the window itself is still
 		// open when the stream starts, so the deadline path is the one taken.
-		opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(20 * time.Millisecond)}
+		opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(untilWindow)}
 
 		err := runServiceStream(t.Context(), src, tc.resolver, opts, false, (&collected{}).chunk)
 		if !errors.Is(err, tc.want) {
@@ -1185,7 +1202,7 @@ func TestStreamServiceLogs_LinesAtDeadlineStillAttributed(t *testing.T) {
 
 	good := serviceLine(testStamp, serviceDetails(testTaskA, testNode), "in window") + "\n"
 	src := &readerSource{body: afterDeadlineBody(good)}
-	opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(20 * time.Millisecond)}
+	opts := ServiceLogOptions{Follow: true, Until: time.Now().Add(untilWindow)}
 
 	var col collected
 
