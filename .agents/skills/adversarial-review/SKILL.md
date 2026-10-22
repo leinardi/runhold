@@ -189,8 +189,7 @@ that line retires and no more?
 ### (c) A new suppression has to show its work
 
 Any new `//nolint:`, `eslint-disable`, `fallow-ignore-*`, `# shellcheck disable=` or
-`# hadolint ignore=` is a standing decision to let a linter stay silent. The ratchet
-(`scripts/check-suppressions.sh`) proves only that the baseline moved deliberately; it cannot tell
+`# hadolint ignore=` is a standing decision to let a linter stay silent. Nothing mechanical tells
 whether the finding was unfixable or merely inconvenient.
 
 So demand the attempt: for a complexity or length rule, was the obvious extraction tried and what
@@ -223,7 +222,7 @@ Two contracts in this repository are written down twice and can disagree silentl
 ### (f) A meta-test that can no longer fail
 
 The tests under `test/` (and the script-driving ones beside them) guard claims the compiler cannot
-check: the suppression ratchet, the file budgets, the package map, the license headers, the SDK
+check: the package map, the license headers, the SDK
 boundary, the fallow gate, the Dockerfile pins. Try to make the guarded thing go wrong and see
 whether the test still notices. A test that passes because its input is empty, its rule never ran,
 its tool was skipped (a missing tool skips locally and fails only under `RUNHOLD_REQUIRE_TOOLS=1`,

@@ -139,12 +139,8 @@ find web/src \( -name '*.vue' -o -name '*.ts' \) \
   | grep -vE '(/components/ui/|/demo/|/test/|types\.gen\.ts|\.(test|spec)\.ts)' \
   | xargs wc -l | grep -v ' total$' | sort -rn | head -20
 
-# Per-rule suppression counts, and what moved since the previous milestone.
-cat .suppressions-baseline
-git diff "$PREVIOUS"..HEAD -- .suppressions-baseline
-
-# File budgets: how many entries are left, and whether any grew.
-git diff "$PREVIOUS"..HEAD -- .file-budgets
+# Suppressions added since the previous milestone, each to be read for its reason.
+git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(nolint:|eslint-disable|fallow-ignore-|shellcheck disable=|hadolint ignore=)'
 
 # Fix-per-file hotspots: which files keep needing repair.
 git log "$PREVIOUS"..HEAD --format='%H' --grep='^fix' --name-only \
@@ -156,18 +152,18 @@ make demo-parity-full
 make demo-parity-triage
 ```
 
-The frontend filter is the ceiling's own scope (AGENTS.md, "Frontend files have a line ceiling"):
-generated, vendored, demo-only and test code is excluded, so the list is files the budget rule
+The frontend filter is the ceiling's own scope (`max-lines` in `web/eslint.config.ts`):
+generated, vendored, demo-only and test code is excluded, so the list is files the ceiling
 would actually hold.
 
 What each one is for:
 
-- **Largest files** — the ceiling catches new files; it cannot catch a budgeted file that was
+- **Largest files** — the ceiling catches new files; it cannot catch an exempt file that was
   always too big. This is where a page or a manager that should have been split shows up.
-- **Per-rule suppression counts** — a count that only ever rises is a linter being switched off one
-  line at a time. A rule whose count grew this milestone deserves the question of why.
-- **File budgets** — entries should disappear over time. A milestone in which none did is one where
-  no long file got shorter.
+- **Suppressions added** — each one is a linter switched off for a line. Read every reason; one
+  that restates the rule rather than saying why the fix does not apply is a finding.
+- **The `max-lines` exempt list** in `web/eslint.config.ts` — entries should disappear over time.
+  A milestone in which none did is one where no long file got shorter.
 - **Fix-per-file hotspots** — a file that takes several `fix` commits per milestone is not
   unlucky. It is the file whose design is wrong, and it is worth more than its line count says.
 - **Demo parity** — an ordinary page edit runs only the default project, so drift in the other

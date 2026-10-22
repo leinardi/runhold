@@ -62,7 +62,7 @@ drained node is visible at all.
 
 ## The seams the split follows
 
-The page was 1,055 lines, and the ceiling in [`.file-budgets`](../../.file-budgets) is 400:
+The page was 1,055 lines, and the ceiling in `max-lines` (`web/eslint.config.ts`) is 400:
 
 - `useNodeDetailQueries` — what this node *is*: the projection, the one reachability answer every
   gated action reads, and the host readings the tiles show. Disk pressure is the verdict the

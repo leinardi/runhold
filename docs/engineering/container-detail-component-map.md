@@ -80,7 +80,7 @@ header already being the container's current state. Identity carries a `Name` ro
 
 ## The seams the split follows
 
-The page was 1,087 lines, and the ceiling in [`.file-budgets`](../../.file-budgets) is 400:
+The page was 1,087 lines, and the ceiling in `max-lines` (`web/eslint.config.ts`) is 400:
 
 - `useContainerDetailQueries` — what this container *is*: itself, the agent that answers for it, and
   the workload that owns it. The agent's reachability is derived once here, because the bar, the

@@ -18,8 +18,8 @@
  */
 
 // Package toolchain_test pins the repository's tooling, the properties of the checks it runs on
-// itself that are otherwise kept only by hand: the npm install policy, the file-budget ceiling in
-// the ESLint configuration, the dependency audit and the fallow dead-code gate.
+// itself that are otherwise kept only by hand: the npm install policy, the tool and runtime pins,
+// the dependency audit and the fallow dead-code gate.
 package toolchain_test
 
 import (

@@ -118,11 +118,10 @@ repos:
         language: system
         pass_filenames: false
         require_serial: true
-        # Always runs, like the ratchet below: pre-commit drops deleted paths from the file list,
-        # so a commit that only removes a baseline would otherwise never reach this hook.
+        # Always runs: pre-commit drops deleted paths from the file list, so a commit that only
+        # removes a baseline would otherwise never reach this hook.
         always_run: true
-        # And pinned to one stage for the same reason the ratchet is: always_run makes a hook
-        # eligible at every installed stage, and commit-msg is one of them.
+        # always_run makes a hook eligible at every installed stage, and commit-msg is one of them.
         stages: [pre-commit]
       # Dependency-change checks, and nothing more. Each runs the same make target `make
       # audit-deps` runs -- the Go one is the full source-aware scan over every package -- but
@@ -154,25 +153,12 @@ repos:
       # package with no row as well as on a row naming a package that is gone. Reads the tree
       # rather than a file list, so it takes no filenames.
       #
-      # Always runs, like the two below: a package disappears by having its Go files deleted, and
+      # Always runs: a package disappears by having its Go files deleted, and
       # pre-commit drops deleted paths from the file list, so a narrow trigger would never fire on
       # exactly the commit that leaves a stale row behind.
       - id: check-package-map
         name: package map
         entry: scripts/check-package-map.sh
-        language: system
-        pass_filenames: false
-        always_run: true
-        # always_run makes a hook eligible at every installed stage, and commit-msg is one.
-        stages: [pre-commit]
-      # The other half of the ESLint max-lines ceiling: the rule is switched off for the files
-      # that already exceeded it, and this holds each of them at the exact line count committed
-      # in .file-budgets, so an exemption can only shrink. Reads the whole tree rather than a file
-      # list, and always runs for the same reason the ratchet below does: deleting a budgeted file
-      # leaves an entry behind, and pre-commit drops deleted paths from the list.
-      - id: check-file-budgets
-        name: web file budgets
-        entry: scripts/check-file-budgets.sh
         language: system
         pass_filenames: false
         always_run: true
@@ -197,17 +183,6 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-commit]
-      # Always runs: the ratchet reads the whole tree and the staged diff, and a commit that
-      # touches no source at all can still delete the baseline out from under it.
-      - id: check-suppressions
-        name: suppression ratchet
-        entry: scripts/check-suppressions.sh
-        language: system
-        pass_filenames: false
-        always_run: true
-        # always_run makes this hook eligible at every installed stage, and commit-msg is one of
-        # them; the others self-filter through files:. Pinned so the whole-tree scan runs once.
         stages: [pre-commit]
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0

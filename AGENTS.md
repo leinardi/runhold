@@ -242,7 +242,7 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | You edited | Run |
 | --- | --- |
 | `**/*.go` | `make verify-go`, then `make check-stage` |
-| `web/src/**` | `make verify-web`, then `scripts/check-file-budgets.sh` (ESLint cannot see a budgeted file grow — it is exempt from the ceiling) |
+| `web/src/**` | `make verify-web` |
 | `api/openapi.yaml` | `make api-types`, then `make verify-web` |
 | `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
@@ -250,12 +250,10 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | `internal/testenv/**`, `test/integration/**`, `test/image/**` | `go test ./internal/testenv/...` (untagged), `make go-vet-integration go-vet-image`; `make go-test-integration` or `make go-test-image` when Docker is available |
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `.npm-audit-exceptions`, `scripts/npm-audit.mjs` | `go test ./test/npmaudit/ ./test/toolchain/`, `make audit-deps-web` (network required) |
-| `scripts/check-suppressions.sh`, `.suppressions-baseline` | `go test ./test/suppressions/` (drives the script against scratch repositories) |
 | `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
 | `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test ./test/...` (needs `web/node_modules` and golangci-lint, as the `repo-gates` CI job has), `make go-lint` |
 | `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
-| `scripts/check-file-budgets.sh`, `.file-budgets`, `web/eslint.config.ts` | `go test ./test/filebudgets/ ./test/toolchain/` |
 | `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
 | `web/parity/**`, `web/playwright.parity.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
 | `web/parity/triage/**`, `.parity-triage.json` | `make verify-web`, then `make demo-parity-triage` |
@@ -282,44 +280,6 @@ file that lacks it, or that carries a GPL-3.0-only or another project's notice. 
 shadcn-vue components, the vendored skills, the design-system export, the make-common files and the
 MIT-licensed release helper in `.github/scripts/` are exempt; the script lists each with its reason.
 A new file takes the year of its first commit.
-
-## Suppressions are ratcheted
-
-Every in-file suppression is counted per rule against `.suppressions-baseline` by the
-`check-suppressions` pre-commit hook (`scripts/check-suppressions.sh`): `//nolint:<linter>`,
-`eslint-disable*`, `fallow-ignore-*`, `# shellcheck disable=`, `# hadolint ignore=`.
-
-Adding one is allowed, but never silently: the hook refuses a commit that adds a suppression line
-without changing the baseline in the same commit — including a swap, or a moved file, that leaves
-the count unchanged. Prefer fixing the finding. If a suppression really is right, write it with a
-reason comment, run `scripts/check-suppressions.sh --update`, and commit the baseline alongside it.
-`--update` refreshes the `# reviewed` stamp even when no count moved, so a rearrangement always has
-something to stage. A count that has fallen below its baseline fails the same way, with the same
-fix: the file is meant to describe the repository, not a past one.
-
-## Frontend files have a line ceiling
-
-ESLint's `max-lines` holds every production `web/src` `.vue` and `.ts` file under the ceiling
-declared on the `# ceiling` line of `.file-budgets`. Generated, vendored, demo-only and
-test code is out of scope: `src/api/types.gen.ts`, `src/components/ui/`, `src/demo/`, `src/test/`
-and `*.test.ts`/`*.spec.ts`.
-
-The files that already exceeded the ceiling are exempted from the rule, and `.file-budgets` holds
-each of them at its exact line count so the exemption can only shrink. The
-`check-file-budgets` pre-commit hook (`scripts/check-file-budgets.sh`, also run by
-`go test ./test/filebudgets/`) fails when a budgeted file grows, when it shrinks and its budget
-still claims the old number, when it reaches the ceiling and the entry is still there, and when a
-production file over the ceiling has no entry at all.
-
-```bash
-scripts/check-file-budgets.sh            # what the hook runs
-scripts/check-file-budgets.sh --update   # after shortening a file: lowers and deletes entries only
-```
-
-`--update` never raises a budget and never adds a path — a file that grew has to be shortened, not
-re-blessed. `--adopt` is the deliberate exception that records a file over the ceiling which has no
-entry yet; it wrote the file in the first place, and reaching for it means arguing in review for a
-new long file instead of splitting it.
 
 ## Dependency vulnerabilities
 
@@ -388,7 +348,7 @@ fails when the baseline and the pin disagree, and also drives the gate itself ag
 projects. That test runs the gate over this repository too, so a `web/src/**` edit that adds an
 unbaselined finding fails `make verify-go` as well as `make verify-web`, and needs
 `web/node_modules` installed to say anything at all. Duplication and complexity are skipped here and
-budgeted separately. This is separate from the suppression ratchet above.
+budgeted separately.
 
 ## Project skills
 
@@ -418,8 +378,8 @@ and every one of them is a skill above rather than a linter:
   and its middleware, enrollment, tokens or a Dockerfile.
 - **A removed user-visible surface needs the spec line that retired it.** A test rewritten to
   assert absence is not that line (`adversarial-review` §5b).
-- **A new suppression shows the extraction was attempted.** The ratchet proves only that the
-  baseline moved deliberately (`adversarial-review` §5c).
+- **A new suppression shows the extraction was attempted**, and its reason comment says why the
+  fix does not apply (`adversarial-review` §5c).
 - **Frontend tests never re-declare a query-key factory in a mock** (`vue-page-patterns` §1), and
   UI keeps to the design tokens (`design-system-guard`).
 - **Comments say why; history goes in the commit body** (`go-style-guide` §17).

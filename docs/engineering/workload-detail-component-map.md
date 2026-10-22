@@ -79,7 +79,7 @@ would be the only per-section navigation on the page.
 ## The seams the split follows
 
 Three composables rather than two, because the page's script would otherwise be one file over the
-400-line ceiling in [`.file-budgets`](../../.file-budgets):
+400-line ceiling in `max-lines` (`web/eslint.config.ts`):
 
 - `useWorkloadDetailQueries` — what this workload *is*: the id's kind, the projections that answer
   for it, and the single reachability answer every gated action reads.

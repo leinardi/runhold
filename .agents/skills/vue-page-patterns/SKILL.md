@@ -3,7 +3,7 @@ name: vue-page-patterns
 description: >
   Frontend page and test patterns for runhold. In vi.mock, spread the real @/api/*
   module and mock only request functions; never re-declare query-key factories.
-  Keep production .vue/.ts files under the .file-budgets line ceiling, and split
+  Keep production .vue/.ts files under ESLint's max-lines ceiling, and split
   detail pages composable-first into web/src/composables/ and
   web/src/components/detail/. Use when writing or editing any web/**/*.test.ts that
   mocks an @/api/* module, or anything under web/src/pages/ or
@@ -86,12 +86,10 @@ a key factory, so there is nothing for the mock to shadow. The rule is about wha
 
 ## 2. A page has a line budget
 
-ESLint holds every production `web/src` `.vue` and `.ts` file to the `# ceiling` value in
-`.file-budgets`. The pages that already exceeded it are exempt from the rule and held
-at their exact length by `scripts/check-file-budgets.sh`, so an exempted page may shrink and never
-grow. Shrinking one is not free either: the hook fails until the number is lowered to match, in the
-same commit (`scripts/check-file-budgets.sh --update`). See AGENTS.md, "Frontend files have a line
-ceiling".
+ESLint's `max-lines` holds every production `web/src` `.vue` and `.ts` file to 400 lines
+(`web/eslint.config.ts`). The files that already exceeded it when the ceiling arrived are listed
+there as exempt; that list only shrinks. A page on it should not grow, and one that drops under
+the ceiling comes off the list.
 
 When a page will not fit, that is the design telling you which of §3's pieces it is hiding.
 
@@ -104,7 +102,7 @@ Everything else is a composable or a section component.
 | --- | --- | --- |
 | A flow shared by more than one page | `web/src/composables/` | `useJobRun`, `useMutateWithFeedback`, `useDeepLinkActions`, `useActionGate`, `useCopyId`, `usePrunePreflight`, `useRuntimePanel` |
 | A derived read, gate or formatting rule | `web/src/composables/` | `useAgentReachability`, `useNodeHostname`, `useAuditResultLabel` |
-| A block of the page with its own markup | `web/src/components/detail/` | `ConfigurationSection`, `ActivitySection`, `ContainerImageSection`. A section listed in `.file-budgets` is an offender awaiting its own split, not a model. |
+| A block of the page with its own markup | `web/src/components/detail/` | `ConfigurationSection`, `ActivitySection`, `ContainerImageSection`. A section on the `max-lines` exempt list is an offender awaiting its own split, not a model. |
 | Route parameters, layout, section order | the page | any `*DetailPage.vue` |
 
 Why composable-first rather than "extract when it gets long":
@@ -125,9 +123,8 @@ question — by behavior, not by the name you were about to give it.
 - [ ] No query-key factory re-declared in a mock; the real module is spread and only requests are
       mocked
 - [ ] Anything the mock factory closes over is `vi.hoisted` or built inside it
-- [ ] Page fits the ceiling, or is an existing budgeted file that got no longer
+- [ ] Page fits the ceiling, or is an existing exempt file that got no longer
 - [ ] Shared flows and derived reads live in composables; page-sized markup blocks live in
       `components/detail/`
 - [ ] Searched for an existing composable before adding one
-- [ ] `make verify-web` and `scripts/check-file-budgets.sh` clean (`--update` after shrinking a
-      budgeted file); fix and re-run until both are
+- [ ] `make verify-web` clean; fix and re-run until it is

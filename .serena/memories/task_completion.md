@@ -9,7 +9,7 @@ After any code change:
 ```bash
 make go-tidy          # keep go.mod/go.sum clean
 make verify-go        # build, race tests, vet (untagged, integration, image), golangci-lint
-make check            # full pre-commit (all hooks, license headers and ratchets included)
+make check            # full pre-commit (all hooks, license headers included)
 ```
 
 For integration changes:

@@ -154,16 +154,6 @@ Name every linter that fires, comma-separated with no spaces — `gocyclo`, `cyc
 //nolint:cyclop,gocyclo,funlen // exhaustive action-type switch: size scales with the action list, not with logic
 ```
 
-**Suppressions are ratcheted.** [`.suppressions-baseline`](../../../.suppressions-baseline) holds
-one count per rule (`nolint/<linter>`, plus the eslint, ts-directive, fallow, shellcheck and
-hadolint families). `scripts/check-suppressions.sh` runs as the `check-suppressions` pre-commit
-hook and refuses a count above its baseline, a rule the baseline does not know, a count below its
-baseline (the file must describe the tree), and a staged diff that adds a suppression line without
-also changing the baseline. Every new, moved or removed suppression therefore needs
-`scripts/check-suppressions.sh --update`, committed with the change that earned it. Raising a count
-needs a reviewer's agreement; the baseline file is what they read (AGENTS.md, "Suppressions are
-ratcheted").
-
 ---
 
 ## 4. Complexity limits
@@ -410,8 +400,7 @@ real elapsed window, or an ordering barrier, with a comment saying which. Read
 - [ ] No `errors.New` or `%w`-less `fmt.Errorf` in a function body: wrap a package-level sentinel
 - [ ] `any` not `interface{}`; `new(expr)`, not a pointer-boxing helper
 - [ ] Numbers other than 0–3 extracted to named constants (non-test code)
-- [ ] Each `//nolint` names specific linters, explains why the fix does not apply, and moves
-      `.suppressions-baseline`
+- [ ] Each `//nolint` names specific linters and explains why the fix does not apply
 - [ ] No `FIXME` comments
 - [ ] Function statement count ≤ 50 (non-test code)
 - [ ] No shadowed variables
