@@ -37,10 +37,8 @@ import (
 // vendoredTrees are Markdown the project does not author: the vendored skills, pinned upstream in
 // skills-lock.json.
 var vendoredTrees = []string{
-	".agents/skills/create-adaptable-composable/",
 	".agents/skills/fallow/",
 	".agents/skills/vue-best-practices/",
-	".agents/skills/vue-debug-guides/",
 	".agents/skills/vue-router-best-practices/",
 	".agents/skills/vue-testing-best-practices/",
 }

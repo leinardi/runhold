@@ -1,319 +1,72 @@
 ---
 name: go-style-guide
 description: >
-  Go coding rules for runhold. Covers the golangci-lint v2 (`default: all`) rules that
-  bite: import groups, sentinel errors wrapped with %w, nolint directives, complexity
-  limits, mnd, varnamelen and depguard. Also covers review rules: reuse shared helpers
-  (apierr, opctx, resourceremove, testsync, dbtest), comments carry rationale, audit
-  policy per mutation class, and time.Sleep in tests. Use when writing, editing, or
-  reviewing any .go file in runhold, before generating code rather than after lint fails.
+  Go coding rules for runhold. Covers the golangci-lint v2 (`default: all`) rules whose fix is
+  not obvious from the message: inline errors, sentinel errors wrapped with %w, nolint
+  directives, complexity limits, mnd, hugeParam, varnamelen and new(expr). Also covers review
+  rules: reuse shared helpers (apierr, opctx, resourceremove, testsync, dbtest), comments carry
+  rationale, audit policy per mutation class, and time.Sleep in tests. Use when writing, editing,
+  or reviewing any .go file in runhold, before generating code rather than after lint fails.
 ---
 
 # Go Style Guide — runhold
 
-Rules derived from `.golangci.yaml` (golangci-lint v2, `default: all`) and verified
-against the existing codebase in `cmd/` and `internal/`. §1–§15 are what the linters
-enforce, §16–§19 are review rules.
+`.golangci.yaml` is the source of truth for the linters (golangci-lint v2, `default: all`, the
+`integration` and `image` build tags included); this skill does not restate what a lint message
+already says. §1–§15 are the rules whose fix is worth knowing before writing the code, §16–§19 are
+review rules no linter checks.
 
-golangci-lint is not on `PATH` in every environment; run it through pre-commit (`make go-lint`
-runs the whole-module hook at its pin). Never commit with `--no-verify` — fix the underlying issue
-instead.
-
-`run.build-tags` is `integration` and `image`, so the linter also loads the tagged packages
-(`test/integration`, `internal/testenv`, `test/image`). Code behind those tags is linted like
-everything else; `make verify-go` vets it too (`go-vet-integration`, `go-vet-image`).
-
-Linters that are **disabled** in `.golangci.yaml`, so their rules do not apply:
-
-| Disabled linter | Reason |
-| --- | --- |
-| `exhaustruct`, `exhaustruct_v5` | Requires every struct field to be set; too noisy for short-lived structs |
-| `gomodguard` | Replaced by `gomodguard_v2`, which is enabled |
-| `gochecknoglobals` | Package-level sentinels, registries and defaults are intentional |
-| `nonamedreturns` | Named returns are allowed |
-| `wsl` | The deprecated v4 linter; its successor `wsl_v5` stays enabled |
-
-The formatters (`gci`, `gofmt`, `gofumpt`, `goimports`, `golines`) run in the
-`golangci-lint-fmt` hook and in CI.
+golangci-lint is not on `PATH` in every environment; `make go-lint` runs the whole-module hook at
+its pin. Never commit with `--no-verify`.
 
 ---
 
-## 1. Import grouping
+## 1–15. Lint rules that bite
 
-Three groups separated by blank lines — stdlib, third-party, then this module
-(`github.com/leinardi/runhold/...`) — alphabetical within each group. `gci` and
-`goimports` both enforce it and the formatters fix it; write it right to keep the diff
-clean.
+**Errors (§2).**
 
----
+- `noinlineerr`: no `if err := f(); err != nil`. Assign on one line, test on the next; the second
+  and later assignments in a scope use `=`, not `:=`.
+- `errorlint`: wrap with `%w`; compare with `errors.Is`, or `errors.AsType[T]` rather than
+  `errors.As` with a target variable. Docker API errors are classified with
+  `cerrdefs.IsNotFound` (`github.com/containerd/errdefs`).
+- `err113`: no `errors.New` in a function body and no `fmt.Errorf` without `%w`, a static message
+  included. Declare a package-level sentinel (`var ErrInvalidComposeProject = errors.New(…)`,
+  exported when callers need `errors.Is`) and wrap it with the runtime detail:
+  `fmt.Errorf("%w: compose_projects.%s: …", ErrInvalidComposeProject, key)`. An error carrying
+  structured data is a private struct whose constructor returns `error`.
+- Aggregate with `errors.Join`. Ignore an unactionable error explicitly: `_, _ = …`.
 
-## 2. Error handling
-
-### 2a. No inline error assignment in `if` (`noinlineerr`)
-
-**Wrong:**
-
-```go
-if err := doSomething(); err != nil {
-```
-
-**Right:**
-
-```go
-err := doSomething()
-if err != nil {
-```
-
-When a variable is already declared in the same scope, use `=` not `:=` for
-the second and later assignments:
-
-```go
-err := firstThing()
-if err != nil { ... }
-err = secondThing() // = not :=
-if err != nil { ... }
-```
-
-### 2b. Wrap errors with `%w` (`errorlint`)
-
-```go
-return fmt.Errorf("inspect container %q: %w", id, err)
-```
-
-Use `errors.Is`/`errors.As` (or `errors.AsType[T]`) for comparisons, never `==` on
-error values — `err113` flags that too. Docker API errors are classified with
-`github.com/containerd/errdefs` (`cerrdefs.IsNotFound`), which works because the Docker
-client maps HTTP status codes to those errors. Prefer `errors.AsType[T]` over `errors.As` with a
-pointer to a target variable: it returns the typed value and a bool, with no variable to declare:
-
-```go
-_, tooLarge := errors.AsType[*http.MaxBytesError](err)
-```
-
-### 2c. Errors are sentinels, detail is wrapped (`err113`)
-
-`err113` flags every `errors.New` inside a function body and every `fmt.Errorf`
-without a `%w` verb — a static message included. Declare the error once as a
-package-level sentinel and attach the runtime detail by wrapping it:
-
-```go
-return fmt.Errorf(
-    "%w: compose_projects.%s: project_name %q is already declared by compose_projects.%s",
-    ErrInvalidComposeProject,
-    key,
-    project.ProjectName,
-    first,
-)
-```
-
-Suppress with `//nolint:err113` only when no sentinel can fit, and say why (§3):
-
-```go
-return fmt.Errorf( //nolint:err113 // dynamic value from user config
-    "require-label %q: must be key=value format",
-    policy,
-)
-```
-
-Sentinels are package-level `var`s built with `errors.New`. Export them (`Err…`)
-when callers need `errors.Is`; unexported is fine for package-internal use:
-
-```go
-var ErrInvalidComposeProject = errors.New("invalid compose project")
-var ErrRefused = errors.New("compose probe refused")
-```
-
-When an error must carry structured data, implement `error` on a private struct
-and have the constructor return `error`, not the concrete type, so callers are not
-coupled to it.
-
-### 2d. Aggregating multiple errors
-
-Aggregate with `errors.Join`; name per-item errors after their source (§12).
-
-### 2e. Ignoring errors explicitly
-
-Unactionable errors (draining a body, `ResponseWriter` writes): `_, _ = …`.
-
----
-
-## 3. `nolint` directives
-
-`nolintlint` enforces three things:
-
-- **Specific**: name every linter — no bare `//nolint`
-- **Explanation required**: every directive needs `// reason`
-- **No unused**: remove directives when the code no longer triggers that linter
-
-The explanation says why the fix does not apply here, not which rule fired (§17). Put the
-directive on the same line for a statement, on the preceding line for a func or type.
-Name every linter that fires, comma-separated with no spaces — `gocyclo`, `cyclop` and
-`gocognit` usually fire together:
+**`nolint` (§3).** `nolintlint` requires a named linter, a reason, and no unused directive. The
+reason says why the fix does not apply here, not which rule fired. Name every linter that fires,
+comma-separated without spaces:
 
 ```go
 //nolint:cyclop,gocyclo,funlen // exhaustive action-type switch: size scales with the action list, not with logic
 ```
 
----
+**Complexity (§4).** `gocyclo` and `cyclop` 15 (they fire together), `gocognit` 35, `funlen` 50
+statements. Test files are exempt. Extract a helper before suppressing.
 
-## 4. Complexity limits
+**Magic numbers (§5).** Only 0–3 are free in non-test code; any other literal in an argument,
+case, condition or return is a named constant.
 
-| Linter | Threshold | Note |
-| --- | --- | --- |
-| `gocyclo` | 15 | Cyclomatic complexity |
-| `cyclop` | 15 | Same metric, different linter — both fire together |
-| `gocognit` | 35 | Cognitive complexity |
-| `funlen` | 50 statements | Lines are disabled (`lines: -1`) |
+**Large values (§7).** `hugeParam` (over ~80 bytes by value): pass a pointer, or suppress when an
+interface fixes the signature (`slog.Handler`). `rangeValCopy`: iterate by index,
+`service := &services[index]`.
 
-Prefer extracting helpers over suppressing. When suppression is the right call
-(e.g., a function that branches over many independent config fields), explain
-why in the nolint comment.
+**Shadowing (§12).** No `:=` that shadows an outer variable; name errors after their source
+(`listErr`, `processErr`).
 
-Test files are exempt from `funlen`, `gocognit`, `gocyclo`, `maintidx` and the
-`cyclop` "calculated cyclomatic complexity" check.
+**Names (§13).** `varnamelen` flags a name under 3 characters used more than 5 lines from its
+declaration. Receivers are exempt; parameters are not, so give them descriptive names from the
+start (`modeStr`, not `s`).
 
----
+**Pointers (§14).** `modernize` flags a pointer-boxing helper and every call to it. `new` takes an
+expression: `Replicas: new(uint64(3))`.
 
-## 5. Magic numbers (`mnd`)
-
-Numbers 0, 1, 2, 3 are allowed everywhere. Any other literal integer/float in
-an `argument`, `case`, `condition`, or `return` position needs a named constant.
-Any literal used more than once, or that needs explaining, is a constant too:
-
-```go
-const (
-    pollIntervalAvailable = 30 * time.Second
-    backoffProbeMin       = 2 * time.Second
-    backoffProbeMax       = 60 * time.Second
-)
-```
-
-`strings.SplitN` is excluded from mnd checks.
-
-Test files (`_test.go`) are fully exempt from `mnd`.
-
----
-
-## 6. Type aliases
-
-Write `any`, not `interface{}` — the `gofmt` rewrite rule would otherwise change your diff.
-
----
-
-## 7. Struct size (`gocritic hugeParam`)
-
-Structs passed by value that are over ~80 bytes trigger `hugeParam`. Pass by
-pointer instead — or add `//nolint:gocritic // <interface constraint reason>`
-when the signature is fixed by an interface (e.g., `slog.Handler`).
-
-The same applies to `rangeValCopy`: iterate large slices by index
-(`service := &services[index]`).
-
----
-
-## 8. Line length (`lll`)
-
-Max 140 characters. `golines` wraps automatically, but try to stay within
-bounds when writing new code — especially long function signatures and struct
-tags. Test files are exempt.
-
----
-
-## 9. Forbidden packages (`depguard`)
-
-| Forbidden | Use instead |
-| --- | --- |
-| `github.com/sirupsen/logrus` | `github.com/leinardi/runhold/internal/logger` (only the logger package itself may touch logging backends) |
-| `github.com/pkg/errors` | stdlib `errors` + `fmt.Errorf(...%w...)` |
-| `github.com/instana/testify` | `github.com/stretchr/testify` |
-| `github.com/docker/docker/…` and `github.com/moby/moby/…` (outside `internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`) | go through `internal/dockerclient` — this is the IaC-safety boundary; new runtime mutations must be reviewed against the core invariant |
-
----
-
-## 10. Comments and `godox`
-
-- `FIXME` is flagged by `godox`. Do not leave `FIXME` comments in committed code.
-- `TODO` is allowed.
-
-Doc comments:
-
-- Every exported function, type, and variable has a doc comment beginning with
-  the symbol name.
-- Inline comments explain *why*, not *what* (§17).
-- Do not add doc comments or comment scaffolding to code you did not otherwise
-  change, e.g. as a side effect of a bug fix.
-
----
-
-## 11. Duplication (`dupl`)
-
-Avoid copy-pasting blocks longer than ~100 tokens. Extract shared logic into a
-helper. Test files are exempt from `dupl`.
-
----
-
-## 12. Shadowing (`govet shadow`)
-
-`govet` shadow detection is enabled. Avoid re-declaring variables with `:=`
-when they shadow an outer-scope variable. Prefer distinct names or
-restructuring to avoid shadows — name errors after their source (`listErr`,
-`processErr`) rather than reusing `err` in a nested scope.
-
----
-
-## 13. Variable naming (`varnamelen`)
-
-Short variable names are fine in tight scopes (loop indices `i`, `k`, map
-values `v`). `varnamelen` flags a name shorter than 3 characters whose last use
-is more than 5 lines from its declaration (its defaults: `min-name-length: 3`,
-`max-distance: 5`). Test files are exempt.
-
-**Specific rules that bite most often:**
-
-- **Receivers are exempt**: `(sess *session)`, `(ex *Executor)`, `(s *server)` — all fine.
-- **Parameters are checked like locals.** A one-letter parameter passes in a
-  three-line function and is flagged as soon as the body grows, so give
-  parameters ≥ 3-char descriptive names from the start:
-
-  ```go
-  // Wrong — 's', 'l', 'n' are too short for params
-  func parseMode(s string) (Mode, error)
-  func parseGlobList(raw, l string) ([]string, error)
-  func isNodeSchedulable(n *swarm.Node) bool
-
-  // Right
-  func parseMode(modeStr string) (Mode, error)
-  func parseGlobList(raw, labelName string) ([]string, error)
-  func isNodeSchedulable(node *swarm.Node) bool
-  ```
-
----
-
-## 14. `modernize` — no pointer-boxing helpers
-
-The `modernize` linter (`newexpr` check) flags any function whose sole purpose
-is to return a pointer to its argument — the generic `func ptr[T any](v T) *T`
-included — at the declaration and at every call site. `new` takes an expression,
-so no helper is needed:
-
-```go
-// Wrong — flagged twice
-func uint64Ptr(v uint64) *uint64 { return &v }
-service.Spec.Mode.Replicated = &swarm.ReplicatedService{Replicas: uint64Ptr(3)}
-
-// Right
-service.Spec.Mode.Replicated = &swarm.ReplicatedService{Replicas: new(uint64(3))}
-```
-
-Taking the address of a local (`val := computeSomething()`, then `&val`) is fine
-too, and reads better when the value is computed or used more than once.
-
----
-
-## 15. Constant strings (`goconst`)
-
-String literals appearing 3+ times with length ≥ 2 should be extracted to a
-named constant. Test files are exempt.
+**Comments.** No `FIXME` (`godox`). Exported symbols have a doc comment starting with their name.
+Do not add doc comments to code you did not otherwise change.
 
 ---
 
@@ -394,22 +147,13 @@ real elapsed window, or an ordering barrier, with a comment saying which. Read
 
 ## Quick checklist before submitting Go code
 
-- [ ] Imports in 3 groups: stdlib / third-party / local, alphabetical within each
-- [ ] No `if err := f(); err != nil` — split to two lines
-- [ ] All errors wrapped with `%w`; `cerrdefs.IsNotFound` / `errors.Is` for classification
-- [ ] No `errors.New` or `%w`-less `fmt.Errorf` in a function body: wrap a package-level sentinel
-- [ ] `any` not `interface{}`; `new(expr)`, not a pointer-boxing helper
-- [ ] Numbers other than 0–3 extracted to named constants (non-test code)
-- [ ] Each `//nolint` names specific linters and explains why the fix does not apply
-- [ ] No `FIXME` comments
-- [ ] Function statement count ≤ 50 (non-test code)
-- [ ] No shadowed variables
 - [ ] Checked §16 for an existing helper before writing a new one; errors go through `apierr`
 - [ ] Comments say why, not what changed — history is in the commit body (§17)
 - [ ] Mutation follows its class in §18: same transaction, intent before dispatch, 207 on an
       unrecordable success, or a written retry policy
 - [ ] Every `time.Sleep` in a test is classified per §19: a positive eventual uses
       `testsync.WaitFor`, and any surviving sleep says which of the other classes it is
+- [ ] Each `//nolint` names its linters and says why the fix does not apply
 
 ## Lint loop
 

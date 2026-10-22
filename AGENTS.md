@@ -90,6 +90,7 @@ See [`docs/release.md`](docs/release.md).
   same transaction, intent before dispatch, 207 on an unrecordable success, or a written retry
   policy (`go-style-guide` §18).
 - **Never log, store or export** secret values, registry credentials or terminal session contents.
+  Free text from outside the controller goes through `redact.Credentials` before it is stored.
 - **Security-shaped code fails closed** (`trust-boundary` skill): auth, config, the router and its
   middleware, enrollment, tokens, Dockerfiles.
 - **Every source file carries the GPL-3.0-or-later header**, with the year of its first commit.

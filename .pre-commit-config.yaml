@@ -3,7 +3,7 @@ default_install_hook_types: [pre-commit, commit-msg]
 # The upstream skills are vendored byte for byte: skills-lock.json records the hash of each folder
 # as upstream ships it, so no hook may rewrite them (whitespace, end of file, markdown fixes). The
 # skills this repository writes itself, beside them under .agents/skills, are linted as usual.
-exclude: '^\.agents/skills/(create-adaptable-composable|fallow|vue-best-practices|vue-debug-guides|vue-router-best-practices|vue-testing-best-practices)/'
+exclude: '^\.agents/skills/(fallow|vue-best-practices|vue-router-best-practices|vue-testing-best-practices)/'
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

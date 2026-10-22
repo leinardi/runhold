@@ -72,9 +72,8 @@ Never write to declared deployment intent. Forbidden in any Docker API call: ser
 (image tag/name, env, mounts, labels, networks, secrets, configs, replicas, placement, update
 config), Compose files, stack definitions. `ServiceUpdate` is called **only** with the inspected
 spec unchanged except `TaskTemplate.ForceUpdate` (`RestartService`) or the image digest
-(`RefreshServiceImageDigest`, the same-reference digest refresh). depguard blocks Docker SDK imports
-(`github.com/docker/docker/…` and `github.com/moby/moby/…`) outside `internal/dockerclient` — do not
-work around it.
+(`RefreshServiceImageDigest`, the same-reference digest refresh). The depguard SDK boundary
+(AGENTS.md, Rules) keeps every Docker call in `internal/dockerclient` — do not work around it.
 
 ## 4. API contract
 

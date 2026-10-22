@@ -30,7 +30,7 @@ Review progress:
 - [ ] 3. Repo invariants checked
 - [ ] 4. Adversarial passes run
 - [ ] 5. Always-on passes (a)–(e) run
-- [ ] 6. Validation-matrix gates run, or marked unverified
+- [ ] 6. Validation gates run, or marked unverified
 - [ ] 7. Report written: ranked findings, verdict, gates run
 ```
 
@@ -66,63 +66,27 @@ read the callers, implementations, tests and docs of what changed — found with
 search, not assumed from the diff: a signature or behavior change is only safe if every call
 site agrees.
 
-## 2. Route to the domain skills (path → authority)
+## 2. Load the domain skills for the changed paths
 
-For each changed path, load the matching skill **before** judging that file — the skill is
-the source of truth for the rules, and violations there are findings even when lint is
-green. Load only what the diff touches.
+Each project skill names the paths it owns in its description (`go-style-guide`,
+`mutating-action`, `api-contract`, `db-and-migrations`, `design-system-guard`, `vue-page-patterns`,
+`trust-boundary`, `demo-parity`, and the vendored Vue skills). Load the ones the diff touches
+**before** judging those files: the skill is the source of truth for its rules, and a violation
+there is a finding even when lint is green. For JS/TS at scale, `fallow` can surface structural
+risk on the changed set — evidence, not the review.
 
-| Changed path | Load skill | It owns |
-| --- | --- | --- |
-| any `**/*.go` | `go-style-guide` | style/lint rules golangci-lint enforces |
-| new/changed POST/DELETE, `internal/dispatcher`, `internal/agent/executor`, `internal/dockerclient/**` mutation | `mutating-action` | RBAC, audit, IaC-safety, blast-radius |
-| `api/openapi.yaml`, `internal/api/*`, `web/src/api/*` | `api-contract` | spec-first order, route/response/type parity |
-| `internal/db/migrations/**`, `internal/db/queries/**`, `sqlc.yaml` | `db-and-migrations` | migration/query rules, no inline SQL |
-| `web/**`, `docs/design_system/**`, `docs/features/ui/**` | `design-system-guard` | token-only styling, design-drift |
-| `web/**/*.vue`, composables, router, Vue tests | `vue-best-practices`, `vue-testing-best-practices`, `vue-router-best-practices`, `create-adaptable-composable` | Composition API, testing, routing, reactivity |
-| any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`, `web/src/components/detail/**` | `vue-page-patterns` | mocking a module without forking its query keys, page line budget, composable-first split |
-| `internal/auth/**`, `internal/config/**`, `internal/server/router.go` + middleware, enrollment, tokens, `**/*Dockerfile*` | `trust-boundary` | fail-closed config, CSRF, header trust, credentials in URLs, limiters, revocation, image privilege |
-
-If the diff touches JS/TS at scale (dead code, cycles, duplication, complexity), `fallow`
-can surface structural risk on the changed set — use it as evidence, not as the review.
-
-No skill matches (bash, Dockerfile, Makefile, plain YAML, Markdown)? Fall back to the
-language-agnostic checklist in §4 plus this repo's cross-cutting invariants in §3. **Same
-skill, same rigor** — an unmatched language is not a lighter review.
+No skill matches (bash, Makefile, plain YAML, Markdown)? Use §4 and §3. **Same rigor** — an
+unmatched language is not a lighter review.
 
 ## 3. Repo invariants — check these on every review, whatever changed
 
-These are the ways this codebase breaks that generic reviewers miss. Read
-`AGENTS.md` for the full statements.
-
-- **IaC safety is the core invariant.** Runhold may change runtime state but must never
-  author or modify deployment intent: service/stack specs, Compose files, image tags, env
-  vars, mounts, labels, networks, secrets, configs. A diff that mutates any of those is a
-  top-severity finding regardless of how clean the code is. The depguard boundary
-  (`github.com/docker/docker/…` and `github.com/moby/moby/…` only inside
-  `internal/dockerclient` + listed exceptions) is the mechanical half — a new Docker SDK
-  import outside those packages is a finding.
-- **Every mutating action produces an audit event**, on success and failure, except a
-  controller-local DB mutation whose audit row shares the transaction: there a rollback leaves
-  nothing to record, so no failure row is written (the *Audit policy by mutation class* section of
-  `go-style-guide`, class (a)). A mutation that bypasses `dispatcher.Run` without an explicit
-  `audit.Auditor.Record` is a finding.
-- **Secrets never logged, stored, or exported** — registry creds, tokens, terminal session
-  contents. A new log line, error string, or serialized struct carrying one is a finding.
-- **Generated files are never hand-edited**: `internal/db/sqlcgen/`,
-  `web/src/api/types.gen.ts`, `web/src/components/ui/`. A hand-edit here (vs a regen) is a
-  finding — it will be clobbered or fail CI.
-- **Spec/type parity**: an `internal/api` route without an `api/openapi.yaml` entry, or a
-  spec edit without `make api-types`, fails the build. Flag it before CI does.
-- **Release and CI.** `docs/release.md` is the contract and `.github/workflows/release.yaml`
-  implements it; tags are immutable, so the order of the release job is the safety property.
-  The mode comes from fail-closed lookups (only "not found" reads as absent). Each image is
-  built once into the job-local registry, and only the scanned digest is copied to GHCR,
-  hash-checked, attested and signed before it is tagged `:<version>`. A reused image is
-  verified by attestation and signature, never by comparing a rebuilt index. Trivy exceptions
-  live only in `.trivyignore`. Workflows are `contents: read` at the top and widen per job with
-  a comment; every action is pinned to a full SHA and every image a workflow runs to a digest.
-  Breaking any of these is a finding.
+Check the diff against every item of the Rules section of `AGENTS.md`. A change to declared
+deployment intent (IaC safety) is top-severity regardless of how clean the code is; a Docker SDK
+import outside the depguard boundary, a mutation without its audit event, a secret reaching a
+log or a serialized struct, and a hand-edit to a generated tree are findings too. For release and
+CI changes, [`docs/release.md`](../../../docs/release.md) is the contract that
+`.github/workflows/release.yaml` implements: tags are immutable, so the order of the release job
+is the safety property.
 
 ## 4. Adversarial passes — language-agnostic
 

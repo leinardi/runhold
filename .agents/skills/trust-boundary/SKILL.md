@@ -4,8 +4,8 @@ description: >
   Fail-closed checklist for runhold code that decides who a caller is, what they
   may do, or what the controller believes about a request. Covers config
   validation, CSRF for ambient credentials, trusted-proxy headers, credentials in
-  URLs, bounded rate limiters, revocation, public-endpoint limits, spec/route
-  parity, and unprivileged images. Use when editing internal/auth/**,
+  URLs, bounded rate limiters, revocation, public-endpoint limits, WebSocket
+  upgrades, and unprivileged images. Use when editing internal/auth/**,
   internal/config/**, internal/server/router.go and its middleware, agent
   enrollment and tokens, the WebSocket ticket path, or any Dockerfile, before
   writing the change.
@@ -23,7 +23,7 @@ Nothing here is enforced by a linter. The tests named under each item are what e
 
 How to use it, before writing the change:
 
-1. Walk sections 1–10 and mark each one *applies* or *N/A* for this change.
+1. Walk sections 1–9 and mark each one *applies* or *N/A* for this change.
 2. For each item that applies, write the test it names first.
 3. Make the change, then run `make verify-go` (a Dockerfile change: `make go-test-image`).
 4. Fix and re-run until green; finish with the checklist at the end.
@@ -115,7 +115,8 @@ session registering behind the fence is refused. The handler
 is no state in which a credential is withdrawn without a record of who withdrew it.
 
 - [ ] Withdrawing a credential also terminates or fences whatever is already using it.
-- [ ] The mutation and its audit row share a transaction.
+- [ ] The mutation and its audit row share a transaction (class (a) in
+      `go-style-guide`'s [audit policy](../go-style-guide/references/audit-policy.md)).
 - [ ] A race test drives revoke against an in-flight connect
       (`internal/server/agent_revocation_test.go`, `internal/transport/hub/revoke_test.go`).
 
@@ -152,19 +153,7 @@ limit closes the connection rather than being buffered.
 - [ ] Ticket, auth and rate-limit checks run before `Accept`, so a refused client never gets a
       socket.
 
-## 9. The spec and the implementation say the same thing
-
-A route that exists only in code cannot be reviewed against the contract, and one that exists only
-in the spec is a promise nothing keeps. `internal/server/openapi_route_test.go` fails on either
-mismatch, and `openapi_response_test.go` validates live responses against the schemas. A security
-change that adds, moves or renames a route updates `api/openapi.yaml` in the same commit — see the
-`api-contract` skill.
-
-- [ ] Route registered in the right auth group (public / protected / admin) in
-      `internal/server/router.go`.
-- [ ] `api/openapi.yaml` updated, `make api-types` run.
-
-## 10. Least privilege in the images
+## 9. Least privilege in the images
 
 The controller image runs as `USER 65532:65532` on a `/data` volume whose mount point is created
 and chowned at build time (`deployments/docker/controller.Dockerfile`), so a fresh volume inherits
@@ -177,14 +166,6 @@ built image and asserts the process is not root (`make go-test-image`).
 
 ---
 
-## Two rules that outrank convenience
-
-- **Never log, store or export a secret value**: registry credentials, tokens, terminal session
-  contents. Free text from outside the controller goes through `redact.Credentials` before it is
-  stored or exported.
-- **Every mutating action produces an audit event**, in the same transaction as the mutation where
-  one exists. See the `mutating-action` skill.
-
 ## Checklist
 
 - [ ] Empty and unknown config values deny
@@ -196,5 +177,5 @@ built image and asserts the process is not root (`make go-test-image`).
 - [ ] Revocation fences live sessions; mutation and audit share a transaction
 - [ ] Public endpoints: size limit, strict decode, rate limit, opaque failures
 - [ ] WebSocket upgrades keep the `Origin` check and cap reads before the first byte
-- [ ] Spec and routes agree; `make api-types` run
+- [ ] A new or moved route is in the right auth group and in `api/openapi.yaml` (`api-contract`)
 - [ ] Images stay unprivileged and carry no secrets
