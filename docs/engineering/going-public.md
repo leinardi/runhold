@@ -115,3 +115,15 @@ Done. `ci.yaml` runs on every push to `main` as well as on pull requests. The fi
 diff range, so they run on pull requests only, and on a push `pre-commit-all` runs the same hooks
 over the whole tree instead. `ci-result` accepts those jobs, and `conventional-commits`, as skipped
 off pull requests and nothing else.
+
+## 9. Re-enable the workflows disabled while private
+
+While the repository is private, the push-triggered workflows are disabled to save Actions minutes:
+`CI`, `Go Cache Warm-up`, `Web Cache Warm-up` and `Pre-commit Cache Warm-up` (`Integration tests`
+was already off). The strict `meta-tests` commit hook stands in for `repo-gates` meanwhile. `Go
+unit tests` and `Web checks` stay enabled because `release.yaml` calls them.
+
+- [ ] `gh workflow enable` each of them, and confirm a push to `main` runs `ci-result` green.
+- [ ] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
+      no path filter, `audit` repeats a network scan a schedule could run, and on a push to `main`
+      the warm-ups run `go-test` and `web` a second time.
