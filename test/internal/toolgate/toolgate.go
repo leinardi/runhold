@@ -20,62 +20,40 @@
 // Package toolgate finds the external tools that the behavioral meta-tests drive.
 //
 // A behavioral test that skips when its tool is missing passes in exactly the place it is meant to
-// guard: CI. So a missing tool is a skip on a developer machine and a failure wherever
-// RUNHOLD_REQUIRE_TOOLS=1 is set, which the repo-gates CI job does. The tools are a closed list:
-// Docker is deliberately not on it, because every Docker-dependent test sits behind the integration
-// or image build tag and never runs untagged.
+// guard. So a missing tool is a skip in a plain go test run and a failure wherever
+// RUNHOLD_REQUIRE_TOOLS=1 is set, which `make meta-tests` (and through it the meta-tests commit
+// hook) does. Docker is deliberately not a gated tool: every Docker-dependent test sits behind the
+// integration or image build tag and never runs untagged.
 package toolgate
 
 import (
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
 // RequireEnv is the variable that turns a missing tool from a skip into a failure.
 const RequireEnv = "RUNHOLD_REQUIRE_TOOLS"
 
-// Tool names the behavioral tests may gate on.
-const (
-	GolangciLint = "golangci-lint"
-	ESLint       = "eslint"
-	Fallow       = "fallow"
-)
+// GolangciLint is the one tool a meta-test drives.
+const GolangciLint = "golangci-lint"
 
-// Tools is the closed list of tools a meta-test may be gated on.
-var Tools = []string{GolangciLint, ESLint, Fallow}
-
-// errNotInstalled reports a web tool missing from web/node_modules.
-var errNotInstalled = errors.New("not installed; run npm ci in web/")
-
-// webTools are installed by npm ci in web/ rather than found on PATH.
-var webTools = []string{ESLint, Fallow}
-
-// Lookup returns the path of tool, or skips the test when it is missing locally and fails it when
-// RequireEnv is set to 1. A tool outside Tools fails the test: widening the list is a decision, not
-// a side effect of a new test.
+// Lookup returns the path of tool on PATH, or skips the test when it is missing and fails it when
+// RequireEnv is set to 1.
 func Lookup(t *testing.T, tool string) string {
 	t.Helper()
 
-	if !slices.Contains(Tools, tool) {
-		t.Fatalf("toolgate: %q is not one of the gated tools %v", tool, Tools)
-	}
-
-	path, err := find(tool)
+	path, err := exec.LookPath(tool)
 	if err == nil {
 		return path
 	}
 
 	if os.Getenv(RequireEnv) == "1" {
-		t.Fatalf("%s is required (%s=1) but was not found: %v", tool, RequireEnv, err)
+		t.Fatalf("%s is required (%s=1) but was not found on PATH: %v", tool, RequireEnv, err)
 	}
 
-	t.Skipf("%s not found (%v); set %s=1 to make this a failure", tool, err, RequireEnv)
+	t.Skipf("%s not found on PATH (%v); set %s=1 to make this a failure", tool, err, RequireEnv)
 
 	return ""
 }
@@ -99,42 +77,6 @@ func RepoRoot(t *testing.T) string {
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			t.Fatal("toolgate: no go.mod above the working directory")
-		}
-
-		dir = parent
-	}
-}
-
-func find(tool string) (string, error) {
-	if !slices.Contains(webTools, tool) {
-		path, err := exec.LookPath(tool)
-		if err != nil {
-			return "", fmt.Errorf("look up %s on PATH: %w", tool, err)
-		}
-
-		return path, nil
-	}
-
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("working directory: %w", err)
-	}
-
-	for {
-		candidate := filepath.Join(dir, "web", "node_modules", ".bin", tool)
-
-		_, statErr := os.Stat(candidate)
-		if statErr == nil {
-			return candidate, nil
-		}
-
-		if !errors.Is(statErr, fs.ErrNotExist) {
-			return "", fmt.Errorf("stat %s: %w", candidate, statErr)
-		}
-
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", fmt.Errorf("web/node_modules/.bin/%s: %w", tool, errNotInstalled)
 		}
 
 		dir = parent

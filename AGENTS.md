@@ -16,123 +16,6 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 - **agent** (`cmd/agent/`) — per Docker node, local Engine socket, dials controller via WebSocket.
 - **web UI** (`web/`) — Vue 3 SPA, embedded via `web/embed.go` (`go:embed` of `web/dist/`).
 
-### Package map
-
-Every Go package in the module appears below, except the meta-tests under `test/`, the generated
-`internal/db/sqlcgen` and the test-only helpers. `scripts/check-package-map.sh` (pre-commit hook
-`check-package-map`) compares the table against `go list -tags=integration ./...` and fails both
-ways: a package with no row, and a row naming a package that is gone. A `path/*` row covers that
-whole subtree. Regenerating means editing this table by hand — the checker says which rows are
-missing or stale.
-
-<!-- package-map start -->
-
-**Binaries and the embedded UI.**
-
-| Package | Responsibility |
-| --- | --- |
-| `cmd/controller` | The controller binary: REST API, auth, inventory, audit log and agent hub, serving the embedded web UI |
-| `cmd/agent` | The agent binary: one per Docker node, on the local Engine socket, dialing the controller over WebSocket |
-| `web` | Embeds the built SPA (`web/dist/`) for the controller to serve |
-
-**Agent side** — runs next to a Docker engine, dials the controller.
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/agent/*` | `collector` (inventory snapshots and delta events), `executor` (runs dispatched actions), `logstream` and `termsession` (live log and exec sessions), `dockerhealth` (daemon reachability), `composerefresh` and `composereport` (Compose refresh and capability reporting) |
-| `internal/agentstate` | Persists the agent's enrolled identity (agent_id + token) |
-| `internal/transport/agent` | Agent-side WebSocket transport to the controller |
-
-**HTTP surface** — the controller's API and the router in front of it.
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/api/*` | One handler package per resource, plus the shared halves: `apierr` (the only error envelope), `resourceremove` (destructive preflight for networks/volumes/configs/secrets), `removedispatch` (the dispatch-and-respond tail the container and service removals share), `consumerview`, `imageview`, `releaseview`, `serviceview`, `inspectdispatch`, `stream` (browser WS and its tickets) |
-| `internal/server` | chi router, middleware, route registration, CSRF, enrollment rate limit, SPA serving |
-| `internal/auth/*` | `identity`, `localadmin`, `apitoken`, `agenttoken`, `rbac`, `reverseproxy`, and `admission` (the contract between a credential check and the failed-authentication throttle in front of it) |
-| `internal/clientip` | Decides which peers are trusted proxies and resolves a request's effective client address — the only reader of `X-Forwarded-For` |
-| `internal/ratelimit` | Keyed token bucket whose own key table is bounded, so a limiter cannot become the exhaustion it prevents |
-| `internal/wsticket` | Short-lived single-use tickets authenticating a browser WebSocket upgrade |
-
-**Dispatch and transport** — how a controller decision reaches an agent.
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/dispatcher` | Routes controller→agent actions over the hub; claims the action intent and lease, settles the outcome, **writes audit events** |
-| `internal/opctx` | Builds the operation-owned context a mutation runs under, so a disconnect cannot cancel the audit write |
-| `internal/transport/hub` | Controller-side agent WebSocket sessions, per-agent fencing, revocation |
-| `internal/transport/wire` | Controller↔agent JSON message types |
-| `internal/sessionsource` | The one question consumers ask of the hub — which connection an agent has up right now — as a leaf dependency |
-| `internal/eventbus` | In-process pub-sub for inventory, audit and log events |
-
-**Docker and Compose** — everything that reads or acts on an engine.
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/dockerclient` | **Sole production Docker SDK boundary** (`github.com/docker/docker/…` and `github.com/moby/moby/…`) — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
-| `internal/composeprobe` | Can this agent run Compose against this project at all — CLI present, files readable, and the file the agent reads is the file the daemon reads |
-| `internal/composescan` | Reads a project's own files for the local paths it depends on, and whether the shape is refreshable |
-| `internal/composedecl` | The contract for what an agent's Compose projects declare, with the controller-side sanitizing |
-| `internal/composecap` | The contract between an agent's capability report and the controller's refresh decision |
-| `internal/composeplan` | What a refresh is about, decided from controller state: backing containers, authorization, exact command |
-| `internal/composeauth` | What the agent may hand the Compose CLI when `--pull always` needs a registry credential |
-| `internal/composecli` | Agent-side preflight: everything that must be true before `compose up` may run |
-| `internal/composelabels` | Names the `com.docker.compose.*` labels Compose stamps — read, never written |
-| `internal/stacklabels` | Names the `com.docker.stack.*` labels `docker stack deploy` stamps — read, never written |
-| `internal/labels` | Central reader for `runhold.*` container and service labels |
-| `internal/runtimestats` | On-demand container CPU and memory samples through the agents, retained nowhere |
-| `internal/terminal` | Controller-side browser terminal sessions: resolution, hub routing, lifetime, audit |
-
-**Images and registries.**
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/image` | Image-reference parsing and update-eligibility predicates |
-| `internal/imagecheck` | Resolves remote digests and computes each tracked workload's update state |
-| `internal/imagecheck/checkmodel` | The check's data model, for code that must agree with the engine without depending on it |
-| `internal/imagestate` | Derives a workload's image-policy state from its row and its latest cached check |
-| `internal/registry` | Controller-side registry HTTP client; credential material is file-backed and never logged, stored or returned |
-| `internal/registry/hostnorm` | One spelling per registry host, shared by config, references and credential lookups |
-| `internal/semvertag` | Parses semver-like tags and reports which are newer releases of the one in use |
-| `internal/rollout` | Reads Docker's own Swarm rollout state off a service row |
-
-**Persistence and inventory.**
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/db` | goose migrations, sqlc queries, transactions (`sqlcgen/` is generated — never hand-edit) |
-| `internal/db/migrations` | The SQL migration files, embedded at build time |
-| `internal/inventorystore` | Persists what agents report, with the per-record guards (tombstones, ordering, partial readings) |
-| `internal/workloadid` | Encodes and decodes a workload's identity |
-
-**Product logic.**
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/maintenance` | The scheduled-maintenance engine: same-reference refresh, prune, retention |
-| `internal/scheduler` | Drives configured jobs on their cron schedules through the same engine manual triggers use |
-| `internal/consumers` | What is using this network, volume, config or secret, and is removing it safe |
-| `internal/removal` | Whether Runhold supports removing a kind of resource at all — an allowlist, never an exclusion list |
-| `internal/protectoverride` | Records the audit event a manual removal owes when it overrides `runhold.prune.protect` |
-| `internal/problems` | Projects current state into the list an operator should be looking at now |
-| `internal/taskfailure` | Whether a long-running Swarm service's failed tasks mean it is failing now — the crash-loop window the problems feed and the workloads list share |
-| `internal/notify` | Notification engine: event registry, dedup and flap suppression, route matching, delivery |
-| `internal/audit` | Audit events — every mutating action records one |
-
-**Cross-cutting.**
-
-| Package | Responsibility |
-| --- | --- |
-| `internal/config` | koanf config (YAML + `RUNHOLD_*` env), validation, startup warnings |
-| `internal/logger` | slog wrapper — the only place logging is configured |
-| `internal/redact` | Strips credentials (URL userinfo, WebSocket tickets) from free text before it is stored or exported, and environment values and log-driver secrets from inspect documents |
-| `internal/metrics` | The canonical Prometheus metric set |
-| `internal/buildinfo` | What this binary says it is; controller and agent report it the same way |
-| `internal/pprofserve` | The loopback-only profiling listener, linked only into a binary built with the `pprof` tag |
-| `internal/testenv` | Integration-test cluster provisioning (DinD / Multipass), behind the `integration` build tag |
-
-<!-- package-map end -->
-
 ### Frontend layout (`web/src/`)
 
 `api/` (typed modules + `types.gen.ts`), `components/`, `components/ui/` (shadcn-vue, generated),
@@ -251,8 +134,7 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `.npm-audit-exceptions`, `scripts/npm-audit.mjs` | `go test ./test/npmaudit/ ./test/toolchain/`, `make audit-deps-web` (network required) |
 | `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
-| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test ./test/...` (needs `web/node_modules` and golangci-lint, as the `repo-gates` CI job has), `make go-lint` |
-| `scripts/check-package-map.sh`, the package map in this file | `go test ./test/packagemap/` |
+| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test -count=1 ./test/...` (needs golangci-lint on PATH), `make go-lint` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
 | `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
 | `web/parity/**`, `web/playwright.parity.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
@@ -344,10 +226,7 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 ```
 
 Bumping the pinned version means regenerating both in the same commit — `go test ./test/toolchain/`
-fails when the baseline and the pin disagree, and also drives the gate itself against scratch
-projects. That test runs the gate over this repository too, so a `web/src/**` edit that adds an
-unbaselined finding fails `make verify-go` as well as `make verify-web`, and needs
-`web/node_modules` installed to say anything at all. Duplication and complexity are skipped here and
+fails when the baseline and the pin disagree. Duplication and complexity are skipped here and
 budgeted separately.
 
 ## Project skills

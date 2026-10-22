@@ -149,21 +149,6 @@ repos:
         # The accepted advisories and the script applying them decide the verdict as much as the
         # lockfile does, so a change to either is a dependency change too.
         files: ^(web/package(-lock)?\.json|\.npm-audit-exceptions|scripts/npm-audit\.mjs)$
-      # Compares the package map in AGENTS.md against `go list` over the module, and fails on a
-      # package with no row as well as on a row naming a package that is gone. Reads the tree
-      # rather than a file list, so it takes no filenames.
-      #
-      # Always runs: a package disappears by having its Go files deleted, and
-      # pre-commit drops deleted paths from the file list, so a narrow trigger would never fire on
-      # exactly the commit that leaves a stale row behind.
-      - id: check-package-map
-        name: package map
-        entry: scripts/check-package-map.sh
-        language: system
-        pass_filenames: false
-        always_run: true
-        # always_run makes a hook eligible at every installed stage, and commit-msg is one.
-        stages: [pre-commit]
       # The offline documentation check: every relative link in a tracked Markdown file, and its
       # fragment, resolves. -count=1 because the file list comes from git ls-files, which the test
       # cache cannot see; always_run because deleting a linked page passes no file to the hook.

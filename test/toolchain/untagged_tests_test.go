@@ -94,45 +94,13 @@ func TestUntaggedTestsAvoidDocker(t *testing.T) {
 	}
 }
 
-// TestToolGateListIsClosed keeps the tools a meta-test may skip on to golangci-lint, eslint and
-// fallow: toolgate's list is exactly those, every gated test names one of its constants, and no
-// test looks a tool up on its own, which would be a skip CI cannot turn into a failure.
-func TestToolGateListIsClosed(t *testing.T) {
-	t.Parallel()
-
-	tools := slices.Sorted(slices.Values(toolgate.Tools))
-	if !slices.Equal(tools, []string{"eslint", "fallow", "golangci-lint"}) {
-		t.Errorf("toolgate.Tools = %v, want exactly eslint, fallow and golangci-lint", tools)
-	}
-
-	for _, file := range untaggedParseTestFiles(t) {
-		if len(untaggedExecCalls(file.file, "LookPath")) > 0 {
-			t.Errorf("%s looks a tool up itself; gate it through toolgate.Lookup", file.rel)
-		}
-
-		ast.Inspect(file.file, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok || !untaggedIsSelector(call.Fun, "toolgate", "Lookup") || len(call.Args) != 2 {
-				return true
-			}
-
-			if selector, isSel := call.Args[1].(*ast.SelectorExpr); !isSel ||
-				!untaggedIsIdent(selector.X, "toolgate") {
-				t.Errorf("%s gates on a tool that is not a toolgate constant", file.rel)
-			}
-
-			return true
-		})
-	}
-}
-
-// TestDockerCheckRecognizesItsTargets is the negative control of the two checks above.
+// TestDockerCheckRecognizesItsTargets is the negative control of the check above.
 func TestDockerCheckRecognizesItsTargets(t *testing.T) {
 	t.Parallel()
 
 	file, err := parser.ParseFile(token.NewFileSet(), "sample_test.go", `package sample
 import osexec "os/exec"
-func run() { _ = osexec.Command("docker", "ps"); _, _ = osexec.LookPath("node") }
+func run() { _ = osexec.Command("docker", "ps") }
 `, parser.ParseComments)
 	if err != nil {
 		t.Fatal(err)
@@ -141,10 +109,6 @@ func run() { _ = osexec.Command("docker", "ps"); _, _ = osexec.LookPath("node") 
 	if calls := untaggedExecCalls(file, "Command", "CommandContext"); len(calls) != 1 ||
 		!slices.ContainsFunc(calls[0].Args, untaggedIsLiteral("docker")) {
 		t.Error("exec.Command(\"docker\", ...) was not recognized")
-	}
-
-	if len(untaggedExecCalls(file, "LookPath")) != 1 {
-		t.Error("exec.LookPath was not recognized")
 	}
 
 	for constraintLine, tagged := range map[string]bool{

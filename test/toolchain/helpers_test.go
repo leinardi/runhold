@@ -23,9 +23,6 @@
 package toolchain_test
 
 import (
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -95,62 +92,4 @@ func singleHook(t *testing.T, id string) preCommitHook {
 	}
 
 	return hooks[0]
-}
-
-// readWebSources reads every file of the web workspace that a frontend tool analyses: the
-// manifest, the configuration files and the src and parity trees. A tool run through exec is
-// invisible to the test cache, and reading its inputs here is what makes an edit to them
-// invalidate a cached pass.
-func readWebSources(t *testing.T) {
-	t.Helper()
-
-	web, err := os.OpenRoot(repoRelative(t, "web"))
-	if err != nil {
-		t.Fatalf("open web/: %v", err)
-	}
-
-	defer web.Close()
-
-	tree := web.FS()
-
-	files, err := fs.Glob(tree, "*.*")
-	if err != nil {
-		t.Fatalf("list web/: %v", err)
-	}
-
-	for _, file := range files {
-		// *.* also matches a directory such as web/.cache, which the lint and typecheck runs
-		// create; only the files at the top of web/ are inputs.
-		info, statErr := fs.Stat(tree, file)
-		if statErr != nil {
-			t.Fatalf("stat web/%s: %v", file, statErr)
-		}
-
-		if info.IsDir() {
-			continue
-		}
-
-		_, err = fs.ReadFile(tree, file)
-		if err != nil {
-			t.Fatalf("read web/%s: %v", file, err)
-		}
-	}
-
-	for _, dir := range []string{"src", "parity"} {
-		err = fs.WalkDir(tree, dir, func(path string, entry fs.DirEntry, walkErr error) error {
-			if walkErr != nil || entry.IsDir() {
-				return walkErr
-			}
-
-			_, readErr := fs.ReadFile(tree, path)
-			if readErr != nil {
-				return fmt.Errorf("read %s: %w", path, readErr)
-			}
-
-			return nil
-		})
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("read web/%s: %v", dir, err)
-		}
-	}
 }

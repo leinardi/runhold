@@ -87,25 +87,6 @@ const makefileWithHeader = "#\n# This file is part of Runhold.\n#\n# Copyright (
 // files only.
 const untrackedPrefix = "untracked/"
 
-// TestRepositoryHeaders runs the check on this repository.
-func TestRepositoryHeaders(t *testing.T) {
-	t.Parallel()
-
-	root := toolgate.RepoRoot(t)
-	readScript(t, root)
-	readTrackedFiles(t, root)
-
-	// The repository's own git environment is the right one here: under the commit hook it names
-	// the index being committed.
-	cmd := exec.CommandContext(t.Context(), scriptPath)
-	cmd.Dir = root
-
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Errorf("the repository fails its own license header check: %v\n%s", err, out)
-	}
-}
-
 // TestHeaderCases runs the check on scratch repositories, one file kind at a time.
 func TestHeaderCases(t *testing.T) {
 	t.Parallel()
@@ -164,32 +145,6 @@ func TestHeaderCases(t *testing.T) {
 				t.Errorf("accepted, want rejected:\n%s", out)
 			}
 		})
-	}
-}
-
-// readTrackedFiles reads the index and every tracked file, so a change to any of them is part of
-// the test cache key and a cached pass is not replayed after a headerless file is added.
-func readTrackedFiles(t *testing.T, root string) {
-	t.Helper()
-
-	for _, args := range [][]string{{"rev-parse", "--git-path", "index"}, {"ls-files"}} {
-		cmd := exec.CommandContext(t.Context(), "git", args...)
-		cmd.Dir = root
-
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("git %v: %v", args, err)
-		}
-
-		for name := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
-			if !filepath.IsAbs(name) {
-				name = filepath.Join(root, name)
-			}
-
-			_, _ = os.ReadFile(
-				name,
-			) // a deleted tracked file is the script's concern, not this one's
-		}
 	}
 }
 

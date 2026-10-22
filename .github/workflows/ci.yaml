@@ -234,9 +234,8 @@ jobs:
           from-ref: ${{ github.event.pull_request.base.sha }}
           to-ref: ${{ github.event.pull_request.head.sha }}
 
-  # The meta-tests under test/, with the tools they drive: a missing golangci-lint, ESLint or fallow
-  # fails here (RUNHOLD_REQUIRE_TOOLS=1) instead of skipping, as it does on a developer machine
-  # and in the go-test job, which has neither web/node_modules nor golangci-lint.
+  # The meta-tests under test/, with the tool they drive: a missing golangci-lint fails here
+  # (RUNHOLD_REQUIRE_TOOLS=1) instead of skipping, as it does in the go-test job.
   repo-gates:
     runs-on: ubuntu-latest
     timeout-minutes: 15

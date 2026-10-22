@@ -222,13 +222,13 @@ Two contracts in this repository are written down twice and can disagree silentl
 ### (f) A meta-test that can no longer fail
 
 The tests under `test/` (and the script-driving ones beside them) guard claims the compiler cannot
-check: the package map, the license headers, the SDK
-boundary, the fallow gate, the Dockerfile pins. Try to make the guarded thing go wrong and see
-whether the test still notices. A test that passes because its input is empty, its rule never ran,
-its tool was skipped (a missing tool skips locally and fails only under `RUNHOLD_REQUIRE_TOOLS=1`,
-as the `repo-gates` CI job sets), or its cached result was replayed after the script it drives
-changed, is a false pass and a finding. So is a scratch-repository test whose git calls do not run
-under `gitenv.Isolated()`: inside the commit hook they write into the real index.
+check: the license headers, the SDK boundary, the fallow baseline version, the Dockerfile pins.
+Try to make the guarded thing go wrong and see whether the test still notices. A test that passes
+because its input is empty, its rule never ran, its tool was skipped (a missing tool skips in a
+plain `go test` and fails only under `RUNHOLD_REQUIRE_TOOLS=1`), or its cached result was replayed
+after the script it drives changed, is a false pass and a finding. So is a scratch-repository test
+whose git calls do not run under `gitenv.Isolated()`: inside the commit hook they write into the
+real index.
 
 ## 6. Verify before you trust (don't hand-wave the gates)
 
