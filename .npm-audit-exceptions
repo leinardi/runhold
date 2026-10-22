@@ -1,5 +1,5 @@
 # npm advisories the web/ audit (`make audit-deps-web`) accepts, one GitHub advisory ID per line
-# (AGENTS.md, "Dependency vulnerabilities").
+# (AGENTS.md, "Dependencies and dead code").
 #
 # The audit fails on any high or critical advisory, fixed upstream or not. An entry here is the only
 # exception, and scripts/npm-audit.mjs refuses one that lacks any of these:

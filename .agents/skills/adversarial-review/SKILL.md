@@ -232,9 +232,9 @@ real index.
 
 ## 6. Verify before you trust (don't hand-wave the gates)
 
-Static reading misses things. Run every row of the validation matrix in `AGENTS.md` that matches
-the changed paths, and treat a failure as a confirmed finding with the output attached. For a path
-no row matches, run `make check` (pre-commit on all files). Review-specific notes:
+Static reading misses things. Run `make check` and the checks the Validation section of
+`AGENTS.md` names for the changed paths, and treat a failure as a confirmed finding with the output
+attached. Review-specific notes:
 
 - `api/openapi.yaml`: `make api-types` must leave no diff.
 - `.github/workflows/release.yaml`: a release dry run is the only end-to-end check, so say which

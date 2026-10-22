@@ -50,7 +50,7 @@ written into the audit file's dependency-triage table:
 - no fix published, recorded with the advisory ID and what the exposure actually is;
 - not applicable, with the reason — not "looks unrelated".
 
-An advisory accepted in `.npm-audit-exceptions` (AGENTS.md, "Dependency vulnerabilities") passes
+An advisory accepted in `.npm-audit-exceptions` (AGENTS.md, "Dependencies and dead code") passes
 the web audit until its expiry, at most 92 days out, and is still triaged here: re-check whether a
 fix has been published, then remove the entry, or renew it with a new date and the reason still
 true. An expired entry fails `make audit-deps` and every CI run until that is done.

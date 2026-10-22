@@ -37,7 +37,7 @@ as pull request annotations; `ci-result` needs every job and is the one check to
 
 ## 3. Scheduled security scanning
 
-`make audit-deps` is a deliberate local run (AGENTS.md, "Dependency vulnerabilities"), and the
+`make audit-deps` is a deliberate local run (AGENTS.md, "Dependencies and dead code"), and the
 `audit` job in `ci.yaml` runs the same Go and web scans on every pull request and every push to
 `main`, so a CVE disclosed against a dependency nobody touches is seen by the next run. A quiet
 week still sees nothing, which is what the schedule below is for.

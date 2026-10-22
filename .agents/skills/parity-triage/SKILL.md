@@ -103,7 +103,7 @@ One cluster per commit.
    first. `status` lists the decided clusters under next.
 2. Fix it with the matching skills (`design-system-guard` and `vue-page-patterns` for Vue,
    `demo-parity` for the harness and the adapter), and mark each action `done`.
-3. Run the validation matrix in `AGENTS.md` for what changed, then
+3. Run the checks the Validation section of `AGENTS.md` names for what changed, then
    `make demo-parity-update MATRIX=full SCENARIO=<required scenarios>`: every scenario the cluster
    owns an entry in, plus every scenario its rule names.
 4. `close <id>`; it refuses until no owned entry is present and nothing new matches.

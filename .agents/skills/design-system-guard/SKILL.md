@@ -171,7 +171,7 @@ Design-system change:
    insufficient, what semantic name was chosen.
 6. **Update specs** when the implementation reveals stale `docs/features/ui/` or console UI kit
    content. The markdown spec and the JSX prototype must remain live.
-7. **Validate.** Run every row of the validation matrix in `AGENTS.md` that matches the changed
+7. **Validate.** Run the checks the Validation section of `AGENTS.md` names for the changed
    paths — for `web/src/**` that is `make verify-web`. Fix and re-run until clean. Then run
    `make web-dev` (or `make web-demo`) and check both themes (`data-theme="light"`) and both
    densities.

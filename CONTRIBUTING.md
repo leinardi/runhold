@@ -67,18 +67,9 @@ docs(readme): document the agent-compose image
 
 ## Versioning
 
-A release with no explicit version is derived by `svu` from the commits since the last `vX.Y.Z` tag:
-
-| Release | Commit |
-| --- | --- |
-| major | any type with `!` before the colon, or a `BREAKING CHANGE:` footer |
-| minor | `feat` |
-| patch | `fix` |
-| none | everything else: `perf`, `refactor`, `build`, `ci`, `chore`, `docs`, `style`, `test`, `revert` |
-
-Pick the type by whether the change should ship: anything users should receive in the binaries, the
-images or the web UI is a `fix` or a `feat`, even a performance improvement or a refactor. See
-[AGENTS.md](AGENTS.md#commit-messages) for the details, and [`docs/release.md`](docs/release.md) for
+A release with no explicit version is derived by `svu` from the commits since the last `vX.Y.Z` tag,
+so the commit type decides the version. Pick it by whether the change should ship: see
+[AGENTS.md](AGENTS.md#commit-messages) for the table, and [`docs/release.md`](docs/release.md) for
 how a release is cut.
 
 Pull requests are merged with merge commits; squash and rebase merging are disabled. Every commit

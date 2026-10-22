@@ -1,101 +1,65 @@
 # AGENTS.md
 
-## What this is
+**Runhold** is an IaC-safe Docker Swarm/Compose runtime console. It observes runtime state and
+offers safe interventions: restart, remove, terminal, logs, same-reference image digest refresh and
+scheduled maintenance. It never authors or modifies a service or stack definition.
 
-**Runhold**: IaC-safe Docker Swarm/Compose runtime console. Observes runtime state, safe
-interventions (restart, remove, terminal, logs), same-reference image digest refresh, scheduled
-maintenance. Never authors or modifies service/stack definitions.
+- **controller** (`cmd/controller/`): the REST API, auth, inventory, audit log and agent hub, and it
+  serves the embedded web UI.
+- **agent** (`cmd/agent/`): one per Docker node, on the local Engine socket, dialing the controller
+  over WebSocket.
+- **web UI** (`web/`): a Vue 3 SPA, embedded through `web/embed.go`. `web/src/` holds `api/`,
+  `components/`, `composables/`, `pages/`, `router/`, `i18n/`, `demo/` (`VITE_DEMO=1`) and
+  `styles/`.
 
-Full spec: [`docs/features/`](docs/features/). The code is the truth about what is built; check it
-before assuming a feature exists or not.
+The spec lives in [`docs/features/`](docs/features/README.md), and the locked decisions in
+[`decisions.md`](docs/features/technical-stack/decisions.md), which wins over any summary. Check the
+code before assuming that a feature exists.
 
-## Components
+`docs/features/{principles.md,product.md,ui/,observability/}` are **symlinks** into
+`docs/design_system/features/`, the export of the Claude Design project. Either path edits the same
+file.
 
-- **controller** (`cmd/controller/`) — REST API, auth, inventory, audit log, agent hub, embedded web
-  UI.
-- **agent** (`cmd/agent/`) — per Docker node, local Engine socket, dials controller via WebSocket.
-- **web UI** (`web/`) — Vue 3 SPA, embedded via `web/embed.go` (`go:embed` of `web/dist/`).
+## Never hand-edit
 
-### Frontend layout (`web/src/`)
-
-`api/` (typed modules + `types.gen.ts`), `components/`, `components/ui/` (shadcn-vue, generated),
-`composables/`, `pages/`, `router/`, `i18n/`, `demo/` (`VITE_DEMO=1`), `styles/` (token bridge).
-
-### Generated or vendored: never hand-edit
-
-- `internal/db/sqlcgen/` — regen via `sqlc-generate` pre-commit hook.
-- `web/src/api/types.gen.ts` — regen via `make api-types` after editing `api/openapi.yaml`.
-- `web/src/components/ui/` — vendored shadcn-vue; extend by composition/variants only
-  (see `design-system-guard` skill).
+- `internal/db/sqlcgen/`. The `sqlc-generate` hook regenerates it from `internal/db/queries/` and
+  the migrations.
+- `web/src/api/types.gen.ts`. Run `make api-types` after editing `api/openapi.yaml`.
+- `web/src/components/ui/`, vendored shadcn-vue. Extend it by composition and variants only.
 - `.mk/{docker,help,go,password,pre-commit,web,parity}.mk`, `.mk/.mk-common-version` and
-  `scripts/bootstrap-mk-common.sh` — fetched from make-common; refresh with
-  `make mk-common-update`, and port a change upstream instead.
-- The vendored skills listed in `skills-lock.json` — byte-exact upstream copies, checked by their
-  `computedHash`; every pre-commit hook excludes them.
+  `scripts/bootstrap-mk-common.sh`. These come from `leinardi/make-common@v1`: refresh them with
+  `make mk-common-update`, and port a change upstream.
+- The vendored skills in `skills-lock.json`. They are byte-exact upstream copies.
 
-## Common commands
+## Commands
+
+`make help` lists every target. The ones used daily:
 
 ```bash
-make go-build              # controller + agent → ./dist/
-make go-test               # go test -race ./...
-make verify-go             # go-build + go-test + go-vet (untagged, integration, image) + go-lint
-make go-lint               # golangci-lint over the whole module, through the pre-commit hook's pin
-make verify-web            # web-lint (ESLint, vue-tsc) + web-test (Vitest)
-make verify                # both of the above
-make check                 # pre-commit on all files
-make check-stage           # pre-commit on staging area only
-make run                   # dev stack (controller+agent) on :8080
-make docker-run            # same stack from the container images, on 127.0.0.1:8080 (DOCKER_RUN_AGENT_IMAGE=agent|agent-compose)
-make docker-run-clean      # remove the containers and network a killed docker-run left behind
-make build                 # production: web-build, then go-build (SPA embedded in the controller)
-make web-install           # npm ci in web/ (the other web targets run it when the lockfile changes)
-make web-dev               # Vite dev server :5173
-make web-demo              # Vite dev server with demo fixtures
-make web-build             # vite build into web/dist
-make web-build-demo        # the demo SPA into web/dist-demo, which never ships
-make web-test              # Vitest
-make web-lint              # ESLint, then vue-tsc
-make demo-parity           # compare the console prototype with the Vue demo against .parity-baseline (SCENARIO=, MATRIX=full)
-make demo-parity-full      # the same over all eight theme × density × viewport projects
-make demo-parity-update    # drop baseline entries a complete run no longer finds (demo-parity-accept REASON= adds)
-make demo-parity-report    # the last run's HTML report: screenshots, heatmaps, snapshots
-make demo-parity-servers   # both sites on the harness ports, for playwright-cli triage
-make demo-parity-triage    # the parity triage helper over .parity-triage.json and the last run (CMD="drafts", CMD="close <id>", ...)
-make api-types             # regen TS types from api/openapi.yaml
-make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
-make go-test-image         # build the shipped images and smoke-test them (Docker required)
-make audit-deps            # govulncheck + npm audit against known vulnerabilities (network)
-make sweep-test-leaks      # GC leaked DinD containers/networks
-make docs-screenshots      # re-render design-system screenshots (only when asked — see below)
-make docker-build          # all three container images
-make lab-up                # deploy the Runhold lab scenarios on the local engine (lab-up-standalone|compose|swarm); everything it deploys settles
-make lab-status            # show the lab's objects and observed states
-make lab-churn             # add the fixtures that never settle; deliberately not part of lab-up
-make lab-bump              # publish a new digest so the lab's stale-digest fixtures show an update
-make lab-run               # make run with an agent that may refresh the lab's Compose projects
-make lab-docker-run        # make docker-run with the same agent config
-make lab-down              # remove only what the lab created (LAB_PURGE_IMAGES=1 also drops its pulls)
-make lab-reset             # lab-down, then lab-up
-make idle-measure          # idle CPU windows with event census (IDLE_PIDS="controller=PID agent=PID dockerd=PID"; ~1 hour)
-make idle-bench            # dockerd CPU per API call Runhold makes (IDLE_PIDS="dockerd=PID"; nothing else running)
+make run                   # dev stack (controller + agent) on :8080
+make check                 # every pre-commit hook on every file
+make verify-go             # build, go test -race, vet (untagged, integration, image), lint, meta-tests
+make verify-web            # ESLint, vue-tsc, Vitest
+make meta-tests            # the test/ meta-tests, strictly, with the pinned golangci-lint
+make api-types             # regenerate web/src/api/types.gen.ts from api/openapi.yaml
+make go-test-integration   # DinD integration tests (Docker; RUN=Test filters; tiers in testing.md)
+make go-test-image         # build the shipped images and smoke-test them (Docker)
+make audit-deps            # govulncheck + npm audit (network)
+make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
+make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
+make build                 # production: web-build, then go-build with the SPA embedded
 ```
 
-Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh:
-`make mk-common-update`.
+Do **not** run `make docs-screenshots` or commit regenerated PNGs under
+`docs/design_system/screenshots/` unless the user asks.
 
 ## Commit messages
 
-All commits MUST be Conventional Commits 1.0.0 **with a scope**:
-`<type>(<scope>)[!]: <description>`, optional blank-line body and footers. Enforced by the
-`conventional-pre-commit` `commit-msg` hook (`--force-scope`, installed by
-`make pre-commit-install`) and by the `conventional-commits` CI job. Types: `feat`, `fix`, `docs`,
-`test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`. Breaking changes use `!`
-before `:` or a `BREAKING CHANGE:` footer. Release notes are not built from these messages:
-`gh release create --generate-notes` lists the merged pull requests by title. Examples:
-`fix(terminal): close the session when the agent disconnects`, `feat(api)!: remove legacy token`,
-`ci(release): pin trivy`.
+Every commit is a Conventional Commit **with a scope**: `<type>(<scope>)[!]: <description>`. The
+`conventional-pre-commit` commit-msg hook enforces it. The types are `feat`, `fix`, `docs`, `test`,
+`refactor`, `perf`, `build`, `ci`, `chore`, `style` and `revert`.
 
-Release versions are derived by `svu` from the commits since the last tag, so a wrong type ships a
+`svu` derives the release version from the commits since the last tag, so a wrong type ships a
 wrong version:
 
 | Release | Commit | Example |
@@ -103,119 +67,57 @@ wrong version:
 | major | any type with `!` before the colon, or a `BREAKING CHANGE:` footer | `feat(api)!: remove legacy token` |
 | minor | `feat` | `feat(maintenance): add a prune retention window` |
 | patch | `fix` | `fix(web): keep filters` |
-| none | everything else: `perf`, `refactor`, `build`, `ci`, `chore`, `docs`, `style`, `test`, `revert` | `test(terminal): order the start-versus-close tests with gates` |
+| none | `perf`, `refactor`, `build`, `ci`, `chore`, `docs`, `style`, `test`, `revert` | `test(terminal): order the start-versus-close tests with gates` |
 
-The highest bump among the commits wins; with only "none" commits since the last tag, a release with
-no version fails with "nothing to bump".
+- **Pick the type by whether the change should ship, not by what kind of change it is.** Anything
+  users should receive in the binaries, images or web UI is `fix` or `feat`, even when it is a
+  refactor, a performance change or a revert of a shipped change.
+- `svu` matches `feat`/`fix` anywhere in the subject, so `prefix:` counts as `fix:`. Avoid a word
+  ending in either directly before a colon.
 
-**Pick the type by whether the change should ship, not by what kind of change it is.** Anything that
-changes the shipped binaries, images or web UI and that users should receive is `fix` (or `feat`),
-even when it is a performance improvement, a refactor or a revert. Use `perf`, `refactor`, `style`
-and `revert` only when the commit is deliberately not meant to trigger a release on its own. A
-`revert` of a shipped `feat` or `fix` is itself a `fix`. `svu` matches `feat`/`fix` anywhere in the
-subject (e.g. `prefix:` counts as `fix:`), so avoid a word ending in `feat` or `fix` directly before
-a colon in other subjects. PRs land as merge commits, so every commit counts, not just the PR title.
 See [`docs/release.md`](docs/release.md).
 
-## Validation matrix
+## Rules
 
-Run before considering an edit done. `make check` (every pre-commit hook on every file; the
-`pre-commit-all` CI job runs the same, minus the hooks a dedicated job runs) applies to every row.
+- **IaC safety, the core invariant.** Runhold may change runtime state but never declared
+  deployment intent. Never edit service specs, Compose files, image tags, environment variables,
+  mounts, labels, networks, secrets or configs.
+- **The Docker SDK boundary.** depguard (`.golangci.yaml`) allows `github.com/docker/docker/…` and
+  `github.com/moby/moby/…` only in `internal/dockerclient`, `internal/agent/collector` (read-only),
+  `internal/testenv` and `test/integration`. A new runtime mutation goes through
+  `internal/dockerclient` and is reviewed against the invariant (`mutating-action` skill).
+- **Every mutating action records an audit event.** The policy depends on the mutation class:
+  same transaction, intent before dispatch, 207 on an unrecordable success, or a written retry
+  policy (`go-style-guide` §18).
+- **Never log, store or export** secret values, registry credentials or terminal session contents.
+- **Security-shaped code fails closed** (`trust-boundary` skill): auth, config, the router and its
+  middleware, enrollment, tokens, Dockerfiles.
+- **Every source file carries the GPL-3.0-or-later header**, with the year of its first commit.
+  `scripts/check-license-headers.sh` lists the exempt trees.
+- **Before writing a helper, find the one that exists**: `go-style-guide` §16 for Go,
+  `vue-page-patterns` §3 for composables.
+- **A removed user-visible surface needs the spec line that retired it.** A test rewritten to
+  assert absence is not that line.
+- **A suppression (`//nolint`, `eslint-disable`, …) says why the fix does not apply**, and shows
+  that the extraction was attempted.
+- **Comments say why; history goes in the commit body.**
+- **Go:** golangci-lint v2 with every linter must pass. Persistence goes through sqlc, with no
+  inline SQL in business logic.
+- **Frontend:** a pure SPA, with no Nuxt, no SSR and no GraphQL. Composition API and
+  `<script setup>` only. Tokens only, and the
+  [console prototype](docs/design_system/ui_kits/console/) is the visual reference
+  (`design-system-guard` skill). A production file stays under ESLint's 400-line `max-lines`.
+  Tests never re-declare a query-key factory in a mock.
 
-| You edited | Run |
-| --- | --- |
-| `**/*.go` | `make verify-go`, then `make check-stage` |
-| `web/src/**` | `make verify-web` |
-| `api/openapi.yaml` | `make api-types`, then `make verify-web` |
-| `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
-| `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
-| `deployments/docker/*.Dockerfile`, `.hadolint.yaml`, `.dockerignore` | `go test ./test/dockerfiles/ ./test/toolchain/` (hadolint runs in `make check`); for the controller, `make go-test-image` (Docker and `dhi.io` required; only the controller image is smoke-tested, embedded UI included) |
-| `internal/testenv/**`, `test/integration/**`, `test/image/**` | `go test ./internal/testenv/...` (untagged), `make go-vet-integration go-vet-image`; `make go-test-integration` or `make go-test-image` when Docker is available |
-| `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
-| `.npm-audit-exceptions`, `scripts/npm-audit.mjs` | `go test ./test/npmaudit/ ./test/toolchain/`, `make audit-deps-web` (network required) |
-| `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
-| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `make meta-tests` (strict, with the pinned golangci-lint; the `meta-tests` commit hook runs it), `make go-lint` |
-| `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
-| `web/parity/**`, `web/playwright.parity.config.ts`, `web/vitest.parity.config.ts`, `.parity-baseline` | `make verify-web` (lint, typecheck), then `make demo-parity`, which runs the parity unit tests first (`make demo-parity-full` when findings can change). Otherwise demo parity is on demand |
-| `web/parity/triage/**`, `.parity-triage.json` | `npm --prefix web run test:parity`, then `make demo-parity-triage` |
-| `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
-| `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
-| `.github/workflows/**`, `.github/actions/**`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files`, `go test ./test/toolchain/` (action pins, the Go and Node lines, vacuous flags) |
-| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `go test ./test/toolchain/`, `make help` |
-| `docs/**/*.md`, root `*.md` | `go test -count=1 ./test/docs/` (every relative link and its fragment resolves; part of `make meta-tests`); lines wrap at 100 columns |
-| `.agents/skills/**` | own skills: the `docs/**` row; vendored skills (`skills-lock.json`) are never edited |
-| `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin or `allowScripts`, `web/.npmrc`, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
+## Dependencies and dead code
 
-Do **not** run `make docs-screenshots` or commit regenerated PNGs under
-`docs/design_system/screenshots/` unless the user explicitly asks. Pre-release, keeping screenshots
-current costs time and repository space for no benefit; they will be refreshed deliberately before
-the first public release.
-
-## Source files carry the licence header
-
-Every tracked Go, shell, SQL, TypeScript, JavaScript and Vue source, Dockerfile, the Makefile and
-each repo-local `.mk` fragment starts with the Runhold GPL-3.0-or-later notice (the IntelliJ "GNU
-GPLv3" copyright profile in `.idea/copyright/` writes it). The `check-license-headers` pre-commit
-hook (`scripts/check-license-headers.sh`, also run by `go test ./test/licenseheaders/`) fails on a
-file that lacks it, or that carries a GPL-3.0-only or another project's notice. Generated code, the
-shadcn-vue components, the vendored skills, the design-system export, the make-common files and the
-MIT-licensed release helper in `.github/scripts/` are exempt; the script lists each with its reason.
-A new file takes the year of its first commit.
-
-## Dependency vulnerabilities
-
-`make audit-deps` runs a pinned `govulncheck -test` over every Go package, tests included, and
-`npm audit --audit-level=high` for `web/` and for the gitignored local `scripts/` npm root when it
-is installed. It needs the network. Run it as a mandatory step of the milestone health audit
-([`docs/engineering/health-audit.md`](docs/engineering/health-audit.md)) and before going public
-([`docs/engineering/going-public.md`](docs/engineering/going-public.md)), not only when something
-looks wrong.
-
-The `audit-deps-go` and `audit-deps-web` pre-commit hooks run those same two targets — the Go one
-is the full source-aware scan, `./...` and all, so expect a network round trip and minutes, not
-seconds — but only when `go.mod`/`go.sum` or `web/package*.json` change. The trigger, not a reduced
-scan, is what makes them **dependency-change checks**: they catch a bad upgrade as it is made, and
-nothing else. They do not see a CVE disclosed later against a dependency nobody has touched since,
-and because they never fire on a `.go` change they do not see new code reaching an
-already-vulnerable API. Widening the trigger is not the fix — it would put that scan on every Go
-commit. Neither hook runs the `scripts/` audit: that root is gitignored and machine-local, so an
-advisory in it would refuse a commit no committed file can fix.
-
-`npm audit` cannot accept a single advisory, so `audit-deps-web` runs it through
-`scripts/npm-audit.mjs`, which applies `.npm-audit-exceptions` and nothing else (the `scripts/`
-root keeps the plain `npm audit`). An entry is one GitHub advisory ID, with its reason on the line
-above and an expiry at most 92 days ahead. The script refuses an entry without a reason, an expired
-or too-distant one, one for an advisory the audit no longer reports, and one for an advisory that a
-production dependency reaches (`npm audit --omit=dev`), so only build and test tooling can be
-excepted. An exception is the last resort, for an advisory with no fix: an upgrade, an npm
-`overrides` entry or dropping the dependency come first. `go test ./test/npmaudit/` drives the
-script. **Accepted today:** `GHSA-vfj7-8cjw-p6xm` (`braces`, every release vulnerable, no patched
-version), reached only through `fast-glob` in the devDependencies `@intlify/unplugin-vue-i18n` and
-`@vue/eslint-config-typescript`, on glob patterns from this repository's own configuration;
-re-check by 2026-12-31, when the entry expires.
-
-`govulncheck` reports standard-library findings against the toolchain that is installed locally,
-not against the `go` directive. A wall of `Found in: net/http@go1.x.y` means the local Go is
-behind; upgrade it rather than looking for something to change in the repository.
-
-## Frontend dead-code gate
-
-`fallow` is pinned to an exact version in `web/package.json` and run by the `web-fallow`
-pre-commit hook through `npm --prefix web exec --no --`: the findings depend on the version, so a
-binary of some other version would gate against baselines it never saw. Install the workspace
-(`npm --prefix web ci`) before relying on the hook — `--no` keeps npm from fetching a missing
-package, but with no local install npm can still reach a globally installed `fallow` of any
-version.
-
-Two committed baselines, both of which only ever forgive:
-
-- `.fallow-baseline.json` holds the findings themselves. A finding it carries is accepted; any
-  other one fails the commit, whatever its severity.
-- `.fallow-regression-baseline.json` holds the issue counts left over once the findings baseline
-  has been applied — zero today — and `--fail-on-regression` refuses a total above it.
-
-When a new finding appears, fix it. When it is genuinely right to keep, regenerate both — in this
-order, because the counts are taken with the findings already forgiven:
+- **`make audit-deps`** needs the network. The `audit-deps-*` hooks run it only when `go.mod`,
+  `go.sum` or `web/package*.json` change. `.npm-audit-exceptions` holds expiring, reasoned
+  exceptions, and only for advisories that production dependencies cannot reach.
+- **govulncheck** reports standard-library findings against the locally installed Go. If it flags
+  the standard library, upgrade Go rather than changing the repository.
+- **fallow** is pinned exactly in `web/package.json`. When a dead-code finding is right to keep, or
+  after a version bump, regenerate both baselines, in this order:
 
 ```bash
 npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
@@ -224,91 +126,15 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
   --baseline .fallow-baseline.json --save-regression-baseline .fallow-regression-baseline.json
 ```
 
-Bumping the pinned version means regenerating both in the same commit — `go test ./test/toolchain/`
-fails when the baseline and the pin disagree. Duplication and complexity are skipped here and
-budgeted separately.
+## Validation
 
-## Project skills
-
-Read the matching skill before editing: `go-style-guide` (any `.go`), `design-system-guard`
-(`web/**`, design docs), `mutating-action` (new/changed mutating endpoint or dockerclient
-action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml`,
-`internal/api/*`, `web/src/api/*`), `trust-boundary` (`internal/auth/**`, `internal/config/**`,
-`internal/server/router.go` and its middleware, enrollment, tokens, Dockerfiles),
-`vue-page-patterns` (any `web/**/*.test.ts` that mocks an `@/api/*` module; `web/src/pages/**`,
-`web/src/components/detail/**`), `demo-parity` (prototype vs demo differences,
-`docs/design_system/ui_kits/console/**`, `web/src/demo/**`, `web/parity/**`), `parity-triage`
-(working through the parity differences as clusters in `.parity-triage.json`; `/parity-triage`),
-`qa-round` (an exploratory QA round against the lab, written to `docs/engineering/qa/`;
-`/qa-round`).
-
-## Quality rules not enforced by tooling
-
-The hooks catch what a parser can see. These are the rules that decide whether a change is right,
-and every one of them is a skill above rather than a linter:
-
-- **Before writing a helper, find the one that exists.** `go-style-guide` §16 lists the shared Go
-  helpers and what each replaces; `vue-page-patterns` §3 does the same for composables.
-- **Audit policy depends on the mutation class**, not on one universal sentence — same transaction,
-  intent before dispatch, 207 on an unrecordable success, or a written retry policy
-  (`go-style-guide` §18, `mutating-action`).
-- **Security-shaped code fails closed**: `trust-boundary`, before touching auth, config, the router
-  and its middleware, enrollment, tokens or a Dockerfile.
-- **A removed user-visible surface needs the spec line that retired it.** A test rewritten to
-  assert absence is not that line (`adversarial-review` §5b).
-- **A new suppression shows the extraction was attempted**, and its reason comment says why the
-  fix does not apply (`adversarial-review` §5c).
-- **Frontend tests never re-declare a query-key factory in a mock** (`vue-page-patterns` §1), and
-  UI keeps to the design tokens (`design-system-guard`).
-- **Comments say why; history goes in the commit body** (`go-style-guide` §17).
-
-## Architecture
-
-Decisions **locked** in
-[`docs/features/technical-stack/decisions.md`](docs/features/technical-stack/decisions.md) —
-wins over any summary. Key points:
-
-- API: REST + OpenAPI 3 (`api/openapi.yaml`) via chi + WS event stream. ConnectRPC rejected.
-- Controller↔Agent: reverse connectivity (agent dials out), agent tokens (bootstrap →
-  persistent, hash-at-rest). mTLS deferred to v0.8.
-- DB: SQLite (`modernc.org/sqlite`), goose, sqlc. Postgres optional later.
-- Frontend: Vue 3 + TS (Vite, Vue Router, TanStack Query, shadcn-vue/Reka UI,
-  Tailwind v4, vue-i18n, xterm.js for the browser terminal). Tables are plain markup: every
-  list this console shows is filtered and sorted in its own composable, so TanStack Table was
-  never wired up and its dependency is gone.
-
-Full section: `docs/features/architecture.md`.
-
-## Docs layout note
-
-`docs/features/{principles.md,product.md,ui/,observability/}` are **symlinks** into
-`docs/design_system/features/` (design-system tree mirrors Claude Design uploads). Either path
-edits the same file. Windows: `git config core.symlinks true`.
-
-## IaC safety constraint
-
-Runhold may change runtime state but must not change declared deployment intent.
-Core invariant. Never edit service specs, Compose files, image tags, environment variables,
-mounts, labels, networks, secrets, or configs.
-
-Mechanical guard: depguard (`.golangci.yaml`) restricts `github.com/docker/docker/…` and
-`github.com/moby/moby/…` imports to `internal/dockerclient`, `internal/agent/collector`,
-`internal/testenv`, `test/integration`. `go test ./test/sdkboundary/` pins the rule.
-New runtime mutations go through `internal/dockerclient`; review against the invariant.
-
-## Frontend constraints
-
-Never introduce: Nuxt, SSR (pure SPA), GraphQL (REST + OpenAPI only), class-based Vue
-components (Composition API + `<script setup>` only).
-
-Match [`docs/design_system/`](docs/design_system/) visual contracts; tokens from
-`colors_and_type.css` + `tokens.md`; mirror
-[`ui_kits/console/`](docs/design_system/ui_kits/console/) (canonical prototype). shadcn-vue
-primitives for shared chrome.
-
-## Go / backend constraints
-
-- `golangci-lint` v2, all linters, must pass (pre-commit enforced).
-- Persistence via explicit interface (sqlc) — no inline raw SQL in business logic.
-- Never log/store/export secret values, registry credentials, terminal session contents.
-- Every mutating action must produce an audit event.
+1. `make check` runs on every commit through the hooks. It includes the Go product tests, the
+   strict meta-tests and the link check. Run `make verify-go` or `make verify-web` for the side you
+   touched.
+2. After editing `api/openapi.yaml`, run `make api-types`, then `make verify-web`.
+3. After touching `internal/dockerclient`, `internal/agent` or `internal/transport`, run
+   `make go-test-integration`.
+4. After touching a Dockerfile, run `make go-test-image`.
+5. After a dependency change, run `make audit-deps`.
+6. Docs wrap at 100 columns.
+7. Demo parity, parity triage and QA rounds are on demand, through their skills.
