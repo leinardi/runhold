@@ -4,49 +4,12 @@
 
 ## Vue Structure
 
-Suggested frontend layout:
-
-```text
-web/
-  src/
-    app/
-    components/
-    composables/
-    layouts/
-    pages/
-    router/
-    api/
-    types/
-    stores/
-    utils/
-    styles/
-```
-
-Suggested route structure:
-
-```text
-/
-/workloads
-/workloads/:workloadId
-/workloads/:workloadId/instances
-/workloads/:workloadId/logs
-/containers
-/containers/:containerId
-/nodes
-/nodes/:nodeId
-/resources/networks
-/resources/volumes
-/resources/configs
-/resources/secrets
-/resources/images
-/maintenance
-/maintenance/:jobId
-/activity
-/settings
-```
+The source layout is `api/`, `components/` (with the vendored `components/ui/`), `composables/`,
+`layouts/`, `pages/`, `router/`, `i18n/`, `lib/`, `demo/` and `styles/` under `web/src/`. The
+routes are defined in [`web/src/router/routes.ts`](../../../web/src/router/routes.ts).
 
 Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources
-(`/resources/*`) are grouped under a shared prefix matching the Resources nav entry.
+(`/resources/:type?`) are grouped under a shared prefix matching the Resources nav entry.
 
 ## Visual Source of Truth
 

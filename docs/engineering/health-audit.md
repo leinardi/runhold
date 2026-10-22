@@ -113,8 +113,8 @@ signal worth having, and only the committed reports can show it.
 >    the commits it needs to run on (including commits that only delete files)? Which checks exist
 >    only on a developer's machine? What is not checked at all?
 > 2. **Docs**: does `docs/features/**` describe the software that exists — configuration keys that
->    are read, endpoints that are served, states that are rendered? Is `STATUS.md` accurate? Does
->    `AGENTS.md` describe the current tree?
+>    are read, endpoints that are served, states that are rendered? Is the Open Items list in
+>    `docs/features/README.md` still open? Does `AGENTS.md` describe the current tree?
 > 3. **Trust boundary**: walk every item of the checklist in
 >    `.agents/skills/trust-boundary/SKILL.md` against the code.
 

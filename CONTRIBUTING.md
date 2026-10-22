@@ -1,7 +1,5 @@
 # Contributing
 
-> Implementation status per feature area: [`docs/STATUS.md`](docs/STATUS.md).
-
 ## Prerequisites
 
 - Go 1.26+

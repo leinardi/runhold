@@ -6,8 +6,6 @@ deployments are managed outside the UI.
 This feature specification is split by topic so each area can evolve independently while still
 linking back to the same product constraints.
 
-Implementation progress per feature area is tracked in [`../STATUS.md`](../STATUS.md).
-
 > **Note:** `principles.md`, `product.md`, `ui/`, and `observability/` are symlinks into
 > `../design_system/features/` (the design-system tree mirrors the Claude Design uploads).
 > Editing via either path edits the same file. See [`../README.md`](../README.md).
@@ -15,7 +13,6 @@ Implementation progress per feature area is tracked in [`../STATUS.md`](../STATU
 ## Start Here
 
 - [Product identity](product.md)
-- [Summary — TL;DR](summary.md)
 - [Guiding principles](principles.md)
 - [Supported environments](environments.md)
 - [Architecture](architecture.md)
@@ -38,15 +35,39 @@ Implementation progress per feature area is tracked in [`../STATUS.md`](../STATU
 
 ## Technical Contract
 
-- [Implementation status](../STATUS.md)
 - [Roadmap / MVP](roadmap.md)
 - [Technical stack](technical-stack/README.md)
-- [Technical decisions (locked + open)](technical-stack/decisions.md)
+- [Technical decisions](technical-stack/decisions.md)
 - [Data model](data-model.md)
 - [Wire protocol — controller ↔ agent](wire-protocol.md)
 - [Public API contract](../../api/openapi.yaml)
 - [Example Swarm deployment shape](deployment-example.md)
-- [Open questions](open-questions.md)
+
+## Open Items
+
+Product questions and known gaps with no committed version. Planned and unscheduled feature work
+is in the [roadmap](roadmap.md) (§16.8, §16.9).
+
+- **Terminal authorization after OIDC.** The terminal is gated by the admin role behind
+  reverse-proxy or local-admin auth; the post-OIDC model is undecided.
+- **Multi-cluster controller.** Undecided; it would shape the database's tenancy model.
+- **Service rollback as a recovery action.** Current answer: no. Runhold observes rollback state
+  and never triggers one.
+- **Failed service updates notifying by default.** Undecided.
+- **Direct mode.** Agents dial out by default ([decisions §3](technical-stack/decisions.md));
+  controller-to-agent direct mode is a future option ([architecture](architecture.md)).
+- **mTLS as an alternative agent authentication.** Revisit at v0.8. Agents authenticate with
+  tokens today.
+- **Log persistence.** Logs are streamed; optional persistence or indexing is undecided.
+- **Per-browser log stream routing.** `logs.chunk` and `logs.end` go out on the shared event bus,
+  so every connected browser receives every stream's frames and discards the ones it has no
+  handler for. Nothing leaks across roles, but the fan-out costs every browser.
+- **Workload card Restart.** It dispatches on click; the prototype confirms first, as Workload
+  Detail does.
+- **Scan Run now.** It still opens a confirm; the prototype runs a scan immediately.
+- **Job detail policy-exclusion count.** Scope & targets does not count the pinned and
+  monitor-only workloads it skips, and Last run cannot collapse up-to-date targets until the run
+  report marks them structurally.
 
 ## Core Invariant
 

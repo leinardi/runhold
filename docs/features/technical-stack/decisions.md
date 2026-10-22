@@ -146,21 +146,9 @@ process itself is Docker's business, not Runhold's.
 session ownership across reconnects (the agent has no way to hand a PTY back), and browser-driven
 auto-takeover from a session list (a second tab silently stealing a live shell).
 
-## Open Technical Decisions
-
-Deferred; must be revisited at the milestone noted.
-
-| # | Decision | Milestone |
-| --- | --- | --- |
-| 10 | Whether logs are streamed only or optionally persisted/indexed | v0.3 |
-| 12 | Whether Postgres support is needed and when | v0.8+ |
-| 13 | mTLS as alternative agent auth | v0.8 |
-| 14 | Multi-cluster controller support (affects DB tenancy model) | post-v0.8 |
-
 ## Related
 
-- [Recommended stack](stack.md)
 - [Roadmap](../roadmap.md)
-- [Open product questions](../open-questions.md)
+- [Open items](../README.md#open-items)
 - [Data model](../data-model.md)
 - [Wire protocol](../wire-protocol.md)

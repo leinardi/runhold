@@ -32,7 +32,8 @@ import (
 // discoverTargets lists the services a job should evaluate. Scan jobs have no target selector and
 // check every service; digest-refresh jobs apply the configured include/exclude label filters
 // (empty filters match every service — scheduled digest refresh is opt-out, not opt-in, by
-// default; see the eligibility-default decision recorded in docs/features/open-questions.md).
+// default: eligibility is inferred by the policy engine, and there is deliberately no
+// runhold.managed-style opt-in label).
 func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db.Service, error) {
 	all, err := rn.queries.ListServices(ctx)
 	if err != nil {

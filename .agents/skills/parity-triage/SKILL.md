@@ -73,7 +73,8 @@ excerpt:
 - **spec**: `docs/features/` (`says: "silent"` when it says nothing);
 - **kit**: `docs/design_system/ui_kits/console/`;
 - **vue**: `web/src/`;
-- for a `feature` conflict, `docs/STATUS.md`, which says whether Vue has the feature at all.
+- for a `feature` conflict, the code (`web/src/`, `internal/`, `api/openapi.yaml`), which says
+  whether Vue has the feature at all, and the Open Items in `docs/features/README.md`.
 
 ## Decide
 

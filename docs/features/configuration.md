@@ -141,7 +141,7 @@ are listed here rather than in a sample somebody would copy:
 | --- | --- |
 | `auth.oidc.*` | **Planned.** `auth.mode` accepts `none`, `local_admin`, `api_tokens` and `reverse_proxy`; OIDC is a future mode with no configuration surface yet. Until then, put an identity provider in front of the controller and use `reverse_proxy`. |
 | `agents.mode` | **Planned.** There is one connectivity model today — the agent dials the controller — so there is nothing to choose. `agents` carries only `ping_interval` and `ping_timeout` (§13.6). |
-| `agents.auth` (`mtls`) | **Deferred, not decided.** Decision 13 in [`technical-stack/decisions.md`](technical-stack/decisions.md#open-technical-decisions) revisits mTLS as an alternative agent authentication at v0.8 — that is when the question is reopened, not when it ships. Agents authenticate with tokens today: a bootstrap token at enrollment, then a persistent token hashed at rest. |
+| `agents.auth` (`mtls`) | **Deferred, not decided.** [Open items](README.md#open-items) revisits mTLS as an alternative agent authentication at v0.8 — that is when the question is reopened, not when it ships. Agents authenticate with tokens today: a bootstrap token at enrollment, then a persistent token hashed at rest. |
 
 ### 13.1.1 Authentication Mode (`auth.mode`)
 

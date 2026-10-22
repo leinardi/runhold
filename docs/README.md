@@ -8,8 +8,6 @@ Two documentation trees with distinct ownership, plus one for the work of runnin
 | [`design_system/`](design_system/README.md) | Brand, tokens, component contracts, UI kits, screenshots | Visual contract. `design_system/ui_kits/console/` is the canonical UI prototype. This tree is an export of the Claude Design web UI project — see the provenance note in `design_system/SKILL.md`. |
 | [`engineering/`](engineering/) | How the project is run rather than what it does: [`going-public.md`](engineering/going-public.md), the checklist for the day this repository stops being private, and [`health-audit.md`](engineering/health-audit.md), the audit rerun every milestone | Working notes and checklists, not a contract. Nothing here constrains the product. |
 
-Implementation progress per feature area: [`STATUS.md`](STATUS.md).
-
 ## Symlink contract
 
 Because `design_system/` mirrors the Claude Design uploads, the product-spec files it needs
@@ -31,5 +29,4 @@ Editing via either path edits the same file. Windows checkouts need
 3. [`features/architecture.md`](features/architecture.md) — controller/agent architecture.
 4. [`features/technical-stack/decisions.md`](features/technical-stack/decisions.md) — locked
    technical decisions.
-5. [`STATUS.md`](STATUS.md) — what is built vs. spec'd.
-6. [`design_system/README.md`](design_system/README.md) — visual language, when touching UI.
+5. [`design_system/README.md`](design_system/README.md) — visual language, when touching UI.

@@ -2,84 +2,17 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Backend Design
 
-## Suggested Go Modules
+## API
 
-A possible internal package layout:
-
-```text
-cmd/
-  controller/
-  agent/
-
-internal/
-  api/
-  auth/
-  audit/
-  config/
-  docker/
-  registry/
-  scheduler/
-  maintenance/
-  services/
-  containers/
-  swarm/
-  compose/
-  agents/
-  terminal/
-  logs/
-  metrics/
-  notifications/
-  db/
-  ui/
-```
-
-## API Design
-
-Recommended API split:
-
-- Request/response API for normal resources.
-- WebSocket API for streaming operations.
-- Internal agent API for controller-agent communication.
-
-Resource APIs:
-
-```text
-GET    /api/nodes
-GET    /api/services
-GET    /api/services/{id}
-POST   /api/services/{id}/restart
-POST   /api/services/{id}/remove
-POST   /api/services/{id}/refresh-digest
-GET    /api/containers
-GET    /api/containers/{id}
-POST   /api/containers/{id}/restart
-POST   /api/containers/{id}/stop
-POST   /api/containers/{id}/remove
-GET    /api/networks
-GET    /api/volumes
-GET    /api/configs
-GET    /api/secrets
-GET    /api/jobs
-POST   /api/jobs/{name}/run
-GET    /api/audit
-```
-
-Streaming APIs:
-
-```text
-POST /api/containers/{id}/logs
-POST /api/services/{id}/logs
-DELETE /api/streams/{streamId}
-WS /api/stream/events
-WS /api/stream/terminal
-```
-
-Browser log viewers create and stop streams with REST. Log chunks are delivered as `logs.chunk` /
-`logs.end` events on `/api/stream/events`. Terminal sessions use WebSockets.
+The REST API is specified in [`api/openapi.yaml`](../../../api/openapi.yaml). Browser log viewers
+create and stop streams with REST; log chunks arrive as `logs.chunk` / `logs.end` events on
+`/api/stream/events`, and terminal sessions use their own WebSocket. The controller-agent protocol
+is in [wire protocol](../wire-protocol.md).
 
 ## CLI Companion
 
-Runhold should eventually include a small runtime/admin CLI, not a deployment CLI.
+Unscheduled ([roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled)): a small runtime/admin
+CLI, not a deployment CLI.
 
 Example commands:
 

@@ -57,8 +57,8 @@ const (
 //
 // Recovery (daemon becoming reachable) is exercised in
 // TestAgent_DockerUnavailableAtRuntime which requires stopping dockerd inside
-// DinD and is covered by manual verification (docs/verification.md) until the
-// testenv exposes a DaemonStop/DaemonStart API.
+// DinD and is covered by manual verification until the testenv exposes a
+// DaemonStop/DaemonStart API.
 func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 	// This test does NOT need a real cluster — it uses a fake Docker host.
 	// Skip only if the cluster variable indicates we're in a restricted env.

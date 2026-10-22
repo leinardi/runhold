@@ -6,8 +6,8 @@
 interventions (restart, remove, terminal, logs), same-reference image digest refresh, scheduled
 maintenance. Never authors or modifies service/stack definitions.
 
-Full spec: [`docs/features/`](docs/features/). Per-feature implementation status:
-[`docs/STATUS.md`](docs/STATUS.md) — check before assuming a feature exists or not.
+Full spec: [`docs/features/`](docs/features/). The code is the truth about what is built; check it
+before assuming a feature exists or not.
 
 ## Components
 

@@ -2,7 +2,7 @@
 
 Two Go binaries in `cmd/` plus an embedded Vue SPA. Implementation is well underway —
 inventory, agent transport, log streaming, runtime actions, audit, and auth are built.
-Per-feature status: `docs/STATUS.md` (check it before assuming a feature exists or not).
+Check the code before assuming a feature exists or not.
 
 ## Source map
 
@@ -50,7 +50,7 @@ deployments/docker/       agent.Dockerfile, controller.Dockerfile
 - `technical-stack/decisions.md` — LOCKED decisions: REST+OpenAPI via chi (ConnectRPC rejected),
   goose, sqlc, reverse agent connectivity, agent tokens (mTLS deferred to v0.8)
 - `technical-stack/testing.md` — test tiers
-- `open-questions.md` — product open questions
+- `README.md` Open Items — product open questions and known gaps
 - `roadmap.md` — versioned roadmap
 - `docs/features/{principles.md,product.md,ui,observability}` are SYMLINKS into
   `docs/design_system/features/`

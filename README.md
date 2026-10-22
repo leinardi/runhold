@@ -40,7 +40,6 @@ what a killed run left behind.
 
 - [Documentation index](docs/README.md) — how the doc trees fit together.
 - [Feature specification](docs/features/README.md) — product spec and architecture.
-- [Implementation status](docs/STATUS.md) — what is built vs. spec'd.
 - [Design system](docs/design_system/README.md) — tokens, components, canonical UI kit.
 - [Contributing](CONTRIBUTING.md) — build, test, lint, PR conventions.
 

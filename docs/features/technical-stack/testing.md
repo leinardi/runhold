@@ -114,7 +114,6 @@ Each fixture creates and cleans up Swarm resources via `t.Cleanup`:
 | Agent-controller communication | ✓ | ✓ |
 | Logs streaming | ✓ | ✓ |
 | Terminal session setup | ✓ | ✓ |
-| Agent-controller mTLS under real network conditions | — | ✓ |
 | Real systemd / Docker daemon socket behavior | — | ✓ |
 
 ### CI strategy

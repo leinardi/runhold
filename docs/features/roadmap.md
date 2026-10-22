@@ -329,7 +329,7 @@ detection (tag listing, semver parsing, configurable policy) shipped in v0.7.
 
 Releases are discovered by **listing the repository's tags** and ranking the semver-like ones; no
 other feed is consulted. Vendor release feeds and changelog sources stay unscheduled (§16.9) — see
-[Open questions](open-questions.md).
+[Open items](README.md#open-items).
 
 **Also committed to v0.7 — all shipped** — enhancements sibling docs previously carried as future
 work, promoted into this milestone:
@@ -422,23 +422,23 @@ Items that sibling docs acknowledge as future work, with no committed version:
   §15.8](edge-cases.md#known-limitation-yaml-anchors-aliases-and-merge-keys).
 - **Custom release feeds** — release detection reads repository tag lists and nothing else. Vendor
   feeds, changelog sources and non-tag release channels have no committed version. See
-  [Images §9.2](images.md) and [Open questions](open-questions.md).
+  [Images §9.2](images.md) and [Open items](README.md#open-items).
 - **Multi-cluster controller** — single Runhold instance managing multiple Docker clusters. See
-  [Open questions](open-questions.md) and [UI — Navigation](ui/navigation.md).
+  [Open items](README.md#open-items) and [UI — Navigation](ui/navigation.md).
 - **Podman support** — Podman containers and pods. See [Environments](environments.md).
 - **Optional force-mode for prune-vs-active-updates** — allow prune to proceed during an active
   service update when explicitly requested. See [Edge cases](edge-cases.md).
 - **Additional notification channels**: Slack, Discord, Matrix, Telegram, ntfy. See
   [Notifications](notifications.md).
 - **Post-OIDC terminal authorization model** — fine-grained terminal access policy beyond the
-  v0.3 / v0.8 admin-role gate. See [Open questions](open-questions.md).
+  v0.3 / v0.8 admin-role gate. See [Open items](README.md#open-items).
 - **Service rollback as a recovery action** — re-evaluate after v0.5 forensics establishes the
-  rollback-state data model. See [Open questions](open-questions.md).
+  rollback-state data model. See [Open items](README.md#open-items).
 - **i18n / localisation rollout** — English-only ships; i18n helper wired from day one (v0.1) so
   localisation is a string-table swap when prioritised. See [UI — Theming](ui/theming-and-i18n.md).
 
 ## Related
 
 - [Product scope](product.md)
-- [Open questions](open-questions.md)
+- [Open items](README.md#open-items)
 - [Technical stack](technical-stack/)
