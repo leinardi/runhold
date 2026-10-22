@@ -221,8 +221,9 @@ The harness gates what it already visits. A change to anything a scenario compar
   path is part of it. The old ones go stale, the same differences come back pending, and a decided
   cluster reports scope growth; `snapshot --extend` once the user confirms it is the same decision.
 
-What no scenario visits is invisible to it. `web/parity/coverage.test.ts`, run by
-`make verify-web`, closes the part of that gap that can be enumerated. It fails when:
+What no scenario visits is invisible to it. `web/parity/coverage.test.ts`, run with the other
+parity unit tests by `npm --prefix web run test:parity` (and so by `make demo-parity`), closes the
+part of that gap that can be enumerated. It fails when:
 
 - a Vue route or a prototype view has no row in its page table, or a row names one that is gone;
 - the two consoles list different Settings sections or Resources tabs, or a section or tab has no
@@ -230,7 +231,8 @@ What no scenario visits is invisible to it. `web/parity/coverage.test.ts`, run b
 - a scenario names a `data.js` fixture that no longer exists.
 
 A Vue route the prototype has no page for goes in its `VUE_ONLY_ROUTES`, with the reason. Dialogs,
-menus, empty and error states cannot be enumerated, so for every new or changed feature:
+menus, empty and error states cannot be enumerated, so to bring a new or changed feature into
+parity:
 
 1. **Fixtures first.** Put the data the feature shows in `data.js`, and map every new API field in
    the adapter. Otherwise the demo shows an empty state, and an empty state on both sides compares
@@ -248,7 +250,9 @@ menus, empty and error states cannot be enumerated, so for every new or changed 
   that difference goes in the driver, never in the scenario.
 - **A new step that cannot reach its target on one side** is a harness error, by design. Keep only
   targets both sides have; the content layer still reports what one side lacks.
-- **The unit tests** (`web/parity/**/*.test.ts`, run by `make verify-web`) cover the parser, the
-  comparisons, the selection, the baseline rules and the scenario coverage. They need no browser.
+- **The unit tests** (`web/parity/**/*.test.ts`, run by `npm --prefix web run test:parity`, which
+  `npm run parity` runs before Playwright) cover the parser, the comparisons, the selection, the
+  baseline rules and the scenario coverage. They need no browser, and they are not part of
+  `make verify-web` or the commit hooks: parity runs on demand.
 - **A new page** fails the coverage test until it has a scenario and a row in that test's page
   table.

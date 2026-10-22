@@ -86,13 +86,14 @@ repos:
         entry: npm --prefix web run typecheck
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.parity\.config\.ts|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
+        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|playwright\.parity\.config\.ts|tsconfig.*\.json|vite\.config\.ts|vitest\.parity\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
       - id: web-test
         name: web test
         entry: npm --prefix web run test
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts)$
+        # Not parity/: its unit tests run with the harness (npm run test:parity, make demo-parity).
+        files: ^web/src/.*\.(vue|ts|tsx)$
       # The binary is the exact version pinned in web/package.json, resolved by npm from
       # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
       # machine-local binary would gate against baselines it never wrote. --no keeps npm from
@@ -149,16 +150,6 @@ repos:
         # The accepted advisories and the script applying them decide the verdict as much as the
         # lockfile does, so a change to either is a dependency change too.
         files: ^(web/package(-lock)?\.json|\.npm-audit-exceptions|scripts/npm-audit\.mjs)$
-      # The offline documentation check: every relative link in a tracked Markdown file, and its
-      # fragment, resolves. -count=1 because the file list comes from git ls-files, which the test
-      # cache cannot see; always_run because deleting a linked page passes no file to the hook.
-      - id: docs-links
-        name: docs links
-        entry: go test -count=1 ./test/docs/
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
       # Every source file carries the Runhold GPL-3.0-or-later header. Reads the whole tree, so it
       # always runs; pinned to one stage because always_run makes a hook eligible at every
       # installed stage, and commit-msg is one of them.
@@ -168,6 +159,29 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+        stages: [pre-commit]
+      # The product's Go tests. The meta-tests under test/ run in their own hook below, so this one
+      # can keep to the files that change product behavior. ./web is the embed package only:
+      # ./web/... would also reach a Go package vendored inside web/node_modules.
+      - id: go-test-product
+        name: go test (product)
+        entry: go test ./cmd/... ./internal/... ./web
+        language: system
+        pass_filenames: false
+        types: [file]
+        files: (\.go$|^go\.(mod|sum)$)
+      # The meta-tests under test/, strictly, with the pinned golangci-lint (make meta-tests). Their
+      # inputs are spread over dotfiles, baselines, workflows, Dockerfiles, .mk fragments and every
+      # tracked Markdown file (the link check), so no file pattern would cover them, and a
+      # deletion-only commit passes no file at all: always_run. Pinned to one stage because
+      # always_run makes a hook eligible at every installed stage, and commit-msg is one of them.
+      - id: meta-tests
+        name: meta-tests
+        entry: make meta-tests
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
         stages: [pre-commit]
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
@@ -198,10 +212,6 @@ repos:
       - id: golangci-lint-full
         types: [file]
         files: '(\.go$|^go\.(mod|sum)$|^\.golangci\.(yml|yaml|toml|json)$)'
-  - repo: https://github.com/tekwizely/pre-commit-golang
-    rev: v1.0.0-rc.4
-    hooks:
-      - id: go-test-repo-mod
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.4.0
     hooks:

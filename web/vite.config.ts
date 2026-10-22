@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import type { WarningHandlerWithDefault } from 'rollup'
 import vue from '@vitejs/plugin-vue'
@@ -116,6 +116,9 @@ export default defineConfig({
     },
   },
   test: {
+    // The parity harness's own unit tests run with it (vitest.parity.config.ts), not on every
+    // web change.
+    exclude: [...configDefaults.exclude, 'parity/**'],
     environment: 'jsdom',
     globals: true,
     maxWorkers: testWorkers,

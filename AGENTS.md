@@ -134,16 +134,15 @@ Run before considering an edit done. `make check` (every pre-commit hook on ever
 | `go.mod`, `go.sum`, `web/package.json`, `web/package-lock.json` | `make audit-deps` (network required; the commit hooks run the same targets) |
 | `.npm-audit-exceptions`, `scripts/npm-audit.mjs` | `go test ./test/npmaudit/ ./test/toolchain/`, `make audit-deps-web` (network required) |
 | `scripts/check-license-headers.sh` | `go test ./test/licenseheaders/` |
-| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `RUNHOLD_REQUIRE_TOOLS=1 go test -count=1 ./test/...` (needs golangci-lint on PATH), `make go-lint` |
+| `test/**` meta-tests, `test/internal/{gitenv,toolgate}` | `make meta-tests` (strict, with the pinned golangci-lint; the `meta-tests` commit hook runs it), `make go-lint` |
 | `.golangci.yaml` `docker-sdk-boundary` rule | `go test ./test/sdkboundary/` (with golangci-lint installed, it runs the linter on a scratch module), then `make go-lint` |
-| `docs/design_system/ui_kits/console/**`, `web/src/**` except tests | `make demo-parity` (network on the first run; `make demo-parity-full` after a token, theme, density or layout change; `demo-parity` skill) |
-| `web/parity/**`, `web/playwright.parity.config.ts`, `.parity-baseline` | `make verify-web`, then `make demo-parity` (`make demo-parity-full` when findings can change) |
-| `web/parity/triage/**`, `.parity-triage.json` | `make verify-web`, then `make demo-parity-triage` |
+| `web/parity/**`, `web/playwright.parity.config.ts`, `web/vitest.parity.config.ts`, `.parity-baseline` | `make verify-web` (lint, typecheck), then `make demo-parity`, which runs the parity unit tests first (`make demo-parity-full` when findings can change). Otherwise demo parity is on demand |
+| `web/parity/triage/**`, `.parity-triage.json` | `npm --prefix web run test:parity`, then `make demo-parity-triage` |
 | `.github/scripts/**` | `bash .github/scripts/binary-attestation-status.test.sh` (also the `release-scripts` CI job) |
 | `.github/workflows/release.yaml` | `make check` (actionlint); a dry run of the release is the only end-to-end check, and needs the public repository (see `docs/release.md`) |
 | `.github/workflows/**`, `.github/actions/**`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files`, `go test ./test/toolchain/` (action pins, the Go and Node lines, vacuous flags) |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `go test ./test/toolchain/`, `make help` |
-| `docs/**/*.md`, root `*.md` | `go test -count=1 ./test/docs/` (every relative link and its fragment resolves); lines wrap at 100 columns |
+| `docs/**/*.md`, root `*.md` | `go test -count=1 ./test/docs/` (every relative link and its fragment resolves; part of `make meta-tests`); lines wrap at 100 columns |
 | `.agents/skills/**` | own skills: the `docs/**` row; vendored skills (`skills-lock.json`) are never edited |
 | `.pre-commit-config.yaml` fallow or audit-deps hooks, `web/package.json` fallow pin or `allowScripts`, `web/.npmrc`, `.fallow-baseline.json`, `.fallow-regression-baseline.json`, `.mk/audit-deps.mk` | `go test ./test/toolchain/` |
 

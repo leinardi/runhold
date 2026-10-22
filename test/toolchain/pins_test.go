@@ -166,8 +166,8 @@ func TestNodeLineIsOneValue(t *testing.T) {
 	}
 }
 
-// TestGolangciLintIsOneVersion: every golangci-lint-action step installs, by an exact version, the
-// golangci-lint the pre-commit hook pins.
+// TestGolangciLintIsOneVersion: every golangci-lint-action step, and the binary make meta-tests
+// installs, is the golangci-lint the pre-commit hook pins, by an exact version.
 func TestGolangciLintIsOneVersion(t *testing.T) {
 	t.Parallel()
 
@@ -176,12 +176,18 @@ func TestGolangciLintIsOneVersion(t *testing.T) {
 		t.Error(problem)
 	}
 
-	pinsExpectOneValue(t, "golangci-lint", []pinSource{{
-		file: ".pre-commit-config.yaml",
-		pattern: regexp.MustCompile(
-			`repo: https://github\.com/golangci/golangci-lint\s+rev:\s*(v[\d.]+)`,
-		),
-	}}, values[pinsGolangciLint])
+	pinsExpectOneValue(t, "golangci-lint", []pinSource{
+		{
+			file: ".pre-commit-config.yaml",
+			pattern: regexp.MustCompile(
+				`repo: https://github\.com/golangci/golangci-lint\s+rev:\s*(v[\d.]+)`,
+			),
+		},
+		{
+			file:    ".mk/verify.mk",
+			pattern: regexp.MustCompile(`GOLANGCI_LINT_VERSION \?= (v[\d.]+)`),
+		},
+	}, values[pinsGolangciLint])
 }
 
 // TestHadolintIsOneVersion: the hadolint hook runs the system binary, so the version CI installs

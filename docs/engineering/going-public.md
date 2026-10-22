@@ -26,10 +26,10 @@ requests. The moment a fork can open one, direct push has to stop being the norm
 
 Done. The `pre-commit-all` job in `ci.yaml` runs every hook over every file, on every pull request
 and every push to `main`, and fails on any file a hook modified or created. It skips only the hooks
-a dedicated job runs: `go-test-repo-mod` (`go-test`), `audit-deps-go` and `audit-deps-web`
-(`audit`), `sqlc-generate` (`go-build`'s drift check), and `api-types-generate`, `web-eslint`,
-`web-typecheck` and `web-test` (`web`). The reviewdog jobs stay as pull request
-annotations; `ci-result` needs every job and is the one check to require.
+a dedicated job runs: `go-test-product` (`go-test`), `meta-tests` (`repo-gates`), `audit-deps-go`
+and `audit-deps-web` (`audit`), `sqlc-generate` (`go-build`'s drift check), and
+`api-types-generate`, `web-eslint`, `web-typecheck` and `web-test` (`web`). The reviewdog jobs stay
+as pull request annotations; `ci-result` needs every job and is the one check to require.
 
 - [ ] `conventional-pre-commit` runs at `commit-msg`; the `conventional-commits` job checks a pull
       request's commits, and squash merging is disabled, so a title never becomes a commit. Confirm
