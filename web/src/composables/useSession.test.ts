@@ -27,7 +27,8 @@ import {
   recordAuthRequired,
   recordRestSuccess,
 } from './useConnectionState'
-import { recoverSession, useSession, useSessionRecovery } from './useSession'
+import { apiFetch } from '@/api/client'
+import { forgetUser, recheckIdentity, recoverSession, useSession, useSessionRecovery } from './useSession'
 
 const streamMocks = vi.hoisted(() => ({ resumeEventStream: vi.fn() }))
 
@@ -202,5 +203,124 @@ describe('useSession loadSession', () => {
     await loadSession()
 
     expect(user.value).toBeNull()
+  })
+})
+
+describe('useSession forgetUser', () => {
+  // Signed out means signed in as nobody: the chip names no one and no admin action is offered.
+  it('drops the identity and the admin role with it', () => {
+    const { user, isAdmin, userInitials } = useSession()
+    user.value = ADMIN
+
+    forgetUser()
+
+    expect(user.value).toBeNull()
+    expect(isAdmin.value).toBe(false)
+    expect(userInitials()).toBe('—')
+  })
+})
+
+describe('useSession identity check on a role refusal', () => {
+  const FORBIDDEN = jsonResponse(403, { code: 'forbidden', message: 'admin role required' })
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+    clearAuthRequired()
+    recordRestSuccess()
+    useSession().user.value = ADMIN
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // The proxy now forwards a viewer, or the role was taken away: the console stops offering what
+  // it will be refused, and drops what it fetched as the admin.
+  it('takes the changed identity a 403 reveals and resets every query', async () => {
+    const fetchMock = answerMe(FORBIDDEN, jsonResponse(200, VIEWER))
+    const { wrapper, resetQueries } = bindRecovery()
+
+    await expect(apiFetch('/api/services/s1/restart', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/me', expect.anything())
+    expect(useSession().user.value).toEqual(VIEWER)
+    expect(useSession().isAdmin.value).toBe(false)
+    expect(resetQueries).toHaveBeenCalledTimes(1)
+    // A refusal is about a role, not a sign-in.
+    expect(isAuthRequired.value).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('changes nothing when the identity is the same', async () => {
+    useSession().user.value = VIEWER
+    answerMe(FORBIDDEN, jsonResponse(200, VIEWER))
+    const { wrapper, resetQueries } = bindRecovery()
+
+    await expect(apiFetch('/api/services/s1/restart', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    await flushPromises()
+
+    expect(useSession().user.value).toEqual(VIEWER)
+    expect(resetQueries).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['subject', { ...ADMIN, subject: 'grace' }],
+    ['source', { ...ADMIN, source: 'local_admin' }],
+  ])('treats a changed %s as a changed identity', async (_, next) => {
+    answerMe(FORBIDDEN, jsonResponse(200, next))
+    const { wrapper, resetQueries } = bindRecovery()
+
+    await expect(apiFetch('/api/x', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    await flushPromises()
+
+    expect(useSession().user.value).toEqual(next)
+    expect(resetQueries).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+  })
+
+  // A missing CSRF header is the console's own request at fault, and says nothing about who it is.
+  it('does not ask /api/me for a csrf_header_required 403', async () => {
+    const fetchMock = answerMe(jsonResponse(403, { code: 'csrf_header_required', message: 'header' }))
+    const { wrapper } = bindRecovery()
+
+    await expect(apiFetch('/api/x', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(useSession().user.value).toEqual(ADMIN)
+
+    wrapper.unmount()
+  })
+
+  it('is single-flight: refusals while a check runs share it', async () => {
+    const fetchMock = answerMe(jsonResponse(200, ADMIN))
+    const { wrapper } = bindRecovery()
+
+    const first = recheckIdentity()
+    const second = recheckIdentity()
+    await Promise.all([first, second])
+
+    expect(first).toBe(second)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+  })
+
+  // A check that fails keeps the identity: a controller that did not answer said nothing about it.
+  it('keeps the identity when /api/me fails', async () => {
+    answerMe(jsonResponse(503, undefined))
+    const { wrapper, resetQueries } = bindRecovery()
+
+    await recheckIdentity()
+
+    expect(useSession().user.value).toEqual(ADMIN)
+    expect(resetQueries).not.toHaveBeenCalled()
+
+    wrapper.unmount()
   })
 })

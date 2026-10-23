@@ -329,6 +329,9 @@ describe('AppShell across a lost sign-in', () => {
     expect(wrapper.find('.page').exists()).toBe(false)
     expect(wrapper.text()).toContain('Sign-in required')
     expect(wrapper.find('.topbar__health-label').text()).toBe('Sign-in required')
+    // Signed out is signed in as nobody: the chip keeps no name or role from before.
+    expect(wrapper.find('.topbar__name').text()).toBe('—')
+    expect(wrapper.find('.topbar__role').text()).toBe('')
 
     await signBackIn(ADMIN)
 

@@ -31,7 +31,7 @@ import { useControllerProbe } from '@/composables/useControllerProbe'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useAgentBanner } from '@/composables/useAgentBanner'
 import { useCommandPalette } from '@/composables/useCommandPalette'
-import { useSessionRecovery } from '@/composables/useSession'
+import { forgetUser, useSessionRecovery } from '@/composables/useSession'
 import AuthRequiredState from '@/components/AuthRequiredState.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
@@ -73,11 +73,12 @@ watch(() => route.path, () => closeRuntimePanel())
 // Losing the sign-in tears down everything that runs as the old identity, before the auth state
 // renders and whichever request noticed: an ordinary 401, the probe's, the stream ticket's, a
 // proxy's login redirect. The page goes with the slot; the panel, the palette and the stream live
-// outside it, so they are closed here. Nothing reopens on recovery — the operator opens them again,
-// as whoever they now are.
+// outside it, so they are closed here, and the identity is forgotten so the account chip names
+// nobody. Nothing reopens on recovery — the operator opens them again, as whoever they now are.
 watch(isAuthRequired, (required) => {
   if (!required) return
 
+  forgetUser()
   closeRuntimePanel()
   closePalette()
   suspendEventStream()

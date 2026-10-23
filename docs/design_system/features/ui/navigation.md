@@ -175,7 +175,17 @@ The topbar holds exactly five elements:
   `/api/me` instead. Once `/api/me` answers, the console takes that identity and role, drops every
   cached query fetched under the old one, and only then leaves the state and reconnects the event
   stream; nothing that was open is reopened. A 401 there keeps the state, and any other failure is
-  read by the rules above, never as signed out.
+  read by the rules above, never as signed out. While the state holds the console is signed in as
+  nobody: the account chip shows no name or role, and no admin action is offered.
+
+  **Changed identity.** A `403` with code `forbidden` may mean the identity changed underneath the
+  console — a proxy now forwarding another user, a role taken away — so it asks `/api/me` once
+  (concurrent refusals share the request). When the subject, the role or the auth source differs,
+  the console takes the new identity and drops every cached query; when none does, nothing
+  changes. A `403 csrf_header_required` is the console's own request at fault and asks nothing,
+  and neither kind of 403 enters or leaves the sign-in state. There is no re-check on focus or on
+  a timer, so a swap to another identity with the same role and source and nothing refused goes
+  unnoticed until a refusal or a reload.
 - **Search / command palette trigger** — a combined input that opens both global search and the
   command palette. See [Command palette and search](command-search.md).
 - **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an

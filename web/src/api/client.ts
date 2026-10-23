@@ -86,6 +86,19 @@ function recordFailure(failure: FailureClass, challenge: string | undefined): vo
   }
 }
 
+// What a role refusal triggers. Registered by the session, which owns the identity and imports this
+// module, so the client cannot import it back.
+let forbiddenListener: (() => void) | null = null
+
+/**
+ * registerForbiddenListener names what a 403 with code `forbidden` triggers: the session's check of
+ * whether the identity changed. A `csrf_header_required` 403 is the console's own bug, not an answer
+ * about who it is, and does not trigger it.
+ */
+export function registerForbiddenListener(listener: () => void): void {
+  forbiddenListener = listener
+}
+
 // X-Runhold-CSRF is the controller's CSRF defence for ambient credentials (Basic auth, proxy
 // cookies): a cross-site form cannot set a custom header, so every request of ours carries it.
 function requestHeaders(options: RequestInit): Record<string, string> {
@@ -143,6 +156,8 @@ async function failure(response: Response): Promise<ApiError> {
   const code = typeof fields.code === 'string' ? fields.code : String(response.status)
   const message = typeof fields.message === 'string' ? fields.message : response.statusText
   const operationId = typeof fields.operationId === 'string' ? fields.operationId : undefined
+
+  if (response.status === 403 && code === 'forbidden') forbiddenListener?.()
 
   return new ApiError(response.status, code, message, operationId, failureClass, challenge)
 }

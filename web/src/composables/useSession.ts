@@ -19,7 +19,7 @@
 
 import { computed, ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { apiFetch } from '@/api/client'
+import { apiFetch, registerForbiddenListener } from '@/api/client'
 import { ApiError } from '@/api/errors'
 import type { components } from '@/api/types.gen'
 import { clearAuthRequired, registerSessionRecovery } from './useConnectionState'
@@ -80,12 +80,59 @@ export function recoverSession(): Promise<void> {
 }
 
 /**
+ * forgetUser drops the identity the console was signed in as. The shell calls it on entering the
+ * auth-required state, so the account chip names nobody and isAdmin offers nothing while no one is
+ * signed in; recovery sets the identity again before the state ends.
+ */
+export function forgetUser(): void {
+  user.value = null
+}
+
+function sameIdentity(current: Me, next: Me): boolean {
+  return current.subject === next.subject && current.role === next.role && current.source === next.source
+}
+
+// The identity check in flight: every 403 while it runs shares it.
+let identityCheck: Promise<void> | null = null
+
+// Asks /api/me whether the console is still who it thinks it is. A 403 is what an identity that
+// changed underneath the console looks like — a proxy that now forwards another user, a role taken
+// away — and a console that kept the old identity would go on offering actions it will be refused.
+// A changed identity replaces the user and drops every query fetched under the old one; an
+// unchanged one changes nothing. A failure leaves everything as it is, and the auth-required state
+// is never touched here: a 403 is an answer about a role, not a sign-in.
+async function checkIdentity(): Promise<void> {
+  let me: Me
+
+  try {
+    me = await apiFetch<Me>('/api/me')
+  } catch {
+    return
+  }
+
+  if (user.value && sameIdentity(user.value, me)) return
+
+  user.value = me
+  void queryClient?.resetQueries()
+}
+
+/** recheckIdentity runs the identity check, single-flight. */
+export function recheckIdentity(): Promise<void> {
+  identityCheck ??= checkIdentity().finally(() => {
+    identityCheck = null
+  })
+
+  return identityCheck
+}
+
+/**
  * useSessionRecovery binds recovery to the app: the shell calls it once, so any success while the
  * console needs a sign-in asks /api/me who the console now is.
  */
 export function useSessionRecovery(): void {
   queryClient = useQueryClient()
   registerSessionRecovery(() => void recoverSession())
+  registerForbiddenListener(() => void recheckIdentity())
 }
 
 export function useSession() {

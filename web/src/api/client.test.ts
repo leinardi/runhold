@@ -31,7 +31,7 @@ import {
 } from '@/composables/useConnectionState'
 import { classifyFailure } from '@/lib/responseClass'
 
-import { apiFetch } from './client'
+import { apiFetch, registerForbiddenListener } from './client'
 import { ApiError } from './errors'
 import { stopLogStream } from './logs'
 
@@ -232,5 +232,52 @@ describe('apiFetch failure classification', () => {
     expect(init?.redirect).toBe('manual')
     expect(err.failure).toBe('auth-required')
     expect(connectionState.value).toBe('unauthenticated')
+  })
+})
+
+// A 403 forbidden may be an identity that changed underneath the console, so it asks the session to
+// check; nothing else does.
+describe('apiFetch role refusal', () => {
+  const listener = vi.fn()
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+    clearAuthRequired()
+    recordRestSuccess()
+    listener.mockReset()
+    registerForbiddenListener(listener)
+  })
+
+  async function failWith(status: number, body: unknown): Promise<ApiError> {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status,
+      statusText: 'status text',
+      headers: new Headers(),
+      json: () => (body === undefined ? Promise.reject(new SyntaxError('not JSON')) : Promise.resolve(body)),
+    }))
+
+    return apiFetch('/api/x', { method: 'POST' }).then(
+      () => { throw new Error('expected a failure') },
+      (err: unknown) => err as ApiError,
+    )
+  }
+
+  it('asks for an identity check on a 403 forbidden, and keeps the code on the error', async () => {
+    const err = await failWith(403, { code: 'forbidden', message: 'admin role required' })
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(err.code).toBe('forbidden')
+  })
+
+  it.each([
+    ['a csrf_header_required 403', 403, { code: 'csrf_header_required', message: 'header' }],
+    ['a 403 without the envelope', 403, undefined],
+    ['a 401', 401, { code: 'unauthorized', message: 'sign in' }],
+    ['a 409 forbidden-looking code', 409, { code: 'forbidden', message: 'conflict' }],
+  ])('does not for %s', async (_, status, body) => {
+    await failWith(status, body)
+
+    expect(listener).not.toHaveBeenCalled()
   })
 })
