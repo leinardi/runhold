@@ -30,7 +30,7 @@ function input(service: Partial<Service>, overrides: Partial<SwarmSignalInput> =
     blocked: false,
     confirmedOffline: false,
     reachabilityUnknown: false,
-    inFlight: false,
+    updating: false,
     node: 'castor',
     failed: false,
     service: { serviceId: 's', name: 'traefik', imageRef: 'traefik:3', mode: 'replicated', ...service } as Service,
@@ -41,6 +41,14 @@ function input(service: Partial<Service>, overrides: Partial<SwarmSignalInput> =
 }
 
 describe('swarmSignals', () => {
+  // A moving rollout raises Update in progress; a paused one waits on an operator, so it does not.
+  it('says Update in progress only while a rollout moves', () => {
+    const titles = (overrides: Partial<SwarmSignalInput>) => swarmSignals(input({}, overrides), t).map((s) => s.title)
+
+    expect(titles({ updating: true })).toContain('workloads.detail.signals.updating.title')
+    expect(titles({ updating: false })).not.toContain('workloads.detail.signals.updating.title')
+  })
+
   it('warns about a completed rollback with the update message', () => {
     expect(swarmSignals(input({ forensics: { rollback: true, rollbackPhase: 'completed', updateMsg: 'rolled back' } }), t))
       .toEqual([{ variant: 'warn', title: 'workloads.detail.signals.rollback.completed', body: 'rolled back' }])

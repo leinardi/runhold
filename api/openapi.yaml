@@ -1057,7 +1057,7 @@ components:
             shown verbatim and never parsed or matched on.
         status:
           type: string
-          enum: [running, restarting, paused, pending, exited, failed, complete]
+          enum: [running, restarting, paused, pending, exited, failed, complete, update-paused]
           description: >-
             Aggregate state across the backing instances, drawn from the same vocabulary the rest of
             the API uses so a client renders it with the badge it already has. `restarting` means at
@@ -1065,7 +1065,9 @@ components:
             not all instances are up, or they are created but not started; `exited` covers both a
             deliberately stopped group and a service scaled to zero, neither of which is a failure.
             `complete` is a Swarm job whose tasks have all run to completion; a job's state comes
-            from its tasks, since a finished job runs nothing by design.
+            from its tasks, since a finished job runs nothing by design. `update-paused` is a Swarm
+            service whose rollout or rollback Docker paused (`rolloutState` `paused` or
+            `rollback_paused`); it outranks the tasks' states, because it waits on an operator.
         replicasDesired:
           type: integer
           nullable: true

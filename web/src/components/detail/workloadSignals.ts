@@ -32,7 +32,11 @@ export interface SwarmSignalInput {
   blocked: boolean
   confirmedOffline: boolean
   reachabilityUnknown: boolean
-  inFlight: boolean
+  /**
+   * A rollout is moving. Only that raises Update in progress: a paused one is going nowhere until an
+   * operator resumes or rolls it back, though both hold the overlapping actions.
+   */
+  updating: boolean
   /** The node the agent-offline banner names. */
   node: string
   failed: boolean
@@ -83,7 +87,7 @@ export function swarmSignals(input: SwarmSignalInput, t: Translate): DetailSigna
     input.failed
       ? { variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: service.replicasRunning ?? 0, desired: service.replicasDesired ?? 0 }) }
       : null,
-    input.inFlight
+    input.updating
       ? { variant: 'info', title: t('workloads.detail.signals.updating.title'), body: t('workloads.detail.signals.updating.body') }
       : null,
     rollback(service, t),

@@ -64,6 +64,7 @@ import ActivitySection from '@/components/detail/ActivitySection.vue'
 import TimelineSection from '@/components/detail/TimelineSection.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import { swarmSignals } from './workloadSignals'
+import { isRolloutMoving } from '@/lib/workloadStatus'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 
 const props = defineProps<{
@@ -75,8 +76,6 @@ const props = defineProps<{
   confirmedOffline: boolean
   /** A tasks or nodes query failed, so reachability is unknown rather than known-bad. */
   reachabilityUnknown: boolean
-  /** An update or rollback is rolling out. */
-  inFlight: boolean
   /** The action bar's Refresh digest gate, which the Image & update card's button shares. */
   refresh: ActionState
 }>()
@@ -203,7 +202,7 @@ const signals = computed(() => swarmSignals({
   blocked: props.blocked,
   confirmedOffline: props.confirmedOffline,
   reachabilityUnknown: props.reachabilityUnknown,
-  inFlight: props.inFlight,
+  updating: isRolloutMoving(props.workload.rolloutState),
   node: taskNodeNames.value[0] ?? '?',
   // The server's reading, as on a container-backed workload: a pending, complete or updating
   // service has no running replica either, and is not failed.

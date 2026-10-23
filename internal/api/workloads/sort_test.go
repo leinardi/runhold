@@ -58,6 +58,17 @@ func TestAttentionTier(t *testing.T) {
 			tierWaitingOnHuman,
 		},
 		{
+			// The status a paused rollout now reads: the tier still comes from the rollout state.
+			"update-paused status, forward",
+			workload{Status: statusUpdatePaused, RolloutState: "paused"},
+			tierWaitingOnHuman,
+		},
+		{
+			"update-paused status, rollback",
+			workload{Status: statusUpdatePaused, RolloutState: "rollback_paused"},
+			tierRollingBack,
+		},
+		{
 			"auth failed",
 			workload{Status: statusRunning, UpdateState: "auth-failed"},
 			tierWaitingOnHuman,

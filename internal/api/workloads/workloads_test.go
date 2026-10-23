@@ -953,6 +953,60 @@ func TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks(t *testing.T) {
 	}
 }
 
+// TestWorkloads_PausedRolloutReadsUpdatePaused: Docker pauses a rollout when its new tasks fail, so
+// a paused service usually has failed tasks and no running replica. It still reads update-paused,
+// not failed: it waits on an operator to resume or roll back. A paused forward update leaves Needs
+// attention, and a paused rollback stays in it, as a rollback still in progress.
+func TestWorkloads_PausedRolloutReadsUpdatePaused(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		rollout       string
+		wantAttention int
+	}{
+		{rollout: "paused", wantAttention: 0},
+		{rollout: "rollback_paused", wantAttention: 1},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.rollout, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedAgent(t, queries, "online")
+
+			apitest.SeedNode(
+				t,
+				queries,
+				&db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"},
+			)
+
+			seedService(t, queries, &serviceSeed{
+				id: "svc-paused", name: "paused", mode: "replicated", image: "api:stable",
+				desired: 1, running: 0, rollout: tc.rollout,
+			})
+			seedTask(t, queries, &taskSeed{
+				id: "task-failed", serviceID: "svc-paused", nodeID: "node-1", image: "api:stable",
+				current: "failed", desired: "running",
+			})
+
+			list := listWorkloads(t, queries, "")
+
+			if got := list.Items[0].Status; got != "update-paused" {
+				t.Errorf("status = %q, want update-paused", got)
+			}
+
+			if list.Counts.NeedsAttention != tc.wantAttention {
+				t.Errorf(
+					"needsAttention = %d, want %d",
+					list.Counts.NeedsAttention,
+					tc.wantAttention,
+				)
+			}
+		})
+	}
+}
+
 // TestWorkloads_RolloutStateIsReportedSeparately: a client gates overlapping mutations on Docker's
 // rollout status, which is a different question from image freshness. Both are reported, because
 // answering one with the other calls a mid-rollout service up to date, or an outdated one busy.

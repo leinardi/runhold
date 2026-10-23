@@ -21,6 +21,7 @@ import type { DLWorkloadForensics } from '../dataset'
 import { ApiError } from '@/api/errors'
 import { DL } from '../dataset'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
+import { isRolloutPaused } from '@/lib/workloadStatus'
 import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Task, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
 import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
 import { demoActionData } from './server'
@@ -52,6 +53,10 @@ function jobWorkloadStatus(tasks: Task[]): Workload['status'] {
 
 function serviceWorkloadStatus(svc: Service): Workload['status'] {
   if (svc.mode?.endsWith('-job')) return jobWorkloadStatus(liveTasks(svc))
+  // A paused rollout outranks its replicas, as derive.go's swarmStatus reads it.
+  if (isRolloutPaused(dockerRolloutState((svc as { forensics?: DLWorkloadForensics }).forensics?.updateState))) {
+    return 'update-paused'
+  }
   const desired = svc.replicasDesired ?? 0
   const running = svc.replicasRunning ?? 0
   if (svc.mode === 'global') return running === 0 ? 'exited' : 'running'

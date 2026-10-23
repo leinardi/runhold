@@ -45,7 +45,7 @@ const workloadId = computed(() => route.params['workloadId'] as string)
 const queries = useWorkloadDetailQueries(workloadId)
 const {
   identity, containerIdentity, workload, workloadPending, workloadErrored, workloadNotFound, service,
-  confirmedOffline, reachabilityUnknown, isBlocked, inFlight, reachableTaskNodeNames,
+  confirmedOffline, reachabilityUnknown, isBlocked, reachableTaskNodeNames,
 } = queries
 
 const actions = useWorkloadDetailActions(queries, workloadId)
@@ -134,7 +134,6 @@ const missing = computed(() => {
       :blocked="isBlocked"
       :confirmed-offline="confirmedOffline"
       :reachability-unknown="reachabilityUnknown"
-      :in-flight="inFlight"
       :refresh="actionStates.refresh"
       @open-logs="openRuntime('logs')"
       @refresh="openRefreshConfirm"

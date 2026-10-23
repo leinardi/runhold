@@ -63,6 +63,9 @@ const (
 	// statusComplete is a run-to-completion job whose tasks have all finished: done, not stopped
 	// and not failed. Only a Swarm job reaches it.
 	statusComplete = "complete"
+	// statusUpdatePaused is a Swarm service whose rollout, forward or back, Docker paused. It never
+	// completes on its own: it waits for an operator to resume or roll back.
+	statusUpdatePaused = "update-paused"
 )
 
 // taskStateComplete is Docker's task state for a task that ran to completion, and the desired
@@ -734,6 +737,12 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 	// job task to desired shutdown, so the live set never holds the evidence of how a job ended.
 	if isJobMode(svc) {
 		return jobStatus(svc, lkp.allTasksByService[svc.ServiceID])
+	}
+
+	// A paused rollout outranks its tasks: the failed tasks are usually why Docker paused it, and
+	// reading the service as failed would hide the one action that unblocks it.
+	if svc.UpdateState.String == rolloutPaused || svc.UpdateState.String == rolloutRollbackPaused {
+		return statusUpdatePaused
 	}
 
 	// The live set: a shutdown task that failed days ago says nothing about the service running

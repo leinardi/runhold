@@ -4016,10 +4016,10 @@ export interface components {
             /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim and never parsed or matched on. */
             description?: string;
             /**
-             * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure. `complete` is a Swarm job whose tasks have all run to completion; a job's state comes from its tasks, since a finished job runs nothing by design.
+             * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure. `complete` is a Swarm job whose tasks have all run to completion; a job's state comes from its tasks, since a finished job runs nothing by design. `update-paused` is a Swarm service whose rollout or rollback Docker paused (`rolloutState` `paused` or `rollback_paused`); it outranks the tasks' states, because it waits on an operator.
              * @enum {string}
              */
-            status: "running" | "restarting" | "paused" | "pending" | "exited" | "failed" | "complete";
+            status: "running" | "restarting" | "paused" | "pending" | "exited" | "failed" | "complete" | "update-paused";
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /** @description The image every backing instance runs. Empty when they disagree — see imageState. */

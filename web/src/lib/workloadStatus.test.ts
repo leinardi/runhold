@@ -31,6 +31,9 @@ describe('workloadBadgeStatus', () => {
     ['running', 'completed', 'running'],
     ['complete', null, 'complete'],
     ['exited', undefined, 'exited'],
+    // The server's own reading of a paused rollout passes through unchanged.
+    ['update-paused', 'paused', 'update-paused'],
+    ['update-paused', 'rollback_paused', 'update-paused'],
   ] as const)('status %s with rollout %s badges %s', (status, rolloutState, want) => {
     expect(workloadBadgeStatus({ status, rolloutState })).toBe(want)
   })

@@ -1777,4 +1777,27 @@ describe('WorkloadDetailPage failed banner', () => {
 
     expect(wrapper.text().includes('Workload is failed.')).toBe(raised)
   })
+
+  // QA-59: a paused rollout is not failed and is not in progress: it waits on an operator. The
+  // header badge says so, and the Update in progress banner is a moving rollout's alone.
+  it.each([
+    ['paused', 'update-paused', false],
+    ['rollback_paused', 'update-paused', false],
+    ['updating', 'running', true],
+  ])('a %s rollout raises Update in progress: %s', async (rolloutState, status, inProgress) => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() =>
+      Promise.resolve({ ...workloadFixture, status, rolloutState } as never))
+    // The service carries the same Docker state, which the page's action gates read.
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, forensics: { updateState: rolloutState } } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text().includes('Update in progress.')).toBe(inProgress)
+    expect(wrapper.text().includes('Workload is failed.')).toBe(false)
+    const badge = wrapper.findComponent(WorkloadDetailHeader).findComponent({ name: 'StatusBadge' })
+    expect(badge.props('status')).toBe(inProgress ? 'updating' : 'update-paused')
+  })
 })

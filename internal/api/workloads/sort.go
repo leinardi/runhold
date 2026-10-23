@@ -42,10 +42,11 @@ const (
 )
 
 // rolloutPaused and rolloutUpdating are Docker's own swarm.UpdateState values for a forward
-// update, as RolloutState carries them verbatim.
+// update, as RolloutState carries them verbatim; rolloutRollbackPaused is the paused rollback.
 const (
-	rolloutPaused   = "paused"
-	rolloutUpdating = "updating"
+	rolloutPaused         = "paused"
+	rolloutUpdating       = "updating"
+	rolloutRollbackPaused = "rollback_paused"
 )
 
 // Attention tiers — coarse buckets, not a ranking (ui_kits/console/Workloads.jsx WL_TIER). A card

@@ -321,7 +321,7 @@ so the state is never conveyed by color alone:
 | --- | --- | --- |
 | Agent offline | `warn` | A running task's node has agent `offline` (`w.stale`). Carries a "View node" action; all runtime mutating actions disabled. |
 | Workload failed | `danger` | The server's `workload.status === 'failed'`, never re-derived from replica counts: a pending, complete or updating service has no running replica either. |
-| Update in progress | `info` | `service.status === 'updating'`. |
+| Update in progress | `info` | A rollout is moving: `rolloutState` is `updating` or `rollback_started`. A paused rollout does not raise it, because it is going nowhere until an operator resumes or rolls it back; the actions stay held either way. |
 | Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
 | Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |
 | Job completed | `info` | `mode === 'job' && status === 'complete'`. No auto restart/update. |
@@ -454,6 +454,12 @@ A Swarm service's status follows these rules:
   `failed` for as long as Swarm keeps the task, with no window: a job's outcome is terminal and
   does not expire. A retry is a newer attempt, so a job that failed once and then succeeded is
   `complete`.
+- **A paused rollout.** A service whose rollout Docker paused (`rolloutState` `paused` or
+  `rollback_paused`) is `update-paused`, whatever its tasks say. Docker pauses an update because its
+  new tasks fail, so reading those tasks would call the service `failed` and hide the one action
+  that unblocks it: resume or roll back. A paused forward update leaves Needs attention, and sorts
+  with the workloads that wait on a human; a paused rollback stays in Needs attention, as a
+  rollback still in progress.
 
 Do not show secret values, registry credentials, terminal session contents, or environment variable
 values. Secret/config references are metadata only. Any field that is unavailable from the Docker
