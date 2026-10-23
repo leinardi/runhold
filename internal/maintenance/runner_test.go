@@ -164,6 +164,9 @@ type fakeDispatcher struct {
 	// compose is the terminal state an agent reports for a Compose refresh, when the case under
 	// test is one only that carries — a determination the wire status cannot express on its own.
 	compose *wire.ComposeRefreshResult
+	// output is what every call answers with, for a case that needs the agent's payload — a prune's
+	// per-category result. Set before the run and only read during it.
+	output *wire.OutputRef
 }
 
 func (fdp *fakeDispatcher) Run(
@@ -195,6 +198,7 @@ func (fdp *fakeDispatcher) Run(
 		OperationID:    "op-" + opts.TargetID,
 		Status:         status,
 		ComposeRefresh: fdp.compose,
+		OutputRef:      fdp.output,
 	}, nil
 }
 

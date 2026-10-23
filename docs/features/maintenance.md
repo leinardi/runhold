@@ -255,7 +255,11 @@ using the same policy and reporting the same per-target shape as the job's own d
 A dry run is recorded in the audit log as one, never as the operation it previews: a job's dry run
 is `job.dry_run`, and its row and a node's prune preview read what they **would** do — "would
 reclaim 15.1 GB · would remove 687", and a dry run's counts "would update" — wherever the event is
-listed, the node's Recent node events included.
+listed, the node's Recent node events included. A prune job's own run event, real or dry, reads as
+a prune: its outcome sums what its targets reclaimed and removed, or would have, so the row reads
+like each node's prune rather than as scanned and updated counts. A prune job run in which no
+target reported a prune, because every one failed or was skipped, keeps its counts instead, failures
+included. Its run summary stays in `prevState`. Every other job's run reads as counts.
 
 ### 10.6.1 Per-node prune (v0.7)
 

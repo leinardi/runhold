@@ -21,6 +21,7 @@ package maintenance_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -29,8 +30,10 @@ import (
 	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/protectoverride"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // TestRunner_Run_Success_AuditEventCarriesRunID locks in that recordRunAudit's job.run event
@@ -266,5 +269,132 @@ func TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID(t *testing.T) {
 				report.RunID,
 			)
 		}
+	}
+}
+
+// TestRunner_Run_PruneJobAuditReadsAsAPrune locks in that a prune job's own run event reads as a
+// prune, summed over its targets: a dry run's row says what it would reclaim and would remove, as
+// each node's prune does, rather than "would update" counts that mean nothing for a prune. The run
+// summary stays in prev_state, where sinks have always read it.
+func TestRunner_Run_PruneJobAuditReadsAsAPrune(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	insertTestNode(t, queries, "node-2", "agent-2", "online")
+
+	// Every node answers with the same estimate, so the sum is twice it.
+	raw, err := json.Marshal(pruneEnvelopeFixture{Result: &dockerclient.PruneResult{
+		Containers: &dockerclient.PruneCategoryResult{Count: 3, SpaceReclaimed: 1_000_000},
+		Images: &dockerclient.PruneCategoryResult{
+			Count: 2, SpaceReclaimed: 500_000, ProtectedSkipped: 1,
+		},
+	}})
+	if err != nil {
+		t.Fatalf("marshal prune result: %v", err)
+	}
+
+	pruner := maintenance.NewPruner(&fakeDispatcher{output: &wire.OutputRef{Inline: raw}})
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	auditor := &audittest.Recorder{}
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true, Images: true},
+	})
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, auditor, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	_, err = runner.Run(context.Background(), maintenance.JobNamePrune, maintenance.RunOptions{
+		Trigger: audit.TriggerManual, Actor: "roberto", Persist: true, DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	var run *audit.Event
+
+	for _, evt := range auditor.Pointers() {
+		if evt.Action == "job.dry_run" {
+			run = evt
+		}
+	}
+
+	if run == nil {
+		t.Fatalf("no job.dry_run event among %d recorded", len(auditor.Pointers()))
+	}
+
+	if run.Outcome == nil || run.Outcome.Kind != audit.KindPrune || run.Outcome.Prune == nil {
+		t.Fatalf("outcome = %+v, want a prune arm", run.Outcome)
+	}
+
+	want := audit.PruneOutcome{
+		DryRun:           true,
+		ReclaimedBytes:   3_000_000,
+		Removed:          10,
+		Containers:       6,
+		Images:           4,
+		ProtectedSkipped: 2,
+	}
+	if *run.Outcome.Prune != want {
+		t.Errorf("prune outcome = %+v, want %+v", *run.Outcome.Prune, want)
+	}
+
+	if run.PrevState == "" {
+		t.Error("the run summary must stay in prev_state")
+	}
+}
+
+// TestRunner_Run_FailedPruneJobAuditKeepsItsCounts: when no target reported a prune — every
+// dispatch failed — there is nothing to sum, and a zero prune would read "nothing to prune" for a
+// run that never ran. The row keeps the run counts, failures included.
+func TestRunner_Run_FailedPruneJobAuditKeepsItsCounts(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	insertTestNode(t, queries, "node-2", "agent-2", "online")
+
+	pruner := maintenance.NewPruner(&fakeDispatcher{status: wire.ActionStatusFailure})
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	auditor := &audittest.Recorder{}
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, auditor, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	_, err := runner.Run(context.Background(), maintenance.JobNamePrune, maintenance.RunOptions{
+		Trigger: audit.TriggerManual, Actor: "roberto", Persist: true, DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	var run *audit.Event
+
+	for _, evt := range auditor.Pointers() {
+		if evt.Action == "job.dry_run" {
+			run = evt
+		}
+	}
+
+	if run == nil {
+		t.Fatalf("no job.dry_run event among %d recorded", len(auditor.Pointers()))
+	}
+
+	if run.Outcome == nil || run.Outcome.Kind != audit.KindRun || run.Outcome.Run == nil {
+		t.Fatalf("outcome = %+v, want the run counts", run.Outcome)
+	}
+
+	want := audit.RunOutcome{DryRun: true, Scanned: 2, Failed: 2}
+	if *run.Outcome.Run != want {
+		t.Errorf("run outcome = %+v, want %+v", *run.Outcome.Run, want)
 	}
 }

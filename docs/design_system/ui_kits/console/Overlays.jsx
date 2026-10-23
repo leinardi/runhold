@@ -961,7 +961,7 @@ function buildResourceInspect(kind, obj, data) {
       Name: name, Labels: (obj.labels || []).reduce((a, l) => {
         a[l] = "";
         return a;
-      }, {}), Data: "<base64 payload>"
+      }, {}), Data: "[redacted]"
     },
     UsedBy: cons.map((c) => c.w.id)
   };

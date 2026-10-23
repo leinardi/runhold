@@ -25,12 +25,15 @@ import (
 	"fmt"
 
 	"github.com/moby/moby/client"
+
+	"github.com/leinardi/runhold/internal/redact"
 )
 
 // Raw inspect reads for the four resource kinds the Resources view can open.
 //
-// Reads, not mutations: each one is the exact `docker <kind> inspect` document the daemon returns,
-// passed through untouched so the console shows what Docker says rather than a projection of it.
+// Reads, not mutations: each one is the `docker <kind> inspect` document the daemon returns, passed
+// through untouched so the console shows what Docker says rather than a projection of it. The one
+// exception is a config's payload, redacted at the source (InspectConfigJSON).
 // Nothing here writes, so nothing here touches the IaC-safety boundary.
 
 // InspectNetworkJSON returns the raw JSON from docker network inspect.
@@ -62,10 +65,12 @@ func (cli *Client) InspectVolumeJSON(
 	return inspected.Raw, nil
 }
 
-// InspectConfigJSON returns the raw JSON from docker config inspect.
+// InspectConfigJSON returns the JSON from docker config inspect, its payload redacted.
 //
-// Unlike a secret, a config's payload is not private and Docker returns it in Spec.Data. It is
-// still what `docker config inspect` prints, so the console shows exactly what the CLI would.
+// Docker returns a config's payload in Spec.Data, where a secret's is write-only. It is redacted
+// here, before it leaves the node, because a config is often a credential file: the document keeps
+// the config's name, labels and timestamps, and the docker CLI stays the way to read the content.
+// The controller redacts it again, for an agent older than this one.
 func (cli *Client) InspectConfigJSON(
 	ctx context.Context,
 	configID string,
@@ -75,7 +80,12 @@ func (cli *Client) InspectConfigJSON(
 		return nil, fmt.Errorf("inspect config %q: %w", configID, err)
 	}
 
-	return inspected.Raw, nil
+	redacted, err := redact.ConfigData(inspected.Raw)
+	if err != nil {
+		return nil, fmt.Errorf("redact config %q: %w", configID, err)
+	}
+
+	return redacted, nil
 }
 
 // InspectSecretJSON returns the raw JSON from docker secret inspect.

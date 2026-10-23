@@ -25,7 +25,12 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/moby/moby/api/types/swarm"
+	rawdocker "github.com/moby/moby/client"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/leinardi/runhold/internal/testenv"
 )
 
 // TestInspect_RecordsNoAudit pins the read-audit decision end to end: GET /api/{kind}/{id}/inspect
@@ -37,6 +42,9 @@ func TestInspect_RecordsNoAudit(t *testing.T) {
 	requireCluster(t)
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
+
+	// Created before the agent starts, so its first inventory carries the config.
+	configID, configName := createConfig(t)
 
 	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -98,12 +106,15 @@ func TestInspect_RecordsNoAudit(t *testing.T) {
 	})
 	require.True(t, bound, "the manager node must be bound to its agent within %s", inventoryWait)
 
+	assertConfigInspectRedacted(t, fix, configID, configName)
+
 	auditBefore := auditEventCount(t, fix)
 
 	for _, path := range []string{
 		"/api/services/" + svcID + "/inspect",
 		"/api/containers/" + containerID + "/inspect",
 		"/api/nodes/" + nodeID + "/inspect",
+		"/api/configs/" + configID + "/inspect",
 	} {
 		var doc map[string]json.RawMessage
 
@@ -114,4 +125,61 @@ func TestInspect_RecordsNoAudit(t *testing.T) {
 
 	require.Equal(t, auditBefore, auditEventCount(t, fix),
 		"an inspect is a read and must not write audit events")
+}
+
+// configPayload is a config's content as an operator might write it: a credential file.
+const configPayload = "password=hunter2"
+
+// createConfig creates a config holding configPayload and returns its ID and name.
+func createConfig(t *testing.T) (configID, name string) {
+	t.Helper()
+
+	rawCli := clusterClient(t)
+	name = testenv.ResourceName(cluster.Spec.EnvID, "inspect-config")
+
+	created, err := rawCli.ConfigCreate(t.Context(), rawdocker.ConfigCreateOptions{
+		Spec: swarm.ConfigSpec{
+			Annotations: swarm.Annotations{Name: name},
+			Data:        []byte(configPayload),
+		},
+	})
+	require.NoError(t, err, "create config")
+	removeConfigAtCleanup(t, rawCli, created.ID)
+
+	return created.ID, name
+}
+
+// assertConfigInspectRedacted waits for the config in the inventory and checks that its Inspect
+// keeps the metadata and replaces the payload.
+func assertConfigInspectRedacted(t *testing.T, fix *ctrlFixture, configID, name string) {
+	t.Helper()
+
+	listed := poll(t, inventoryWait, func() bool {
+		var configs struct {
+			Items []struct {
+				ConfigID string `json:"configId"`
+			} `json:"items"`
+		}
+
+		fix.get(t, "/api/configs", &configs)
+
+		for _, item := range configs.Items {
+			if item.ConfigID == configID {
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(t, listed, "the config must appear in the inventory within %s", inventoryWait)
+
+	// Docker's own field names, decoded generically rather than re-declared in camelCase.
+	var doc map[string]any
+
+	status := fix.get(t, "/api/configs/"+configID+"/inspect", &doc)
+	require.Equal(t, 200, status, "config inspect must return 200")
+
+	spec, _ := doc["Spec"].(map[string]any)
+	assert.Equal(t, name, spec["Name"], "the config's metadata must be kept")
+	assert.Equal(t, "[redacted]", spec["Data"], "the config's payload must be redacted")
 }

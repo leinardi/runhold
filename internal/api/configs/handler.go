@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/protectoverride"
+	"github.com/leinardi/runhold/internal/redact"
 	"github.com/leinardi/runhold/internal/removal"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -273,8 +274,8 @@ func configToJSON(row *db.Config, fields consumerview.Fields) configJSON {
 
 // Inspect handles GET /api/configs/{id}/inspect.
 //
-// A read: it returns the daemon's own `docker config inspect` document and changes nothing, so it
-// takes no target lease and records no audit event.
+// A read: it returns the daemon's own `docker config inspect` document, its payload (Spec.Data)
+// redacted, and changes nothing, so it takes no target lease and records no audit event.
 //
 // Routed to a manager: configs live in the Raft store, and the agent that last reported the row may
 // be any node in the cluster. Unlike removal it takes the leader claimant — the connected agent
@@ -303,9 +304,11 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// The agent redacts the payload itself; this second pass covers an agent older than that, so
+	// no agent version decides whether a config's content leaves the controller.
 	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.CallOptions{
 		AgentID:  agentID,
 		Action:   wire.ActionInspectConfig,
 		TargetID: row.ConfigID,
-	})
+	}, redact.ConfigData)
 }

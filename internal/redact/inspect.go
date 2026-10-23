@@ -60,6 +60,35 @@ var logOptionAllowlist = map[string]bool{
 // A document that does not parse is an error, never passed through: the caller has nothing it can
 // safely send.
 func InspectEnv(document []byte) ([]byte, error) {
+	return rewriteDocument(document, redactTree)
+}
+
+// ConfigData replaces a Swarm config's payload, Spec.Data, with Marker. A config is where an
+// operator puts a file a service reads, and that file is often a credential: Inspect shows the
+// config's metadata, and the docker CLI stays the way to read its content. The rest of the
+// document is kept as the daemon wrote it.
+//
+// A document that does not parse is an error, never passed through, as for InspectEnv.
+func ConfigData(document []byte) ([]byte, error) {
+	return rewriteDocument(document, func(tree any) {
+		root, isObject := tree.(map[string]any)
+		if !isObject {
+			return
+		}
+
+		spec, hasSpec := root["Spec"].(map[string]any)
+		if !hasSpec {
+			return
+		}
+
+		if _, hasData := spec["Data"]; hasData {
+			spec["Data"] = Marker
+		}
+	})
+}
+
+// rewriteDocument decodes document, lets rewrite change the tree in place and encodes it again.
+func rewriteDocument(document []byte, rewrite func(tree any)) ([]byte, error) {
 	decoder := json.NewDecoder(bytes.NewReader(document))
 	decoder.UseNumber()
 
@@ -70,7 +99,7 @@ func InspectEnv(document []byte) ([]byte, error) {
 		return nil, fmt.Errorf("decode inspect document: %w", err)
 	}
 
-	redactTree(tree)
+	rewrite(tree)
 
 	var out bytes.Buffer
 

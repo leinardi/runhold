@@ -334,3 +334,56 @@ func TestInspectEnv_RefusesWhatDoesNotParse(t *testing.T) {
 		t.Error("a truncated document was accepted")
 	}
 }
+
+func TestConfigData(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, in, want string
+	}{
+		{
+			name: "the payload is replaced and the metadata kept",
+			in:   `{"ID":"cfg-1","Version":{"Index":12},"Spec":{"Name":"app.conf","Labels":{"a":"b"},"Data":"cGFzcz1odW50ZXIy"}}`,
+			want: `{"ID":"cfg-1","Spec":{"Data":"[redacted]","Labels":{"a":"b"},"Name":"app.conf"},"Version":{"Index":12}}`,
+		},
+		{
+			name: "an empty payload is still marked, so no reader takes it for the content",
+			in:   `{"Spec":{"Name":"empty","Data":""}}`,
+			want: `{"Spec":{"Data":"[redacted]","Name":"empty"}}`,
+		},
+		{
+			name: "a document with no payload is left as it is",
+			in:   `{"Spec":{"Name":"app.conf"}}`,
+			want: `{"Spec":{"Name":"app.conf"}}`,
+		},
+		{
+			name: "only the config's own Spec is touched",
+			in:   `{"Spec":{"Name":"app.conf"},"Other":{"Data":"kept"}}`,
+			want: `{"Other":{"Data":"kept"},"Spec":{"Name":"app.conf"}}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := redact.ConfigData([]byte(tc.in))
+			if err != nil {
+				t.Fatalf("ConfigData: %v", err)
+			}
+
+			if string(got) != tc.want {
+				t.Errorf("ConfigData(%s)\n got %s\nwant %s", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestConfigData_RefusesWhatDoesNotParse(t *testing.T) {
+	t.Parallel()
+
+	_, err := redact.ConfigData([]byte(`{"Spec":{"Data":"cGFzcw==`))
+	if err == nil {
+		t.Fatal("ConfigData accepted a truncated document; want an error, never the input back")
+	}
+}

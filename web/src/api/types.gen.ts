@@ -2782,8 +2782,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Docker inspect JSON for a config, environment values and log-driver options redacted
-         * @description A read. Returns the daemon's own `docker config inspect` document, passed through the same redaction every inspect is (environment values, log-driver options); nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         * Docker inspect JSON for a config, its payload redacted
+         * @description A read. Returns the daemon's own `docker config inspect` document with the config's payload, `Spec.Data`, replaced by `[redacted]`: a config is often a credential file, so Inspect shows its metadata (name, labels, timestamps) and the `docker` CLI stays the way to read the content. The agent redacts the payload before it leaves the node and the controller redacts it again, for an older agent. The document also passes through the redaction every inspect does (environment values, log-driver options). Nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
          *
          *     Dispatched to the leader claimant (the connected agent currently claiming Swarm leadership), where the Raft store lives. Unlike a removal it does not wait for the claim to be confirmed: the worst a stale claim does to a read is an error from that node.
          */

@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
@@ -34,16 +35,20 @@ const auditActionJobRun = "job.run"
 
 func (rn *Runner) recordRunAudit(
 	ctx context.Context,
-	runID, jobName string,
+	runID string,
+	job *JobDefinition,
 	opts RunOptions,
 	started, ended time.Time,
 	status string,
 	dryRun bool,
 	summary RunSummary,
+	results []TargetResult,
 ) {
 	if rn.auditor == nil {
 		return
 	}
+
+	jobName := job.Name
 
 	action := auditActionJobRun
 	if dryRun {
@@ -75,9 +80,9 @@ func (rn *Runner) recordRunAudit(
 		Action:     action,
 		PrevState:  string(summaryJSON),
 		Result:     result,
-		// The summary is duplicated into the outcome rather than moved out of PrevState: sinks
-		// export prevState verbatim, and removing it would silently break operator parsing.
-		Outcome:   runOutcome(summary, dryRun),
+		// PrevState keeps the summary for every job, whatever the outcome phrases: sinks export
+		// prevState verbatim, and removing it would silently break operator parsing.
+		Outcome:   runOutcome(job.Type, summary, results, dryRun),
 		StartedAt: started,
 		EndedAt:   ended,
 	})
@@ -87,9 +92,25 @@ func (rn *Runner) recordRunAudit(
 	}
 }
 
-// runOutcome is the phrase for a job run: what the run covered, which is exactly what RunSummary
-// already counts.
-func runOutcome(summary RunSummary, dryRun bool) *audit.Outcome {
+// runOutcome is the phrase for a job run. A prune job's is a prune's, summed over its targets, so
+// its row reads what was reclaimed and removed — or, for a dry run, what would be — as each node's
+// own prune event does. Any other job's is what the run covered, which is exactly what RunSummary
+// already counts, and so is a prune job's when no target reported a prune at all: every one failed
+// or was skipped, and a zero prune would read "nothing removed" for a run that removed nothing
+// because it never ran.
+func runOutcome(
+	jobType JobType,
+	summary RunSummary,
+	results []TargetResult,
+	dryRun bool,
+) *audit.Outcome {
+	if jobType == JobTypePrune {
+		pruned := pruneRunOutcome(results, dryRun)
+		if pruned != nil {
+			return pruned
+		}
+	}
+
 	return &audit.Outcome{
 		Kind: audit.KindRun,
 		Run: &audit.RunOutcome{
@@ -100,6 +121,43 @@ func runOutcome(summary RunSummary, dryRun bool) *audit.Outcome {
 			Failed:  int64(summary.Failed),
 		},
 	}
+}
+
+// pruneRunOutcome sums each target's prune outcome, read the way pruneOutcomeOf reads one. A target
+// that was skipped or failed carries no prune result and adds nothing; nil when none carried one.
+func pruneRunOutcome(results []TargetResult, dryRun bool) *audit.Outcome {
+	total := &audit.PruneOutcome{DryRun: dryRun}
+	reported := false
+
+	for idx := range results {
+		if results[idx].Prune == nil {
+			continue
+		}
+
+		reported = true
+
+		arm := pruneOutcomeOf(results[idx].Prune, dryRun).Prune
+		total.Removed += arm.Removed
+		total.Containers += arm.Containers
+		total.Networks += arm.Networks
+		total.Images += arm.Images
+		total.BuildCache += arm.BuildCache
+		total.Volumes += arm.Volumes
+		total.ProtectedSkipped += arm.ProtectedSkipped
+		// Saturated rather than wrapped, as pruneOutcomeOf clamps one target's: a negative byte
+		// count would fail the outcome's validation and cost the row its phrase.
+		if arm.ReclaimedBytes > math.MaxInt64-total.ReclaimedBytes {
+			total.ReclaimedBytes = math.MaxInt64
+		} else {
+			total.ReclaimedBytes += arm.ReclaimedBytes
+		}
+	}
+
+	if !reported {
+		return nil
+	}
+
+	return &audit.Outcome{Kind: audit.KindPrune, Prune: total}
 }
 
 // recordProtectOverrideAudit records the prune.protect_override event required whenever a manual

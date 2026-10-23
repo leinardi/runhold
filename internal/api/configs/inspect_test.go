@@ -22,6 +22,7 @@ package configs_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -75,4 +76,56 @@ func TestConfigsInspect_GoesThroughCallUnaudited(t *testing.T) {
 	}
 
 	apitest.RequireNoAuditRows(t, queries)
+}
+
+// An agent older than the one that redacts a config at the source still sends Spec.Data. The
+// controller redacts it again, so which agent answered never decides whether the payload leaves.
+func TestConfigsInspect_RedactsThePayloadAnOlderAgentSends(t *testing.T) {
+	queries := dbtest.Queries(t)
+	apitest.SeedAgent(t, queries, &db.InsertAgentParams{AgentID: resourceremovetest.AgentID})
+	seedConfig(t, queries, "cfg-1", sql.NullString{})
+
+	disp := &apitest.RecordingDispatcher{
+		ReadOutput: []byte(
+			`{"ID":"cfg-1","Spec":{"Name":"app.conf","Data":"cGFzc3dvcmQ9aHVudGVyMg=="}}`,
+		),
+	}
+	hdl := configs.New(
+		queries,
+		apitest.TestProjector(queries),
+		disp,
+		dispatcher.NewRouter(apitest.Presence{Claimant: resourceremovetest.AgentID}),
+		nil,
+	)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/configs/cfg-1/inspect",
+		http.NoBody,
+	)
+	req = apitest.WithChiParam(req, "id", "cfg-1")
+
+	rec := httptest.NewRecorder()
+	hdl.Inspect(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	// Docker's own field names, decoded generically rather than re-declared in camelCase.
+	var doc map[string]any
+
+	err := json.Unmarshal(rec.Body.Bytes(), &doc)
+	if err != nil {
+		t.Fatalf("decode inspect: %v", err)
+	}
+
+	spec, _ := doc["Spec"].(map[string]any)
+
+	if spec["Data"] != "[redacted]" {
+		t.Errorf("Spec.Data = %v, want the payload redacted", spec["Data"])
+	}
+
+	if spec["Name"] != "app.conf" {
+		t.Errorf("Spec.Name = %v, want the metadata kept", spec["Name"])
+	}
 }

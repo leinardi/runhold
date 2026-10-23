@@ -217,6 +217,8 @@ type RecordingDispatcher struct {
 
 	Reads    int
 	LastRead dispatcher.CallOptions
+	// ReadOutput is the document a read answers with; empty answers an empty JSON object.
+	ReadOutput []byte
 }
 
 // Run records the dispatch and reports success.
@@ -230,8 +232,8 @@ func (disp *RecordingDispatcher) Run(
 	return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
 }
 
-// Call records the read and reports success with an empty JSON object, so an inspect handler has
-// a document to return.
+// Call records the read and reports success with ReadOutput, or an empty JSON object, so an
+// inspect handler has a document to return.
 func (disp *RecordingDispatcher) Call(
 	_ context.Context,
 	opts *dispatcher.CallOptions,
@@ -239,9 +241,14 @@ func (disp *RecordingDispatcher) Call(
 	disp.Reads++
 	disp.LastRead = *opts
 
+	output := disp.ReadOutput
+	if len(output) == 0 {
+		output = []byte(`{}`)
+	}
+
 	return wire.ActionResultPayload{
 		Status:    wire.ActionStatusSuccess,
-		OutputRef: &wire.OutputRef{Inline: []byte(`{}`)},
+		OutputRef: &wire.OutputRef{Inline: output},
 	}, nil
 }
 

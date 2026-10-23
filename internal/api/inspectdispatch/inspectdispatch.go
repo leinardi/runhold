@@ -42,16 +42,35 @@ import (
 
 const contentTypeJSON = "application/json"
 
-// Write dispatches the inspect described by opts and writes its redacted JSON payload to resp.
+// Redactor removes what one kind of document must not carry beyond what Fetch already redacts.
+type Redactor func(document []byte) ([]byte, error)
+
+// Write dispatches the inspect described by opts and writes its redacted JSON payload to resp,
+// after Fetch's redaction and then each of extra in turn.
 func Write(
 	resp http.ResponseWriter,
 	disp dispatcher.Caller,
 	req *http.Request,
 	opts *dispatcher.CallOptions,
+	extra ...Redactor,
 ) {
 	payload, ok := Fetch(resp, disp, req, opts)
 	if !ok {
 		return
+	}
+
+	for _, redactor := range extra {
+		var err error
+
+		payload, err = redactor(payload)
+		if err != nil {
+			// Unreachable for a document Fetch could parse, and still refused rather than sent: a
+			// redaction that did not run is a document nobody checked.
+			apierr.WriteError(resp, http.StatusBadGateway, "bad_agent_output",
+				"agent returned an inspect payload that could not be redacted")
+
+			return
+		}
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)

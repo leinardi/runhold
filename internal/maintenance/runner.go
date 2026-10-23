@@ -481,7 +481,9 @@ func (rn *Runner) runTargets(
 		}
 	}
 
-	rn.recordRunAudit(ctx, runID, job.Name, opts, started, ended, status, effectiveDryRun, summary)
+	rn.recordRunAudit(
+		ctx, runID, job, opts, started, ended, status, effectiveDryRun, summary, results,
+	)
 
 	if effectiveOverride {
 		rn.recordProtectOverrideAudit(ctx, runID, job.Name, opts, started, ended)

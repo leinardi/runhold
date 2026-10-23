@@ -213,7 +213,10 @@ func (rn *Runner) runNodePruneTarget(
 			slog.String("run_id", runID), slog.String("err", finishErr.Error()))
 	}
 
-	rn.recordRunAudit(ctx, runID, job.Name, opts, started, ended, status, effectiveDryRun, summary)
+	rn.recordRunAudit(
+		ctx, runID, job, opts, started, ended, status, effectiveDryRun, summary,
+		[]TargetResult{target},
+	)
 
 	if override {
 		rn.recordProtectOverrideAudit(ctx, runID, job.Name, opts, started, ended)
