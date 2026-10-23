@@ -23,6 +23,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -894,5 +895,45 @@ func TestImagesList_OneOffOnlyRowStillShowsItsCheck(t *testing.T) {
 
 	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
 		t.Errorf("lastCheckAt missing: %+v", resp.Items[0])
+	}
+}
+
+// TestImagesList_ImageIDReferenceAddsNoRow: a container whose reference is its image ID — reported
+// by an older agent after its tag moved, or run from an ID — names no image anyone could pull, and
+// adds no docker.io/library/sha256 row. A container on the same image under its name still has one.
+func TestImagesList_ImageIDReferenceAddsNoRow(t *testing.T) {
+	t.Parallel()
+
+	const imageID = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+
+	queries := dbtest.Queries(t)
+	seedRowCheck(t, queries)
+
+	for containerID, ref := range map[string]string{"ctr-full-id": imageID, "ctr-short-id": imageID[len("sha256:"):][:12]} {
+		apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+			ContainerID: containerID,
+			Name:        "by-id",
+			ImageRef:    ref,
+			ImageID:     sql.NullString{String: imageID, Valid: true},
+			Status:      "running",
+		})
+	}
+
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID: "ctr-named",
+		Name:        "app",
+		ImageRef:    rowRef,
+		ImageID:     sql.NullString{String: imageID, Valid: true},
+		ImageDigest: sql.NullString{String: "ghcr.io/acme/app@" + staleDig, Valid: true},
+		Status:      "running",
+	})
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d (%v), want only the named row", len(resp.Items), resp.Items)
+	}
+
+	if got := resp.Items[0]["usedByContainers"]; !reflect.DeepEqual(got, []any{"ctr-named"}) {
+		t.Errorf("usedByContainers = %v, want only the named container", got)
 	}
 }

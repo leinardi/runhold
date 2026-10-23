@@ -22,7 +22,6 @@ package imagecheck
 import (
 	"context"
 	"log/slog"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -115,10 +114,6 @@ func checkableContainer(cont *db.Container) bool {
 	return !isComposeOneOff(cont)
 }
 
-// bareImageID matches a reference that is an image ID rather than a name, with or without its
-// algorithm prefix and at either the short or the full length Docker prints.
-var bareImageID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{12,64}$`)
-
 // NamesNoRepository reports whether a container's reference names no image anyone could pull.
 //
 // Docker reports the image *ID* in a container's summary whenever its image no longer resolves to a
@@ -137,7 +132,7 @@ func NamesNoRepository(cont *db.Container) bool {
 		return true
 	}
 
-	return bareImageID.MatchString(cont.ImageRef)
+	return image.IsImageID(cont.ImageRef)
 }
 
 // targetKey renders what makes two targets the same question.

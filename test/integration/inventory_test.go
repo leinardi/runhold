@@ -33,6 +33,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/testenv"
 	"github.com/leinardi/runhold/test/integration/fixtures"
 )
 
@@ -202,6 +203,59 @@ func TestInventory_ContainerState(t *testing.T) {
 	require.True(t, settled,
 		"inventory must report health and restart count within %s; got health=%q restartCount=%d",
 		stateWait, health.HealthStatus, restarts.RestartCount)
+}
+
+// TestInventory_MovedTagKeepsDeclaredReference: once the tag a container was created from is moved
+// to another image, Docker's container summary reports the image ID in its place. The inventory
+// keeps the reference the container was declared with.
+func TestInventory_MovedTagKeepsDeclaredReference(t *testing.T) {
+	requireCluster(t)
+
+	rawCli := clusterClient(t)
+
+	runholdCli, err := dockerclient.NewWithHost(cluster.Manager.DockerHost)
+	require.NoError(t, err, "create Runhold Docker client for the cluster manager")
+	t.Cleanup(func() { _ = runholdCli.Close() })
+
+	pullTestImage(t, rawCli, fixtures.NginxReplicatedImage)
+	pullTestImage(t, rawCli, composeAppImage)
+
+	moving := testenv.ResourceName(cluster.Spec.EnvID, "moved-tag") + ":latest"
+	tag := func(source string) {
+		_, tagErr := rawCli.ImageTag(
+			t.Context(),
+			rawdocker.ImageTagOptions{Source: source, Target: moving},
+		)
+		require.NoError(t, tagErr, "tag %s as %s", source, moving)
+	}
+
+	tag(fixtures.NginxReplicatedImage)
+	t.Cleanup(func() {
+		_, _ = rawCli.ImageRemove(t.Context(), moving, rawdocker.ImageRemoveOptions{})
+	})
+
+	resp, err := rawCli.ContainerCreate(t.Context(), rawdocker.ContainerCreateOptions{
+		Config: &container.Config{Image: moving, Cmd: []string{"sleep", "600"}},
+		Name:   testenv.ResourceName(cluster.Spec.EnvID, "moved-tag"),
+	})
+	require.NoError(t, err, "create the container from the moving tag")
+	t.Cleanup(func() { forceRemoveContainer(rawCli, resp.ID) })
+
+	// The tag now names another image, so the container's own image is reachable only by its ID.
+	tag(composeAppImage)
+
+	listed, err := runholdCli.ListContainers(t.Context())
+	require.NoError(t, err, "list containers")
+
+	moved, ok := containerByID(listed, resp.ID)
+	require.True(t, ok, "the container must appear in the inventory")
+	assert.Equal(
+		t,
+		moving,
+		moved.ImageRef,
+		"the declared reference, not the image ID the summary reports",
+	)
+	assert.NotEqual(t, moved.ImageID, moved.ImageRef)
 }
 
 // createHealthcheckedContainer starts a container whose healthcheck always passes, so its verdict

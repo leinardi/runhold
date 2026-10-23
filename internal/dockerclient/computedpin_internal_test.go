@@ -628,6 +628,71 @@ func TestComputedPin_ContainerPortsAndState(t *testing.T) {
 	}
 }
 
+// TestComputedPin_MovedTagKeepsDeclaredReference: once the tag a container was created from moves to
+// another image, the summary reports the image ID in its place. The inventory keeps the reference the
+// container was declared with, from its config, and picks the digest by that reference's repository.
+// A container run from an ID has no name anywhere, and keeps the ID.
+func TestComputedPin_MovedTagKeepsDeclaredReference(t *testing.T) {
+	t.Parallel()
+
+	const movedImageID = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+
+	summary := `[
+	  {"Id": "c-moved", "Names": ["/moved"], "Image": "` + movedImageID + `", "ImageID": "` + movedImageID + `",
+	   "Command": "nginx", "Created": ` + pinOld + `, "Ports": [], "Labels": {}, "State": "running",
+	   "Status": "Up", "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+	  {"Id": "c-byid", "Names": ["/byid"], "Image": "` + movedImageID + `", "ImageID": "` + movedImageID + `",
+	   "Command": "nginx", "Created": ` + pinOld + `, "Ports": [], "Labels": {}, "State": "running",
+	   "Status": "Up", "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+	  {"Id": "c-tagged", "Names": ["/tagged"], "Image": "registry.example/shop/web:1.2", "ImageID": "` + movedImageID + `",
+	   "Command": "nginx", "Created": ` + pinOld + `, "Ports": [], "Labels": {}, "State": "running",
+	   "Status": "Up", "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []}
+	]`
+
+	inspect := func(id, configImage string) cannedResponse {
+		return jsonResponse(`{"Id": "` + id + `", "RestartCount": 0,
+			"State": {"Status": "running", "Running": true, "ExitCode": 0, "Error": "",
+			  "StartedAt": "` + pinCreatedOld + `", "FinishedAt": "0001-01-01T00:00:00Z"},
+			"Image": "` + movedImageID + `", "Config": {"Image": "` + configImage + `"}}`)
+	}
+
+	cli, _ := newRecordingClient(t, map[string]cannedResponse{
+		"GET /containers/json": jsonResponse(summary),
+		// The first repo digest is another repository's, so only the corrected reference picks the
+		// right one.
+		"GET /images/" + movedImageID + "/json": jsonResponse(`{"Id": "` + movedImageID + `",
+			"RepoTags": [], "RepoDigests": ["mirror.example/other@` + pinDigestNew + `",
+			  "registry.example/shop/web@` + pinDigestOld + `"],
+			"Os": "linux", "Architecture": "amd64", "Size": 5000, "Config": {}, "RootFS": {"Type": "layers"}}`),
+		"GET /containers/c-moved/json":  inspect("c-moved", "registry.example/shop/web:1.2"),
+		"GET /containers/c-byid/json":   inspect("c-byid", movedImageID),
+		"GET /containers/c-tagged/json": inspect("c-tagged", "registry.example/shop/web:1.1"),
+	})
+
+	containers, err := cli.ListContainers(t.Context())
+	if err != nil {
+		t.Fatalf("list containers: %v", err)
+	}
+
+	type ref struct{ imageRef, digest string }
+
+	got := map[string]ref{}
+	for _, info := range containers {
+		got[info.ContainerID] = ref{info.ImageRef, info.ImageDigest}
+	}
+
+	want := map[string]ref{
+		"c-moved": {"registry.example/shop/web:1.2", "registry.example/shop/web@" + pinDigestOld},
+		"c-byid":  {movedImageID, "mirror.example/other@" + pinDigestNew},
+		// A summary that already names a reference keeps it: the config is consulted only for an ID.
+		"c-tagged": {"registry.example/shop/web:1.2", "registry.example/shop/web@" + pinDigestOld},
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("containers = %+v\nwant %+v", got, want)
+	}
+}
+
 // TestComputedPin_EngineInspect pins the served engine document, the insecure-registry CIDRs in
 // particular: each one in the daemon's own notation, in the daemon's order.
 func TestComputedPin_EngineInspect(t *testing.T) {

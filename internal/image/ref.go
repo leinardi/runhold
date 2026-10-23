@@ -184,3 +184,15 @@ func DigestOf(value string) string {
 
 	return value[at+1:]
 }
+
+// bareImageID matches an image ID rather than a name, with or without its algorithm prefix and at
+// either the short or the full length Docker prints.
+var bareImageID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{12,64}$`)
+
+// IsImageID reports whether value is an image ID rather than a reference anyone could pull. Docker
+// puts the ID where a container's reference belongs once the tag it was created from moved on, and
+// a container run from an ID has nothing else; the ID parses as a reference, badly, naming the
+// repository docker.io/library/sha256.
+func IsImageID(value string) bool {
+	return bareImageID.MatchString(value)
+}

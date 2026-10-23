@@ -20,6 +20,7 @@
 package image_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -191,6 +192,28 @@ func TestIsSameReferenceUpgrade(t *testing.T) {
 			got := image.IsSameReferenceUpgrade(prev, next)
 			assert.Equal(t, tc.want, got)
 		})
+	}
+}
+
+func TestIsImageID(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]bool{
+		"sha256:" + strings.Repeat("a", 64): true,
+		strings.Repeat("a", 64):             true,
+		"0123456789ab":                      true,
+		"0123456789a":                       false,
+		"sha256:XYZ":                        false,
+		"nginx":                             false,
+		"nginx:1.27":                        false,
+		"nginx@sha256:" + strings.Repeat("a", 64): false,
+		"": false,
+	}
+
+	for value, want := range cases {
+		if got := image.IsImageID(value); got != want {
+			t.Errorf("IsImageID(%q) = %v, want %v", value, got, want)
+		}
 	}
 }
 

@@ -178,6 +178,44 @@ func TestContainerPlatform(t *testing.T) {
 // the more common configuration the container's platform is unknown — and an unknown platform
 // refuses every refresh, because the image check it was made against cannot be tied to what is
 // running. The image's own inspect answers the same question about the same image.
+func TestRefIsImageID(t *testing.T) {
+	t.Parallel()
+
+	const fullID = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+
+	cases := []struct {
+		name    string
+		ref     string
+		imageID string
+		want    bool
+	}{
+		{"full_id", fullID, fullID, true},
+		{"full_id_without_image_id", fullID, "", true},
+		{"short_id", "333333333333", fullID, true},
+		{
+			"bare_hex",
+			"3333333333333333333333333333333333333333333333333333333333333333",
+			fullID,
+			true,
+		},
+		{"equals_an_unusual_image_id", "img-1", "img-1", true},
+		{"tag", "registry.example/shop/web:1.2", fullID, false},
+		{"library_name", "nginx", fullID, false},
+		{"digest_pinned", "nginx@" + fullID, fullID, false},
+		{"empty_ref_and_id", "", "", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := refIsImageID(tc.ref, tc.imageID); got != tc.want {
+				t.Errorf("refIsImageID(%q, %q) = %v, want %v", tc.ref, tc.imageID, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestApplyImageFacts(t *testing.T) {
 	t.Parallel()
 

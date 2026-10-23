@@ -145,8 +145,10 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 
 	for idx := range containers {
 		info := containerInfoFromSummary(&containers[idx], now)
-		applyImageFacts(&info, factsFor[containers[idx].ImageID])
+		// State first: the inspect may correct the reference, and the digest is picked by matching
+		// the reference's repository.
 		cli.applyContainerState(ctx, &info)
+		applyImageFacts(&info, factsFor[containers[idx].ImageID])
 		result = append(result, info)
 	}
 
@@ -187,6 +189,15 @@ func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo)
 
 	inspected := &result.Container
 
+	// The summary reports the image ID in place of the reference once the tag the container was
+	// created from points at another image — a re-pull or a rebuild moved it. The reference the
+	// container was declared with is still in its config, and that is the one the inventory keeps:
+	// the image ID names no repository, so it can be neither checked nor refreshed.
+	if inspected.Config != nil && inspected.Config.Image != "" &&
+		refIsImageID(info.ImageRef, info.ImageID) {
+		info.ImageRef = inspected.Config.Image
+	}
+
 	// An inspect that answered without a state has not said anything about health or restarts.
 	if inspected.State == nil {
 		return
@@ -204,6 +215,11 @@ func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo)
 	info.ExitCode = new(int64(inspected.State.ExitCode))
 	info.OOMKilled = new(inspected.State.OOMKilled)
 	info.Error = new(inspected.State.Error)
+}
+
+// refIsImageID reports whether a summary's image reference is the image's ID rather than a name.
+func refIsImageID(ref, imageID string) bool {
+	return (imageID != "" && ref == imageID) || image.IsImageID(ref)
 }
 
 // inspectTime normalises one of the inspect's state timestamps to RFC 3339 UTC, or "" when there is

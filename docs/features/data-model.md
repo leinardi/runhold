@@ -297,7 +297,7 @@ collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id
 | `name` | TEXT | NOT NULL | Container name (strip leading `/`). |
 | `agent_id` | TEXT | NOT NULL | FK → `agents.agent_id` (which node reported this). |
 | `node_id` | TEXT |  | FK → `nodes.node_id` (NULL for non-Swarm). |
-| `image_ref` | TEXT | NOT NULL | Image reference string. |
+| `image_ref` | TEXT | NOT NULL | The declared image reference: the container's `Config.Image`, never the image ID. Docker's summary reports the ID once the tag the container was created from moves to another image, and the agent then takes the reference from the inspect. A container run from an ID has no other name and keeps it; such a row is left out of image checks and the Images view. |
 | `image_id` | TEXT |  | Image ID (sha256 hash). |
 | `status` | TEXT | NOT NULL | Docker status string (e.g. `running`, `exited`). |
 | `health_status` | TEXT |  | `healthy`, `unhealthy`, `starting`, or NULL. |

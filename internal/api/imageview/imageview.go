@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
@@ -231,6 +232,13 @@ func buildImageAggregates(
 
 	for idx := range containers {
 		cnt := &containers[idx]
+		// A container whose reference is its image ID names no image anyone could pull; as a row it
+		// would read as docker.io/library/sha256. An agent that keeps the declared reference never
+		// reports one; an older agent, or a container run from an ID, still can.
+		if imagecheck.NamesNoRepository(cnt) {
+			continue
+		}
+
 		img := getOrCreateAggregate(agg, cnt.ImageRef)
 		img.UsedByContainers = append(img.UsedByContainers, cnt.ContainerID)
 
@@ -329,6 +337,11 @@ func contributorsByRow(
 	}
 
 	for idx := range containers {
+		// Skipped as buildImageAggregates skips it: a contributor with no row to land on.
+		if imagecheck.NamesNoRepository(&containers[idx]) {
+			continue
+		}
+
 		add(
 			checkmodel.TargetFromContainer(&containers[idx]),
 			!composeplan.IsBacking(&containers[idx]),
