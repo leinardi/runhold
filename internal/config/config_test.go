@@ -60,12 +60,14 @@ func TestLoad_TerminalDefaults(t *testing.T) {
 		t.Errorf("default MaxSessionLifetime = %v, want 4h", cfg.Terminal.MaxSessionLifetime)
 	}
 
-	if !cfg.Terminal.RequireReauth {
-		t.Error("default Terminal.RequireReauth should be true")
+	// Both are accepted but not enforced, so the default claims neither: an untouched config
+	// starts without a warning about a policy nobody asked for.
+	if cfg.Terminal.RequireReauth {
+		t.Error("default Terminal.RequireReauth should be false")
 	}
 
-	if !cfg.Terminal.RecordMetadata {
-		t.Error("default Terminal.RecordMetadata should be true")
+	if cfg.Terminal.RecordMetadata {
+		t.Error("default Terminal.RecordMetadata should be false")
 	}
 
 	if cfg.Terminal.MaxSessions != 32 {
@@ -80,16 +82,10 @@ func TestLoad_TerminalDefaults(t *testing.T) {
 		t.Errorf("default MaxSessionsPerAgent = %d, want 8", cfg.Terminal.MaxSessionsPerAgent)
 	}
 
-	// The default config is otherwise quiet, but it does turn on two terminal policy keys the
-	// controller does not implement, and that claim is exactly what the warning exists to correct.
-	warnings := cfg.Warnings()
-	if len(warnings) != 1 {
-		t.Fatalf("default config warnings = %v, want exactly the unenforced terminal policy one",
-			warnings)
-	}
-
-	if !strings.Contains(warnings[0], "terminal.require_reauth and terminal.record_metadata") {
-		t.Errorf("warning = %q, want it to name both unenforced keys", warnings[0])
+	// The defaults claim no terminal policy the controller does not implement, so they start
+	// without a warning.
+	if warnings := cfg.Warnings(); len(warnings) != 0 {
+		t.Errorf("default config warnings = %v, want none", warnings)
 	}
 }
 
@@ -259,8 +255,12 @@ func TestLoad_UnenforcedTerminalPolicyWarning(t *testing.T) {
 		named []string
 	}{
 		{
-			name:  "both at their true defaults",
-			yaml:  "terminal:\n  enabled: true\n",
+			name: "both at their false defaults",
+			yaml: "terminal:\n  enabled: true\n",
+		},
+		{
+			name:  "both set by the operator",
+			yaml:  "terminal:\n  require_reauth: true\n  record_metadata: true\n",
 			named: []string{"terminal.require_reauth", "terminal.record_metadata"},
 		},
 		{

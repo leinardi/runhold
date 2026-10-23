@@ -54,8 +54,8 @@ terminal:
   max_sessions: 32
   max_sessions_per_owner: 8
   max_sessions_per_agent: 8
-  require_reauth: true
-  record_metadata: true
+  require_reauth: false
+  record_metadata: false
 maintenance:
   timezone: UTC
   digest_refresh:

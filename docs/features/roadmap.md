@@ -393,8 +393,8 @@ Features:
   start/attach/detach/end_requested/end audit trail that never carries PTY contents. See
   [Terminal](observability/terminal.md) and [Technical decisions #11](technical-stack/decisions.md).
 - Configurable terminal security policy. `terminal.require_reauth` and `terminal.record_metadata`
-  are still accepted and unenforced — the controller warns at startup about whichever of them is
-  on — and there is no Settings policy editor.
+  are still accepted and unenforced — both default to `false`, the controller warns at startup
+  about whichever of them an operator turns on — and there is no Settings policy editor.
 - Sole-instance runtime actions on Workload Detail. Logs, Terminal and Inspect resolve to the one
   backing container of a single-instance Compose service or standalone container instead of being
   Swarm-only; with two or more instances they stay instance-scoped. Restart, Stop and Remove at

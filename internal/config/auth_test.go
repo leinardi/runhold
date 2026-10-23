@@ -37,13 +37,6 @@ const validAuthYAML = "auth:\n" +
 	"  local_admin:\n" +
 	"    password_file: /run/secrets/runhold_admin_password\n"
 
-// quietTerminalPolicyYAML turns off the two terminal policy keys that are accepted but not
-// enforced. They default to true and therefore warn, so a test that counts warnings about
-// something else appends this to keep its count about its own subject.
-const quietTerminalPolicyYAML = "terminal:\n" +
-	"  require_reauth: false\n" +
-	"  record_metadata: false\n"
-
 // writeControllerConfig writes a controller config file whose auth section is valid, followed by
 // content.
 func writeControllerConfig(path, content string) error {
@@ -118,9 +111,7 @@ func TestLoad_AuthModeUnknownIsRejected(t *testing.T) {
 func TestLoad_AuthModeNoneIsAcceptedWithWarning(t *testing.T) {
 	t.Parallel()
 
-	// The terminal policy keys are turned off so the count below is about auth.mode alone: they
-	// default to true and carry a warning of their own.
-	cfg, err := loadYAML(t, "auth:\n  mode: none\n"+quietTerminalPolicyYAML)
+	cfg, err := loadYAML(t, "auth:\n  mode: none\n")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -188,6 +179,59 @@ func TestLoad_TrustedProxiesFromEnv(t *testing.T) {
 
 	if got := len(cfg.Server.TrustedProxyPrefixes()); got != len(want) {
 		t.Errorf("TrustedProxyPrefixes() has %d entries, want %d", got, len(want))
+	}
+}
+
+// A map key set from the environment is the operator's data — an actor, a label key, a project
+// name — and keeps its case, while the path above it and any field below it are lowercased.
+func TestLoad_EnvMapKeysKeepTheirCase(t *testing.T) {
+	t.Setenv("RUNHOLD_AUTH__MODE", config.AuthModeReverseProxy)
+	t.Setenv("RUNHOLD_SERVER__TRUSTED_PROXIES", "10.0.0.0/8")
+	t.Setenv("RUNHOLD_AUTH__REVERSE_PROXY__ROLE_MAP__Alice", "admin")
+	t.Setenv(
+		"RUNHOLD_MAINTENANCE__DIGEST_REFRESH__TARGETS__SWARM_SERVICES__INCLUDE_LABELS__Com_Example_Tier",
+		"Gold",
+	)
+	t.Setenv("RUNHOLD_MAINTENANCE__PRUNE__TARGETS__EXCLUDE_LABELS__Node_Class", "edge")
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if got := cfg.Auth.ReverseProxy.RoleMap; got["Alice"] != "admin" || got["alice"] != "" {
+		t.Errorf("RoleMap = %v, want the key Alice as written", got)
+	}
+
+	include := cfg.Maintenance.DigestRefresh.Targets.SwarmServices.IncludeLabels
+	if include["Com_Example_Tier"] != "Gold" {
+		t.Errorf("IncludeLabels = %v, want Com_Example_Tier=Gold", include)
+	}
+
+	if exclude := cfg.Maintenance.Prune.Targets.ExcludeLabels; exclude["Node_Class"] != "edge" {
+		t.Errorf("ExcludeLabels = %v, want Node_Class=edge", exclude)
+	}
+}
+
+// A Compose project name set from the environment keeps its case; the fields under it are
+// lowercased, so they merge with the same fields written in the file.
+func TestLoadAgent_EnvComposeProjectKeyKeepsItsCase(t *testing.T) {
+	t.Setenv("RUNHOLD_COMPOSE_PROJECTS__MediaStack__PROJECT_NAME", "media")
+	t.Setenv("RUNHOLD_COMPOSE_PROJECTS__MediaStack__WORKING_DIR", "/srv/media")
+	t.Setenv("RUNHOLD_COMPOSE_PROJECTS__MediaStack__CONFIG_FILES", "compose.yaml")
+
+	cfg, err := config.LoadAgent("")
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	project, ok := cfg.ComposeProjects["MediaStack"]
+	if !ok || len(cfg.ComposeProjects) != 1 {
+		t.Fatalf("ComposeProjects = %+v, want the one key MediaStack", cfg.ComposeProjects)
+	}
+
+	if project.ProjectName != "media" || project.WorkingDir != "/srv/media" {
+		t.Errorf("project = %+v, want project_name media and working_dir /srv/media", project)
 	}
 }
 

@@ -97,8 +97,8 @@ terminal:
   max_sessions: 32
   max_sessions_per_owner: 8
   max_sessions_per_agent: 8
-  require_reauth: true
-  record_metadata: true
+  require_reauth: false
+  record_metadata: false
 ```
 
 `terminal.enabled`, `terminal.default_shells`, `terminal.max_idle`, `terminal.max_session_lifetime`
@@ -106,11 +106,11 @@ and the three session limits are enforced. `require_reauth` and `record_metadata
 unenforced and are deferred to the separate v0.8 terminal security policy work (see
 [Terminal — current behaviour](observability/terminal.md#current-behaviour)).
 
-Because both default to `true`, a controller with terminals enabled logs a startup warning naming
-whichever of the two is on, so a deployment cannot quietly count on a control that does not exist
-yet. Setting them to `false` silences the warning and describes the controller's actual behaviour;
-leaving them on records the intent for when the policy work lands. Neither value changes anything
-the controller does today.
+Both default to `false`, which describes the controller's actual behaviour, so a config that never
+mentions them starts quietly. An operator who sets either to `true` gets a startup warning naming
+it (when terminals are enabled), so a deployment cannot quietly count on a control that does not
+exist yet; turning them on records the intent for when the policy work lands. Neither value
+changes anything the controller does today.
 
 Validation rules:
 
@@ -217,6 +217,12 @@ Ports are configurable via the config file (`server.port`, `agent.port`).
 Use env vars for bootstrap and container deployment convenience. Every config key can be set as
 `RUNHOLD_` followed by its path, with nested keys joined by a double underscore; env vars override
 the config file. The config file itself is passed with the controller's `-config` flag.
+
+Path segments are case-insensitive, but a map key keeps the case it is written in: the actor in
+`auth.reverse_proxy.role_map`, a label key under any `include_labels` or `exclude_labels`, and a
+project name under the agent's `compose_projects`. `RUNHOLD_AUTH__REVERSE_PROXY__ROLE_MAP__Alice`
+maps the actor `Alice`, not `alice`. A field below the key, such as a Compose project's
+`project_name`, is case-insensitive again.
 
 Examples:
 

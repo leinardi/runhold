@@ -188,10 +188,9 @@ func (c *Config) Warnings() []string {
 // unenforcedTerminalPolicy names the terminal policy keys that are true in the effective
 // configuration and implemented nowhere.
 //
-// It reads the effective value rather than tracking whether an operator wrote the key down,
-// because both default to true: the deployment most likely to be relying on a promise the
-// controller does not keep is the one that never touched the section and read the default from
-// the documentation.
+// It reads the effective value rather than tracking whether an operator wrote the key down. Both
+// default to false, so a config that never mentions them claims nothing and stays quiet; one that
+// sets either to true is relying on a promise the controller does not keep, and is told so.
 func unenforcedTerminalPolicy(cfg *TerminalConfig) []string {
 	var keys []string
 

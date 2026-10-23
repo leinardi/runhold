@@ -22,6 +22,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/knadh/koanf/parsers/yaml"
@@ -87,9 +88,7 @@ func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 	}
 
 	err = kfg.Load(env.ProviderWithValue(envPrefix, ".", func(rawKey, value string) (string, any) {
-		key := strings.TrimPrefix(rawKey, envPrefix)
-		key = strings.ToLower(key)
-		key = strings.ReplaceAll(key, envHierarchySep, ".")
+		key := envKey(rawKey)
 
 		// Slice-typed config fields: env vars carry them as a comma-separated list since
 		// koanf/mapstructure does not split scalar env values.
@@ -104,4 +103,44 @@ func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 	}
 
 	return kfg, nil
+}
+
+// envMapFields are the map-typed keys whose map keys come from the operator: a role_map actor, a
+// label key, a Compose project name. A map key is data, not a config path, so its case is the
+// operator's — lowercasing it would make RUNHOLD_AUTH__REVERSE_PROXY__ROLE_MAP__Alice=admin grant
+// admin to "alice" and never to the "Alice" the proxy sends.
+var envMapFields = []string{"auth.reverse_proxy.role_map", "compose_projects"}
+
+// envLabelMapFields are map-typed keys matched by their last segment, wherever they sit: every
+// target selector carries a pair.
+var envLabelMapFields = []string{"include_labels", "exclude_labels"}
+
+// envKey turns RUNHOLD_A__B__C into the koanf path a.b.c. Path segments are lowercased one by one
+// until the path names a map field; the segment after it is that map's key and keeps its case.
+// Anything below the key is a struct field of the map's value (a Compose project's project_name)
+// and is lowercased again, so it merges with the same field set from the file.
+func envKey(rawKey string) string {
+	segments := strings.Split(strings.TrimPrefix(rawKey, envPrefix), envHierarchySep)
+
+	keyAt := -1
+
+	for idx := range segments {
+		if idx != keyAt {
+			segments[idx] = strings.ToLower(segments[idx])
+		}
+
+		if keyAt < 0 && isEnvMapField(segments[:idx+1]) {
+			keyAt = idx + 1
+		}
+	}
+
+	return strings.Join(segments, ".")
+}
+
+func isEnvMapField(path []string) bool {
+	if slices.Contains(envLabelMapFields, path[len(path)-1]) {
+		return true
+	}
+
+	return slices.Contains(envMapFields, strings.Join(path, "."))
 }
