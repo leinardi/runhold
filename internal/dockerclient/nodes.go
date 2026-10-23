@@ -25,6 +25,8 @@ import (
 
 	"github.com/moby/moby/api/types/swarm"
 	"github.com/moby/moby/client"
+
+	"github.com/leinardi/runhold/internal/platformname"
 )
 
 const nanoCPUsPerCPU = 1_000_000_000
@@ -70,12 +72,15 @@ func (cli *Client) NodeList(ctx context.Context) ([]NodeInfo, error) {
 			ManagerStatus: resolveManagerStatus(node.ManagerStatus),
 			EngineVersion: node.Description.Engine.EngineVersion,
 			OS:            node.Description.Platform.OS,
-			Arch:          node.Description.Platform.Architecture,
-			Addr:          node.Status.Addr,
-			Labels:        node.Spec.Labels,
-			CPUCount:      node.Description.Resources.NanoCPUs / nanoCPUsPerCPU,
-			MemBytes:      node.Description.Resources.MemoryBytes,
-			Version:       int64(node.Version.Index), //nolint:gosec // raft index fits int64
+			Arch: platformname.Arch(
+				node.Description.Platform.OS,
+				node.Description.Platform.Architecture,
+			),
+			Addr:     node.Status.Addr,
+			Labels:   node.Spec.Labels,
+			CPUCount: node.Description.Resources.NanoCPUs / nanoCPUsPerCPU,
+			MemBytes: node.Description.Resources.MemoryBytes,
+			Version:  int64(node.Version.Index), //nolint:gosec // raft index fits int64
 		})
 	}
 

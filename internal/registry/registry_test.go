@@ -448,3 +448,25 @@ func TestPlatformMatches(t *testing.T) {
 		})
 	}
 }
+
+// NormalizePlatform spells a node's kernel-named architecture the way image indexes do, so the
+// platform it asks for is one an index lists.
+func TestNormalizePlatform(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"x86_64":  "linux/amd64",
+		"aarch64": "linux/arm64",
+		"armv7l":  "linux/arm/v7",
+		"armv6l":  "linux/arm/v6",
+		"i386":    "linux/386",
+		"i686":    "linux/386",
+		"amd64":   "linux/amd64",
+		"arm/v7":  "linux/arm/v7",
+		"riscv64": "linux/riscv64",
+	}
+
+	for arch, want := range cases {
+		assert.Equal(t, want, registry.NormalizePlatform("linux", arch).String(), "arch %q", arch)
+	}
+}

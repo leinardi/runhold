@@ -323,7 +323,8 @@ There is no `agent_id`/`swarm_node_id` field: agent identity is established by t
 on the WebSocket upgrade handshake, not by anything in this payload. The controller uses `hello`'s
 already-known session identity to update `agents.hostname`/`os`/`arch`/`engine_version`/
 `swarm_role` and the agent's Docker-health status (`dockerAvailable`/`dockerError`, same fields and
-handling as `heartbeat` below).
+handling as `heartbeat` below). `arch` is the OCI spelling with its variant (`amd64`, `arm64`,
+`arm/v7`), never the kernel's `x86_64`, `aarch64` or `armv7l`; node inventory carries the same.
 
 #### `heartbeat`
 

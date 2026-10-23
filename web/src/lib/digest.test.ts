@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { formatDigest } from './digest'
+import { formatDigest, runningIsCurrent } from './digest'
 
 describe('formatDigest', () => {
   it('keeps missing and short digests readable', () => {
@@ -27,5 +27,18 @@ describe('formatDigest', () => {
   it('shortens a repo digest to its digest, registry port included', () => {
     expect(formatDigest(`localhost:5000/team/app@sha256:${'a'.repeat(60)}beef`)).toBe('sha256:aaaaaaaaa…beef')
     expect(formatDigest('nginx@sha256:abc')).toBe('sha256:abc')
+  })
+})
+
+describe('runningIsCurrent', () => {
+  it.each([
+    ['the platform digest', 'sha256:aaa', 'sha256:aaa', 'sha256:bbb', true],
+    ['the index digest', 'sha256:bbb', 'sha256:aaa', 'sha256:bbb', true],
+    ['a repo digest of the platform', 'repo@sha256:aaa', 'sha256:aaa', null, true],
+    ['neither', 'sha256:ccc', 'sha256:aaa', 'sha256:bbb', false],
+    ['no running digest', null, 'sha256:aaa', 'sha256:aaa', false],
+    ['nothing resolved', 'sha256:aaa', null, null, false],
+  ])('reads %s', (_, running, remote, index, want) => {
+    expect(runningIsCurrent(running, remote, index)).toBe(want)
   })
 })

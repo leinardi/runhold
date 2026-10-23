@@ -41,6 +41,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/registry"
 )
 
 // Queries is the read surface List needs. *db.Queries satisfies it.
@@ -198,8 +199,9 @@ func nodesByImage(ctx context.Context, queries Queries) (map[string][]NodePlatfo
 		}
 
 		result[row] = append(result[row], NodePlatformJSON{
-			NodeID:   nodeID,
-			Platform: node.OS + "/" + node.Arch,
+			NodeID: nodeID,
+			// The spelling a check row's platform uses, so setNodeSizes finds the node's size.
+			Platform: registry.NormalizePlatform(node.OS, node.Arch).String(),
 			Digest:   digest,
 		})
 	}
@@ -420,6 +422,13 @@ func applyContributors(img *ImageJSON, contributors []contributor, defaults labe
 	img.LastSuccessAt = checkData.LastSuccessAt
 	img.SizeBytes = checkData.SizeBytes
 	setNodeSizes(img, winner.checks)
+
+	// The running digest the row shows is the winner's, the one its state was derived from: the
+	// first workload aggregated may run another digest, and "running x, remote y, current" read
+	// beside each other would contradict the verdict.
+	if running := image.DigestOf(winner.target.RunningDigest); running != "" {
+		img.RunningDigest = &running
+	}
 }
 
 // setNodeSizes gives each node entry the size of the image built for that node's platform, from

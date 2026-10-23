@@ -35,7 +35,7 @@ import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
-import { formatDigest } from '@/lib/digest'
+import { formatDigest, runningIsCurrent } from '@/lib/digest'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
@@ -94,7 +94,7 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
     }
   }
 
-  const differs = img.remoteDigest !== img.runningDigest
+  const differs = !runningIsCurrent(img.runningDigest, img.remoteDigest, img.indexDigest)
 
   return {
     text: differs ? formatDigest(img.remoteDigest) : t('resources.images.remoteSame'),

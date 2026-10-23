@@ -765,3 +765,55 @@ const pinInfo = `{
   "ContainerdCommit": {"ID": "abc"}, "RuncCommit": {"ID": "def"}, "InitCommit": {"ID": "ghi"},
   "SecurityOptions": ["name=seccomp,profile=builtin", "name=cgroupns"], "Warnings": null
 }`
+
+// TestComputedPin_ArchIsNormalisedAtTheBoundary: Docker reports a node's and an engine's
+// architecture as the kernel does. The agent reports the spelling image indexes use, with the
+// variant the kernel name implies, so the controller never sees x86_64 or armv7l.
+func TestComputedPin_ArchIsNormalisedAtTheBoundary(t *testing.T) {
+	t.Parallel()
+
+	node := func(id, arch string) string {
+		return `{"ID": "` + id + `", "Version": {"Index": 5},
+		  "Spec": {"Role": "worker", "Availability": "active"},
+		  "Description": {"Hostname": "` + id + `", "Platform": {"Architecture": "` + arch + `", "OS": "linux"},
+		    "Engine": {"EngineVersion": "27.5.1"}, "Resources": {}},
+		  "Status": {"State": "ready", "Addr": "10.0.0.1"}}`
+	}
+
+	cli, _ := newRecordingClient(t, map[string]cannedResponse{
+		"GET /info": jsonResponse(pinInfo),
+		"GET /nodes": jsonResponse(
+			`[` + node("n-x86", "x86_64") + `,` + node("n-arm64", "aarch64") + `,` +
+				node("n-armv7", "armv7l") + `,` + node("n-oci", "amd64") + `]`,
+		),
+	})
+
+	info, err := cli.Info(t.Context())
+	if err != nil {
+		t.Fatalf("info: %v", err)
+	}
+
+	if info.Arch != "amd64" {
+		t.Errorf("engine arch = %q, want amd64", info.Arch)
+	}
+
+	nodes, err := cli.NodeList(t.Context())
+	if err != nil {
+		t.Fatalf("node list: %v", err)
+	}
+
+	got := map[string]string{}
+	for _, listed := range nodes {
+		got[listed.NodeID] = listed.Arch
+	}
+
+	want := map[string]string{
+		"n-x86":   "amd64",
+		"n-arm64": "arm64",
+		"n-armv7": "arm/v7",
+		"n-oci":   "amd64",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("node arches = %v, want %v", got, want)
+	}
+}

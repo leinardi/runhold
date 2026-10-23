@@ -785,6 +785,121 @@ func TestImagesList_IndexDigestMatchReadsCurrent(t *testing.T) {
 	}
 }
 
+// TestImagesList_RunningDigestIsTheWinners: the row's running digest is the one its state was
+// derived from. The current workload listed first runs another digest, and showing it beside an
+// update-available verdict would read as a contradiction. A container's repo digest is shown bare.
+func TestImagesList_RunningDigestIsTheWinners(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(t *testing.T, queries *db.Queries){
+		"service": func(t *testing.T, queries *db.Queries) {
+			t.Helper()
+			seedRowService(t, queries, "svc-b-stale", rowRef, staleDig)
+		},
+		"container": func(t *testing.T, queries *db.Queries) {
+			t.Helper()
+			apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+				ContainerID: "ctr-stale",
+				Name:        "app",
+				ImageRef:    rowRef,
+				ImageDigest: sql.NullString{String: "ghcr.io/acme/app@" + staleDig, Valid: true},
+				Status:      "running",
+			})
+		},
+	}
+
+	for name, seedStale := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+			seedRowCheck(t, queries)
+			seedRowService(t, queries, "svc-a-current", rowRef, indexDig)
+			seedStale(t, queries)
+
+			resp := listImages[map[string]any](t, queries)
+			if len(resp.Items) != 1 {
+				t.Fatalf("items: got %d want 1: %+v", len(resp.Items), resp.Items)
+			}
+
+			if got := resp.Items[0]["updateState"]; got != checkmodel.StateUpdateAvailable {
+				t.Fatalf("updateState = %v, want %q", got, checkmodel.StateUpdateAvailable)
+			}
+
+			if got := resp.Items[0]["runningDigest"]; got != staleDig {
+				t.Errorf("runningDigest = %v, want the stale winner's %q", got, staleDig)
+			}
+		})
+	}
+}
+
+// TestImagesList_KernelArchNodeSharesTheCheckPlatform: a node reporting x86_64 runs linux/amd64,
+// the platform its check row is stored under, so the node entry names that platform and finds the
+// size the check measured.
+func TestImagesList_KernelArchNodeSharesTheCheckPlatform(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedRowService(t, queries, "svc-kernel", rowRef, indexDig)
+
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      rowRef,
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: platformDig, Valid: true},
+		IndexDigest:   sql.NullString{String: indexDig, Valid: true},
+		SizeBytes:     sql.NullInt64{Int64: 4096, Valid: true},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	err = queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
+		NodeID: "node-kernel", Hostname: "node-kernel", Role: "worker", Availability: "active",
+		Status: "ready", EngineVersion: "27.0.0", OS: "linux", Arch: "x86_64",
+	})
+	if err != nil {
+		t.Fatalf("upsert node: %v", err)
+	}
+
+	err = queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       "task-kernel",
+		ServiceID:    sql.NullString{String: "svc-kernel", Valid: true},
+		NodeID:       sql.NullString{String: "node-kernel", Valid: true},
+		ImageRef:     rowRef,
+		ImageDigest:  sql.NullString{String: indexDig, Valid: true},
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  "2026-10-23T12:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert task: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	nodes, _ := resp.Items[0]["nodes"].([]any)
+	if len(nodes) != 1 {
+		t.Fatalf("nodes = %v, want one", resp.Items[0]["nodes"])
+	}
+
+	node, _ := nodes[0].(map[string]any)
+	if node["platform"] != "linux/amd64" {
+		t.Errorf("node platform = %v, want linux/amd64", node["platform"])
+	}
+
+	if node["sizeBytes"] != float64(4096) {
+		t.Errorf(
+			"node sizeBytes = %v, want 4096: the platform must match the check row's",
+			node["sizeBytes"],
+		)
+	}
+}
+
 // TestImagesList_DigestQualifiedSpellingSharesTheRow: `docker stack deploy` writes tag@digest into
 // a service's spec. That service runs the same image as a container on the tag, so the two share
 // one row, under the base reference — and a row only digest-qualified services back is still

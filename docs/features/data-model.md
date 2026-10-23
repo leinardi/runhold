@@ -28,7 +28,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `node_id` | TEXT |  | Docker Swarm node ID; NULL on standalone hosts. |
 | `hostname` | TEXT | NOT NULL | As reported by Docker `Info.Name`. |
 | `os` | TEXT | NOT NULL | e.g. `linux`. |
-| `arch` | TEXT | NOT NULL | e.g. `amd64`. |
+| `arch` | TEXT | NOT NULL | The OCI architecture, with its variant when the kernel name implies one: `amd64`, `arm64`, `arm/v7`. The agent normalises Docker's kernel spelling (`x86_64`, `aarch64`, `armv7l`) before it reports. |
 | `engine_version` | TEXT | NOT NULL | Docker engine version string. |
 | `swarm_role` | TEXT |  | `manager`, `worker`, or NULL (not in Swarm). |
 | `status` | TEXT | NOT NULL DEFAULT 'online' | `online`, `degraded`, `offline`. |
@@ -129,7 +129,7 @@ record; they are linked to an agent row instead).
 | `manager_status` | TEXT |  | `leader`, `reachable`, `unavailable`, or NULL. |
 | `engine_version` | TEXT | NOT NULL |  |
 | `os` | TEXT | NOT NULL |  |
-| `arch` | TEXT | NOT NULL |  |
+| `arch` | TEXT | NOT NULL | The OCI architecture, normalised as `agents.arch` is (`amd64`, never `x86_64`); the controller normalises again before a platform check, so a row an older agent wrote reads the same. |
 | `addr` | TEXT |  | Node address as reported by Swarm. |
 | `labels` | TEXT |  | JSON object of Docker node labels. |
 | `cpu_count` | INTEGER |  | Logical CPU count. |

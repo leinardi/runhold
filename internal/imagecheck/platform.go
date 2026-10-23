@@ -280,7 +280,11 @@ func (eng *Engine) inferPlatforms(
 			continue
 		}
 
-		key := node.OS + "/" + node.Arch
+		// Normalised before it is keyed: a node reporting x86_64 and one reporting amd64 run the
+		// same platform, and only the OCI spelling matches a manifest in the index.
+		platform := registry.NormalizePlatform(node.OS, node.Arch)
+
+		key := platform.String()
 		if _, dup := seen[key]; dup {
 			continue
 		}
@@ -288,7 +292,7 @@ func (eng *Engine) inferPlatforms(
 		seen[key] = struct{}{}
 
 		infos = append(infos, platformInfo{
-			platform:      registry.Platform{OS: node.OS, Arch: node.Arch},
+			platform:      platform,
 			runningDigest: tasks[idx].ImageDigest.String,
 		})
 	}

@@ -20,8 +20,14 @@
 package imagecheck
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"testing"
+	"time"
 
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
@@ -139,5 +145,64 @@ func TestClassifyFailure(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("classifyFailure(%v): got %q, want %q", tc.err, got, tc.want)
 		}
+	}
+}
+
+// errNoManifestForPlatform is what the fake registry answers for a platform its index does not list.
+var errNoManifestForPlatform = errors.New("no manifest for this platform")
+
+// TestCheck_KernelArchNodeChecksTheOCIPlatform: Docker reports a node's architecture as the kernel
+// does. A node saying x86_64 runs linux/amd64, the platform the index lists; checked as given it
+// would match no manifest and write a row nothing else ever reads. The row an older scan wrote
+// under the kernel name is reconciled away by the next one.
+func TestCheck_KernelArchNodeChecksTheOCIPlatform(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-kernel-arch"
+		digest = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+	insertTestNodeAndTask(t, queries, "node-kernel", "task-kernel", svcID, "x86_64", digest)
+	insertTestNodeAndTask(t, queries, "node-oci", "task-oci", svcID, "amd64", digest)
+
+	err := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/x86_64",
+		FailureClass:  sql.NullString{String: checkmodel.FailureClassManifestMismatch, Valid: true},
+		FailureDetail: sql.NullString{String: "no manifest for linux/x86_64", Valid: true},
+		LastCheckAt:   time.Now().UTC().Add(-time.Hour).Unix(),
+	})
+	if err != nil {
+		t.Fatalf("seed the kernel-named row: %v", err)
+	}
+
+	client := &perPlatformFakeClient{
+		byPlatform: map[string]fakeRegistryClient{
+			"linux/amd64": {remote: registry.RemoteDigest{Digest: digest}},
+		},
+		fallback: fakeRegistryClient{err: errNoManifestForPlatform},
+	}
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+	result, err := eng.Check(context.Background(), fetchCheckSvc(t, queries, svcID))
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	if result.UpdateState != checkmodel.StateCurrent {
+		t.Errorf("state = %q, want %q", result.UpdateState, checkmodel.StateCurrent)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/amd64")
+	if getErr != nil {
+		t.Errorf("linux/amd64 row: %v", getErr)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), "nginx:latest", "linux/x86_64")
+	if !errors.Is(getErr, sql.ErrNoRows) {
+		t.Errorf("linux/x86_64 row should have been reconciled away, got err=%v", getErr)
 	}
 }

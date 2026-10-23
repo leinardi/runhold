@@ -179,10 +179,11 @@ image.
 
 **Running digest** is read from the node, so it is always known. **Remote digest** is the
 registry's answer to the same reference, and it has three renderings, because "the same digest",
-"a different digest" and "no answer" are three different facts: equal to running reads as a quiet
-`same`, a differing digest carries the warn tone the forensics diff uses (a refresh would move to
-it), and an absent one — policy skipped the check, or the check failed — reads as `—` with the
-reason on hover, never as `same`.
+"a different digest" and "no answer" are three different facts: a running digest equal to the
+remote digest or its index digest reads as a quiet `same`, as the verdict reads it; a differing
+digest carries the warn tone the forensics diff uses (a refresh would move to it), and an absent
+one — policy skipped the check, or the check failed — reads as `—` with the reason on hover,
+never as `same`.
 
 **Last checked** qualifies the verdict above it: a verdict without its freshness is unqualified. It
 is the age of the last check (`lastCheckAt`), absolute on hover as every row time is. A failed last
@@ -204,8 +205,9 @@ a digest. `nginx:1.27`, `docker.io/library/nginx:1.27` and the `nginx:1.27@sha25
 history all use that identity. Every workload on the row contributes a state: services, Compose
 services and standalone containers alike. Each state is derived from that workload's own running
 digest against the check's platform and index digests, and the most actionable one is the row's.
-One stale workload therefore makes the row stale. The digest the row shows is one of its workloads'
-digests, never the value a state was compared against.
+One stale workload therefore makes the row stale. The running digest the row shows is the digest
+of the workload whose state won, so the digest and the verdict beside it describe the same
+workload.
 
 Images belong under Resources, but workload image/update panels should be the primary way users
 encounter image status. The Images tab supports cross-resource investigations by image reference,

@@ -21,3 +21,22 @@ export function formatDigest(digest: string | null | undefined): string {
 
   return `sha256:${hash.slice(0, 9)}…${hash.slice(-4)}`
 }
+
+// The bare digest a value names, whether bare already or a repo digest (repo@sha256:…).
+function bareDigest(value: string | null | undefined): string {
+  return value ? value.slice(value.lastIndexOf('@') + 1) : ''
+}
+
+// Whether the running digest is the image the tag names: the platform manifest the check resolved,
+// or the index it sits in, which is what Swarm pins a service to. The controller's verdict reads
+// both (checkmodel.RunningIsCurrent), so the Images table does too.
+export function runningIsCurrent(
+  running: string | null | undefined,
+  remote: string | null | undefined,
+  index: string | null | undefined,
+): boolean {
+  const bare = bareDigest(running)
+  if (!bare) return false
+
+  return bare === bareDigest(remote) || bare === bareDigest(index)
+}

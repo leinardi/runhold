@@ -37,6 +37,7 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/platformname"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
 
@@ -56,6 +57,16 @@ func (pl Platform) String() string {
 	}
 
 	return pl.OS + "/" + pl.Arch
+}
+
+// NormalizePlatform is the platform an OS and architecture name in the spelling image indexes use.
+// Docker reports a node's and an engine's architecture as the kernel does (x86_64, aarch64,
+// armv7l), and an index lists amd64, arm64 and arm with variant v7: matched as given, a node's
+// platform would find no manifest, and its check row would never meet the one a scan writes.
+func NormalizePlatform(osName, arch string) Platform {
+	normOS, normArch, variant := platformname.Normalize(osName, arch)
+
+	return Platform{OS: normOS, Arch: normArch, Variant: variant}
 }
 
 // RemoteDigest is the result of a remote digest resolution.

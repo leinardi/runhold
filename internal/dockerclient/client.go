@@ -29,6 +29,8 @@ import (
 
 	"github.com/moby/moby/client"
 	"github.com/moby/moby/client/pkg/versions"
+
+	"github.com/leinardi/runhold/internal/platformname"
 )
 
 // EngineInfo holds key facts about a Docker engine collected via docker info.
@@ -152,7 +154,7 @@ func (cli *Client) Info(ctx context.Context) (*EngineInfo, error) {
 		EngineID:      info.ID,
 		Hostname:      info.Name,
 		OS:            info.OperatingSystem,
-		Arch:          info.Architecture,
+		Arch:          platformname.Arch(info.OSType, info.Architecture),
 		EngineVersion: info.ServerVersion,
 		SwarmRole: resolveSwarmRole(
 			string(info.Swarm.LocalNodeState),

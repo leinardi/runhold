@@ -1103,6 +1103,36 @@ describe('ResourcesPage image check evidence', () => {
     expect(cells[1]!.classes()).toContain('diff')
   })
 
+  // A service runs the index digest Swarm resolved, and the check answers the platform manifest
+  // beside it. That is the image the tag names, as the controller's verdict reads it: not warned.
+  it('reads a running digest that matches the index as same', async () => {
+    queryItems.images = [{
+      ...imageRows[0]!,
+      runningDigest: 'repo.example/same@sha256:cccccccccccc',
+      remoteDigest: 'sha256:dddddddddddd',
+      indexDigest: 'sha256:cccccccccccc',
+    }]
+
+    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+
+    expect(cell.text()).toBe('same')
+    expect(cell.classes()).not.toContain('diff')
+  })
+
+  it('still warns when the running digest matches neither the platform nor the index', async () => {
+    queryItems.images = [{
+      ...imageRows[1]!,
+      runningDigest: 'sha256:eeeeeeeeeeee',
+      remoteDigest: 'sha256:dddddddddddd',
+      indexDigest: 'sha256:cccccccccccc',
+    }]
+
+    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+
+    expect(cell.text()).toBe('sha256:dddddddddddd')
+    expect(cell.classes()).toContain('diff')
+  })
+
   // The short form every digest surface uses, head and tail, so a hash reads the same everywhere.
   it('abbreviates a full digest as head…tail in both digest columns', async () => {
     const running = `sha256:${'1'.repeat(60)}abcd`
