@@ -90,12 +90,14 @@ function buildContainerInspectState(status: string, src?: (typeof DL.containers)
       Status: status,
       Running: running,
       Pid: running ? 12345 : 0,
-      ExitCode: status === 'exited' ? 1 : 0,
+      ExitCode: 0,
       Error: '',
     }
   }
 
-  const exitCode = src.exitCode ?? (status === 'exited' ? 1 : 0)
+  // The dataset's own code; Docker reports 0 for a container that has not exited, and inventing a
+  // failure for one whose code data.js does not record would contradict the list's unknown.
+  const exitCode = src.exitCode ?? 0
   return {
     Status: status,
     Running: running,

@@ -181,9 +181,13 @@
           "title": "Container could not start",
           "body": "{error}"
         },
-        "exited": {
-          "title": "Container exited",
-          "body": "Container stopped with exit code {code}."
+        "stopped": {
+          "title": "Container stopped",
+          "body": "It ended with exit code {code}, the way a deliberate stop ends a container. Not a failure."
+        },
+        "replaced": {
+          "title": "Task replaced",
+          "body": "Swarm shut this task down to run a newer one in its place. Not a failure."
         },
         "starting": {
           "title": "Container starting",

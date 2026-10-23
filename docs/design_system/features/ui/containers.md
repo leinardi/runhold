@@ -115,17 +115,28 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 - **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Workload / Node / Restarts
   high–low / Newest first. Presentation order, not narrowing: it renders in the tail, takes no
   active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
-  Attention tiers, coarse buckets with name as the tiebreak: `failed` or `rejected` → a restart
-  count above zero, an unhealthy probe, or a stale reading → `starting` → everything else. A
-  finished job (desired and current state `complete`) is a normal end state, not a fault, so it
-  stays steady. The list payload carries the Engine state and the container's own exit code, so an
-  `exited` container with exit code 0 reads `complete` and stays steady, while a non-zero code — or
-  one no agent has reported, because unknown is not success — takes the failed tier with `dead`. A
-  `created` container carrying an engine error or a non-zero exit code is one whose start failed,
-  and takes the failed tier too. Task desired/current state is still not projected onto a
-  container, so `rejected` cannot be told apart from other failures. There is no CPU or memory
-  option — those are sampled on the open detail page, not carried per instance on the list
-  payload, and a card grid cannot fan out a sample per container.
+  Attention tiers, coarse buckets with name as the tiebreak: `failed` → a restart count above
+  zero, an unhealthy probe, or a stale reading → `pending` or `restarting` → everything else. The
+  tier follows the card's badge, which reads the container (D-6) in a fixed order where a failure
+  outranks every neutral reading:
+
+  1. `dead`, or a `created` container carrying an engine error or a non-zero exit code (a start
+     that failed), is `failed`; a `created` container with neither is `pending`.
+  2. An OOM kill (`oomKilled`) is `failed`, whatever the exit code.
+  3. A Swarm task whose current state is `failed` or `rejected` is `failed`, whatever its desired
+     state.
+  4. Exit code 0 is `complete`: a normal end state, not a fault, so it stays steady.
+  5. A task whose desired and current states are both `shutdown` is `replaced`: Swarm shut it
+     down to run a newer one. Neutral, and steady.
+  6. Exit 137 or 143 with no OOM kill and no engine error is `stopped`: the way `docker stop`,
+     Runhold's Stop and `compose stop` end a container. Neutral, and steady.
+  7. Any other exit code, or one no agent has reported, is `failed`, because unknown is not
+     success.
+
+  The list payload carries the container's own exit code, OOM flag and engine error, and a task
+  container's `taskState` and `taskDesiredState`. There is no CPU or memory option — those are
+  sampled on the open detail page, not carried per instance on the list payload, and a card grid
+  cannot fan out a sample per container.
 - **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when a filter narrows the grid to nothing, show a `Clear filters` CTA button;
@@ -201,9 +212,10 @@ State-driven signals follow in priority order:
 | Agent degraded | `warn` | Node's agent status is `degraded` (connected to the controller but cannot reach its local Docker daemon); runtime actions disabled, as for offline. |
 | Killed: out of memory | `danger` | `container.oomKilled` — the kernel stopped the last run for exceeding its memory limit. |
 | Container could not start | `danger` | `container.state === 'created'` with a non-empty `container.error`; the body is the engine's error. |
-| Container failed / exited | `danger` | `container.state === 'failed'` or `'exited'`, or `'created'` with a non-zero exit code, with the exit code — the container's own, else its Swarm task's — and finished time. |
-| Container starting | `info` | `container.state === 'starting'` or `'created'`, with no start failure. |
-| Desired state mismatch | `info` | Task desired state ≠ container current state (Swarm only). |
+| Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and finished time. |
+| Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A clean exit (`complete`) raises no banner. |
+| Container starting | `info` | The container reads `pending`: `created` with no start failure. |
+| Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
 | Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
 
@@ -216,7 +228,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Identity | col-4 | Container name, short ID (copyable), full ID (copyable) | — |
 | Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent workload link for every owner (the standalone container's own workload; none for a one-off); task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
-| Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
+| Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
 | Timing | col-6 | Created, started, finished times; uptime / finished age | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
@@ -260,7 +272,7 @@ services.
 | Identity | Container name, full and short container ID | Container name, full and short container ID | Container name, full and short container ID |
 | Ownership/source | Parent Swarm service, task ID, slot when available | Compose project, Compose service, one or more sibling containers | `Standalone container` when no Swarm or Compose metadata is present |
 | Node context | Node name/ID, agent status, Docker engine if available | Node name/ID, agent status, Docker engine if available | Node name/ID, agent status, Docker engine if available |
-| Runtime status | Container state, health, restart count, task desired/current state, task error, exit code | Container state, health, restart count, exit code | Container state, health, restart count, exit code |
+| Runtime status | Container reading (replaced, stopped, complete or failed once it ends), health, restart count, task desired/current state, task error, exit code | Container reading, health, restart count, exit code | Container reading, health, restart count, exit code |
 | Timing | Created, started, finished/exited times where available; current uptime or finished age | Created, started, finished/exited times where available; current uptime or finished age | Created, started, finished/exited times where available; current uptime or finished age |
 | Image | Image ref, image ID, repo digests, platform where available | Image ref, image ID, repo digests, platform where available | Image ref, image ID, repo digests, platform where available |
 | Network | Networks, IP addresses, exposed ports, published port bindings | Networks, IP addresses, exposed ports, published port bindings | Networks, IP addresses, exposed ports, published port bindings |
@@ -299,7 +311,7 @@ cases](actions-and-edge-cases.md).
 | State / condition | What Container Detail must make clear |
 | --- | --- |
 | Running | Runtime state, health, image, node, logs, terminal, and restart availability are clear. |
-| Exited / failed | Exit code, error, finished time, restart count, and parent workload context are visible without opening raw JSON. |
+| Ended: failed, stopped, replaced or complete | Which of the four it is, with the exit code, OOM kill, error, finished time, restart count, and parent workload context visible without opening raw JSON. Only failed is a danger. |
 | Created / starting | Show that the container may not have logs, health, or terminal availability yet. |
 | Unhealthy | Health state and healthcheck error/output summary are visible when Docker exposes them. |
 | Swarm task desired state differs from current state | Show both desired and current task state so reconciliation is understandable. |

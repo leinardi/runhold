@@ -360,22 +360,16 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
   );
 }
 
-/* A container card shows the engine's state (containers.md): an exited
-   container reads Complete when its own exit code is 0 and Failed otherwise —
-   an unknown code included, since unknown is not success — dead reads Failed,
-   and every other state is shown as the engine reports it. */
-const cardStatus = (c) => {
-  if (c.state === "exited") return c.exitCode === 0 ? "complete" : "failed";
-  return c.state === "dead" ? "failed" : c.state;
-};
+/* A container card shows the shared reading (containerReading in common.jsx). */
+const cardStatus = (c) => containerReading(c);
 
 /* Container attention tiers, agreeing with the card's badge: tier 0 is Failed;
    restarts and a stale reading are the "look at this" middle; tier 2 is still
    coming up. */
 const C_TIER = (c) => {
-  if (cardStatus(c) === "failed" || c.state === "rejected") return 0;
+  if (cardStatus(c) === "failed") return 0;
   if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
-  if (c.state === "created" || c.state === "restarting") return 2;
+  if (cardStatus(c) === "pending" || c.state === "restarting") return 2;
   return 3;
 };
 const C_SORT = {

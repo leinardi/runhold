@@ -309,6 +309,22 @@ func seedOpenAPIWorkloadFixtures(
 		t.Fatalf("seed swarm task container: %v", err)
 	}
 
+	// A standalone container stopped the way docker stop ends one, so a workload whose status is
+	// stopped is held to the Workload status enum.
+	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: "ctr-stopped-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture-stopped",
+		ImageRef:    "nginx:1.27",
+		Status:      "exited",
+		CollectedAt: now,
+		ExitCode:    sql.NullInt64{Int64: 143, Valid: true},
+		OOMKilled:   sql.NullInt64{Int64: 0, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seed stopped container: %v", err)
+	}
+
 	seedOpenAPITelemetryFixtures(t, queries, agentRef.String, now)
 }
 

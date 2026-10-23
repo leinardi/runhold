@@ -38,7 +38,7 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { deleteContainer, restartContainer, stopContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
-import { toStatus } from '@/lib/statusMap'
+import { containerStatus } from '@/lib/containerStatus'
 import { formatDigest } from '@/lib/digest'
 import {
   blockingReasons,
@@ -429,7 +429,7 @@ const busy = computed(() => run.running.value)
               >—</span>
             </td>
             <td :data-label="t('workloads.detail.tableHeaders.state')">
-              <StatusBadge :status="toStatus(instance.status)" />
+              <StatusBadge :status="containerStatus(instance)" />
               <span
                 v-if="isUnreachable(instance)"
                 class="stale-tag"

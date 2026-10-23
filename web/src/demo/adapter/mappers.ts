@@ -354,6 +354,15 @@ function stampOr(stamp: string | undefined, fallback: string): string {
 /** What a demo container runs when the dataset does not say, as the fake inspect used to report. */
 const DEMO_PLATFORM = 'linux/amd64'
 
+// A task container carries its task's current and desired state, as the containers list projects
+// them, so a replaced task reads replaced rather than failed.
+function containerTaskStates(c: (typeof DL.containers)[number]): Pick<Container, 'taskState' | 'taskDesiredState'> {
+  const task = c.taskId ? Object.values(DL.tasks).flat().find(t => t.taskId === c.taskId) : undefined
+  if (!task) return { taskState: null, taskDesiredState: null }
+
+  return { taskState: task.state, taskDesiredState: getTaskDesiredState(task.state, task.desired) }
+}
+
 export function toContainer(c: (typeof DL.containers)[number]): Container {
   const w = DL.workloads.find(x => x.id === c.workload)
   return {
@@ -378,11 +387,13 @@ export function toContainer(c: (typeof DL.containers)[number]): Container {
     // "—" is a start data.js does not know (the agent is offline), not one that happened just now.
     startedAt: c.since === '—' ? null : relativeToISO(stampOr(c.started, c.since)),
     collectedAt: DEMO_NOW,
-    // The container's own exit code, as the agent's inspect reports it. data.js records no OOM flag
-    // or engine error per container, so both stay unknown rather than being read out of prose.
+    // The container's own exit code and OOM flag, as the agent's inspect reports them. data.js
+    // records no engine error per container, so it stays unknown rather than being read out of
+    // prose.
     exitCode: c.exitCode ?? null,
-    oomKilled: null,
+    oomKilled: c.oomKilled ?? null,
     error: null,
+    ...containerTaskStates(c),
     // The inventory row carries these, as the real API does: a container inspect has neither. The
     // running digest is the one the first repo digest names, as the agent reports it.
     imageDigest: c.repoDigests?.[0]?.split('@')[1] ?? null,

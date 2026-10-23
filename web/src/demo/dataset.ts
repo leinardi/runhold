@@ -173,6 +173,7 @@ export interface DLContainer {
   health?: string | null
   restartCount?: number
   exitCode?: number | null
+  oomKilled?: boolean
   desiredState?: string
   taskErr?: string | null
   taskId?: string | null

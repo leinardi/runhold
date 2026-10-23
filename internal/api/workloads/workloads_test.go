@@ -27,6 +27,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -216,10 +217,10 @@ func TestWorkloads_MixedImagesBlockRefresh(t *testing.T) {
 	}
 }
 
-// TestWorkloads_StoppedComposeProjectIsExitedNotFailed: a project an operator stopped is not a
+// TestWorkloads_StoppedComposeProjectIsStoppedNotFailed: a project an operator stopped is not a
 // problem to be surfaced. Calling it failed would park it in the needs-attention chip until someone
-// started it again.
-func TestWorkloads_StoppedComposeProjectIsExitedNotFailed(t *testing.T) {
+// started it again. compose stop ends a container with SIGTERM, exit 143.
+func TestWorkloads_StoppedComposeProjectIsStoppedNotFailed(t *testing.T) {
 	t.Parallel()
 
 	queries := dbtest.Queries(t)
@@ -227,13 +228,13 @@ func TestWorkloads_StoppedComposeProjectIsExitedNotFailed(t *testing.T) {
 
 	seedContainer(t, queries, &containerSeed{
 		id: "ctr-stopped", name: "media-web", project: "media", service: "web",
-		image: "nginx:1", status: "exited",
+		image: "nginx:1", status: "exited", exitCode: new(int64(143)),
 	})
 
 	list := listWorkloads(t, queries, "")
 
-	if list.Items[0].Status != "exited" {
-		t.Errorf("status = %q, want exited", list.Items[0].Status)
+	if list.Items[0].Status != "stopped" {
+		t.Errorf("status = %q, want stopped", list.Items[0].Status)
 	}
 
 	if list.Counts.NeedsAttention != 0 {
@@ -829,6 +830,8 @@ func TestWorkloads_ComposeDetailIsAddressable(t *testing.T) {
 func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 	t.Parallel()
 
+	// An instance is "state" or "state/exit", with "oom" appended for an OOM kill: an exited
+	// container's reading depends on how it ended, as on the containers list.
 	cases := []struct {
 		name     string
 		statuses []string
@@ -838,9 +841,14 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 		{"one crash-looping", []string{"running", "restarting"}, "restarting"},
 		{"all paused", []string{"paused", "paused"}, "paused"},
 		{"created but not started", []string{"created"}, "pending"},
-		{"partially up", []string{"running", "exited"}, "pending"},
-		{"deliberately stopped", []string{"exited", "exited"}, "exited"},
+		{"partially up", []string{"running", "exited/0"}, "pending"},
+		{"deliberately stopped", []string{"exited/137", "exited/143"}, "stopped"},
+		{"stopped and finished", []string{"exited/137", "exited/0"}, "exited"},
+		{"all finished", []string{"exited/0", "exited/0"}, "exited"},
 		{"one dead", []string{"running", "dead"}, "failed"},
+		{"an error exit", []string{"running", "exited/3"}, "failed"},
+		{"an OOM kill, though 137", []string{"exited/137/oom"}, "failed"},
+		{"an exit nobody reported", []string{"exited"}, "failed"},
 	}
 
 	for _, testCase := range cases {
@@ -850,15 +858,16 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 			queries := dbtest.Queries(t)
 			seedAgent(t, queries, "online")
 
-			for idx, status := range testCase.statuses {
-				seedContainer(t, queries, &containerSeed{
+			for idx, instance := range testCase.statuses {
+				seed := &containerSeed{
 					id:      fmt.Sprintf("ctr-%d", idx),
 					name:    fmt.Sprintf("media-web-%d", idx),
 					project: "media",
 					service: "web",
 					image:   "nginx:1",
-					status:  status,
-				})
+				}
+				applyInstance(t, seed, instance)
+				seedContainer(t, queries, seed)
 			}
 
 			got := listWorkloads(t, queries, "").Items[0].Status
@@ -1596,6 +1605,7 @@ type containerSeed struct {
 	exitCode       *int64
 	startError     string
 	imageDigest    string
+	oomKilled      bool
 }
 
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
@@ -1664,8 +1674,36 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 		NodeID:      sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
 		Error:       sql.NullString{String: seed.startError, Valid: seed.startError != ""},
 		ExitCode:    exitCodeOf(seed.exitCode),
+		OOMKilled:   sql.NullInt64{Int64: oomOf(seed.oomKilled), Valid: true},
 		ImageDigest: sql.NullString{String: seed.imageDigest, Valid: seed.imageDigest != ""},
 	})
+}
+
+// applyInstance reads a "state[/exit[/oom]]" instance spec into a seed.
+func applyInstance(t *testing.T, seed *containerSeed, instance string) {
+	t.Helper()
+
+	parts := strings.Split(instance, "/")
+	seed.status = parts[0]
+
+	if len(parts) > 1 {
+		code, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil {
+			t.Fatalf("instance %q: %v", instance, err)
+		}
+
+		seed.exitCode = &code
+	}
+
+	seed.oomKilled = len(parts) > 2 && parts[2] == "oom"
+}
+
+func oomOf(killed bool) int64 {
+	if killed {
+		return 1
+	}
+
+	return 0
 }
 
 func exitCodeOf(code *int64) sql.NullInt64 {

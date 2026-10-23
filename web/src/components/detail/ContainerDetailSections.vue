@@ -37,8 +37,8 @@ import type { Service } from '@/api/services'
 import { useContainerDetailRows } from '@/composables/useContainerDetailRows'
 import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
-import { containerStatus } from '@/lib/containerStatus'
-import { toStatus, type Status } from '@/lib/statusMap'
+import { containerStatus, taskStatus } from '@/lib/containerStatus'
+import type { Status } from '@/lib/statusMap'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
@@ -173,7 +173,7 @@ const siblings = computed(() => {
       result.push({
         id: task.taskId,
         label: `${props.parentService?.name ?? '?'}.${task.slot ?? '?'}`,
-        state: toStatus(task.currentState),
+        state: taskStatus(task),
         node: nodes.value.find(node => node.nodeId === task.nodeId)?.hostname ?? null,
         isCurrent: false,
         hasContainer: false,

@@ -22,6 +22,7 @@ import { ApiError } from '@/api/errors'
 import { DL } from '../dataset'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 import { isRolloutPaused } from '@/lib/workloadStatus'
+import { containerStatus } from '@/lib/containerStatus'
 import { countFacet, getServiceUpdateState, overlayRelease, paginate, type Service, type Container, type Task, type Workload, type WorkloadFacets, type ActionAccepted } from './mappers'
 import { ALL_AGENTS, ALL_SERVICES, ALL_TASKS, ALL_CONTAINERS, AGENT_BY_ID, NODE_BY_ID, DL_WORKLOAD_BY_CONTAINER_ID } from './indexes'
 import { demoActionData } from './server'
@@ -64,15 +65,6 @@ function serviceWorkloadStatus(svc: Service): Workload['status'] {
   if (running === 0) return 'failed'
 
   return running < desired ? 'pending' : 'running'
-}
-
-const CONTAINER_WORKLOAD_STATUS: Record<string, Workload['status']> = {
-  running: 'running',
-  restarting: 'restarting',
-  paused: 'paused',
-  created: 'pending',
-  exited: 'exited',
-  dead: 'failed',
 }
 
 // The catalog key is runhold.prune.protect (internal/labels), and the projection reads exactly it.
@@ -187,8 +179,18 @@ function containerIdentity(cont: Container): Pick<Workload, 'id' | 'type' | 'nam
   }
 }
 
-function groupStatus(cont: Container, group: Container[], running: number): Workload['status'] {
-  if (running === 0) return CONTAINER_WORKLOAD_STATUS[cont.status] ?? 'pending'
+// derive.go's group status: each instance read as the containers list reads it, so an OOM kill or
+// an error exit is failed on both, and a group whose every instance was stopped deliberately reads
+// stopped. A mix of stopped and finished instances stays exited.
+// fallow-ignore-next-line complexity
+function groupStatus(group: Container[], running: number): Workload['status'] {
+  const readings = group.map(c => containerStatus(c))
+  if (readings.includes('failed')) return 'failed'
+  if (group.length === 0) return 'exited'
+  if (group.some(c => c.status === 'restarting')) return 'restarting'
+  if (group.every(c => c.status === 'paused')) return 'paused'
+  if (running === 0 && group.some(c => c.status !== 'exited')) return 'pending'
+  if (running === 0) return readings.every(r => r === 'stopped') ? 'stopped' : 'exited'
 
   return running < group.length ? 'pending' : 'running'
 }
@@ -301,7 +303,7 @@ function containerToWorkload(cont: Container, group: Container[]): Workload {
       stale,
       running,
     ),
-    status: groupStatus(cont, group, running),
+    status: groupStatus(group, running),
     replicasDesired: group.length,
     replicasRunning: running,
     imageDigest: null,

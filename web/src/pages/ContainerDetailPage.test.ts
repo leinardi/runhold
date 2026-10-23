@@ -159,7 +159,8 @@ describe('ContainerDetailPage status badge', () => {
     ['a start that failed', { status: 'created', exitCode: 127, error: 'exec: not found' }, 'failed'],
     ['a created container', { status: 'created', exitCode: null, error: null }, 'pending'],
     ['a clean exit', { status: 'exited', exitCode: 0 }, 'complete'],
-    ['an OOM kill', { status: 'exited', exitCode: 137 }, 'failed'],
+    ['an OOM kill', { status: 'exited', exitCode: 137, oomKilled: true }, 'failed'],
+    ['a deliberate stop', { status: 'exited', exitCode: 143, oomKilled: false }, 'stopped'],
   ] as const)('reads %s as the card does', async (_label, overrides, want) => {
     const container = { ...containerFixture, ...overrides } as Container
     const { getContainer } = await import('@/api/containers')

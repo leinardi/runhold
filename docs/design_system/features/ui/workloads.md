@@ -461,6 +461,16 @@ A Swarm service's status follows these rules:
   with the workloads that wait on a human; a paused rollback stays in Needs attention, as a
   rollback still in progress.
 
+A Compose or standalone workload's status reads each instance the way the containers list does
+([Containers](containers.md), D-6), so the two pages never disagree about a container:
+
+- **Any instance failed** — an OOM kill, an exit code that is not 0, 137 or 143, an exit no agent
+  has reported, a failed start, or `dead` — makes the workload `failed`.
+- **Every instance stopped deliberately** (exit 137 or 143 with no OOM kill and no engine error)
+  makes it `stopped`, in the neutral tone. It is not a failure and is not in Needs attention.
+- **Nothing running, and the instances ended in a mix of deliberate stops and clean exits** reads
+  `exited`, as does a Swarm service scaled to zero.
+
 Do not show secret values, registry credentials, terminal session contents, or environment variable
 values. Secret/config references are metadata only. Any field that is unavailable from the Docker
 API or not yet collected should be omitted or rendered as unknown rather than guessed.

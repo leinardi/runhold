@@ -113,6 +113,21 @@ describe('ContainerCard', () => {
     expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
   })
 
+  // D-6: the card's badge is the shared reading, so a deliberate stop and a replaced task read
+  // neutral rather than failed.
+  it.each([
+    ['a deliberate stop', { status: 'exited', exitCode: 143, oomKilled: false }, 'stopped'],
+    ['a replaced task', { status: 'exited', exitCode: 137, taskState: 'shutdown', taskDesiredState: 'shutdown' }, 'replaced'],
+    ['an OOM kill', { status: 'exited', exitCode: 137, oomKilled: true }, 'failed'],
+  ])('badges %s', (_label, overrides, want) => {
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container: { ...container, ...overrides } },
+      stubs,
+    })
+
+    expect(wrapper.findComponent({ name: 'StatusBadge' }).props('status')).toBe(want)
+  })
+
   // A global task's container carries its node ID where a replica carries its slot; the card names
   // the host instead, the one thing that tells two global tasks apart at a glance.
   it('names the host of a global task instead of its node ID', () => {

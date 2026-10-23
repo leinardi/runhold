@@ -26,6 +26,7 @@ import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { containerStatus } from '@/lib/containerStatus'
+import { isTerminalTaskState } from '@/lib/statusMap'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import Signal from '@/components/detail/Signal.vue'
 
@@ -68,34 +69,66 @@ const ownerSignal = computed(() => {
   return { variant: 'info' as const, title: t('containers.detail.ownership.standalone.title'), body: t('containers.detail.ownership.standalone.body') }
 })
 
+interface StateSignal { variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string; actionType?: 'node' }
+
 const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
+
+// The reading the badge shows, with the task's state from the Task when the container row has none
+// yet: failed is a danger, a deliberate stop or a replaced task is neutral, a clean exit needs no
+// banner at all.
+const reading = computed(() => containerStatus({
+  ...props.container,
+  taskState: props.container.taskState ?? props.swarmTask?.currentState,
+  taskDesiredState: props.container.taskDesiredState ?? props.swarmTask?.desiredState,
+}))
+
+// fallow-ignore-next-line complexity
+function readingSignal(code: number | string): StateSignal | null {
+  const { status, error } = props.container
+  if (status === 'created' && error) {
+    return { variant: 'danger', title: t('containers.detail.signals.startFailed.title'), body: t('containers.detail.signals.startFailed.body', { error }) }
+  }
+  switch (reading.value) {
+    case 'failed':
+      return { variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code }) }
+    case 'stopped':
+      return { variant: 'info', title: t('containers.detail.signals.stopped.title'), body: t('containers.detail.signals.stopped.body', { code }) }
+    case 'replaced':
+      return { variant: 'info', title: t('containers.detail.signals.replaced.title'), body: t('containers.detail.signals.replaced.body') }
+    case 'pending':
+      return { variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') }
+    default:
+      return null
+  }
+}
+
+// Whether a task is where Swarm wants it. Both sides are the task's own vocabulary: the container's
+// state never matches a task's desired state, which is how every ended task came to read as a
+// mismatch. A task Swarm wants shut down has got there once it is in any terminal state.
+function taskReachedDesired(current: string, desired: string): boolean {
+  if (current === desired) return true
+
+  return (desired === 'shutdown' || desired === 'remove') && isTerminalTaskState(current)
+}
 
 // State signals, most-urgent first.
 // fallow-ignore-next-line complexity
 const signals = computed(() => {
-  const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string; actionType?: 'node' }> = []
+  const result: StateSignal[] = []
   if (isOffline.value) {
     result.push({ variant: 'warn', title: t('containers.detail.signals.agentOffline.title'), body: t('containers.detail.signals.agentOffline.body', { node: props.nodeLabel }), actionType: 'node' })
   } else if (isDegraded.value) {
     result.push({ variant: 'warn', title: t('containers.detail.signals.agentDegraded.title'), body: t('containers.detail.signals.agentDegraded.body', { node: props.nodeLabel }) })
   }
-  const status = props.container.status
   const code = props.container.exitCode ?? props.swarmTask?.exitCode ?? '?'
   if (props.container.oomKilled) {
     result.push({ variant: 'danger', title: t('containers.detail.signals.oomKilled.title'), body: t('containers.detail.signals.oomKilled.body') })
   }
-  if (status === 'created' && props.container.error) {
-    result.push({ variant: 'danger', title: t('containers.detail.signals.startFailed.title'), body: t('containers.detail.signals.startFailed.body', { error: props.container.error }) })
-  } else if (status === 'failed' || (status === 'created' && containerStatus(props.container) === 'failed')) {
-    result.push({ variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code }) })
-  } else if (status === 'exited') {
-    result.push({ variant: 'danger', title: t('containers.detail.signals.exited.title'), body: t('containers.detail.signals.exited.body', { code }) })
-  } else if (status === 'starting' || status === 'created') {
-    result.push({ variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') })
-  }
-  const desired = props.swarmTask?.desiredState
-  if (desired && desired !== status && !(status === 'running' && desired === 'running')) {
-    result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: status, desired }) })
+  const banner = readingSignal(code)
+  if (banner) result.push(banner)
+  const task = props.swarmTask
+  if (task && !taskReachedDesired(task.currentState, task.desiredState)) {
+    result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: task.currentState, desired: task.desiredState }) })
   }
   if (props.logDriver && !SUPPORTED_LOG_DRIVERS.includes(props.logDriver)) {
     result.push({ variant: 'warn', title: t('containers.detail.signals.unsupportedLogDriver.title'), body: t('containers.detail.signals.unsupportedLogDriver.body', { driver: props.logDriver }) })

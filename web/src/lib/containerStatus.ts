@@ -18,29 +18,81 @@
  */
 
 import type { Container } from '@/api/containers'
+import type { Task } from '@/api/tasks'
+import { isTerminalTaskState, toStatus, type Status } from './statusMap'
 
-export type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
+export type ContainerStatus =
+  | 'running'
+  | 'failed'
+  | 'pending'
+  | 'paused'
+  | 'restarting'
+  | 'complete'
+  | 'stopped'
+  | 'replaced'
 
-// The badge a container card shows for the Engine's raw state. Shared with the Containers page's
-// attention sort so a card's position always agrees with the badge it renders.
+type ContainerFacts = Pick<Container, 'status' | 'exitCode' | 'error'> &
+  Partial<Pick<Container, 'oomKilled' | 'taskState' | 'taskDesiredState'>>
+
+// The exit codes of a process ended by SIGKILL and SIGTERM, which is how docker stop ends one.
+const DELIBERATE_STOP_CODES = new Set([137, 143])
+
+// The badge a container shows for the Engine's raw state, and the Containers page's attention sort,
+// so a card's position always agrees with the badge it renders. It is the server's reading
+// (internal/containerstate), and containerStatus.test.ts mirrors that package's case table row for
+// row.
 //
-// An exited container reads complete only when its exit code says it finished cleanly; a non-zero
-// code, or one no agent has reported, stays failed, because unknown is not success. A created
-// container that carries an error or a non-zero code is one whose start failed, not one waiting to
-// be started.
-// fallow-ignore-next-line complexity
-export function containerStatus(container: Pick<Container, 'status' | 'exitCode' | 'error'>): ContainerStatus {
+// The order is fixed, and a failure outranks every neutral reading: an OOM kill or a failed task is
+// failed whatever the exit code says. Only then is a clean exit complete, a task Swarm shut down to
+// replace it replaced, and a SIGTERM or SIGKILL with nothing else to explain it stopped. Any other
+// code, or none, is failed: unknown is not success. A created container is pending unless its start
+// failed.
+export function containerStatus(container: ContainerFacts): ContainerStatus {
   const s = container.status.toLowerCase()
   if (s === 'running') return 'running'
-  if (s === 'exited') return container.exitCode === 0 ? 'complete' : 'failed'
-  if (s === 'dead') return 'failed'
-  if (s === 'created' && startFailed(container)) return 'failed'
-  if (s === 'paused') return 'paused'
   if (s === 'restarting') return 'restarting'
+  if (s === 'paused') return 'paused'
+  if (s === 'created' && !startFailed(container)) return 'pending'
 
-  return 'pending'
+  return endedStatus(container, s)
 }
 
-function startFailed(container: Pick<Container, 'exitCode' | 'error'>): boolean {
+// fallow-ignore-next-line complexity
+function endedStatus(container: ContainerFacts, s: string): ContainerStatus {
+  const taskState = container.taskState?.toLowerCase() ?? ''
+  const taskDesired = container.taskDesiredState?.toLowerCase() ?? ''
+
+  if (s === 'dead' || startFailed(container)) return 'failed'
+  if (container.oomKilled) return 'failed'
+  if (taskState === 'failed' || taskState === 'rejected') return 'failed'
+  if (container.exitCode === 0) return 'complete'
+  if (taskDesired === 'shutdown' && taskState === 'shutdown') return 'replaced'
+  if (deliberateStop(container.exitCode, container.error)) return 'stopped'
+
+  return 'failed'
+}
+
+function startFailed(container: ContainerFacts): boolean {
+  if (container.status.toLowerCase() !== 'created') return false
+
   return !!container.error || (container.exitCode != null && container.exitCode !== 0)
+}
+
+function deliberateStop(exitCode: number | null | undefined, error: string | null | undefined): boolean {
+  return exitCode != null && !error && DELIBERATE_STOP_CODES.has(exitCode)
+}
+
+// A Swarm task's reading, in the same order as a container's: a task that has not ended reads its
+// own state, a failed or rejected one is failed, and an ended one is complete, replaced or stopped
+// only when nothing says it failed. A task Swarm shut down to replace it is not a red SHUTDOWN.
+// fallow-ignore-next-line complexity
+export function taskStatus(task: Pick<Task, 'currentState' | 'desiredState' | 'exitCode' | 'error'>): Status {
+  const current = task.currentState.toLowerCase()
+  if (current === 'failed' || current === 'rejected') return 'failed'
+  if (!isTerminalTaskState(current)) return toStatus(current)
+  if (current === 'complete' || task.exitCode === 0) return 'complete'
+  if (current === 'shutdown' && task.desiredState.toLowerCase() === 'shutdown') return 'replaced'
+  if (deliberateStop(task.exitCode, task.error)) return 'stopped'
+
+  return 'failed'
 }

@@ -382,6 +382,33 @@ describe('ContainersPage attention tiers', () => {
     expect(wrapper.findAll('[data-shortcut-row]').map((c) => c.attributes('data-shortcut-row')))
       .toEqual(['dead', 'unhealthy', 'restarted', 'stale', 'created', 'ok'])
   })
+
+  // D-6: a deliberate stop and a replaced task are end states and stay steady with a clean exit,
+  // while an OOM kill, a failed task and an exit nothing explains take the failed tier.
+  it('keeps stopped, replaced and complete steady and fails an OOM kill or an error exit', async () => {
+    queryData.containers = {
+      items: [
+        makeContainer({ containerId: 'stopped', name: 'a-stopped', status: 'exited', exitCode: 137, oomKilled: false }),
+        makeContainer({
+          containerId: 'replaced', name: 'b-replaced', status: 'exited', exitCode: 2,
+          taskState: 'shutdown', taskDesiredState: 'shutdown',
+        }),
+        makeContainer({ containerId: 'complete', name: 'c-complete', status: 'exited', exitCode: 0 }),
+        makeContainer({ containerId: 'oom', name: 'x-oom', status: 'exited', exitCode: 137, oomKilled: true }),
+        makeContainer({
+          containerId: 'task-failed', name: 'y-task-failed', status: 'exited', exitCode: 137,
+          taskState: 'failed', taskDesiredState: 'shutdown',
+        }),
+        makeContainer({ containerId: 'error-exit', name: 'z-error-exit', status: 'exited', exitCode: 3 }),
+      ],
+    }
+
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-shortcut-row]').map((c) => c.attributes('data-shortcut-row')))
+      .toEqual(['oom', 'task-failed', 'error-exit', 'stopped', 'replaced', 'complete'])
+  })
 })
 
 // An empty list is only "filtered to nothing" when something narrows it. With no filter set there is

@@ -31,6 +31,8 @@ describe('workloadBadgeStatus', () => {
     ['running', 'completed', 'running'],
     ['complete', null, 'complete'],
     ['exited', undefined, 'exited'],
+    // A container-backed group someone stopped: the neutral badge, with no rollout to outrank it.
+    ['stopped', null, 'stopped'],
     // The server's own reading of a paused rollout passes through unchanged.
     ['update-paused', 'paused', 'update-paused'],
     ['update-paused', 'rollback_paused', 'update-paused'],

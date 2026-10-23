@@ -129,16 +129,17 @@ function isStale(c: Container): boolean {
   return c.nodeId ? offlineNodeIds.value.has(c.nodeId) : false
 }
 
-// Attention tiers, bounded by what the payload carries and agreeing with the card: tier 0 is the
-// card's failed badge (dead, a non-zero or unknown exit, or a failed start — a clean exit reads
-// complete and stays steady); tier 1 is the "look at this" middle — restarts, an unhealthy check, or the same stale
-// marker the card shows for an offline node; tier 2 is still coming up.
+// Attention tiers, agreeing with the card: tier 0 is the card's failed badge (an OOM kill, a failed
+// or rejected task, a failed start, or an exit nothing explains); tier 1 is the "look at this"
+// middle — restarts, an unhealthy check, or the same stale marker the card shows for an offline
+// node; tier 2 is still coming up. A clean exit, a deliberate stop and a replaced task are end
+// states, not faults, and stay steady.
 // fallow-ignore-next-line complexity
 function attentionTier(c: Container): number {
   const status = containerStatus(c)
   if (status === 'failed') return 0
   if ((c.restartCount ?? 0) > 0 || c.healthStatus === 'unhealthy' || isStale(c)) return 1
-  if (status === 'pending' || status === 'starting' || status === 'restarting') return 2
+  if (status === 'pending' || status === 'restarting') return 2
 
   return 3
 }

@@ -60,7 +60,11 @@ const (
 	statusPaused     = "paused"
 	statusPending    = "pending"
 	statusExited     = "exited"
-	statusFailed     = "failed"
+	// statusStopped is a container-backed workload whose every instance was stopped deliberately
+	// (exit 137 or 143 with no OOM kill and no Engine error). A Swarm service scaled to zero stays
+	// exited.
+	statusStopped = "stopped"
+	statusFailed  = "failed"
 	// statusComplete is a run-to-completion job whose tasks have all finished: done, not stopped
 	// and not failed. Only a Swarm job reaches it.
 	statusComplete = "complete"
@@ -72,11 +76,6 @@ const (
 // taskStateComplete is Docker's task state for a task that ran to completion, and the desired
 // state Swarm gives every job task.
 const taskStateComplete = "complete"
-
-// statusDead is Docker's own container state for a container whose process could not be stopped or
-// whose runtime failed. It is one of the two container shapes Runhold reports as a workload failure;
-// containerstate.StartFailed is the other.
-const statusDead = "dead"
 
 // Image states.
 const (
@@ -434,6 +433,9 @@ type group struct {
 	total    int64
 	failed   bool
 	unmanage bool
+	// stopped counts the instances that ended the way a deliberate stop ends one
+	// (containerstate.Stopped), which is what tells a group someone stopped from one that finished.
+	stopped int64
 	// labels is the label set of the first instance folded in, read for the runhold.* image policy.
 	// One instance's is enough: they are the project's declaration, identical across replicas, and
 	// a group whose instances disagreed about their image is already reported as mixed.
@@ -477,11 +479,17 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 
 	g.states[cont.Status]++
 
-	switch {
-	case cont.Status == statusRunning:
+	// The same reading the containers list gives the instance, so an OOM kill or an error exit is
+	// failed on both. A Compose or standalone container has no task to consult.
+	switch containerstate.Classify(cont, "", "") {
+	case containerstate.Running:
 		g.running++
-	case cont.Status == statusDead, containerstate.StartFailed(cont):
+	case containerstate.Failed:
 		g.failed = true
+	case containerstate.Stopped:
+		g.stopped++
+	case containerstate.Restarting, containerstate.Paused, containerstate.Pending,
+		containerstate.Complete, containerstate.Replaced:
 	}
 
 	lbls := labels.DecodeNullJSON(cont.Labels)
@@ -704,6 +712,10 @@ func (g *group) status() string {
 		// Nothing running, and not everything has exited — containers created but not started, or
 		// on their way out. Pending says "in between", which is what this is.
 		return statusPending
+	case g.running == 0 && g.stopped == g.total:
+		// Every instance was stopped deliberately. A mix of stopped and finished instances stays
+		// exited: neither word alone describes it.
+		return statusStopped
 	case g.running == 0:
 		return statusExited
 	case g.running < g.total:

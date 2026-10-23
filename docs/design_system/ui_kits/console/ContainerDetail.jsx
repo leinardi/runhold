@@ -135,20 +135,38 @@ function ContainerDetail({
     v: "warn", icon: "plug-zap", title: "Agent cannot reach the Docker daemon on this node.",
     body: "The agent is connected, but its local Docker daemon is unreachable, so the runtime state below is last-known and may be stale. Logs, terminal, restart, stop, and remove are unavailable until the daemon is reachable again."
   });
-  if (c.state === "failed" || c.state === "exited") signals.push({
-    v: "danger", icon: "circle-x", title: "Container " + (c.state === "exited" ? "exited" : "failed") + ".",
+  const reading = containerReading(c);
+  if (c.oomKilled) signals.push({
+    v: "danger", icon: "circle-x", title: "Killed: out of memory.",
+    body: "The kernel stopped this container's last run for exceeding its memory limit."
+  });
+  if (reading === "failed") signals.push({
+    v: "danger", icon: "circle-x", title: "Container failed.",
     body: <React.Fragment>{c.taskErr || "The container is no longer running."}{c.exitCode != null &&
         <React.Fragment> Exit code <b>{c.exitCode}</b>.</React.Fragment>}{c.finished &&
         <React.Fragment> Finished <b>{c.finished}</b>.</React.Fragment>} Parent workload context and the timeline are below.</React.Fragment>
   });
-  if (c.state === "starting" || c.state === "created") signals.push({
+  if (reading === "stopped") signals.push({
+    v: "info", icon: "square", title: "Container stopped.",
+    body: <React.Fragment>It ended with exit code <b>{c.exitCode}</b>, the way a deliberate stop ends a container. Not a failure.</React.Fragment>
+  });
+  if (reading === "replaced") signals.push({
+    v: "info", icon: "arrow-left-right", title: "Task replaced.",
+    body: "Swarm shut this task down to run a newer one in its place. Not a failure."
+  });
+  if (reading === "pending") signals.push({
     v: "info", icon: "loader", title: "Container is " + c.state + ".",
     body: "Logs, health, and terminal may not be available yet until it finishes starting."
   });
-  if (c.desiredState && c.desiredState !== c.state && !(c.state === "running" && c.desiredState === "running"))
+  /* Both sides in the task's own vocabulary: a task Swarm wants shut down has got there once it is
+     in any terminal state, and the container's state never matches a task's desired state. */
+  const taskState = c.taskState || (c.state === "exited" ? null : c.state);
+  const terminal = ["complete", "failed", "shutdown", "rejected", "orphaned", "remove"];
+  if (c.desiredState && taskState && c.desiredState !== taskState &&
+      !((c.desiredState === "shutdown" || c.desiredState === "remove") && terminal.includes(taskState)))
     signals.push({
       v: "info", icon: "git-compare-arrows", title: "Desired state differs from current.",
-      body: <React.Fragment>Swarm wants this task <b>{c.desiredState}</b> but it is currently <b>{c.state}</b>. Reconciliation is in progress or
+      body: <React.Fragment>Swarm wants this task <b>{c.desiredState}</b> but it is currently <b>{taskState}</b>. Reconciliation is in progress or
         blocked — check the parent service.</React.Fragment>
     });
   if (c.noShell) signals.push({
@@ -188,7 +206,7 @@ function ContainerDetail({
                 <span className="typechip lg">{owner}{owner === "Swarm" ? " task" : " container"}</span>
               </h1>
               <div className="wl-substatus">
-                <StatusBadge status={c.state} pulse={running} />
+                <StatusBadge status={containerReading(c)} pulse={running} />
                 {c.health && c.health !== "stale" &&
                     <span className={"health-pill " + (c.health === "healthy" ? "ok" : c.health === "starting" ? "info" : "warn")}><Icon
                         name={c.health === "healthy" ? "heart-pulse" : "loader"} size={12} />{c.health}</span>}
@@ -282,7 +300,7 @@ function ContainerDetail({
           <div className="col-6">
             <Section icon="activity" title="Runtime status">
               <KV rows={[
-                { k: "State", v: <StatusBadge status={c.state} pulse={running} /> },
+                { k: "State", v: <StatusBadge status={containerReading(c)} pulse={running} /> },
                 { k: "Health", v: c.health || "—" },
                 { k: "Restart count", v: String(c.restartCount), mono: true },
                 owner === "Swarm" && { k: "Desired state", v: c.desiredState, mono: true },

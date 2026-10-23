@@ -18,37 +18,79 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { containerStatus } from './containerStatus'
+import type { Container } from '@/api/containers'
+import { containerStatus, taskStatus, type ContainerStatus } from './containerStatus'
+
+type Row = [
+  name: string,
+  status: string,
+  exit: number | null,
+  oom: boolean,
+  engineError: string | null,
+  taskState: string | null,
+  taskDesired: string | null,
+  want: ContainerStatus,
+]
+
+// internal/containerstate/containerstate_test.go's TestClassify, row for row: the server and the
+// console read a container the same way.
+const ROWS: Row[] = [
+  ['running', 'running', null, false, null, null, null, 'running'],
+  ['restarting', 'restarting', 1, false, null, null, null, 'restarting'],
+  ['paused', 'paused', null, false, null, null, null, 'paused'],
+
+  ['137 no OOM, task failed', 'exited', 137, false, null, 'failed', 'shutdown', 'failed'],
+  ['137 no OOM, task replaced', 'exited', 137, false, null, 'shutdown', 'shutdown', 'replaced'],
+  ['137 no OOM, no task', 'exited', 137, false, null, null, null, 'stopped'],
+  ['143 no OOM, task rejected', 'exited', 143, false, null, 'rejected', 'shutdown', 'failed'],
+  ['143 OOM, no task', 'exited', 143, true, null, null, null, 'failed'],
+  ['2, task replaced', 'exited', 2, false, null, 'shutdown', 'shutdown', 'replaced'],
+  ['1, task failed', 'exited', 1, false, null, 'failed', 'shutdown', 'failed'],
+  ['0, task complete', 'exited', 0, false, null, 'complete', 'complete', 'complete'],
+  ['3, no task', 'exited', 3, false, null, null, null, 'failed'],
+
+  ['created, no error, 127', 'created', 127, false, null, null, null, 'failed'],
+  ['created, error, unknown', 'created', null, false, 'exec: not found', null, null, 'failed'],
+  ['created, no error, 0', 'created', 0, false, null, null, null, 'pending'],
+  ['created, no error, unknown', 'created', null, false, null, null, null, 'pending'],
+  ['dead', 'dead', 0, false, 'driver failed', 'complete', null, 'failed'],
+
+  ['137 with an Engine error, no task', 'exited', 137, false, 'killed', null, null, 'failed'],
+  ['exited, unknown code, no task', 'exited', null, false, null, null, null, 'failed'],
+  ['0 OOM', 'exited', 0, true, null, null, null, 'failed'],
+  ['0, task failed', 'exited', 0, false, null, 'failed', 'shutdown', 'failed'],
+  ['143, desired shutdown, still running', 'exited', 143, false, null, 'running', 'shutdown', 'stopped'],
+]
 
 describe('containerStatus', () => {
-  it('reads an exited container with code 0 as complete', () => {
-    expect(containerStatus({ status: 'exited', exitCode: 0 })).toBe('complete')
+  it.each(ROWS)('%s', (_name, status, exitCode, oomKilled, error, taskState, taskDesiredState, want) => {
+    const container: Pick<Container, 'status' | 'exitCode' | 'error' | 'oomKilled' | 'taskState' | 'taskDesiredState'> = {
+      status, exitCode, oomKilled, error, taskState, taskDesiredState,
+    }
+
+    expect(containerStatus(container)).toBe(want)
   })
 
-  it('reads an exited container with a non-zero code as failed', () => {
-    expect(containerStatus({ status: 'exited', exitCode: 137 })).toBe('failed')
-  })
-
-  it('reads an exited container whose code is unknown as failed, never complete', () => {
-    expect(containerStatus({ status: 'exited', exitCode: null })).toBe('failed')
+  it('reads a container whose task fields are absent as one with no task', () => {
+    expect(containerStatus({ status: 'exited', exitCode: 137 })).toBe('stopped')
     expect(containerStatus({ status: 'exited' })).toBe('failed')
   })
+})
 
-  it('reads a created container whose start failed as failed', () => {
-    expect(containerStatus({ status: 'created', error: 'exec: "nope": executable file not found' })).toBe('failed')
-    expect(containerStatus({ status: 'created', exitCode: 127 })).toBe('failed')
-  })
+describe('taskStatus', () => {
+  const task = (currentState: string, desiredState: string, exitCode: number | null = null, error: string | null = null) =>
+    ({ currentState, desiredState, exitCode, error })
 
-  it('reads a created container with no error and code 0 or unknown as pending', () => {
-    expect(containerStatus({ status: 'created', exitCode: 0, error: null })).toBe('pending')
-    expect(containerStatus({ status: 'created', error: '' })).toBe('pending')
-    expect(containerStatus({ status: 'created' })).toBe('pending')
-  })
-
-  it('keeps the other engine states', () => {
-    expect(containerStatus({ status: 'running' })).toBe('running')
-    expect(containerStatus({ status: 'dead' })).toBe('failed')
-    expect(containerStatus({ status: 'paused' })).toBe('paused')
-    expect(containerStatus({ status: 'restarting' })).toBe('restarting')
+  it.each([
+    ['a running task', task('running', 'running'), 'running'],
+    ['a task still on its way', task('preparing', 'running'), 'pending'],
+    ['a failed task', task('failed', 'shutdown', 1), 'failed'],
+    ['a rejected task', task('rejected', 'shutdown'), 'failed'],
+    ['a finished job task', task('complete', 'complete', 0), 'complete'],
+    ['a task Swarm replaced', task('shutdown', 'shutdown', 137), 'replaced'],
+    ['a task stopped outside a rollout', task('shutdown', 'remove', 143), 'stopped'],
+    ['an ended task with an exit nothing explains', task('shutdown', 'remove', 2), 'failed'],
+  ] as const)('reads %s', (_label, input, want) => {
+    expect(taskStatus(input)).toBe(want)
   })
 })

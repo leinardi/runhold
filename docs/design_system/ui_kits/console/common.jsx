@@ -61,6 +61,8 @@ const STATUS_BADGE = {
   complete: { cls: "neutral", icon: "check", label: "Complete" },
   failed: { cls: "danger", icon: "circle-x", label: "Failed" },
   exited: { cls: "danger", icon: "circle-x", label: "Exited" },
+  stopped: { cls: "neutral", icon: "square", label: "Stopped" },
+  replaced: { cls: "neutral", icon: "arrow-left-right", label: "Replaced" },
   rejected: { cls: "danger", icon: "circle-x", label: "Rejected" },
   paused: { cls: "neutral", icon: "pause", label: "Paused" },
   "update-paused": { cls: "warn", icon: "pause", label: "Update paused" },
@@ -69,6 +71,24 @@ const STATUS_BADGE = {
   pending: { cls: "info", icon: "loader", label: "Pending" },
   restarting: { cls: "warn", icon: "rotate-cw", label: "Restarting" }
 };
+
+/* A container's reading (containers.md, D-6), the one the card, the detail page and the
+   attention sort share. The order is fixed and a failure outranks every neutral reading: a
+   failed start, dead, an OOM kill or a failed task is Failed whatever the exit code says; only
+   then is exit 0 Complete, a task Swarm shut down to replace it Replaced, and a SIGTERM (143) or
+   SIGKILL (137) with nothing else to explain it Stopped. Any other code, or none, is Failed:
+   unknown is not success. data.js's "failed" state is the task's own failure. */
+function containerReading(c) {
+  if (c.state === "running" || c.state === "restarting" || c.state === "paused") return c.state;
+  if (c.state === "created" && !c.err && !c.exitCode) return "pending";
+  if (c.state === "created" || c.state === "dead" || c.oomKilled) return "failed";
+  const task = c.taskState || c.state;
+  if (task === "failed" || task === "rejected") return "failed";
+  if (c.exitCode === 0) return "complete";
+  if (c.desiredState === "shutdown" && c.taskState === "shutdown") return "replaced";
+  if ((c.exitCode === 137 || c.exitCode === 143) && !c.err) return "stopped";
+  return "failed";
+}
 
 function StatusBadge({ status, pulse }) {
   const m = STATUS_BADGE[status] || { cls: "neutral", icon: "circle", label: status };
@@ -802,6 +822,7 @@ function SearchInput({ value, onChange, placeholder, width = 240 }) {
 
 Object.assign(window, { auditResultLabel, auditResultKind, ReleaseBadge, ReleasePill, hasNewRelease, releaseLatest, projectOf, QuickFilters, FilterBar, facetOptions });
 Object.assign(window, {
+  containerReading,
   Pill,
   StatusPill,
   StatusBadge,

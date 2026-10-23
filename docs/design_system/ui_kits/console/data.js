@@ -1040,6 +1040,7 @@ window.DL = (function() {
       desiredState: "running",
       restartCount: 4,
       exitCode: 137,
+      oomKilled: true,
       taskErr: "task: non-zero exit (137) · OOMKilled",
       created: "2026-06-03 13:50:11",
       started: "2026-06-03 13:51:00",
