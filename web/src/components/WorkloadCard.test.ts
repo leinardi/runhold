@@ -23,6 +23,8 @@ import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
 import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
+import ConfirmDialog from './confirm/ConfirmDialog.vue'
+import DigestRefreshDialog from './DigestRefreshDialog.vue'
 import type { Workload } from '@/api/workloads'
 import { makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
@@ -729,6 +731,81 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
 // A Compose workload's refresh is a different operation behind the same label: it runs the pinned
 // plugin on the node that owns the project, through an endpoint keyed on the workload id. Sending
 // it to /api/services/{id} would address a service that does not exist.
+// A Swarm card is one click from a rolling restart or a digest rollout across every task, so each
+// of its mutations confirms first — with the dialogs the detail page uses, not a lighter copy.
+describe('WorkloadCard Swarm confirmations', () => {
+  beforeEach(() => {
+    mocks.isAdmin.value = true
+    mocks.restartService.mockReset().mockResolvedValue({})
+    mocks.refreshDigest.mockReset().mockResolvedValue({})
+  })
+
+  function openDigestDialog(wrapper: VueWrapper, force: boolean) {
+    return wrapper.findAllComponents(DigestRefreshDialog)
+      .find((d) => d.props('force') === force && d.props('open'))
+  }
+
+  it('confirms Restart before restarting the service', async () => {
+    const wrapper = mountCard()
+
+    await restartButton(wrapper).trigger('click')
+
+    expect(mocks.restartService).not.toHaveBeenCalled()
+    const dialog = wrapper.findAllComponents(ConfirmDialog).find((d) => d.props('open'))!
+    expect(dialog.props('kind')).toBe('primary')
+    expect(dialog.props('title')).toBe('Restart api?')
+
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.restartService).toHaveBeenCalledWith(workload.id)
+    expect(wrapper.findAllComponents(ConfirmDialog).some((d) => d.props('open'))).toBe(false)
+  })
+
+  it('confirms Refresh digest before refreshing, without force', async () => {
+    const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
+
+    await refreshDigestButton(wrapper).trigger('click')
+
+    expect(mocks.refreshDigest).not.toHaveBeenCalled()
+    const dialog = openDigestDialog(wrapper, false)!
+    expect(dialog.props('service')).toMatchObject({ name: 'api', imageRef: workload.imageRef })
+
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.refreshDigest).toHaveBeenCalledWith(workload.id, false)
+  })
+
+  it('confirms Force refresh before refreshing against policy', async () => {
+    const wrapper = mountCard(withWorkload({
+      updateState: 'semver-pinned',
+      refreshBlockedReason: 'the image is semver-pinned; a refresh needs an explicit override',
+    }))
+
+    await forceRefreshItem(wrapper).trigger('click')
+
+    expect(mocks.refreshDigest).not.toHaveBeenCalled()
+    const dialog = openDigestDialog(wrapper, true)!
+
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.refreshDigest).toHaveBeenCalledWith(workload.id, true)
+  })
+
+  it('dispatches nothing when a confirmation is cancelled', async () => {
+    const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
+
+    await refreshDigestButton(wrapper).trigger('click')
+    openDigestDialog(wrapper, false)!.vm.$emit('cancel')
+    await flushPromises()
+
+    expect(openDigestDialog(wrapper, false)).toBeUndefined()
+    expect(mocks.refreshDigest).not.toHaveBeenCalled()
+  })
+})
+
 describe('WorkloadCard Compose digest refresh', () => {
   const refreshable = withWorkload({
     id: 'cmp_media_web',

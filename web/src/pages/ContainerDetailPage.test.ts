@@ -306,6 +306,30 @@ describe('ContainerDetailPage confirm routing', () => {
     sessionMocks.isAdmin.value = true
   })
 
+  // The band's Restart is the R shortcut's: it opens the confirmation and dispatches nothing until
+  // the operator confirms.
+  it('confirms the band restart before restarting the container', async () => {
+    routeMocks.query = {}
+    const { restartContainer } = await import('@/api/mutations')
+    vi.mocked(restartContainer).mockClear()
+    vi.mocked(restartContainer).mockResolvedValueOnce({ operationId: 'op-1', status: 'accepted' })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'ContainerDetailHeader' }).vm.$emit('restart')
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ContainerActionDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('action')).toBe('restart')
+    expect(vi.mocked(restartContainer)).not.toHaveBeenCalled()
+
+    dialog.vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(vi.mocked(restartContainer)).toHaveBeenCalledWith(containerFixture.containerId)
+  })
+
   it('stops the container when the stop confirmation is confirmed', async () => {
     routeMocks.query = { confirm: 'stop' }
     const { stopContainer, deleteContainer } = await import('@/api/mutations')

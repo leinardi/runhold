@@ -45,7 +45,7 @@ const {
 const actions = useContainerDetailActions(queries, containerId)
 const {
   actionStates, showRestartConfirm, showStopConfirm, showRemoveConfirm,
-  openRuntime, openTaskDrawer, handleRestart, confirmRestart, handleStop, handleRemove,
+  openRuntime, openTaskDrawer, confirmRestart, handleStop, handleRemove,
   handleCopyId,
 } = actions
 
@@ -102,7 +102,7 @@ async function onConfirm(overridden: boolean) {
       @open-node="openNode"
       @logs="openRuntime('logs')"
       @terminal="openRuntime('terminal')"
-      @restart="handleRestart"
+      @restart="showRestartConfirm = true"
       @stop="showStopConfirm = true"
       @inspect="openRuntime('inspect')"
       @copy-id="handleCopyId"

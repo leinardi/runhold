@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Box, Boxes, Copy, MoreHorizontal, RefreshCw } from '@lucide/vue'
@@ -32,18 +32,11 @@ import {
   DropdownMenuSeparator as RootDropdownMenuSeparator,
 } from 'reka-ui'
 import type { Workload } from '@/api/workloads'
-import { serviceKeys } from '@/api/services'
-import { containerKeys } from '@/api/containers'
-import { taskKeys } from '@/api/tasks'
-import { auditKeys } from '@/api/audit'
-import { workloadKeys } from '@/api/workloads'
-import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
-import { refreshGate } from '@/lib/refreshGate'
 import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
-import { isRolloutMoving, isRolloutPaused, workloadBadgeStatus } from '@/lib/workloadStatus'
+import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
-import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
+import { useWorkloadCardActions } from '@/composables/useWorkloadCardActions'
 import { keepRuntimePanelFocus, openRuntimePanel } from '@/composables/useRuntimePanel'
 import type { RuntimeTab } from '@/lib/runtimePanelTarget'
 import { useSession } from '@/composables/useSession'
@@ -56,8 +49,7 @@ import UpdateBadge from './UpdateBadge.vue'
 import ReleaseBadge from './ReleaseBadge.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
-import ServiceRemoveDialog from './confirm/ServiceRemoveDialog.vue'
-import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
+import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -71,24 +63,19 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const router = useRouter()
-const mutateWithFeedback = useMutateWithFeedback()
 const copyId = useCopyId()
 const { isAdmin } = useSession()
 
-const showConfirm = ref(false)
-const showComposeRefresh = ref(false)
+const {
+  dialog, isSwarm, serviceId, inFlight, gate,
+  handleRestart, confirmRestart, confirmRemove, handleRefreshDigest, handleForceRefresh, confirmRefresh,
+} = useWorkloadCardActions(() => props.workload)
 
 // The server decides the type; the card no longer infers it from a service's mode and stack, which
 // could only ever describe Swarm services and guessed at the other two.
 const workloadType = computed(() => props.workload.type)
 const isStandalone = computed(() => props.workload.type === 'standalone')
-const isSwarm = computed(() => props.workload.type === 'swarm')
 const isCompose = computed(() => props.workload.type === 'compose')
-
-// A Swarm workload's id is its service id, unchanged — that is what makes the existing service
-// endpoints reachable from here. The other kinds carry an encoded identity no service endpoint
-// understands, which is why their actions are held until the Compose work lands.
-const serviceId = computed(() => (isSwarm.value ? props.workload.id : ''))
 
 const stale = computed(() => props.workload.stale)
 
@@ -127,19 +114,9 @@ const showRefreshDigest = computed(() =>
   (isSwarm.value || isCompose.value) && props.workload.updateState === 'update-available',
 )
 
-// A rollout moving or paused; Restart and Refresh digest read it through their gates instead.
-const inFlight = computed(() => isRolloutMoving(props.workload.rolloutState) || isRolloutPaused(props.workload.rolloutState))
-
-// Whether a refresh may be offered, and which operation it would be — decided by the shared gate so
-// this card and the detail page cannot disagree about it. The server's own sentence wins over
-// anything derived here: it already covers mixed images, an offline agent, a policy pin, a node with
-// no Compose CLI and a missing registry credential, and it is what would refuse the request.
-const gate = computed(() => refreshGate({
-  workload: props.workload,
-  isAdmin: isAdmin.value,
-  rolloutState: props.workload.rolloutState,
-}))
-
+// The server's own sentence wins over anything derived here: it already covers mixed images, an
+// offline agent, a policy pin, a node with no Compose CLI and a missing registry credential, and it
+// is what would refuse the request.
 const refreshDigestBlocked = computed(() => gate.value.blocked)
 const refreshDigestBlockedHint = computed(() => {
   switch (gate.value.code) {
@@ -189,29 +166,6 @@ function handleKeyDown(e: KeyboardEvent) {
   }
 }
 
-async function handleRestart(e: Event) {
-  e.stopPropagation()
-  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, restartDef))
-  await mutateWithFeedback({
-    run: () => restartService(serviceId.value),
-    success: () => t('toast.workload.restartStarted', { name: props.workload.name }),
-    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
-    invalidate: () => [serviceKeys.detail(serviceId.value), auditKeys.all],
-    errorFallback: () => t('toast.workload.restartError', { name: props.workload.name }),
-  })
-}
-
-async function handleRemove(override: boolean) {
-  showConfirm.value = false
-  await mutateWithFeedback({
-    run: () => deleteService(serviceId.value, override),
-    success: () => t('toast.workload.removeSuccess', { name: props.workload.name }),
-    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
-    invalidate: () => [serviceKeys.all, containerKeys.all, taskKeys.all, auditKeys.all],
-    errorFallback: () => t('toast.workload.removeError', { name: props.workload.name }),
-  })
-}
-
 function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
   // A container-backed workload's logs are its sole container's, which the detail page resolves.
@@ -223,57 +177,6 @@ function openRuntime(e: Event, tab: RuntimeTab) {
 async function handleCopyId(e: Event) {
   e.stopPropagation()
   await copyId(props.workload.id, t('toast.workload.idCopied'), t('toast.workload.idCopyError'))
-}
-
-// force is the policy override, which is deliberately not gated on the refresh gate: the two policy
-// reasons it exists to override are reasons the gate reports as blocking, so consulting it here
-// would disable the override with the very policy it overrides.
-async function doRefreshDigest(force: boolean) {
-  if (inFlight.value) return
-
-  if (!force && refreshDigestBlocked.value) return
-
-  await mutateWithFeedback({
-    // Two operations behind one label. A Swarm refresh re-resolves the tag into the service spec
-    // Docker then rolls out; a Compose one runs the pinned plugin on the node that owns the project,
-    // and its id resolves on no service endpoint at all.
-    run: () => (gate.value.kind === 'compose'
-      ? refreshWorkloadDigest(props.workload.id)
-      : refreshDigest(serviceId.value, force)),
-    success: () => t('toast.workload.digestRefresh.success', { name: props.workload.name }),
-    successOptions: { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' },
-    invalidate: () => [
-      ...(serviceId.value ? [serviceKeys.detail(serviceId.value)] : []),
-      workloadKeys.all,
-      auditKeys.all,
-    ],
-    errorFallback: () => t('toast.workload.digestRefresh.failed', { name: props.workload.name }),
-  })
-}
-
-// A Compose refresh is confirmed first: it starts a child process on an operator's node against
-// their own files, so it goes through the same dangerous-action preflight the detail page uses —
-// and the preflight's whole content is the command that will run.
-async function handleRefreshDigest(e: Event) {
-  e.stopPropagation()
-
-  if (gate.value.kind === 'compose') {
-    showComposeRefresh.value = true
-
-    return
-  }
-
-  await doRefreshDigest(false)
-}
-
-async function confirmComposeRefresh() {
-  showComposeRefresh.value = false
-  await doRefreshDigest(false)
-}
-
-async function handleForceRefresh(e: Event) {
-  e.stopPropagation()
-  await doRefreshDigest(true)
 }
 
 // Icons sourced from the shared action def catalog (actions/actionDefs.ts) — the same defs
@@ -576,7 +479,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
                 <button
                   class="ovf-item danger"
                   :disabled="removeBlocked || undefined"
-                  @click="showConfirm = true"
+                  @click="dialog = 'remove'"
                 >
                   <component
                     :is="removeIcon"
@@ -626,23 +529,12 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
     </div>
   </article>
 
-  <ServiceRemoveDialog
-    :open="showConfirm"
-    :name="workload.name"
-    :task-count="workload.replicasRunning ?? 0"
-    :nodes="workload.nodes"
-    :in-stack="!!workload.project"
-    :protected="isProtected"
-    :can-override="isAdmin"
-    @confirm="handleRemove"
-    @cancel="showConfirm = false"
-  />
-
-  <ComposeRefreshDialog
-    :open="showComposeRefresh"
+  <WorkloadCardDialogs
+    v-model:dialog="dialog"
     :workload="workload"
-    @confirm="confirmComposeRefresh"
-    @cancel="showComposeRefresh = false"
+    @restart="confirmRestart"
+    @remove="confirmRemove"
+    @refresh="confirmRefresh"
   />
 </template>
 

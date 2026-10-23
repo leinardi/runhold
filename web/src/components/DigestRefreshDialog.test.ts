@@ -12,10 +12,11 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Service } from '@/api/services'
-import { makeService } from '@/test/fixtures'
+import { makeService, makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
 import DigestRefreshDialog from './DigestRefreshDialog.vue'
 import ConfirmDialog from './confirm/ConfirmDialog.vue'
+import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
 
 const runningDigest = `sha256:${'a'.repeat(64)}`
 const remoteDigest = `sha256:${'b'.repeat(64)}`
@@ -109,5 +110,36 @@ describe('DigestRefreshDialog', () => {
     })
 
     expect(text()).toContain(expected)
+  })
+
+  // A Workload card maps itself in: its project is the stack, its update reason the policy reason,
+  // and its resolved node names the nodes the tasks run on.
+  it('previews a Workload-shaped target as it previews a service', async () => {
+    mountWithI18n(WorkloadCardDialogs, {
+      props: {
+        dialog: 'forceRefresh',
+        workload: makeWorkload({
+          name: 'api',
+          project: 'production',
+          imageRef: 'registry.example/api:1.2.3',
+          imageDigest: runningDigest,
+          remoteDigest,
+          replicasDesired: 2,
+          replicasRunning: 2,
+          nodes: ['pollux', 'castor'],
+          updateState: 'monitor',
+          updateReason: 'update checks disabled by runhold.update=disabled label',
+        }),
+      },
+      attach: true,
+    })
+    await flushPromises()
+
+    expect(text()).toContain('Force refresh digest for api?')
+    expect(text()).toContain('registry.example/api:1.2.3')
+    expect(text()).toContain('sha256:aaaaaaaaa…aaaa')
+    expect(text()).toContain('sha256:bbbbbbbbb…bbbb')
+    expect(text()).toContain('2 task(s) on pollux, castor')
+    expect(text()).toContain('policy: do-not-auto-update')
   })
 })

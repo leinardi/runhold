@@ -20,9 +20,16 @@ import { formatDigest } from '@/lib/digest'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import type { PreflightRows } from '@/components/confirm/types'
 
+// Only the fields the dialog reads, so a Workload card can map itself in as the Dashboard and the
+// detail page pass a Service. updateState is widened to a string because a Workload carries it as
+// one; the dialog only ever compares it with semver-pinned.
+export type DigestRefreshTarget = Pick<Service,
+  'name' | 'replicasDesired' | 'replicasRunning' | 'remoteDigest' | 'imageDigest' | 'stackName' | 'reason' | 'imageRef'
+> & { updateState?: string | null }
+
 const props = withDefaults(defineProps<{
   open: boolean
-  service: Service | null
+  service: DigestRefreshTarget | null
   force?: boolean
   nodeNames?: string[]
 }>(), {

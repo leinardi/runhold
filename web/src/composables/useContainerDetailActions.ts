@@ -154,7 +154,8 @@ export function useContainerDetailActions(
     return { name: container.value?.name ?? id.value }
   }
 
-  async function handleRestart() {
+  async function confirmRestart() {
+    showRestartConfirm.value = false
     await mutateWithFeedback({
       run: () => restartContainer(id.value),
       pending: actionPending,
@@ -163,11 +164,6 @@ export function useContainerDetailActions(
       invalidate: () => [containerKeys.detail(id.value)],
       errorFallback: () => t('toast.container.restartError', toastName()),
     })
-  }
-
-  async function confirmRestart() {
-    showRestartConfirm.value = false
-    await handleRestart()
   }
 
   async function handleStop() {
@@ -248,7 +244,6 @@ export function useContainerDetailActions(
     showRemoveConfirm,
     openRuntime,
     openTaskDrawer,
-    handleRestart,
     confirmRestart,
     handleStop,
     handleRemove,
