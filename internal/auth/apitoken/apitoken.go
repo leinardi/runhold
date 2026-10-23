@@ -31,6 +31,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/admission"
+	"github.com/leinardi/runhold/internal/auth/bearer"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -147,12 +148,9 @@ func loadEntries(tokens []TokenConfig) []tokenEntry {
 // browser history. The WebSocket routes, whose browser clients cannot set the header, redeem a
 // single-use ticket instead (POST /api/stream/tickets).
 func extractBearer(req *http.Request) string {
-	after, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return ""
-	}
+	token, _ := bearer.Token(req.Header.Get("Authorization"))
 
-	return strings.TrimSpace(after)
+	return token
 }
 
 func matchToken(entries []tokenEntry, rawToken string) *tokenEntry {

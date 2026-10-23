@@ -99,15 +99,22 @@ func TestMiddleware(t *testing.T) {
 
 	cases := []struct {
 		name       string
-		header     string
+		header     []string
 		wantStatus int
 		wantActor  string
 		wantRole   identity.Role
 	}{
-		{"no_header_401", "", http.StatusUnauthorized, "", ""},
-		{"alice_gets_admin", "alice", http.StatusOK, "alice", identity.RoleAdmin},
-		{"bob_gets_viewer", "bob", http.StatusOK, "bob", identity.RoleViewer},
-		{"unknown_gets_viewer", "charlie", http.StatusOK, "charlie", identity.RoleViewer},
+		{"no_header_401", nil, http.StatusUnauthorized, "", ""},
+		{"empty_header_401", []string{""}, http.StatusUnauthorized, "", ""},
+		{"alice_gets_admin", []string{"alice"}, http.StatusOK, "alice", identity.RoleAdmin},
+		{"bob_gets_viewer", []string{"bob"}, http.StatusOK, "bob", identity.RoleViewer},
+		{"unknown_gets_viewer", []string{"charlie"}, http.StatusOK, "charlie", identity.RoleViewer},
+		// A proxy that appends leaves the client's value beside its own; neither is believed,
+		// whichever comes first.
+		{"repeated_header_401", []string{"alice", "bob"}, http.StatusUnauthorized, "", ""},
+		{"repeated_same_value_401", []string{"bob", "bob"}, http.StatusUnauthorized, "", ""},
+		{"comma_value_401", []string{"alice, bob"}, http.StatusUnauthorized, "", ""},
+		{"comma_only_401", []string{","}, http.StatusUnauthorized, "", ""},
 	}
 
 	for _, tc := range cases {
@@ -134,8 +141,8 @@ func TestMiddleware(t *testing.T) {
 				context.Background(),
 				http.MethodGet, "/", http.NoBody,
 			)
-			if tc.header != "" {
-				req.Header.Set("X-Forwarded-User", tc.header)
+			for _, value := range tc.header {
+				req.Header.Add("X-Forwarded-User", value)
 			}
 
 			rec := httptest.NewRecorder()
@@ -143,6 +150,10 @@ func TestMiddleware(t *testing.T) {
 
 			if rec.Code != tc.wantStatus {
 				t.Errorf("status: got %d, want %d", rec.Code, tc.wantStatus)
+			}
+
+			if tc.wantStatus != http.StatusOK && capturedIdent != (identity.Identity{}) {
+				t.Errorf("identity reached the handler: %+v", capturedIdent)
 			}
 
 			if tc.wantStatus == http.StatusOK {
@@ -243,5 +254,41 @@ func TestMiddleware_UntrustedPeerIsLogged(t *testing.T) {
 		if strings.Contains(lines[idx], "alice") {
 			t.Errorf("line %d = %q names the user", idx, lines[idx])
 		}
+	}
+}
+
+// A repeated or merged user header from a trusted proxy is refused with a warning that names the
+// peer and the header, never the values. Not parallel: it captures the global logger.
+func TestMiddleware_AmbiguousHeaderIsLogged(t *testing.T) {
+	capture := logtest.Install(t)
+
+	mw := reverseproxy.Middleware(reverseproxy.Config{Peers: trustedPeers(t, "192.0.2.0/24")})(
+		http.NotFoundHandler(),
+	)
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", http.NoBody)
+	req.Header.Add("X-Forwarded-User", "mallory")
+	req.Header.Add("X-Forwarded-User", "alice")
+
+	rec := httptest.NewRecorder()
+	mw.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status: got %d, want 401", rec.Code)
+	}
+
+	lines := capture.Lines()
+	if len(lines) != 1 {
+		t.Fatalf("logged %d lines, want 1: %q", len(lines), lines)
+	}
+
+	if !strings.Contains(lines[0], "peer=192.0.2.1") ||
+		!strings.Contains(lines[0], "header=X-Forwarded-User") ||
+		!strings.Contains(lines[0], "repeated or merged") {
+		t.Errorf("line = %q, want the peer, the header and the reason", lines[0])
+	}
+
+	if strings.Contains(lines[0], "alice") || strings.Contains(lines[0], "mallory") {
+		t.Errorf("line = %q names a header value", lines[0])
 	}
 }

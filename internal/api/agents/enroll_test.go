@@ -58,11 +58,26 @@ type enrollResult struct {
 func postEnroll(t *testing.T, hdl *agents.Handler, bearer, body string) enrollResult {
 	t.Helper()
 
+	authorization := ""
+	if bearer != "" {
+		authorization = "Bearer " + bearer
+	}
+
+	return postEnrollAuthorization(t, hdl, authorization, body)
+}
+
+func postEnrollAuthorization(
+	t *testing.T,
+	hdl *agents.Handler,
+	authorization, body string,
+) enrollResult {
+	t.Helper()
+
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodPost, "/api/agents/enroll", strings.NewReader(body),
 	)
-	if bearer != "" {
-		req.Header.Set("Authorization", "Bearer "+bearer)
+	if authorization != "" {
+		req.Header.Set("Authorization", authorization)
 	}
 
 	rec := httptest.NewRecorder()
@@ -131,6 +146,39 @@ func TestEnroll_BootstrapTokenIsTheBearerToken(t *testing.T) {
 
 			hdl := newTestHandler(dbtest.Queries(t), tc.configured, allowAll{})
 			if got := postEnroll(t, hdl, tc.bearer, tc.body); got.status != tc.want {
+				t.Errorf("status %d, want %d", got.status, tc.want)
+			}
+		})
+	}
+}
+
+// The bootstrap token is read in the Bearer scheme, whose name is case-insensitive.
+func TestEnroll_BearerSchemeIsCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		authorization string
+		want          int
+	}{
+		"canonical":    {"Bearer " + testBootstrap, http.StatusCreated},
+		"lower_case":   {"bearer " + testBootstrap, http.StatusCreated},
+		"upper_case":   {"BEARER " + testBootstrap, http.StatusCreated},
+		"padded":       {"Bearer   " + testBootstrap + "  ", http.StatusCreated},
+		"other_scheme": {"Basic " + testBootstrap, http.StatusUnauthorized},
+		"no_separator": {"Bearer" + testBootstrap, http.StatusUnauthorized},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			hdl := newTestHandler(dbtest.Queries(t), testBootstrap, allowAll{})
+			if got := postEnrollAuthorization(
+				t,
+				hdl,
+				tc.authorization,
+				validEnrollBody,
+			); got.status != tc.want {
 				t.Errorf("status %d, want %d", got.status, tc.want)
 			}
 		})

@@ -48,11 +48,18 @@ anyone. Trust only the proxies' own addresses, and make the proxy the controller
 path (publish no port, attach the controller only to a network it shares with the proxy).
 A user header from a peer outside the list is ignored and logged as a Warn naming the peer and the
 header (never the user), at most once a minute per peer — `localhost` arriving over `::1` is the
-usual cause.
+usual cause. The header must arrive from a trusted proxy exactly once, with one value: a repeated
+header, or a value containing a comma (two headers merged into one), fails closed with a 401 and
+the same rate-limited Warn naming the peer and the header, never the values. A proxy that appends
+to the client's header instead of replacing it would otherwise let the client choose which of the
+values is read.
 
 Failed authentication: every 401 in `local_admin` and `api_tokens` modes carries a
 `WWW-Authenticate` challenge (`Basic realm="runhold"`; `Bearer realm="runhold"`, with
 `error="invalid_token"` when a token matched nothing), so a browser prompts again after a typo.
+The `Bearer` scheme name is matched case-insensitively wherever a bearer token is read — API
+tokens, the enrollment bootstrap token and the agent's connect credential — as RFC 9110 requires
+of every auth scheme, and the token is trimmed of surrounding whitespace.
 Failed attempts are throttled per client — the same client key as enrollment: the immediate peer,
 or the forwarded client behind a trusted proxy, IPv6 per /64 — with a budget of ten failures, then
 one every six seconds. The budget is reserved before the credential is compared, so concurrent

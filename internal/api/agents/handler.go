@@ -38,6 +38,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
+	"github.com/leinardi/runhold/internal/auth/bearer"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 )
@@ -313,13 +314,10 @@ func (hdl *Handler) enrollHostname(
 // bootstrapTokenValid reports whether req carries the configured bootstrap token as its bearer
 // token. With no bootstrap token configured, enrollment is closed.
 func (hdl *Handler) bootstrapTokenValid(req *http.Request) bool {
-	presented, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
+	presented, ok := bearer.Token(req.Header.Get("Authorization"))
 
 	return ok && hdl.bootstrapToken != "" &&
-		subtle.ConstantTimeCompare(
-			[]byte(strings.TrimSpace(presented)),
-			[]byte(hdl.bootstrapToken),
-		) == 1
+		subtle.ConstantTimeCompare([]byte(presented), []byte(hdl.bootstrapToken)) == 1
 }
 
 // decodeEnrollRequest reads and validates the enrollment body: bounded in size, strict about

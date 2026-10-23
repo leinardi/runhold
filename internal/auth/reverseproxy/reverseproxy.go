@@ -24,6 +24,7 @@ package reverseproxy
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
@@ -78,15 +79,32 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
-			actor := req.Header.Get(header)
-			if actor == "" {
+			values := req.Header.Values(header)
+			if len(values) == 0 {
 				apierr.WriteUnauthenticated(resp)
 
 				return
 			}
 
 			if !cfg.Peers.PeerTrusted(req) {
-				warnUntrustedPeer(warnings, cfg.Peers, req, header)
+				warnPeer(warnings, cfg.Peers, req, header, untrustedPeerMessage)
+				apierr.WriteUnauthenticated(resp)
+
+				return
+			}
+
+			// A proxy that appends rather than replaces leaves the client's own value beside its
+			// own, as a second header line or merged into one with a comma. Which of them is the
+			// proxy's cannot be told from here, so neither is believed.
+			if len(values) > 1 || strings.Contains(values[0], ",") {
+				warnPeer(warnings, cfg.Peers, req, header, ambiguousHeaderMessage)
+				apierr.WriteUnauthenticated(resp)
+
+				return
+			}
+
+			actor := values[0]
+			if actor == "" {
 				apierr.WriteUnauthenticated(resp)
 
 				return
@@ -99,15 +117,21 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	}
 }
 
-// warnUntrustedPeer says that a request carried the user header from a peer outside
-// server.trusted_proxies, naming the peer and the header but never the header's value. It is
-// counted under the peer's limit key, IPv6 per /64, so a host picking a fresh address in its /64
-// for every request still gets one budget; the line names the concrete address.
-func warnUntrustedPeer(
+const (
+	untrustedPeerMessage   = "reverse_proxy user header from an untrusted peer ignored"
+	ambiguousHeaderMessage = "reverse_proxy user header repeated or merged by the proxy; request refused"
+)
+
+// warnPeer says why a request's user header was not believed — it came from a peer outside
+// server.trusted_proxies, or it carried more than one value — naming the peer and the header but
+// never the header's values. It is counted under the peer's limit key, IPv6 per /64, so a host
+// picking a fresh address in its /64 for every request still gets one budget; the line names the
+// concrete address.
+func warnPeer(
 	warnings *ratelimit.Limiter,
 	peers *clientip.Resolver,
 	req *http.Request,
-	header string,
+	header, message string,
 ) {
 	key, ok := peers.LimitKey(req)
 	if !ok {
@@ -123,7 +147,7 @@ func warnUntrustedPeer(
 		peer = addr.String()
 	}
 
-	logger.L().Warn("reverse_proxy user header from an untrusted peer ignored",
+	logger.L().Warn(message,
 		slog.String("peer", peer),
 		slog.String("header", header),
 	)

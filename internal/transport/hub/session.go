@@ -36,6 +36,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
+	"github.com/leinardi/runhold/internal/auth/bearer"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
@@ -788,11 +789,10 @@ func writeLoop(ctx context.Context, sess *session) {
 }
 
 func parseBearerToken(authorization string) (agentID, rawToken string, err error) {
-	if !strings.HasPrefix(authorization, bearerPrefix) {
+	token, ok := bearer.Token(authorization)
+	if !ok {
 		return "", "", errMissingBearerPrefix
 	}
-
-	token := strings.TrimPrefix(authorization, bearerPrefix)
 
 	parts := strings.SplitN(
 		token,

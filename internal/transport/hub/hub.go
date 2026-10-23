@@ -32,7 +32,6 @@ import (
 )
 
 const (
-	bearerPrefix       = "Bearer "
 	sessionSendBufSize = 64 // per-agent outbound message buffer
 
 	// payloadKeyStatus and payloadKeyPreviousStatus are shared eventbus.Event payload map keys

@@ -275,6 +275,52 @@ func TestMiddleware_RefusedAdmissionAnswers429(t *testing.T) {
 	}
 }
 
+// The auth scheme is case-insensitive (RFC 9110 §11.1), so a client writing "bearer" presents the
+// same credential; a scheme that is not Bearer at all presents none.
+func TestMiddleware_SchemeIsCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
+	tokenPath := writeTokenFile(t, "case-token")
+
+	cases := []struct {
+		name   string
+		header string
+		want   int
+	}{
+		{"canonical", "Bearer case-token", http.StatusOK},
+		{"lower_case", "bearer case-token", http.StatusOK},
+		{"upper_case", "BEARER case-token", http.StatusOK},
+		{"mixed_case", "bEaReR case-token", http.StatusOK},
+		{"other_scheme", "Token case-token", http.StatusUnauthorized},
+		{"no_separator", "Bearercase-token", http.StatusUnauthorized},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mw := middleware(&fakeGate{},
+				apitoken.TokenConfig{Name: "t", Role: identity.RoleViewer, TokenFile: tokenPath},
+			)(http.HandlerFunc(func(resp http.ResponseWriter, _ *http.Request) {
+				resp.WriteHeader(http.StatusOK)
+			}))
+
+			req := httptest.NewRequestWithContext(
+				context.Background(),
+				http.MethodGet, "/", http.NoBody,
+			)
+			req.Header.Set("Authorization", tc.header)
+
+			rec := httptest.NewRecorder()
+			mw.ServeHTTP(rec, req)
+
+			if rec.Code != tc.want {
+				t.Errorf("status: got %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
 func TestMiddleware_NoToken(t *testing.T) {
 	t.Parallel()
 
