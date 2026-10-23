@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, Check, CircleCheck, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
+import { AlertCircle, ArrowLeftRight, Check, CircleCheck, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
 import type { Status } from '@/lib/statusMap'
 
 
@@ -60,6 +60,12 @@ const config = computed(() => {
       return { icon: XCircle, cls: 'status--danger', label: t('badges.status.shutdown'), pulse: false }
     case 'exited':
       return { icon: Square, cls: 'status--muted', label: t('badges.status.exited'), pulse: false }
+    // Two end states that are not failures: a container someone stopped, and a Swarm task the
+    // scheduler shut down to replace. Neutral, like exited.
+    case 'stopped':
+      return { icon: Square, cls: 'status--muted', label: t('badges.status.stopped'), pulse: false }
+    case 'replaced':
+      return { icon: ArrowLeftRight, cls: 'status--muted', label: t('badges.status.replaced'), pulse: false }
     default:
       return { icon: AlertCircle, cls: 'status--muted', label: null, pulse: false }
   }

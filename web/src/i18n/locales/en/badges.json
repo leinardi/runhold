@@ -19,7 +19,9 @@
       "failed": "Failed",
       "rejected": "Rejected",
       "shutdown": "Shutdown",
-      "exited": "Exited"
+      "exited": "Exited",
+      "stopped": "Stopped",
+      "replaced": "Replaced"
     },
     "condition": {
       "imageDrift": {

@@ -614,6 +614,20 @@ components:
           description: >-
             The engine's error for this container, typically why it could not start. Null when there
             is none or no agent has reported it.
+        taskState:
+          type: string
+          nullable: true
+          description: >-
+            The current state of the Swarm task this container runs, as Docker reports it
+            (`running`, `shutdown`, `failed`, `rejected`, `complete`, ...). Null for a container
+            that is not a task, or whose task is no longer known.
+        taskDesiredState:
+          type: string
+          nullable: true
+          description: >-
+            The desired state of the Swarm task this container runs. `shutdown` with a current state
+            of `shutdown` is a task Swarm replaced, not one that failed. Null under the same
+            conditions as `taskState`.
         collectedAt:
           type: string
           format: date-time

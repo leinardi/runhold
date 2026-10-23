@@ -3824,6 +3824,10 @@ export interface components {
             oomKilled?: boolean | null;
             /** @description The engine's error for this container, typically why it could not start. Null when there is none or no agent has reported it. */
             error?: string | null;
+            /** @description The current state of the Swarm task this container runs, as Docker reports it (`running`, `shutdown`, `failed`, `rejected`, `complete`, ...). Null for a container that is not a task, or whose task is no longer known. */
+            taskState?: string | null;
+            /** @description The desired state of the Swarm task this container runs. `shutdown` with a current state of `shutdown` is a task Swarm replaced, not one that failed. Null under the same conditions as `taskState`. */
+            taskDesiredState?: string | null;
             /** Format: date-time */
             collectedAt: string;
             /** @description Running image digest, bare (sha256:...), taken from the image's repo digests. Null when the agent reported none. */

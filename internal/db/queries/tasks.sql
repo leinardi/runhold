@@ -72,6 +72,11 @@ SELECT * FROM tasks WHERE task_id = ? LIMIT 1;
 -- name: ListTasks :many
 SELECT * FROM tasks ORDER BY collected_at DESC;
 
+-- Every task's current and desired state, without the rest of the row: a container list reads
+-- its task's state from here to tell a replaced task from a failed one.
+-- name: ListTaskStates :many
+SELECT tasks.task_id, tasks.current_state, tasks.desired_state FROM tasks;
+
 -- name: ListRecentTasksByService :many
 -- Most recently transitioned tasks first. Ordering on collected_at would be useless here:
 -- every task in a snapshot shares one collection timestamp, so it says nothing about which

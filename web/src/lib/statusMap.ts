@@ -29,6 +29,8 @@ export type Status =
   | 'starting'
   | 'healthy'
   | 'exited'
+  | 'stopped'
+  | 'replaced'
   | 'rejected'
   | 'updating'
 
@@ -44,6 +46,8 @@ const KNOWN: Status[] = [
   'starting',
   'healthy',
   'exited',
+  'stopped',
+  'replaced',
   'rejected',
   'updating',
 ]

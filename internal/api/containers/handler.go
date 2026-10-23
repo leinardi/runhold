@@ -65,8 +65,12 @@ type containerJSON struct {
 	ExitCode       *int64           `json:"exitCode"`
 	OOMKilled      *bool            `json:"oomKilled"`
 	Error          *string          `json:"error"`
-	CollectedAt    string           `json:"collectedAt"`
-	Flags          []string         `json:"flags,omitempty"`
+	// TaskState and TaskDesiredState are the Swarm task's, for a task container whose task row is
+	// known: an exited task container reads differently when Swarm replaced it than when it failed.
+	TaskState        *string  `json:"taskState"`
+	TaskDesiredState *string  `json:"taskDesiredState"`
+	CollectedAt      string   `json:"collectedAt"`
+	Flags            []string `json:"flags,omitempty"`
 	// RepoDigests and Platform come from the inventory row, filled from the image inspect the agent
 	// already makes for every container list; the container page shows them without a new call.
 	RepoDigests []string `json:"repoDigests"`
@@ -295,6 +299,12 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 
 	if row.SwarmTaskID.Valid {
 		rec.SwarmTaskID = &row.SwarmTaskID.String
+
+		task, known := lookups.taskStates[row.SwarmTaskID.String]
+		if known {
+			rec.TaskState = &task.Current
+			rec.TaskDesiredState = &task.Desired
+		}
 	}
 
 	if row.SwarmServiceID.Valid {
@@ -349,6 +359,8 @@ type containerLookups struct {
 	// the service spec, not on the task containers Swarm creates from it, so a task container's
 	// managed reading is its service's.
 	serviceLabels map[string]sql.NullString
+	// taskStates is each Swarm task's current and desired state by task id.
+	taskStates map[string]db.TaskState
 }
 
 // loadContainerLookups builds the lookups needed by containerFlags.
@@ -368,7 +380,16 @@ func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups,
 		return containerLookups{}, fmt.Errorf("list service labels: %w", err)
 	}
 
-	lookups := containerLookups{agentStatusByID: agentStatusByID, serviceLabels: serviceLabels}
+	taskStates, err := hdl.queries.TaskStatesByID(ctx)
+	if err != nil {
+		return containerLookups{}, fmt.Errorf("list task states: %w", err)
+	}
+
+	lookups := containerLookups{
+		agentStatusByID: agentStatusByID,
+		serviceLabels:   serviceLabels,
+		taskStates:      taskStates,
+	}
 
 	if hdl.projector == nil {
 		return lookups, nil

@@ -31,4 +31,15 @@ describe('StatusBadge', () => {
     expect(complete.classes()).toContain('status--muted')
     expect(running.classes()).toContain('status--ok')
   })
+
+  // Ended is not failed: a deliberate stop and a replaced task are neutral, like exited.
+  it.each([
+    ['stopped', 'Stopped'],
+    ['replaced', 'Replaced'],
+  ] as const)('draws %s neutral with its label', (status, label) => {
+    const badge = mountWithI18n(StatusBadge, { props: { status } })
+
+    expect(badge.text()).toBe(label)
+    expect(badge.classes()).toContain('status--muted')
+  })
 })

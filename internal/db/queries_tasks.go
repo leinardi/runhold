@@ -119,6 +119,31 @@ func (qrs *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 	return tasks, nil
 }
 
+// TaskState is one Swarm task's current and desired state.
+type TaskState struct {
+	Current string
+	Desired string
+}
+
+// TaskStatesByID returns every task's current and desired state keyed by task id, without loading
+// the rest of each row.
+func (qrs *Queries) TaskStatesByID(ctx context.Context) (map[string]TaskState, error) {
+	rows, err := qrs.generated.ListTaskStates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list task states: %w", err)
+	}
+
+	byID := make(map[string]TaskState, len(rows))
+	for idx := range rows {
+		byID[rows[idx].TaskID] = TaskState{
+			Current: rows[idx].CurrentState,
+			Desired: rows[idx].DesiredState,
+		}
+	}
+
+	return byID, nil
+}
+
 // ListRecentTasksByService returns at most limit tasks for the given service, most recently
 // transitioned first. Used by the service event timeline, which only ever renders the head of
 // the feed and must not read a whole retention window of task history to do it.

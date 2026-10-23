@@ -24,15 +24,12 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/containerstate"
 	"github.com/leinardi/runhold/internal/db"
 )
 
-// Container status and health values read here, as the Docker engine reports them.
-const (
-	containerStatusRunning    = "running"
-	containerStatusRestarting = "restarting"
-	healthUnhealthy           = "unhealthy"
-)
+// containerStatusRestarting is the engine's state for a container it is restarting now.
+const containerStatusRestarting = "restarting"
 
 // containerProblems reports unhealthy and restarting containers.
 //
@@ -55,11 +52,13 @@ func containerProblems(snap *Snapshot, opts *Options) []Problem {
 
 	for idx := range snap.Containers {
 		cont := &snap.Containers[idx]
-		if unreporting[cont.AgentID.String] || !containerLive(cont.Status) {
+		// A stopped container is not a problem this surface reports: nothing is failing, it is
+		// simply not running, and its health verdict and restart counter are history.
+		if unreporting[cont.AgentID.String] || !containerstate.Live(cont.Status) {
 			continue
 		}
 
-		unhealthy := cont.HealthStatus.Valid && cont.HealthStatus.String == healthUnhealthy
+		unhealthy := containerstate.Unhealthy(cont)
 		restartAt, restarting := restartState(cont, opts)
 
 		switch {
@@ -71,18 +70,6 @@ func containerProblems(snap *Snapshot, opts *Options) []Problem {
 	}
 
 	return found
-}
-
-// containerLive reports whether the engine is currently running this container, which is what makes
-// its health verdict and its restart counter say something about now.
-//
-// Docker keeps a stopped container's last health verdict, and inventory carries stopped containers,
-// so an unguarded read would report a container that died unhealthy weeks ago as a danger row on
-// every poll, from a health check that has not run since. A stopped container is not a problem this
-// surface reports: nothing is failing, it is simply not running. The same holds for the restart
-// counter — a total that stopped moving when the container did.
-func containerLive(status string) bool {
-	return status == containerStatusRunning || status == containerStatusRestarting
 }
 
 // unreportingAgents is the set of agents that have stopped reporting inventory — offline ones,

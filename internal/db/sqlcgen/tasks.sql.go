@@ -235,6 +235,41 @@ func (q *Queries) ListServiceTaskNodeIDs(ctx context.Context) ([]sql.NullString,
 	return items, nil
 }
 
+const listTaskStates = `-- name: ListTaskStates :many
+SELECT tasks.task_id, tasks.current_state, tasks.desired_state FROM tasks
+`
+
+type ListTaskStatesRow struct {
+	TaskID       string
+	CurrentState string
+	DesiredState string
+}
+
+// Every task's current and desired state, without the rest of the row: a container list reads
+// its task's state from here to tell a replaced task from a failed one.
+func (q *Queries) ListTaskStates(ctx context.Context) ([]ListTaskStatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTaskStates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTaskStatesRow{}
+	for rows.Next() {
+		var i ListTaskStatesRow
+		if err := rows.Scan(&i.TaskID, &i.CurrentState, &i.DesiredState); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTasks = `-- name: ListTasks :many
 SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks ORDER BY collected_at DESC
 `

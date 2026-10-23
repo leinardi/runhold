@@ -29,11 +29,18 @@ never colour alone.
 | `Paused` | ⏸ | neutral (`--fg-muted` on `--surface-3`) | No |
 | `Update paused` | ⏸ | `--warn` | No |
 | `Failed` | ✕ | `--danger` | No |
+| `Stopped` | ■ | neutral (`--fg-muted` on `--surface-3`) | No |
+| `Replaced` | ⇄ | neutral (`--fg-muted` on `--surface-3`) | No |
 
 > **Two kinds of "paused".** `Paused` is an intentional state (docker pause) —
 > neutral, no failure implied. `Update paused` is a Swarm update/rollback that
 > stopped mid-flight after the failure ratio was hit — warn, it needs operator
 > attention. Never collapse the two into one badge.
+>
+> **Ended is not failed.** `Stopped` is a container that ended the way `docker stop` ends one
+> (SIGTERM or SIGKILL, with no OOM kill and no Engine error). `Replaced` is a Swarm task the
+> scheduler shut down to put a newer one in its place. Both are neutral; an OOM kill, a failed or
+> rejected task, or any other exit code is `Failed`.
 
 The compact form — a coloured dot + short text label — is the **status pill**
 for glanceable contexts (node cards, sidebar badge). The running dot pulses
