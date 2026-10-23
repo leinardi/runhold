@@ -122,3 +122,30 @@ func TestSPA_MissingIndexIsNotFound(t *testing.T) {
 		t.Errorf("status %d, body %q; want 404 without a listing", rec.Code, rec.Body.String())
 	}
 }
+
+// QA-78: a module request for an asset this build does not have is a page from an older build. A
+// 404 lets the console recognize a stale chunk; the SPA's HTML in its place fails as a MIME error.
+// The miss is not cached, so it cannot outlive the deployment that caused it.
+func TestSPA_MissingAssetIsNotFound(t *testing.T) {
+	t.Parallel()
+
+	for _, path := range []string{"/assets/index-old.js", "/assets/chunks/gone.css", "/assets/../assets/x.js"} {
+		rec := serveStatic(t, testDist(), path)
+
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("GET %s: status %d, want 404", path, rec.Code)
+		}
+
+		if rec.Body.String() == testIndex {
+			t.Errorf("GET %s answered with the SPA's index", path)
+		}
+
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("GET %s Cache-Control = %q, want no-store", path, got)
+		}
+
+		if got := rec.Header().Get("Content-Security-Policy"); got != "" {
+			t.Errorf("GET %s carried the page CSP %q", path, got)
+		}
+	}
+}

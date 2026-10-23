@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/retryafter"
 )
 
 const (
@@ -71,6 +72,8 @@ var (
 type enrollError struct {
 	err       error
 	retryable bool
+	// retryAfter is the wait the controller asked for with a 429, zero when it named none.
+	retryAfter time.Duration
 }
 
 func (e *enrollError) Error() string { return e.err.Error() }
@@ -182,7 +185,9 @@ func enrollBody(info *dockerclient.EngineInfo) enrollRequestBody {
 }
 
 // retryEnroll runs send until it succeeds, fails in a way that is not provably unprocessed, or ctx
-// ends. The wait doubles from enrollBackoffMin to enrollBackoffMax.
+// ends. The wait doubles from enrollBackoffMin to enrollBackoffMax; a longer Retry-After from the
+// controller's limiter is waited out instead, still capped at enrollBackoffMax, because a retry the
+// limiter has said it will refuse only spends the next token sooner.
 func retryEnroll(
 	ctx context.Context,
 	send func(ctx context.Context) (*agentstate.State, error),
@@ -201,12 +206,14 @@ func retryEnroll(
 			return nil, err
 		}
 
+		delay := max(backoff, min(attemptErr.retryAfter, enrollBackoffMax))
+
 		logger.L().Warn("enrollment did not reach the controller; retrying",
 			slog.String("err", err.Error()),
-			slog.Duration("retry_in", backoff),
+			slog.Duration("retry_in", delay),
 		)
 
-		if !sleep(ctx, backoff) {
+		if !sleep(ctx, delay) {
 			return nil, fmt.Errorf(
 				"enrollment abandoned while waiting to retry: %w",
 				context.Cause(ctx),
@@ -309,8 +316,9 @@ func decodeEnrollResponse(resp *http.Response) (*agentstate.State, error) {
 		return &agentstate.State{AgentID: result.AgentID, Token: result.AgentToken}, nil
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, &enrollError{
-			err:       fmt.Errorf("%w (HTTP %d)", errEnrollRateLimited, resp.StatusCode),
-			retryable: true,
+			err:        fmt.Errorf("%w (HTTP %d)", errEnrollRateLimited, resp.StatusCode),
+			retryable:  true,
+			retryAfter: retryafter.Parse(resp.Header.Get(retryafter.Header), time.Now()),
 		}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return nil, &enrollError{

@@ -246,9 +246,11 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description `rate_limited` — too many enrollment attempts from this client; retry later. */
+                /** @description `rate_limited` — too many enrollment attempts from this client. Carries a `Retry-After` header in seconds: how long until this client's next attempt can pass. */
                 429: {
                     headers: {
+                        /** @description Seconds to wait before retrying. */
+                        "Retry-After"?: number;
                         [name: string]: unknown;
                     };
                     content: {
@@ -3367,7 +3369,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                401: components["responses"]["Unauthorized"];
+                401: components["responses"]["TicketUnauthorized"];
                 /** @description Not a WebSocket upgrade request; the ticket is not consumed. */
                 426: {
                     headers: {
@@ -3530,7 +3532,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                401: components["responses"]["Unauthorized"];
+                401: components["responses"]["TicketUnauthorized"];
                 403: components["responses"]["Forbidden"];
                 /** @description Not a WebSocket upgrade request; the ticket is not consumed. */
                 426: {
@@ -4955,6 +4957,15 @@ export interface components {
         };
         /** @description Missing or invalid credential. In `local_admin` and `api_tokens` modes it carries a `WWW-Authenticate` challenge. */
         Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Missing, unknown, expired, already spent, or mismatched stream ticket. A ticket-authenticated WebSocket upgrade is not answered by the auth middleware, so it carries no `WWW-Authenticate` challenge in any auth mode: a browser cannot answer a challenge on an upgrade, and the remedy is a fresh ticket from `POST /api/stream/tickets`. */
+        TicketUnauthorized: {
             headers: {
                 [name: string]: unknown;
             };

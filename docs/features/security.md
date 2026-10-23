@@ -54,9 +54,12 @@ the same rate-limited Warn naming the peer and the header, never the values. A p
 to the client's header instead of replacing it would otherwise let the client choose which of the
 values is read.
 
-Failed authentication: every 401 in `local_admin` and `api_tokens` modes carries a
-`WWW-Authenticate` challenge (`Basic realm="runhold"`; `Bearer realm="runhold"`, with
-`error="invalid_token"` when a token matched nothing), so a browser prompts again after a typo.
+Failed authentication: every 401 the auth middleware answers in `local_admin` and `api_tokens`
+modes carries a `WWW-Authenticate` challenge (`Basic realm="runhold"`; `Bearer realm="runhold"`,
+with `error="invalid_token"` when a token matched nothing), so a browser prompts again after a
+typo. A ticket-authenticated WebSocket upgrade (`/api/stream/events`, the terminal stream) is not
+answered by that middleware: a refused ticket is a 401 without a challenge in every mode, because
+a browser cannot answer one on an upgrade and the remedy is a fresh ticket.
 The `Bearer` scheme name is matched case-insensitively wherever a bearer token is read — API
 tokens, the enrollment bootstrap token and the agent's connect credential — as RFC 9110 requires
 of every auth scheme, and the token is trimmed of surrounding whitespace.

@@ -37,6 +37,12 @@ const (
 	// indexCacheControl is for the SPA's HTML, which names the current assets: the browser may keep
 	// a copy but must revalidate it, or an upgrade would leave it loading assets that are gone.
 	indexCacheControl = "no-cache"
+	// missingAssetCacheControl is for a miss under /assets/. The miss is usually a tab still running
+	// the previous build after an upgrade; caching the answer would outlive the deployment that
+	// caused it.
+	missingAssetCacheControl = "no-store"
+
+	assetsPrefix = "assets/"
 
 	// contentSecurityPolicy is sent with the SPA's HTML. The bundle has no inline script, so
 	// script-src is 'self' alone; style-src allows inline styles because Vue's style bindings and
@@ -59,21 +65,33 @@ func spaHandler() http.Handler {
 	return spaHandlerFS(distFS)
 }
 
-// spaHandlerFS serves distFS as the SPA. A path naming a file serves that file; every other path
-// — a client-side route, or a directory, whose listing would only enumerate the build — serves
+// spaHandlerFS serves distFS as the SPA. A path naming a file serves that file. A path under
+// /assets/ that names no file is a 404: it is a module or stylesheet request from a page built
+// against other assets, and answering it with index.html hands the browser HTML where it expected
+// JavaScript, which fails as a MIME error the console cannot recognize as a stale build. Every other
+// path — a client-side route, or a directory, whose listing would only enumerate the build — serves
 // index.html so Vue Router can handle it.
 func spaHandlerFS(distFS fs.FS) http.Handler {
 	fileServer := http.FileServer(http.FS(distFS))
 
 	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 		name := strings.TrimPrefix(path.Clean("/"+req.URL.Path), "/")
+		isAsset := strings.HasPrefix(name, assetsPrefix)
+
+		if isAsset && !isFile(distFS, name) {
+			resp.Header().Set("Cache-Control", missingAssetCacheControl)
+			http.NotFound(resp, req)
+
+			return
+		}
+
 		if name == "" || name == indexFile || !isFile(distFS, name) {
 			serveIndex(resp, req, distFS)
 
 			return
 		}
 
-		if strings.HasPrefix(name, "assets/") {
+		if isAsset {
 			resp.Header().Set("Cache-Control", assetCacheControl)
 		}
 

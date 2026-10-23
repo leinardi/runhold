@@ -249,6 +249,56 @@ func TestEnroll_RetriesWhenRateLimited(t *testing.T) {
 	}
 }
 
+// TestEnroll_HonoursRetryAfter: a 429 that names its wait is waited out when that is longer than the
+// backoff, never past the backoff's ceiling, and a shorter or missing one leaves the backoff alone.
+func TestEnroll_HonoursRetryAfter(t *testing.T) {
+	t.Parallel()
+
+	answers := []string{"30", "", "1", "3600", "garbage"}
+
+	var requests atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := int(requests.Add(1)) - 1
+		if n >= len(answers) {
+			writeEnrolled(t, w)
+
+			return
+		}
+
+		if answers[n] != "" {
+			w.Header().Set("Retry-After", answers[n])
+		}
+
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	t.Cleanup(srv.Close)
+
+	sleeper := &recordingSleep{}
+
+	state, err := enrollWith(
+		t.Context(),
+		retryCfg(srv.URL),
+		nil,
+		nil,
+		policyWith(sleeper, time.Second),
+	)
+	assertEnrolled(t, state, err)
+
+	// 30s over a 1s backoff; no header, the 2s backoff; 1s under the 4s backoff; an hour capped at
+	// the 60s ceiling; an unreadable value, the 16s backoff.
+	want := []time.Duration{
+		30 * time.Second,
+		2 * time.Second,
+		4 * time.Second,
+		enrollBackoffMax,
+		16 * time.Second,
+	}
+	if got := sleeper.recorded(); !slices.Equal(got, want) {
+		t.Errorf("waits = %v, want %v", got, want)
+	}
+}
+
 // TestEnroll_BackoffDoublesToItsCeiling pins the wait sequence: one second, doubling, held at sixty.
 func TestEnroll_BackoffDoublesToItsCeiling(t *testing.T) {
 	t.Parallel()

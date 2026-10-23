@@ -1,5 +1,6 @@
 {
   "toast": {
+    "staleChunk": "Runhold was updated — reload the page",
     "release": {
       "title": "New release available · informational",
       "body": "{ref} {tag} was published. Runhold will not upgrade — update your IaC to adopt it."

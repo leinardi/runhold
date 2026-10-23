@@ -142,3 +142,17 @@ func TestEnrollLimiter_UnparseablePeerSharesOneBucket(t *testing.T) {
 		t.Error("an unparseable peer escaped the shared bucket")
 	}
 }
+
+// A throttled enrollment is told to wait one refill interval: that is when its bucket has the next
+// token.
+func TestEnrollLimiter_RetryAfterIsTheRefill(t *testing.T) {
+	t.Parallel()
+
+	if got := newTestEnrollLimiter().RetryAfter(); got != time.Hour {
+		t.Errorf("RetryAfter = %v, want the 1h refill", got)
+	}
+
+	if got := newEnrollLimiter(clientip.New(nil)).RetryAfter(); got != enrollRefill {
+		t.Errorf("default RetryAfter = %v, want %v", got, enrollRefill)
+	}
+}

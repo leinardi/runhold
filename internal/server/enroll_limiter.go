@@ -69,3 +69,9 @@ func (lim *enrollLimiter) AllowEnroll(req *http.Request) bool {
 
 	return lim.limiter.Allow(key)
 }
+
+// RetryAfter implements agents.EnrollLimiter: the refill interval, which is how long an empty
+// bucket takes to earn the next attempt.
+func (lim *enrollLimiter) RetryAfter() time.Duration {
+	return lim.limiter.RetryAfter()
+}

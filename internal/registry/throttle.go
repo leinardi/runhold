@@ -23,12 +23,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
+	"github.com/leinardi/runhold/internal/retryafter"
 )
 
 // OpClass names what a registry request was for.  Backoff is keyed by it as well
@@ -253,7 +253,7 @@ func (tt *throttleTransport) recordRateLimit(ctx context.Context, resp *http.Res
 		attempt = prev.Attempt
 	}
 
-	delay := retryAfterDelay(resp.Header.Get("Retry-After"), now)
+	delay := retryafter.Parse(resp.Header.Get(retryafter.Header), now)
 	if delay <= 0 {
 		delay = doublingDelay(attempt)
 	}
@@ -294,34 +294,4 @@ func doublingDelay(attempt int) time.Duration {
 	}
 
 	return backoffBase << attempt
-}
-
-// retryAfterDelay reads a Retry-After header in either of its two forms, seconds
-// or an HTTP date.  A missing, unparseable or past value yields 0, which means
-// "no instruction from the registry".
-func retryAfterDelay(header string, now time.Time) time.Duration {
-	if header == "" {
-		return 0
-	}
-
-	seconds, err := strconv.Atoi(header)
-	if err == nil {
-		if seconds <= 0 {
-			return 0
-		}
-
-		return time.Duration(seconds) * time.Second
-	}
-
-	when, err := http.ParseTime(header)
-	if err != nil {
-		return 0
-	}
-
-	delay := when.Sub(now)
-	if delay <= 0 {
-		return 0
-	}
-
-	return delay
 }

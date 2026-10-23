@@ -20,6 +20,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from '@/router/routes'
 import { rememberListReturns } from '@/router/listReturn'
+import { watchNavigations } from '@/lib/chunkRecovery'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -41,6 +42,10 @@ router.beforeEach((to) => {
   const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : ''
   document.title = formattedName ? `Runhold - ${formattedName}` : 'Runhold'
 })
+
+// A route's chunk that fails to load is usually one an upgrade replaced: load the route afresh, so
+// the operator lands where they were going on the new build.
+watchNavigations(router)
 
 // From the start, so a list visited before the first detail page is still the one Back returns to.
 rememberListReturns(router)

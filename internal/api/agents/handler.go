@@ -41,12 +41,15 @@ import (
 	"github.com/leinardi/runhold/internal/auth/bearer"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/retryafter"
 )
 
 // EnrollLimiter decides whether an enrollment attempt may proceed. Enrollment is public in every
 // auth mode, so it is throttled per client before the bootstrap token is even checked.
 type EnrollLimiter interface {
 	AllowEnroll(req *http.Request) bool
+	// RetryAfter is how long a throttled client should wait before its next attempt can pass.
+	RetryAfter() time.Duration
 }
 
 // Handler provides HTTP handlers for the /api/agents routes.
@@ -157,6 +160,9 @@ func displayName(row *db.Agent) string {
 // concurrent enrollments of one hostname exactly one succeeds and the rest see 409.
 func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 	if !hdl.limiter.AllowEnroll(req) {
+		// The delay lets a well-behaved agent wait for the token instead of guessing a backoff that
+		// may come back before it.
+		retryafter.Set(resp.Header(), hdl.limiter.RetryAfter())
 		apierr.WriteError(resp, http.StatusTooManyRequests, "rate_limited",
 			"too many enrollment attempts; retry later")
 

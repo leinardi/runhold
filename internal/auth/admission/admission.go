@@ -23,13 +23,12 @@
 package admission
 
 import (
-	"math"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/retryafter"
 )
 
 // Reason says why an authentication did not succeed. It is the only detail a failure log carries
@@ -100,9 +99,7 @@ type Refusal struct {
 // WriteRefusal answers a refused request with 429 rate_limited and a Retry-After in whole seconds,
 // at least one. The body says nothing about the credential, which was never looked at.
 func WriteRefusal(resp http.ResponseWriter, refusal *Refusal) {
-	seconds := max(1, int(math.Ceil(refusal.RetryAfter.Seconds())))
-
-	resp.Header().Set("Retry-After", strconv.Itoa(seconds))
+	retryafter.Set(resp.Header(), refusal.RetryAfter)
 	apierr.WriteError(resp, http.StatusTooManyRequests, "rate_limited",
 		"too many authentication attempts; retry later")
 }

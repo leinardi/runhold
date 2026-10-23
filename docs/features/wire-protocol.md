@@ -89,7 +89,10 @@ The endpoint is hardened because it is public:
 - Attempts are rate-limited per client (`429 rate_limited`), before the bootstrap token is
   checked. The client is the immediate peer, or the forwarded client when the peer is listed in
   `server.trusted_proxies`; IPv6 clients are counted per /64. The limiter tracks a bounded number
-  of clients, forgetting idle ones first, so it cannot itself be used to exhaust memory.
+  of clients, forgetting idle ones first, so it cannot itself be used to exhaust memory. A 429
+  carries `Retry-After` in whole seconds (the limiter's refill interval, rounded up), and the
+  agent's enrollment retry waits that long when it is longer than its own backoff, never past the
+  backoff's 60-second ceiling.
 
 ### Connection authentication
 

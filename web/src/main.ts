@@ -23,7 +23,10 @@ import App from './App.vue'
 import { router } from './router'
 import { i18n } from './i18n'
 import { ApiError } from './api/errors'
+import { onPreloadError } from './lib/chunkRecovery'
 import './styles/main.css'
+
+window.addEventListener('vite:preloadError', onPreloadError)
 
 const app = createApp(App)
 app.use(router)

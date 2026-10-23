@@ -41,10 +41,17 @@ type allowAll struct{}
 
 func (allowAll) AllowEnroll(*http.Request) bool { return true }
 
+func (allowAll) RetryAfter() time.Duration { return time.Minute }
+
 // denyAll is an EnrollLimiter that always throttles.
 type denyAll struct{}
 
 func (denyAll) AllowEnroll(*http.Request) bool { return false }
+
+// denyAllRetryAfter is what denyAll tells a throttled client to wait.
+const denyAllRetryAfter = 30 * time.Second
+
+func (denyAll) RetryAfter() time.Duration { return denyAllRetryAfter }
 
 const validEnrollBody = `{"hostname":"castor","os":"linux","arch":"amd64","engineVersion":"27.4.0","swarmRole":"worker"}`
 
@@ -53,6 +60,7 @@ type enrollResult struct {
 	code       string
 	agentID    string
 	agentToken string
+	retryAfter string
 }
 
 func postEnroll(t *testing.T, hdl *agents.Handler, bearer, body string) enrollResult {
@@ -91,7 +99,13 @@ func postEnrollAuthorization(
 
 	_ = json.Unmarshal(rec.Body.Bytes(), &decoded)
 
-	return enrollResult{rec.Code, decoded.Code, decoded.AgentID, decoded.AgentToken}
+	return enrollResult{
+		rec.Code,
+		decoded.Code,
+		decoded.AgentID,
+		decoded.AgentToken,
+		rec.Header().Get("Retry-After"),
+	}
 }
 
 func TestEnroll_IssuesAToken(t *testing.T) {
@@ -301,6 +315,11 @@ func TestEnroll_RateLimitedBeforeAuthentication(t *testing.T) {
 	got := postEnroll(t, hdl, testBootstrap, validEnrollBody)
 	if got.status != http.StatusTooManyRequests || got.code != "rate_limited" {
 		t.Errorf("enroll = (%d, %q), want (429, rate_limited)", got.status, got.code)
+	}
+
+	// The throttled agent is told how long the limiter needs, in the seconds every 429 uses.
+	if got.retryAfter != "30" {
+		t.Errorf("Retry-After = %q, want 30", got.retryAfter)
 	}
 }
 
