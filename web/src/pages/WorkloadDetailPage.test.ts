@@ -265,6 +265,20 @@ describe('WorkloadDetailPage terminal action gating', () => {
     expectActionEnabled(wrapper, 'Terminal')
   })
 
+  // A failed, pending or scaled-to-zero service runs nothing a shell could attach to; the bar says
+  // so in the words the card and the palette use.
+  it('disables the Terminal action when the service has no running task', async () => {
+    sessionMocks.isAdmin.value = true
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve({ ...workloadFixture, replicasRunning: 0 }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Terminal', 'No running task to attach to')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve(workloadFixture))
+  })
+
   // Retention keeps shutdown/replaced tasks in the list for 7 days. A task's old node going
   // offline after the service was rescheduled elsewhere must not block actions — only the
   // node(s) the service is currently desired to run on should count.

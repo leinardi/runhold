@@ -408,7 +408,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
 
   const actionCandidates = computed<CommandCandidate[]>(() => {
     const workloadCtx = { isBlocked: allAgentsOffline.value, isAdmin: isAdmin.value }
-    const workloadItems = itemsOrEmpty(servicesData.value).flatMap((svc) => workloadActionCandidates(svc, { ...workloadCtx, rolloutState: svc.forensics?.updateState ?? null }, t))
+    const workloadItems = itemsOrEmpty(servicesData.value).flatMap((svc) => workloadActionCandidates(svc, { ...workloadCtx, rolloutState: svc.forensics?.updateState ?? null, replicasRunning: svc.replicasRunning ?? null }, t))
 
     const containerItems = itemsOrEmpty(containersData.value).flatMap((c: Container) => {
       const ctx: ContainerActionCtx = {

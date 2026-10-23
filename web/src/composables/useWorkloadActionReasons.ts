@@ -134,6 +134,24 @@ export function useWorkloadActionReasons(
     () => !!soleInstance.value && soleInstance.value.status !== 'running',
   )
 
+  // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
+  // sourced from the shared action def (actions/actionDefs.ts) so the bar and the command palette
+  // never drift on when a viewer is blocked.
+  const actionGate = useActionGate(
+    workloadActions,
+    () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
+    () => ({
+      isBlocked: isBlocked.value,
+      isAdmin: isAdmin.value,
+      rolloutState: rolloutState.value,
+      replicasRunning: workload.value?.replicasRunning ?? null,
+    }),
+  )
+  // The shared def's answer for a workload with nothing running, so the bar, the card and the
+  // palette agree on it. A sole stopped instance says so in its own words first.
+  const { reasonCode: terminalCode } = actionGate('terminal')
+  const noRunningTask = computed(() => terminalCode.value === 'noRunningTask')
+
   // Reachability before role, and the same order the instance rows use (InstancesSection's
   // terminalReason): the bar button and the row button are the same container on a sole-instance
   // workload, and the two must not explain one block two ways.
@@ -142,25 +160,19 @@ export function useWorkloadActionReasons(
       !!instanceActionTargetReason.value
       || isBlocked.value
       || !isAdmin.value
-      || soleInstanceStopped.value,
+      || soleInstanceStopped.value
+      || noRunningTask.value,
   )
   const terminalReason = computed(() => {
     if (isBlocked.value) return offlineReason('terminal')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
     if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
     if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
+    if (noRunningTask.value) return t('workloads.detail.actionReason.noRunningTask')
 
     return ''
   })
 
-  // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
-  // sourced from the shared action def (actions/actionDefs.ts) so the bar and the command palette
-  // never drift on when a viewer is blocked.
-  const actionGate = useActionGate(
-    workloadActions,
-    () => ({ serviceId: serviceId.value, name: service.value?.name ?? '' }),
-    () => ({ isBlocked: isBlocked.value, isAdmin: isAdmin.value, rolloutState: rolloutState.value }),
-  )
   // On a Compose or standalone workload, Restart, Stop and Remove act on the sole backing container
   // through its instance row's confirmation (InstancesSection); with several there is no single
   // target, and the reason sends the operator to the rows. A Swarm service has its service id.

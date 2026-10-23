@@ -106,7 +106,7 @@ describe('ShortcutOverlay', () => {
           actions: {
             entityType: 'workload',
             defs: workloadActions,
-            resolve: (id) => ({ target: { serviceId: id, name: id }, ctx: { isBlocked: false, isAdmin: true, rolloutState: null }, path: `/workloads/${id}` }),
+            resolve: (id) => ({ target: { serviceId: id, name: id }, ctx: { isBlocked: false, isAdmin: true, rolloutState: null, replicasRunning: null }, path: `/workloads/${id}` }),
           },
         })
       },

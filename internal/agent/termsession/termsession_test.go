@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"reflect"
 	"strings"
 	"sync"
@@ -44,6 +45,7 @@ var (
 		`OCI runtime exec failed: exec: "/bin/ash": executable file not found in $PATH`,
 	)
 	errFakeNoSuchFile = errors.New("no such file or directory")
+	errDaemon         = errors.New("daemon: something unexpected")
 )
 
 // fakeStream is an in-memory io.ReadWriteCloser. Read is backed by an io.Pipe, so a push()
@@ -157,6 +159,8 @@ type fakeRunner struct {
 	execSeq      int
 
 	ignoreEOT bool
+	// honorCtx makes an inspect fail on a spent context, as the real client's request does.
+	honorCtx bool
 	// beforeStart, when set, runs before ContainerExecStart answers: a gate a test holds the
 	// negotiation at.
 	beforeStart func(argv string)
@@ -278,7 +282,12 @@ func (fr *fakeRunner) ContainerExecInspect(
 
 	fr.mu.Lock()
 	hook := fr.inspectHook
+	honorCtx := fr.honorCtx
 	fr.mu.Unlock()
+
+	if honorCtx && ctx.Err() != nil {
+		return false, 0, fmt.Errorf("exec inspect: %w", ctx.Err())
+	}
 
 	if hook != nil {
 		return hook(ctx, execID)
@@ -567,6 +576,86 @@ func TestManager_AllCandidatesFail_SendsShellNotFound(t *testing.T) {
 
 	if rec.startedCount() != 0 {
 		t.Error("terminal.started must not be sent when all candidates fail")
+	}
+}
+
+// An exec into a stopped container, and one that failed for a reason the agent cannot classify,
+// say nothing about the image: neither ends as shell_not_found, and neither carries a probe trace
+// claiming the candidates were missing. A stopped container also ends the negotiation at once,
+// since every candidate would meet the same refusal.
+func TestManager_StartFailuresThatAreNotAMissingShell(t *testing.T) {
+	t.Parallel()
+
+	errNotRunning := fmt.Errorf("%w: exec create %q: container is not running",
+		dockerclient.ErrContainerNotRunning, "container-4")
+
+	cases := []struct {
+		name      string
+		startErr  map[string]error
+		reason    string
+		code      wire.ErrorCode
+		wantCalls int
+	}{
+		{
+			name:      "a stopped container",
+			startErr:  map[string]error{"/bin/ash": errNotRunning, "/bin/sh": errNotRunning},
+			reason:    "not_running",
+			code:      wire.ErrorCodeConflict,
+			wantCalls: 1,
+		},
+		{
+			name:      "an unclassified error beside a missing shell",
+			startErr:  map[string]error{"/bin/ash": errFakeNoSuchFile, "/bin/sh": errDaemon},
+			reason:    "error",
+			code:      wire.ErrorCodeInternal,
+			wantCalls: 2,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			runner := newFakeRunner()
+			maps.Copy(runner.startErr, tc.startErr)
+
+			mgr := termsession.New(runner)
+			rec := newFrameRecorder()
+
+			mgr.Start(context.Background(), "sess-4", "container-4", wire.TerminalStartParams{
+				Candidates: []string{"/bin/ash", "/bin/sh"},
+				Cols:       80,
+				Rows:       24,
+			}, rec.sendFn)
+
+			testsync.WaitFor(t, testWaitTimeout, "the session to end", func() bool {
+				end, ok := rec.lastEnd()
+
+				return ok && end.Reason != ""
+			})
+
+			end, _ := rec.lastEnd()
+
+			if end.Reason != tc.reason || end.Code != tc.code {
+				t.Errorf("end = %s/%s, want %s/%s", end.Reason, end.Code, tc.reason, tc.code)
+			}
+
+			if len(end.Tried) != 0 {
+				t.Errorf("tried = %+v, want no probe trace", end.Tried)
+			}
+
+			if end.ProcessOutcome != wire.ProcessNotStarted {
+				t.Errorf(
+					"process outcome: got %q, want %q",
+					end.ProcessOutcome,
+					wire.ProcessNotStarted,
+				)
+			}
+
+			if calls := len(runner.calls()); calls != tc.wantCalls {
+				t.Errorf("exec attempts = %d (%v), want %d", calls, runner.calls(), tc.wantCalls)
+			}
+		})
 	}
 }
 

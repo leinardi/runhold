@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/server"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // Two admin API tokens, not passthrough admin: ownership is per identity, and the not_owner path
@@ -484,6 +485,9 @@ func TestTerminal_DetachedSessions(t *testing.T) {
 	)
 	containerID := waitContainerID(t, cluster, svcID)
 
+	// Created before the agent starts, so its first inventory already lists it, stopped.
+	stoppedID := createStoppedContainer(t, clusterClient(t), "session-term-stopped", nil)
+
 	// One controller+agent for every subtest that shares a policy: enrolling a fresh agent per
 	// subtest against the same DinD manager measurably slows inventory registration (see the
 	// same note in terminal_test.go).
@@ -503,6 +507,14 @@ func TestTerminal_DetachedSessions(t *testing.T) {
 
 	t.Run("end_session_exits_the_socket_and_records_the_stop", func(subT *testing.T) {
 		sessionEndSessionCase(subT, fix, containerID)
+	})
+
+	t.Run("end_after_the_teardown_budget_reads_exited", func(subT *testing.T) {
+		sessionLateEndCase(subT, fix, containerID)
+	})
+
+	t.Run("a_stopped_container_is_not_blamed_on_the_image", func(subT *testing.T) {
+		sessionStoppedContainerCase(subT, fix, stoppedID)
 	})
 
 	t.Run("audit_trail_covers_every_step_without_pty_contents", func(subT *testing.T) {
@@ -714,6 +726,74 @@ func sessionEndSessionCase(t *testing.T, fix *ctrlFixture, containerID string) {
 	)
 	require.Len(t, requests, 1, "the caller who asked must be recorded, once")
 	assert.Equal(t, sessionOwnerActor, requests[0].Actor)
+}
+
+// sessionLateEndCase ends a detached session that has been open for longer than the agent's whole
+// teardown budget. The budget is the end's, so the agent still sees the shell exit, and the record
+// says so.
+func sessionLateEndCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
+	since := time.Now().UTC()
+
+	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
+	defer cancel()
+
+	opened := time.Now()
+	conn := sessionDialStart(t, ctx, fix, containerID)
+	started := sessionExpectFrame(t, ctx, conn, "started")
+
+	// Detached, as an operator who closed the tab and ended the session later from the list.
+	_ = conn.Close(websocket.StatusNormalClosure, "")
+
+	waitSessionState(t, fix, started.SessionID, "detached")
+
+	// The session must have been open for longer than the agent's teardown budget when it is ended.
+	outlived := poll(t, sessionWSTimeout, func() bool {
+		return time.Since(opened) > wire.TerminalTeardownBudget+time.Second
+	})
+	require.True(t, outlived, "the session must outlive the teardown budget")
+
+	endSession(t, fix, sessionOwnerToken, containerID, started.SessionID)
+
+	details := waitTerminalAuditReason(
+		t,
+		fix,
+		containerID,
+		"terminal.end",
+		// terminal.end names no session; since is what scopes it to this subtest's.
+		"",
+		"ended_by_operator",
+		since,
+	)
+	stopped, _ := details["agentReportedStopped"].(bool)
+	assert.True(t, stopped, "the agent confirmed the stop, so the record must say so")
+
+	outcome, _ := details["processOutcome"].(string)
+	assert.Equal(t, "exited", outcome,
+		"a session older than the teardown budget must still be seen to exit")
+}
+
+// sessionStoppedContainerCase opens a terminal into a container that is not running. No shell
+// could start there, and the error says that rather than blaming the image for a missing shell.
+func sessionStoppedContainerCase(t *testing.T, fix *ctrlFixture, stoppedID string) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
+	defer cancel()
+
+	conn := sessionDialStart(t, ctx, fix, stoppedID)
+	defer conn.CloseNow()
+
+	var frame termFrame
+
+	for frame.Type != "error" && frame.Type != "exit" {
+		frame = sessionReadFrame(t, ctx, conn)
+	}
+
+	require.Equal(t, "error", frame.Type, "a stopped container cannot run a session")
+	assert.Equal(t, string(wire.ErrorCodeConflict), frame.errorCode())
+	assert.Empty(t, frame.Tried, "no shell was probed, so none may be listed as missing")
 }
 
 // sessionAuditTrailCase covers the audit contract for a whole session life: every step is recorded, and

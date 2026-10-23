@@ -45,6 +45,14 @@ import (
 // machine is how a suite acquires a flake nobody can reproduce.
 const terminalWaitTimeout = 5 * time.Second
 
+// shortEndingTimeout stands in for the shipped wait for the agent's terminal.end in tests of an end
+// the agent never answers, which would otherwise each take that whole wait.
+const shortEndingTimeout = 200 * time.Millisecond
+
+// harnessEndingTimeout is every other test's wait for terminal.end: long enough for a fake agent's
+// answer under the race detector, short enough that a Close over an unanswered session is quick.
+const harnessEndingTimeout = time.Second
+
 const (
 	testAgentID     = "test-agent"
 	testContainerID = "cont-term-test"
@@ -468,6 +476,9 @@ func setupManager(
 	fake := newFakeHub()
 	auditor := newFakeAuditor()
 	mgr := terminal.New(queries, fake, auditor, nil, cfg)
+	// The fake agent answers at once or never, so the shipped wait would only make every Close
+	// over an unanswered session take that long; a test of the wait itself shortens it further.
+	mgr.SetEndingTimeoutForTest(harnessEndingTimeout)
 
 	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 

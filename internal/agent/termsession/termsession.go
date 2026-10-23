@@ -41,6 +41,13 @@ const (
 	reasonStopped = "stopped"
 	// reasonEOF is the terminal.end reason for a session whose stream ended on its own.
 	reasonEOF = "eof"
+	// reasonShellNotFound ends a session whose every candidate is missing from the image.
+	reasonShellNotFound = "shell_not_found"
+	// reasonNotRunning ends a session into a container that is not running: no shell could start
+	// there, so nothing about the image is claimed.
+	reasonNotRunning = "not_running"
+	// reasonError ends a session whose exec failed for a reason the agent could not classify.
+	reasonError = "error"
 
 	// outputChunkSize is the maximum size of a single terminal.output frame, well under
 	// wire.MaxMessageBytes.
@@ -66,10 +73,12 @@ const (
 
 // timing holds the waits a session's end is made of. One set ships; tests shorten them.
 type timing struct {
-	// teardown bounds a session's whole end, from end-of-transmission to the final inspect. It
-	// stays under the controller's own wait for terminal.end (endingTimeout in internal/terminal,
-	// five seconds), so the end the agent reports is the one the audit records.
+	// teardown bounds a session's end, from end-of-transmission to the last wait's inspect. With
+	// finalInspect it is wire.TerminalEndBudget, which the controller's own wait for terminal.end
+	// is derived from, so the end the agent reports is the one the audit records.
 	teardown time.Duration
+	// finalInspect bounds the one inspect made after the teardown ran out without an answer.
+	finalInspect time.Duration
 	// eotGrace is how long a shell is given to exit on end-of-transmission before it is signaled.
 	eotGrace time.Duration
 	// hangupGrace is how long it is given to exit on the hangup before the final answer.
@@ -84,16 +93,20 @@ type timing struct {
 }
 
 var defaultTiming = timing{
-	teardown:    4 * time.Second,
-	eotGrace:    time.Second,
-	hangupGrace: time.Second,
-	exitSettle:  time.Second,
-	poll:        50 * time.Millisecond,
-	negotiate:   30 * time.Second,
+	teardown:     wire.TerminalTeardownBudget,
+	finalInspect: wire.TerminalFinalInspectBudget,
+	eotGrace:     time.Second,
+	hangupGrace:  time.Second,
+	exitSettle:   time.Second,
+	poll:         50 * time.Millisecond,
+	negotiate:    30 * time.Second,
 }
 
 var (
 	errShellNotFound = errors.New("shell not found")
+	// errStartFailed marks a negotiation in which some exec failed for a reason that is not a
+	// missing shell, so the end must not blame the image.
+	errStartFailed = errors.New("exec failed to start")
 	// errStopRequested ends a negotiation the controller asked to stop before any exec started.
 	errStopRequested = errors.New("stop requested")
 	// errNoShell means the image has no sh to run the hangup in — a distroless image, typically.
@@ -401,17 +414,36 @@ func notStartedEnd(
 	tried []string,
 	startErr error,
 ) *wire.TerminalEndPayload {
-	if errors.Is(startErr, errStopRequested) {
+	switch {
+	case errors.Is(startErr, errStopRequested):
 		return &wire.TerminalEndPayload{
 			SessionID:      sessionID,
 			Reason:         reasonStopped,
+			ProcessOutcome: wire.ProcessNotStarted,
+		}
+	// No tried list for either: the candidates were not missing, so a probe trace would say they
+	// were.
+	case errors.Is(startErr, dockerclient.ErrContainerNotRunning):
+		return &wire.TerminalEndPayload{
+			SessionID:      sessionID,
+			Reason:         reasonNotRunning,
+			Code:           wire.ErrorCodeConflict,
+			Message:        startErr.Error(),
+			ProcessOutcome: wire.ProcessNotStarted,
+		}
+	case errors.Is(startErr, errStartFailed):
+		return &wire.TerminalEndPayload{
+			SessionID:      sessionID,
+			Reason:         reasonError,
+			Code:           wire.ErrorCodeInternal,
+			Message:        startErr.Error(),
 			ProcessOutcome: wire.ProcessNotStarted,
 		}
 	}
 
 	return &wire.TerminalEndPayload{
 		SessionID:      sessionID,
-		Reason:         "shell_not_found",
+		Reason:         reasonShellNotFound,
 		Code:           wire.ErrorCodeShellNotFound,
 		Message:        fmt.Sprintf("tried %s: %s", strings.Join(tried, ", "), startErr.Error()),
 		Tried:          shellProbes(params, tried, false),
@@ -437,11 +469,6 @@ func (mgr *Manager) attend(
 		pump(sess, sessionID, stream, sendFn)
 	}()
 
-	// Detached: a disconnect that ended ctx is one of the reasons to tear down, so it must not also
-	// cut the teardown short. The deadline is what bounds it.
-	endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mgr.timing.teardown)
-	defer cancel()
-
 	end := &wire.TerminalEndPayload{SessionID: sessionID}
 
 	var state processState
@@ -449,16 +476,10 @@ func (mgr *Manager) attend(
 	select {
 	case <-pumped:
 		end.Reason = reasonEOF
-
-		state = mgr.awaitExit(endCtx, execID, mgr.timing.exitSettle)
-		if state.outcome == wire.ProcessRunning {
-			// The stream ended under a process that is still alive. Nothing can reach it once
-			// this session is gone, so it is ended rather than left behind.
-			state = mgr.teardown(endCtx, sessionID, containerID, execID, stream)
-		}
+		state = mgr.endProcess(ctx, sessionID, containerID, execID, stream, false)
 	case <-sess.stop:
 		end.Reason = reasonStopped
-		state = mgr.teardown(endCtx, sessionID, containerID, execID, stream)
+		state = mgr.endProcess(ctx, sessionID, containerID, execID, stream, true)
 	}
 
 	closeErr := stream.Close()
@@ -475,6 +496,65 @@ func (mgr *Manager) attend(
 	end.ExitCode = state.exitCode
 
 	return end
+}
+
+// endProcess makes sure the session's process is gone and reports what it established: a stopped
+// session's process is torn down; one whose stream ended on its own is given a moment to exit, and
+// torn down only if it is still alive, since nothing can reach it once this session is gone.
+//
+// The budget starts here, when the end does, and not when the session began: a session open for
+// longer than the budget would otherwise reach its end with the budget already spent, and report
+// every process as unknown.
+func (mgr *Manager) endProcess(
+	ctx context.Context,
+	sessionID, containerID, execID string,
+	stream io.Writer,
+	stopped bool,
+) processState {
+	// Detached: a disconnect that ended ctx is one of the reasons to tear down, so it must not also
+	// cut the teardown short. The deadline is what bounds it.
+	endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mgr.timing.teardown)
+	defer cancel()
+
+	var state processState
+	if !stopped {
+		state = mgr.awaitExit(endCtx, execID, mgr.timing.exitSettle)
+	}
+
+	if stopped || state.outcome == wire.ProcessRunning {
+		state = mgr.teardown(endCtx, sessionID, containerID, execID, stream)
+	}
+
+	if state.outcome != wire.ProcessUnknown || endCtx.Err() == nil {
+		return state
+	}
+
+	// The budget ran out before anything was established. The process may well be gone by now —
+	// the hangup was sent — so one more look, on a fresh short context, is worth more than
+	// reporting unknown for a process that has exited.
+	finalCtx, cancelFinal := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		mgr.timing.finalInspect,
+	)
+	defer cancelFinal()
+
+	running, exitCode, inspectErr := mgr.runner.ContainerExecInspect(finalCtx, execID)
+
+	switch {
+	case inspectErr != nil:
+		state = processState{outcome: wire.ProcessUnknown}
+	case running:
+		state = processState{outcome: wire.ProcessRunning}
+	default:
+		state = processState{outcome: wire.ProcessExited, exitCode: &exitCode}
+	}
+
+	logger.L().Info("termsession: teardown budget spent; final inspect",
+		slog.String("session_id", sessionID),
+		slog.String("process_outcome", string(state.outcome)),
+	)
+
+	return state
 }
 
 // teardown ends a session's process inside ctx's deadline, and reports what it established.
@@ -534,6 +614,11 @@ func (mgr *Manager) awaitExit(
 
 		switch {
 		case inspectErr != nil:
+			logger.L().Debug("termsession: exec inspect failed",
+				slog.String("exec_id", execID),
+				slog.String("err", inspectErr.Error()),
+			)
+
 			return processState{outcome: wire.ProcessUnknown}
 		case !running:
 			return processState{outcome: wire.ProcessExited, exitCode: &exitCode}
@@ -621,7 +706,7 @@ func (mgr *Manager) negotiateShell(
 			params.Rows,
 		)
 
-		return stream, execID, params.Cmd, []string{params.Cmd}, err
+		return stream, execID, params.Cmd, []string{params.Cmd}, classifyStartErr(err)
 	}
 
 	if len(params.Candidates) == 0 {
@@ -645,8 +730,14 @@ func (mgr *Manager) negotiateShell(
 			params.Cols,
 			params.Rows,
 		)
+		if errors.Is(err, dockerclient.ErrContainerNotRunning) {
+			// Every candidate would meet the same refusal, and listing them as tried would read
+			// as each one missing from the image.
+			return nil, "", "", nil, err
+		}
+
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", candidate, err))
+			errs = append(errs, fmt.Errorf("%s: %w", candidate, classifyStartErr(err)))
 
 			continue
 		}
@@ -654,7 +745,20 @@ func (mgr *Manager) negotiateShell(
 		return stream, execID, candidate, tried, nil
 	}
 
+	// One failure that is not a missing shell is enough to make the joined error an errStartFailed:
+	// shell_not_found would then claim something about the image nobody observed.
 	return nil, "", "", tried, errors.Join(errs...)
+}
+
+// classifyStartErr marks an exec failure that is neither a missing shell nor a container that is
+// not running as errStartFailed, so the end reads as an error rather than as either of those.
+func classifyStartErr(err error) error {
+	if err == nil || errors.Is(err, errShellNotFound) ||
+		errors.Is(err, dockerclient.ErrContainerNotRunning) || errors.Is(err, errStartFailed) {
+		return err
+	}
+
+	return fmt.Errorf("%w: %w", errStartFailed, err)
 }
 
 // shellProbes turns the candidates negotiateShell attempted into the probe trace the browser

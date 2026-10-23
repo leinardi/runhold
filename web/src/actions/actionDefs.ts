@@ -32,6 +32,7 @@ export type ActionReasonCode =
   | 'updateInFlight'
   | 'updatePaused'
   | 'rollbackPaused'
+  | 'noRunningTask'
 
 // Shared catalog backing row/card action bars, detail-page action bars, and the command
 // palette's Actions group (docs/design_system/features/ui/command-search.md). Each surface
@@ -79,6 +80,8 @@ export interface WorkloadActionCtx {
   isAdmin: boolean
   /** Docker's Swarm rollout state, verbatim; null when no rollout is reported. */
   rolloutState: string | null
+  /** Running tasks or containers; null when not reported, which blocks nothing. */
+  replicasRunning: number | null
 }
 
 // An unreachable controller blocks every action here, and it is checked first: nothing dispatches
@@ -170,6 +173,9 @@ export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>
       if (unreachable) return unreachable
       if (ctx.isBlocked) return 'agentOffline'
       if (!ctx.isAdmin) return 'adminOnly'
+      // A shell attaches to a running task. With none, the attempt can only fail, and the failure
+      // would read as a property of the image rather than of the workload's state.
+      if (ctx.replicasRunning === 0) return 'noRunningTask'
       return undefined
     },
   },

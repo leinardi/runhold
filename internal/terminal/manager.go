@@ -55,6 +55,13 @@ import (
 // browser until MaxSessionLifetime, which defaults to hours.
 const startupTimeout = 15 * time.Second
 
+// CloseBudget is what Close needs to end every session in order and drain their audit records,
+// and so the deadline the controller gives it at shutdown. Its orderly share holds endingTimeout
+// and forcedCloseWait, so a session whose agent answers late, or never, still has its end
+// recorded; it must still fit well inside the controller's overall grace period, because
+// everything else has to shut down after.
+const CloseBudget = 16 * time.Second
+
 const (
 	// commandBufSize buffers submitted commands so a caller does not wait on the actor merely
 	// to hand it work; the caller still waits for the reply.
@@ -63,11 +70,6 @@ const (
 	// syncAuditTimeout bounds a user-driven audit write, which the caller waits for and fails
 	// on. It is the same budget the queue gives each of its own attempts.
 	syncAuditTimeout = 5 * time.Second
-
-	// closeBudget is the manager's own share of the controller's shutdown grace period. It is
-	// split between ending the sessions and draining their audit records; both must fit well
-	// inside the server's overall budget, because everything else still has to shut down after.
-	closeBudget = 10 * time.Second
 
 	// The orderly share ends the sessions; the rest drains their audit records.
 	closeOrderlyShare = 7
@@ -213,6 +215,9 @@ type Manager struct {
 	// startupTimeout defaults to the package constant; overridden directly (same-package
 	// field access) by white-box tests that need a short deadline.
 	startupTimeout time.Duration
+	// endingTimeout defaults to the package constant, and is shortened the same way by tests of
+	// an end the agent never answers.
+	endingTimeout time.Duration
 
 	// Three contexts, canceled in a deliberate order at shutdown.
 	//
@@ -269,6 +274,7 @@ func New(
 		bus:             bus,
 		cfg:             cfg,
 		startupTimeout:  startupTimeout,
+		endingTimeout:   endingTimeout,
 		lifecycleCtx:    lifecycleCtx,
 		lifecycleCancel: lifecycleCancel,
 		opsCtx:          opsCtx,

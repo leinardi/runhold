@@ -184,7 +184,7 @@ const logsDef = workloadActions.find((def) => def.id === 'logs')!
 const inspectIcon = workloadActions.find((def) => def.id === 'inspect')!.icon
 
 function actionCtx(): WorkloadActionCtx {
-  return { isBlocked: props.workload.stale, isAdmin: isAdmin.value, rolloutState: props.workload.rolloutState ?? null }
+  return { isBlocked: props.workload.stale, isAdmin: isAdmin.value, rolloutState: props.workload.rolloutState ?? null, replicasRunning: props.workload.replicasRunning ?? null }
 }
 
 function actionTarget(): WorkloadActionTarget {
@@ -234,7 +234,7 @@ const { def: { icon: terminalIcon }, blocked: terminalGateBlocked, reason: termi
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
   if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
-  return null
+  return code === 'noRunningTask' ? t('workloads.card.hint.noRunningTask') : null
 })
 const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.value)
 </script>

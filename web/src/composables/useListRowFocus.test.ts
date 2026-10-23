@@ -241,7 +241,7 @@ describe('useListRowFocus row actions', () => {
       defs: workloadActions,
       resolve: (id) => ({
         target: { serviceId: id, name: id },
-        ctx: { isBlocked: blocked, isAdmin: true, rolloutState: null },
+        ctx: { isBlocked: blocked, isAdmin: true, rolloutState: null, replicasRunning: null },
         path: `/workloads/${id}`,
       }),
     }

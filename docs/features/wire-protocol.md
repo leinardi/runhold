@@ -989,12 +989,17 @@ Controller → agent: requests a TTY size change for an active session.
 #### `terminal.end`
 
 Sent by the agent when a terminal session has terminated. `reason` is one of `eof` (the exec process
-exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (every candidate in
-`terminal.start`'s `candidates` failed to start — or the custom `cmd` failed). When `reason` is
-`shell_not_found`, `code` carries `shell_not_found`, `message` lists the candidates tried, and
-`tried` carries the same candidates as `{path, found: false}` entries in probe order (omitted for a
-custom `cmd`, and by an agent that predates it). `exitCode` is present only when the exec process
-actually started and has exited (absent for `shell_not_found`).
+exited), `stopped` (controller sent `terminal.stop`), `shell_not_found` (every candidate in
+`terminal.start`'s `candidates` is missing from the image — or the custom `cmd` is), `not_running`
+(the container is not running, so no exec could start; the daemon's conflict) or `error` (an exec
+failed for a reason the agent could not classify). When `reason` is `shell_not_found`, `code`
+carries `shell_not_found`, `message` lists the candidates tried, and `tried` carries the same
+candidates as `{path, found: false}` entries in probe order (omitted for a custom `cmd`, and by an
+agent that predates it). `not_running` carries `code` `conflict` and stops at the first refusal,
+since every candidate would meet it; `error` carries `code` `internal`. Neither carries `tried`:
+the candidates were not missing, and a probe trace would say they were. An agent that predates them
+reports both as `shell_not_found`. `exitCode` is present only when the exec process actually started
+and has exited (absent when nothing started).
 
 `processOutcome` says what became of the process, because a missing `exitCode` alone cannot:
 `exited` (an inspect saw it stop; `exitCode` is set when known), `running` (the final inspect saw
@@ -1006,7 +1011,11 @@ field omits it, and the controller reads that as `unknown`.
 session's own goroutine, so the stop never waits on Docker inside the agent's inbound dispatch.
 The teardown writes end-of-transmission, then signals whatever still carries the session's
 `RUNHOLD_TERM_SESSION` marker with `SIGHUP` from a second `sh -c` exec, and sends exactly one
-`terminal.end` after its final inspect, inside a four-second budget.
+`terminal.end` after its final inspect, inside a four-second budget counted from the stop. When the
+budget runs out before an inspect answered, the agent inspects once more on a fresh one-second
+budget rather than report `unknown` for a process that may have exited. The controller waits ten
+seconds for the `terminal.end`: the agent's five, and room for both messages to cross a busy
+connection.
 
 ```json
 {

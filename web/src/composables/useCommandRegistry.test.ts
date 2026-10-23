@@ -358,6 +358,16 @@ describe('useCommandRegistry', () => {
       expect(remove!.route).toBe('/workloads/svc-1?confirm=remove')
     })
 
+    it('blocks the workload terminal candidate when the service runs no task', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.services = { items: [{ ...serviceFixture, replicasRunning: 0 }] }
+      const { candidates } = mountRegistry(ref(true))
+      const terminal = candidates.find((c) => c.id === 'action-workload-terminal-svc-1')
+
+      expect(terminal!.blockedReason).toBe('No running task to attach to')
+      expect(terminal!.route).toBeUndefined()
+    })
+
     it('gates the workload terminal candidate on admin, independent of agent health', () => {
       sessionMocks.isAdmin.value = false
       dataByKey.services = { items: [serviceFixture] }

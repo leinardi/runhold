@@ -19,6 +19,18 @@
 
 package wire
 
+import "time"
+
+// TerminalEndBudget is the longest an agent takes to answer a terminal.stop with its terminal.end:
+// a four-second teardown, then at most one second for a final inspect when the teardown ran out
+// before it established anything. The controller's own wait for the end is derived from it, so the
+// end the agent reports is the one the audit records.
+const (
+	TerminalTeardownBudget     = 4 * time.Second
+	TerminalFinalInspectBudget = time.Second
+	TerminalEndBudget          = TerminalTeardownBudget + TerminalFinalInspectBudget
+)
+
 // TerminalStartParams describes a terminal.start action request. It is JSON-encoded into the
 // ActionRequestPayload.Params["start"] entry, since Params is map[string]string and cannot hold
 // the Candidates slice directly. The session ID and target container ID are carried separately,

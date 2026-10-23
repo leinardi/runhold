@@ -362,6 +362,7 @@ func TestAudit_EndWaitExpiryRecordsUnknown(t *testing.T) {
 	t.Parallel()
 
 	mgr, fake, auditor := setupManager(t, enabledCfg())
+	mgr.SetEndingTimeoutForTest(shortEndingTimeout)
 
 	att := startAndAwaitStarted(t, mgr, fake, aliceIdent)
 
@@ -370,9 +371,8 @@ func TestAudit_EndWaitExpiryRecordsUnknown(t *testing.T) {
 		t.Fatalf("End: %v", endErr)
 	}
 
-	// No terminal.end is delivered: the session ends when the controller's wait for it expires,
-	// five seconds on, so the wait here allows for that and a margin.
-	testsync.WaitFor(t, 2*terminalWaitTimeout, "the end wait to expire", func() bool {
+	// No terminal.end is delivered: the session ends when the controller's wait for it expires.
+	testsync.WaitFor(t, terminalWaitTimeout, "the end wait to expire", func() bool {
 		return len(mgr.Sessions(context.Background())) == 0
 	})
 

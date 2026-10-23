@@ -21,11 +21,13 @@ package dockerclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"time"
 
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 
 	"github.com/leinardi/runhold/internal/logger"
@@ -34,6 +36,11 @@ import (
 // execRunPoll is how often ContainerExecRun re-inspects a command whose output has ended but whose
 // exit the daemon has not recorded yet.
 const execRunPoll = 20 * time.Millisecond
+
+// ErrContainerNotRunning is what an exec into a container that is not running answers with: the
+// daemon refuses it as a conflict, as it does a paused or restarting container. No command could
+// start there, so a caller trying several stops at the first one.
+var ErrContainerNotRunning = errors.New("the container is not running")
 
 // ExecOptions configures a container exec session.
 type ExecOptions struct {
@@ -88,6 +95,15 @@ func (cli *Client) ContainerExecStart(
 		Env:          opts.Env,
 	})
 	if err != nil {
+		if cerrdefs.IsConflict(err) {
+			return nil, "", fmt.Errorf(
+				"%w: exec create %q: %w",
+				ErrContainerNotRunning,
+				containerID,
+				err,
+			)
+		}
+
 		return nil, "", fmt.Errorf("exec create %q: %w", containerID, err)
 	}
 

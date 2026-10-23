@@ -245,7 +245,7 @@ describe('useKeyboardNav / onKeyDown', () => {
               defs: workloadActions,
               resolve: (id) => ({
                 target: { serviceId: id, name: id },
-                ctx: { isBlocked: false, isAdmin: false, rolloutState: null },
+                ctx: { isBlocked: false, isAdmin: false, rolloutState: null, replicasRunning: null },
                 path: `/workloads/${id}`,
               }),
             },

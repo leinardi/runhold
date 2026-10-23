@@ -23,10 +23,28 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/testsync"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
+
+// endTransitFloor is the least room the controller's wait for terminal.end may leave beyond the
+// agent's own budget for it, for the stop and the end to cross a busy connection.
+const endTransitFloor = 3 * time.Second
+
+// TestEnd_WaitOutlastsTheAgentsBudget: the controller waits for terminal.end well past the longest
+// the agent takes to send it. A wait that expired first records unknown for a process the agent saw
+// exit, and agentReportedStopped false for an agent that did stop it.
+func TestEnd_WaitOutlastsTheAgentsBudget(t *testing.T) {
+	t.Parallel()
+
+	if terminal.EndingTimeoutForTest < wire.TerminalEndBudget+endTransitFloor {
+		t.Errorf("ending wait = %s, want at least the agent's %s budget plus %s in transit",
+			terminal.EndingTimeoutForTest, wire.TerminalEndBudget, endTransitFloor)
+	}
+}
 
 // TestEnd_AgentStoppedIsRecordedHonestly pins the audit contract for a requested end: the reason
 // is the one the operator asked for, and agentReportedStopped says whether the agent confirmed —

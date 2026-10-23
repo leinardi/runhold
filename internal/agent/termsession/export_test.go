@@ -27,22 +27,24 @@ const SessionMarkerEnv = sessionMarkerEnv
 // Timing is the waits a test may shorten, so a teardown it drives through every step still ends
 // well inside the test's own wait.
 type Timing struct {
-	Teardown    time.Duration
-	EOTGrace    time.Duration
-	HangupGrace time.Duration
-	ExitSettle  time.Duration
-	Poll        time.Duration
+	Teardown     time.Duration
+	FinalInspect time.Duration
+	EOTGrace     time.Duration
+	HangupGrace  time.Duration
+	ExitSettle   time.Duration
+	Poll         time.Duration
 }
 
 // NewWithTiming is New with the given waits.
 func NewWithTiming(runner execRunner, waits Timing) *Manager {
 	return newWithTiming(runner, timing{
-		teardown:    waits.Teardown,
-		eotGrace:    waits.EOTGrace,
-		hangupGrace: waits.HangupGrace,
-		exitSettle:  waits.ExitSettle,
-		poll:        waits.Poll,
-		negotiate:   defaultTiming.negotiate,
+		teardown:     waits.Teardown,
+		finalInspect: waits.FinalInspect,
+		eotGrace:     waits.EOTGrace,
+		hangupGrace:  waits.HangupGrace,
+		exitSettle:   waits.ExitSettle,
+		poll:         waits.Poll,
+		negotiate:    defaultTiming.negotiate,
 	})
 }
 

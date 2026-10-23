@@ -231,6 +231,17 @@ describe('WorkloadCard terminal action gating', () => {
     expect(item.attributes('disabled')).toBeDefined()
     expect(item.text()).toContain('Agent offline')
   })
+
+  // A failed, pending or scaled-to-zero service runs nothing a shell could attach to.
+  it('disables the Terminal menu item when no task is running', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(withWorkload({ replicasRunning: 0 }))
+
+    const item = terminalItem(wrapper)
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('No running task to attach to')
+  })
 })
 
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — a viewer

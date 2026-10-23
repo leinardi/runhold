@@ -93,6 +93,7 @@ func TestClose_UnansweredSessionStillEnds(t *testing.T) {
 	t.Parallel()
 
 	mgr, fake, auditor := setupManager(t, enabledCfg())
+	mgr.SetEndingTimeoutForTest(shortEndingTimeout)
 
 	_ = startAndAwaitStarted(t, mgr, fake, aliceIdent)
 

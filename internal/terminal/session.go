@@ -72,8 +72,14 @@ const (
 
 	// endingTimeout is how long a session in ending waits for the agent's terminal.end before
 	// giving up and recording the end on its own. The agent is not required to answer — the
-	// controller only ever claims it asked.
-	endingTimeout = 5 * time.Second
+	// controller only ever claims it asked. Well above the agent's own budget for the answer, with
+	// room for the stop and the end to cross a busy connection: a wait that expired first would
+	// record unknown for a process the agent saw exit.
+	endingTimeout = wire.TerminalEndBudget + endingTransit
+
+	// endingTransit is the room endingTimeout leaves for the stop to reach the agent and its end
+	// to come back.
+	endingTransit = 5 * time.Second
 
 	// abortGrace is how long a superseded or slow attachment's writer is given to deliver its
 	// final exit frame before its socket is torn out from under it.
@@ -236,7 +242,7 @@ func (sess *session) run(lifecycleCtx context.Context) {
 	defer sess.mgr.actors.Done()
 	defer close(sess.ended)
 
-	timers := newSessionTimers(sess.mgr.cfg, sess.mgr.startupTimeout)
+	timers := newSessionTimers(sess.mgr.cfg, sess.mgr.startupTimeout, sess.mgr.endingTimeout)
 	defer timers.stop()
 
 	for sess.state != stateEnded {
@@ -768,10 +774,12 @@ func (sess *session) info() SessionInfo {
 		Shell:         sess.shell,
 		State:         state,
 		StartedAt:     sess.startedAt,
-		LastInputAt:   sess.lastInputAt,
-		AttachedAt:    sess.attachedAt,
-		DetachedAt:    sess.detachedAt,
-		AttachCount:   sess.attachCount,
+		// Stored with its monotonic reading, which the idle timer measures by; reported in UTC like
+		// every other timestamp the API returns.
+		LastInputAt: sess.lastInputAt.UTC(),
+		AttachedAt:  sess.attachedAt,
+		DetachedAt:  sess.detachedAt,
+		AttachCount: sess.attachCount,
 	}
 }
 

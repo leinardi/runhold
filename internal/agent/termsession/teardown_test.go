@@ -40,11 +40,12 @@ var errFakeInspect = errors.New("exec inspect: daemon unavailable")
 // shortTiming keeps every teardown well inside testWaitTimeout, with each wait still long enough
 // to hold several polls.
 var shortTiming = termsession.Timing{
-	Teardown:    500 * time.Millisecond,
-	EOTGrace:    50 * time.Millisecond,
-	HangupGrace: 50 * time.Millisecond,
-	ExitSettle:  50 * time.Millisecond,
-	Poll:        5 * time.Millisecond,
+	Teardown:     500 * time.Millisecond,
+	FinalInspect: 50 * time.Millisecond,
+	EOTGrace:     50 * time.Millisecond,
+	HangupGrace:  50 * time.Millisecond,
+	ExitSettle:   50 * time.Millisecond,
+	Poll:         5 * time.Millisecond,
 }
 
 func (fr *fakeRunner) setInspectHook(
@@ -138,6 +139,69 @@ func TestManager_Stop_ShellExitsOnEndOfTransmission(t *testing.T) {
 
 	if hangups := runner.hangups(); len(hangups) != 0 {
 		t.Errorf("hangups = %v, want none for a shell that exited on its own", hangups)
+	}
+}
+
+// TestManager_Stop_AfterTheSessionOutlivedTheBudget: the teardown budget is the end's, counted
+// from the stop. A session open for longer than it must still get the whole teardown — here a
+// shell that ignores end-of-transmission and has to be signaled — and read as exited.
+func TestManager_Stop_AfterTheSessionOutlivedTheBudget(t *testing.T) {
+	t.Parallel()
+
+	runner := newTeardownRunner()
+	runner.ignoreEOT = true
+	runner.honorCtx = true
+	opened := time.Now()
+	mgr, rec := teardownFixture(t, runner)
+
+	// The session must have been open for longer than the teardown budget when the stop arrives.
+	testsync.WaitFor(t, testWaitTimeout, "the session to outlive the teardown budget", func() bool {
+		return time.Since(opened) > shortTiming.Teardown+100*time.Millisecond
+	})
+
+	mgr.Stop(teardownSessionID)
+
+	end := awaitEnd(t, rec)
+
+	if end.Reason != "stopped" || end.ProcessOutcome != wire.ProcessExited {
+		t.Errorf("end = %q/%q, want stopped/exited", end.Reason, end.ProcessOutcome)
+	}
+
+	if hangups := runner.hangups(); len(hangups) != 1 {
+		t.Errorf("hangups = %v, want the one a shell ignoring end-of-transmission needs", hangups)
+	}
+}
+
+// TestManager_Stop_FinalInspectAfterTheDeadline: a teardown that ran out of budget before an
+// inspect answered still looks once more, and an exec that has exited by then is reported exited
+// rather than unknown.
+func TestManager_Stop_FinalInspectAfterTheDeadline(t *testing.T) {
+	t.Parallel()
+
+	runner := newTeardownRunner()
+	runner.ignoreEOT = true
+	mgr, rec := teardownFixture(t, runner)
+
+	var calls int
+
+	runner.setInspectHook(func(ctx context.Context, _ string) (bool, int, error) {
+		calls++
+		if calls == 1 {
+			// The daemon is slow until the teardown's budget is gone.
+			<-ctx.Done()
+
+			return false, 0, ctx.Err()
+		}
+
+		return false, 129, nil
+	})
+
+	mgr.Stop(teardownSessionID)
+
+	end := awaitEnd(t, rec)
+
+	if end.ProcessOutcome != wire.ProcessExited || end.ExitCode == nil || *end.ExitCode != 129 {
+		t.Errorf("end = %q/%v, want exited with 129", end.ProcessOutcome, end.ExitCode)
 	}
 }
 

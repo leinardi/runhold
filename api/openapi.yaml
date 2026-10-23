@@ -1369,8 +1369,8 @@ components:
           type: string
           format: date-time
           description: >-
-            When input was last admitted from a browser. The idle timeout is measured from this;
-            output and resizes do not reset it.
+            When input was last admitted from a browser, in UTC like every other timestamp here.
+            The idle timeout is measured from this; output and resizes do not reset it.
         attachedAt:
           type: string
           format: date-time
@@ -6194,8 +6194,10 @@ paths:
         is answered with an `error` frame, since no attachment exists to send an `exit` to.)
         `error.code` values include `not_found`, `no_agent`, `terminal_disabled`,
         `shell_not_found`, `session_not_found`, `not_owner`, `session_starting`, `session_ending`,
-        `already_attached`, `superseded`, `slow_client`, `session_limit`, `closing` and
-        `input_dropped`.
+        `already_attached`, `superseded`, `slow_client`, `session_limit`, `closing`,
+        `input_dropped`, `conflict` (the container is not running, so no shell could start in it)
+        and `internal` (the exec failed for a reason the agent could not classify). Neither of the
+        last two carries `tried`: no shell was found missing.
 
         Returns `403` before the upgrade when terminal sessions are disabled by config
         (`terminal.enabled: false`) or the caller lacks the admin role. Once upgraded, every

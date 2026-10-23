@@ -84,7 +84,7 @@ var errAuditDrainIncomplete = errors.New("terminal audit records did not drain b
 // closeBudgets splits the manager's share of the shutdown grace period, never exceeding what the
 // caller's context actually allows.
 func closeBudgets(ctx context.Context) (orderly, auditBudget time.Duration) {
-	budget := closeBudget
+	budget := CloseBudget
 
 	deadline, ok := ctx.Deadline()
 	if ok {

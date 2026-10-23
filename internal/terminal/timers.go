@@ -31,6 +31,7 @@ type sessionTimers struct {
 	maxIdle     time.Duration
 	maxLifetime time.Duration
 	startupFor  time.Duration
+	endingFor   time.Duration
 
 	startupT  *time.Timer
 	lifetimeT *time.Timer
@@ -42,11 +43,15 @@ type sessionTimers struct {
 }
 
 //nolint:gocritic // hugeParam: by-value config is the wiring convention, see terminal.New
-func newSessionTimers(cfg config.TerminalConfig, startupFor time.Duration) *sessionTimers {
+func newSessionTimers(
+	cfg config.TerminalConfig,
+	startupFor, endingFor time.Duration,
+) *sessionTimers {
 	return &sessionTimers{
 		maxIdle:     cfg.MaxIdle,
 		maxLifetime: cfg.MaxSessionLifetime,
 		startupFor:  startupFor,
+		endingFor:   endingFor,
 	}
 }
 
@@ -94,7 +99,7 @@ func (timers *sessionTimers) stopIdle() {
 }
 
 func (timers *sessionTimers) startEnding() {
-	timers.endingT = time.NewTimer(endingTimeout)
+	timers.endingT = time.NewTimer(timers.endingFor)
 }
 
 func (timers *sessionTimers) stopEnding() {

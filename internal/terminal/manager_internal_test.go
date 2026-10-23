@@ -326,3 +326,61 @@ func seedInternalDB(t *testing.T, ctx context.Context, containerID string) *db.Q
 
 	return queries
 }
+
+// The orderly share of the close budget holds a session whose agent never answers: the whole wait
+// for its terminal.end, then the wait for its aborted writer. The context is the one the
+// controller passes at shutdown, a deadline CloseBudget away, which is what caps the budget.
+func TestCloseBudget_OrderlyShareHoldsAnUnansweredEnd(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), CloseBudget)
+	defer cancel()
+
+	orderly, _ := closeBudgets(ctx)
+	if orderly < endingTimeout+forcedCloseWait {
+		t.Errorf(
+			"orderly close budget = %s, want at least %s + %s",
+			orderly,
+			endingTimeout,
+			forcedCloseWait,
+		)
+	}
+}
+
+// TestManager_SessionInfoReportsLastInputInUTC: the session list reports lastInputAt in UTC, as
+// every other timestamp, while the stored value keeps the monotonic reading the idle timer uses.
+func TestManager_SessionInfoReportsLastInputInUTC(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	queries := seedInternalDB(t, ctx, "cont-utc")
+
+	mgr := New(queries, newInternalFakeHub(), &internalFakeAuditor{}, nil, config.TerminalConfig{
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/bash"},
+		MaxSessions:         4,
+		MaxSessionsPerOwner: 4,
+		MaxSessionsPerAgent: 4,
+	})
+	// This agent never answers, so Close waits out the end; that wait is not what is under test.
+	mgr.endingTimeout = 50 * time.Millisecond
+
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
+
+	ident := identity.Identity{Actor: "alice", Role: identity.RoleAdmin, Source: "local_admin"}
+
+	_, startErr := mgr.Start(ctx, ident, StartParams{ContainerID: "cont-utc"})
+	if startErr != nil {
+		t.Fatalf("Start: %v", startErr)
+	}
+
+	sessions := mgr.Sessions(ctx)
+	if len(sessions) != 1 {
+		t.Fatalf("sessions = %d, want 1", len(sessions))
+	}
+
+	// time.Now() is in time.Local even where the local zone is UTC, so this tells the two apart.
+	if loc := sessions[0].LastInputAt.Location(); loc != time.UTC {
+		t.Errorf("lastInputAt location = %v, want UTC", loc)
+	}
+}

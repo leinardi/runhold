@@ -76,7 +76,8 @@
         "swarmOnly": "Available for Swarm services only",
         "refreshUnsupported": "Digest refresh is not available for this workload type",
         "refreshNoCommand": "This node has not reported the command a refresh would run",
-        "protected": "Protected by runhold.prune.protect"
+        "protected": "Protected by runhold.prune.protect",
+        "noRunningTask": "No running task to attach to"
       }
     },
     "detail": {
@@ -195,6 +196,7 @@
         "agentOffline": "Agent offline — action unavailable",
         "agentOfflineLogs": "Agent offline — log stream unavailable",
         "agentOfflineTerminal": "Agent offline — terminal unavailable",
+        "noRunningTask": "No running task to attach to",
         "agentOfflineRuntime": "Agent offline — runtime actions disabled",
         "monitorOnly": "Monitor-only — Runhold will not act on this workload.",
         "controllerUnreachable": "Controller unreachable — actions unavailable",

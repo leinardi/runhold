@@ -39,14 +39,16 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
+	"github.com/leinardi/runhold/internal/terminal"
 )
 
 const shutdownGracePeriod = 30 * time.Second
 
-// terminalShutdownBudget is the terminal manager's share of the grace period. Ending a session
-// waits, briefly, on its agent; capping that keeps a stuck agent from consuming the whole budget
-// and leaving nothing for the scheduler, the notifier and the HTTP server.
-const terminalShutdownBudget = 10 * time.Second
+// terminalShutdownBudget is the terminal manager's share of the grace period: the budget it needs to
+// wait out an agent's late terminal.end and still record it. Capping it keeps a stuck agent from
+// consuming the whole grace period and leaving nothing for the scheduler, the notifier and the
+// HTTP server.
+const terminalShutdownBudget = terminal.CloseBudget
 
 func main() {
 	err := run()

@@ -150,7 +150,12 @@ export function useWorkloadRowActions(
 
       return {
         target: { serviceId: workload.type === 'swarm' ? workload.id : '', name: workload.name },
-        ctx: { isBlocked: workload.stale, isAdmin: isAdmin.value, rolloutState: workload.rolloutState ?? null },
+        ctx: {
+          isBlocked: workload.stale,
+          isAdmin: isAdmin.value,
+          rolloutState: workload.rolloutState ?? null,
+          replicasRunning: workload.replicasRunning ?? null,
+        },
         path: `/workloads/${workload.id}`,
         reasons: containerBackedReasons(workload, t),
       }

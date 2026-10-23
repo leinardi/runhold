@@ -183,7 +183,8 @@
         "notRunning": "Container is not running",
         "updateInFlight": "Update in progress — wait for completion",
         "updatePaused": "Update paused — resume or roll back the service before restarting",
-        "rollbackPaused": "Rollback paused — resolve it before restarting"
+        "rollbackPaused": "Rollback paused — resolve it before restarting",
+        "noRunningTask": "No running task to attach to"
       },
       "footer": {
         "navigate": "navigate",

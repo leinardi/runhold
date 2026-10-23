@@ -54,16 +54,16 @@ describe('workloadActions', () => {
   it('blocks restart and remove for a non-admin — both dispatch to an admin-only endpoint', () => {
     const restart = findDef(workloadActions, 'restart')
     const remove = findDef(workloadActions, 'remove')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null })).toBe('adminOnly')
-    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null })).toBe('adminOnly')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null, replicasRunning: null })).toBe('adminOnly')
+    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null, replicasRunning: null })).toBe('adminOnly')
   })
 
   it('blocks restart and remove on offline before admin, and allows an online admin', () => {
     const restart = findDef(workloadActions, 'restart')
     const remove = findDef(workloadActions, 'remove')
-    expect(restart.blockedReason(target, { isBlocked: true, isAdmin: false, rolloutState: null })).toBe('agentOffline')
-    expect(remove.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: null })).toBe('agentOffline')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: null })).toBeUndefined()
+    expect(restart.blockedReason(target, { isBlocked: true, isAdmin: false, rolloutState: null, replicasRunning: null })).toBe('agentOffline')
+    expect(remove.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: null, replicasRunning: null })).toBe('agentOffline')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: null, replicasRunning: null })).toBeUndefined()
   })
 
   // A rollout in flight owns the service, and a paused one is named for what has to happen to it:
@@ -75,34 +75,51 @@ describe('workloadActions', () => {
     ['rollback_paused', 'rollbackPaused'],
   ] as const)('blocks restart while the rollout is %s', (rolloutState, reason) => {
     const restart = findDef(workloadActions, 'restart')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState })).toBe(reason)
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState, replicasRunning: null })).toBe(reason)
   })
 
   it('lets restart through once a rollout has finished, and leaves remove to its own gate', () => {
     const restart = findDef(workloadActions, 'restart')
     const remove = findDef(workloadActions, 'remove')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'completed' })).toBeUndefined()
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'rollback_completed' })).toBeUndefined()
-    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'paused' })).toBeUndefined()
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'completed', replicasRunning: null })).toBeUndefined()
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'rollback_completed', replicasRunning: null })).toBeUndefined()
+    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: 'paused', replicasRunning: null })).toBeUndefined()
   })
 
   // Offline and role come first: they are what an operator can act on without touching the rollout.
   it('reports offline and role ahead of the rollout', () => {
     const restart = findDef(workloadActions, 'restart')
-    expect(restart.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: 'paused' })).toBe('agentOffline')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: 'paused' })).toBe('adminOnly')
+    expect(restart.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: 'paused', replicasRunning: null })).toBe('agentOffline')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: 'paused', replicasRunning: null })).toBe('adminOnly')
   })
 
   it('never blocks inspect', () => {
     const inspect = findDef(workloadActions, 'inspect')
-    expect(inspect.blockedReason(target, { isBlocked: true, isAdmin: false, rolloutState: null })).toBeUndefined()
+    expect(inspect.blockedReason(target, { isBlocked: true, isAdmin: false, rolloutState: null, replicasRunning: null })).toBeUndefined()
   })
 
   it('blocks terminal on offline before admin', () => {
     const terminal = findDef(workloadActions, 'terminal')
-    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: null })).toBe('agentOffline')
-    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null })).toBe('adminOnly')
-    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: null })).toBeUndefined()
+    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: null, replicasRunning: null })).toBe('agentOffline')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null, replicasRunning: null })).toBe('adminOnly')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: null, replicasRunning: null })).toBeUndefined()
+  })
+
+  // A shell attaches to a running task: with none the attempt can only fail. Only a reported zero
+  // blocks — an unreported count is not evidence that nothing runs.
+  it.each([
+    [0, 'noRunningTask'],
+    [1, undefined],
+    [null, undefined],
+  ] as const)('with %s running tasks, terminal is blocked by %s', (replicasRunning, reason) => {
+    const terminal = findDef(workloadActions, 'terminal')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, rolloutState: null, replicasRunning })).toBe(reason)
+  })
+
+  it('reports offline and role ahead of no running task', () => {
+    const terminal = findDef(workloadActions, 'terminal')
+    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: true, rolloutState: null, replicasRunning: 0 })).toBe('agentOffline')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, rolloutState: null, replicasRunning: 0 })).toBe('adminOnly')
   })
 })
 
