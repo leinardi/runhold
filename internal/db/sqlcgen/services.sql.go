@@ -106,6 +106,40 @@ func (q *Queries) GetServiceByID(ctx context.Context, serviceID string) (GetServ
 	return i, err
 }
 
+const listServiceLabels = `-- name: ListServiceLabels :many
+SELECT services.service_id, services.labels FROM services
+`
+
+type ListServiceLabelsRow struct {
+	ServiceID string
+	Labels    sql.NullString
+}
+
+// The labels of every service, without the spec: a container list reads its owning service's
+// runhold.managed from here, and loading spec_json for every service to do it would be waste.
+func (q *Queries) ListServiceLabels(ctx context.Context) ([]ListServiceLabelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceLabels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListServiceLabelsRow{}
+	for rows.Next() {
+		var i ListServiceLabelsRow
+		if err := rows.Scan(&i.ServiceID, &i.Labels); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServices = `-- name: ListServices :many
 SELECT
     services.id, services.service_id, services.agent_id, services.name, services.mode,

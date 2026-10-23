@@ -52,4 +52,21 @@ describe('TaskInstancesSection', () => {
     expect(wrapper.find('.open-hint').text()).toBe('open an instance for full runtime detail →')
     expect(wrapper.find('.ct').text()).toBe('2')
   })
+
+  // Swarm reports exit code 0 beside a running container; only an ended task has an exit code.
+  it('shows an exit code only for a task that has ended', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'traefik',
+        instances: [
+          task({ currentState: 'running', exitCode: 0 }),
+          task({ taskId: 'task-2', slot: 2, currentState: 'failed', desiredState: 'shutdown', exitCode: 3 }),
+        ],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    const health = wrapper.findAll('tbody tr').map((row) => row.find('[data-label="Health / error"]').text())
+    expect(health).toEqual(['—', 'exit 3'])
+  })
 })

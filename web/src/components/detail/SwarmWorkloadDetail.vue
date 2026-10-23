@@ -196,19 +196,6 @@ const networks = computed(() => serviceNetworks(serviceInspect.value, networkNam
 const configNames = computed(() => serviceConfigNames(serviceInspect.value))
 const secretNames = computed(() => serviceSecretNames(serviceInspect.value))
 
-// Derive service status from replicas + updateState
-// fallow-ignore-next-line complexity
-const serviceStatus = computed(() => {
-  const svc = props.service
-  const running = svc.replicasRunning ?? 0
-  const desired = svc.replicasDesired ?? 0
-  if (desired === 0) return 'paused' as const
-  if (running === desired) return 'running' as const
-  if (running === 0) return 'failed' as const
-
-  return 'pending' as const
-})
-
 const serviceForensics = computed(() => props.service.forensics ?? null)
 
 // Most urgent first; the rules are workloadSignals.ts's.
@@ -218,7 +205,9 @@ const signals = computed(() => swarmSignals({
   reachabilityUnknown: props.reachabilityUnknown,
   inFlight: props.inFlight,
   node: taskNodeNames.value[0] ?? '?',
-  failed: serviceStatus.value === 'failed',
+  // The server's reading, as on a container-backed workload: a pending, complete or updating
+  // service has no running replica either, and is not failed.
+  failed: props.workload.status === 'failed',
   service: props.service,
   tasks: tasks.value,
   logDriver: logDriver.value,

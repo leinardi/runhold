@@ -33,7 +33,7 @@ import {
 } from '@lucide/vue'
 import type { Container } from '@/api/containers'
 import type { ContainerActionStates } from '@/composables/useContainerDetailActions'
-import { toStatus } from '@/lib/statusMap'
+import { containerStatus } from '@/lib/containerStatus'
 import { ownerType } from '@/components/detail/ownerType'
 import { useToast } from '@/composables/useToast'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
@@ -123,7 +123,7 @@ function handleIdCopied() {
           <span class="typechip lg">{{ owner }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
         </h1>
         <div class="wl-substatus">
-          <StatusBadge :status="toStatus(container.status)" />
+          <StatusBadge :status="containerStatus(container)" />
           <span
             v-if="container.healthStatus"
             class="health-pill"

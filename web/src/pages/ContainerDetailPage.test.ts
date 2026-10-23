@@ -28,6 +28,8 @@ import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { containerStatus } from '@/lib/containerStatus'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
@@ -145,6 +147,34 @@ function kvValue(wrapper: ReturnType<typeof mountPage>, label: string): string {
   expect(idx, `no KV row labelled ${label}`).toBeGreaterThanOrEqual(0)
   return values[idx].text()
 }
+
+// QA-61: the detail page reads a container's state the way its card does, so a start that failed
+// is failed on both, a clean exit is complete on both, and neither says starting for a created one.
+describe('ContainerDetailPage status badge', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+  })
+
+  it.each([
+    ['a start that failed', { status: 'created', exitCode: 127, error: 'exec: not found' }, 'failed'],
+    ['a created container', { status: 'created', exitCode: null, error: null }, 'pending'],
+    ['a clean exit', { status: 'exited', exitCode: 0 }, 'complete'],
+    ['an OOM kill', { status: 'exited', exitCode: 137 }, 'failed'],
+  ] as const)('reads %s as the card does', async (_label, overrides, want) => {
+    const container = { ...containerFixture, ...overrides } as Container
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(container)
+
+    const wrapper = mountPage()
+    await flushPromises()
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+
+    const badges = wrapper.findAllComponents(StatusBadge).map(badge => badge.props('status'))
+    expect(containerStatus(container)).toBe(want)
+    expect(badges.length).toBeGreaterThanOrEqual(2)
+    expect(badges.every(status => status === want), `badges: ${badges.join(', ')}`).toBe(true)
+  })
+})
 
 // The Identity and Node context cards carry controls where the design system does
 // (ContainerDetail.jsx): the IDs copy themselves, and the node is a way to its page, from the card
@@ -584,8 +614,8 @@ describe('ContainerDetailPage parent workload link', () => {
   it('takes siblings from the owning workload, not from another query\'s cache', async () => {
     const unrelated = {
       items: [
-        { containerId: 'ctr-unrelated-1', name: 'unrelated-1' },
-        { containerId: 'ctr-unrelated-2', name: 'unrelated-2' },
+        { containerId: 'ctr-unrelated-1', name: 'unrelated-1', status: 'running' },
+        { containerId: 'ctr-unrelated-2', name: 'unrelated-2', status: 'running' },
       ],
       total: 2,
     }
@@ -595,7 +625,7 @@ describe('ContainerDetailPage parent workload link', () => {
       ...containerFixture, serviceId: 'svc-1',
     }))
     vi.mocked(listContainers).mockResolvedValue({
-      items: [{ containerId: 'ctr-1', name: 'api.1.abcdef123456' }],
+      items: [{ containerId: 'ctr-1', name: 'api.1.abcdef123456', status: 'running' }],
       total: 1,
     } as never)
 

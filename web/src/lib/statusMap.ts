@@ -58,3 +58,12 @@ export function toStatus(raw: string | null | undefined): Status {
   if (s === 'allocated' || s === 'assigned' || s === 'accepted' || s === 'preparing' || s === 'ready') return 'pending'
   return 'pending'
 }
+
+// The Swarm task states a task never leaves, the same set the agent reads an exit code and a finish
+// time from. Swarm reports exit code 0 beside a container that is still running, so an exit code is
+// only shown once the task has reached one of these.
+const TERMINAL_TASK_STATES = new Set(['complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove'])
+
+export function isTerminalTaskState(raw: string | null | undefined): boolean {
+  return TERMINAL_TASK_STATES.has((raw ?? '').toLowerCase())
+}

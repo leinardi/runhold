@@ -74,9 +74,16 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 
 	containerID := ""
 
+	terminal := isTerminalTaskState(task.Status.State)
+
 	if task.Status.ContainerStatus != nil {
-		code := int64(task.Status.ContainerStatus.ExitCode)
-		exitCode = &code
+		// Swarm reports a zero ExitCode for a container that is still running; only a task that has
+		// ended has an exit code to report.
+		if terminal {
+			code := int64(task.Status.ContainerStatus.ExitCode)
+			exitCode = &code
+		}
+
 		containerID = task.Status.ContainerStatus.ContainerID
 	}
 
@@ -99,13 +106,8 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 
 	finishedAt := ""
 
-	switch task.Status.State {
-	case swarm.TaskStateComplete, swarm.TaskStateFailed,
-		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned,
-		swarm.TaskStateRemove:
-		if !task.Status.Timestamp.IsZero() {
-			finishedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
-		}
+	if terminal && !task.Status.Timestamp.IsZero() {
+		finishedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
 	}
 
 	return TaskInfo{
@@ -125,6 +127,18 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 		StartedAt:    startedAt,
 		FinishedAt:   finishedAt,
 		Version:      int64(task.Version.Index), //nolint:gosec // raft index fits int64
+	}
+}
+
+// isTerminalTaskState reports whether a task in this state has ended and will not run again.
+func isTerminalTaskState(state swarm.TaskState) bool {
+	switch state {
+	case swarm.TaskStateComplete, swarm.TaskStateFailed,
+		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned,
+		swarm.TaskStateRemove:
+		return true
+	default:
+		return false
 	}
 }
 

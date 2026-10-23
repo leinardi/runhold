@@ -138,5 +138,10 @@ SELECT
     services.created_at
 FROM services WHERE services.stack = ? ORDER BY services.name ASC;
 
+-- The labels of every service, without the spec: a container list reads its owning service's
+-- runhold.managed from here, and loading spec_json for every service to do it would be waste.
+-- name: ListServiceLabels :many
+SELECT services.service_id, services.labels FROM services;
+
 -- name: DeleteServiceByID :exec
 DELETE FROM services WHERE service_id = ?;

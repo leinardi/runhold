@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { Layers } from '@lucide/vue'
 import type { Task } from '@/api/tasks'
 import { formatDigest } from '@/lib/digest'
-import { toStatus } from '@/lib/statusMap'
+import { isTerminalTaskState, toStatus } from '@/lib/statusMap'
 import { formatUptime } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
 import NodeChip from '@/components/NodeChip.vue'
@@ -120,7 +120,7 @@ function openLabel(task: Task): string {
                 class="mono err-text"
               >{{ task.error }}</span>
               <span
-                v-else-if="task.exitCode != null"
+                v-else-if="task.exitCode != null && isTerminalTaskState(task.currentState)"
                 class="mono"
               >{{ t('workloads.detail.instances.exitCode', { code: task.exitCode }) }}</span>
               <span

@@ -320,7 +320,7 @@ so the state is never conveyed by color alone:
 | Signal | Variant | Trigger |
 | --- | --- | --- |
 | Agent offline | `warn` | A running task's node has agent `offline` (`w.stale`). Carries a "View node" action; all runtime mutating actions disabled. |
-| Workload failed | `danger` | `service.status === 'failed'`. |
+| Workload failed | `danger` | The server's `workload.status === 'failed'`, never re-derived from replica counts: a pending, complete or updating service has no running replica either. |
 | Update in progress | `info` | `service.status === 'updating'`. |
 | Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
 | Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |

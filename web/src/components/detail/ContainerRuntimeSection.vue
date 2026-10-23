@@ -30,7 +30,7 @@ import { ownerType } from '@/components/detail/ownerType'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { toStatus } from '@/lib/statusMap'
+import { containerStatus } from '@/lib/containerStatus'
 
 const props = defineProps<{
   container: Container
@@ -105,7 +105,7 @@ const rows = computed(() => {
     </template>
     <KV :rows="rows">
       <template #state>
-        <StatusBadge :status="toStatus(container.status)" />
+        <StatusBadge :status="containerStatus(container)" />
       </template>
     </KV>
     <div

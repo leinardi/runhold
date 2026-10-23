@@ -1743,3 +1743,38 @@ describe('WorkloadDetailPage back', () => {
     expect(routerMocks.push).not.toHaveBeenCalledWith('/workloads')
   })
 })
+
+// QA-55: a pending, complete or updating service has no running replica either, and is not failed.
+// The banner is the server's status, never a re-derivation from the replica counts.
+describe('WorkloadDetailPage failed banner', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+    sessionMocks.isAdmin.value = false
+  })
+
+  afterEach(async () => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve(workloadFixture))
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+  })
+
+  it.each([
+    ['pending', false],
+    ['complete', false],
+    ['updating', false],
+    ['failed', true],
+  ])('a %s service with no running replica raises it: %s', async (status, raised) => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() =>
+      Promise.resolve({ ...workloadFixture, status, replicasRunning: 0, replicasDesired: 1 } as never))
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, replicasRunning: 0, replicasDesired: 1 })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text().includes('Workload is failed.')).toBe(raised)
+  })
+})

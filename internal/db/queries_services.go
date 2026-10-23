@@ -161,6 +161,22 @@ func (qrs *Queries) ListServicesByStack(ctx context.Context, stack string) ([]Se
 	return services, nil
 }
 
+// ServiceLabelsByID returns every service's stored label blob keyed by service id, without
+// loading the specs ListServices carries.
+func (qrs *Queries) ServiceLabelsByID(ctx context.Context) (map[string]sql.NullString, error) {
+	rows, err := qrs.generated.ListServiceLabels(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list service labels: %w", err)
+	}
+
+	byID := make(map[string]sql.NullString, len(rows))
+	for idx := range rows {
+		byID[rows[idx].ServiceID] = rows[idx].Labels
+	}
+
+	return byID, nil
+}
+
 // DeleteServiceByID removes the service row with the given id.
 func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) error {
 	err := qrs.generated.DeleteServiceByID(ctx, serviceID)

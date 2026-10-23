@@ -102,6 +102,97 @@ func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 	}
 }
 
+// TestContainerFlags_TaskContainerReadsItsServiceManagedLabel: runhold.managed is declared on the
+// Swarm service spec, and the task containers Swarm creates from it do not carry it, so a task
+// container is managed when its service is. A task container whose service row is gone, and a
+// container with no service, fall back to their own labels.
+func TestContainerFlags_TaskContainerReadsItsServiceManagedLabel(t *testing.T) {
+	t.Parallel()
+
+	const (
+		managed   = `{"runhold.managed":"true"}`
+		unmanaged = `{"runhold.managed":"false"}`
+	)
+
+	cases := []struct {
+		name             string
+		serviceLabels    string // empty: no service row
+		containerLabels  string
+		swarmServiceID   string
+		wantUnmanagedTag bool
+	}{
+		{
+			name:           "task container of a managed service",
+			serviceLabels:  managed,
+			swarmServiceID: "svc-1",
+		},
+		{
+			name:             "task container of an unmanaged service, even with its own label",
+			serviceLabels:    unmanaged,
+			containerLabels:  managed,
+			swarmServiceID:   "svc-1",
+			wantUnmanagedTag: true,
+		},
+		{
+			name:            "task container whose service row is gone reads its own labels",
+			containerLabels: managed,
+			swarmServiceID:  "svc-gone",
+		},
+		{
+			name:             "task container whose service row is gone, without its own label",
+			swarmServiceID:   "svc-gone",
+			wantUnmanagedTag: true,
+		},
+		{
+			name:            "standalone container reads its own labels",
+			serviceLabels:   unmanaged,
+			containerLabels: managed,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := dbtest.Queries(t)
+
+			if tc.serviceLabels != "" {
+				apitest.SeedService(t, queries, &db.UpsertServiceParams{
+					ServiceID: "svc-1",
+					ImageRef:  "nginx:1",
+					Labels:    sql.NullString{String: tc.serviceLabels, Valid: true},
+				})
+			}
+
+			apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+				ContainerID: "ctr-1",
+				ImageRef:    "nginx:1",
+				Status:      "running",
+				Labels: sql.NullString{
+					String: tc.containerLabels,
+					Valid:  tc.containerLabels != "",
+				},
+				SwarmServiceID: sql.NullString{
+					String: tc.swarmServiceID,
+					Valid:  tc.swarmServiceID != "",
+				},
+				CollectedAt: time.Now().UTC().Format(time.RFC3339),
+			})
+
+			flags := containerFlagsFor(t, queries, nil, "ctr-1")
+
+			if got := slices.Contains(flags, "unmanaged-resource"); got != tc.wantUnmanagedTag {
+				t.Errorf(
+					"unmanaged-resource = %v, want %v (flags %v)",
+					got,
+					tc.wantUnmanagedTag,
+					flags,
+				)
+			}
+		})
+	}
+}
+
 // TestContainersList_ComposeFiltersNarrowByIdentity: a Compose service is (agent, project,
 // service), and its detail page asks for exactly that tuple. Filtering on any part of it alone
 // would return another node's project or another project's service — and filtering client-side

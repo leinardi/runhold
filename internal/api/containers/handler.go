@@ -22,6 +22,7 @@ package containers
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -344,6 +345,10 @@ type containerLookups struct {
 	// thing that can settle whether a Compose container is an orphan. Nil when no declaration
 	// authority is available, which suppresses the flag rather than falling back to a guess.
 	composeAuthority *consumers.ComposeAuthority
+	// serviceLabels is each Swarm service's label blob by service id. runhold.managed is declared on
+	// the service spec, not on the task containers Swarm creates from it, so a task container's
+	// managed reading is its service's.
+	serviceLabels map[string]sql.NullString
 }
 
 // loadContainerLookups builds the lookups needed by containerFlags.
@@ -358,7 +363,12 @@ func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups,
 		agentStatusByID[agents[idx].AgentID] = agents[idx].Status
 	}
 
-	lookups := containerLookups{agentStatusByID: agentStatusByID}
+	serviceLabels, err := hdl.queries.ServiceLabelsByID(ctx)
+	if err != nil {
+		return containerLookups{}, fmt.Errorf("list service labels: %w", err)
+	}
+
+	lookups := containerLookups{agentStatusByID: agentStatusByID, serviceLabels: serviceLabels}
 
 	if hdl.projector == nil {
 		return lookups, nil
@@ -392,6 +402,20 @@ func isOrphanedComposeContainer(row *db.Container, lookups containerLookups) boo
 	)
 }
 
+// managedLabels is the label blob that decides whether a container is managed: its Swarm service's
+// when the service row is known, its own otherwise — a standalone or Compose container, or a task
+// container whose service row has already gone.
+func managedLabels(row *db.Container, lookups containerLookups) sql.NullString {
+	if row.SwarmServiceID.Valid {
+		serviceLabels, ok := lookups.serviceLabels[row.SwarmServiceID.String]
+		if ok {
+			return serviceLabels
+		}
+	}
+
+	return row.Labels
+}
+
 // containerFlags computes the runtime drift condition badges for a container (see
 // docs/design_system/components/badges.md — the fixed five-key vocabulary).
 // image-digest-drift and rollback-detected never apply here: per-container update tracking
@@ -399,7 +423,7 @@ func isOrphanedComposeContainer(row *db.Container, lookups containerLookups) boo
 func containerFlags(row *db.Container, lookups containerLookups) []string {
 	var flags []string
 
-	if !labels.Read(labels.DecodeNullJSON(row.Labels), labels.Defaults{}).Managed {
+	if !labels.Read(labels.DecodeNullJSON(managedLabels(row, lookups)), labels.Defaults{}).Managed {
 		flags = append(flags, "unmanaged-resource")
 	}
 

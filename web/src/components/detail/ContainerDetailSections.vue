@@ -37,7 +37,8 @@ import type { Service } from '@/api/services'
 import { useContainerDetailRows } from '@/composables/useContainerDetailRows'
 import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
-import { toStatus } from '@/lib/statusMap'
+import { containerStatus } from '@/lib/containerStatus'
+import { toStatus, type Status } from '@/lib/statusMap'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
@@ -161,7 +162,8 @@ const siblings = computed(() => {
   const result = instances.map(sibling => ({
     id: sibling.containerId,
     label: sibling.name,
-    state: toStatus(sibling.status),
+    // The card's reading, so a sibling's badge here matches the one on its card.
+    state: containerStatus(sibling) as Status,
     node: agents.value.find(agent => agent.agentId === sibling.agentId)?.hostname ?? null,
     isCurrent: sibling.containerId === own.containerId,
     hasContainer: true,

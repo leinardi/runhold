@@ -88,6 +88,11 @@ instead of) the status badge.
 | `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | `unplug` |
 | `agent-offline` | Agent offline | `--badge-agent` | `wifi-off` |
 
+> `unmanaged-resource` reads `runhold.managed` where it is declared. A Swarm task container's
+> answer is its service's labels, since the label sits on the service spec and Swarm does not copy
+> it to the containers it creates; only a task container whose service row is gone, and a
+> standalone or Compose container, read their own labels.
+>
 > `orphaned-compose-container` is emitted from the declared Compose project model only: the
 > container's project must be configured on the node it runs on (`compose_projects`), that node's
 > declarations must be current, and the project must no longer declare the container's service.
