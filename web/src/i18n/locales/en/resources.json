@@ -151,6 +151,7 @@
     "consumers": {
       "typeContainer": "container",
       "typeService": "service",
+      "typeComposeProject": "Compose project",
       "andMore": "{names} +{count} more"
     },
     "removal": {
@@ -195,6 +196,7 @@
         "emptyTitle": "No consumers.",
         "emptyBody": "No workload declares {name}. Removing it affects nothing that is running.",
         "footer": "Derived from the declared workload specs — removal stays blocked while any consumer exists.",
+        "imageFooter": "The services and containers using this reference, one entry per workload. Runhold does not remove images from this view.",
         "openWorkload": "Open {name}"
       },
       "inspect": {

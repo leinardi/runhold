@@ -3845,10 +3845,10 @@ export interface components {
             /** @description Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns). */
             flags?: ("unmanaged-resource" | "orphaned-compose-container" | "agent-offline")[];
         };
-        /** @description One thing using a resource, by identity only. Heterogeneous by design: a container is observed use, a service is declared use (a service scaled to zero still holds its configs and secrets). */
+        /** @description One thing using a resource, by identity only. Heterogeneous by design: a container is observed use, a service is declared use (a service scaled to zero still holds its configs and secrets), and a `compose-project` is a configured Compose project's declared use. A project is listed only for a resource none of its own containers lists — a stopped project's network or volume — so one workload is never counted twice. Its `id` is `<agentId>/<project>`, and its `name` the project name. */
         ResourceConsumer: {
             /** @enum {string} */
-            type: "container" | "service";
+            type: "container" | "service" | "compose-project";
             id: string;
             name: string;
         };
@@ -4378,8 +4378,10 @@ export interface components {
             anonymous?: boolean | null;
             /** @description Service IDs that use this image reference. */
             usedByServices: string[];
-            /** @description Container IDs that use this image reference. */
+            /** @description Container IDs that use this image reference. A Swarm task's container is left out when its service is listed in `usedByServices`: the service is the workload. */
             usedByContainers: string[];
+            /** @description The same consumers as `usedByServices` and `usedByContainers`, services first, each with its name. One entry per workload: a Swarm task's container is not listed beside its own service. Informational: images have no removal action, and these consumers gate none. */
+            usedBy: components["schemas"]["ResourceConsumer"][];
         };
         RefreshRun: {
             /** @description UUID v4 run identifier. */

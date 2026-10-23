@@ -75,6 +75,9 @@ function toImage(entry: DLImageEntry): Image {
     sizeBytes: parseSize(entry.size),
     usedByServices: consumers.filter(c => c.type === 'service').map(c => c.id),
     usedByContainers: consumers.filter(c => c.type === 'container').map(c => c.id),
+    // Services first, as the controller lists them. demoConsumers names each workload once already,
+    // so there is no task container to drop beside its service.
+    usedBy: [...consumers.filter(c => c.type === 'service'), ...consumers.filter(c => c.type !== 'service')],
   }
 }
 

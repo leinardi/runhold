@@ -333,6 +333,31 @@ func (w *world) addContainer(
 	}
 }
 
+// addComposeContainer adds a running container of a Compose project on agentA.
+func (w *world) addComposeContainer(
+	containerID, project string,
+	nets []wire.ObjectRef,
+	mounts []wire.MountRef,
+) {
+	w.t.Helper()
+
+	err := w.queries.UpsertContainer(w.ctx, &db.UpsertContainerParams{
+		ContainerID:    containerID,
+		AgentID:        sql.NullString{String: agentA, Valid: true},
+		Name:           containerID,
+		ImageRef:       "nginx:1.27",
+		Status:         "running",
+		CollectedAt:    w.now.Format(time.RFC3339),
+		NetworksJSON:   mustJSON(w.t, nets),
+		MountsJSON:     mustJSON(w.t, mounts),
+		ComposeProject: sql.NullString{String: project, Valid: true},
+		ComposeService: sql.NullString{String: "web", Valid: true},
+	})
+	if err != nil {
+		w.t.Fatalf("upsert compose container %q: %v", containerID, err)
+	}
+}
+
 // addTaskContainer adds a Swarm task's container: one carrying its service's ID.
 func (w *world) addTaskContainer(containerID, serviceID string, nets []wire.ObjectRef) {
 	w.t.Helper()

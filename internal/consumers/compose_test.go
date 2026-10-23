@@ -83,6 +83,77 @@ func TestProject_ComposeDeclarationKeepsAStoppedProjectsResourcesInUse(t *testin
 	}
 }
 
+// QA-67: a running project's containers already list what the project declares, so the project is
+// not counted a second time beside them. Its row stands only for a resource none of its containers
+// lists — and another project's container does not hide it.
+func TestProject_ARunningProjectIsNotCountedBesideItsContainers(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.addAgent(agentA, "online", sessA)
+	w.publishesDeclarations(agentA)
+	w.cover(agentA, sessA, wire.KindNetwork, wire.KindContainer, wire.KindVolume)
+	w.bindNonSwarm(agentA)
+
+	w.addLabeledNetwork("net-backend", "media_backend", agentA, "local", map[string]string{
+		composelabels.Project: "media",
+		composelabels.Network: "backend",
+	})
+	w.addLabeledNetwork("net-cache", "media_cache", agentA, "local", map[string]string{
+		composelabels.Project: "media",
+		composelabels.Network: "cache",
+	})
+	w.addLabeledVolume("media_data", agentA, map[string]string{
+		composelabels.Project: "media",
+		composelabels.Volume:  "data",
+	})
+
+	w.addComposeContainer(
+		"ctr-web",
+		"media",
+		[]wire.ObjectRef{
+			{ID: "net-backend"},
+		},
+		[]wire.MountRef{{Type: "volume", Name: "media_data"}},
+	)
+	// Another project's container on the cache network says nothing about media's own use of it.
+	w.addComposeContainer("ctr-other", "other", []wire.ObjectRef{{ID: "net-cache"}}, nil)
+
+	w.declareCompose(agentA, sessA, 1, true, db.ComposeProjectDeclaration{
+		AgentID:     agentA,
+		Project:     "media",
+		NetworkKeys: []string{"backend", "cache"},
+		VolumeKeys:  []string{"data"},
+	})
+
+	projection := w.project()
+
+	types := func(used []consumers.Consumer) []consumers.ConsumerType {
+		out := make([]consumers.ConsumerType, 0, len(used))
+		for _, consumer := range used {
+			out = append(out, consumer.Type)
+		}
+
+		return out
+	}
+
+	if got := types(
+		projection.Networks["net-backend"].UsedBy,
+	); len(got) != 1 ||
+		got[0] != consumers.ConsumerContainer {
+		t.Errorf("backend consumers = %v, want the container alone", got)
+	}
+
+	volume := projection.Volumes[consumers.VolumeKey{VolumeName: "media_data", AgentID: agentA}]
+	if got := types(volume.UsedBy); len(got) != 1 || got[0] != consumers.ConsumerContainer {
+		t.Errorf("volume consumers = %v, want the container alone", got)
+	}
+
+	if got := types(projection.Networks["net-cache"].UsedBy); len(got) != 2 {
+		t.Errorf("cache consumers = %v, want the other project's container and media itself", got)
+	}
+}
+
 func TestProject_ComposeDeclarationsMatchLabelsAndNeverNames(t *testing.T) {
 	t.Parallel()
 

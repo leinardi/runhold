@@ -45,7 +45,7 @@ import PageHead from '@/components/PageHead.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
-import { sortResourceRows, sortRows } from '@/lib/sortRows'
+import { sortResourceRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import {
   CONFIGS,
@@ -236,11 +236,11 @@ const filteredImages = computed(() =>
   ),
 )
 
-// The table sorts by comparing top-level values, so the nested release status and the user count
-// are lifted to them. Rows the API answered nothing about sort together under the empty status
-// rather than pretending to a state.
+// The table sorts by comparing top-level values, so the nested release status is lifted to one.
+// Rows the API answered nothing about sort together under the empty status rather than pretending
+// to a state. Used by sorts on the consumer list's length, as on every other tab.
 const imageRows = computed(() =>
-  filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '', usedBy: (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) })),
+  filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '' })),
 )
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
@@ -294,11 +294,7 @@ const sortedSecrets = computed(() =>
   sortResourceRows(filteredSecrets.value, sortKey.value, sortDir.value),
 )
 
-const sortedImages = computed(() =>
-  sortKey.value
-    ? sortRows(imageRows.value, sortKey.value as keyof typeof imageRows.value[0], sortDir.value)
-    : imageRows.value,
-)
+const sortedImages = computed(() => sortResourceRows(imageRows.value, sortKey.value, sortDir.value))
 
 // Each tab's registry entry beside the rows the page already fetched, filtered and sorted for it.
 // Read through getters so only the showing tab's rows are computed, as before.

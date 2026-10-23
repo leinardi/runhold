@@ -40,8 +40,8 @@ import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
 
-/** An image row as the page sorts it: the nested release status and the user count lifted to values. */
-type ImageRow = Image & { releaseStatus: string; usedBy: number }
+/** An image row as the page sorts it: the nested release status lifted to a value. */
+type ImageRow = Image & { releaseStatus: string }
 
 /** Where a re-check stands: running, or done and lingering before it can run again. */
 export type CheckState = 'running' | 'done'
@@ -64,20 +64,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// An image's consumers are recorded as ids, which is all /api/images carries — no safety verdict
-// either, because an image is never removed from this view. The drawer shows what is known rather
-// than inventing names for it.
+// No safety verdict: an image is never removed from this view, so its consumers gate nothing.
 function imageTarget(img: Image): ResourceTarget {
-  return {
-    kind: 'image',
-    id: img.imageRef,
-    name: img.imageRef,
-    subline: img.registry,
-    consumers: [
-      ...(img.usedByServices ?? []).map((id) => ({ type: 'service' as const, id, name: id })),
-      ...(img.usedByContainers ?? []).map((id) => ({ type: 'container' as const, id, name: id })),
-    ],
-  }
+  return { kind: 'image', id: img.imageRef, name: img.imageRef, subline: img.registry, consumers: img.usedBy }
 }
 
 // The evidence behind the Update verdict. Same-as-running is deliberately quiet; a differing digest
@@ -278,7 +267,7 @@ function releasePillClass(status: string): string {
                 :data-label="t('resources.images.col.usedBy')"
                 class="num faint"
               >
-                {{ img.usedBy }}
+                {{ img.usedBy.length }}
               </td>
               <td
                 :data-label="t('resources.images.col.actions')"

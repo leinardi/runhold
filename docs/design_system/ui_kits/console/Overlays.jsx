@@ -1010,8 +1010,9 @@ function ResourceConsumers({ res, data, onOpenWorkload }) {
               <Icon name="arrow-up-right" size={14} className="faint" />
             </button>
         ))}
-        <div className="rescon-f"><Icon name="info" size={13} />Derived from the declared workload specs — removal stays blocked while any consumer
-          exists.
+        <div className="rescon-f"><Icon name="info" size={13} />{res.kind === "image"
+            ? "The services and containers using this reference, one entry per workload. Runhold does not remove images from this view."
+            : "Derived from the declared workload specs — removal stays blocked while any consumer exists."}
         </div>
       </div>
   );

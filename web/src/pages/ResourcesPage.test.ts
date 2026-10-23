@@ -132,7 +132,7 @@ const resourceFixtures = {
     createdAt: '2026-01-01T00:00:00Z',
     ...safeConsumerBlock,
   })],
-  images: [{ imageRef: 'registry.example/app:latest' }],
+  images: [{ imageRef: 'registry.example/app:latest', usedBy: [] }],
 }
 
 // attach: shortcut registrations are located by where they sit in the document, so a page that is
@@ -529,7 +529,7 @@ describe('ResourcesPage consumer safety', () => {
   // Every tab states its item count, Images included, whichever tab is open.
   it('counts the images while another tab is open', async () => {
     startTab = 'volumes'
-    queryItems.images = [{ imageRef: 'a:1' }, { imageRef: 'b:1' }]
+    queryItems.images = [{ imageRef: 'a:1', usedBy: [] }, { imageRef: 'b:1', usedBy: [] }]
 
     const imagesTab = (await mountPage()).findAll('button.tab').find((b) => b.text().includes('Images'))!
     expect(imagesTab.text()).toContain('2')
@@ -920,6 +920,7 @@ describe('ResourcesPage image release and size columns', () => {
       release: { status: 'major-available', runningTag: '1.2.3', candidates: [] },
       usedByServices: [],
       usedByContainers: [],
+      usedBy: [],
     },
     {
       imageRef: 'registry.example/other:2.0.0',
@@ -928,6 +929,7 @@ describe('ResourcesPage image release and size columns', () => {
       release: { status: 'none', runningTag: '2.0.0', candidates: [] },
       usedByServices: [],
       usedByContainers: [],
+      usedBy: [],
     },
   ]
 
@@ -1003,10 +1005,28 @@ describe('ResourcesPage image release and size columns', () => {
     ])
   })
 
-  it('sorts Used by on the count of services and containers', async () => {
+  // Used by counts the named consumer list, one entry per workload. The ID arrays still list a task
+  // container the server folded into its service, so counting them would count one workload twice.
+  it('sorts Used by on the count of named consumers', async () => {
     queryItems.images = [
-      { ...imageRows[0], imageRef: 'a:1', usedByServices: ['s1', 's2'], usedByContainers: ['c1'] },
-      { ...imageRows[0], imageRef: 'b:1', usedByServices: [], usedByContainers: ['c2'] },
+      {
+        ...imageRows[0],
+        imageRef: 'a:1',
+        usedByServices: ['s1', 's2'],
+        usedByContainers: ['c1'],
+        usedBy: [
+          { type: 'service', id: 's1', name: 'api' },
+          { type: 'service', id: 's2', name: 'worker' },
+          { type: 'container', id: 'c1', name: 'cron' },
+        ],
+      },
+      {
+        ...imageRows[0],
+        imageRef: 'b:1',
+        usedByServices: ['s3'],
+        usedByContainers: ['c2', 'c3'],
+        usedBy: [{ type: 'service', id: 's3', name: 'web' }],
+      },
     ]
 
     const wrapper = await mountPage()
@@ -1063,6 +1083,7 @@ describe('ResourcesPage image check evidence', () => {
       lastSuccessAt: '2026-09-01T10:00:00Z',
       usedByServices: [],
       usedByContainers: [],
+      usedBy: [],
     },
     {
       imageRef: 'registry.example/moved:1.0.0',
@@ -1074,6 +1095,7 @@ describe('ResourcesPage image check evidence', () => {
       lastSuccessAt: '2026-09-01T10:00:00Z',
       usedByServices: [],
       usedByContainers: [],
+      usedBy: [],
     },
     {
       imageRef: 'registry.example/blind:1.0.0',
@@ -1085,6 +1107,7 @@ describe('ResourcesPage image check evidence', () => {
       lastCheckAt: '2026-09-01T10:00:00Z',
       usedByServices: [],
       usedByContainers: [],
+      usedBy: [],
     },
   ]
 
@@ -1303,6 +1326,7 @@ describe('ResourcesPage keyboard list navigation', () => {
     queryItems.images = [{
       imageRef: 'registry.example/app:latest',
       nodes: [{ nodeId: 'n1' }, { nodeId: 'n2' }],
+      usedBy: [],
     }]
 
     const imagesPage = await mountPage(true)

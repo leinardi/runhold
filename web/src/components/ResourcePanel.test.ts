@@ -96,6 +96,34 @@ describe('ResourcePanel', () => {
     expect(text()).toContain('web')
   })
 
+  // A Compose project is listed only while none of its containers lists the resource — a stopped
+  // project's network — so there is no container to open: the link is the project's workloads.
+  it('labels a Compose project consumer and links to its workloads', async () => {
+    mountDrawer({
+      target: target({ consumers: [{ type: 'compose-project', id: 'agent-1/media stack', name: 'media stack' }] }),
+      mode: 'consumers',
+    })
+    await flushPromises()
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.rescon__row')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/workloads?project=media%20stack'])
+    expect(links[0]!.querySelector('.rescon__type')!.textContent).toBe('Compose project')
+  })
+
+  // An image is never removed from the Images tab, so its footer cannot promise that removal stays
+  // blocked; every other kind keeps that promise.
+  it.each([
+    { kind: 'image' as const, shown: 'Runhold does not remove images', hidden: 'removal stays blocked' },
+    { kind: 'network' as const, shown: 'removal stays blocked', hidden: 'Runhold does not remove images' },
+  ])('gives the $kind consumer list its own footer', async ({ kind, shown, hidden }) => {
+    mountDrawer({ target: target({ kind }), mode: 'consumers' })
+    await flushPromises()
+
+    const footer = document.querySelector('.rescon__foot')!.textContent ?? ''
+    expect(footer).toContain(shown)
+    expect(footer).not.toContain(hidden)
+  })
+
   // The controller attributes a Swarm task's container to its service, so a network that service's
   // task is attached to arrives as one consumer. The heading counts what the list shows — one
   // workload, linked to the service rather than to its task.

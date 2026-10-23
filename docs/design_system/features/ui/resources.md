@@ -122,8 +122,10 @@ Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Ac
 > container attachments with Swarm service references. A Swarm task's container counts as its
 > service, so a service and its tasks are one consumer; a task container whose service is gone stays
 > a container consumer. Missing, stale, or offline-agent inventory renders safety as **Unknown**,
-> never as safe. Compose project-level declarations arrive in v0.6 Phase 6.2, so a network declared
-> only by a fully-stopped Compose project still reads as unused until then.
+> never as safe. A configured Compose project's declared networks count too, under a **Compose
+> project** consumer that links to the Workloads list filtered to that project. It is listed only
+> when no container of the project lists the network — a project whose containers are gone still
+> holds it — so a running project is counted once, as its containers. Volumes follow the same rule.
 
 Actions: Inspect · Show consumers (attached containers and services) · Remove if unused — see
 [Shared actions](#shared-actions).
@@ -163,7 +165,9 @@ Actions: Inspect (metadata only) · Show consumers · Remove if unused — see
 Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest,
 Remote digest, Last checked, Used by, Actions. Every column sorts except Running digest, Remote
 digest and Actions: a digest is a hash, and its order means nothing. Release sorts on its status,
-Used by on its count.
+Used by on its count. **Used by** counts one consumer per workload: a Swarm task's container is not
+counted beside its own service. **Show consumers** names each one; its footer says the list is
+informational, because an image has no Remove for its consumers to block.
 
 **Release** and **Update state** answer different questions and are deliberately separate columns:
 the update state says whether the tag this reference already runs has moved, the release state

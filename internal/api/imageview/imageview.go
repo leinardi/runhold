@@ -33,8 +33,10 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/consumerview"
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/composeplan"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
@@ -96,6 +98,9 @@ type ImageJSON struct {
 	Release          *releaseview.ReleaseJSON `json:"release,omitempty"`
 	UsedByServices   []string                 `json:"usedByServices"`
 	UsedByContainers []string                 `json:"usedByContainers"`
+	// UsedBy names what UsedByServices and UsedByContainers list by ID, services first: an ID is a
+	// string nobody recognizes, and the row's consumers are read by name.
+	UsedBy []consumerview.Consumer `json:"usedBy"`
 }
 
 // List returns one aggregate row per base reference tracked across services and containers, sorted
@@ -219,10 +224,28 @@ func buildImageAggregates(
 ) []ImageJSON {
 	agg := make(map[string]*ImageJSON)
 
+	// The services each row lists, so a Swarm task's container is not listed again beside its own
+	// service: the service is the workload, and listing both counts one workload twice.
+	listedServices := make(map[*ImageJSON]map[string]bool)
+
 	for idx := range services {
 		svc := &services[idx]
 		img := getOrCreateAggregate(agg, svc.ImageRef)
 		img.UsedByServices = append(img.UsedByServices, svc.ServiceID)
+		img.UsedBy = append(
+			img.UsedBy,
+			consumerview.Consumer{
+				Type: string(consumers.ConsumerService),
+				ID:   svc.ServiceID,
+				Name: svc.Name,
+			},
+		)
+
+		if listedServices[img] == nil {
+			listedServices[img] = make(map[string]bool)
+		}
+
+		listedServices[img][svc.ServiceID] = true
 
 		// Shown, never compared: a row can hold workloads on several digests, and each one's state
 		// is derived from its own.
@@ -232,24 +255,7 @@ func buildImageAggregates(
 		}
 	}
 
-	for idx := range containers {
-		cnt := &containers[idx]
-		// A container whose reference is its image ID names no image anyone could pull; as a row it
-		// would read as docker.io/library/sha256. An agent that keeps the declared reference never
-		// reports one; an older agent, or a container run from an ID, still can.
-		if imagecheck.NamesNoRepository(cnt) {
-			continue
-		}
-
-		img := getOrCreateAggregate(agg, cnt.ImageRef)
-		img.UsedByContainers = append(img.UsedByContainers, cnt.ContainerID)
-
-		// Bare, like a service's: the row keeps the repo digest the agent picked from RepoDigests.
-		if img.RunningDigest == nil && cnt.ImageDigest.Valid && cnt.ImageDigest.String != "" {
-			digest := image.DigestOf(cnt.ImageDigest.String)
-			img.RunningDigest = &digest
-		}
-	}
+	addContainerRows(agg, containers, listedServices)
 
 	// checks is keyed by the reference the engine actually resolved and checked (imagecheck
 	// persistCheck), which can differ from a workload's declared ImageRef under a
@@ -541,6 +547,48 @@ func orEmptyStrings(values []string) []string {
 	return values
 }
 
+// addContainerRows adds each container to its image's row. listedServices holds the services each
+// row already lists, so a Swarm task's container is not listed again beside its own service.
+func addContainerRows(
+	agg map[string]*ImageJSON,
+	containers []db.Container,
+	listedServices map[*ImageJSON]map[string]bool,
+) {
+	for idx := range containers {
+		cnt := &containers[idx]
+		// A container whose reference is its image ID names no image anyone could pull; as a row it
+		// would read as docker.io/library/sha256. An agent that keeps the declared reference never
+		// reports one; an older agent, or a container run from an ID, still can.
+		if imagecheck.NamesNoRepository(cnt) {
+			continue
+		}
+
+		img := getOrCreateAggregate(agg, cnt.ImageRef)
+
+		// Bare, like a service's: the row keeps the repo digest the agent picked from RepoDigests.
+		// Read before the consumer skip below: a task container still knows its digest when its
+		// service's spec does not.
+		if img.RunningDigest == nil && cnt.ImageDigest.Valid && cnt.ImageDigest.String != "" {
+			digest := image.DigestOf(cnt.ImageDigest.String)
+			img.RunningDigest = &digest
+		}
+
+		if cnt.SwarmServiceID.Valid && listedServices[img][cnt.SwarmServiceID.String] {
+			continue
+		}
+
+		img.UsedByContainers = append(img.UsedByContainers, cnt.ContainerID)
+		img.UsedBy = append(
+			img.UsedBy,
+			consumerview.Consumer{
+				Type: string(consumers.ConsumerContainer),
+				ID:   cnt.ContainerID,
+				Name: cnt.Name,
+			},
+		)
+	}
+}
+
 // getOrCreateAggregate is the row for a reference's base reference, so every spelling of one image
 // lands on one row.
 func getOrCreateAggregate(agg map[string]*ImageJSON, imageRef string) *ImageJSON {
@@ -557,6 +605,7 @@ func getOrCreateAggregate(agg map[string]*ImageJSON, imageRef string) *ImageJSON
 		Nodes:            []NodePlatformJSON{},
 		UsedByServices:   []string{},
 		UsedByContainers: []string{},
+		UsedBy:           []consumerview.Consumer{},
 	}
 
 	parsed, parseErr := image.Parse(row)

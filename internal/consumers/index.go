@@ -55,6 +55,10 @@ type consumerIndex struct {
 	// seen deduplicates: the same consumer can reach one resource by more than one route (a
 	// service declaring a network by name that also resolves through an endpoint, say).
 	seen map[dedupKey]bool
+
+	// projectContainers is each Compose project's containers, by agent and project, so a project
+	// whose own containers already list a resource is not listed a second time beside them.
+	projectContainers map[string]map[string]bool
 }
 
 type dedupKey struct {
@@ -66,12 +70,13 @@ type dedupKey struct {
 // resolve to a real resource.
 func buildConsumerIndex(snap *snapshot) *consumerIndex {
 	idx := &consumerIndex{
-		networks:         make(map[string][]Consumer),
-		volumes:          make(map[VolumeKey][]Consumer),
-		configs:          make(map[string][]Consumer),
-		secrets:          make(map[string][]Consumer),
-		composeUnmatched: make(map[unmatchedKey]string),
-		seen:             make(map[dedupKey]bool),
+		networks:          make(map[string][]Consumer),
+		volumes:           make(map[VolumeKey][]Consumer),
+		configs:           make(map[string][]Consumer),
+		secrets:           make(map[string][]Consumer),
+		composeUnmatched:  make(map[unmatchedKey]string),
+		seen:              make(map[dedupKey]bool),
+		projectContainers: make(map[string]map[string]bool),
 	}
 
 	idx.addContainerConsumers(snap)
@@ -106,7 +111,7 @@ func (idx *consumerIndex) addComposeConsumers(snap *snapshot) {
 			Type: ConsumerComposeProject,
 			// Scoped by agent, because two agents may each run a project of the same name and they
 			// are different projects: one node's `media` is not the other's.
-			ID:   declared.AgentID + "/" + declared.Project,
+			ID:   projectConsumerID(declared.AgentID, declared.Project),
 			Name: declared.Project,
 		}
 
@@ -134,10 +139,12 @@ func (idx *consumerIndex) addComposeConsumers(snap *snapshot) {
 			}
 
 			for _, volumeName := range names {
-				idx.addVolume(
-					VolumeKey{VolumeName: volumeName, AgentID: declared.AgentID},
-					consumer,
-				)
+				volume := VolumeKey{VolumeName: volumeName, AgentID: declared.AgentID}
+				if idx.listsProjectContainer(idx.volumes[volume], consumer.ID) {
+					continue
+				}
+
+				idx.addVolume(volume, consumer)
 			}
 		}
 	}
@@ -164,13 +171,49 @@ func (idx *consumerIndex) matchNetworks(
 
 	for _, key := range lookups {
 		for _, networkID := range networks[key] {
-			idx.addNetwork(networkID, consumer)
-
 			matched = true
+
+			if idx.listsProjectContainer(idx.networks[networkID], consumer.ID) {
+				continue
+			}
+
+			idx.addNetwork(networkID, consumer)
 		}
 	}
 
 	return matched
+}
+
+// projectConsumerID is a Compose project's consumer identity: scoped by agent, since one node's
+// `media` is not another's.
+func projectConsumerID(agentID, project string) string {
+	return agentID + "/" + project
+}
+
+func (idx *consumerIndex) noteProjectContainer(projectID, containerID string) {
+	members := idx.projectContainers[projectID]
+	if members == nil {
+		members = make(map[string]bool)
+		idx.projectContainers[projectID] = members
+	}
+
+	members[containerID] = true
+}
+
+// listsProjectContainer reports whether a resource's consumers already include one of the project's
+// own containers. The project's declaration is then the same use those containers show, and a
+// second row for the project would count one workload twice; the project row stands only for a
+// resource no container of it lists, which is a stopped project's declared use.
+func (idx *consumerIndex) listsProjectContainer(consumers []Consumer, projectID string) bool {
+	members := idx.projectContainers[projectID]
+
+	for _, consumer := range consumers {
+		if consumer.Type == ConsumerContainer && members[consumer.ID] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // unmatched records that a declared key names an object nothing here can identify.
@@ -323,6 +366,14 @@ func (idx *consumerIndex) addContainerConsumers(snap *snapshot) {
 		cont := &snap.containers[cIdx]
 		consumer := containerConsumer(cont, services)
 		agentID := cont.AgentID.String
+
+		if consumer.Type == ConsumerContainer && cont.ComposeProject.Valid &&
+			cont.ComposeProject.String != "" {
+			idx.noteProjectContainer(
+				projectConsumerID(agentID, cont.ComposeProject.String),
+				consumer.ID,
+			)
+		}
 
 		for _, ref := range decodeObjectRefs(cont.NetworksJSON) {
 			for _, networkID := range snap.resolveNetworkRef(ref, agentID) {

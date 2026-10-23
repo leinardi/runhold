@@ -667,12 +667,15 @@ components:
       description: >-
         One thing using a resource, by identity only. Heterogeneous by design: a container is
         observed use, a service is declared use (a service scaled to zero still holds its configs
-        and secrets).
+        and secrets), and a `compose-project` is a configured Compose project's declared use. A
+        project is listed only for a resource none of its own containers lists — a stopped
+        project's network or volume — so one workload is never counted twice. Its `id` is
+        `<agentId>/<project>`, and its `name` the project name.
       required: [type, id, name]
       properties:
         type:
           type: string
-          enum: [container, service]
+          enum: [container, service, compose-project]
         id:
           type: string
         name:
@@ -1748,7 +1751,7 @@ components:
 
     Image:
       type: object
-      required: [imageRef, registry, repository, platforms, usedByServices, usedByContainers]
+      required: [imageRef, registry, repository, platforms, usedByServices, usedByContainers, usedBy]
       properties:
         imageRef:
           type: string
@@ -1880,9 +1883,20 @@ components:
             type: string
         usedByContainers:
           type: array
-          description: Container IDs that use this image reference.
+          description: >-
+            Container IDs that use this image reference. A Swarm task's container is left out when
+            its service is listed in `usedByServices`: the service is the workload.
           items:
             type: string
+        usedBy:
+          type: array
+          description: >-
+            The same consumers as `usedByServices` and `usedByContainers`, services first, each
+            with its name. One entry per workload: a Swarm task's container is not listed beside
+            its own service. Informational: images have no removal action, and these consumers
+            gate none.
+          items:
+            $ref: "#/components/schemas/ResourceConsumer"
 
     RefreshRun:
       type: object

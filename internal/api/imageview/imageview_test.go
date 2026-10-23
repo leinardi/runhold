@@ -1080,3 +1080,80 @@ func TestImagesList_ImageIDReferenceAddsNoRow(t *testing.T) {
 		t.Errorf("usedByContainers = %v, want only the named container", got)
 	}
 }
+
+// TestImagesList_UsedByNamesEachWorkloadOnce: a Swarm task's container is its service's, so it is
+// not listed again beside the service, and the row names its consumers rather than listing IDs. A
+// task container whose service is not listed, and a standalone container, stay containers.
+func TestImagesList_UsedByNamesEachWorkloadOnce(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	apitest.SeedService(
+		t,
+		queries,
+		&db.UpsertServiceParams{ServiceID: "svc-bash", Name: "rhlab_bash", ImageRef: "bash:5.2"},
+	)
+
+	// Only the task container knows the digest: left out of the consumers, it is still where the
+	// row's running digest comes from when its service's spec carries none.
+	for _, seed := range []struct{ id, name, service, digest string }{
+		{id: "ctr-task", name: "rhlab_bash.1.abc", service: "svc-bash", digest: "bash@sha256:aaaa"},
+		{id: "ctr-orphan-task", name: "gone.1.def", service: "svc-gone"},
+		{id: "ctr-solo", name: "solo-bash"},
+	} {
+		apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+			ContainerID:    seed.id,
+			Name:           seed.name,
+			ImageRef:       "bash:5.2",
+			Status:         "running",
+			SwarmServiceID: sql.NullString{String: seed.service, Valid: seed.service != ""},
+			ImageDigest:    sql.NullString{String: seed.digest, Valid: seed.digest != ""},
+		})
+	}
+
+	type consumer struct {
+		Type string `json:"type"`
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+
+	resp := listImages[struct {
+		UsedByServices   []string   `json:"usedByServices"`
+		UsedByContainers []string   `json:"usedByContainers"`
+		UsedBy           []consumer `json:"usedBy"`
+		RunningDigest    *string    `json:"runningDigest"`
+	}](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d, want 1", len(resp.Items))
+	}
+
+	row := resp.Items[0]
+
+	if !reflect.DeepEqual(row.UsedByServices, []string{"svc-bash"}) {
+		t.Errorf("usedByServices = %v", row.UsedByServices)
+	}
+
+	if !reflect.DeepEqual(row.UsedByContainers, []string{"ctr-orphan-task", "ctr-solo"}) {
+		t.Errorf(
+			"usedByContainers = %v, want the task of the listed service left out",
+			row.UsedByContainers,
+		)
+	}
+
+	want := []consumer{
+		{Type: "service", ID: "svc-bash", Name: "rhlab_bash"},
+		{Type: "container", ID: "ctr-orphan-task", Name: "gone.1.def"},
+		{Type: "container", ID: "ctr-solo", Name: "solo-bash"},
+	}
+	if !reflect.DeepEqual(row.UsedBy, want) {
+		t.Errorf("usedBy = %+v, want %+v", row.UsedBy, want)
+	}
+
+	if row.RunningDigest == nil || *row.RunningDigest != "sha256:aaaa" {
+		t.Errorf(
+			"runningDigest = %v, want the left-out task container's sha256:aaaa",
+			row.RunningDigest,
+		)
+	}
+}

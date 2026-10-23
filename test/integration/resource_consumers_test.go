@@ -22,6 +22,8 @@
 package integration_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -31,6 +33,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/composeprobe"
+	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/testenv"
 	"github.com/leinardi/runhold/test/integration/fixtures"
 )
@@ -204,6 +208,127 @@ func TestResources_ConsumerInventory(t *testing.T) {
 	})
 	require.True(t, volUnknown,
 		"the volume must flip to unknown within %s of the agent stopping", inventoryWait)
+}
+
+// consumerProject declares a network and a volume, the two resources a Compose project can hold
+// on its own once its containers are gone.
+const consumerProject = `services:
+  web:
+    image: ` + composeAppImage + `
+    command: ["sleep", "600"]
+    volumes: ["data:/data"]
+volumes:
+  data: {}
+`
+
+// TestResources_ComposeProjectCountedOnce runs a configured Compose project through both of its
+// states on a real daemon. With its containers removed, the project itself holds its network and
+// volume, named as a compose-project consumer. Brought back up, the container is the one consumer of
+// each: the project is the same workload as its container, and listing both would count it twice.
+//
+// The removed state comes first on purpose: it is what proves the agent's declarations reached the
+// controller, without which the project's absence in the running state would prove nothing.
+func TestResources_ComposeProjectCountedOnce(t *testing.T) {
+	requireCluster(t)
+
+	// The agent reads the project's files off this host, as in the refresh case.
+	if composeprobe.DetectContainerized("/") {
+		t.Skip("the test process is containerized; a native agent must read the Compose files")
+	}
+
+	plugin, err := composeprobe.RequirePlugin("")
+	if err != nil {
+		t.Skipf("no Compose plugin on this host: %v", err)
+	}
+
+	cli := clusterClient(t)
+	dockerHost := "unix://" + unixProxy(t, cluster.Manager.DockerHost)
+
+	pullTestImage(t, cli, composeAppImage)
+
+	project := testenv.ResourceName(cluster.Spec.EnvID, "consumers")
+	workdir := t.TempDir()
+	err = os.WriteFile(filepath.Join(workdir, "compose.yaml"), []byte(consumerProject), 0o600)
+	require.NoError(t, err, "write the project's Compose file")
+
+	runCompose(t, plugin, project, workdir, dockerHost, "",
+		"up", "--detach", "--pull", "never", "--no-build")
+	t.Cleanup(func() {
+		runComposeAllowFailure(t, plugin, project, workdir, dockerHost, "",
+			"down", "--volumes", "--remove-orphans", "--timeout", "1")
+	})
+
+	// Removed, not stopped: a stopped container still holds its attachment and its mount.
+	runCompose(t, plugin, project, workdir, dockerHost, "", "rm", "--stop", "--force")
+
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
+	projects := map[string]config.ComposeProjectConfig{
+		project: {ProjectName: project, WorkingDir: workdir, ConfigFiles: []string{"compose.yaml"}},
+	}
+	launchComposeAgent(t, fix.baseURL, agentID, rawToken, dockerHost, projects, "")
+
+	netName := project + "_default"
+	volName := project + "_data"
+	projectOnly := func(consumers []resourceConsumerJSON) bool {
+		return len(consumers) == 1 && consumers[0].Type == "compose-project" &&
+			consumers[0].Name == project
+	}
+
+	// --- no container left: the project holds both, under its own name ------------------------
+	require.Truef(
+		t,
+		waitForConsumers(t, fix, netName, volName, projectOnly),
+		"with its containers "+
+			"removed, the project must be the one consumer of its network and volume within %s",
+		inventoryWait,
+	)
+
+	// --- running again: the container is the one consumer, and the project is not counted beside
+	runCompose(t, plugin, project, workdir, dockerHost, "",
+		"up", "--detach", "--pull", "never", "--no-build")
+
+	containerOnly := func(consumers []resourceConsumerJSON) bool {
+		return len(consumers) == 1 && consumers[0].Type == "container"
+	}
+	require.Truef(
+		t,
+		waitForConsumers(t, fix, netName, volName, containerOnly),
+		"a running project's "+
+			"network and volume must list its container alone within %s",
+		inventoryWait,
+	)
+}
+
+// waitForConsumers polls until both the network and the volume list consumers that satisfy want.
+func waitForConsumers(
+	t *testing.T,
+	fix *ctrlFixture,
+	netName, volName string,
+	want func([]resourceConsumerJSON) bool,
+) bool {
+	t.Helper()
+
+	return poll(t, inventoryWait, func() bool {
+		var nets networkListJSON
+
+		var vols volumeListJSON
+
+		fix.get(t, "/api/networks", &nets)
+		fix.get(t, "/api/volumes", &vols)
+
+		netOK, volOK := false, false
+
+		for _, item := range nets.Items {
+			netOK = netOK || (item.Name == netName && want(item.UsedBy))
+		}
+
+		for _, item := range vols.Items {
+			volOK = volOK || (item.VolumeName == volName && want(item.UsedBy))
+		}
+
+		return netOK && volOK
+	})
 }
 
 // createAttachedContainer starts a container joined to netName and mounting volName, so the agent's

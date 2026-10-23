@@ -35,25 +35,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import {
-  Box,
-  Check,
-  EyeOff,
-  FileCog,
-  HardDrive,
-  KeyRound,
-  Layers,
-  Network,
-} from '@lucide/vue'
+import { Check, EyeOff, FileCog, HardDrive, KeyRound, Layers, Network } from '@lucide/vue'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectNetwork, inspectConfig, inspectSecret } from '@/api/swarmResources'
 import { inspectVolume } from '@/api/volumes'
 import { getImage, imageKeys } from '@/api/images'
-import type { components } from '@/api/types.gen'
+import { consumerKind } from '@/lib/resourceConsumer'
 import RuntimePanelFrame from '@/components/runtime/RuntimePanelFrame.vue'
 import type { ResourceTab, ResourceTarget } from '@/lib/runtimePanelTarget'
-
-type ResourceConsumer = components['schemas']['ResourceConsumer']
 
 const props = defineProps<{
   resource: ResourceTarget
@@ -160,13 +149,6 @@ async function copyJson() {
     copied.value = false
   }
 }
-
-// Where a consumer lives. A service is a workload; a standalone container is its own page.
-function consumerTo(consumer: ResourceConsumer): string {
-  return consumer.type === 'service'
-    ? `/workloads/${consumer.id}`
-    : `/containers/${consumer.id}`
-}
 </script>
 
 <template>
@@ -230,24 +212,20 @@ function consumerTo(consumer: ResourceConsumer): string {
           v-for="consumer in target.consumers"
           :key="consumer.type + ':' + consumer.id"
           class="rescon__row"
-          :to="consumerTo(consumer)"
+          :to="consumerKind(consumer).to(consumer)"
           :aria-label="t('resources.drawer.consumers.openWorkload', { name: consumer.name || consumer.id })"
           @click="emit('close')"
         >
           <component
-            :is="consumer.type === 'service' ? Layers : Box"
+            :is="consumerKind(consumer).icon"
             :size="15"
             aria-hidden="true"
           />
           <span class="rescon__name">{{ consumer.name || consumer.id }}</span>
-          <span class="rescon__type">{{
-            consumer.type === 'service'
-              ? t('resources.consumers.typeService')
-              : t('resources.consumers.typeContainer')
-          }}</span>
+          <span class="rescon__type">{{ consumerKind(consumer).label(t) }}</span>
         </RouterLink>
         <p class="rescon__foot">
-          {{ t('resources.drawer.consumers.footer') }}
+          {{ target.kind === 'image' ? t('resources.drawer.consumers.imageFooter') : t('resources.drawer.consumers.footer') }}
         </p>
       </template>
 

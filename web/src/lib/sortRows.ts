@@ -25,7 +25,7 @@ export function nextSortDir(current: SortDir): SortDir {
   return null
 }
 
-export function sortRows<T>(rows: T[], key: keyof T, dir: SortDir): T[] {
+function sortRows<T>(rows: T[], key: keyof T, dir: SortDir): T[] {
   if (!dir) return rows
   return [...rows].sort((a, b) => {
     const av = a[key]
