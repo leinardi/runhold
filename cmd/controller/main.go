@@ -32,6 +32,8 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/apitoken"
+	"github.com/leinardi/runhold/internal/auth/localadmin"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
@@ -95,20 +97,12 @@ func run() error {
 	flag.StringVar(&configPath, "config", "", "path to YAML config file")
 	flag.Parse()
 
-	cfg, err := config.Load(configPath)
+	cfg, err := loadConfig(configPath)
 	if err != nil {
-		return fmt.Errorf("load config: %w", err)
+		return err
 	}
-
-	logger.Configure(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime)
 
 	log := logger.L()
-
-	for _, warning := range cfg.Warnings() {
-		log.Warn(warning)
-	}
-
-	log.Info("runhold controller starting")
 
 	database, err := db.Open(context.Background(), cfg.DB.Path)
 	if err != nil {
@@ -179,6 +173,63 @@ func run() error {
 	<-errCh
 
 	log.Info("controller stopped")
+
+	return nil
+}
+
+// loadConfig loads and validates the configuration, configures the logger from it, and checks the
+// credential files the auth mode reads, so a controller that could authenticate nobody stops before
+// it opens the database.
+func loadConfig(configPath string) (*config.Config, error) {
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("load config: %w", err)
+	}
+
+	logger.Configure(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime)
+
+	log := logger.L()
+
+	for _, warning := range cfg.Warnings() {
+		log.Warn(warning)
+	}
+
+	log.Info("runhold controller starting")
+
+	err = checkAuthFiles(&cfg.Auth)
+	if err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
+}
+
+// checkAuthFiles refuses to start a controller whose credential files cannot authenticate anyone.
+// Validation only checks that the paths are set; a password file that is missing, empty or holds the
+// plaintext password, or a token file that is missing or empty, would otherwise start a controller
+// that rejects every request — or every request carrying that token — with nothing but a Warn to
+// say why. The error names the key and the path, never the content.
+func checkAuthFiles(auth *config.AuthConfig) error {
+	switch auth.Mode {
+	case config.AuthModeLocalAdmin:
+		_, err := localadmin.LoadHash(auth.LocalAdmin.PasswordFile)
+		if err != nil {
+			return fmt.Errorf("auth.local_admin.password_file: %w", err)
+		}
+	case config.AuthModeAPITokens:
+		tokens := make([]apitoken.TokenConfig, 0, len(auth.APITokens))
+		for _, tokenCfg := range auth.APITokens {
+			tokens = append(
+				tokens,
+				apitoken.TokenConfig{Name: tokenCfg.Name, TokenFile: tokenCfg.TokenFile},
+			)
+		}
+
+		_, err := apitoken.LoadTokens(apitoken.Config{Tokens: tokens})
+		if err != nil {
+			return fmt.Errorf("auth.api_tokens: %w", err)
+		}
+	}
 
 	return nil
 }

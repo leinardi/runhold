@@ -24,6 +24,8 @@ package apitoken
 
 import (
 	"crypto/subtle"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -63,7 +65,12 @@ type TokenConfig struct {
 	TokenFile string
 }
 
-type tokenEntry struct {
+// ErrEmptyTokenFile is a token file with nothing in it but whitespace.
+var ErrEmptyTokenFile = errors.New("api token file is empty")
+
+// Token is one configured API token, loaded from its file. The raw value is unexported: it is
+// compared and never read back out.
+type Token struct {
 	name     string
 	role     identity.Role
 	rawToken []byte
@@ -73,7 +80,14 @@ type tokenEntry struct {
 // a Bearer token from the Authorization header (never from the query string).
 // Tokens are read from files at startup; raw values are never logged.
 func Middleware(cfg Config) func(http.Handler) http.Handler {
-	entries := loadEntries(cfg.Tokens)
+	// The controller refuses to start on an unusable token file (LoadTokens in main), so this is the
+	// second lock: a construction path that skipped that check still drops the token, so it
+	// authenticates nobody, while the tokens that did load keep working.
+	entries, loadErr := LoadTokens(cfg)
+	if loadErr != nil {
+		logger.L().
+			Warn("api_token file unusable; token skipped", slog.String("err", loadErr.Error()))
+	}
 
 	gate := cfg.Gate
 	if gate == nil {
@@ -114,33 +128,45 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	}
 }
 
-func loadEntries(tokens []TokenConfig) []tokenEntry {
-	entries := make([]tokenEntry, 0, len(tokens))
+// LoadTokens reads every configured token from its file. A file that cannot be read or holds
+// nothing is an error naming the token and the path, never the content; the error joins every such
+// file, and the tokens that did load are returned beside it.
+func LoadTokens(cfg Config) ([]Token, error) {
+	entries := make([]Token, 0, len(cfg.Tokens))
 
-	for _, tokenCfg := range tokens {
+	var errs []error
+
+	for _, tokenCfg := range cfg.Tokens {
 		data, err := os.ReadFile(tokenCfg.TokenFile)
 		if err != nil {
-			logger.L().Warn("api_token file unreadable; token skipped",
-				slog.String("name", tokenCfg.Name),
-				slog.String("err", err.Error()),
-			)
+			errs = append(errs, fmt.Errorf("api token %q: read token file: %w", tokenCfg.Name, err))
 
 			continue
 		}
 
 		raw := strings.TrimSpace(string(data))
 		if raw == "" {
+			errs = append(
+				errs,
+				fmt.Errorf(
+					"api token %q: %w: %q",
+					tokenCfg.Name,
+					ErrEmptyTokenFile,
+					tokenCfg.TokenFile,
+				),
+			)
+
 			continue
 		}
 
-		entries = append(entries, tokenEntry{
+		entries = append(entries, Token{
 			name:     tokenCfg.Name,
 			role:     tokenCfg.Role,
 			rawToken: []byte(raw),
 		})
 	}
 
-	return entries
+	return entries, errors.Join(errs...)
 }
 
 // extractBearer reads the token from the Authorization header, and only from there. There is no
@@ -153,7 +179,7 @@ func extractBearer(req *http.Request) string {
 	return token
 }
 
-func matchToken(entries []tokenEntry, rawToken string) *tokenEntry {
+func matchToken(entries []Token, rawToken string) *Token {
 	raw := []byte(rawToken)
 
 	for idx := range entries {

@@ -25,6 +25,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -57,6 +58,14 @@ const (
 	cacheMaxClients = 16
 )
 
+var (
+	// ErrEmptyPasswordFile is a password file with nothing in it but whitespace.
+	ErrEmptyPasswordFile = errors.New("password file is empty")
+	// ErrNotBcrypt is a password file whose content is not a bcrypt hash — most often the plaintext
+	// password itself, written where its hash belongs.
+	ErrNotBcrypt = errors.New("password file does not hold a bcrypt hash")
+)
+
 // Config configures the local-admin auth middleware.
 type Config struct {
 	// PasswordFile is the path to a file containing a bcrypt-hashed password.
@@ -75,9 +84,11 @@ type Config struct {
 // Only a password not verified before costs a bcrypt, and only that one asks the gate: the
 // console polls, and a throttle on every request would throttle the operator.
 func Middleware(cfg Config) func(http.Handler) http.Handler {
-	hash, loadErr := loadHash(cfg.PasswordFile)
+	// The controller refuses to start on an unusable file (LoadHash in main), so this is the second
+	// lock: a construction path that skipped that check still rejects every request.
+	hash, loadErr := LoadHash(cfg.PasswordFile)
 	if loadErr != nil {
-		logger.L().Warn("local_admin password file unreadable; all requests will be rejected",
+		logger.L().Warn("local_admin password file unusable; all requests will be rejected",
 			slog.String("err", loadErr.Error()),
 		)
 	}
@@ -93,7 +104,7 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	}
 
 	check := &checker{
-		hash:     []byte(hash),
+		hash:     hash,
 		gate:     gate,
 		compare:  compare,
 		verified: newVerifiedCache(),
@@ -101,7 +112,7 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
-			if loadErr != nil || hash == "" {
+			if loadErr != nil {
 				challenge(resp)
 
 				return
@@ -211,13 +222,27 @@ func challenge(resp http.ResponseWriter) {
 	apierr.WriteUnauthenticated(resp)
 }
 
-func loadHash(path string) (string, error) {
+// LoadHash reads the bcrypt hash local_admin verifies passwords against. A file that cannot be
+// read, holds nothing, or holds something other than a bcrypt hash is an error naming the path and
+// never the content: bcrypt's own parse error quotes the file's first byte, which for a plaintext
+// password written in place of its hash is a byte of the password.
+func LoadHash(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("read password file %q: %w", path, err)
+		return nil, fmt.Errorf("read password file %q: %w", path, err)
 	}
 
-	return strings.TrimSpace(string(data)), nil
+	hash := []byte(strings.TrimSpace(string(data)))
+	if len(hash) == 0 {
+		return nil, fmt.Errorf("%w: %q", ErrEmptyPasswordFile, path)
+	}
+
+	_, costErr := bcrypt.Cost(hash)
+	if costErr != nil {
+		return nil, fmt.Errorf("%w: %q", ErrNotBcrypt, path)
+	}
+
+	return hash, nil
 }
 
 // verifiedCache remembers the one password bcrypt last accepted, as an HMAC under a key drawn at

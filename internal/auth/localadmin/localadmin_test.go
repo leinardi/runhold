@@ -20,11 +20,14 @@
 package localadmin_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -259,6 +262,126 @@ func TestMiddleware_MissingFile(t *testing.T) {
 
 	if got := rec.Header().Get("WWW-Authenticate"); got != realm {
 		t.Errorf("WWW-Authenticate: got %q, want %q", got, realm)
+	}
+}
+
+func writeFile(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "password.hash")
+
+	err := os.WriteFile(path, []byte(content), 0o600)
+	if err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	return path
+}
+
+// LoadHash accepts only a bcrypt hash, and its error names the path but never the content — a
+// plaintext password written where its hash belongs must not reach a log.
+func TestLoadHash(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		path    func(t *testing.T) string
+		wantErr error
+	}{
+		{"bcrypt_hash", writeHashFile, nil},
+		{"bcrypt_hash_with_newline", func(t *testing.T) string {
+			t.Helper()
+
+			hash, err := bcrypt.GenerateFromPassword([]byte("hunter2"), bcrypt.MinCost)
+			if err != nil {
+				t.Fatalf("bcrypt: %v", err)
+			}
+
+			return writeFile(t, string(hash)+"\n")
+		}, nil},
+		{"missing", func(t *testing.T) string {
+			t.Helper()
+
+			return filepath.Join(t.TempDir(), "absent.hash")
+		}, os.ErrNotExist},
+		{"empty", func(t *testing.T) string {
+			t.Helper()
+
+			return writeFile(t, "")
+		}, localadmin.ErrEmptyPasswordFile},
+		{"whitespace", func(t *testing.T) string {
+			t.Helper()
+
+			return writeFile(t, " \n\t")
+		}, localadmin.ErrEmptyPasswordFile},
+		{"plaintext", func(t *testing.T) string {
+			t.Helper()
+
+			return writeFile(t, "hunter2")
+		}, localadmin.ErrNotBcrypt},
+		{"truncated_hash", func(t *testing.T) string {
+			t.Helper()
+
+			return writeFile(t, "$2a$10$abc")
+		}, localadmin.ErrNotBcrypt},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			path := tc.path(t)
+
+			hash, err := localadmin.LoadHash(path)
+			if tc.wantErr == nil {
+				if err != nil || len(hash) == 0 {
+					t.Fatalf("LoadHash = (%q, %v), want a hash", hash, err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("LoadHash error = %v, want %v", err, tc.wantErr)
+			}
+
+			if !strings.Contains(err.Error(), path) {
+				t.Errorf("error %q does not name the path", err)
+			}
+
+			if strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), "'h'") {
+				t.Errorf("error %q quotes the file's content", err)
+			}
+		})
+	}
+}
+
+// An unusable file rejects every request, whatever it holds: the startup check refuses it first,
+// and this is the second lock.
+func TestMiddleware_UnusableFileRejectsEveryRequest(t *testing.T) {
+	t.Parallel()
+
+	for name, content := range map[string]string{"empty": "", "plaintext": "hunter2"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			mw := localadmin.Middleware(localadmin.Config{
+				PasswordFile: writeFile(t, content),
+				Gate:         &fakeGate{},
+				Compare: func(hash, password []byte) error {
+					if bytes.Equal(hash, password) {
+						return nil
+					}
+
+					return bcrypt.ErrMismatchedHashAndPassword
+				},
+			})(http.NotFoundHandler())
+
+			rec := serve(mw, "admin", content)
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("status: got %d, want 401", rec.Code)
+			}
+		})
 	}
 }
 

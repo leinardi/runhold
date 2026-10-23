@@ -161,6 +161,18 @@ token — the console has no token-entry screen — so in this mode the web cons
 automation and scripts can. Pick `local_admin` or `reverse_proxy` for a controller people operate
 through the console. A token-entry screen is later work.
 
+An unusable credential file is a startup error. In `local_admin` mode the controller refuses to
+start when `password_file` cannot be read, is empty, or does not hold a bcrypt hash (the plaintext
+password written where its hash belongs is the usual cause). In `api_tokens` mode it refuses when
+any `token_file` cannot be read or is empty. The error names the key, the token and the path, never
+the file's content. Validation checks only that the paths are set; the files are read once the
+logger is up, before the database is opened.
+
+> **Upgrade notice (breaking).** Earlier versions started with an unreadable, empty or plaintext
+> `local_admin.password_file`, or an unreadable or empty `token_file`, and then rejected every
+> request that needed it, logging only a Warn. Such a deployment ran locked; it now refuses to
+> start until the file holds a bcrypt hash or a token.
+
 A config path passed with `-config` must exist: a missing file is a startup error, not a fall-back
 to defaults. Without `-config`, only defaults and environment variables apply, so
 `RUNHOLD_AUTH__MODE` must be set (for example `RUNHOLD_AUTH__MODE=none` for local development).

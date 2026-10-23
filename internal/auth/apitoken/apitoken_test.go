@@ -21,10 +21,12 @@ package apitoken_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -99,6 +101,80 @@ func writeTokenFile(t *testing.T, token string) string {
 	}
 
 	return path
+}
+
+// LoadTokens refuses a missing or empty token file by naming the token and its path, never any
+// token's content, and still returns the tokens that loaded.
+func TestLoadTokens(t *testing.T) {
+	t.Parallel()
+
+	good := writeTokenFile(t, "good-secret")
+	empty := writeTokenFile(t, " \n")
+	missing := filepath.Join(t.TempDir(), "absent")
+
+	cases := []struct {
+		name       string
+		tokens     []apitoken.TokenConfig
+		wantErr    error
+		wantLoaded int
+		wantNamed  []string
+	}{
+		{"all_good", []apitoken.TokenConfig{{Name: "ci", TokenFile: good}}, nil, 1, nil},
+		{
+			"missing",
+			[]apitoken.TokenConfig{{Name: "ci", TokenFile: missing}},
+			os.ErrNotExist,
+			0,
+			[]string{"ci", missing},
+		},
+		{
+			"empty",
+			[]apitoken.TokenConfig{{Name: "ci", TokenFile: empty}},
+			apitoken.ErrEmptyTokenFile,
+			0,
+			[]string{"ci", empty},
+		},
+		{
+			"one_bad_of_two",
+			[]apitoken.TokenConfig{{Name: "ok", TokenFile: good}, {Name: "bad", TokenFile: empty}},
+			apitoken.ErrEmptyTokenFile,
+			1,
+			[]string{"bad", empty},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			loaded, err := apitoken.LoadTokens(apitoken.Config{Tokens: tc.tokens})
+			if len(loaded) != tc.wantLoaded {
+				t.Errorf("loaded %d tokens, want %d", len(loaded), tc.wantLoaded)
+			}
+
+			if tc.wantErr == nil {
+				if err != nil {
+					t.Fatalf("LoadTokens error = %v, want nil", err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("LoadTokens error = %v, want %v", err, tc.wantErr)
+			}
+
+			for _, want := range tc.wantNamed {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %q", err, want)
+				}
+			}
+
+			if strings.Contains(err.Error(), "good-secret") {
+				t.Errorf("error %q quotes a token", err)
+			}
+		})
+	}
 }
 
 func TestMiddleware_ValidBearerToken(t *testing.T) {
