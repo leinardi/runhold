@@ -26,7 +26,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -112,9 +111,9 @@ func New(
 // offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	query := req.URL.Query()
-	agentID := firstParam(query, "agent_id", "agentId")
-	nodeID := firstParam(query, "node_id", "nodeId")
-	serviceID := firstParam(query, "service_id", "serviceId")
+	agentID := apierr.FirstParam(query, "agent_id", "agentId")
+	nodeID := apierr.FirstParam(query, "node_id", "nodeId")
+	serviceID := apierr.FirstParam(query, "service_id", "serviceId")
 	status := query.Get("status")
 
 	rows, err := hdl.fetchContainers(req, agentID, nodeID, serviceID, status)
@@ -203,22 +202,6 @@ func (hdl *Handler) fetchContainers(
 	}
 
 	return rows, nil
-}
-
-// firstParam reads the first of several spellings that is present.
-//
-// The shipped clients send snake_case while the OpenAPI document has always declared camelCase, so
-// a client generated from the spec sent filters this handler ignored and got the whole inventory
-// back — a wrong answer that looks like a complete one. Both are accepted rather than either being
-// renamed, because renaming breaks whichever half of the callers uses the other spelling.
-func firstParam(query url.Values, names ...string) string {
-	for _, name := range names {
-		if value := query.Get(name); value != "" {
-			return value
-		}
-	}
-
-	return ""
 }
 
 // filterCompose narrows rows to a Compose project and/or service. An empty filter matches

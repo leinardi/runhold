@@ -159,6 +159,8 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 		})
 		require.True(subT, specUpdated,
 			"Docker service spec must reference new digest %s within %s", digest2, inventoryWait)
+
+		assertServiceTasksFilter(subT, fix, floatingSvcID, semverSvcID)
 	})
 
 	t.Run("semver_pinned_without_override_returns_409_policy_blocked", func(subT *testing.T) {
@@ -229,5 +231,54 @@ func postRefreshOverride(
 	if out != nil && resp.StatusCode == wantStatus {
 		err = json.NewDecoder(resp.Body).Decode(out)
 		require.NoError(t, err)
+	}
+}
+
+// assertServiceTasksFilter reads a service's tasks back through /api/tasks in both of the filter's
+// spellings (QA-99): the contract's serviceId and the older service_id must answer the same set,
+// and that set must be this service's alone — a filter the handler ignored would return the other
+// service's tasks too. None of these tasks ever ran (DinD cannot pull from the test registry), so
+// none may carry a start time (QA-72).
+func assertServiceTasksFilter(t *testing.T, fix *ctrlFixture, serviceID, otherServiceID string) {
+	t.Helper()
+
+	type taskList struct {
+		Items []struct {
+			TaskID       string  `json:"taskId"`
+			ServiceID    string  `json:"serviceId"`
+			CurrentState string  `json:"currentState"`
+			StartedAt    *string `json:"startedAt"`
+		} `json:"items"`
+	}
+
+	var camel taskList
+
+	listed := poll(t, inventoryWait, func() bool {
+		fix.get(t, "/api/tasks?serviceId="+serviceID, &camel)
+
+		return len(camel.Items) > 0
+	})
+	require.True(
+		t,
+		listed,
+		"the service's tasks must appear in /api/tasks within %s",
+		inventoryWait,
+	)
+
+	for _, task := range camel.Items {
+		assert.Equal(t, serviceID, task.ServiceID, "serviceId must narrow the list to the service")
+		assert.NotEqual(t, otherServiceID, task.ServiceID)
+
+		if task.CurrentState != "running" {
+			assert.Nil(t, task.StartedAt, "task %s never ran, so it has no start", task.TaskID)
+		}
+	}
+
+	var snake taskList
+
+	fix.get(t, "/api/tasks?service_id="+serviceID, &snake)
+
+	for _, task := range snake.Items {
+		assert.Equal(t, serviceID, task.ServiceID, "service_id must narrow the list too")
 	}
 }

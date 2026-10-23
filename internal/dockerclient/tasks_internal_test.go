@@ -83,3 +83,85 @@ func TestTaskInfoFromSwarm_ExitCodeOnlyOnceTheTaskEnded(t *testing.T) {
 		})
 	}
 }
+
+// TestTaskInfoFromSwarm_StartOnlyWhileRunningAsAsked: Status.Timestamp is when the task entered
+// its current state, so it is a start time only on a snapshot taken while the task ran as Swarm
+// wanted. A running task Swarm has told to shut down carries the time of that order instead.
+func TestTaskInfoFromSwarm_StartOnlyWhileRunningAsAsked(t *testing.T) {
+	t.Parallel()
+
+	stamp := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name      string
+		state     swarm.TaskState
+		desired   swarm.TaskState
+		slot      int // a replicated task has a slot; a global one is placed by node instead
+		wantStart bool
+	}{
+		{
+			name:      "service task running as desired",
+			state:     swarm.TaskStateRunning,
+			desired:   swarm.TaskStateRunning,
+			slot:      1,
+			wantStart: true,
+		},
+		{
+			name:      "replicated-job task running to completion",
+			state:     swarm.TaskStateRunning,
+			desired:   swarm.TaskStateComplete,
+			slot:      1,
+			wantStart: true,
+		},
+		{
+			name:      "global-job task running to completion",
+			state:     swarm.TaskStateRunning,
+			desired:   swarm.TaskStateComplete,
+			wantStart: true,
+		},
+		{
+			name:      "running task told to shut down",
+			state:     swarm.TaskStateRunning,
+			desired:   swarm.TaskStateShutdown,
+			wantStart: false,
+		},
+		{
+			name:      "running task with desired remove",
+			state:     swarm.TaskStateRunning,
+			desired:   swarm.TaskStateRemove,
+			wantStart: false,
+		},
+		{
+			name:      "task still preparing",
+			state:     swarm.TaskStatePreparing,
+			desired:   swarm.TaskStateRunning,
+			wantStart: false,
+		},
+		{
+			name:      "rejected task",
+			state:     swarm.TaskStateRejected,
+			desired:   swarm.TaskStateShutdown,
+			wantStart: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			task := swarm.Task{
+				ID:           "task-1",
+				Slot:         tc.slot,
+				NodeID:       "node-1",
+				DesiredState: tc.desired,
+				Status:       swarm.TaskStatus{State: tc.state, Timestamp: stamp},
+			}
+
+			info := taskInfoFromSwarm(&task, "2026-10-23T12:00:00Z")
+
+			if got := info.StartedAt != ""; got != tc.wantStart {
+				t.Errorf("StartedAt = %q, want recorded: %v", info.StartedAt, tc.wantStart)
+			}
+		})
+	}
+}

@@ -4126,17 +4126,28 @@ paths:
     get:
       tags: [tasks]
       summary: List Swarm tasks
+      description: >-
+        `serviceId`, `nodeId` and `currentState` are accepted in either camelCase (as documented)
+        or snake_case (`service_id`, `node_id`, `current_state`), which is what older clients send;
+        the camelCase spelling wins when both are present. The filters are exclusive, not combined:
+        the first one present, in the order `serviceId`, `nodeId`, `currentState`, is the one
+        applied, and the others are ignored. `serviceId` returns the service's current tasks.
       parameters:
         - name: serviceId
           in: query
+          description: The service whose current tasks to list. Outranks every other filter.
           schema:
             type: string
         - name: nodeId
           in: query
+          description: The node whose tasks to list. Ignored when `serviceId` is present.
           schema:
             type: string
         - name: currentState
           in: query
+          description: >-
+            A Swarm task state to match (`running`, `failed`, ...). Ignored when `serviceId` or
+            `nodeId` is present.
           schema:
             type: string
         - $ref: "#/components/parameters/Limit"

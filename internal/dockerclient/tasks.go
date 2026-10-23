@@ -93,14 +93,16 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 	}
 
 	// Status.Timestamp is when the task entered its *current* state, not when it started
-	// running — a single Task snapshot carries no state-transition history. Only record
-	// startedAt while the task is actually Running; a task observed straight from
-	// preparing/assigned into a terminal state (e.g. rejected) never ran and must not get a
-	// fabricated start event. The DB upsert (tasks.sql) preserves any real startedAt recorded
-	// from an earlier Running snapshot across later terminal-state upserts.
+	// running — a single Task snapshot carries no state-transition history. So a start is
+	// recorded only from a snapshot that can only have been taken while the task ran as asked:
+	// running, with Swarm still wanting it running (or complete, for a job's task). A running task
+	// Swarm has told to shut down or be removed is on its way out, and its timestamp is that
+	// order's, not its start's. A task observed straight from preparing into a terminal state
+	// (rejected) never ran and gets no start at all. The DB upsert (tasks.sql) keeps the first
+	// start it was given.
 	startedAt := ""
 
-	if task.Status.State == swarm.TaskStateRunning && !task.Status.Timestamp.IsZero() {
+	if ranAsAsked(task) && !task.Status.Timestamp.IsZero() {
 		startedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
 	}
 
@@ -128,6 +130,17 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 		FinishedAt:   finishedAt,
 		Version:      int64(task.Version.Index), //nolint:gosec // raft index fits int64
 	}
+}
+
+// ranAsAsked reports whether a task is running with Swarm still wanting it to: desired running, or
+// desired complete for a job's task, which Swarm runs to completion.
+func ranAsAsked(task *swarm.Task) bool {
+	if task.Status.State != swarm.TaskStateRunning {
+		return false
+	}
+
+	return task.DesiredState == swarm.TaskStateRunning ||
+		task.DesiredState == swarm.TaskStateComplete
 }
 
 // isTerminalTaskState reports whether a task in this state has ended and will not run again.

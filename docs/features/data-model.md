@@ -271,11 +271,11 @@ days for completed/failed tasks).
 | `desired_state` | TEXT | NOT NULL | `running`, `shutdown`, etc. |
 | `current_state` | TEXT | NOT NULL | `running`, `failed`, `complete`, `rejected`, etc. |
 | `error` | TEXT |  | Error message if state is failed/rejected. |
-| `exit_code` | INTEGER |  | Container exit code if available. |
+| `exit_code` | INTEGER |  | Container exit code, once the task has reached a terminal state. Null while it runs: Swarm reports 0 beside a running container. |
 | `image` | TEXT | NOT NULL | Image used by this task. |
 | `container_id` | TEXT |  | Docker container ID, if started. |
 | `created_at` | TEXT |  |  |
-| `started_at` | TEXT |  |  |
+| `started_at` | TEXT |  | When the task started: the first start observed, from a snapshot taken while the task ran as Swarm wanted (current `running`, desired `running`, or `complete` for a job's task). A Swarm task runs only once, so a later snapshot never moves it, and a running task told to shut down records none. Null when the task never ran. |
 | `finished_at` | TEXT |  |  |
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
 

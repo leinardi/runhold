@@ -58,11 +58,14 @@ func New(queries *db.Queries) *Handler {
 }
 
 // List handles GET /api/tasks.
-// Query params: service_id, node_id, current_state, limit, offset.
+// Query params: serviceId, nodeId, currentState (each also accepted in snake_case), limit, offset.
+// The filters are exclusive, not combined: the first one present, in that order, is the one
+// applied.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
-	serviceID := req.URL.Query().Get("service_id")
-	nodeID := req.URL.Query().Get("node_id")
-	currentState := req.URL.Query().Get("current_state")
+	query := req.URL.Query()
+	serviceID := apierr.FirstParam(query, "serviceId", "service_id")
+	nodeID := apierr.FirstParam(query, "nodeId", "node_id")
+	currentState := apierr.FirstParam(query, "currentState", "current_state")
 
 	rows, err := hdl.fetchTasks(req, serviceID, nodeID, currentState)
 	if err != nil {

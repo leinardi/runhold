@@ -1380,12 +1380,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Swarm tasks */
+        /**
+         * List Swarm tasks
+         * @description `serviceId`, `nodeId` and `currentState` are accepted in either camelCase (as documented) or snake_case (`service_id`, `node_id`, `current_state`), which is what older clients send; the camelCase spelling wins when both are present. The filters are exclusive, not combined: the first one present, in the order `serviceId`, `nodeId`, `currentState`, is the one applied, and the others are ignored. `serviceId` returns the service's current tasks.
+         */
         get: {
             parameters: {
                 query?: {
+                    /** @description The service whose current tasks to list. Outranks every other filter. */
                     serviceId?: string;
+                    /** @description The node whose tasks to list. Ignored when `serviceId` is present. */
                     nodeId?: string;
+                    /** @description A Swarm task state to match (`running`, `failed`, ...). Ignored when `serviceId` or `nodeId` is present. */
                     currentState?: string;
                     /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
                     limit?: components["parameters"]["Limit"];

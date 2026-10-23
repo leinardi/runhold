@@ -434,10 +434,12 @@ ON CONFLICT(task_id) DO UPDATE SET
     collected_at  = excluded.collected_at,
     version       = excluded.version,
     created_at    = excluded.created_at,
-    -- Preserve a real startedAt recorded from an earlier Running snapshot: a later snapshot
-    -- observing the task already in a terminal state reports no startedAt of its own (see
-    -- dockerclient/tasks.go), and must not erase forensic history of when it actually started.
-    started_at    = COALESCE(excluded.started_at, tasks.started_at),
+    -- The first observed start stands. A Swarm task runs only once, so the earliest Running
+    -- snapshot is the closest Runhold gets to when it started; a later one carries the time of a
+    -- later status change (Status.Timestamp moves with every transition the task reports), and a
+    -- terminal snapshot reports no start at all (see dockerclient/tasks.go). Either would rewrite
+    -- forensic history.
+    started_at    = COALESCE(tasks.started_at, excluded.started_at),
     finished_at   = excluded.finished_at
 WHERE (
         (excluded.version = 0 OR tasks.version = 0)

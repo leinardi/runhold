@@ -47,9 +47,9 @@ export function getTask(taskId: string, signal?: AbortSignal): Promise<Task> {
 
 export function listTasks(params: ListTasksParams = {}, signal?: AbortSignal): Promise<ListTasksResponse> {
   const q = new URLSearchParams()
-  if (params.serviceId) q.set('service_id', params.serviceId)
-  if (params.nodeId) q.set('node_id', params.nodeId)
-  if (params.currentState) q.set('current_state', params.currentState)
+  if (params.serviceId) q.set('serviceId', params.serviceId)
+  if (params.nodeId) q.set('nodeId', params.nodeId)
+  if (params.currentState) q.set('currentState', params.currentState)
   appendListParams(q, params)
   return apiFetch<ListTasksResponse>(listUrl('/api/tasks', q), { signal })
 }

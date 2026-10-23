@@ -1977,6 +1977,58 @@ func TestUpsertTaskRows_VersionOverridesSkewedClock(t *testing.T) {
 	}
 }
 
+// TestUpsertTask_FirstObservedStartStands: a Swarm task runs only once, so the first start
+// recorded is kept. A later snapshot carrying a later start (the time of a later status change) and
+// a terminal one carrying none both leave it alone.
+func TestUpsertTask_FirstObservedStartStands(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	const firstStart = "2026-01-01T00:01:00Z"
+
+	writes := []db.UpsertTaskParams{
+		{
+			CurrentState: "running",
+			DesiredState: "running",
+			Version:      1,
+			CollectedAt:  "2026-01-01T00:02:00Z",
+			StartedAt:    sql.NullString{String: firstStart, Valid: true},
+		},
+		{
+			CurrentState: "running",
+			DesiredState: "running",
+			Version:      2,
+			CollectedAt:  "2026-01-01T00:05:00Z",
+			StartedAt:    sql.NullString{String: "2026-01-01T00:04:00Z", Valid: true},
+		},
+		{
+			CurrentState: "shutdown",
+			DesiredState: "shutdown",
+			Version:      3,
+			CollectedAt:  "2026-01-01T00:09:00Z",
+		},
+	}
+
+	for idx := range writes {
+		writes[idx].TaskID = "task-start"
+		writes[idx].ImageRef = "alpine:3.19"
+
+		err := queries.UpsertTask(ctx, &writes[idx])
+		if err != nil {
+			t.Fatalf("upsert %d: %v", idx, err)
+		}
+
+		task, err := queries.GetTaskByID(ctx, "task-start")
+		if err != nil {
+			t.Fatalf("get task: %v", err)
+		}
+
+		if !task.StartedAt.Valid || task.StartedAt.String != firstStart {
+			t.Errorf("after write %d: started_at = %+v, want %q", idx, task.StartedAt, firstStart)
+		}
+	}
+}
+
 // TestUpsertNodeRows_VersionOverridesSkewedClock mirrors
 // TestUpsertServiceRows_VersionOverridesSkewedClock for nodes.
 func TestUpsertNodeRows_VersionOverridesSkewedClock(t *testing.T) {

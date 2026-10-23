@@ -19,7 +19,10 @@
 
 package apierr
 
-import "net/http"
+import (
+	"net/http"
+	"net/url"
+)
 
 // AgentIDParam reads the agent filter from a request's query string.
 //
@@ -39,6 +42,23 @@ func AgentIDParam(req *http.Request) string {
 	}
 
 	return query.Get("agent_id")
+}
+
+// FirstParam reads the first of several spellings of a query parameter that is present.
+//
+// The shipped clients sent snake_case while the OpenAPI document has always declared camelCase, so
+// a client generated from the spec sent filters a handler ignored and got the whole inventory
+// back — a wrong answer that looks like a complete one. Both are accepted rather than either being
+// renamed, because renaming breaks whichever half of the callers uses the other spelling.
+func FirstParam(query url.Values, names ...string) string {
+	for _, name := range names {
+		value := query.Get(name)
+		if value != "" {
+			return value
+		}
+	}
+
+	return ""
 }
 
 // RespondPage answers a list request with one page of rows: the limit and offset come from the
