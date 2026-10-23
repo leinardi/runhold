@@ -109,6 +109,26 @@ func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
 			wantClass: maintenance.ClassPolicyBlocked,
 		},
 		{
+			// runhold.update=disabled outranks a semver-pinned tag: the check reads monitor, so a
+			// scheduled refresh reports the label as the block, and the override can lift it.
+			name: "disabled label on a semver-pinned tag is policy blocked",
+			check: imagecheck.Result{
+				UpdateState: checkmodel.StateMonitor,
+				Reason:      checkmodel.ReasonUpdateDisabled,
+			},
+			wantClass: maintenance.ClassPolicyBlocked,
+		},
+		{
+			name: "disabled label on a semver-pinned tag with override is eligible",
+			check: imagecheck.Result{
+				UpdateState:  checkmodel.StateMonitor,
+				Reason:       checkmodel.ReasonUpdateDisabled,
+				RemoteDigest: "sha256:new",
+			},
+			override:  true,
+			wantClass: maintenance.ClassEligible,
+		},
+		{
 			name: "monitor with override is eligible",
 			check: imagecheck.Result{
 				UpdateState:  checkmodel.StateMonitor,

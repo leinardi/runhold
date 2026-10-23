@@ -192,12 +192,20 @@ func deriveUpdateState(
 	// floating override is checked against the override (checkmodel.DetermineResolveRef doc), so
 	// classifying off the base ref alone can call a floating, actively-checked image "pinned" and
 	// hide its real state (including a recorded no-credential/auth failure) entirely.
+	//
+	// The order is the label precedence (labels.md): a digest pin first, because the reference
+	// itself names one immutable manifest and no policy changes that; then runhold.update=disabled,
+	// which an operator writes on purpose and which must read as such even on a tag that looks
+	// semver-pinned; then the semver pin itself.
+	var resolveRef image.Ref
 	if parseErr == nil {
-		resolveRef, _ := checkmodel.DetermineResolveRefForTarget(target, &pol, parsed)
+		resolveRef, _ = checkmodel.DetermineResolveRefForTarget(target, &pol, parsed)
 
-		pinState, pinReason, isPinned := pinnedRefState(resolveRef)
-		if isPinned {
-			return pinState, pinPolicySource(&pol, polSrc), pinReason
+		if image.IsDigestPinned(resolveRef) {
+			return checkmodel.StatePinned, pinPolicySource(
+				&pol,
+				polSrc,
+			), "image is digest-pinned with an immutable reference"
 		}
 	}
 
@@ -205,7 +213,14 @@ func deriveUpdateState(
 	// before the label was set must not leak through. This is the one case that legitimately
 	// takes priority over a recorded failure.
 	if pol.Update == labels.UpdateDisabled {
-		return checkmodel.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
+		return checkmodel.StateMonitor, polSrc, checkmodel.ReasonUpdateDisabled
+	}
+
+	if parseErr == nil && image.IsSemverPinned(resolveRef) {
+		return checkmodel.StateSemverPinned, pinPolicySource(&pol, polSrc), fmt.Sprintf(
+			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
+			resolveRef.Tag,
+		)
 	}
 
 	// A recorded registry failure always surfaces, even under monitor-only policy: monitor mode
@@ -238,23 +253,6 @@ func pinPolicySource(pol *labels.Policy, polSrc string) string {
 	}
 
 	return polSrc
-}
-
-// pinnedRefState reports the digest-pinned / semver-pinned state for an already-parsed image
-// reference, and whether either applied.
-func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
-	if image.IsDigestPinned(parsed) {
-		return checkmodel.StatePinned, "image is digest-pinned with an immutable reference", true
-	}
-
-	if image.IsSemverPinned(parsed) {
-		return checkmodel.StateSemverPinned, fmt.Sprintf(
-			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
-			parsed.Tag,
-		), true
-	}
-
-	return "", "", false
 }
 
 // checkDigestState compares a successfully resolved check against the target's running digest,

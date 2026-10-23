@@ -434,6 +434,12 @@ func (eng *Engine) CheckImageForce(
 		gateState = checkmodel.StatePinned
 		result.Reason = "image is digest-pinned with an immutable reference"
 
+	// Before the semver pin, as checkService orders it: the gate restored afterwards is the one
+	// the scheduled check reports.
+	case policy.Update == labels.UpdateDisabled:
+		gateState = checkmodel.StateMonitor
+		result.Reason = checkmodel.ReasonUpdateDisabled
+
 	case image.IsSemverPinned(resolveRef):
 		if policy.UpdateSource != labels.SourceLabel {
 			result.PolicySource = string(labels.SourceInferred)
@@ -444,10 +450,6 @@ func (eng *Engine) CheckImageForce(
 			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 			resolveRef.Tag,
 		)
-
-	case policy.Update == labels.UpdateDisabled:
-		gateState = checkmodel.StateMonitor
-		result.Reason = checkmodel.ReasonUpdateDisabled
 	}
 
 	infos, platformsAuthoritative := eng.platformsFor(ctx, target)
@@ -598,6 +600,18 @@ func (eng *Engine) checkTarget(
 		return result, outcome, nil
 	}
 
+	// runhold.update=disabled outranks a semver-pinned tag (labels.md precedence): the operator
+	// asked for no checks at all, and a pin reading would hide that the label is in force.
+	if policy.Update == labels.UpdateDisabled {
+		result.UpdateState = checkmodel.StateMonitor
+		result.Reason = checkmodel.ReasonUpdateDisabled
+		result.Decision = checkmodel.DecisionForState(result.UpdateState, result.Reason)
+
+		outcome := eng.gatedOutcome(ctx, &result, defaultPlatStr)
+
+		return result, outcome, nil
+	}
+
 	if image.IsSemverPinned(resolveRef) {
 		if policy.UpdateSource != labels.SourceLabel {
 			result.PolicySource = string(labels.SourceInferred)
@@ -608,16 +622,6 @@ func (eng *Engine) checkTarget(
 			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 			resolveRef.Tag,
 		)
-		result.Decision = checkmodel.DecisionForState(result.UpdateState, result.Reason)
-
-		outcome := eng.gatedOutcome(ctx, &result, defaultPlatStr)
-
-		return result, outcome, nil
-	}
-
-	if policy.Update == labels.UpdateDisabled {
-		result.UpdateState = checkmodel.StateMonitor
-		result.Reason = checkmodel.ReasonUpdateDisabled
 		result.Decision = checkmodel.DecisionForState(result.UpdateState, result.Reason)
 
 		outcome := eng.gatedOutcome(ctx, &result, defaultPlatStr)

@@ -268,3 +268,88 @@ func TestDeriveForTarget_EitherDigestOfTheCheckIsCurrent(t *testing.T) {
 		})
 	}
 }
+
+// TestDeriveForTarget_LabelPrecedenceOverPins pins the precedence labels.md states: a digest pin,
+// then runhold.update=disabled, then a semver-pinned tag, then monitor-only. disabled reads as the
+// label it is even on busybox:1.36; monitor-only on the same tag still reads pinned.
+func TestDeriveForTarget_LabelPrecedenceOverPins(t *testing.T) {
+	t.Parallel()
+
+	const digestRef = "busybox@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+
+	tests := []struct {
+		name       string
+		imageRef   string
+		labelsRaw  string
+		wantState  string
+		wantReason string
+	}{
+		{
+			"disabled on a semver-pinned tag",
+			"busybox:1.36",
+			`{"runhold.update":"disabled"}`,
+			checkmodel.StateMonitor,
+			checkmodel.ReasonUpdateDisabled,
+		},
+		{
+			"disabled on a floating tag",
+			"busybox:latest",
+			`{"runhold.update":"disabled"}`,
+			checkmodel.StateMonitor,
+			checkmodel.ReasonUpdateDisabled,
+		},
+		{
+			"disabled on a digest pin",
+			digestRef,
+			`{"runhold.update":"disabled"}`,
+			checkmodel.StatePinned,
+			"",
+		},
+		{
+			"monitor-only on a semver-pinned tag",
+			"busybox:1.36",
+			`{"runhold.update":"monitor-only"}`,
+			checkmodel.StateSemverPinned,
+			"",
+		},
+		{
+			"digest-refresh on a semver-pinned tag",
+			"busybox:1.36",
+			`{"runhold.update":"digest-refresh"}`,
+			checkmodel.StateSemverPinned,
+			"",
+		},
+		{"no label on a semver-pinned tag", "busybox:1.36", "", checkmodel.StateSemverPinned, ""},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := checkmodel.CheckTarget{
+				ID:            "svc-a",
+				Name:          "svc-a",
+				ImageRef:      tc.imageRef,
+				RunningDigest: runningDigest,
+				Labels:        tc.labelsRaw,
+			}
+
+			state, _, reason := imagestate.DeriveForTarget(
+				&target,
+				currentCheck(),
+				nil,
+				labels.Defaults{},
+			)
+
+			assert.Equal(t, tc.wantState, state)
+
+			if tc.wantReason != "" {
+				assert.Equal(t, tc.wantReason, reason)
+			}
+
+			assert.Equal(t, tc.wantState == checkmodel.StateMonitor,
+				checkmodel.DecisionForState(state, reason) == checkmodel.DecisionSkipped,
+				"disabled reads as skipped, and nothing else here does")
+		})
+	}
+}

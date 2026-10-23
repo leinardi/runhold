@@ -32,6 +32,12 @@ describe('forceRefreshEligible', () => {
     expect(forceRefreshEligible(swarm('monitor'))).toBe(true)
   })
 
+  // runhold.update=disabled outranks a semver-pinned tag and reads monitor, so the override that
+  // lifts the label stays on offer for it.
+  it('offers the override for a disabled label on a pinned tag', () => {
+    expect(forceRefreshEligible(swarm('monitor'))).toBe(true)
+  })
+
   it.each(['pinned', 'major-available', 'auth-failed', 'update-available', 'current', null])(
     'hides it for %s',
     (state) => {

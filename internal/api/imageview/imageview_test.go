@@ -100,6 +100,34 @@ func TestImagesList_SemverPinnedState(t *testing.T) {
 	}
 }
 
+// TestImagesList_DisabledOutranksASemverPin: runhold.update=disabled on a semver-looking tag reads
+// as the label in force — monitor, skipped — not as a pin the operator did not choose.
+func TestImagesList_DisabledOutranksASemverPin(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-disabled",
+		Name:      "app",
+		ImageRef:  "busybox:1.36",
+		Labels:    sql.NullString{String: `{"runhold.update":"disabled"}`, Valid: true},
+	})
+
+	resp := listImages[map[string]any](t, queries)
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if got := resp.Items[0]["updateState"]; got != checkmodel.StateMonitor {
+		t.Errorf("updateState = %v, want %q", got, checkmodel.StateMonitor)
+	}
+
+	if got := resp.Items[0]["decision"]; got != string(checkmodel.DecisionSkipped) {
+		t.Errorf("decision = %v, want %q", got, checkmodel.DecisionSkipped)
+	}
+}
+
 // TestImagesList_DigestPinnedState verifies that a digest-only pinned ref returns StatePinned
 // (DecisionUnsafe) and is not incorrectly mapped to StateSemverPinned.
 func TestImagesList_DigestPinnedState(t *testing.T) {

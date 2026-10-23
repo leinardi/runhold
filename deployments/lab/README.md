@@ -126,9 +126,9 @@ The expected observed states below were recorded on Linux with Docker Engine 29.
 | `rhlab-digest-pinned` | `busybox@sha256:…` (1.35.0) | digest-pinned reference, resolved from `RepoDigests` at `up` |
 | `rhlab-latest` | `busybox:latest` | `latest` tag |
 | `rhlab-stale-digest` | `localhost:5055/rhlab/app:stable` | up to date until `make lab-bump`, then stale |
-| `rhlab-update-digest-refresh` | `busybox:1.36` | `runhold.update=digest-refresh` |
-| `rhlab-update-monitor-only` | `busybox:1.36` | `runhold.update=monitor-only` |
-| `rhlab-update-disabled` | `busybox:1.36` | `runhold.update=disabled` |
+| `rhlab-update-digest-refresh` | `busybox:latest` | `runhold.update=digest-refresh` |
+| `rhlab-update-monitor-only` | `busybox:latest` | `runhold.update=monitor-only` |
+| `rhlab-update-disabled` | `busybox:latest` | `runhold.update=disabled` |
 | `rhlab-release-check-off` | `alpine:3.18.0` | `runhold.release-check=off`: no release flag despite the old tag |
 | `rhlab-labeled` | `busybox:1.36` | `runhold.scope`, `runhold.group` and `runhold.description` |
 | `rhlab-protected` | `alpine:3.20` | exited 0, `runhold.prune.protect=true` |

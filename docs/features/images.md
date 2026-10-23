@@ -121,7 +121,7 @@ Examples:
 | Auto-refresh blocked | `app:v1.2.3` is semver-pinned by policy |
 | Informational only | New major release `v2` exists, but service uses `v1` |
 | Unknown | Registry auth failed |
-| Skipped | Label disabled update checks |
+| Skipped | Label disabled update checks, even on a semver-pinned tag |
 | Unsafe | Image is digest-pinned with an immutable reference |
 
 The explanation should include the policy source where possible: inferred, label, config, or

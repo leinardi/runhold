@@ -28,6 +28,17 @@ runhold.update=disabled
   Ignore for update and image checks.
 ```
 
+The label and the reference are read in this order, and the first that applies wins:
+
+1. A digest-pinned reference (`image@sha256:…`, with or without a tag) is pinned: it names one
+   immutable manifest, so there is nothing for any label to refresh it to.
+2. `runhold.update=disabled` reads as **monitor**, and its decision is **skipped**, even on a
+   semver-pinned tag such as `app:1.2.3`: the operator opted the service out, and the tag is not
+   the reason it stays put.
+3. A semver-pinned tag reads as **semver pinned**, and outranks `monitor-only` and
+   `digest-refresh`.
+4. `monitor-only` and `digest-refresh` apply to any other tag.
+
 ## Scope Label
 
 `runhold.scope` assigns a service to a named maintenance scope, allowing different schedules per

@@ -165,10 +165,11 @@ up_standalone() {
 	std_run rhlab-latest "$IMG_BUSYBOX_LATEST" sh -c "$IDLE_SCRIPT"
 	std_run rhlab-stale-digest "$APP_REF" sh -c "$IDLE_SCRIPT"
 
-	# Label policies.
-	std_run rhlab-update-digest-refresh --label runhold.update=digest-refresh "$IMG_BUSYBOX" sh -c "$IDLE_SCRIPT"
-	std_run rhlab-update-monitor-only --label runhold.update=monitor-only "$IMG_BUSYBOX" sh -c "$IDLE_SCRIPT"
-	std_run rhlab-update-disabled --label runhold.update=disabled "$IMG_BUSYBOX" sh -c "$IDLE_SCRIPT"
+	# Label policies. The update labels sit on a floating tag: a semver-pinned tag outranks
+	# monitor-only and digest-refresh, so on one they would read as the pin, not the label.
+	std_run rhlab-update-digest-refresh --label runhold.update=digest-refresh "$IMG_BUSYBOX_LATEST" sh -c "$IDLE_SCRIPT"
+	std_run rhlab-update-monitor-only --label runhold.update=monitor-only "$IMG_BUSYBOX_LATEST" sh -c "$IDLE_SCRIPT"
+	std_run rhlab-update-disabled --label runhold.update=disabled "$IMG_BUSYBOX_LATEST" sh -c "$IDLE_SCRIPT"
 	std_run rhlab-release-check-off --label runhold.release-check=off "$IMG_ALPINE_OLD" sh -c "$IDLE_SCRIPT"
 	std_run rhlab-labeled --label runhold.scope=lab-maintenance --label runhold.group=lab-demo \
 		--label 'runhold.description=Runhold lab fixture carrying scope, group and description labels' \

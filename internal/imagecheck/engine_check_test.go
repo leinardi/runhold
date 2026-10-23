@@ -231,6 +231,37 @@ func TestCheck(t *testing.T) {
 			wantState:    checkmodel.StateMonitor,
 			wantDecision: checkmodel.DecisionSkipped,
 		},
+		{
+			// The operator's disabled outranks a tag that looks semver-pinned (labels.md): the
+			// label is what is in force, and a pin reading would hide it.
+			name:         "DisabledLabelOnSemverPinnedTag",
+			svcID:        "svc-disabled-semver",
+			imageRef:     "busybox:1.36",
+			labelsJSON:   `{"runhold.update":"disabled"}`,
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StateMonitor,
+			wantDecision: checkmodel.DecisionSkipped,
+		},
+		{
+			// A digest pin still wins: the reference names one manifest whatever the label says.
+			name:         "DisabledLabelOnDigestPin",
+			svcID:        "svc-disabled-digest",
+			imageRef:     "busybox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			labelsJSON:   `{"runhold.update":"disabled"}`,
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StatePinned,
+			wantDecision: checkmodel.DecisionUnsafe,
+		},
+		{
+			// monitor-only stays below the pin.
+			name:         "MonitorLabelOnSemverPinnedTag",
+			svcID:        "svc-monitor-semver",
+			imageRef:     "busybox:1.36",
+			labelsJSON:   `{"runhold.update":"monitor-only"}`,
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StateSemverPinned,
+			wantDecision: checkmodel.DecisionBlocked,
+		},
 	}
 
 	for _, tc := range cases {
@@ -2053,5 +2084,55 @@ func TestCheckByRef_ChecksEverySpellingOfTheImage(t *testing.T) {
 
 	if results[0].ImageRef != "ghcr.io/acme/app:stable@"+digest {
 		t.Errorf("checked %q, want the service's own reference", results[0].ImageRef)
+	}
+}
+
+// TestCheckForce_DisabledOutranksASemverPin: the force path restores the gate it bypassed, and that
+// gate is the one the scheduled check reports. A disabled label on a semver-looking tag is the
+// disabled gate, so a forced refresh is recorded as overriding the label, not a pin.
+func TestCheckForce_DisabledOutranksASemverPin(t *testing.T) {
+	t.Parallel()
+
+	const remote = "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+
+	cases := []struct {
+		name       string
+		labelsJSON string
+		wantState  string
+	}{
+		{"disabled", `{"runhold.update":"disabled"}`, checkmodel.StateMonitor},
+		{"monitor_only", `{"runhold.update":"monitor-only"}`, checkmodel.StateSemverPinned},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := newCheckTestDB(t)
+			insertCheckSvc(t, queries, "svc-force", "busybox:1.36", "", tc.labelsJSON)
+
+			client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: remote}}
+			eng := New(queries, client, eventbus.New(), labels.Defaults{})
+
+			result, err := eng.CheckForce(
+				context.Background(),
+				fetchCheckSvc(t, queries, "svc-force"),
+			)
+			if err != nil {
+				t.Fatalf("CheckForce: %v", err)
+			}
+
+			if result.UpdateState != tc.wantState {
+				t.Errorf("state = %q, want %q", result.UpdateState, tc.wantState)
+			}
+
+			if result.RemoteDigest != remote {
+				t.Errorf(
+					"remote digest = %q, want the forced resolution's %q",
+					result.RemoteDigest,
+					remote,
+				)
+			}
+		})
 	}
 }
