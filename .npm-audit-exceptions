@@ -15,12 +15,3 @@
 #
 #   # Only reachable through <devDependency>, on input from this repository.
 #   GHSA-xxxx-xxxx-xxxx exp:2026-12-31
-
-# braces <= 3.0.3 (every release; no patched version exists): stack exhaustion on deeply nested
-# brace patterns. It is reached only through fast-glob -> micromatch, from two devDependencies:
-# @intlify/unplugin-vue-i18n (the Vite plugin that precompiles the locale files at build time) and
-# @vue/eslint-config-typescript. Both expand only the glob patterns written in this repository's own
-# vite and ESLint configuration, never a pattern from a user or the network, and nothing of braces
-# is bundled into the web UI. Re-check for a patched braces, or for both packages dropping fast-glob
-# (unplugin-vue-i18n 12, in alpha, moves to tinyglobby).
-GHSA-vfj7-8cjw-p6xm exp:2026-12-31
