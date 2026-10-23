@@ -1192,6 +1192,16 @@ components:
             Compose services and grouped containers, since removing the group would take the
             protected instance with it. Removal is refused unless an admin sends an explicit
             override, which is audited.
+        health:
+          type: string
+          nullable: true
+          enum: [healthy, unhealthy, starting, null]
+          description: >-
+            The worst health-check verdict over the workload's live instances (a Swarm service's
+            running task containers, a Compose service's or standalone container's running
+            containers): `unhealthy`, then `starting`, then `healthy`. Null when no live instance has
+            a health check. A stopped container's last verdict is history and does not count. An
+            unhealthy workload counts in Needs attention.
         createdAt:
           type: string
           nullable: true
@@ -4707,7 +4717,8 @@ paths:
           in: query
           description: >-
             Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed
-            workload or one carrying the rollback flag — deliberately not every non-running state.
+            workload, an unhealthy one, or one whose rollback is still in progress — deliberately not
+            every non-running state.
             `newRelease` is a workload whose repository publishes a newer release, which is a
             different chip from `updatesAvailable`: one offers an action, the other reports
             something only an IaC change can adopt.

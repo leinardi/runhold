@@ -89,6 +89,12 @@ func TestAttentionTier(t *testing.T) {
 			tierStandingCondition,
 		},
 		{"stale", workload{Status: statusRunning, Stale: true}, tierStandingCondition},
+		{"unhealthy", workload{Status: statusRunning, Health: "unhealthy"}, tierStandingCondition},
+		{
+			"starting health is steady",
+			workload{Status: statusRunning, Health: "starting"},
+			tierSteady,
+		},
 		{"updating", workload{Status: statusRunning, RolloutState: "updating"}, tierInFlight},
 		{
 			"flagged beats updating",

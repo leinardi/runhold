@@ -90,6 +90,25 @@ function containerReading(c) {
   return "failed";
 }
 
+/* A workload's health (workloads.md § Status row): the worst health-check verdict over its live
+   instances — unhealthy, then starting, then healthy — and none without a check. A stopped
+   container's last verdict is history. */
+const HEALTH_RANK = { unhealthy: 3, starting: 2, healthy: 1 };
+function workloadHealth(w) {
+  let worst = null;
+  for (const c of DL.containers) {
+    if (c.workload !== w.id || (c.state !== "running" && c.state !== "restarting")) continue;
+    if ((HEALTH_RANK[c.health] || 0) > (HEALTH_RANK[worst] || 0)) worst = c.health;
+  }
+  return worst;
+}
+
+function HealthPill({ health }) {
+  if (!health) return null;
+  const tone = health === "healthy" ? "ok" : health === "starting" ? "info" : "warn";
+  return <span className={"health-pill " + tone}>{health}</span>;
+}
+
 function StatusBadge({ status, pulse }) {
   const m = STATUS_BADGE[status] || { cls: "neutral", icon: "circle", label: status };
   return (
@@ -823,6 +842,8 @@ function SearchInput({ value, onChange, placeholder, width = 240 }) {
 Object.assign(window, { auditResultLabel, auditResultKind, ReleaseBadge, ReleasePill, hasNewRelease, releaseLatest, projectOf, QuickFilters, FilterBar, facetOptions });
 Object.assign(window, {
   containerReading,
+  workloadHealth,
+  HealthPill,
   Pill,
   StatusPill,
   StatusBadge,

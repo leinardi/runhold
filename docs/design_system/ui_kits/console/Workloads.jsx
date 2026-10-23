@@ -142,6 +142,7 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
 
         <div className="wcard-status">
           <StatusBadge status={w.status} pulse />
+          <HealthPill health={workloadHealth(w)} />
           {/* The runhold.group label (workloads.md § Status row), quieter than the badges beside it. */}
           {w.labels && w.labels["runhold.group"] && <span className="wcard-group">{w.labels["runhold.group"]}</span>}
           {w.stale && !(w.flags || []).includes("agent-offline") && <ConditionBadge kind="agent-offline" />}
@@ -177,7 +178,7 @@ function hasActiveRollback(w) {
    (principles.md § 2.4). */
 const WL_STATE = {
   all: () => true,
-  attention: (w) => w.status === "failed" || hasActiveRollback(w),
+  attention: (w) => w.status === "failed" || workloadHealth(w) === "unhealthy" || hasActiveRollback(w),
   updates: (w) => w.update === "available",
   releases: (w) => hasNewRelease(w)
 };
@@ -197,10 +198,10 @@ const WL_TIER = (w) => {
   if (hasActiveRollback(w)) return 1;
   /* Runhold cannot clear these by itself — they wait on a human. */
   if (w.status === "update-paused" || w.update === "registry-auth") return 2;
-  /* Standing conditions: drift, a past rollback, unmanaged, offline agent.
+  /* Standing conditions: drift, a past rollback, unmanaged, offline agent, an unhealthy check.
      Above in-flight work because `updating` is transient and self-resolving
      while these persist until someone looks. */
-  if ((w.flags || []).length || w.stale) return 3;
+  if ((w.flags || []).length || w.stale || workloadHealth(w) === "unhealthy") return 3;
   if (w.status === "updating") return 4;
   return 5;
 };

@@ -926,3 +926,22 @@ describe('WorkloadCard status badge', () => {
     expect(wrapper.findComponent({ name: 'StatusBadge' }).props('status')).toBe('update-paused')
   })
 })
+
+// QA-63: the card shows its workload's health beside the status, as a container's header does, and
+// shows nothing when no live instance has a health check.
+describe('WorkloadCard health', () => {
+  it.each([
+    ['unhealthy', 'warn'],
+    ['starting', 'info'],
+    ['healthy', 'ok'],
+  ] as const)('shows a %s pill', (health, tone) => {
+    const pill = mountCard({ ...workload, health }).find('.wcard-status .health-pill')
+
+    expect(pill.text()).toBe(health)
+    expect(pill.classes()).toContain(tone)
+  })
+
+  it('shows no pill without a health check', () => {
+    expect(mountCard({ ...workload, health: null }).find('.health-pill').exists()).toBe(false)
+  })
+})

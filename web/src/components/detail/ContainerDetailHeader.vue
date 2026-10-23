@@ -43,6 +43,7 @@ import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import { Button } from '@/components/ui/button'
 import StatusBadge from '@/components/StatusBadge.vue'
+import HealthPill from '@/components/HealthPill.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
@@ -124,13 +125,7 @@ function handleIdCopied() {
         </h1>
         <div class="wl-substatus">
           <StatusBadge :status="containerStatus(container)" />
-          <span
-            v-if="container.healthStatus"
-            class="health-pill"
-            :class="container.healthStatus === 'healthy' ? 'ok' : container.healthStatus === 'starting' ? 'info' : 'warn'"
-          >
-            {{ container.healthStatus }}
-          </span>
+          <HealthPill :health="container.healthStatus" />
           <span class="sep">·</span>
           <CopyableId
             :value="container.containerId"

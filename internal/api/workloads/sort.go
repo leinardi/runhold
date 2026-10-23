@@ -24,6 +24,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/containerstate"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
 	"github.com/leinardi/runhold/internal/rollout"
 )
@@ -81,7 +82,9 @@ func attentionTier(wkl *workload) int {
 	case wkl.RolloutState == rolloutPaused || isRegistryAuthState(wkl.UpdateState):
 		// Runhold cannot clear these by itself — they wait on a human.
 		return tierWaitingOnHuman
-	case len(wkl.Flags) > 0 || wkl.Stale:
+	case len(wkl.Flags) > 0 || wkl.Stale || wkl.Health == containerstate.HealthUnhealthy:
+		// An unhealthy instance is a standing condition too: its check keeps failing until someone
+		// looks.
 		return tierStandingCondition
 	case wkl.RolloutState == rolloutUpdating:
 		return tierInFlight

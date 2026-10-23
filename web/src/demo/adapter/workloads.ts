@@ -133,6 +133,21 @@ function serviceImageFacts(
   }
 }
 
+const HEALTH_RANK: Record<string, number> = { unhealthy: 3, starting: 2, healthy: 1 }
+
+// derive.go's workload health: the worst verdict over the live instances, a Swarm service's from its
+// task containers. A stopped container's last verdict is history.
+function worstHealth(instances: Container[]): Workload['health'] {
+  let worst: Workload['health'] = null
+  for (const c of instances) {
+    const live = c.status === 'running' || c.status === 'restarting'
+    const health = c.healthStatus ?? null
+    if (live && health && (HEALTH_RANK[health] ?? 0) > (HEALTH_RANK[worst ?? ''] ?? 0)) worst = health
+  }
+
+  return worst
+}
+
 function serviceToWorkload(svc: Service): Workload {
   const { nodes, agentIds } = servicePlacement(svc)
   const flags = svc.flags ?? []
@@ -154,6 +169,7 @@ function serviceToWorkload(svc: Service): Workload {
     agentIds,
     stale,
     protected: isProtectedFixture(svc.labels),
+    health: worstHealth(ALL_CONTAINERS.filter(c => c.serviceId === svc.serviceId)),
     ...declaredLabels(svc.labels),
     createdAt: svc.createdAt ?? null,
   }
@@ -314,6 +330,7 @@ function containerToWorkload(cont: Container, group: Container[]): Workload {
     agentIds,
     stale,
     protected: group.some(c => isProtectedFixture(c.labels)),
+    health: worstHealth(group),
     // One instance's labels, the way the server reads them: they are the project's declaration and
     // identical across replicas.
     ...declaredLabels(cont.labels),
@@ -398,7 +415,7 @@ function attentionTier(w: Workload): number {
   if (w.status === 'failed') return 0
   if (ACTIVE_ROLLBACK.has(w.rolloutState ?? '')) return 1
   if (w.rolloutState === 'paused' || REGISTRY_AUTH.has(w.updateState ?? '')) return 2
-  if (w.flags.length > 0 || w.stale) return 3
+  if (w.flags.length > 0 || w.stale || w.health === 'unhealthy') return 3
   if (w.rolloutState === 'updating') return 4
 
   return 5
@@ -443,7 +460,7 @@ function workloadMatchesSearch(w: Workload, search: string): boolean {
 const ACTIVE_ROLLBACK = new Set(['rollback_started', 'rollback_paused'])
 
 function workloadNeedsAttention(w: Workload): boolean {
-  return w.status === 'failed' || ACTIVE_ROLLBACK.has(w.rolloutState ?? '')
+  return w.status === 'failed' || w.health === 'unhealthy' || ACTIVE_ROLLBACK.has(w.rolloutState ?? '')
 }
 
 function workloadHasUpdate(w: Workload): boolean {

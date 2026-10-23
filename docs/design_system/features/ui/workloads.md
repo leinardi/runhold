@@ -52,7 +52,8 @@ Cards](viewports.md#tables--cards).
   with container cards, where no project exists. `runhold.group` stays off the card (see the status
   row) — it is sparse, opaque to Runhold, and deliberately cross-cuts projects, so it cannot locate
   a workload the way a project does.
-- **Status row:** status badge (with pulse animation on transitional states) + stale marker +
+- **Status row:** status badge (with pulse animation on transitional states) + health pill (the
+  worst health-check verdict over the live instances, absent without a check) + stale marker +
   condition badges (e.g. `rollback-detected`), and (v0.7) the [`runhold.group`](../labels.md) tag
   when the workload declares one. The tag is styled quieter than the badges beside it — it is a
   label an operator declared, not a condition needing attention — and is absent, not blank, when
@@ -97,12 +98,13 @@ the underlying signals, the following placeholders are used:
 
 **Filter chip definitions at v0.1 vs. target state:**
 
-- **Needs attention** — `status === 'failed' || a rollback is still in progress`. At v0.1 the
-  rollback signal is not emitted, so the count reflects only failed services; the full definition is
-  reached in v0.5. A *finished* rollback (`rollback_completed`) does not count: the
-  `rollback-detected` badge is raised for it too, so counting the badge would keep a service that
-  recovered hours ago in this chip until Docker happened to overwrite the field. The chip counts
-  `rollback_started` and `rollback_paused`.
+- **Needs attention** — `status === 'failed' || health === 'unhealthy' || a rollback is still in
+  progress`. An unhealthy instance's check is failing now, and the Dashboard already lists it as a
+  problem. At v0.1 the rollback signal is not emitted, so the count reflects only failed services;
+  the full definition is reached in v0.5. A *finished* rollback (`rollback_completed`) does not
+  count: the `rollback-detected` badge is raised for it too, so counting the badge would keep a
+  service that recovered hours ago in this chip until Docker happened to overwrite the field. The
+  chip counts `rollback_started` and `rollback_paused`.
 - **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
   `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live
   automatically.
@@ -125,9 +127,9 @@ sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-ur
 - **Quick filters** (role 2) — the page's one exclusive axis: mutually exclusive status filters,
   segmented in a single track with live counts:
   - **All** — no filter applied.
-  - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
-      above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
-      no rollback does not count).
+  - **Needs attention** — `status === 'failed' || health === 'unhealthy' || a rollback is in
+      progress` (exact formula above; not every non-running or degraded workload — e.g. a
+      `paused`/`pending` service with no rollback does not count).
   - **Updates available** — workloads with a same-reference digest available (update-available
       state). Digest-only: a newer *version* is the New releases chip's, not this one's.
   - **New releases** (v0.7) — workloads whose repository publishes a newer version. Separate from
@@ -209,7 +211,7 @@ cards badged only `Running`.
 | 0 | `status = failed` | The most severe value in the status vocabulary |
 | 1 | A rollback is in progress (`rollback_started` / `rollback_paused`) | In-flight failure recovery |
 | 2 | `status = update-paused`, `updateState = registry-auth` | Runhold cannot clear these by itself — they wait on a human |
-| 3 | Any `flags` entry — digest drift, finished rollback, unmanaged, orphaned — or an offline agent | Standing conditions: they persist until someone looks |
+| 3 | Any `flags` entry — digest drift, finished rollback, unmanaged, orphaned — an offline agent, or `health = unhealthy` | Standing conditions: they persist until someone looks |
 | 4 | `status = updating` | Transient and self-resolving |
 | 5 | Everything else | Steady |
 
@@ -431,7 +433,7 @@ empty page.
 | --- | --- | --- | --- |
 | Identity | Service name, service ID, stack label if present | Compose project, Compose service, representative container IDs | Container name, container ID |
 | Ownership/source | `Swarm service` | `Compose service`; project is context only | `Standalone container` |
-| Current state | Service status, desired/running replica count, update state, rollback state if present | Aggregate state derived from backing containers | Container state and health |
+| Current state | Service status and health (the worst verdict over its running task containers), desired/running replica count, update state, rollback state if present | Aggregate state and health derived from backing containers | Container state and health |
 | Image | Declared image ref, resolved/running digest, remote same-reference digest, update/release decision | Image ref, image ID/digest where available, update/release decision when supported | Image ref, image ID/digest where available; usually monitor-only unless policy says otherwise |
 | Placement | Every node a retained task ran on, past ones included (the card names only the live tasks' nodes, or the newest placed attempts' when none is placed), service mode, placement constraints when available | Node(s) where containers run | Node where the container runs |
 | Runtime resources | CPU and memory usage when metrics exist; published ports, networks, mounts | CPU and memory when metrics exist; ports, networks, mounts from backing containers | CPU and memory when metrics exist; ports, networks, mounts |
@@ -526,7 +528,7 @@ Recommended columns:
 | Instance | Slot plus short task/container ID when available | Container name or short ID | Container name or short ID |
 | Node | Node name | Node name | Node name |
 | State | Desired/current task state summary | Container state | Container state |
-| Health / error | Health, task error, or exit code summary | Health, error, or exit code summary | Health, error, or exit code summary |
+| Health / error | Health, task error, or exit code summary | The most telling fact first: the engine error, an OOM kill, the live health verdict, the exit code once the container has ended (never while it runs), then restarts | The same as a Compose service's |
 | Age | Uptime, started age, or finished age | Uptime or started age | Uptime or started age |
 | Image | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary |
 

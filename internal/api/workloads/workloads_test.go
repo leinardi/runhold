@@ -79,6 +79,7 @@ type workloadJSON struct {
 	Flags     []string `json:"flags"`
 	Nodes     []string `json:"nodes"`
 	Stale     bool     `json:"stale"`
+	Health    *string  `json:"health"`
 	CreatedAt *string  `json:"createdAt"`
 }
 
@@ -962,6 +963,81 @@ func TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks(t *testing.T) {
 	}
 }
 
+// TestWorkloads_HealthIsTheWorstLiveVerdict: a workload's health is its least healthy live
+// instance's, for a Swarm service from its task containers. A stopped container's last verdict is
+// history, and an unhealthy workload counts in Needs attention.
+func TestWorkloads_HealthIsTheWorstLiveVerdict(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+
+	apitest.SeedNode(t, queries, &db.UpsertNodeParams{NodeID: "node-1", Hostname: "agent-1-host"})
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-api", name: "api", mode: "replicated", image: "api:stable", desired: 2, running: 2,
+	})
+
+	for idx, health := range []string{"healthy", "unhealthy"} {
+		taskID := fmt.Sprintf("task-%d", idx)
+		seedTask(t, queries, &taskSeed{
+			id: taskID, serviceID: "svc-api", nodeID: "node-1", image: "api:stable",
+			current: "running", desired: "running",
+		})
+		seedContainer(t, queries, &containerSeed{
+			id: fmt.Sprintf(
+				"ctr-api-%d",
+				idx,
+			),
+			name:           fmt.Sprintf("api.%d", idx+1),
+			image:          "api:stable",
+			status:         "running",
+			swarmServiceID: "svc-api",
+			swarmTaskID:    taskID,
+			health:         health,
+		})
+	}
+
+	// A Compose service whose only unhealthy container has stopped: healthy.
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-1", name: "media-web-1", project: "media", service: "web", image: "nginx:1",
+		status: "running", health: "starting",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-2", name: "media-web-2", project: "media", service: "web", image: "nginx:1",
+		status: "exited", exitCode: new(int64(0)), health: "unhealthy",
+	})
+
+	// A standalone container with no health check.
+	seedContainer(
+		t,
+		queries,
+		&containerSeed{id: "ctr-solo", name: "solo", image: "busybox:1", status: "running"},
+	)
+
+	list := listWorkloads(t, queries, "")
+
+	want := map[string]string{"api": "unhealthy", "web": "starting", "solo": ""}
+
+	for _, item := range list.Items {
+		got := ""
+		if item.Health != nil {
+			got = *item.Health
+		}
+
+		if got != want[item.Name] {
+			t.Errorf("%s: health = %q, want %q", item.Name, got, want[item.Name])
+		}
+	}
+
+	if list.Counts.NeedsAttention != 1 {
+		t.Errorf(
+			"needsAttention = %d, want 1: only the unhealthy service",
+			list.Counts.NeedsAttention,
+		)
+	}
+}
+
 // TestWorkloads_PausedRolloutReadsUpdatePaused: Docker pauses a rollout when its new tasks fail, so
 // a paused service usually has failed tasks and no running replica. It still reads update-paused,
 // not failed: it waits on an operator to resume or roll back. A paused forward update leaves Needs
@@ -1606,6 +1682,7 @@ type containerSeed struct {
 	startError     string
 	imageDigest    string
 	oomKilled      bool
+	health         string
 }
 
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
@@ -1670,12 +1747,13 @@ func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *co
 			String: seed.swarmServiceID,
 			Valid:  seed.swarmServiceID != "",
 		},
-		SwarmTaskID: sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
-		NodeID:      sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
-		Error:       sql.NullString{String: seed.startError, Valid: seed.startError != ""},
-		ExitCode:    exitCodeOf(seed.exitCode),
-		OOMKilled:   sql.NullInt64{Int64: oomOf(seed.oomKilled), Valid: true},
-		ImageDigest: sql.NullString{String: seed.imageDigest, Valid: seed.imageDigest != ""},
+		SwarmTaskID:  sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
+		NodeID:       sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
+		Error:        sql.NullString{String: seed.startError, Valid: seed.startError != ""},
+		ExitCode:     exitCodeOf(seed.exitCode),
+		OOMKilled:    sql.NullInt64{Int64: oomOf(seed.oomKilled), Valid: true},
+		HealthStatus: sql.NullString{String: seed.health, Valid: seed.health != ""},
+		ImageDigest:  sql.NullString{String: seed.imageDigest, Valid: seed.imageDigest != ""},
 	})
 }
 

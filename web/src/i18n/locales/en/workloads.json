@@ -300,6 +300,7 @@
       },
       "instances": {
         "restarts": "{count} restarts",
+        "oomKilled": "OOM-killed",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
         "exitCode": "exit {code}",

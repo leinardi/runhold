@@ -30,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/consumers"
+	"github.com/leinardi/runhold/internal/containerstate"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
@@ -75,7 +76,9 @@ type workloadJSON struct {
 	AgentIDs    []string `json:"agentIds"`
 	Stale       bool     `json:"stale"`
 	Protected   bool     `json:"protected"`
-	CreatedAt   *string  `json:"createdAt"`
+	// Health is the worst health verdict over the live instances; null when none has a check.
+	Health    *string `json:"health"`
+	CreatedAt *string `json:"createdAt"`
 }
 
 type chipCountsJSON struct {
@@ -433,15 +436,16 @@ const (
 	chipNewRelease       = "newRelease"
 )
 
-// needsAttention is the spec's exact formula: failed, or rolling back right now. Deliberately not
-// "anything not running" — a paused or scaled-to-zero workload with no rollback is not a problem,
-// and sweeping it in would make the chip a count nobody can act on.
+// needsAttention is the spec's exact formula: failed, unhealthy, or rolling back right now.
+// Deliberately not "anything not running" — a paused or scaled-to-zero workload with no rollback is
+// not a problem, and sweeping it in would make the chip a count nobody can act on. An unhealthy
+// instance is: its check is failing now, and the Dashboard already lists it as a problem.
 //
 // The rollback test is the live state, not the rollback-detected badge: that badge is also raised
 // for "rollback_completed", and counting a finished rollback would park a recovered service in the
 // chip until Docker overwrote the field.
 func needsAttention(wkl *workload) bool {
-	if wkl.Status == statusFailed {
+	if wkl.Status == statusFailed || wkl.Health == containerstate.HealthUnhealthy {
 		return true
 	}
 
@@ -593,6 +597,10 @@ func toJSON(wkl *workload) workloadJSON {
 
 	if wkl.CreatedAt != "" {
 		rec.CreatedAt = &wkl.CreatedAt
+	}
+
+	if wkl.Health != "" {
+		rec.Health = &wkl.Health
 	}
 
 	return rec

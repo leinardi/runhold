@@ -2063,7 +2063,7 @@ export interface paths {
                     group?: string;
                     /** @description A node ID: only the workloads with an instance on that node — a Swarm service with a live task there, or a Compose service or standalone container it runs. Matched by ID rather than hostname, which two nodes can share. */
                     node?: string;
-                    /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
+                    /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload, an unhealthy one, or one whose rollback is still in progress — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
                     chip?: "all" | "needsAttention" | "updatesAvailable" | "newRelease";
                     /** @description Presentation order. `attention` buckets workloads by health tier (failed, rolling back, waiting on a human, standing condition, updating, steady) with name as the tie-break; `project` orders by Compose project or Swarm stack, workloads with neither last; `lastAction` puts the workload with the most recent audit event against it or any backing container first, workloads never acted on last. Name breaks every tie. An unrecognized value falls back to `attention`. */
                     sort?: "attention" | "name" | "project" | "lastAction";
@@ -4062,6 +4062,11 @@ export interface components {
             stale: boolean;
             /** @description True when `runhold.prune.protect` is set on the workload — on any backing instance for Compose services and grouped containers, since removing the group would take the protected instance with it. Removal is refused unless an admin sends an explicit override, which is audited. */
             protected: boolean;
+            /**
+             * @description The worst health-check verdict over the workload's live instances (a Swarm service's running task containers, a Compose service's or standalone container's running containers): `unhealthy`, then `starting`, then `healthy`. Null when no live instance has a health check. A stopped container's last verdict is history and does not count. An unhealthy workload counts in Needs attention.
+             * @enum {string|null}
+             */
+            health?: "healthy" | "unhealthy" | "starting" | null;
             /** @description When Docker created the workload. Null when unknown — for a Swarm service, when the reporting agent predates reporting it. */
             createdAt?: string | null;
         };

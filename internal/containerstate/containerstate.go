@@ -47,7 +47,13 @@ const (
 	statusPaused     = "paused"
 	statusCreated    = "created"
 	statusDead       = "dead"
-	healthUnhealthy  = "unhealthy"
+)
+
+// The health verdicts Docker reports for a container with a health check.
+const (
+	HealthHealthy   = "healthy"
+	HealthStarting  = "starting"
+	HealthUnhealthy = "unhealthy"
 )
 
 // Swarm task states read here.
@@ -146,5 +152,43 @@ func Live(status string) bool {
 // unhealthy.
 func Unhealthy(cont *db.Container) bool {
 	return Live(cont.Status) && cont.HealthStatus.Valid &&
-		cont.HealthStatus.String == healthUnhealthy
+		cont.HealthStatus.String == HealthUnhealthy
+}
+
+// LiveHealth is a live container's health verdict: unhealthy, starting or healthy, and empty when it
+// has no health check or is not live. A stopped container's last verdict is history.
+func LiveHealth(cont *db.Container) string {
+	if !Live(cont.Status) || !cont.HealthStatus.Valid {
+		return ""
+	}
+
+	switch cont.HealthStatus.String {
+	case HealthUnhealthy, HealthStarting, HealthHealthy:
+		return cont.HealthStatus.String
+	default:
+		return ""
+	}
+}
+
+// WorseHealth is the worse of two verdicts — unhealthy, then starting, then healthy, then none — so
+// a workload's health is that of its least healthy live instance.
+func WorseHealth(current, next string) string {
+	if healthRank(next) > healthRank(current) {
+		return next
+	}
+
+	return current
+}
+
+func healthRank(health string) int {
+	switch health {
+	case HealthUnhealthy:
+		return 3
+	case HealthStarting:
+		return 2
+	case HealthHealthy:
+		return 1
+	default:
+		return 0
+	}
 }

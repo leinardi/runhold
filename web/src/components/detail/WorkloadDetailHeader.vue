@@ -47,6 +47,7 @@ import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuConte
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
+import HealthPill from '@/components/HealthPill.vue'
 
 const props = defineProps<{
   /** The projection, which answers for all three workload kinds. Null until it arrives. */
@@ -117,6 +118,7 @@ const imageLabel = computed(() =>
         </h1>
         <div class="wl-substatus">
           <StatusBadge :status="workloadBadgeStatus(workload)" />
+          <HealthPill :health="workload.health" />
           <span class="sep">·</span>
           <span class="mono">{{ replicaText }}</span>
           <span class="sep">·</span>

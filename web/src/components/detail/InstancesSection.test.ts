@@ -582,3 +582,21 @@ describe('InstancesSection all-instances runs', () => {
     expect(wrapper.find('.instances-tbl tbody td.acts').classes()).toContain('col-actions')
   })
 })
+
+// QA-63: the Health / error cell names the most telling fact first — the Engine's error, an OOM
+// kill, a live health verdict, the exit code once the container has ended, then restarts.
+describe('InstancesSection health / error summary', () => {
+  it.each([
+    ['the Engine error', { status: 'created', error: 'exec: not found', exitCode: 127 }, 'exec: not found'],
+    ['an OOM kill', { status: 'exited', exitCode: 137, oomKilled: true }, 'OOM-killed'],
+    ['a live health verdict', { status: 'running', healthStatus: 'unhealthy', restartCount: 2 }, 'unhealthy'],
+    ['the exit code of an ended container', { status: 'exited', exitCode: 3, healthStatus: 'unhealthy' }, 'exit 3'],
+    ['no exit code while running', { status: 'running', exitCode: 0, restartCount: 2 }, '2 restarts'],
+    ['nothing to say', { status: 'running', exitCode: null }, '—'],
+  ] as const)('shows %s', async (_label, overrides, want) => {
+    const wrapper = mountSection([container({ containerId: 'ctr-1', ...overrides })])
+    await flushPromises()
+
+    expect(wrapper.find('tbody tr td[data-label="Health / error"]').text()).toBe(want)
+  })
+})

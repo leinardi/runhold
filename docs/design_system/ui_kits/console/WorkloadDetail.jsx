@@ -496,6 +496,7 @@ function WorkloadDetail({
               </h1>
               <div className="wl-substatus">
                 <StatusBadge status={w.status} pulse={w.status === "running" || w.status === "updating"} />
+                <HealthPill health={workloadHealth(w)} />
                 <span className="faint">·</span>
                 <span className="mono">{w.mode === "job" ? "job" : w.replicas[0] + "/" + w.replicas[1]}</span>
                 <span className="faint">·</span>

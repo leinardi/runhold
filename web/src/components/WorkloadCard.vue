@@ -48,6 +48,7 @@ import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import ReleaseBadge from './ReleaseBadge.vue'
 import ConditionBadge from './ConditionBadge.vue'
+import HealthPill from './HealthPill.vue'
 import NodeChip from './NodeChip.vue'
 import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
 
@@ -91,8 +92,6 @@ const subLine = computed(() => t('workloads.card.replicas', {
 
 // The rollout in flight over the replica-derived status, agreeing with the tier the card sorts in.
 const computedStatus = computed(() => workloadBadgeStatus(props.workload))
-
-const driftFlags = computed(() => props.workload.flags ?? [])
 
 // Mixed images have no single reference to show. Reporting one of them would be a confident answer
 // to a question with no answer, so the card says so instead.
@@ -284,6 +283,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
     <!-- Status row -->
     <div class="wcard-status">
       <StatusBadge :status="computedStatus" />
+      <HealthPill :health="workload.health" />
       <!-- The runhold.group label, read-only. It sits on the status row rather than in the field
            grid because it is an identity of the workload, not a runtime reading, and the row
            already wraps. -->
@@ -292,7 +292,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
         class="wcard-group"
       >{{ workload.group }}</span>
       <ConditionBadge
-        v-for="flag in driftFlags"
+        v-for="flag in workload.flags ?? []"
         :key="flag"
         :type="flag"
       />

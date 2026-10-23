@@ -38,7 +38,7 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { deleteContainer, restartContainer, stopContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
-import { containerStatus } from '@/lib/containerStatus'
+import { containerStatus, instanceSummary } from '@/lib/containerStatus'
 import { formatDigest } from '@/lib/digest'
 import {
   blockingReasons,
@@ -348,15 +348,6 @@ function aggregateLabel(aggregate: RunAggregate): string {
   }
 }
 
-function instanceHealth(instance: Container): string {
-  if (instance.healthStatus) return instance.healthStatus
-  if (instance.restartCount > 0) {
-    return t('workloads.detail.instances.restarts', { count: instance.restartCount })
-  }
-
-  return '—'
-}
-
 // One run at a time. A single dispatch interleaved with a sequential run would act outside the
 // order the operator confirmed, and land in neither run's report.
 const busy = computed(() => run.running.value)
@@ -436,7 +427,7 @@ const busy = computed(() => run.running.value)
               >{{ t('workloads.instances.staleTag') }}</span>
             </td>
             <td :data-label="t('workloads.detail.tableHeaders.health')">
-              {{ instanceHealth(instance) }}
+              {{ instanceSummary(instance, t) }}
             </td>
             <td
               class="num"

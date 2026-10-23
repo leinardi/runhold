@@ -73,7 +73,7 @@ function App() {
   // Sidebar attention badges (navigation.md § Attention-count badges): exception-first counts on
   // the three items that carry one, warn by default and error when a counted item is.
   const problems = computeProblems(data);
-  const attentionWorkloads = workloads.filter((w) => w.status === "failed" || hasActiveRollback(w)).length;
+  const attentionWorkloads = workloads.filter((w) => w.status === "failed" || workloadHealth(w) === "unhealthy" || hasActiveRollback(w)).length;
   const attentionJobs = maintJobs.filter((m) => m.history && m.history[0] && ["fail", "warn"].includes(m.history[0].outcome));
   const attention = {
     dashboard: { count: problems.length, error: problems.some((p) => p.sev === "danger") },

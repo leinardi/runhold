@@ -117,9 +117,12 @@ type workload struct {
 	Nodes        []string
 	// nodeIDs are the node IDs behind Nodes, which the node filter matches on: a hostname is what
 	// an operator reads, but two nodes can share one, and a node with no row falls back to its ID.
-	nodeIDs   []string
-	AgentIDs  []string
-	Stale     bool
+	nodeIDs  []string
+	AgentIDs []string
+	Stale    bool
+	// Health is the worst health verdict over the live instances — unhealthy, starting or healthy —
+	// and empty when none of them has a health check.
+	Health    string
 	CreatedAt string
 	// LastActionAt is the newest audit event against the workload or any container backing it,
 	// RFC3339 UTC, empty when nothing was ever done to it. Sort key only; not serialized.
@@ -157,11 +160,15 @@ type workload struct {
 func derive(snap *snapshot, lkp *lookups) []workload {
 	result := make([]workload, 0, len(snap.services)+len(snap.containers))
 
+	containers, swarmHealth := containerWorkloads(snap, lkp)
+
 	for idx := range snap.services {
-		result = append(result, swarmWorkload(&snap.services[idx], lkp))
+		wkl := swarmWorkload(&snap.services[idx], lkp)
+		wkl.Health = swarmHealth[snap.services[idx].ServiceID]
+		result = append(result, wkl)
 	}
 
-	result = append(result, containerWorkloads(snap, lkp)...)
+	result = append(result, containers...)
 
 	return result
 }
@@ -324,20 +331,33 @@ func lastAttemptNodeIDs(svc *db.Service, live []*db.Task, lkp *lookups) []string
 	return nodeIDs
 }
 
-// containerWorkloads projects the containers that are workloads in their own right.
+// containerWorkloads projects the containers that are workloads in their own right, and returns the
+// health of each Swarm service's live task containers by service id.
 //
 // A container backing a Swarm task is an instance of a service already listed, and a Compose
 // one-off is a command invocation rather than a deployment; listing either would double-count what
-// is deployed and offer actions against the wrong thing.
-func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
+// is deployed and offer actions against the wrong thing. A task container's health is still its
+// service's to report: Docker runs the check in the container, and the service has no verdict of
+// its own.
+func containerWorkloads(
+	snap *snapshot,
+	lkp *lookups,
+) (result []workload, swarmHealth map[string]string) {
 	groups := map[string]*group{}
 	order := []string{}
-	result := []workload{}
+	result = []workload{}
+	swarmHealth = map[string]string{}
 
 	for idx := range snap.containers {
 		cont := &snap.containers[idx]
 
 		if cont.SwarmServiceID.Valid && cont.SwarmServiceID.String != "" {
+			serviceID := cont.SwarmServiceID.String
+			swarmHealth[serviceID] = containerstate.WorseHealth(
+				swarmHealth[serviceID],
+				containerstate.LiveHealth(cont),
+			)
+
 			continue
 		}
 
@@ -383,7 +403,7 @@ func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
 		result = append(result, groups[key].finish(lkp))
 	}
 
-	return result
+	return result, swarmHealth
 }
 
 func newComposeWorkload(cont *db.Container) workload {
@@ -478,6 +498,10 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 	}
 
 	g.states[cont.Status]++
+	g.workload.Health = containerstate.WorseHealth(
+		g.workload.Health,
+		containerstate.LiveHealth(cont),
+	)
 
 	// The same reading the containers list gives the instance, so an OOM kill or an error exit is
 	// failed on both. A Compose or standalone container has no task to consult.

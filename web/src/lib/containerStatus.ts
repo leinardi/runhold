@@ -96,3 +96,24 @@ export function taskStatus(task: Pick<Task, 'currentState' | 'desiredState' | 'e
 
   return 'failed'
 }
+
+type Translate = (key: string, named?: Record<string, unknown>) => string
+
+// An instance row's Health / error cell, the most telling fact first: the Engine's error, an OOM
+// kill, a live health verdict, the exit code once the container has ended (never while it runs:
+// Docker keeps the last run's code), then a restart count. A stopped container's last health
+// verdict is history and is not shown.
+// fallow-ignore-next-line complexity
+export function instanceSummary(
+  container: Pick<Container, 'status' | 'healthStatus' | 'restartCount' | 'exitCode' | 'error' | 'oomKilled'>,
+  t: Translate,
+): string {
+  const live = container.status === 'running' || container.status === 'restarting'
+  if (container.error) return container.error
+  if (container.oomKilled) return t('workloads.detail.instances.oomKilled')
+  if (live && container.healthStatus) return container.healthStatus
+  if (!live && container.exitCode != null) return t('workloads.detail.instances.exitCode', { code: container.exitCode })
+  if (container.restartCount > 0) return t('workloads.detail.instances.restarts', { count: container.restartCount })
+
+  return '—'
+}
