@@ -27,10 +27,22 @@ export function listTasksData(params: URLSearchParams): { items: Task[]; total: 
   const nId = params.get('nodeId') ?? params.get('node_id')
   const state = params.get('currentState') ?? params.get('current_state')
   let base = ALL_TASKS
-  if (svcId) base = base.filter(t => t.serviceId === svcId)
+  if (svcId) base = serviceHistory(base.filter(t => t.serviceId === svcId))
   else if (nId) base = base.filter(t => t.nodeId === nId)
   else if (state) base = base.filter(t => t.currentState === state)
   return paginate(base, params)
+}
+
+// The server's ListServiceTaskHistory order: the tasks Swarm still wants first, then by slot, then
+// the newest attempt first.
+function serviceHistory(tasks: Task[]): Task[] {
+  const latest = (t: Task) => t.finishedAt ?? t.startedAt ?? t.createdAt ?? ''
+
+  return [...tasks].sort((a, b) =>
+    Number(a.desiredState === 'shutdown') - Number(b.desiredState === 'shutdown')
+    || (a.slot ?? Number.MAX_SAFE_INTEGER) - (b.slot ?? Number.MAX_SAFE_INTEGER)
+    || latest(b).localeCompare(latest(a))
+    || a.taskId.localeCompare(b.taskId))
 }
 
 export function getTaskData(id: string): Task | undefined {

@@ -827,6 +827,24 @@ describe('RuntimePanel terminal', () => {
     expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-a')
   })
 
+  // A service's task list is its retained history too: a replaced task still names its container,
+  // and must be neither offered nor counted against the single running one.
+  it('offers and auto-attaches only the running task when the list holds history', async () => {
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 },
+        { taskId: 'task-0', serviceId: 'svc-1', containerId: 'ctr-old', currentState: 'shutdown', desiredState: 'shutdown', image: 'img', slot: 1 },
+      ],
+      total: 2,
+    })
+
+    const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+
+    await flushPromises()
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-a')
+  })
+
   it('shows a task picker when a service has multiple running replicas', async () => {
     taskMocks.listTasks.mockResolvedValueOnce({
       items: [

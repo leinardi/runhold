@@ -170,6 +170,21 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
   })
 
+  // QA-71: every event that can replace or move a service's tasks refreshes the task lists, which
+  // the Instances table reads and nothing else refreshes.
+  it.each([
+    ['inventory.updated', {}],
+    ['service.status_changed', { serviceId: 'svc-1' }],
+    ['service.update_status_changed', { serviceId: 'svc-1' }],
+    ['digest_refresh.applied', { serviceId: 'svc-1' }],
+    ['digest_refresh.skipped', { serviceId: 'svc-1' }],
+  ])('%s invalidates the task lists', async (type, payload) => {
+    // Imported here, after the module mocks are in place: @/api/tasks reaches the API client.
+    const { taskKeys } = await import('@/api/tasks')
+    await fireMessage({ type, payload })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: [...taskKeys.all] })
+  })
+
   // An inspect or stats query costs a node round trip. It sits under ['agent-read'], outside every
   // list root, and an inventory change is exactly the event that must not reach it: a rollout
   // emits one after another, and each would re-ask the agent.

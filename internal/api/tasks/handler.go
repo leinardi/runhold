@@ -60,7 +60,7 @@ func New(queries *db.Queries) *Handler {
 // List handles GET /api/tasks.
 // Query params: serviceId, nodeId, currentState (each also accepted in snake_case), limit, offset.
 // The filters are exclusive, not combined: the first one present, in that order, is the one
-// applied.
+// applied. A service's list is its whole retained history, current tasks first.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	query := req.URL.Query()
 	serviceID := apierr.FirstParam(query, "serviceId", "service_id")
@@ -110,7 +110,9 @@ func (hdl *Handler) fetchTasks(
 
 	switch {
 	case serviceID != "":
-		rows, err = hdl.queries.ListCurrentTasksByService(ctx, serviceID)
+		// Every retained task, not one per slot: a replaced or failed attempt is what an operator
+		// reads to find out what happened to the service.
+		rows, err = hdl.queries.ListServiceTaskHistory(ctx, serviceID)
 	case nodeID != "":
 		rows, err = hdl.queries.ListTasksByNode(ctx, nodeID)
 	case currentState != "":

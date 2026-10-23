@@ -38,7 +38,7 @@ import { useContainerDetailRows } from '@/composables/useContainerDetailRows'
 import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { containerStatus, taskStatus } from '@/lib/containerStatus'
-import type { Status } from '@/lib/statusMap'
+import { isCurrentTask, type Status } from '@/lib/statusMap'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
@@ -168,8 +168,9 @@ const siblings = computed(() => {
     isCurrent: sibling.containerId === own.containerId,
     hasContainer: true,
   }))
+  // Only the tasks Swarm still wants: the list also carries the service's retained history.
   for (const task of tasksData.value?.items ?? []) {
-    if (!task.containerId) {
+    if (!task.containerId && isCurrentTask(task)) {
       result.push({
         id: task.taskId,
         label: `${props.parentService?.name ?? '?'}.${task.slot ?? '?'}`,

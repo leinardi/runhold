@@ -29,6 +29,7 @@ import { imageKeys } from '@/api/images'
 import { maintenanceKeys } from '@/api/maintenance'
 import { problemKeys } from '@/api/problems'
 import { terminalSessionKeys } from '@/api/terminal'
+import { taskKeys } from '@/api/tasks'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
 import type { InvalidationQueue } from '@/lib/queryInvalidationQueue'
@@ -85,6 +86,9 @@ function invalidateService(queue: InvalidationQueue, serviceId?: string) {
   if (serviceId) queue.add(serviceKeys.detail(serviceId))
   queue.add(serviceKeys.all)
   queue.add(workloadKeys.all)
+  // A service that changed state, or took a digest refresh, has replaced or moved tasks: the
+  // Instances table reads them, and no other event refreshes it.
+  queue.add(taskKeys.all)
 }
 
 // The events that can change what the current-problems projection answers. It reads services,
@@ -142,6 +146,7 @@ export function buildHandlers(queue: InvalidationQueue, onBeat: () => void): Rec
       queue.add(nodeKeys.all)
       queue.add(containerKeys.all)
       queue.add(workloadKeys.all)
+      queue.add(taskKeys.all)
     },
     'service.status_changed': (payload) => {
       invalidateService(queue, (payload as GenericPayload | undefined)?.serviceId)
@@ -154,9 +159,11 @@ export function buildHandlers(queue: InvalidationQueue, onBeat: () => void): Rec
         queue.add(serviceKeys.detail(p.serviceId))
         queue.add(serviceKeys.timeline(p.serviceId))
       }
-      // The rollback-detected condition badge is derived server-side, so the grid is stale too.
+      // The rollback-detected condition badge is derived server-side, so the grid is stale too,
+      // and a rollout replaces the tasks the Instances table lists.
       queue.add(serviceKeys.all)
       queue.add(workloadKeys.all)
+      queue.add(taskKeys.all)
     },
     'container.status_changed': (payload) => {
       const p = payload as GenericPayload | undefined

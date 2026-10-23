@@ -22,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { Layers } from '@lucide/vue'
 import type { Task } from '@/api/tasks'
 import { formatDigest } from '@/lib/digest'
-import { isTerminalTaskState } from '@/lib/statusMap'
+import { isTerminalTaskState, taskReachedDesired } from '@/lib/statusMap'
 import { taskStatus } from '@/lib/containerStatus'
 import { formatUptime } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
@@ -111,7 +111,7 @@ function openLabel(task: Task): string {
             <td data-label="State">
               <StatusBadge :status="taskStatus(task)" />
               <span
-                v-if="task.desiredState && task.desiredState !== task.currentState"
+                v-if="task.desiredState && !taskReachedDesired(task.currentState, task.desiredState)"
                 class="desired-diff"
               >{{ t('workloads.detail.instances.desiredDiff', { state: task.desiredState }) }}</span>
             </td>

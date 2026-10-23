@@ -188,6 +188,27 @@ func (qrs *Queries) ListTasksByNode(ctx context.Context, nodeID string) ([]Task,
 	return tasks, nil
 }
 
+// ListServiceTaskHistory returns every retained task of a service — current ones first, then by
+// slot, then newest attempt first — so replaced and failed attempts stay visible. Use
+// ListCurrentTasksByService for one task per slot.
+func (qrs *Queries) ListServiceTaskHistory(ctx context.Context, serviceID string) ([]Task, error) {
+	rows, err := qrs.generated.ListServiceTaskHistory(
+		ctx,
+		sql.NullString{String: serviceID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list task history of service %q: %w", serviceID, err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
 // ListTasksByState returns tasks with the given current_state ordered by collected_at DESC.
 func (qrs *Queries) ListTasksByState(ctx context.Context, currentState string) ([]Task, error) {
 	rows, err := qrs.generated.ListTasksByState(ctx, currentState)

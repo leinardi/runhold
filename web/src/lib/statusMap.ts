@@ -71,3 +71,22 @@ const TERMINAL_TASK_STATES = new Set(['complete', 'failed', 'shutdown', 'rejecte
 export function isTerminalTaskState(raw: string | null | undefined): boolean {
   return TERMINAL_TASK_STATES.has((raw ?? '').toLowerCase())
 }
+
+/**
+ * Whether a task is where Swarm wants it. Both sides are the task's own vocabulary: a container's
+ * state never matches a task's desired state. A task Swarm wants shut down or removed has got there
+ * once it is in any terminal state.
+ */
+export function taskReachedDesired(current: string, desired: string): boolean {
+  if (current === desired) return true
+
+  return (desired === 'shutdown' || desired === 'remove') && isTerminalTaskState(current)
+}
+
+/**
+ * Whether a task is one Swarm still wants, rather than a replaced or failed attempt it retains for
+ * history: those it has told to shut down.
+ */
+export function isCurrentTask(task: { desiredState: string }): boolean {
+  return task.desiredState !== 'shutdown'
+}

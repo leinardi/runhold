@@ -26,7 +26,7 @@ import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { containerStatus } from '@/lib/containerStatus'
-import { isTerminalTaskState } from '@/lib/statusMap'
+import { taskReachedDesired } from '@/lib/statusMap'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import Signal from '@/components/detail/Signal.vue'
 
@@ -102,14 +102,6 @@ function readingSignal(code: number | string): StateSignal | null {
   }
 }
 
-// Whether a task is where Swarm wants it. Both sides are the task's own vocabulary: the container's
-// state never matches a task's desired state, which is how every ended task came to read as a
-// mismatch. A task Swarm wants shut down has got there once it is in any terminal state.
-function taskReachedDesired(current: string, desired: string): boolean {
-  if (current === desired) return true
-
-  return (desired === 'shutdown' || desired === 'remove') && isTerminalTaskState(current)
-}
 
 // State signals, most-urgent first.
 // fallow-ignore-next-line complexity

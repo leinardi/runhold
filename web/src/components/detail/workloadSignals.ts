@@ -19,6 +19,7 @@
 
 import type { Service } from '@/api/services'
 import type { Task } from '@/api/tasks'
+import { isCurrentTask } from '@/lib/statusMap'
 
 export interface DetailSignal {
   variant: 'danger' | 'warn' | 'info' | 'ok'
@@ -73,10 +74,14 @@ function rollback(service: Service, t: Translate): DetailSignal | null {
   return { variant: phase === 'completed' ? 'warn' : 'danger', title, body: forensics.updateMsg ?? '' }
 }
 
+// Read from the tasks Swarm still wants: the task list is the job's retained history too, and an
+// attempt that failed before a retry succeeded says nothing about how the job ended.
 function jobCompleted(input: SwarmSignalInput): boolean {
+  const current = input.tasks.filter(isCurrentTask)
+
   return !!input.service.mode?.endsWith('-job')
-    && input.tasks.length > 0
-    && input.tasks.every((task) => task.currentState === 'complete')
+    && current.length > 0
+    && current.every((task) => task.currentState === 'complete')
 }
 
 /** The Swarm detail's state banners, in the spec's priority order (workloads.md § Signals). */

@@ -200,6 +200,61 @@ func (q *Queries) ListRecentTasksByService(ctx context.Context, arg ListRecentTa
 	return items, nil
 }
 
+const listServiceTaskHistory = `-- name: ListServiceTaskHistory :many
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks
+WHERE service_id = ?
+ORDER BY
+    CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
+    slot ASC NULLS LAST,
+    COALESCE(finished_at, started_at, created_at) DESC,
+    task_id ASC
+`
+
+// Every task Swarm still retains for a service, so a replaced or failed attempt stays visible for
+// forensics: the current tasks first (Swarm still wants them), then by slot, then the newest
+// attempt first by the latest moment its lifecycle reached.
+func (q *Queries) ListServiceTaskHistory(ctx context.Context, serviceID sql.NullString) ([]Task, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceTaskHistory, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Task{}
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.ServiceID,
+			&i.NodeID,
+			&i.AgentID,
+			&i.Slot,
+			&i.ImageRef,
+			&i.ImageDigest,
+			&i.CurrentState,
+			&i.DesiredState,
+			&i.Error,
+			&i.ExitCode,
+			&i.ContainerID,
+			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServiceTaskNodeIDs = `-- name: ListServiceTaskNodeIDs :many
 SELECT DISTINCT node_id
 FROM tasks

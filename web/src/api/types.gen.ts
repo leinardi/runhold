@@ -1382,12 +1382,12 @@ export interface paths {
         };
         /**
          * List Swarm tasks
-         * @description `serviceId`, `nodeId` and `currentState` are accepted in either camelCase (as documented) or snake_case (`service_id`, `node_id`, `current_state`), which is what older clients send; the camelCase spelling wins when both are present. The filters are exclusive, not combined: the first one present, in the order `serviceId`, `nodeId`, `currentState`, is the one applied, and the others are ignored. `serviceId` returns the service's current tasks.
+         * @description `serviceId`, `nodeId` and `currentState` are accepted in either camelCase (as documented) or snake_case (`service_id`, `node_id`, `current_state`), which is what older clients send; the camelCase spelling wins when both are present. The filters are exclusive, not combined: the first one present, in the order `serviceId`, `nodeId`, `currentState`, is the one applied, and the others are ignored. `serviceId` returns every task Swarm still retains for the service, so a replaced or failed attempt stays visible: the current tasks first (desired state other than `shutdown`), then by slot, then the newest attempt first.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description The service whose current tasks to list. Outranks every other filter. */
+                    /** @description The service whose retained tasks to list, current ones first. Outranks every other filter. */
                     serviceId?: string;
                     /** @description The node whose tasks to list. Ignored when `serviceId` is present. */
                     nodeId?: string;

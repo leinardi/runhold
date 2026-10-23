@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Service } from '@/api/services'
+import type { Task } from '@/api/tasks'
 import { containerWorkloadSignals, swarmSignals, type SwarmSignalInput } from './workloadSignals'
 
 // Echoes the key, and the named values after it, so a test can see what was interpolated.
@@ -41,6 +42,20 @@ function input(service: Partial<Service>, overrides: Partial<SwarmSignalInput> =
 }
 
 describe('swarmSignals', () => {
+  // QA-73: a job's task list is its retained history too. An attempt that failed before a retry
+  // succeeded is history Swarm has told to shut down, and says nothing about how the job ended.
+  it('reads a job whose retry succeeded as completed, despite the failed attempt it retains', () => {
+    const task = (taskId: string, currentState: string, desiredState: string) =>
+      ({ taskId, serviceId: 's', slot: 1, currentState, desiredState, image: 'traefik:3' }) as Task
+    const titles = (tasks: Task[]) =>
+      swarmSignals(input({ mode: 'replicated-job' }, { tasks }), t).map((s) => s.title)
+
+    expect(titles([task('t2', 'complete', 'complete'), task('t1', 'failed', 'shutdown')]))
+      .toContain('workloads.detail.signals.jobCompleted.title')
+    expect(titles([task('t1', 'failed', 'shutdown')]))
+      .not.toContain('workloads.detail.signals.jobCompleted.title')
+  })
+
   // A moving rollout raises Update in progress; a paused one waits on an operator, so it does not.
   it('says Update in progress only while a rollout moves', () => {
     const titles = (overrides: Partial<SwarmSignalInput>) => swarmSignals(input({}, overrides), t).map((s) => s.title)

@@ -69,4 +69,25 @@ describe('TaskInstancesSection', () => {
     const health = wrapper.findAll('tbody tr').map((row) => row.find('[data-label="Health / error"]').text())
     expect(health).toEqual(['—', 'exit 3'])
   })
+
+  // QA-73: the list keeps the attempts Swarm retains. A replaced or failed one reads as what
+  // became of it, and a task that reached the state Swarm wanted shows no desired-state arrow.
+  it('marks history rows as replaced or failed', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'traefik',
+        instances: [
+          task({ taskId: 'task-new', currentState: 'running', desiredState: 'running' }),
+          task({ taskId: 'task-old', currentState: 'shutdown', desiredState: 'shutdown', exitCode: 137 }),
+          task({ taskId: 'task-bad', currentState: 'failed', desiredState: 'shutdown', exitCode: 1 }),
+        ],
+      },
+      stubs: { NodeChip: true },
+    })
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows.map((row) => row.findComponent({ name: 'StatusBadge' }).props('status')))
+      .toEqual(['running', 'replaced', 'failed'])
+    expect(rows.map((row) => row.find('.desired-diff').exists())).toEqual([false, false, false])
+  })
 })

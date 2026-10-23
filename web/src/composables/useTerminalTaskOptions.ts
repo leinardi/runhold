@@ -49,7 +49,8 @@ export function useTerminalTaskOptions() {
     })
   }
 
+  // A service's task list is its retained history too, so only a running task is attachable.
   return (tasks: readonly Task[], service: string): TerminalTaskOption[] => tasks
-    .filter((task): task is Task & { containerId: string } => !!task.containerId)
+    .filter((task): task is Task & { containerId: string } => !!task.containerId && task.currentState === 'running')
     .map((task) => ({ containerId: task.containerId, label: label(task, service) }))
 }

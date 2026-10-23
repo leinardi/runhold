@@ -88,6 +88,18 @@ WHERE service_id = ?
 ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
 LIMIT ?;
 
+-- name: ListServiceTaskHistory :many
+-- Every task Swarm still retains for a service, so a replaced or failed attempt stays visible for
+-- forensics: the current tasks first (Swarm still wants them), then by slot, then the newest
+-- attempt first by the latest moment its lifecycle reached.
+SELECT * FROM tasks
+WHERE service_id = ?
+ORDER BY
+    CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
+    slot ASC NULLS LAST,
+    COALESCE(finished_at, started_at, created_at) DESC,
+    task_id ASC;
+
 -- name: ListTasksByNode :many
 SELECT * FROM tasks WHERE node_id = ? ORDER BY collected_at DESC;
 

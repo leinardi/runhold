@@ -146,3 +146,70 @@ func TestTasksList_FiltersAcceptBothSpellings(t *testing.T) {
 		}
 	}
 }
+
+// TestTasksList_ServiceHistoryIsOrdered: a service's list is every task Swarm retains, so a
+// replaced or failed attempt stays visible — current tasks first, then by slot, then the newest
+// attempt first.
+func TestTasksList_ServiceHistoryIsOrdered(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	apitest.SeedService(
+		t,
+		queries,
+		&db.UpsertServiceParams{ServiceID: "svc-a", ImageRef: "nginx:1"},
+	)
+
+	for _, seed := range []struct {
+		id, current, desired, finished, started string
+		slot                                    int64
+	}{
+		{id: "slot2-old", slot: 2, current: "shutdown", desired: "shutdown", started: "2026-01-01T00:00:00Z", finished: "2026-01-01T01:00:00Z"},
+		{id: "slot1-older", slot: 1, current: "failed", desired: "shutdown", started: "2026-01-01T00:00:00Z", finished: "2026-01-01T00:10:00Z"},
+		{id: "slot2-now", slot: 2, current: "running", desired: "running", started: "2026-01-01T01:00:00Z"},
+		{id: "slot1-old", slot: 1, current: "shutdown", desired: "shutdown", started: "2026-01-01T00:20:00Z", finished: "2026-01-01T02:00:00Z"},
+		{id: "slot1-now", slot: 1, current: "running", desired: "running", started: "2026-01-01T02:00:00Z"},
+	} {
+		err := queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+			TaskID:       seed.id,
+			ServiceID:    sql.NullString{String: "svc-a", Valid: true},
+			Slot:         sql.NullInt64{Int64: seed.slot, Valid: true},
+			ImageRef:     "nginx:1",
+			CurrentState: seed.current,
+			DesiredState: seed.desired,
+			CollectedAt:  now,
+			Version:      1,
+			StartedAt:    sql.NullString{String: seed.started, Valid: seed.started != ""},
+			FinishedAt:   sql.NullString{String: seed.finished, Valid: seed.finished != ""},
+		})
+		if err != nil {
+			t.Fatalf("seed %s: %v", seed.id, err)
+		}
+	}
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/tasks?serviceId=svc-a", http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	tasks.New(queries).List(rec, req)
+
+	apitest.RequireStatus(t, rec, http.StatusOK)
+
+	body := apitest.Decode[struct {
+		Items []struct {
+			TaskID string `json:"taskId"`
+		} `json:"items"`
+	}](t, rec)
+
+	got := make([]string, 0, len(body.Items))
+	for _, item := range body.Items {
+		got = append(got, item.TaskID)
+	}
+
+	want := []string{"slot1-now", "slot2-now", "slot1-old", "slot1-older", "slot2-old"}
+	if !slices.Equal(got, want) {
+		t.Errorf("tasks = %v, want %v", got, want)
+	}
+}
