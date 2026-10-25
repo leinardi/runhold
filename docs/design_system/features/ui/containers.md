@@ -251,7 +251,11 @@ The **Runtime status** section renders live CPU% and memory rows from
 `GET /api/containers/{id}/stats`, sampled through the owning agent while the page is open (polled
 every 5 s, paused when the tab is backgrounded). Nothing is collected on a timer and nothing is
 stored. A container that is not running is never polled and reads `—`; a running container the agent
-could not sample reads `—` with a note saying so. The **Resource limits** section keeps showing the
+could not sample reads `—` with a note saying so. When the engine cannot confirm per-container
+cgroup accounting, the figures stay and a note says that they may cover the whole engine rather than
+this container, naming the cause the API reports in `accountingWarning` (see
+[Edge cases §15.17](../edge-cases.md#1517-engines-that-cannot-confirm-per-container-accounting)).
+The **Resource limits** section keeps showing the
 declared CPU/memory limits from `inspectContainer.HostConfig` — those are configuration, not usage.
 
 #### Sibling instances

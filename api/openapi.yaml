@@ -2101,6 +2101,21 @@ components:
           description: >
             Why this container could not be sampled (stopped, removed between listing and
             sampling, engine error). Present only on failure.
+        accountingWarning:
+          type: string
+          enum:
+            - cgroup_driver_none
+            - cgroup_driver_unknown
+            - engine_info_failed
+            - agent_unchecked
+          description: >
+            Present when the figures are shown but the engine could not confirm per-container
+            cgroup accounting, so they may cover the whole engine rather than this container.
+            `cgroup_driver_none` is a rootless engine without systemd, `cgroup_driver_unknown` a
+            driver other than `cgroupfs` or `systemd`, `engine_info_failed` an unanswered
+            `docker info`, and `agent_unchecked` a reading without a cause this controller
+            recognizes, in practice an agent that predates the check. Absent when accounting was
+            confirmed or the sample failed.
 
     ServiceStats:
       type: object
@@ -2112,6 +2127,7 @@ components:
         - serviceId
         - containers
         - sampled
+        - unconfirmed
         - sampledAt
       properties:
         serviceId:
@@ -2137,6 +2153,11 @@ components:
         sampled:
           type: integer
           description: Containers actually sampled; less than `containers` when an agent is offline or errored.
+        unconfirmed:
+          type: integer
+          description: >
+            Sampled containers whose reading carries an `accountingWarning`: their figures may
+            include engine-wide usage, so the sums may too.
         sampledAt:
           type: string
           format: date-time

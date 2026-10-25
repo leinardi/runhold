@@ -4495,6 +4495,11 @@ export interface components {
             sampledAt: string;
             /** @description Why this container could not be sampled (stopped, removed between listing and sampling, engine error). Present only on failure. */
             error?: string;
+            /**
+             * @description Present when the figures are shown but the engine could not confirm per-container cgroup accounting, so they may cover the whole engine rather than this container. `cgroup_driver_none` is a rootless engine without systemd, `cgroup_driver_unknown` a driver other than `cgroupfs` or `systemd`, `engine_info_failed` an unanswered `docker info`, and `agent_unchecked` a reading without a cause this controller recognizes, in practice an agent that predates the check. Absent when accounting was confirmed or the sample failed.
+             * @enum {string}
+             */
+            accountingWarning?: "cgroup_driver_none" | "cgroup_driver_unknown" | "engine_info_failed" | "agent_unchecked";
         };
         /** @description On-demand CPU/memory for a Swarm service, summed over its running task containers. `sampled` versus `containers` tells the operator how much of the service the aggregate actually covers — replicas on a disconnected agent are counted but not sampled. */
         ServiceStats: {
@@ -4518,6 +4523,8 @@ export interface components {
             containers: number;
             /** @description Containers actually sampled; less than `containers` when an agent is offline or errored. */
             sampled: number;
+            /** @description Sampled containers whose reading carries an `accountingWarning`: their figures may include engine-wide usage, so the sums may too. */
+            unconfirmed: number;
             /** Format: date-time */
             sampledAt: string;
         };

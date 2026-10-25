@@ -296,6 +296,38 @@ Behavior:
   every other call. An engine that is reachable only through such a proxy reports everything except
   its services.
 
+### 15.17 Engines That Cannot Confirm Per-Container Accounting
+
+CPU and memory come from the Engine stats API, which reads the container's cgroup. A rootless
+engine without systemd reports `Cgroup Driver: none` and the warning "Running in rootless-mode
+without cgroups". Whether its containers still get a cgroup of their own depends on whether the
+user's cgroup is writable, and the Engine API does not say which. Measured on Docker 29.9.2:
+
+- A rootless engine on the host, started with the `cgroupfs` driver, reports `none`, yet each
+  container gets its own cgroup and the stats API returns per-container figures.
+- A rootless engine in a container (`docker:dind-rootless`) reports `none`, and its containers
+  have no cgroup of their own. The stats API returns the whole engine's usage for every container
+  without an error: two idle containers each read about 97 MiB, and when one of them allocated
+  200 MB and kept a core busy, both read about 303 MiB and 100 % CPU.
+
+So `none` cannot be told apart from either case, and the figures are shown with a warning rather
+than hidden:
+
+- The agent reads `docker info` once per stats batch, then samples as usual. Accounting counts as
+  confirmed only when the call succeeds and `CgroupDriver` is `cgroupfs` or `systemd`. Otherwise
+  every reading in the batch carries a cause: `cgroup_driver_none`, `cgroup_driver_unknown` (any
+  other value, empty included) or `engine_info_failed`. A reading from an agent that predates the
+  check carries `agent_unchecked`: no answer is never read as confirmed.
+- The container stats API keeps the figures and adds `accountingWarning` with that cause. Container
+  Detail shows the figures with a note that they may cover the whole engine rather than this
+  container, naming the cause.
+- The service stats API adds `unconfirmed`, the number of sampled replicas whose reading carries a
+  warning. When it is above zero, the Runtime resources section says that many of the figures may
+  include engine-wide usage. Replicas on one such engine can each report the whole engine, so the
+  sum can count the same usage more than once.
+- Nothing is refused, logged or stored: the warning travels with the reading and lasts as long as
+  the page polls.
+
 ## Related
 
 - [Principles](principles.md)

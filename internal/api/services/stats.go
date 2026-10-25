@@ -47,7 +47,9 @@ type serviceStatsJSON struct {
 	MemoryLimitBytes *uint64  `json:"memoryLimitBytes"`
 	Containers       int      `json:"containers"`
 	Sampled          int      `json:"sampled"`
-	SampledAt        string   `json:"sampledAt"`
+	// Unconfirmed counts the sampled replicas whose figures may include engine-wide usage.
+	Unconfirmed int    `json:"unconfirmed"`
+	SampledAt   string `json:"sampledAt"`
 }
 
 // Stats handles GET /api/services/{id}/stats: live CPU/memory for a service, summed over its
@@ -85,10 +87,11 @@ func (hdl *Handler) Stats(resp http.ResponseWriter, req *http.Request) {
 	agg := runtimestats.Sum(samples)
 
 	body := serviceStatsJSON{
-		ServiceID:  serviceID,
-		Containers: total,
-		Sampled:    agg.Sampled,
-		SampledAt:  time.Now().UTC().Format(time.RFC3339),
+		ServiceID:   serviceID,
+		Containers:  total,
+		Sampled:     agg.Sampled,
+		Unconfirmed: agg.Unconfirmed,
+		SampledAt:   time.Now().UTC().Format(time.RFC3339),
 	}
 
 	if agg.Sampled > 0 {
@@ -97,7 +100,7 @@ func (hdl *Handler) Stats(resp http.ResponseWriter, req *http.Request) {
 		body.MemoryLimitBytes = &agg.MemoryLimitBytes
 	}
 
-	writeServiceStats(resp, body)
+	writeServiceStats(resp, &body)
 }
 
 // groupRunningByAgent buckets the service's running containers by owning agent so each agent is
@@ -123,7 +126,7 @@ func groupRunningByAgent(conts []db.Container) (byAgent map[string][]string, tot
 	return byAgent, total
 }
 
-func writeServiceStats(resp http.ResponseWriter, body serviceStatsJSON) {
+func writeServiceStats(resp http.ResponseWriter, body *serviceStatsJSON) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		apierr.WriteInternal(resp, "encode service stats", err)

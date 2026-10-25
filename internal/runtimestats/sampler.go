@@ -141,13 +141,36 @@ func (smp *Sampler) SampleAll(
 	return samples
 }
 
+// AccountingAgentUnchecked is the warning for a reading whose accounting this controller does not
+// recognize: in practice an agent that predates the check, whose readings carry no value at all.
+const AccountingAgentUnchecked = "agent_unchecked"
+
+// AccountingWarning returns why a successful reading's figures may not be the container's own, or
+// "" when the agent confirmed them. Only a confirmation clears it: an absent or unrecognized value
+// is a reading nobody checked, and reporting it as confirmed is the failure this exists to prevent.
+func AccountingWarning(sample *dockerclient.ContainerStats) string {
+	switch sample.Accounting {
+	case dockerclient.AccountingConfirmed:
+		return ""
+	case dockerclient.AccountingCgroupDriverNone,
+		dockerclient.AccountingCgroupDriverUnknown,
+		dockerclient.AccountingEngineInfoFailed:
+		return sample.Accounting
+	default:
+		return AccountingAgentUnchecked
+	}
+}
+
 // Aggregate sums the successfully sampled readings. Sampled counts how many contributed, so a
-// caller can tell a genuinely idle service from one whose replicas could not be reached.
+// caller can tell a genuinely idle service from one whose replicas could not be reached, and
+// Unconfirmed how many of those carry an accounting warning, whose figures may include the whole
+// engine's usage.
 type Aggregate struct {
 	CPUPercent       float64
 	MemoryBytes      uint64
 	MemoryLimitBytes uint64
 	Sampled          int
+	Unconfirmed      int
 }
 
 // Sum folds samples into an Aggregate, ignoring entries that carry a per-container error.
@@ -164,6 +187,10 @@ func Sum(samples []dockerclient.ContainerStats) Aggregate {
 		agg.MemoryBytes += sample.MemoryBytes
 		agg.MemoryLimitBytes += sample.MemoryLimitBytes
 		agg.Sampled++
+
+		if AccountingWarning(sample) != "" {
+			agg.Unconfirmed++
+		}
 	}
 
 	return agg

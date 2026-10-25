@@ -407,6 +407,7 @@ func TestWirePin_Stats(t *testing.T) {
 	t.Parallel()
 
 	cli, engine := newRecordingClient(t, map[string]cannedResponse{
+		"GET /info": jsonResponse(pinInfo),
 		"GET /containers/" + pinContainerID + "/stats": jsonResponse(pinStats),
 	})
 
@@ -415,7 +416,7 @@ func TestWirePin_Stats(t *testing.T) {
 		t.Fatalf("stats: %v", err)
 	}
 
-	assertWire(t, engine, "GET /containers/"+pinContainerID+"/stats?stream=0")
+	assertWire(t, engine, "GET /info", "GET /containers/"+pinContainerID+"/stats?stream=0")
 
 	if len(samples) != 1 {
 		t.Fatalf("samples = %+v, want one", samples)
@@ -430,6 +431,7 @@ func TestWirePin_Stats(t *testing.T) {
 		CPUPercent:       40,
 		MemoryBytes:      100000000,
 		MemoryLimitBytes: 1073741824,
+		Accounting:       AccountingConfirmed,
 	}
 	if got != want {
 		t.Errorf("sample = %+v, want %+v", got, want)

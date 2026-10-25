@@ -158,7 +158,13 @@
         "controllerUnreachable": "Controller unreachable — actions unavailable"
       },
       "stats": {
-        "unavailable": "CPU and memory could not be sampled from this container."
+        "unavailable": "CPU and memory could not be sampled from this container.",
+        "accounting": {
+          "cgroup_driver_none": "These figures may cover the whole engine rather than this container: the engine reports no cgroup driver (rootless without systemd), so per-container accounting cannot be confirmed.",
+          "cgroup_driver_unknown": "These figures may cover the whole engine rather than this container: the engine reports a cgroup driver Runhold does not recognize, so per-container accounting cannot be confirmed.",
+          "engine_info_failed": "These figures may cover the whole engine rather than this container: the agent could not read the engine's cgroup driver, so per-container accounting cannot be confirmed.",
+          "agent_unchecked": "These figures may cover the whole engine rather than this container: this node's agent predates the per-container accounting check. Upgrade the agent to confirm them."
+        }
       },
       "signals": {
         "agentOffline": {

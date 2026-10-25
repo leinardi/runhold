@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Activity, Info } from '@lucide/vue'
 import { agentReadKeys } from '@/api/agentReads'
-import { getContainerStats, type Container } from '@/api/containers'
+import { getContainerStats, type Container, type ContainerStats } from '@/api/containers'
 import type { Task } from '@/api/tasks'
 import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
 import { ownerType } from '@/components/detail/ownerType'
@@ -69,10 +69,22 @@ const memText = computed(() =>
 )
 
 // Explains an em dash on a container that is running: the agent reached the engine but could not
-// sample it. A stopped container needs no note — the state badge above already says why.
-const statsNote = computed(() =>
-  (liveStats.value?.error ? t('containers.detail.stats.unavailable') : null),
-)
+// sample it. A stopped container needs no note — the state badge above already says why. A reading
+// the engine could not confirm as this container's own keeps its figures and says why they may
+// cover the whole engine.
+const accountingNotes: Record<NonNullable<ContainerStats['accountingWarning']>, () => string> = {
+  cgroup_driver_none: () => t('containers.detail.stats.accounting.cgroup_driver_none'),
+  cgroup_driver_unknown: () => t('containers.detail.stats.accounting.cgroup_driver_unknown'),
+  engine_info_failed: () => t('containers.detail.stats.accounting.engine_info_failed'),
+  agent_unchecked: () => t('containers.detail.stats.accounting.agent_unchecked'),
+}
+const statsNote = computed(() => {
+  const stats = liveStats.value
+  if (stats?.error) return t('containers.detail.stats.unavailable')
+  if (stats?.accountingWarning) return accountingNotes[stats.accountingWarning]()
+
+  return null
+})
 
 // fallow-ignore-next-line complexity
 const rows = computed(() => {

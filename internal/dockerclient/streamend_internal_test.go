@@ -165,7 +165,7 @@ func TestContainerStats_CancelledReturnsContextError(t *testing.T) {
 
 	sample := make(chan ContainerStats, 1)
 
-	go func() { sample <- cli.sampleContainer(ctx, pinContainerID) }()
+	go func() { sample <- cli.sampleContainer(ctx, pinContainerID, AccountingConfirmed) }()
 
 	// Canceled with the response under way, so the body is what the cancellation closes.
 	<-started

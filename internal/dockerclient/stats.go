@@ -38,6 +38,22 @@ const maxConcurrentStatsSamples = 8
 // percent converts a usage ratio to the percentage figure `docker stats` prints.
 const percent = 100.0
 
+// The accounting values a sample carries. Only AccountingConfirmed says the figures are this
+// container's own; every other value names why that could not be established.
+const (
+	// AccountingConfirmed: docker info answered with a driver that gives each container a cgroup.
+	AccountingConfirmed = "confirmed"
+	// AccountingCgroupDriverNone: a rootless engine without systemd. Its containers may or may not
+	// have a cgroup of their own, depending on whether the user's cgroup is writable, and the Engine
+	// API does not say which; without one, the stats API reports the whole engine for every
+	// container, without an error.
+	AccountingCgroupDriverNone = "cgroup_driver_none"
+	// AccountingCgroupDriverUnknown: any other driver, empty included.
+	AccountingCgroupDriverUnknown = "cgroup_driver_unknown"
+	// AccountingEngineInfoFailed: docker info did not answer, so nothing could be confirmed.
+	AccountingEngineInfoFailed = "engine_info_failed"
+)
+
 // ContainerStats is one on-demand CPU/memory sample for a single container.
 //
 // A zero CPUPercent is a real reading (an idle container), not a missing one — Err is the only
@@ -51,8 +67,25 @@ type ContainerStats struct {
 	MemoryBytes      uint64  `json:"memoryBytes"`
 	MemoryLimitBytes uint64  `json:"memoryLimitBytes"`
 	SampledAt        string  `json:"sampledAt"` // RFC 3339 UTC
+	// Accounting says whether the figures are this container's own (AccountingConfirmed) or why
+	// that is unconfirmed. Set on success only. It is a positive confirmation, so a reading from an
+	// agent that predates the field decodes to empty and cannot pass for a confirmed one.
+	Accounting string `json:"accounting,omitempty"`
 	// Err is an engine/decoding failure for this container; empty on success.
 	Err string `json:"err,omitempty"`
+}
+
+// CgroupAccounting maps the CgroupDriver docker info reports onto an accounting value. It is an
+// allow-list: only the drivers known to give each container its own cgroup confirm anything.
+func CgroupAccounting(cgroupDriver string) string {
+	switch cgroupDriver {
+	case "cgroupfs", "systemd":
+		return AccountingConfirmed
+	case "none":
+		return AccountingCgroupDriverNone
+	default:
+		return AccountingCgroupDriverUnknown
+	}
 }
 
 // ContainerStats samples CPU and memory for the given containers and returns one entry per
@@ -62,6 +95,11 @@ type ContainerStats struct {
 // A per-container failure (the container exited or was removed between listing and sampling) is
 // reported in that entry's Err rather than failing the whole batch, so one dead replica does not
 // blank out a service aggregate. The returned error covers only whole-batch failures.
+//
+// The engine's cgroup accounting is read once per batch rather than cached: a daemon restarted
+// with another driver changes the answer, and docker info is cheap next to a two-cycle sample.
+// An unconfirmed answer still samples, because the figures may well be right; the reading carries
+// the cause so the console can say they may cover the whole engine.
 func (cli *Client) ContainerStats(
 	ctx context.Context,
 	containerIDs []string,
@@ -69,6 +107,8 @@ func (cli *Client) ContainerStats(
 	if len(containerIDs) == 0 {
 		return nil, nil
 	}
+
+	accounting := cli.cgroupAccounting(ctx)
 
 	results := make([]ContainerStats, len(containerIDs))
 	sem := make(chan struct{}, maxConcurrentStatsSamples)
@@ -80,7 +120,7 @@ func (cli *Client) ContainerStats(
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			results[idx] = cli.sampleContainer(ctx, containerID)
+			results[idx] = cli.sampleContainer(ctx, containerID, accounting)
 		})
 	}
 
@@ -94,8 +134,23 @@ func (cli *Client) ContainerStats(
 	return results, nil
 }
 
+// cgroupAccounting asks the engine for its cgroup driver. A failed call confirms nothing: it is
+// reported as such, never as the confirmed default.
+func (cli *Client) cgroupAccounting(ctx context.Context) string {
+	result, err := cli.docker.Info(ctx, client.InfoOptions{})
+	if err != nil {
+		return AccountingEngineInfoFailed
+	}
+
+	return CgroupAccounting(result.Info.CgroupDriver)
+}
+
 // sampleContainer takes one reading, converting any failure into a populated Err field.
-func (cli *Client) sampleContainer(ctx context.Context, containerID string) ContainerStats {
+func (cli *Client) sampleContainer(
+	ctx context.Context,
+	containerID string,
+	accounting string,
+) ContainerStats {
 	sample := ContainerStats{
 		ContainerID: containerID,
 		SampledAt:   time.Now().UTC().Format(time.RFC3339),
@@ -133,6 +188,7 @@ func (cli *Client) sampleContainer(ctx context.Context, containerID string) Cont
 	sample.CPUPercent = cpuPercent(&stats)
 	sample.MemoryBytes = memoryUsage(&stats.MemoryStats)
 	sample.MemoryLimitBytes = stats.MemoryStats.Limit
+	sample.Accounting = accounting
 
 	return sample
 }

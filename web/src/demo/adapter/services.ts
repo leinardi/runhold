@@ -196,6 +196,7 @@ export function getServiceStatsData(id: string): ServiceStats {
     memoryLimitBytes: memoryBytes == null ? null : DEMO_MEM_LIMIT_BYTES * Math.max(running, 1),
     containers: running,
     sampled: memoryBytes == null ? 0 : running,
+    unconfirmed: 0,
     sampledAt: new Date().toISOString(),
   }
 }

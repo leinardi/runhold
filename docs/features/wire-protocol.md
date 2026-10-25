@@ -230,6 +230,14 @@ a spec from a detail page's own background refetch, so in practice the row recor
 operator — and `audit_events` is append-only with no retention, so every one of those rows was
 permanent. Rows written before this change stay in the log and still render.
 
+Each `stats.containers` reading carries `accounting`: `confirmed` when the agent's engine confirmed
+per-container cgroup accounting for that batch, otherwise the cause (`cgroup_driver_none`,
+`cgroup_driver_unknown`, `engine_info_failed`; see
+[Edge cases §15.17](edge-cases.md#1517-engines-that-cannot-confirm-per-container-accounting)). The
+field is a positive confirmation, so it needs no protocol version: a reading without it comes from
+an agent that predates the check, and the controller reports it as `agent_unchecked` rather than
+as confirmed.
+
 The one read that is still audited is the maintenance prune dry run (`node.prune` with `dry_run`): a
 preview of a destructive operation is worth recording. It goes through `Run`, marked read-only, so
 it never takes the lease, is never refused because the target is quarantined, and a timeout on it is

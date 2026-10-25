@@ -155,15 +155,22 @@ const memText = computed(() =>
 // Explains an em dash instead of hiding it: a failed sample attempt, no running replica to sample,
 // or replicas we could not reach. A fully sampled service needs no note. Error takes priority over
 // the pending/stale cache TanStack Query keeps around after a failed refetch — otherwise a timeout
-// or HTTP 500 would render identically to "no data yet".
+// or HTTP 500 would render identically to "no data yet". Replicas on an engine that cannot confirm
+// per-container accounting add their own sentence, since partial and unconfirmed can both hold.
 const statsNote = computed(() => {
   if (statsErrored.value) return t('workloads.detail.stats.unavailable')
   const stats = statsData.value
   if (!stats) return null
   if (stats.containers === 0) return t('workloads.detail.stats.noRunning')
-  if (stats.sampled >= stats.containers) return null
+  const notes: string[] = []
+  if (stats.sampled < stats.containers) {
+    notes.push(t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers }))
+  }
+  if (stats.unconfirmed > 0) {
+    notes.push(t('workloads.detail.stats.unconfirmed', { count: stats.unconfirmed }, stats.unconfirmed))
+  }
 
-  return t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers })
+  return notes.length > 0 ? notes.join(' ') : null
 })
 
 // TanStack keeps the last successful sample in cache when a background poll fails, so cpuText and

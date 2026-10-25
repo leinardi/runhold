@@ -28,6 +28,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/runtimestats"
 )
 
 // containerStatsJSON is one on-demand CPU/memory reading.
@@ -42,6 +43,9 @@ type containerStatsJSON struct {
 	MemoryLimitBytes *uint64  `json:"memoryLimitBytes"`
 	SampledAt        string   `json:"sampledAt"`
 	Error            string   `json:"error,omitempty"`
+	// AccountingWarning keeps the figures but says they may cover the whole engine; see
+	// runtimestats.AccountingWarning.
+	AccountingWarning string `json:"accountingWarning,omitempty"`
 }
 
 // Stats handles GET /api/containers/{id}/stats: one live CPU/memory reading for a container,
@@ -123,6 +127,7 @@ func statsToJSON(sample *dockerclient.ContainerStats) *containerStatsJSON {
 	out.CPUPercent = &cpu
 	out.MemoryBytes = &mem
 	out.MemoryLimitBytes = &limit
+	out.AccountingWarning = runtimestats.AccountingWarning(sample)
 
 	return out
 }

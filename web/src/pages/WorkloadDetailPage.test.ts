@@ -109,6 +109,7 @@ vi.mock('@/api/services', async (importOriginal) => ({
     memoryLimitBytes: null,
     containers: 0,
     sampled: 0,
+    unconfirmed: 0,
     sampledAt: '2026-01-01T00:00:00Z',
   }),
 }))
@@ -1813,5 +1814,55 @@ describe('WorkloadDetailPage failed banner', () => {
     expect(wrapper.text().includes('Workload is failed.')).toBe(false)
     const badge = wrapper.findComponent(WorkloadDetailHeader).findComponent({ name: 'StatusBadge' })
     expect(badge.props('status')).toBe(inProgress ? 'updating' : 'update-paused')
+  })
+})
+
+// The Runtime resources note says how much of the service the totals cover and, separately, how
+// many sampled replicas run on an engine that cannot confirm per-container accounting: both can
+// hold at once, and neither may hide the other.
+describe('WorkloadDetailPage stats note', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+  })
+
+  it('names unconfirmed replicas next to the partial coverage', async () => {
+    const { getServiceStats } = await import('@/api/services')
+    vi.mocked(getServiceStats).mockResolvedValueOnce({
+      serviceId: 'svc-1',
+      cpuPercent: 40,
+      memoryBytes: 150,
+      memoryLimitBytes: 1000,
+      containers: 3,
+      sampled: 2,
+      unconfirmed: 1,
+      sampledAt: '2026-01-01T00:00:00Z',
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('CPU and memory cover 2 of 3 running replicas')
+    expect(wrapper.text()).toContain('1 of the sampled replicas run on an engine that cannot confirm per-container accounting')
+  })
+
+  it('shows no note for a fully sampled, confirmed service', async () => {
+    const { getServiceStats } = await import('@/api/services')
+    vi.mocked(getServiceStats).mockResolvedValueOnce({
+      serviceId: 'svc-1',
+      cpuPercent: 40,
+      memoryBytes: 150,
+      memoryLimitBytes: 1000,
+      containers: 2,
+      sampled: 2,
+      unconfirmed: 0,
+      sampledAt: '2026-01-01T00:00:00Z',
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('cannot confirm per-container accounting')
+    expect(wrapper.text()).not.toContain('running replicas')
   })
 })

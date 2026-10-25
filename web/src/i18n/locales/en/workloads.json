@@ -274,7 +274,8 @@
       "stats": {
         "noRunning": "No running replica to sample CPU and memory from.",
         "partial": "CPU and memory cover {sampled} of {total} running replicas — the rest could not be sampled.",
-        "unavailable": "CPU and memory are unavailable right now — the last sample attempt failed."
+        "unavailable": "CPU and memory are unavailable right now — the last sample attempt failed.",
+        "unconfirmed": "{count} of the sampled replicas run on an engine that cannot confirm per-container accounting, so these totals may include engine-wide usage. | {count} of the sampled replicas run on engines that cannot confirm per-container accounting, so these totals may include engine-wide usage."
       },
       "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {

@@ -458,6 +458,25 @@ describe('ContainerDetailPage on-demand CPU/Mem', () => {
 
     expect(kvValue(wrapper, 'CPU')).toBe('12.5%')
     expect(kvValue(wrapper, 'Memory')).toBe('500.0 MB / 2.0 GB')
+    expect(wrapper.find('.spec-note').exists()).toBe(false)
+  })
+
+  // A rootless engine without systemd may report the whole engine for every container, and the
+  // Engine API cannot say whether it does: the figures stay, with a note naming why they may not be
+  // this container's own.
+  it('keeps an unconfirmed reading and names why it may cover the whole engine', async () => {
+    const { getContainerStats } = await import('@/api/containers')
+    vi.mocked(getContainerStats).mockResolvedValueOnce({
+      ...liveSample,
+      accountingWarning: 'cgroup_driver_none',
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(kvValue(wrapper, 'CPU')).toBe('12.5%')
+    expect(wrapper.find('.spec-note').text()).toContain('may cover the whole engine')
+    expect(wrapper.find('.spec-note').text()).toContain('rootless without systemd')
   })
 
   // Disabling the query does not evict its cache, so a container that stops mid-visit still has
