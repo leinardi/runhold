@@ -153,7 +153,7 @@ that line retires and no more?
 ### (c) A new suppression has to show its work
 
 Any new `//nolint:`, `eslint-disable`, `fallow-ignore-*`, `# shellcheck disable=` or
-`# hadolint ignore=` is a standing decision to let a linter stay silent. Nothing mechanical tells
+`# droast ignore=` is a standing decision to let a linter stay silent. Nothing mechanical tells
 whether the finding was unfixable or merely inconvenient.
 
 So demand the attempt: for a complexity or length rule, was the obvious extraction tried and what

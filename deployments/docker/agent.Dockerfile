@@ -84,6 +84,6 @@ COPY --from=build /out/agent /usr/local/bin/agent
 # Mount /var/run/docker.sock at runtime — see docker-run-agent in .mk/docker-run.mk.
 # For Swarm deployments, run as a global service with the socket bind-mounted.
 
-# hadolint ignore=DL3002
+# droast ignore=DF002 reason="the agent needs the host Docker socket"
 USER 0
 ENTRYPOINT ["/usr/local/bin/agent"]

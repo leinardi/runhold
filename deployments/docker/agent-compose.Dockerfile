@@ -175,6 +175,6 @@ COPY --from=verify /verified/cli-plugins/docker-compose /usr/local/lib/docker/cl
 # additionally requires the project's files mounted at the same absolute path the controller was
 # configured with — see docs/features/deployment-example.md.
 
-# hadolint ignore=DL3002
+# droast ignore=DF002 reason="the agent needs the host Docker socket and the Compose project files"
 USER 0
 ENTRYPOINT ["/usr/local/bin/agent"]
