@@ -50,6 +50,19 @@ go-test-integration: go-build ## Run integration tests (DinD provider — fast, 
 	  $(if $(RUN),-run $(RUN),) \
 	  $(INTEGRATION_PKG)
 
+# TestStats_NoCgroupAccounting skips in the ordinary run when the host cannot start its rootless
+# engine (dockerd-rootless.sh, rootlesskit, newuidmap); this target makes that fixture mandatory,
+# so a host that cannot run it fails instead of skipping.
+.PHONY: go-test-integration-nocgroup
+go-test-integration-nocgroup: go-build ## Run the cgroup-driver-none stats test, failing when its rootless engine cannot start
+	RUNHOLD_TEST_REQUIRE_NOCGROUP=1 \
+	$(GO) test \
+	  -tags=integration \
+	  -timeout=$(INTEGRATION_TIMEOUT) \
+	  -v \
+	  -run TestStats_NoCgroupAccounting \
+	  $(INTEGRATION_PKG)
+
 .PHONY: go-vet-integration
 go-vet-integration: ## Static checks for the integration-tagged packages
 	$(GO) vet -tags=integration $(GO_PKG)

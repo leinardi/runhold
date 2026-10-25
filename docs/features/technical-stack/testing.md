@@ -81,6 +81,17 @@ Recommended before merging architectural changes.
 make go-test-integration-vm           # 1 manager + 2 workers, real VMs
 ```
 
+### Opt-in fixture — an engine that reports `CgroupDriver: none`
+
+`TestStats_NoCgroupAccounting` drives a real agent against a throwaway rootless engine started
+with the host's `dockerd-rootless.sh` and the `cgroupfs` driver, which reports `none`. It needs
+`dockerd-rootless.sh`, `rootlesskit` and `newuidmap`, and no privilege. The ordinary run skips it,
+with the reason, on a host that lacks them. This target fails instead:
+
+```bash
+make go-test-integration-nocgroup     # the cgroup-driver-none stats test, mandatory
+```
+
 ### Environment variables
 
 | Variable | Default | Description |
@@ -91,6 +102,7 @@ make go-test-integration-vm           # 1 manager + 2 workers, real VMs
 | `RUNHOLD_TEST_KEEP_ON_FAILURE` | `false` | Keep cluster alive on test failure |
 | `RUNHOLD_TEST_BINARY` | `dist/controller` | Absolute path to controller binary |
 | `RUNHOLD_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override DinD node image |
+| `RUNHOLD_TEST_REQUIRE_NOCGROUP` | unset | `1` fails `TestStats_NoCgroupAccounting` when its fixture cannot run, instead of skipping it |
 | `RUNHOLD_TEST_VM_CPUS` | `2` | CPUs per Multipass VM |
 | `RUNHOLD_TEST_VM_MEMORY` | `2G` | Memory per Multipass VM |
 | `RUNHOLD_TEST_VM_DISK` | `10G` | Disk per Multipass VM |
