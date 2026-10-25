@@ -6,6 +6,10 @@
 - Node.js (for the `web/` frontend)
 - Docker (for building container images and running integration tests)
 - [`pre-commit`](https://pre-commit.com/) — install hooks once with `make pre-commit-install`
+- A Rust toolchain (`cargo`): pre-commit builds the Dockerfile linter,
+  [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
+- [ShellCheck](https://www.shellcheck.net/) on PATH, at the release
+  `.github/actions/setup-shellcheck` pins: droast's required ShellCheck bridge runs it
 
 ## Building
 
@@ -35,7 +39,7 @@ make web-lint                         # ESLint, then vue-tsc
 ## Linting
 
 ```bash
-make check           # runs the full pre-commit suite (golangci-lint, hadolint, shellcheck, etc.)
+make check           # runs the full pre-commit suite (golangci-lint, droast, shellcheck, etc.)
 make check-stage     # same, but only on staged files
 ```
 

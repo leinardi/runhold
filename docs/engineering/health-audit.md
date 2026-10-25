@@ -140,7 +140,7 @@ find web/src \( -name '*.vue' -o -name '*.ts' \) \
   | xargs wc -l | grep -v ' total$' | sort -rn | head -20
 
 # Suppressions added since the previous milestone, each to be read for its reason.
-git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(nolint:|eslint-disable|fallow-ignore-|shellcheck disable=|hadolint ignore=)'
+git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(nolint:|eslint-disable|fallow-ignore-|shellcheck disable=|droast (global )?ignore=)'
 
 # Fix-per-file hotspots: which files keep needing repair.
 git log "$PREVIOUS"..HEAD --format='%H' --grep='^fix' --name-only \
