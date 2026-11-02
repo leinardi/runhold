@@ -39,9 +39,10 @@ tablet (≤ 1024 px):
   icons centred; count badge repositions to icon top-right corner
 
 mobile (≤ 768 px):
-  off-canvas drawer (translateX(-100%) until .open)
-  hamburger button appears in topbar
-  scrim covers page when open
+  off-canvas modal drawer, not rendered until opened
+  hamburger button appears in topbar (aria-expanded, Open/Close label)
+  scrim covers the page below the topbar when open
+  Close button in the drawer; Esc, the scrim or a navigation close it
   nav items are 44px tall and show labels again
 ```
 

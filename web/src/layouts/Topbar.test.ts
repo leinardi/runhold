@@ -23,6 +23,7 @@ import { ref } from 'vue'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
+import { MOBILE_NAV_ID, useSidebar } from '@/composables/useSidebar'
 import { mountWithI18n } from '@/test/mount'
 import { __resetRuntimePanel, openRuntimePanel } from '@/composables/useRuntimePanel'
 
@@ -52,10 +53,6 @@ vi.mock('@/composables/useConnectionState', () => ({
     retryAt: ref(null),
     retryAttempt: ref(0),
   }),
-}))
-
-vi.mock('@/composables/useSidebar', () => ({
-  useSidebar: () => ({ toggleMobile: vi.fn() }),
 }))
 
 vi.mock('@/composables/useCommandPalette', () => ({
@@ -347,5 +344,27 @@ describe('Topbar touch targets on a phone', () => {
 
   it('makes the hamburger, refresh, theme and health controls 44px', () => {
     expect(phone).toMatch(/\.topbar__health,\s*\.topbar__hamburger,\s*\.topbar__icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/)
+  })
+})
+
+// QA-76: the hamburger says whether the navigation sheet is open, which sheet it controls, and what
+// a press will do.
+describe('Topbar hamburger', () => {
+  it('reports the navigation sheet closed, then open, and names the action a press takes', async () => {
+    const { mobileOpen } = useSidebar()
+    mobileOpen.value = false
+    const wrapper = mountWithI18n(Topbar, { stubs })
+    const hamburger = wrapper.get('.topbar__hamburger')
+
+    expect(hamburger.attributes('aria-expanded')).toBe('false')
+    expect(hamburger.attributes('aria-controls')).toBe(MOBILE_NAV_ID)
+    expect(hamburger.attributes('aria-label')).toBe('Open navigation')
+
+    await hamburger.trigger('click')
+
+    expect(mobileOpen.value).toBe(true)
+    expect(hamburger.attributes('aria-expanded')).toBe('true')
+    expect(hamburger.attributes('aria-label')).toBe('Close navigation')
+    mobileOpen.value = false
   })
 })

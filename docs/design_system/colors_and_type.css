@@ -546,6 +546,10 @@
     --modal-w-wide: 540px;
     --modal-icon: 36px;
 
+    /* The top bar's height. The phone navigation scrim starts below it, so
+       the bar stays visible and tappable while the drawer is open. */
+    --topbar-h: 54px;
+
     /* Radii — precise, control-room moderate */
     --radius-xs: 3px;
     --radius-sm: 5px;

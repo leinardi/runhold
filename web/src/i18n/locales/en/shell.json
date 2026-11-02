@@ -2,6 +2,7 @@
   "shell": {
     "topbar": {
       "openNav": "Open navigation",
+      "closeNav": "Close navigation",
       "searchOrCommand": "Search or run a command…",
       "searchAriaLabel": "Search or run a command",
       "connected": "Connected",
@@ -80,6 +81,7 @@
         "authSettings": "Authentication settings"
       }
     },
+    "skipToContent": "Skip to content",
     "auth": {
       "heading": "Sign-in required",
       "basic": "The controller no longer accepts this session. Sign in to continue; this page reconnects without a reload.",

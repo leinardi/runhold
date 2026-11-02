@@ -22,9 +22,11 @@ import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Sidebar from './Sidebar.vue'
+import MobileNavDrawer from './MobileNavDrawer.vue'
 import Topbar from './Topbar.vue'
 import AgentBanner from './AgentBanner.vue'
 import { useSidebar } from '@/composables/useSidebar'
+import { useIsCompact } from '@/composables/useMediaQuery'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { suspendEventStream, useEventStream } from '@/composables/useEventStream'
 import { useControllerProbe } from '@/composables/useControllerProbe'
@@ -45,7 +47,13 @@ import {
 } from '@/composables/useRuntimePanel'
 
 const { t } = useI18n()
-const { collapsed, mobileOpen, closeMobile } = useSidebar()
+const { collapsed, closeMobile } = useSidebar()
+// A phone gets the navigation as a modal sheet (MobileNavDrawer); a wider screen the sidebar in its
+// grid column. One or the other, never both, so the links are in the tab order once.
+const isCompact = useIsCompact()
+watch(isCompact, (compact) => {
+  if (!compact) closeMobile()
+})
 const {
   isUnreachable,
   isAuthRequired,
@@ -64,6 +72,12 @@ const workspaceEl = ref<HTMLElement | null>(null)
 
 // Where focus goes when the panel closes and the control that opened it is gone.
 registerRuntimePanelFallback(() => mainEl.value)
+
+// The skip link moves focus itself rather than leaving it to the #main-content fragment, which the
+// router would read as a navigation.
+function skipToContent() {
+  mainEl.value?.focus()
+}
 
 // The panel belongs to the page that opened it: its target is that page's object, so navigating
 // away closes it rather than leaving it docked under a page about something else.
@@ -97,17 +111,16 @@ useControllerProbe()
     class="shell"
     :class="{ 'shell--sidebar-collapsed': collapsed }"
   >
-    <!-- Mobile scrim -->
-    <Transition name="scrim">
-      <div
-        v-if="mobileOpen"
-        class="shell__scrim"
-        aria-hidden="true"
-        @click="closeMobile"
-      />
-    </Transition>
+    <!-- The first stop of every page's tab order (accessibility.md): past the navigation and the
+         top bar, straight to the content. -->
+    <a
+      class="skip-link"
+      href="#main-content"
+      @click.prevent="skipToContent"
+    >{{ t('shell.skipToContent') }}</a>
 
-    <Sidebar :class="{ 'sidebar--mobile-open': mobileOpen }" />
+    <Sidebar v-if="!isCompact" />
+    <MobileNavDrawer v-else />
 
     <div
       class="shell__body"
@@ -156,6 +169,7 @@ useControllerProbe()
         class="shell__workspace"
       >
         <main
+          id="main-content"
           ref="mainEl"
           class="shell__content"
           tabindex="-1"
@@ -228,11 +242,26 @@ useControllerProbe()
   overflow: auto;
 }
 
-.shell__scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  z-index: 40;
+/* Out of sight until it takes focus, and out of the grid flow at all times. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: var(--z-skip-link);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-4)));
+}
+
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* Tablet: icon rail */
@@ -242,7 +271,7 @@ useControllerProbe()
   }
 }
 
-/* Mobile: off-canvas sidebar */
+/* Mobile: the navigation is a sheet (MobileNavDrawer), outside the grid */
 @media (max-width: 768px) {
   .shell {
     grid-template-columns: 1fr;
@@ -252,16 +281,6 @@ useControllerProbe()
   .shell__content {
     padding: var(--space-4) var(--space-3-5);
   }
-}
-
-.scrim-enter-active,
-.scrim-leave-active {
-  transition: opacity var(--dur-base) var(--ease-out);
-}
-
-.scrim-enter-from,
-.scrim-leave-to {
-  opacity: 0;
 }
 
 .banner-enter-active,

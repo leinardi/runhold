@@ -24,7 +24,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
-import { useSidebar } from '@/composables/useSidebar'
+import { MOBILE_NAV_ID, useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -47,7 +47,7 @@ const THEME_META: Record<Theme, { icon: typeof Monitor }> = {
 const route = useRoute()
 const queryClient = useQueryClient()
 const toast = useToast()
-const { toggleMobile } = useSidebar()
+const { mobileOpen, toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { connectionState, isUnreachable } = useConnectionState()
 const { theme, setTheme } = useTheme()
@@ -69,8 +69,7 @@ useEventListener(document, 'visibilitychange', () => {
   }
 })
 
-// One freshness answer, shown in the refresh tooltip and in the popover's Cached data line: two
-// computations of "how old is this" would eventually disagree about the same screen.
+// One freshness answer for the refresh tooltip and the popover's Cached data line, never two.
 const freshness = computed(() => {
   const s = Math.max(0, Math.round((clock.value - lastRefresh.value) / 1000))
   if (s < 45) return t('connection.freshness.justNow')
@@ -142,7 +141,9 @@ function cycleTheme() {
   >
     <button
       class="topbar__hamburger"
-      :aria-label="t('shell.topbar.openNav')"
+      :aria-label="mobileOpen ? t('shell.topbar.closeNav') : t('shell.topbar.openNav')"
+      :aria-expanded="mobileOpen"
+      :aria-controls="MOBILE_NAV_ID"
       @click="toggleMobile"
     >
       <Menu
@@ -261,14 +262,14 @@ function cycleTheme() {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 54px;
+  height: var(--topbar-h);
   padding: 0 var(--space-4-5);
   background: var(--surface-glass);
   border-bottom: 1px solid var(--border-subtle);
   backdrop-filter: blur(8px);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-sticky);
 }
 
 .topbar__hamburger {
