@@ -1931,7 +1931,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			capability:    nil,
 			reportSession: "",
 			liveSession:   "session-1",
-			wantReason:    "this node's agent predates Compose refresh; upgrade the agent",
+			wantReason:    "This node's agent predates Compose refresh; upgrade the agent",
 		},
 		{
 			name:          "an agent that has not reported yet",
@@ -1939,7 +1939,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			capability:    nil,
 			reportSession: "",
 			liveSession:   "session-1",
-			wantReason:    "this node's agent has not reported its Compose capability yet",
+			wantReason:    "This node's agent has not reported its Compose capability yet",
 		},
 		{
 			name:          "a report from a replaced connection",
@@ -1947,7 +1947,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			capability:    eligibleCapability(),
 			reportSession: "session-old",
 			liveSession:   "session-1",
-			wantReason:    "this node's agent has not reported its Compose capability yet",
+			wantReason:    "This node's agent has not reported its Compose capability yet",
 		},
 		{
 			name:     "a project the node says it cannot refresh",
@@ -1965,7 +1965,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			},
 			reportSession: "session-1",
 			liveSession:   "session-1",
-			wantReason:    "the pinned Compose plugin is not usable",
+			wantReason:    "The pinned Compose plugin is not usable",
 		},
 		{
 			// Absent from a *complete* report: the node has no configuration for it, and the
@@ -1981,7 +1981,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			},
 			reportSession: "session-1",
 			liveSession:   "session-1",
-			wantReason:    "the agent has no Compose configuration for this project",
+			wantReason:    "The agent has no Compose configuration for this project",
 		},
 		{
 			// Absent from an *incomplete* one says nothing at all, and presenting a truncation as a
@@ -1997,7 +1997,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			},
 			reportSession: "session-1",
 			liveSession:   "session-1",
-			wantReason:    "this node's agent has not reported its Compose capability yet",
+			wantReason:    "This node's agent has not reported its Compose capability yet",
 		},
 		{
 			// The image is private as far as the controller knows, and the node advertises no
@@ -2013,7 +2013,7 @@ func TestComposeRefreshAvailability(t *testing.T) {
 			},
 			reportSession: "session-1",
 			liveSession:   "session-1",
-			wantReason:    "the agent holds no registry credential for index.docker.io",
+			wantReason:    "The agent holds no registry credential for index.docker.io",
 		},
 	}
 

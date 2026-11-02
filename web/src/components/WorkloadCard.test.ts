@@ -226,7 +226,7 @@ describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item when the agent is offline, regardless of role', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mountCard(withWorkload({ stale: true, refreshBlockedReason: 'an agent backing this workload is offline' }))
+    const wrapper = mountCard(withWorkload({ stale: true, refreshBlockedReason: 'An agent backing this workload is offline' }))
 
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -318,7 +318,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     name: 'web',
     project: 'media',
     updateState: 'update-available',
-    refreshBlockedReason: 'this node cannot refresh this Compose project',
+    refreshBlockedReason: 'This node cannot refresh this Compose project',
   })
 
   // A single-container workload's Logs and Restart are that container's, and the detail page is
@@ -383,7 +383,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const btn = refreshDigestButton(wrapper)
     expect(btn.attributes('aria-disabled')).toBeDefined()
     expect(reasonOf(wrapper, btn)).toBe(
-      'this node cannot refresh this Compose project',
+      'This node cannot refresh this Compose project',
     )
   })
 
@@ -459,7 +459,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
 describe('WorkloadCard force refresh override', () => {
   const semverPinned = withWorkload({
     updateState: 'semver-pinned',
-    refreshBlockedReason: 'the image is semver-pinned; a refresh needs an explicit override',
+    refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
   })
 
   it('stays available for an admin on a semver-pinned workload', () => {
@@ -499,7 +499,7 @@ describe('WorkloadCard force refresh override', () => {
           imageRef: '',
           imageRefs: ['api:1.2', 'api:1.3'],
           refreshBlockedReason:
-            'the backing instances run different images; there is no single current digest to refresh',
+            'The backing instances run different images; there is no single current digest to refresh',
         })
 
     expect(forceRefreshItem(wrapper)).toBeUndefined()
@@ -516,6 +516,19 @@ describe('WorkloadCard force refresh override', () => {
 
     const item = forceRefreshItem(mountCard({ ...semverPinned, stale: true }))
     expect(item.text()).toContain('Agent offline — action unavailable')
+  })
+
+  // QA-128: a paused rollout never completes, so the override asks for a resume or a rollback.
+  it.each([
+    ['updating', 'Update in progress — wait for completion'],
+    ['paused', 'Update paused — resume or roll back the service before refreshing'],
+  ])('names a %s rollout as Refresh digest does', (rolloutState, reason) => {
+    mocks.isAdmin.value = true
+
+    const item = forceRefreshItem(mountCard({ ...semverPinned, rolloutState }))
+
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain(reason)
   })
 })
 
@@ -792,7 +805,7 @@ describe('WorkloadCard Swarm confirmations', () => {
   it('confirms Force refresh before refreshing against policy', async () => {
     const wrapper = mountCard(withWorkload({
       updateState: 'semver-pinned',
-      refreshBlockedReason: 'the image is semver-pinned; a refresh needs an explicit override',
+      refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
     }))
 
     await forceRefreshItem(wrapper).trigger('click')

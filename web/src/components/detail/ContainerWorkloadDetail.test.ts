@@ -291,11 +291,11 @@ describe('ContainerWorkloadDetail image reporting', () => {
   it('shows the server refusal reason when a refresh is unavailable', async () => {
     const wrapper = mountDetail(
       composeIdentity,
-      workload({ refreshBlockedReason: 'digest refresh is not available for this workload type' }),
+      workload({ refreshBlockedReason: 'Unavailable — nothing declares a standalone container' }),
     )
     await flushPromises()
 
-    expect(wrapper.text()).toContain('digest refresh is not available for this workload type')
+    expect(wrapper.text()).toContain('Unavailable — nothing declares a standalone container')
   })
 })
 

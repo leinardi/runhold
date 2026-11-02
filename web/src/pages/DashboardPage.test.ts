@@ -428,7 +428,7 @@ describe('DashboardPage maintenance opportunities', () => {
     })
     const blocked = makeWorkload({
       id: 'wl-blocked', name: 'blocked', type: 'compose', updateState: 'update-available',
-      refreshCommand: ['docker', 'compose', 'up', '-d'], refreshBlockedReason: 'agent offline',
+      refreshCommand: ['docker', 'compose', 'up', '-d'], refreshBlockedReason: 'Agent offline',
     })
     vi.mocked(listWorkloads).mockImplementation((params) => Promise.resolve(params?.type === 'compose'
       ? { items: [jellyfin, blocked], total: 2 }

@@ -64,7 +64,7 @@ export function useWorkloadActionReasons(
   const {
     isSwarm, containerIdentity, serviceId, workload, service,
     containerInstancesPending, soleInstance, confirmedOffline, reachabilityUnknown,
-    isBlocked, reachability, inFlight, rolloutState,
+    isBlocked, reachability, rolloutState,
   } = queries
 
   const { t } = useI18n()
@@ -212,14 +212,14 @@ export function useWorkloadActionReasons(
     restartReason.value ?? (soleInstanceStopped.value ? t('workloads.instances.reason.notRunning') : undefined))
 
   // Force Refresh has no shared action-def entry (it is a Refresh-menu sub-action, not a top-level
-  // workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the menu item's
+  // workload action), so it reuses the same isBlocked/isAdmin/rollout gate the menu item's
   // :disabled already checks, surfaced here as one reason string for its title tooltip — mirrors
   // restartReason/removeReason so all four reachability-gated actions never disagree on why they
   // are disabled.
   const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
     reachability: reachability.value,
     isAdmin: isAdmin.value,
-    inFlight: inFlight.value,
+    rolloutState: rolloutState.value,
   }))
   const forceRefreshReason = computed(() =>
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts
@@ -230,7 +230,10 @@ export function useWorkloadActionReasons(
   // projection rather than the service, so a Compose workload on major-available is told the same
   // thing a Swarm one is — service.value is null for every non-Swarm kind.
   const majorIsTheOnlyRefusal = computed(() =>
-    workload.value?.updateState === 'major-available'
+    // A kind with no refresh is refused for that before any policy (QA-98), as derive.go does, so
+    // the major is never its reason.
+    (workload.value?.type === 'swarm' || workload.value?.type === 'compose')
+    && workload.value?.updateState === 'major-available'
     && !workload.value?.stale
     && workload.value?.imageState !== 'mixed',
   )
@@ -314,9 +317,11 @@ export function useWorkloadActionReasons(
   const refreshDisabled = computed(
     () => !!refreshBlocked.value || isBlocked.value || actionPending.value,
   )
-  // Offline first, then a monitor-only policy — which says why Runhold will not act whatever else
-  // is true of the workload — then whatever the gate refused for.
+  // A kind with no refresh first, as the server answers it (QA-98): no agent coming back and no
+  // policy lifted would make one possible. Then offline, then a monitor-only policy — which says why
+  // Runhold will not act whatever else is true of the workload — then whatever the gate refused for.
   const refreshReason = computed(() => {
+    if (gate.value?.kind === null) return refreshBlocked.value ?? undefined
     if (isBlocked.value) return offlineReason('runtime')
     if (workload.value?.updateState === 'monitor') return t('workloads.detail.actionReason.monitorOnly')
 

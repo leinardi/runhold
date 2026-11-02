@@ -163,7 +163,7 @@ function serviceToWorkload(svc: Service): Workload {
     status: serviceWorkloadStatus(svc),
     replicasDesired: svc.replicasDesired ?? null,
     replicasRunning: svc.replicasRunning ?? null,
-    refreshBlockedReason: stale ? 'an agent backing this workload is offline' : null,
+    refreshBlockedReason: stale ? 'An agent backing this workload is offline' : null,
     flags,
     nodes,
     agentIds,
@@ -250,29 +250,29 @@ function composeRefreshAvailability(
   stale: boolean,
   running: number,
 ): Pick<Workload, 'refreshBlockedReason' | 'refreshCommand'> {
+  if (workload.type !== 'compose') {
+    // A standalone container has no declaration for a re-resolved digest to land in, so knowing its
+    // image moved is as far as Runhold goes. Answered first, as derive.go does.
+    return { refreshBlockedReason: 'Unavailable — nothing declares a standalone container' }
+  }
+
   if (workload.imageState === 'mixed') {
     return {
       refreshBlockedReason:
-        'the backing instances run different images; there is no single current digest to refresh',
+        'The backing instances run different images; there is no single current digest to refresh',
     }
   }
 
-  if (stale) return { refreshBlockedReason: 'an agent backing this workload is offline' }
+  if (stale) return { refreshBlockedReason: 'An agent backing this workload is offline' }
 
-  if (workload.type !== 'compose' || !workload.project) {
-    // A standalone container has no declaration for a re-resolved digest to land in, so knowing its
-    // image moved is as far as Runhold goes.
-    return { refreshBlockedReason: 'digest refresh is not available for this workload type' }
-  }
-
-  if (COMPOSE_REFRESH_UNCONFIGURED.has(workload.project)) {
-    return { refreshBlockedReason: 'this node cannot refresh this Compose project' }
+  if (!workload.project || COMPOSE_REFRESH_UNCONFIGURED.has(workload.project)) {
+    return { refreshBlockedReason: 'This node cannot refresh this Compose project' }
   }
 
   if (running < 1) {
     // `--scale` is pinned to what is running, so there is nothing to pin and nothing to refresh —
     // the same answer derive.go gives below one instance.
-    return { refreshBlockedReason: 'this workload has no running instance to refresh' }
+    return { refreshBlockedReason: 'This workload has no running instance to refresh' }
   }
 
   return {

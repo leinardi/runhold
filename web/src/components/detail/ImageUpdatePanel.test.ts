@@ -59,10 +59,10 @@ describe('ImageUpdatePanel', () => {
   })
 
   it('ends with the server sentence when a digest refresh is unavailable', () => {
-    const wrapper = mountPanel({ updateState: 'monitor', refreshUnavailable: 'digest refresh is not available for this workload type' })
+    const wrapper = mountPanel({ updateState: 'monitor', refreshUnavailable: 'Unavailable — nothing declares a standalone container' })
 
     expect(wrapper.find('.um').text()).toBe('Runhold observes this workload but will not act on it.')
-    expect(wrapper.find('.spec-note').text()).toBe('digest refresh is not available for this workload type')
+    expect(wrapper.find('.spec-note').text()).toBe('Unavailable — nothing declares a standalone container')
   })
 
   it('says a registry failure in its own words, not as a missing state', () => {

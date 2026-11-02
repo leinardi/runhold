@@ -25,6 +25,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/api/serviceview"
@@ -984,8 +986,32 @@ func applyImages(wkl *workload, refs, digests []string) {
 }
 
 // refreshBlockedReason states why a digest refresh is unavailable, or empty when it is available.
+//
+// The API shows it as a sentence of its own (QA-131), while the causes stay lower-case because
+// maintenance embeds the same composecap reasons mid-line ("skipped: ..."). Capitalising here,
+// once, covers the literals below, composecap's generated reasons and an agent's own alike.
 func refreshBlockedReason(wkl *workload, lkp *lookups) string {
+	return sentenceCase(refreshBlockedCause(wkl, lkp))
+}
+
+// sentenceCase upper-cases a reason's first letter and leaves the rest as written: a registry
+// host or a quoted name later in the sentence keeps its own case.
+func sentenceCase(reason string) string {
+	first, size := utf8.DecodeRuneInString(reason)
+	if size == 0 {
+		return reason
+	}
+
+	return string(unicode.ToUpper(first)) + reason[size:]
+}
+
+func refreshBlockedCause(wkl *workload, lkp *lookups) string {
 	switch {
+	case wkl.Type != typeSwarm && wkl.Type != typeCompose:
+		// A standalone container has no declared image to refresh against: nothing owns it, so
+		// there is no declaration for a re-resolved digest to land in. Answered before any pin,
+		// because unpinning it would not make a refresh possible (QA-98).
+		return "unavailable — nothing declares a standalone container"
 	case wkl.ImageState == imageMixed:
 		return "the backing instances run different images; there is no single current digest to refresh"
 	case wkl.Stale:
@@ -1004,10 +1030,6 @@ func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 			"adopting it is an IaC change"
 	case wkl.Type == typeCompose:
 		return composeRefreshBlockedReason(wkl, lkp)
-	case wkl.Type != typeSwarm:
-		// A standalone container has no declared image to refresh against: nothing owns it, so
-		// there is no declaration for a re-resolved digest to land in.
-		return "digest refresh is not available for this workload type"
 	default:
 		return ""
 	}

@@ -588,6 +588,22 @@ describe('WorkloadDetailPage force refresh override', () => {
     expect(item.props('disabled')).toBe(true)
     expect(item.attributes('title')).toBe('Admin role required')
   })
+
+  // QA-128: a paused rollout never completes, so the override asks for a resume or a rollback.
+  it.each([
+    ['updating', 'Update in progress — wait for completion'],
+    ['paused', 'Update paused — resume or roll back the service before refreshing'],
+    ['rollback_paused', 'Rollback paused — resolve it before refreshing'],
+  ])('names a %s rollout as Refresh digest does', async (updateState, reason) => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, forensics: { ...serviceFixture.forensics, updateState } } as never)
+
+    const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))!
+
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+    expect(item.props('disabled')).toBe(true)
+    expect(item.attributes('title')).toBe(reason)
+  })
 })
 
 describe('WorkloadDetailPage restart/remove admin gating', () => {
@@ -931,7 +947,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
       name: 'web',
       project: 'media',
       updateState: null,
-      refreshBlockedReason: 'this node cannot refresh this Compose project',
+      refreshBlockedReason: 'This node cannot refresh this Compose project',
     })
   })
 
@@ -1255,7 +1271,27 @@ describe('WorkloadDetailPage per-type rendering', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Refresh digest', 'this node cannot refresh this Compose project')
+    expectActionDisabled(wrapper, 'Refresh digest', 'This node cannot refresh this Compose project')
+  })
+
+  // QA-98: a pinned standalone container is refused for what it is, not for its pin, and the button
+  // stays in the bar, disabled with that reason.
+  it.each(['semver-pinned', 'monitor', 'pinned', 'major-available'])('keeps Refresh digest visible on a %s standalone container, disabled with the type reason', async (updateState) => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.params = { workloadId: standaloneId }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture, id: standaloneId, type: 'standalone', name: 'solo', project: null,
+      updateState, refreshBlockedReason: 'Unavailable — nothing declares a standalone container',
+    } as never)
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(container({ containerId: 'ctr-solo', name: '/solo' }) as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Refresh digest', 'Unavailable — nothing declares a standalone container')
   })
 
   // The refresh that does exist goes to the workload endpoint, behind the confirmation that shows
@@ -1537,7 +1573,7 @@ describe('WorkloadDetailPage release panel', () => {
       ...workloadFixture,
       updateState,
       refreshBlockedReason: updateState === 'major-available'
-        ? 'already current on its reference; the newer major is informational — adopting it is an IaC change'
+        ? 'Already current on its reference; the newer major is informational — adopting it is an IaC change'
         : null,
     })
 
@@ -1636,12 +1672,12 @@ describe('WorkloadDetailPage release panel', () => {
     [
       'an offline agent',
       { stale: true },
-      'an agent backing this workload is offline',
+      'An agent backing this workload is offline',
     ],
     [
       'instances running different images',
       { imageState: 'mixed' as const },
-      'the backing instances run different images; there is no single current digest to refresh',
+      'The backing instances run different images; there is no single current digest to refresh',
     ],
   ])('keeps the server sentence when %s outranks the major', async (_name, extra, serverReason) => {
     const { getService } = await import('@/api/services')

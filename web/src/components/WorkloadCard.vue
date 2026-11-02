@@ -69,7 +69,7 @@ const copyId = useCopyId()
 const { isAdmin } = useSession()
 
 const {
-  dialog, isSwarm, serviceId, inFlight, gate,
+  dialog, isSwarm, serviceId, gate,
   handleRestart, confirmRestart, confirmRemove, handleRefreshDigest, handleForceRefresh, confirmRefresh,
 } = useWorkloadCardActions(() => props.workload)
 
@@ -145,7 +145,7 @@ const refreshDigestBlockedHint = computed(() => {
 const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
   reachability: stale.value ? 'offline' : 'reachable',
   isAdmin: isAdmin.value,
-  inFlight: inFlight.value,
+  rolloutState: props.workload.rolloutState,
 }))
 const forceRefreshBlocked = computed(() => forceRefreshReasonKey.value !== null)
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts

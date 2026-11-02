@@ -53,13 +53,13 @@ describe('refreshGate', () => {
   // otherwise the API and the UI would explain one refusal two different ways.
   it('carries the server reason verbatim and prefers it over every derived one', () => {
     const decided = gate(
-      { type: 'compose', refreshBlockedReason: 'the agent holds no registry credential for ghcr.io' },
+      { type: 'compose', refreshBlockedReason: 'The agent holds no registry credential for ghcr.io' },
       { isAdmin: false, rolloutState: 'updating' },
     )
 
     expect(decided.blocked).toBe(true)
     expect(decided.code).toBe('server')
-    expect(decided.serverReason).toBe('the agent holds no registry credential for ghcr.io')
+    expect(decided.serverReason).toBe('The agent holds no registry credential for ghcr.io')
   })
 
   // Both refresh endpoints are in the admin router, so a viewer must never see an enabled button.
