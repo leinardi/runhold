@@ -46,6 +46,23 @@ function signals(container: Partial<Container>, swarmTask?: Partial<Task>) {
   }))
 }
 
+function bodies(container: Partial<Container>, swarmTask?: Partial<Task>): string[] {
+  const wrapper = mountWithI18n(ContainerSignals, {
+    props: {
+      container: makeContainer(container),
+      agentStatus: 'online',
+      swarmTask: swarmTask as Task | undefined,
+      logDriver: 'json-file',
+      nodeLabel: 'node-1',
+      parentWorkloadId: null,
+      parentWorkloadName: null,
+    },
+    stubs: { ActionBtn: true },
+  })
+
+  return wrapper.findAllComponents(Signal).slice(1).map((sig) => sig.text())
+}
+
 // QA-62: the banner follows the container's reading, and the desired-state mismatch compares the
 // task's own states.
 describe('ContainerSignals', () => {
@@ -89,5 +106,37 @@ describe('ContainerSignals', () => {
     expect(signals({ status: 'running' }, { currentState: 'running', desiredState: 'running' })).toEqual([])
     expect(signals({ status: 'exited', exitCode: 1 }, { currentState: 'failed', desiredState: 'shutdown' }))
       .toEqual([{ variant: 'danger', title: 'Container failed' }])
+  })
+
+})
+
+// QA-124: each signal says what is true of this container.
+describe('ContainerSignals, QA-124', () => {
+  it('says a created container that never ran is not started, not starting', () => {
+    expect(signals({ status: 'created', exitCode: null, error: null, startedAt: null }))
+      .toEqual([{ variant: 'info', title: 'Container created — not started yet' }])
+    expect(bodies({ status: 'created', exitCode: null, error: null, startedAt: null })[0])
+      .toContain('Logs, health and a terminal arrive once it is started')
+  })
+
+  it('keeps the starting copy for a container on its way up', () => {
+    expect(signals({ status: 'created', exitCode: null, error: null, startedAt: '2026-06-01T09:14:03Z' }))
+      .toEqual([{ variant: 'info', title: 'Container starting' }])
+  })
+
+  it('says when a failed or stopped run finished, from the container or else its task', () => {
+    expect(bodies({ status: 'exited', exitCode: 3, finishedAt: '2026-06-01T09:14:03Z' })[0])
+      .toMatch(/Exit code 3 · finished .*2026/)
+    expect(bodies({ status: 'exited', exitCode: 143, finishedAt: null }, { currentState: 'shutdown', desiredState: 'running', finishedAt: '2026-06-01T09:14:03Z' } as Partial<Task>)
+      .find((body) => body.includes('Exit code 143'))).toMatch(/finished .*2026/)
+    expect(bodies({ status: 'exited', exitCode: 3, finishedAt: null })[0]).toBe('Container failedExit code 3.')
+  })
+
+  it('warns that a live container is unhealthy, and not a stopped one', () => {
+    expect(signals({ status: 'running', healthStatus: 'unhealthy' }))
+      .toEqual([{ variant: 'warn', title: 'Container unhealthy' }])
+    expect(bodies({ status: 'running', healthStatus: 'unhealthy' })[0]).toContain('open Logs')
+    expect(signals({ status: 'exited', exitCode: 143, healthStatus: 'unhealthy' }))
+      .toEqual([{ variant: 'info', title: 'Container stopped' }])
   })
 })

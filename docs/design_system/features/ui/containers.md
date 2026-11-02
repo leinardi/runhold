@@ -204,7 +204,7 @@ alone:
 
 | Owner type | Variant | Icon | Copy |
 | --- | --- | --- | --- |
-| Swarm | `warn` | `git-branch` | "Swarm-managed container — restart/stop/remove on a single task is usually not the right action; Swarm will recreate it. Prefer the service-level action on the parent workload." Carries an "Open <workload>" action. |
+| Swarm | `warn` | `git-branch` | "Swarm-managed container — restart/stop/remove on a single task is usually not the right action. A restart happens in place and the service is not reconciled; Swarm recreates a stopped or removed task. Prefer the service-level action on the parent workload." Carries an "Open <workload>" action. |
 | Compose | `info` | `layers` | "Compose-managed container — direct restart/stop/remove is acceptable, but Compose/IaC may recreate it on the next apply." |
 | Standalone | `info` | `box` | "Standalone container — no Swarm/Compose metadata; actions apply directly and nothing reconciles it back." |
 
@@ -216,9 +216,11 @@ State-driven signals follow in priority order:
 | Agent degraded | `warn` | Node's agent status is `degraded` (connected to the controller but cannot reach its local Docker daemon); runtime actions disabled, as for offline. |
 | Killed: out of memory | `danger` | `container.oomKilled` — the kernel stopped the last run for exceeding its memory limit. |
 | Container could not start | `danger` | `container.state === 'created'` with a non-empty `container.error`; the body is the engine's error. |
-| Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and finished time. |
-| Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A clean exit (`complete`) raises no banner. |
-| Container starting | `info` | The container reads `pending`: `created` with no start failure. |
+| Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and when it finished, in local time: "Exit code 3 · finished <time>." The finish time is the container's own, else its Swarm task's, and is left out when neither is known. |
+| Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A stop carries its exit code and finish time as a failure does. A clean exit (`complete`) raises no banner. |
+| Container unhealthy | `warn` | A live container (running or restarting) whose health check reports `unhealthy`. The payload carries no health-check output, so the body names the state and points at Logs. |
+| Container starting | `info` | The container reads `pending` and is on its way up: it has started before, or its Swarm task is desired `running`. |
+| Container created — not started yet | `info` | The container reads `pending`, has never started and nothing is bringing it up. The body says logs, health and a terminal arrive once it is started. |
 | Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
 | Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
@@ -302,7 +304,7 @@ than inferred.
 | --- | --- | --- | --- |
 | Logs | Open logs for this container when the logging driver supports Docker API reads | Open logs for this container | Open logs for this container |
 | Terminal | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled |
-| Restart | Allowed but discouraged; prefer parent service restart | Allowed with Compose/IaC recreation context | Allowed |
+| Restart | Allowed but discouraged; prefer parent service restart. It restarts the container in place: Swarm keeps the task and does not reconcile the service | Allowed with Compose/IaC recreation context | Allowed |
 | Stop | Discouraged; Swarm may recreate or replace the task | Allowed with Compose/IaC recreation context | Allowed |
 | Remove | Allowed with strong warning; Swarm may recreate immediately | Allowed with Compose/IaC recreation context | Allowed with dangerous-action preflight |
 | Inspect | Container inspect and related task inspect when available | Container inspect | Container inspect |

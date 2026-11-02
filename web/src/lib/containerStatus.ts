@@ -99,6 +99,17 @@ export function taskStatus(task: Pick<Task, 'currentState' | 'desiredState' | 'e
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
+// A live container is one the Engine is running or restarting (containerstate.Live): only its
+// health verdict is about now. Docker keeps a stopped container's last verdict, which is history.
+function isLive(container: Pick<Container, 'status'>): boolean {
+  return container.status === 'running' || container.status === 'restarting'
+}
+
+/** A live container whose health check is failing, as containerstate.Unhealthy reads it. */
+export function isUnhealthy(container: Pick<Container, 'status' | 'healthStatus'>): boolean {
+  return isLive(container) && container.healthStatus === 'unhealthy'
+}
+
 // An instance row's Health / error cell, the most telling fact first: the Engine's error, an OOM
 // kill, a live health verdict, the exit code once the container has ended (never while it runs:
 // Docker keeps the last run's code), then a restart count. A stopped container's last health
@@ -108,7 +119,7 @@ export function instanceSummary(
   container: Pick<Container, 'status' | 'healthStatus' | 'restartCount' | 'exitCode' | 'error' | 'oomKilled'>,
   t: Translate,
 ): string {
-  const live = container.status === 'running' || container.status === 'restarting'
+  const live = isLive(container)
   if (container.error) return container.error
   if (container.oomKilled) return t('workloads.detail.instances.oomKilled')
   if (live && container.healthStatus) return container.healthStatus

@@ -177,7 +177,8 @@
         },
         "failed": {
           "title": "Container failed",
-          "body": "Exit code {code}."
+          "body": "Exit code {code}.",
+          "bodyFinished": "Exit code {code} · finished {time}."
         },
         "oomKilled": {
           "title": "Killed: out of memory",
@@ -189,7 +190,8 @@
         },
         "stopped": {
           "title": "Container stopped",
-          "body": "It ended with exit code {code}, the way a deliberate stop ends a container. Not a failure."
+          "body": "It ended with exit code {code}, the way a deliberate stop ends a container. Not a failure.",
+          "bodyFinished": "Exit code {code} · finished {time}. A deliberate stop ends a container this way; not a failure."
         },
         "replaced": {
           "title": "Task replaced",
@@ -198,6 +200,14 @@
         "starting": {
           "title": "Container starting",
           "body": "Container is starting up."
+        },
+        "notStarted": {
+          "title": "Container created — not started yet",
+          "body": "It has never run. Logs, health and a terminal arrive once it is started."
+        },
+        "unhealthy": {
+          "title": "Container unhealthy",
+          "body": "Its health check is failing. The check's own output is not reported here; open Logs to see what the container says."
         },
         "desiredMismatch": {
           "title": "Desired state mismatch",
@@ -223,7 +233,7 @@
     "dialog": {
       "restart": {
         "title": "Restart {name}?",
-        "bodySwarm": "Swarm recreates the task to reconcile the service {service}.",
+        "bodySwarm": "Restarts this container in place. Swarm keeps the task, and the service {service} is not reconciled or redeployed.",
         "bodyCompose": "This restarts the container directly. Compose or your IaC may recreate it later, but the declared definition is unchanged.",
         "bodyStandalone": "This restarts the container directly. Nothing reconciles it back — it is standalone.",
         "noteLead": "Usually not the right action.",

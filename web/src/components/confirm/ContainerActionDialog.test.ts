@@ -110,6 +110,15 @@ describe('ContainerActionDialog', () => {
     expect(note?.textContent).toContain(text)
   })
 
+  // QA-124: a direct restart restarts the container in place. Swarm keeps the task and does not
+  // reconcile the service, so the dialog must not promise a recreated task.
+  it('says a Swarm task restart is in place and leaves the service alone', async () => {
+    await mountDialog('restart', swarmTask)
+
+    expect(modal().textContent).toContain('Restarts this container in place. Swarm keeps the task, and the service api is not reconciled')
+    expect(modal().textContent).not.toContain('Swarm recreates the task to reconcile')
+  })
+
   it.each(['restart', 'stop', 'remove'] as const)('discourages nothing on a standalone %s', async (action) => {
     await mountDialog(action, standalone)
 
