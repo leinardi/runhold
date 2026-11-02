@@ -19,6 +19,7 @@
 
 @import "./tokens.css";
 @import "./overflow.css";
+@import "./palette.css";
 @import "tailwindcss";
 @import "./badges.css";
 @import "./surfaces.css";

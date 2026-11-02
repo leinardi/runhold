@@ -275,8 +275,6 @@ function cycleTheme() {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
   border: none;
   background: transparent;
   color: var(--fg-muted);
@@ -480,9 +478,10 @@ function cycleTheme() {
     display: flex;
   }
 
-  /* The indicator is a control now, and at this width its label is hidden — so the pill itself has
-     to stay large enough to hit (viewports.md: 44px minimum). */
-  .topbar__health {
+  /* Every control here is a 44px touch target (viewports.md), its label hidden or not. */
+  .topbar__health,
+  .topbar__hamburger,
+  .topbar__icon-btn {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;

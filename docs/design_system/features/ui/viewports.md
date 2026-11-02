@@ -117,7 +117,9 @@ Surfaces that cannot trivially reflow need explicit mobile design:
   scroll horizontally.
 - **Runtime panel:** always full screen at ≤ 768 px (resize and the full-screen toggle are disabled,
   with the reason in the header). The command palette becomes a full-height sheet (100vw, no
-  border-radius on sides).
+  border-radius on sides). The sheet drops its keyboard hints (`esc`, `↑↓ navigate`, `↵ select`)
+  and keeps the destructive-command note; since it covers the backdrop, a 44 px Close button
+  dismisses it, which matters most when a query matches nothing.
 - **Modals:** anchor to the bottom of the screen (bottom sheet pattern, top corners rounded) at ≤
   768 px. Alert dialogs follow the rule in [Dangerous-Action Preflight](#dangerous-action-preflight)
   below.

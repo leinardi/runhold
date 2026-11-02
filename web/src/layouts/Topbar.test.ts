@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { ref } from 'vue'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
@@ -334,5 +336,16 @@ describe('Topbar account chip', () => {
 
     expect(popoverText()).toContain('oidc')
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+})
+
+// QA-103: at 768 px and below every top-bar control is a 44px touch target (viewports.md). jsdom
+// applies no stylesheet, so the rule is what is pinned here; measured in Chromium at 390 px.
+describe('Topbar touch targets on a phone', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/layouts/Topbar.vue'), 'utf8')
+  const phone = source.slice(source.indexOf('@media (max-width: 768px)'))
+
+  it('makes the hamburger, refresh, theme and health controls 44px', () => {
+    expect(phone).toMatch(/\.topbar__health,\s*\.topbar__hamburger,\s*\.topbar__icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/)
   })
 })

@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import AccountMenu from './AccountMenu.vue'
@@ -73,5 +75,15 @@ describe('AccountMenu', () => {
 
     expect(popoverText()).not.toContain('Ada')
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+})
+
+// QA-103: the account chip is a 44px touch target on a phone, as every top-bar control is.
+describe('AccountMenu chip on a phone', () => {
+  it('is 44px wide and tall at 768 px and below', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/AccountMenu.vue'), 'utf8')
+    const phone = source.slice(source.indexOf('@media (max-width: 768px)'))
+
+    expect(phone).toMatch(/\.topbar__user-chip \{\s*min-width: 44px;\s*height: 44px;/)
   })
 })

@@ -129,6 +129,7 @@
       "ariaLabel": "Command palette",
       "searchPlaceholder": "Search workloads, nodes, resources · or type a command…",
       "searchAriaLabel": "Search commands",
+      "close": "Close command palette",
       "destructiveNote": "Destructive commands open a confirmation — they never run on Enter.",
       "noMatches": "No matches for \"{query}\"",
       "confirm": "confirm",
