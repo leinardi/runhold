@@ -54,7 +54,7 @@ export interface ForceRefreshBlockInput {
 export type ForceRefreshBlockedKey =
   | 'workloads.detail.actionReason.agentOffline'
   | 'workloads.detail.actionReason.reachabilityUnknown'
-  | 'workloads.detail.actionReason.adminOnlyAction'
+  | 'common.adminRequired'
   | 'workloads.detail.actionReason.inFlight'
   | 'workloads.detail.actionReason.refreshUpdatePaused'
   | 'workloads.detail.actionReason.refreshRollbackPaused'
@@ -69,7 +69,7 @@ export function forceRefreshBlockedReason(input: ForceRefreshBlockInput): ForceR
     return 'workloads.detail.actionReason.agentOffline'
   }
   if (input.reachability === 'unknown') return 'workloads.detail.actionReason.reachabilityUnknown'
-  if (!input.isAdmin) return 'workloads.detail.actionReason.adminOnlyAction'
+  if (!input.isAdmin) return 'common.adminRequired'
 
   switch (rolloutHold(input.rolloutState)) {
     case 'moving':

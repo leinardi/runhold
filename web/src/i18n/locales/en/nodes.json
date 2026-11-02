@@ -81,7 +81,6 @@
           "auditRecorded": "Recorded in prune history and the audit log, under the prune job with trigger manual."
         },
         "failed": "Could not start the prune on this node.",
-        "adminOnly": "Running a prune requires the admin role.",
         "inProgress": "A prune is already starting on this node."
       },
       "offlineBanner": "This node’s agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
@@ -116,7 +115,6 @@
       "openWorkload": "Open workload {name}",
       "pruneOffline": "Prune preview is unavailable while {hostname}’s agent is offline.",
       "pruneNotRun": "No preview yet. Runhold asks {hostname}’s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
-      "pruneAdminOnly": "Prune preview requires the admin role.",
       "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Review before you run.",
       "prunePending": "Computing against live runtime state…",
       "pruneError": "Failed to compute the prune preview.",

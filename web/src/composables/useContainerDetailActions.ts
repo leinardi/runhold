@@ -33,6 +33,7 @@ import { useSession } from '@/composables/useSession'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import {
   containerActions,
+  type ActionReasonCode,
   type ContainerActionCtx,
   type ContainerActionTarget,
 } from '@/actions/actionDefs'
@@ -106,47 +107,41 @@ export function useContainerDetailActions(
       return t('containers.detail.actionReason.controllerUnreachable')
     }
     if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-    if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnly')
+    if (code === 'adminOnly') return t('common.adminRequired')
 
     return t('containers.detail.actionReason.notRunning')
   })
 
   // Restart/stop/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
   // sourced from the shared action def so the bar and the command palette never drift on when a
-  // viewer is blocked.
-  const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', (code) => {
+  // viewer is blocked. One mapper, so the three always say why in the same words (QA-88).
+  function mutationReason(code: ActionReasonCode | undefined): string | undefined {
     if (code === 'controllerUnreachable') {
       return t('containers.detail.actionReason.controllerUnreachable')
     }
     if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-    if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
+    if (code === 'adminOnly') return t('common.adminRequired')
 
     return undefined
-  })
+  }
+
+  const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', mutationReason)
   const restartBlocked = computed(() => restartGateBlocked.value || actionPending.value)
 
-  const { blocked: stopGateBlocked, reason: stopReason } = actionGate('stop', (code) => {
-    if (code === 'controllerUnreachable') {
-      return t('containers.detail.actionReason.controllerUnreachable')
-    }
-    if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
-    if (code === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
-
-    return ''
-  })
+  const { blocked: stopGateBlocked, reason: stopReason } = actionGate('stop', mutationReason)
   const stopBlocked = computed(() => stopGateBlocked.value || actionPending.value)
 
   // The protect label is deliberately not part of this. Since v0.6 an admin may override it, with an
   // audited prune.protect_override event, and the decision belongs in the preflight where they can
   // read what they are overriding. A viewer is already blocked by the shared remove gate.
-  const { blocked: removeBlocked } = actionGate('remove')
+  const { blocked: removeBlocked, reason: removeReason } = actionGate('remove', mutationReason)
 
   const actionStates = computed((): ContainerActionStates => ({
     logs: { disabled: isOffline.value, reason: t('containers.detail.actionReason.agentOffline') },
     terminal: { disabled: terminalDisabled.value, reason: terminalReason.value },
     restart: { disabled: restartBlocked.value, reason: restartReason.value },
     stop: { disabled: stopBlocked.value, reason: stopReason.value },
-    remove: { disabled: removeBlocked.value },
+    remove: { disabled: removeBlocked.value, reason: removeReason.value },
   }))
 
   // The name a toast gives the container, read when the toast is shown.

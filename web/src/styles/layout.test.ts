@@ -87,7 +87,7 @@ describe('overflow menu width', () => {
   })
 
   it('lets a disabled reason wrap, and an item grow with it', () => {
-    expect(overflowCss).toMatch(/\.ovf-item \.ovf-hint \{[^}]*white-space: normal;/)
+    expect(overflowCss).toMatch(/\.ovf-item \.ovf-hint,\n\[role="menuitem"\] \.ovf-hint \{[^}]*white-space: normal;/)
     expect(overflowCss).toMatch(/\.ovf-item \{[^}]*min-height: 32px;/)
     expect(overflowCss).not.toMatch(/\.ovf-item \{[^}]*(?<![-\w])height: 32px;/)
   })

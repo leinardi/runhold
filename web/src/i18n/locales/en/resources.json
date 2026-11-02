@@ -113,8 +113,7 @@
       "removeNotYetAvailable": "Removal is not available for this resource",
       "removeBlockedInUse": "In use — removal blocked",
       "removeBlockedUnknown": "Consumers unknown — removal blocked",
-      "removeBlockedInUseNamed": "In use by {names} — removal blocked",
-      "removeAdminOnly": "Requires the admin role"
+      "removeBlockedInUseNamed": "In use by {names} — removal blocked"
     },
     "empty": {
       "networks": {

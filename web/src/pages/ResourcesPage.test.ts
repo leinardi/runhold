@@ -430,7 +430,7 @@ describe('ResourcesPage consumer safety', () => {
 
     expect(cells.some((cell) => cell.find('button.iconact--danger').exists())).toBe(false)
     expect(cells[0].findComponent({ name: 'BlockedBtn' }).props('reason'))
-      .toBe('Requires the admin role')
+      .toBe('Admin role required')
   })
 
   // QA-10: the server's "not removable" outranks the consumer answer. An unused predefined network

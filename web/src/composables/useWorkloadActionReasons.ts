@@ -166,7 +166,7 @@ export function useWorkloadActionReasons(
   const terminalReason = computed(() => {
     if (isBlocked.value) return offlineReason('terminal')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+    if (!isAdmin.value) return t('common.adminRequired')
     if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
     if (noRunningTask.value) return t('workloads.detail.actionReason.noRunningTask')
 
@@ -182,7 +182,7 @@ export function useWorkloadActionReasons(
     }
     if (code === 'agentOffline') return offlineReason('runtime')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+    if (code === 'adminOnly') return t('common.adminRequired')
     if (code === 'updateInFlight') return t('workloads.detail.actionReason.inFlight')
     if (code === 'updatePaused') return t('workloads.detail.actionReason.updatePaused')
     if (code === 'rollbackPaused') return t('workloads.detail.actionReason.rollbackPaused')
@@ -199,7 +199,7 @@ export function useWorkloadActionReasons(
     }
     if (code === 'agentOffline') return blockedReason.value
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+    if (code === 'adminOnly') return t('common.adminRequired')
 
     return undefined
   })
@@ -273,7 +273,7 @@ export function useWorkloadActionReasons(
       // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) —
       // without this check the button renders enabled for a viewer, who then gets a 403 on click.
       case 'adminOnly':
-        return t('workloads.detail.actionReason.adminOnlyAction')
+        return t('common.adminRequired')
       case 'inFlight':
         return t('workloads.detail.actionReason.inFlight')
       case 'updatePaused':
@@ -306,6 +306,8 @@ export function useWorkloadActionReasons(
     // registry-error sentence and blames a registry that is working.
     if (state === 'major-available') return t('workloads.detail.actionReason.majorAvailable')
     if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
+    // The pin's way out is an override only an admin can make. A viewer never reads it: the shared
+    // gate answers the role first (QA-89), so this matrix only ever speaks to an admin.
     if (state === 'semver-pinned' || state === 'monitor') {
       return t('workloads.detail.actionReason.policyPin')
     }
@@ -317,11 +319,13 @@ export function useWorkloadActionReasons(
   const refreshDisabled = computed(
     () => !!refreshBlocked.value || isBlocked.value || actionPending.value,
   )
-  // A kind with no refresh first, as the server answers it (QA-98): no agent coming back and no
-  // policy lifted would make one possible. Then offline, then a monitor-only policy — which says why
-  // Runhold will not act whatever else is true of the workload — then whatever the gate refused for.
+  // A viewer's role first, as the card's gate answers it (QA-89): no reason after it is one a viewer
+  // can act on. Then a kind with no refresh, as the server answers it (QA-98): no agent coming back
+  // and no policy lifted would make one possible. Then offline, then a monitor-only policy — which
+  // says why Runhold will not act whatever else is true of the workload — then whatever the gate
+  // refused for.
   const refreshReason = computed(() => {
-    if (gate.value?.kind === null) return refreshBlocked.value ?? undefined
+    if (gate.value?.code === 'adminOnly' || gate.value?.kind === null) return refreshBlocked.value ?? undefined
     if (isBlocked.value) return offlineReason('runtime')
     if (workload.value?.updateState === 'monitor') return t('workloads.detail.actionReason.monitorOnly')
 

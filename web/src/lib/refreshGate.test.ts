@@ -51,10 +51,10 @@ describe('refreshGate', () => {
 
   // The server is what would refuse the request, so its sentence is carried rather than restated —
   // otherwise the API and the UI would explain one refusal two different ways.
-  it('carries the server reason verbatim and prefers it over every derived one', () => {
+  it('carries the server reason verbatim and prefers it over every derived one but the role', () => {
     const decided = gate(
       { type: 'compose', refreshBlockedReason: 'The agent holds no registry credential for ghcr.io' },
-      { isAdmin: false, rolloutState: 'updating' },
+      { rolloutState: 'updating' },
     )
 
     expect(decided.blocked).toBe(true)
@@ -65,6 +65,17 @@ describe('refreshGate', () => {
   // Both refresh endpoints are in the admin router, so a viewer must never see an enabled button.
   it('blocks a viewer', () => {
     expect(gate({ type: 'swarm' }, { isAdmin: false }).code).toBe('adminOnly')
+  })
+
+  // QA-89: a pin's reason describes an override only an admin can make, so a viewer reads the role.
+  it('names the role to a viewer on a pinned workload, before the server reason', () => {
+    const decided = gate(
+      { type: 'swarm', refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override' },
+      { isAdmin: false },
+    )
+
+    expect(decided.code).toBe('adminOnly')
+    expect(decided.serverReason).toBeNull()
   })
 
   it('blocks while a rollout is in flight, after the role check', () => {
@@ -84,10 +95,9 @@ describe('refreshGate', () => {
     expect(gate({ type: 'swarm' }, { rolloutState: 'rollback_completed' }).blocked).toBe(false)
   })
 
-  // A kind with no refresh operation never gains one, so it is answered before the transient gates.
-  it('blocks a standalone container as an unsupported kind, even for a blocked viewer', () => {
-    expect(gate({ type: 'standalone' }, { isAdmin: false, rolloutState: 'updating' }).code)
-      .toBe('unsupportedType')
+  // A kind with no refresh operation never gains one, so it is answered before the rollout.
+  it('blocks a standalone container as an unsupported kind, before a rollout', () => {
+    expect(gate({ type: 'standalone' }, { rolloutState: 'updating' }).code).toBe('unsupportedType')
   })
 
   // The confirmation for a Compose refresh is the command; without one there is nothing to show,

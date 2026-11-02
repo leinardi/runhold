@@ -85,7 +85,9 @@
   cursor: not-allowed;
 }
 
-.ovf-item .ovf-hint {
+/* A disabled item's reason, inline: the vendored menu item's pointer-events-none hides a title. */
+.ovf-item .ovf-hint,
+[role="menuitem"] .ovf-hint {
   min-width: 0;
   margin-left: auto;
   text-align: right;

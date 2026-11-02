@@ -46,8 +46,6 @@
         "inspect": "Inspect"
       },
       "actionReason": {
-        "adminOnly": "Admin role required for terminal access",
-        "adminOnlyAction": "Admin role required",
         "notRunning": "Container is not running",
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable",
@@ -151,8 +149,6 @@
         "openNode": "Open node"
       },
       "actionReason": {
-        "adminOnly": "Admin role required for terminal access",
-        "adminOnlyAction": "Admin role required",
         "notRunning": "Container is not running",
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable"

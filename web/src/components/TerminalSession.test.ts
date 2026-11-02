@@ -508,7 +508,7 @@ describe('TerminalSession resume', () => {
     await wrapper.vm.$nextTick()
 
     lastHandlers!.onClose()
-    await vi.waitFor(() => expect(wrapper.text()).toContain('admin role'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Admin role required'))
   })
 
   // A close after a definitive frame is the socket finishing, not a drop worth reconnecting.

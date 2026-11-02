@@ -46,7 +46,6 @@
       "disabled": "Disabled",
       "paused": "Paused",
       "noRunsYet": "No runs yet",
-      "adminOnly": "Admin role required to trigger maintenance jobs",
       "scanDryRunBlocked": "Monitor-only — every scan run is already non-mutating",
       "openAriaLabel": "Open job {name}",
       "actionsAriaLabel": "Actions for {name}",

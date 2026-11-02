@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
         :size="18"
         aria-hidden="true"
       />
-      <span>{{ t('drawer.terminal.adminRequired') }}</span>
+      <span>{{ t('common.adminRequired') }}</span>
     </div>
     <div
       v-else-if="phase === 'prompt'"

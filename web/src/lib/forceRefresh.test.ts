@@ -74,7 +74,7 @@ describe('forceRefreshBlockedReason', () => {
 
   it('reports admin-only before the rollout', () => {
     expect(forceRefreshBlockedReason({ reachability: 'reachable', isAdmin: false, rolloutState: 'updating' }))
-      .toBe('workloads.detail.actionReason.adminOnlyAction')
+      .toBe('common.adminRequired')
   })
 
   // QA-128: a moving rollout clears on its own; a paused one never does, so it is never told to wait.

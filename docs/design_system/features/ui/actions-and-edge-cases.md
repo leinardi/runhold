@@ -178,7 +178,7 @@ the action becomes available.
 | Refresh digest not applicable | Matrix reason — e.g. `Already current`, `Semver-pinned tag`. A workload on `major-available` reads `Already current · major upgrade needs an IaC change`. |
 | Unsupported logging driver | `This driver doesn't expose logs to the Docker API` |
 | Digest-pinned, nothing to refresh to | `No same-reference digest to refresh to` |
-| Permission denied | `Required role: <role>` (rendered inline, see error states) |
+| Permission denied | `Admin role required` — one reading on every surface, the palette included. For Refresh digest it comes ahead of the server's reason, which may describe an override a viewer cannot make (rendered inline, see error states) |
 
 The disabled state is presentational only — it must not look like a failure or a missing feature.
 A shell-less image is not a disabled reason: Terminal stays enabled, and the panel's probe reports

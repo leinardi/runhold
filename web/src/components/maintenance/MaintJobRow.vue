@@ -57,7 +57,7 @@ const nextRunLabel = computed(() => {
   return props.job.nextRun ?? null
 })
 
-const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
+const runReason = computed(() => (isAdmin.value ? undefined : t('common.adminRequired')))
 
 const offlineTargets = computed(() => unreachableTargetNodes(props.job))
 const allTargetsOffline = computed(() => allTargetNodesUnreachable(props.job))

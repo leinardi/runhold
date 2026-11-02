@@ -71,7 +71,7 @@ const NAMED_CONSUMERS = 3
 // preflight explains what overriding it would mean.
 function removeBlockedReason(row: RemovableRow): string {
   // Role first: a viewer cannot remove anything, whatever the resource's own state says.
-  if (!isAdmin.value) return t('resources.action.removeAdminOnly')
+  if (!isAdmin.value) return t('common.adminRequired')
 
   if (!row.removalEligible) {
     return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')

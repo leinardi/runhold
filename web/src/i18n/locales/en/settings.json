@@ -3,6 +3,7 @@
     "page": {
       "heading": "Settings",
       "sub": "Cluster-wide configuration · most operators rarely need to be here",
+      "subViewer": "Your appearance preferences",
       "navAriaLabel": "Settings sections",
       "sections": {
         "authentication": "Authentication",

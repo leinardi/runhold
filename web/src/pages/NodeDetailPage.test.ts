@@ -256,7 +256,7 @@ describe('NodeDetailPage prune preview on demand', () => {
 
     const cta = findActionBtn(wrapper, 'Run prune preview')
     expect(cta.props('disabled')).toBe(true)
-    expect(wrapper.text()).toContain('Prune preview requires the admin role.')
+    expect(wrapper.text()).toContain('Admin role required')
 
     cta.vm.$emit('click')
     await flushPromises()
@@ -518,7 +518,7 @@ describe('NodeDetailPage run prune', () => {
     const runPrune = wrapper.findAllComponents(ActionBtn)
       .find((btn) => btn.props('label') === 'Run prune')
 
-    expect(runPrune?.props('reason')).toBe('Running a prune requires the admin role.')
+    expect(runPrune?.props('reason')).toBe('Admin role required')
   })
 
   it('starts the run and reports it, carrying the protect override the operator opted into', async () => {

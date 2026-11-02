@@ -567,7 +567,7 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Agent offline — action unavailable')
+    expect(item.find('.ovf-hint').text()).toBe('Agent offline — action unavailable')
   })
 
   it('keeps the reachability-unknown reason when the tasks query fails', async () => {
@@ -577,7 +577,7 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Node reachability unknown — action unavailable')
+    expect(item.find('.ovf-hint').text()).toBe('Node reachability unknown — action unavailable')
   })
 
   it('blocks it for a viewer', async () => {
@@ -586,7 +586,7 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Admin role required')
+    expect(item.find('.ovf-hint').text()).toBe('Admin role required')
   })
 
   // QA-128: a paused rollout never completes, so the override asks for a resume or a rollback.
@@ -602,7 +602,7 @@ describe('WorkloadDetailPage force refresh override', () => {
 
     vi.mocked(getService).mockResolvedValue(serviceFixture)
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe(reason)
+    expect(item.find('.ovf-hint').text()).toBe(reason)
   })
 })
 
@@ -659,13 +659,33 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
     expect(restartDialog(wrapper).props('open')).toBe(false)
   })
 
-  it('disables the Remove menu item for a viewer', async () => {
+  // QA-88: the reason is inline, since the disabled item's pointer-events-none would hide a title.
+  it('disables the Remove menu item for a viewer, saying why inline', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage()
+    // A leaf stub that renders its slot, so the item's inline reason is there to read.
+    const wrapper = mountWithQuery(WorkloadDetailPage, {
+      stubs: { ...globalStubs, DropdownMenuItem: { props: ['disabled'], template: '<div><slot /></div>' } },
+    })
     await flushPromises()
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(true)
+    expect(items[items.length - 1]!.find('.ovf-hint').text()).toBe('Admin role required')
+  })
+
+  // QA-89: a pin's way out is an override a viewer cannot make, so a viewer is told the role.
+  it('tells a viewer on a pinned workload the role, not the override', async () => {
+    sessionMocks.isAdmin.value = false
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture, updateState: 'semver-pinned',
+      refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
+    })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    expectActionDisabled(wrapper, 'Refresh digest', 'Admin role required')
   })
 
   it('enables the Remove menu item for an admin', async () => {

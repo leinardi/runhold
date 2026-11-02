@@ -44,7 +44,7 @@ export function useJobDetailRun(job: Ref<Job | undefined>) {
   const { runJobNow } = useJobRun()
   const { watchQueryAction } = useDeepLinkActions()
 
-  const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
+  const runReason = computed(() => (isAdmin.value ? undefined : t('common.adminRequired')))
   const offlineBlockedReason = computed(() =>
     allTargetNodesUnreachable(job.value) ? t('maintenance.row.allTargetsOfflineReason') : undefined,
   )

@@ -102,13 +102,13 @@ function reclaimable(plan: NodePrunePlan): string {
           :icon="Search"
           :label="t('nodes.detail.action.runPrunePreview')"
           :disabled="pruneNotAdmin"
-          :reason="t('nodes.detail.pruneAdminOnly')"
+          :reason="t('common.adminRequired')"
           @click="emit('run')"
         />
         <span
           v-if="pruneNotAdmin"
           class="subtle prune-cta-note"
-        >{{ t('nodes.detail.pruneAdminOnly') }}</span>
+        >{{ t('common.adminRequired') }}</span>
       </div>
     </div>
     <div

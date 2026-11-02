@@ -67,7 +67,6 @@
       "mixedImages": "{count} different images",
       "hint": {
         "agentOffline": "Agent offline",
-        "adminOnly": "Admin role required",
         "inFlight": "Update in progress — wait for completion",
         "updatePaused": "Update paused — resume or roll back the service before restarting",
         "rollbackPaused": "Rollback paused — resolve it before restarting",
@@ -192,7 +191,6 @@
         "remove": "Remove"
       },
       "actionReason": {
-        "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
         "agentOfflineLogs": "Agent offline — log stream unavailable",
         "agentOfflineTerminal": "Agent offline — terminal unavailable",

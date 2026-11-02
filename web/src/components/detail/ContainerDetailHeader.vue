@@ -221,6 +221,11 @@ function handleIdCopied() {
             >
               <Trash2 :size="15" />
               {{ t('containers.detail.action.remove') }}
+              <!-- Inline, not a title: the disabled item's pointer-events-none would hide one (QA-88). -->
+              <span
+                v-if="actions.remove.disabled && actions.remove.reason"
+                class="ovf-hint"
+              >{{ actions.remove.reason }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

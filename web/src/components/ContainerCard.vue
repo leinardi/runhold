@@ -158,7 +158,7 @@ const {
     return t('containers.card.actionReason.controllerUnreachable')
   }
   if (code === 'agentOffline') return actionDisabledTooltip.value
-  if (code === 'adminOnly') return t('containers.card.actionReason.adminOnlyAction')
+  if (code === 'adminOnly') return t('common.adminRequired')
   return undefined
 })
 
@@ -173,7 +173,7 @@ const {
     return t('containers.card.actionReason.controllerUnreachable')
   }
   if (code === 'agentOffline') return actionDisabledTooltip.value
-  if (code === 'adminOnly') return t('containers.card.actionReason.adminOnly')
+  if (code === 'adminOnly') return t('common.adminRequired')
   return t('containers.card.actionReason.notRunning')
 })
 </script>

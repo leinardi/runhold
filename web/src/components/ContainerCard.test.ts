@@ -268,7 +268,7 @@ describe('ContainerCard terminal action gating', () => {
 
     const btn = terminalButton(wrapper)
     expect(btn.attributes('aria-disabled')).toBeDefined()
-    expect(reasonOf(wrapper, btn)).toBe('Admin role required for terminal access')
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('enables Terminal for an admin on a running container', () => {

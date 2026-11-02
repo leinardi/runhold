@@ -246,7 +246,7 @@ describe('ContainerDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Admin role required for terminal access')
+    expectActionDisabled(wrapper, 'Terminal', 'Admin role required')
   })
 
   it('enables the Terminal action for an admin on a running container with an online agent', async () => {
@@ -440,13 +440,19 @@ describe('ContainerDetailPage restart/stop/remove admin gating', () => {
     expectActionEnabled(wrapper, 'Stop')
   })
 
-  it('disables the Remove menu item for a viewer', async () => {
+  // QA-88: Remove says why, as Restart and Stop do, and inline, since the disabled item's
+  // pointer-events-none would hide a title.
+  it('disables the Remove menu item for a viewer, saying why inline', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage()
+    // A leaf stub that renders its slot, so the item's inline reason is there to read.
+    const wrapper = mountWithQuery(ContainerDetailPage, {
+      stubs: { ...globalStubs, DropdownMenuItem: { props: ['disabled'], template: '<div><slot /></div>' } },
+    })
     await flushPromises()
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(true)
+    expect(items[items.length - 1]!.find('.ovf-hint').text()).toBe('Admin role required')
   })
 
   it('enables the Remove menu item for an admin on an unprotected container', async () => {

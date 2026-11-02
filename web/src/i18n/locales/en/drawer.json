@@ -137,7 +137,6 @@
       "inputDropped": "Input dropped — the connection to the node is saturated.",
       "waitingIdentity": "Checking your session…",
       "signInRequired": "Your session has expired. Sign in again to reconnect.",
-      "adminRequired": "Terminal access requires the admin role.",
       "connectFailed": "Could not open a terminal session.",
       "sessionLimit": "The terminal session limit has been reached.",
       "superseded": "Resumed in another tab.",

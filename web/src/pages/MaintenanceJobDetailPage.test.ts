@@ -166,7 +166,7 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     const reasons = wrapper.findAllComponents(BlockedBtn).map((b) => b.props('reason'))
-    expect(reasons.filter((r) => r === 'Admin role required to trigger maintenance jobs')).toHaveLength(2)
+    expect(reasons.filter((r) => r === 'Admin role required')).toHaveLength(2)
   })
 
   it('blocks Dry run for a scan job regardless of role, with the monitor-only reason', async () => {

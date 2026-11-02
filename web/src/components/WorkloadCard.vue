@@ -121,7 +121,7 @@ const refreshDigestBlockedHint = computed(() => {
     case 'server':
       return gate.value.serverReason ?? ''
     case 'adminOnly':
-      return t('workloads.card.hint.adminOnly')
+      return t('common.adminRequired')
     case 'inFlight':
       return t('workloads.card.hint.inFlight')
     case 'updatePaused':
@@ -200,7 +200,7 @@ const instanceReason = computed(() => (isSwarm.value || props.workload.replicasD
 const { def: restartDef, blocked: restartGateBlocked, reason: restartHint } = actionGate('restart', (code) => {
   if (code === 'agentOffline') return t('workloads.detail.actionReason.agentOffline')
   if (instanceReason.value) return instanceReason.value
-  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'adminOnly') return t('common.adminRequired')
   if (code === 'updateInFlight') return t('workloads.card.hint.inFlight')
   if (code === 'updatePaused') return t('workloads.card.hint.updatePaused')
   if (code === 'rollbackPaused') return t('workloads.card.hint.rollbackPaused')
@@ -211,7 +211,7 @@ const restartDisabled = computed(() => !!instanceReason.value || restartGateBloc
 const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHint } = actionGate('remove', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
-  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'adminOnly') return t('common.adminRequired')
   if (isProtected.value) return t('workloads.card.hint.protected')
   return null
 })
@@ -232,7 +232,7 @@ const inspectDisabled = computed(() => !isSwarm.value)
 const { def: { icon: terminalIcon }, blocked: terminalGateBlocked, reason: terminalHint } = actionGate('terminal', (code) => {
   if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
-  if (code === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (code === 'adminOnly') return t('common.adminRequired')
   return code === 'noRunningTask' ? t('workloads.card.hint.noRunningTask') : null
 })
 const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.value)

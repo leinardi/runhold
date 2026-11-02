@@ -72,7 +72,7 @@ describe('MaintJobRow', () => {
     const wrapper = mountRow(digestJob())
 
     const blocked = wrapper.findAllComponents(BlockedBtn)
-    const runBlock = blocked.find((b) => b.props('reason') === 'Admin role required to trigger maintenance jobs')
+    const runBlock = blocked.find((b) => b.props('reason') === 'Admin role required')
     expect(runBlock).toBeDefined()
     expect(runBlock!.find('button[aria-disabled="true"]').exists()).toBe(true)
   })
