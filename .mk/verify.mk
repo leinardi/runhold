@@ -30,7 +30,7 @@ MK_LOCAL_VERIFY_INCLUDED := 1
 # it installs the pinned golangci-lint into a versioned, gitignored directory once and puts it
 # first on PATH, so the run cannot skip and cannot pick up another version. -count=1 because
 # test/docs lists the Markdown it checks through git ls-files, which the test cache cannot see.
-GOLANGCI_LINT_VERSION ?= v2.14.0
+GOLANGCI_LINT_VERSION ?= v2.15.0
 GOLANGCI_LINT_DIR := $(REPO_ROOT)/.cache/tools/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
 $(GOLANGCI_LINT_DIR)/golangci-lint:

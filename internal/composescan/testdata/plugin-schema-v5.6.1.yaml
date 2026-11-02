@@ -1,4 +1,4 @@
-# Key list of the Compose Spec schema as shipped by docker/compose-bin v5.6.0 — the plugin build
+# Key list of the Compose Spec schema as shipped by docker/compose-bin v5.6.1 — the plugin build
 # pinned in deployments/docker/agent-compose.Dockerfile.
 #
 # This is the *schema* side of the classification contract, kept apart from manifest.yaml, which is
