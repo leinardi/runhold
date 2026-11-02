@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CircleX } from '@lucide/vue'
 import ProblemRow from './ProblemRow.vue'
@@ -92,5 +94,23 @@ describe('ProblemRow', () => {
     expect(wrapper.find('button').exists()).toBe(false)
     expect(wrapper.get('.prob-row').classes()).toContain('prob-row--static')
     expect(wrapper.find('.prob-row__chevron').exists()).toBe(false)
+  })
+})
+
+// jsdom applies no stylesheet, so these rules are pinned by their source.
+describe('ProblemRow styles', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/components/ProblemRow.vue'), 'utf8')
+
+  // QA-116: an ellipsised title on a phone hid which object a problem is about.
+  it('wraps the title instead of ellipsising it', () => {
+    const name = /\.prob-main__nm \{([^}]*)\}/.exec(source)?.[1] ?? ''
+    expect(name).toContain('overflow-wrap: anywhere')
+    expect(name).not.toContain('ellipsis')
+    expect(name).not.toContain('nowrap')
+  })
+
+  // QA-110: a problem row's height follows the density setting.
+  it('pads the row by the density token', () => {
+    expect(source).toMatch(/\.prob-row \{[^}]*padding: calc\(var\(--density-cell-padding-y\)/)
   })
 })

@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import DashboardPage from './DashboardPage.vue'
@@ -644,5 +646,20 @@ describe('DashboardPage inventory strip', () => {
 
     expect(listWorkloads).toHaveBeenCalledWith({ limit: 1 }, expect.anything())
     expect(wrapper.findComponent(InventoryStrip).props('workloadCount')).toBe(14)
+  })
+})
+
+// QA-110: compact density reaches the Dashboard: its section gaps and card padding read the density
+// tokens (theming-and-i18n.md), so they tighten with the rest of the console. jsdom applies no
+// stylesheet, so the rules are pinned by their source.
+describe('DashboardPage density', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.vue'), 'utf8')
+
+  it('spaces its sections by the density section gap', () => {
+    expect(source).toMatch(/\.dash-section \{\s*margin-bottom: var\(--density-section-gap\);/)
+  })
+
+  it('pads its cards by the density token', () => {
+    expect(source).toMatch(/\.card \{[^}]*padding: calc\(var\(--density-cell-padding-y\)/)
   })
 })
