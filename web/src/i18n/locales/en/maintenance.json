@@ -109,7 +109,6 @@
       "back": "Maintenance",
       "actionsAriaLabel": "Actions for {name}",
       "fileManagedReason": "Configured by file — UI editing disabled",
-      "notFound": "Job not found.",
       "schedulePaused": "schedule paused",
       "viewAuditEntries": "View audit entries",
       "runNotFound": "The linked run ({runId}) could not be found for this job.",
@@ -236,6 +235,17 @@
         "auditNote": "Every run writes audit entries with actor, target, and result.",
         "more": "{n} more target · no change | {n} more targets · no change",
         "moreDigestCurrent": "{n} more target · digest current · no change | {n} more targets · digest current · no change"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Job not found",
+          "body": "No maintenance job has this name. It may have been renamed or removed from the controller's configuration."
+        },
+        "failed": {
+          "heading": "Couldn't load this job",
+          "body": "The controller did not return its maintenance jobs just now. This job may still exist; try again shortly."
+        },
+        "cta": "Back to Maintenance"
       }
     },
     "prune": {

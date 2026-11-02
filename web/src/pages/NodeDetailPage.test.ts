@@ -23,9 +23,12 @@ import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import { makeNode, makeWorkload } from '@/test/fixtures'
-import { mountWithQuery } from '@/test/mountQuery'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { listAuditEvents } from '@/api/audit'
+import { nodeKeys } from '@/api/nodes'
 
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
   const { routerHandles } = await import('@/test/mocks')
@@ -53,7 +56,8 @@ vi.mock('@/composables/useToast', async () => {
   return { useToast: () => toastSpies() }
 })
 
-vi.mock('@/api/errors', () => ({
+vi.mock('@/api/errors', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/errors')>()),
   errorMessage: (_err: unknown, fallback: string) => fallback,
 }))
 
@@ -873,5 +877,46 @@ describe('NodeDetailPage relative times', () => {
       events: expect.stringContaining('went offline at 15s ago'),
     })
     expect(getNode).toHaveBeenCalledTimes(1)
+  })
+})
+
+// QA-66: a node the API cannot return gets its own empty state, not a back link over a blank page.
+// "Not found" only on a 404; any other failure says nothing about whether the node still exists.
+describe('NodeDetailPage missing node', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+  })
+
+  it.each([
+    [404, 'Node not found', "Couldn't load this node"],
+    [500, "Couldn't load this node", 'Node not found'],
+  ])('reads a %i as its own empty state', async (status, heading, notHeading) => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockRejectedValueOnce(new ApiError(status, status === 404 ? 'not_found' : 'internal_error', 'nope'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.exists()).toBe(true)
+    expect(empty.props('heading')).toBe(heading)
+    expect(empty.props('ctaTo')).toBe('/nodes')
+    expect(wrapper.text()).not.toContain(notHeading)
+  })
+  // A 404 on a refetch replaces a page already shown, though the cache still holds the last node.
+  it('replaces a loaded page when a refetch answers 404', async () => {
+    const queryClient = makeQueryClient()
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+    const wrapper = mountWithQuery(NodeDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+    expect(wrapper.text()).toContain('castor')
+
+    vi.mocked(getNode).mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+    await queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).props('heading')).toBe('Node not found')
+    expect(wrapper.findAllComponents(ActionBtn)).toHaveLength(0)
   })
 })

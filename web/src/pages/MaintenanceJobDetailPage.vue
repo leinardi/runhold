@@ -42,6 +42,7 @@ import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
+import DetailMissing from '@/components/detail/DetailMissing.vue'
 import Section from '@/components/detail/Section.vue'
 import Signal from '@/components/detail/Signal.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
@@ -72,12 +73,14 @@ const { watchQueryAction } = useDeepLinkActions()
 
 const jobName = computed(() => route.params['jobName'] as string)
 
-const { data: jobsData, isPending: jobsPending } = useQuery({
+const { data: jobsData, isPending: jobsPending, isError: jobsErrored } = useQuery({
   queryKey: maintenanceKeys.jobs(),
   queryFn: ({ signal }) => listJobs(signal),
 })
 
 const job = computed<Job | undefined>(() => jobsData.value?.items.find(j => j.name === jobName.value))
+// A job the list does not hold is not found; a list that could not be read says nothing either way.
+const missing = computed(() => (jobsErrored.value && !jobsData.value ? 'failed' : 'notFound'))
 
 // Full report for the job's last run (list-level Job.lastRun never includes per-target detail).
 const { data: lastRunFull, isPending: lastRunPending } = useQuery({
@@ -410,12 +413,13 @@ function goBack() {
       </div>
     </template>
 
-    <div
+    <DetailMissing
       v-else
-      class="not-found"
-    >
-      {{ t('maintenance.detail.notFound') }}
-    </div>
+      :heading="missing === 'failed' ? t('maintenance.detail.missing.failed.heading') : t('maintenance.detail.missing.notFound.heading')"
+      :body="missing === 'failed' ? t('maintenance.detail.missing.failed.body') : t('maintenance.detail.missing.notFound.body')"
+      :cta-label="t('maintenance.detail.missing.cta')"
+      cta-to="/maintenance"
+    />
   </div>
 
   <DryRunSheet
@@ -481,11 +485,5 @@ function goBack() {
   font-size: var(--text-sm);
   color: var(--fg-muted);
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.not-found {
-  padding: var(--space-8);
-  text-align: center;
-  color: var(--fg-muted);
 }
 </style>

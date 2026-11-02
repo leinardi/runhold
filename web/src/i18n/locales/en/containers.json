@@ -207,6 +207,17 @@
           "title": "Unsupported log driver",
           "body": "Driver \"{driver}\" does not support streaming."
         }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Container not found",
+          "body": "This container no longer exists. It may have been removed, or replaced by a new one."
+        },
+        "failed": {
+          "heading": "Couldn't load this container",
+          "body": "The controller did not return this container just now. It may still exist; try again shortly."
+        },
+        "cta": "Back to Containers"
       }
     },
     "dialog": {

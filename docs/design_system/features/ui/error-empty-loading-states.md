@@ -65,6 +65,22 @@ A list's "filtered" state applies only while a filter is actually set. With noth
 list shows its unfiltered empty state and no `Clear filters` CTA: a button that clears nothing is
 worse than none at all (the same rule the filter bar follows for its own Clear filters).
 
+### A detail page with nothing to show
+
+Every detail page (workload, container, node and maintenance job) renders one empty state, never
+a back link over a blank page, when what its link names cannot be shown. The copy tells the two
+cases apart, because only one of them is known:
+
+| Case | When | Recommended copy | CTA |
+| --- | --- | --- | --- |
+| Not found | The API answers 404, or the job list holds no job of that name | `Container not found` — `This container no longer exists. It may have been removed, or replaced by a new one.` | `Back to Containers` |
+| Could not load | Any other failure, with nothing already loaded | `Couldn't load this container` — `The controller did not return this container just now. It may still exist; try again shortly.` | `Back to Containers` |
+
+A 404 also replaces a page that was already showing the object: it is gone. Any other failure
+leaves a loaded page in place, and never says "not found", since it says nothing about whether
+the object still exists. The workload page adds a third case, a link that names no workload at
+all.
+
 Empty CTAs must never imply Runhold can author IaC. CTAs link to docs, filters, or runtime-only
 actions.
 

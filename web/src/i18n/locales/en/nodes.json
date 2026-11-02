@@ -136,6 +136,17 @@
         "viewAgentLogs": "View agent logs",
         "agentLogsOffline": "Agent offline — no live log stream",
         "agentLogsNoAgent": "No agent is bound to this node — no log stream"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Node not found",
+          "body": "This node no longer exists. It may have left the cluster, or its agent been removed."
+        },
+        "failed": {
+          "heading": "Couldn't load this node",
+          "body": "The controller did not return this node just now. It may still exist; try again shortly."
+        },
+        "cta": "Back to Nodes"
       }
     }
   }

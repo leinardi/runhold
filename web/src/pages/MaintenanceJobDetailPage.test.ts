@@ -27,6 +27,8 @@ import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import Signal from '@/components/detail/Signal.vue'
 import Pager from '@/components/Pager.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import { mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, routerLinkStub } from '@/test/stubs'
 import { makeJob, makeRun } from '@/test/fixtures'
@@ -135,12 +137,27 @@ describe('MaintenanceJobDetailPage', () => {
     runByIdFixture = {}
   })
 
+  // QA-66: the same empty state the other detail pages show, with a way back. A job the list does
+  // not hold is not found; a list that could not be read is a failure, not a missing job.
   it('shows the not-found state when no job matches the route param', async () => {
     routeMocks.params = { jobName: 'does-not-exist' }
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Job not found.')
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.props('heading')).toBe('Job not found')
+    expect(empty.props('ctaTo')).toBe('/maintenance')
+    expect(wrapper.text()).not.toContain("Couldn't load this job")
+  })
+
+  it('says the jobs could not be read when the list fails, not that the job is missing', async () => {
+    listJobsMock.mockRejectedValueOnce(new ApiError(500, 'internal_error', 'nope'))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.props('heading')).toBe("Couldn't load this job")
+    expect(wrapper.text()).not.toContain('Job not found')
   })
 
   it('blocks Run now and Dry run for a viewer with the admin-required reason', async () => {

@@ -28,10 +28,11 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { ApiError } from '@/api/errors'
+import { workloadKeys } from '@/api/workloads'
 import InstanceActionDialog from '@/components/detail/InstanceActionDialog.vue'
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
-import { mountWithQuery } from '@/test/mountQuery'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
@@ -1341,6 +1342,25 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(empty.props('heading')).toBe(heading)
     expect(wrapper.text()).not.toContain(notHeading)
     expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
+  })
+
+  // A 404 on a refetch leaves the last workload in the cache; the header must stop naming it and
+  // offering actions on it (QA-66).
+  it('drops the header of a loaded workload when a refetch answers 404', async () => {
+    const queryClient = makeQueryClient()
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    const wrapper = mountWithQuery(WorkloadDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('workload')).not.toBeNull()
+
+    vi.mocked(getWorkload).mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+    await queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).props('heading')).toBe('Workload not found')
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('workload')).toBeNull()
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('service')).toBeNull()
   })
 
   it('keeps the Swarm grid for a Swarm id', async () => {

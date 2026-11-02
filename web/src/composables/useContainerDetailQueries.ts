@@ -25,6 +25,7 @@ import { getService, serviceKeys } from '@/api/services'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { isNotFoundError } from '@/api/errors'
 
 /**
  * What the container detail page reads before it decides anything: the container itself, the agent
@@ -38,7 +39,7 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>) {
   const id = computed(() => toValue(containerId))
 
-  const { data: container, isPending } = useQuery({
+  const { data: container, isPending, isError: containerErrored, error: containerError } = useQuery({
     queryKey: computed(() => containerKeys.detail(id.value)),
     queryFn: ({ signal }) => getContainer(id.value, signal),
   })
@@ -130,6 +131,8 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
   return {
     container,
     isPending,
+    containerErrored,
+    containerNotFound: computed(() => isNotFoundError(containerError.value)),
     parentService,
     parentWorkloadId,
     parentWorkloadName,
