@@ -305,7 +305,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Action | State | Notes |
 | --- | --- | --- |
 | Logs | Agent-gated | Opens the runtime panel on Logs; disabled-with-reason when the agent is offline. |
-| Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task (`No running task to attach to`, whenever the workload reports zero running — on the card, the detail page and the palette alike). A terminal opened into a container that stopped meanwhile says the container is not running, never that the image has no shell. Not a milestone stub. |
+| Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), or there is no running task (`No running task to attach to`, whenever the workload reports zero running — on the card, the detail page and the palette alike). A shell-less image does not disable it: the panel probes for a shell and, finding none, says "No shell could be attached" and offers a custom command. A terminal opened into a container that stopped meanwhile says the container is not running, never that the image has no shell. Not a milestone stub. |
 | Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. A moving rollout reads "Update in progress — wait for completion"; a paused one never completes on its own, so it reads "Update paused — resume or roll back the service before restarting", or "Rollback paused — resolve it before restarting" for a paused rollback. Refresh digest names a paused rollout the same way, "before refreshing". |
 | Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
 | Inspect | Enabled | Opens `RuntimePanel`. |
@@ -327,7 +327,6 @@ so the state is never conveyed by color alone:
 | Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
 | Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |
 | Job completed | `info` | `mode === 'job' && status === 'complete'`. No auto restart/update. |
-| Distroless / no shell | `info` | `service.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (LogDriver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
@@ -517,7 +516,7 @@ remains visible and marked stale.
 | Registry auth/rate-limit/platform failure | Show the classified image-check failure and the policy outcome rather than a generic `unknown`. |
 | Digest-pinned image | Explain that the image is immutable or monitor-only and that refresh is unavailable unless policy explicitly allows otherwise. |
 | Unsupported logging driver | Logs action opens or explains the unsupported-driver state; it must not look like an empty log stream. |
-| Distroless/no shell | Terminal failure explains that no shell exists and is not treated as a Runhold failure. |
+| Distroless/no shell | Terminal stays enabled. Its probe finds no shell candidate and the panel says "No shell could be attached", as an image property and not a Runhold failure, and offers a custom command. |
 
 ### Instances
 

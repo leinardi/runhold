@@ -169,9 +169,10 @@ Detach or remove those services before removing the volume.
 
 Some runtime conditions are neither errors nor empty states — Docker simply does not expose the
 capability the action implies. These must be shown honestly so they don't read as a Runhold failure
-or as missing data. Both surface as a disabled action with a reason (see [Actions and edge cases —
-Disabled-with-reason tooltip](actions-and-edge-cases.md#disabled-with-reason-tooltip)) and an inline
-explanatory block.
+or as missing data. An unsupported logging driver surfaces as a disabled action with a reason (see
+[Actions and edge cases — Disabled-with-reason
+tooltip](actions-and-edge-cases.md#disabled-with-reason-tooltip)) and an inline explanatory block. A
+missing shell is only known once the terminal has looked, so it surfaces in the terminal panel.
 
 ### Unsupported logging driver
 
@@ -190,19 +191,22 @@ The Logs action stays visible-but-disabled with the tooltip
 `warn` signal banner for this condition, and Container Detail renders a Logs-support section stating
 driver name and availability.
 
-### Distroless / no shell
+### No shell in the image
 
-When a container image has no shell to attach (e.g. distroless images), the Terminal action explains
-the expected condition rather than reporting a failed exec:
+Runhold cannot know an image has no shell until it looks, so the Terminal action stays enabled on a
+running container. Opening it probes the terminal policy's shell candidates in order. When none
+exists in the image (a distroless or scratch image), the panel explains the expected condition
+rather than reporting a failed exec:
 
 ```text
-No shell to attach
-This image does not include a shell, so a terminal session cannot be opened.
-This is expected for distroless images and is not a Runhold failure.
+No shell could be attached
+Runhold probed this container for the shell candidates in the terminal policy, in order. None of
+them exist in this image. This is an image property, not a Runhold or agent failure.
 ```
 
-The Terminal action stays visible-but-disabled with the tooltip `No shell to attach`, accompanied by
-an `info` signal — never a `danger` state.
+It lists the candidates it tried and offers a custom command, so an image that ships a static shell
+at a non-standard path, or a debug entrypoint, can still be reached; the attempt is audited. Never a
+`danger` state, and no detail-page signal: nothing is known before the probe runs.
 
 ## Related
 

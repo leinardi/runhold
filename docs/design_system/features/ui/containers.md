@@ -159,8 +159,8 @@ Current behavior:
 - Consume stream: `logs.chunk` / `logs.end` events from `/api/stream/events` for the returned stream
   ID.
 - Close panel: `DELETE /api/streams/{streamId}` and unsubscribe from local stream handlers.
-- No search, download, or live-tail toggle when opened from a card; those controls belong to the
-  full logs surface.
+- Opened from a card, it is the full logs panel, the same one Container Detail opens: search,
+  download, the range and line cap, timestamps, wrap, and the live-tail toggle are all there.
 
 ## Container Detail
 
@@ -188,7 +188,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Action | State | Notes |
 | --- | --- | --- |
 | Logs | Agent-gated | Disabled-with-reason when the agent is offline or degraded. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
-| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
+| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), or not running (`Container is not running`). A shell-less image is not a reason to disable it: the panel probes the terminal policy's shell candidates and, when none exists, says "No shell could be attached" and offers a custom command (see [Error, empty, and loading states](error-empty-loading-states.md#no-shell-in-the-image)). Not a milestone stub. |
 | Restart | Agent-gated | Dangerous-action confirmation. Disabled when offline or degraded. |
 | Stop | Agent-gated + running-gated | Disabled when offline, degraded, or already stopped. |
 | Inspect | Enabled | Opens `RuntimePanel` scoped to this container. |
@@ -222,7 +222,6 @@ State-driven signals follow in priority order:
 | Container starting | `info` | The container reads `pending` and is on its way up: it has started before, or its Swarm task is desired `running`. |
 | Container created — not started yet | `info` | The container reads `pending`, has never started and nothing is bringing it up. The body says logs, health and a terminal arrive once it is started. |
 | Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
-| Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
@@ -329,7 +328,7 @@ cases](actions-and-edge-cases.md).
 | Agent degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. Show last-known state and disable logs, terminal, restart, stop, and remove, as for offline. |
 | Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, stop, and remove. |
 | Unsupported logging driver | Logs action explains that Docker API logs are unavailable; do not render an empty log stream as if no logs exist. |
-| Distroless/no shell | Terminal action explains that no shell exists and is not treated as a Runhold failure. |
+| Distroless/no shell | Terminal stays enabled. Its probe finds no shell candidate and the panel says "No shell could be attached", as an image property and not a Runhold failure, and offers a custom command. |
 | Missing Compose labels | Do not claim Compose ownership. Classify by the metadata Docker exposes. |
 
 ### Relationship To Workload Detail

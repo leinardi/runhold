@@ -104,7 +104,7 @@ The expected observed states below were recorded on Linux with Docker Engine 29.
 | --- | --- | --- |
 | `rhlab-sh` | `alpine:3.20` | running; terminal with `sh` |
 | `rhlab-bash` | `bash:5.2` | running; terminal with `bash` |
-| `rhlab-distroless` | `registry.k8s.io/pause:3.10` | running; no shell, so no terminal |
+| `rhlab-distroless` | `registry.k8s.io/pause:3.10` | running; no shell: Terminal probes and says "No shell could be attached" |
 | `rhlab-noshell-http` | `traefik/whoami:v1.10.0` | running; scratch image serving HTTP, no shell |
 | `rhlab-completed` | `alpine:3.20` | exited 0 |
 | `rhlab-exit-error` | `alpine:3.20` | exited 3 |
@@ -211,10 +211,10 @@ lab's ID.
    `rhlab_update-paused` is `paused`, `rhlab-oom` shows `OOMKilled=true`, `rhlab_pending` is
    pending, and the jobs are complete or failed.
 2. `make lab-run` and open <http://localhost:8080>: Swarm, Compose and standalone grouping; the
-   unmanaged flag only on the `*-unmanaged` fixtures; a terminal in `bash` and `sh` but not in the
-   distroless containers; no logs for `rhlab-logs-none`; the release check flagging `3.18.0`;
-   `rhlab-logs-chatty` and `rhlab_logs-levels` showing their log lines in colour, with no escape
-   codes.
+   unmanaged flag only on the `*-unmanaged` fixtures; a terminal in `bash` and `sh`, and in the
+   distroless containers "No shell could be attached" with a custom-command fallback; no logs for
+   `rhlab-logs-none`; the release check flagging `3.18.0`; `rhlab-logs-chatty` and
+   `rhlab_logs-levels` showing their log lines in colour, with no escape codes.
 3. `make lab-bump`, then trigger an image check: the standalone, Compose and Swarm stale fixtures
    show an update. A Compose refresh on `rhlab-jobs/stale` succeeds.
 4. A minute after `lab-up` returns, `docker events` reports no container `create`, `start`, `die` or
