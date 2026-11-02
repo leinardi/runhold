@@ -40,6 +40,7 @@ import { sortCards, type SortSpec } from '@/lib/sortCards'
 import { containerStatus } from '@/lib/containerStatus'
 import { useNodeNames } from '@/composables/useNodeNames'
 import { useContainerWorkloads } from '@/composables/useContainerWorkloads'
+import { matchesContainerSearch } from '@/lib/containerSearch'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useContainerRowActions } from '@/composables/useRowShortcuts'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -72,7 +73,7 @@ const { data, isPending, isError } = useQuery({
   queryFn: ({ signal }) => listAllContainers({}, signal),
 })
 
-const { serviceById, workloadFor } = useContainerWorkloads()
+const { workloadFor } = useContainerWorkloads()
 
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
@@ -101,17 +102,15 @@ type Container = (typeof containers.value)[number]
 
 // One predicate per control, so each facet's counts can be taken against the OTHER active filters
 // rather than the unfiltered list — a menu should never offer a value that returns nothing.
-// fallow-ignore-next-line complexity
 function matchesSearch(c: Container): boolean {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return true
-
-  return (
-    c.name.toLowerCase().includes(q) ||
-    c.imageRef.toLowerCase().includes(q) ||
-    (c.nodeId?.toLowerCase().includes(q) ?? false) ||
-    (c.serviceId ? (serviceById.value.get(c.serviceId)?.name ?? '').toLowerCase().includes(q) : false)
-  )
+  return matchesContainerSearch(searchQuery.value, {
+    containerId: c.containerId,
+    name: c.name,
+    imageRef: c.imageRef,
+    nodeName: c.nodeId ? (nameOf.value(c.nodeId) ?? c.nodeId) : null,
+    workloadName: workloadFor(c).id,
+    composeProject: c.composeProject,
+  })
 }
 
 function matchesStatus(c: Container): boolean {

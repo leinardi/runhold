@@ -536,6 +536,10 @@ Recommended columns:
 | Age | Uptime, started age, or finished age | Uptime or started age | Uptime or started age |
 | Image | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary |
 
+A Compose service's `docker compose run` one-offs (`com.docker.compose.oneoff=True`) are not its
+instances: they are listed on Containers only, and the Instances section, its count and a
+multi-instance run's before-and-after membership check all leave them out.
+
 Instances interaction rules:
 
 - Clicking or keyboard-opening an instance with a known container ID opens Container Detail for that

@@ -26,6 +26,7 @@ import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { isNotFoundError } from '@/api/errors'
+import { isComposeOneOff } from '@/lib/composeOneOff'
 
 /**
  * What the container detail page reads before it decides anything: the container itself, the agent
@@ -88,13 +89,10 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
   // the operator only learned otherwise from a 409.
   const isProtected = computed(() => container.value?.labels?.['runhold.prune.protect'] === 'true')
 
-  // A `docker compose run` container carries its service's project and service labels, but it is a
-  // command invocation, not an instance of that deployment, and the workloads projection leaves it
-  // out (internal/api/workloads/derive.go). Linking it to the service would open a workload it is
-  // not part of, or a missing one when the project was never brought up.
-  const isComposeOneOff = computed(() =>
-    container.value?.labels?.['com.docker.compose.oneoff']?.toLowerCase() === 'true',
-  )
+  // A one-off (lib/composeOneOff.ts) is not part of its service's deployment. Linking it to the
+  // service would open a workload it is not part of, or a missing one when the project was never
+  // brought up.
+  const isOneOff = computed(() => isComposeOneOff(container.value))
 
   // The workload a container belongs to. A Compose container's is the Compose service workload,
   // whose identity is (agent, project, service) — the same tuple the workloads projection groups
@@ -105,7 +103,7 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
     if (!cont) return null
     if (cont.serviceId) return swarmWorkloadId(cont.serviceId)
     // A task container whose service is gone, and a one-off: the projection lists neither.
-    if (cont.taskId || isComposeOneOff.value || !cont.agentId) return null
+    if (cont.taskId || isOneOff.value || !cont.agentId) return null
     if (cont.composeProject && cont.composeService) return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
 
     return standaloneWorkloadId(cont.agentId, cont.containerId)

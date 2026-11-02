@@ -72,8 +72,10 @@ is the cross-type flat list; without an Owner label the user cannot tell at a gl
 restart will propagate back to a Swarm service or act directly on the container.
 
 **Uptime** shows how long the container has been in its current state (e.g., `14m`, `3h`, `9d`).
-Display `—` when the container is stopped, failed, or its state is stale and the start time is
-unknown. Uptime is informational only; do not use it as a threshold for automated actions.
+Only a live container has one: running, restarting or paused. Every other state displays `—`
+(stopped, failed, complete, replaced, and created but not started), as does a container whose
+start time is unknown; a stopped container keeps its last start time, which is not an uptime.
+Uptime is informational only; do not use it as a threshold for automated actions.
 
 Quick actions on each card follow the canonical icon action-bar pattern — see [Actions and edge
 cases](actions-and-edge-cases.md#examples). Keyboard shortcuts for those actions are listed in
@@ -103,8 +105,10 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 [ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83
 ```
 
-- **Search** — live substring match against container ID/name, owning workload, image reference, and
-  node name. The `✕` button clears the input.
+- **Search** — live, case-insensitive match against the container name, the container ID by prefix
+  (as Docker accepts one), the owning workload's name (Swarm service, Compose service and project,
+  or standalone), the image reference, and the node's name as the card shows it. The `✕` button
+  clears the input.
 - **Quick filters** (role 2) — the page's one exclusive axis, segmented with live counts: All,
   Running, Not running.
 - **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
@@ -229,7 +233,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent workload link for every owner (the standalone container's own workload; none for a one-off); task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
 | Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
-| Timing | col-6 | Created, started, finished times; uptime / finished age | — |
+| Timing | col-6 | Created, started, finished times, local and to the second; uptime / finished age | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
 | Storage | col-6 | Mounts table with type / src / dest / RO flag (from `inspectContainer`) | — |

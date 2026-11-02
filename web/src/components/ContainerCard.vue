@@ -24,8 +24,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import CardActionBtn from '@/components/CardActionBtn.vue'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
-import type { Container } from '@/api/containers'
-import { containerKeys } from '@/api/containers'
+import { containerKeys, type Container } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
@@ -41,6 +40,7 @@ import NodeChip from './NodeChip.vue'
 import UpdateBadge, { type UpdateBadgeProps } from './UpdateBadge.vue'
 import ContainerActionDialog from './confirm/ContainerActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
+import { NO_VALUE } from '@/lib/statsFormat'
 import { containerStatus as statusOf } from '@/lib/containerStatus'
 import { readableTaskName } from '@/lib/taskName'
 import { useNodeNames } from '@/composables/useNodeNames'
@@ -92,7 +92,7 @@ function openRuntime(tab: RuntimeTab, event: Event) {
 // A task's name as an operator reads it: the task ID cut short, a global task's node read as its host.
 const { nameOf } = useNodeNames()
 const displayName = computed(() => readableTaskName(props.container.name, nameOf.value, 6))
-const uptime = computed(() => formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }))
+const uptime = computed(() => (['running', 'restarting', 'paused'].includes(containerStatus.value) ? formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }) : NO_VALUE))
 
 function openContainer() {
   void router.push(`/containers/${props.container.containerId}`)
