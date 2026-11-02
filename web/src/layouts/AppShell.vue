@@ -248,8 +248,9 @@ useControllerProbe()
     grid-template-columns: 1fr;
   }
 
+  /* The detail band's negative margins are the same token, so the band meets both edges. */
   .shell__content {
-    padding: var(--space-4) 13px;
+    padding: var(--space-4) var(--space-3-5);
   }
 }
 

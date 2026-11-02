@@ -331,7 +331,7 @@ function openInstance(containerId: string) {
 <style scoped>
 .wd-grid {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-3-5);
 }
 

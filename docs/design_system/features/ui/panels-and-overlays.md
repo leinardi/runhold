@@ -112,7 +112,9 @@ window shorter switches the panel without reopening it.
   panel width.
 - Tabs sit on the right and are always visible; the controls cluster (full-screen toggle, close) is
   never pushed off the edge. Under pressure the auto-full-screen reason shortens to its icon (< 680
-  px) before anything else gives.
+  px) before anything else gives, and drops out below a 440 px panel width, where it remains the
+  toggle's accessible description. The header is one row at every width, a phone's included:
+  nothing wraps Close onto a row of its own.
 - `Esc` exits full screen first, then closes the panel on the next press. `F` toggles full screen.
 - Opening the panel moves focus to it; closing returns focus to the originating control.
 

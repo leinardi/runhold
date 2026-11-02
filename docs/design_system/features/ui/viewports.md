@@ -106,7 +106,8 @@ Surfaces that cannot trivially reflow need explicit mobile design:
   bottom sheet.
 - **Topbar search:** collapses to icon-only at ≤ 768 px (label text hidden). User chip hides name
   and role text.
-- **Content padding:** 24px → 13px at ≤ 768 px. Page header stacks vertically
+- **Content padding:** 24px → 14px (`--space-3-5`) at ≤ 768 px, the same token the detail band's
+  negative margins pull back by, so the band meets both edges. Page header stacks vertically
   (`flex-direction: column`). H1 shrinks to 21px.
 - **Activity rows:** drop 7-column grid for a 2-column layout (icon | stacked text) at ≤ 768 px.
   Jump button hidden.

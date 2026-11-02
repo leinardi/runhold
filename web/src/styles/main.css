@@ -450,9 +450,11 @@ html {
   }
 }
 
+/* minmax(0, …), never a bare 1fr: a bare track's minimum is its content's min-content, so one
+   unbreakable line (a digest in an activity row) would widen every card past a phone's edge. */
 @media (max-width: 860px) {
   .wd-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .wd-grid > .col-12,
@@ -861,6 +863,7 @@ html {
 }
 
 .am-action {
+  flex: none;
   color: var(--fg);
 }
 

@@ -117,6 +117,22 @@ describe('RuntimePanelFrame', () => {
     expect(document.querySelector('.dh-note')!.textContent).toContain('small screen')
   })
 
+  // QA-101: the header is one row of three parts, the classes runtime-panel.css drops or truncates
+  // by width: the identity (which truncates), then the controls, which end with Close. The note the
+  // narrowest panel hides stays the full-screen toggle's description, which a hidden element can
+  // still give.
+  it('keeps Close as the last control of the one header row on a phone', () => {
+    stubViewport(true)
+    mountFrame(900)
+
+    const header = document.querySelector('.runtime-header')!
+    const parts = ['runtime-header__icon', 'runtime-header__copy', 'runtime-header__actions']
+    expect([...header.children].map((el) => parts.find((part) => el.classList.contains(part)))).toEqual(parts)
+    const controls = header.querySelector('.runtime-header__actions')!
+    expect(controls.lastElementChild!.getAttribute('aria-label')).toBe('Close panel')
+    expect(fullToggle().getAttribute('aria-describedby')).toBe(controls.querySelector('.dh-note')!.id)
+  })
+
   it('toggles a chosen full screen from the button and from F', async () => {
     mountFrame()
     const shortcuts = useShortcutContext()
