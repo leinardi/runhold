@@ -223,16 +223,14 @@ components:
         engineVersion:
           type: string
         swarmRole:
-          type: string
-          nullable: true
+          type: [string, "null"]
           # `none` is what a standalone (non-Swarm) host reports: dockerclient.resolveSwarmRole
           # returns it whenever Swarm state is not active, the agent sends it at enrollment, and
           # migration 017's CHECK stores it. The enum omitted it, so GET /api/agents violated its
           # own schema on every non-Swarm deployment.
-          enum: [manager, worker, none, null]
+          enum: [manager, worker, none, null, null]
         nodeId:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Swarm node ID; null on non-Swarm hosts.
         status:
           type: string
@@ -241,9 +239,8 @@ components:
           # that wants to distinguish "unreachable" from "credential withdrawn" reads both.
           enum: [online, degraded, offline]
         revokedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: >-
             When an admin revoked this agent's credential, null while it is enrolled. A revoked
             agent's token can never authenticate again; the row is kept so its history stays
@@ -252,15 +249,12 @@ components:
           type: string
           format: date-time
         lastSeenAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         lastError:
-          type: string
-          nullable: true
+          type: [string, "null"]
         version:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             The Runhold build the agent reported in its last hello, null when it did not say which
             (an agent that predates the field, or one built without version stamping). Compare it
@@ -275,8 +269,7 @@ components:
         nodeId:
           type: string
         agentId:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The Runhold agent bound to this node; null when none is.
         hostname:
           type: string
@@ -290,9 +283,8 @@ components:
           type: string
           enum: [ready, down, disconnected, unknown]
         managerStatus:
-          type: string
-          nullable: true
-          enum: [leader, reachable, unavailable, null]
+          type: [string, "null"]
+          enum: [leader, reachable, unavailable, null, null]
         engineVersion:
           type: string
         os:
@@ -300,40 +292,32 @@ components:
         arch:
           type: string
         addr:
-          type: string
-          nullable: true
+          type: [string, "null"]
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         cpuCount:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         memBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
         agentStatus:
-          type: string
-          nullable: true
-          enum: [online, degraded, offline, null]
+          type: [string, "null"]
+          enum: [online, degraded, offline, null, null]
           description: Status of the Runhold agent on this node; null if no agent enrolled.
         lastSeenAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         serviceCount:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: >-
             Distinct services with a task Swarm currently wants running on this node. Null when the
             count could not be read — never 0, which would claim an empty node.
         containerCount:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: >-
             Containers the inventory holds on this node, in any state. Null when the count could
             not be read.
@@ -354,17 +338,14 @@ components:
       required: [collectedAt]
       properties:
         diskUsedPercent:
-          type: number
-          nullable: true
+          type: [number, "null"]
           description: Percentage of the Docker data root's filesystem in use.
         diskTotalBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
         reclaimableBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: >-
             What `docker system df` would call reclaimable on this host — a maintenance opportunity,
             never evidence of disk pressure.
@@ -381,33 +362,28 @@ components:
         serviceId:
           type: string
         agentId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
           description: The agent whose inventory reported this object.
         name:
           type: string
         imageRef:
           type: string
         imageDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Resolved current digest (v0.2+).
         remoteDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Latest successfully resolved remote digest for the declared image reference.
         mode:
           type: string
           enum: [replicated, global, replicated-job, global-job]
         replicasDesired:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         replicasRunning:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         updateState:
-          type: string
+          type: [string, "null"]
           enum:
             [
               current,
@@ -421,29 +397,26 @@ components:
               registry-error,
               manifest-mismatch,
               no-credential,
+              null,
             ]
-          nullable: true
         policySource:
-          type: string
-          enum: [label, inferred, config, default]
-          nullable: true
+          type: [string, "null"]
+          enum: [label, inferred, config, default, null]
         reason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Operator-facing explanation of the update state and policy decision.
         decision:
-          type: string
-          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
-          nullable: true
+          type: [string, "null"]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe, null]
           description: Policy decision class per the §9.6 taxonomy.
         release:
           $ref: "#/components/schemas/ReleaseInfo"
         forensics:
-          $ref: "#/components/schemas/ServiceForensics"
-          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/ServiceForensics"
+            - type: "null"
         stackName:
-          type: string
-          nullable: true
+          type: [string, "null"]
         group:
           type: string
           description: >-
@@ -455,14 +428,12 @@ components:
             The `runhold.description` label, absent when unset. Free prose from the declaration,
             shown verbatim.
         ports:
-          type: array
-          nullable: true
+          type: [array, "null"]
           items:
             type: object
           description: The service's published ports, as its endpoint reports them.
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         flags:
@@ -475,9 +446,8 @@ components:
           type: string
           format: date-time
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: >-
             When Swarm created the service — its own `Meta.CreatedAt`, never the collection time.
             Null when the reporting agent predates reporting it.
@@ -493,42 +463,33 @@ components:
         serviceId:
           type: string
         slot:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         nodeId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         desiredState:
           type: string
         currentState:
           type: string
         error:
-          type: string
-          nullable: true
+          type: [string, "null"]
         exitCode:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         image:
           type: string
         imageDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The digest part of the task's image reference, when it carries one.
         containerId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         startedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         finishedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     # --- Container ---
 
@@ -544,86 +505,69 @@ components:
           type: string
           format: uuid
         nodeId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         imageRef:
           type: string
         imageId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         status:
           type: string
         healthStatus:
-          type: string
-          nullable: true
-          enum: [healthy, unhealthy, starting, null]
+          type: [string, "null"]
+          enum: [healthy, unhealthy, starting, null, null]
         restartCount:
           type: integer
         taskId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         serviceId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         composeProject:
-          type: string
-          nullable: true
+          type: [string, "null"]
         composeService:
-          type: string
-          nullable: true
+          type: [string, "null"]
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         ports:
-          type: array
-          nullable: true
+          type: [array, "null"]
           items:
             type: object
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         startedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         finishedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: >-
             When the container last stopped, from the agent's inspect. Null while it has never
             stopped, or when the agent did not report it.
         exitCode:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: >-
             The exit code of the container's last run, from the agent's inspect. Null when no agent
             has reported it, which is unknown, never a clean exit.
         oomKilled:
-          type: boolean
-          nullable: true
+          type: [boolean, "null"]
           description: >-
             Whether the kernel killed the container's last run for exceeding its memory limit. Null
             when no agent has reported it.
         error:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             The engine's error for this container, typically why it could not start. Null when there
             is none or no agent has reported it.
         taskState:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             The current state of the Swarm task this container runs, as Docker reports it
             (`running`, `shutdown`, `failed`, `rejected`, `complete`, ...). Null for a container
             that is not a task, or whose task is no longer known.
         taskDesiredState:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             The desired state of the Swarm task this container runs. `shutdown` with a current state
             of `shutdown` is a task Swarm replaced, not one that failed. Null under the same
@@ -632,14 +576,12 @@ components:
           type: string
           format: date-time
         imageDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             Running image digest, bare (sha256:...), taken from the image's repo digests. Null when
             the agent reported none.
         repoDigests:
-          type: array
-          nullable: true
+          type: [array, "null"]
           items:
             type: string
           description: >-
@@ -647,8 +589,7 @@ components:
             runs. Null when there are none (a locally built image has none) or the agent could
             not inspect the image.
         platform:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             os/arch of the image this container runs; null when the agent could not establish it.
         flags:
@@ -697,9 +638,8 @@ components:
         networkId:
           type: string
         agentId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
           description: The agent whose inventory reported this object.
         name:
           type: string
@@ -715,16 +655,14 @@ components:
         ingress:
           type: boolean
         ipam:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties: true
           description: The network's IPAM configuration as the engine reports it.
         collectedAt:
           type: string
           format: date-time
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         usedBy:
@@ -737,8 +675,7 @@ components:
         safeToRemove:
           $ref: "#/components/schemas/SafeToRemove"
         unknownReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: What evidence was missing. Present only when safeToRemove is unknown.
         removalEligible:
           type: boolean
@@ -746,8 +683,7 @@ components:
             Whether Runhold supports removing this resource at all — a driver/scope policy
             question, independent of whether anything is currently using it.
         removalBlockedReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             Why removal is unsupported. Present only when removalEligible is false. The UI renders
             this; it never re-derives the policy.
@@ -781,13 +717,11 @@ components:
           type: string
           enum: [local, global]
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         mountPoint:
-          type: string
-          nullable: true
+          type: [string, "null"]
         collectedAt:
           type: string
           format: date-time
@@ -798,17 +732,14 @@ components:
         safeToRemove:
           $ref: "#/components/schemas/SafeToRemove"
         unknownReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         removalEligible:
           type: boolean
         removalBlockedReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         lastSeenUsedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: >-
             Most recent time a container was observed mounting this volume. Null when never
             observed in use.
@@ -832,9 +763,8 @@ components:
         configId:
           type: string
         agentId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
           description: The agent whose inventory reported this object.
         name:
           type: string
@@ -842,8 +772,7 @@ components:
           type: string
           format: date-time
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         usedBy:
@@ -856,21 +785,17 @@ components:
         safeToRemove:
           $ref: "#/components/schemas/SafeToRemove"
         unknownReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         removalEligible:
           type: boolean
         removalBlockedReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         updatedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     # --- Secret ---
 
@@ -881,9 +806,8 @@ components:
         secretId:
           type: string
         agentId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
           description: The agent whose inventory reported this object.
         name:
           type: string
@@ -891,8 +815,7 @@ components:
           type: string
           format: date-time
         labels:
-          type: object
-          nullable: true
+          type: [object, "null"]
           additionalProperties:
             type: string
         usedBy:
@@ -905,21 +828,17 @@ components:
         safeToRemove:
           $ref: "#/components/schemas/SafeToRemove"
         unknownReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         removalEligible:
           type: boolean
         removalBlockedReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         updatedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     # --- Audit ---
 
@@ -971,9 +890,8 @@ components:
           type: string
           format: uuid
         runId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
           description: >-
             Maintenance run this event belongs to, if any (job.run and any per-node dispatch
             audits it triggered share one runId across their distinct operationIds).
@@ -988,11 +906,9 @@ components:
         targetId:
           type: string
         targetName:
-          type: string
-          nullable: true
+          type: [string, "null"]
         nodeId:
-          type: string
-          nullable: true
+          type: [string, "null"]
         action:
           type: string
           description: >-
@@ -1010,15 +926,13 @@ components:
             dispatch until an operator acknowledges it.
           enum: [success, failure, partial, indeterminate]
         errorDetails:
-          type: string
-          nullable: true
+          type: [string, "null"]
         startedAt:
           type: string
           format: date-time
         endedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         outcome:
           allOf:
             - $ref: "#/components/schemas/AuditOutcome"
@@ -1059,8 +973,7 @@ components:
         name:
           type: string
         project:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Compose project or Swarm stack namespace; null for standalone.
         group:
           type: string
@@ -1090,21 +1003,17 @@ components:
             service whose rollout or rollback Docker paused (`rolloutState` `paused` or
             `rollback_paused`); it outranks the tasks' states, because it waits on an operator.
         replicasDesired:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         replicasRunning:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         imageRef:
           type: string
           description: >-
             The image every backing instance runs. Empty when they disagree — see imageState.
         imageDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
         remoteDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             Latest successfully resolved remote digest for the declared image reference, from the
             same image check updateState is derived from. Null when no check has resolved one, or
@@ -1129,26 +1038,22 @@ components:
             type: string
           description: The distinct digests in play. Present only when imageState is mixed.
         updateState:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6
             runs image checks against them — unpopulated rather than defaulted, since "no answer" and
             "up to date" are different facts.
         updateDecision:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             What Runhold would do about updateState — the same decision vocabulary the services
             endpoint uses (`allowed`, `blocked`, `informational`, `unsafe`, `skipped`, `unknown`).
             Null whenever updateState is, since a decision about no answer is not an answer.
         updateReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Operator-facing explanation of updateState, shown in the update badge's tooltip.
         rolloutState:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             Docker's own Swarm rollout status verbatim — `updating`, `paused`, `completed`,
             `rollback_started` and friends — or null when Swarm is reporting no rollout, which is
@@ -1165,8 +1070,7 @@ components:
             for a Compose workload whose node reported one; absent when a refresh is unavailable or
             the node has not said what it would run.
         refreshBlockedReason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Why a digest refresh is unavailable for this workload, or null when it is not.
         release:
           $ref: "#/components/schemas/ReleaseInfo"
@@ -1197,9 +1101,8 @@ components:
             protected instance with it. Removal is refused unless an admin sends an explicit
             override, which is audited.
         health:
-          type: string
-          nullable: true
-          enum: [healthy, unhealthy, starting, null]
+          type: [string, "null"]
+          enum: [healthy, unhealthy, starting, null, null]
           description: >-
             The worst health-check verdict over the workload's live instances (a Swarm service's
             running task containers, a Compose service's or standalone container's running
@@ -1207,8 +1110,7 @@ components:
             a health check. A stopped container's last verdict is history and does not count. An
             unhealthy workload counts in Needs attention.
         createdAt:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >-
             When Docker created the workload. Null when unknown — for a Swarm service, when the
             reporting agent predates reporting it.
@@ -1683,35 +1585,27 @@ components:
         resolvedDigest:
           type: string
         previousImage:
-          type: string
-          nullable: true
+          type: [string, "null"]
         updateState:
-          type: string
-          nullable: true
+          type: [string, "null"]
         updateMsg:
-          type: string
-          nullable: true
+          type: [string, "null"]
         decision:
-          type: string
-          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
-          nullable: true
+          type: [string, "null"]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe, null]
           description: Policy decision class per the §9.6 taxonomy.
         lastStart:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         lastEnd:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         rollback:
           type: boolean
         rollbackPhase:
-          type: string
-          nullable: true
+          type: [string, "null"]
         failures:
-          type: array
-          nullable: true
+          type: [array, "null"]
           items:
             type: object
             properties:
@@ -1722,8 +1616,7 @@ components:
               reason:
                 type: string
         transitions:
-          type: array
-          nullable: true
+          type: [array, "null"]
           description: >-
             The rollout states this service has passed through, newest first, up to the ten most
             recent. The service row only ever holds the current state, so a sequence such as
@@ -1739,12 +1632,10 @@ components:
                 type: string
                 description: The Swarm rollout state this transition entered.
               previousState:
-                type: string
-                nullable: true
+                type: [string, "null"]
                 description: What it was before. Null for the first state observed for a service.
               message:
-                type: string
-                nullable: true
+                type: [string, "null"]
                 description: Swarm's own message for the transition, when it carried one.
               occurredAt:
                 type: string
@@ -1765,22 +1656,18 @@ components:
         repository:
           type: string
         tag:
-          type: string
-          nullable: true
+          type: [string, "null"]
         runningDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >
             A digest one of the row's workloads runs (from service or container inventory). Shown,
             never compared: workloads on one row can run different digests, and each one's state is
             derived from its own.
         remoteDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Latest platform-specific remote digest from last check.
         indexDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Multi-arch index digest from last check.
         platforms:
           type: array
@@ -1802,16 +1689,15 @@ components:
                 type: string
                 description: Running digest on this node, if known.
               sizeBytes:
-                type: integer
+                type: [integer, "null"]
                 format: int64
-                nullable: true
                 description: >-
                   Registry-declared download size of the image built for this node's platform.
                   Per node because an arm64 and an amd64 node run different manifests of the same
                   reference, which weigh different amounts. Null when no successful check has
                   sized that platform — which is not the same as zero.
         updateState:
-          type: string
+          type: [string, "null"]
           enum:
             [
               current,
@@ -1825,44 +1711,36 @@ components:
               registry-error,
               manifest-mismatch,
               no-credential,
+              null,
             ]
-          nullable: true
         policySource:
-          type: string
-          enum: [label, inferred, config, default]
-          nullable: true
+          type: [string, "null"]
+          enum: [label, inferred, config, default, null]
         decision:
-          type: string
-          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
-          nullable: true
+          type: [string, "null"]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe, null]
           description: Policy decision class per the §9.6 taxonomy.
         reason:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Operator-facing explanation of the update state and policy decision.
         failureClass:
-          type: string
-          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential]
-          nullable: true
+          type: [string, "null"]
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential, null]
         failureDetail:
-          type: string
-          nullable: true
+          type: [string, "null"]
         lastCheckAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         lastSuccessAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: >
             Timestamp of the last successful check for this (imageRef, platform) — distinct from
             lastCheckAt, which advances on every check attempt including failures. Null when no
             check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
         sizeBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: >-
             Download size the registry declares for the platform behind the reported digest: the
             config blob plus every layer, compressed as the registry stores them. It is not the
@@ -1871,8 +1749,7 @@ components:
         release:
           $ref: "#/components/schemas/ReleaseInfo"
         anonymous:
-          type: boolean
-          nullable: true
+          type: [boolean, "null"]
           description: >
             True when the last successful check resolved with no matched registry credential
             (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no
@@ -1924,8 +1801,7 @@ components:
           type: string
           description: The target's identity within its type.
         targetName:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: >
             The name an operator knows the target by. Absent for runs recorded before targets were
             generic — the name at the time is not recoverable, and today's name may not be it.
@@ -1938,12 +1814,10 @@ components:
         imageRef:
           type: string
         oldDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Digest before the refresh; null if unknown.
         newDigest:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: |
             Digest after the refresh; null unless the refresh is known to have landed it — a
             `timeout` records no digest, because the mutation may or may not have taken effect.
@@ -1961,11 +1835,9 @@ components:
           enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
           description: Policy decision class derived from the refresh outcome.
         failureClass:
-          type: string
-          nullable: true
+          type: [string, "null"]
         failureDetail:
-          type: string
-          nullable: true
+          type: [string, "null"]
         actor:
           type: string
           description: Username or "scheduler".
@@ -1973,9 +1845,8 @@ components:
           type: string
           format: date-time
         finishedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     RefreshHistoryList:
       type: object
@@ -2076,22 +1947,19 @@ components:
         name:
           type: string
         cpuPercent:
-          type: number
+          type: [number, "null"]
           format: double
-          nullable: true
           description: >
             Share of total host CPU capacity, as `docker stats` reports it: 100 means one full
             core, so the value can exceed 100 on a multi-core host. Null when the sample failed
             or the container is not running.
         memoryBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: Resident memory excluding page cache, matching `docker stats`.
         memoryLimitBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: Memory limit in bytes; the host's total memory when the container is unlimited.
         sampledAt:
           type: string
@@ -2134,19 +2002,16 @@ components:
         serviceId:
           type: string
         cpuPercent:
-          type: number
+          type: [number, "null"]
           format: double
-          nullable: true
           description: Sum of the sampled containers' CPU percentages. Null when nothing could be sampled.
         memoryBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: Sum of the sampled containers' memory usage.
         memoryLimitBytes:
-          type: integer
+          type: [integer, "null"]
           format: int64
-          nullable: true
           description: Sum of the sampled containers' memory limits.
         containers:
           type: integer
@@ -2227,17 +2092,17 @@ components:
           type: integer
           format: int64
         prune:
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/PruneResult"
-          nullable: true
+            - type: "null"
           description: >
             Structured per-category prune outcome. Only present for prune job targets. For a real
             (non-dry-run) dispatch this is the actual outcome; for a dry-run/preview dispatch it is
             the estimate (see prunePlan for the former case's pre-execution preview).
         prunePlan:
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/PruneResult"
-          nullable: true
+            - type: "null"
           description: >
             The preview computed immediately before execution, for a real (non-dry-run) prune
             dispatch only (maintenance.md §10.6). Null for dry-run/preview targets, since prune is
@@ -2575,14 +2440,13 @@ components:
           type: string
           description: 5-field standard cron expression.
         nextRun:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: Null when the job is disabled or has no scheduled entry.
         lastRun:
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/MaintenanceRun"
-          nullable: true
+            - type: "null"
           description: Most recent run for this job, if any; never includes targets.
         notifyOnFailure:
           type: boolean
@@ -2590,8 +2454,7 @@ components:
         scope:
           $ref: "#/components/schemas/JobScope"
         workloadCount:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: >
             The workloads a run would evaluate right now, through the same discovery and label
             filters the run applies, so it matches a run's scanned count. A scan counts every
@@ -2739,9 +2602,8 @@ components:
           type: string
           format: date-time
         endedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         summary:
           $ref: "#/components/schemas/RunSummary"
         targets:
@@ -2750,9 +2612,9 @@ components:
           items:
             $ref: "#/components/schemas/TargetResult"
         prunePolicy:
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/PrunePolicy"
-          nullable: true
+            - type: "null"
           description: >
             Only populated on the live report returned by a manual dry-run trigger of the prune
             job — not persisted, so GetRun/ListRuns never include it.
@@ -2820,8 +2682,7 @@ components:
                 error can carry a file path or a connection string. One of `timeout`, `canceled`,
                 `unavailable`, `unconfigured` or `query_failed`.
         agents:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: >-
             The fleet in five numbers, or null when the count could not be read. Null rather than
             zeros, because "no agents enrolled" and "could not ask" are different answers.
@@ -2847,8 +2708,7 @@ components:
               type: integer
               format: int64
         lastScan:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: >-
             The most recent image scan run, whatever its outcome, or null when none has run or the
             lookup failed.
@@ -3431,9 +3291,8 @@ paths:
                         type: string
                         description: The bound agent's status, or `unknown` when it could not be read.
                       lastSeenAt:
-                        type: string
+                        type: [string, "null"]
                         format: date-time
-                        nullable: true
                         description: The bound agent's last heartbeat, not the node's inventory time.
                       leader:
                         type: boolean

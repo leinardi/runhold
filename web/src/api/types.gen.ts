@@ -3754,7 +3754,7 @@ export interface components {
              */
             decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             release?: components["schemas"]["ReleaseInfo"];
-            forensics?: components["schemas"]["ServiceForensics"];
+            forensics?: components["schemas"]["ServiceForensics"] | null;
             stackName?: string | null;
             /** @description The `runhold.group` label, absent when unset. Lifted out of labels so a client does not have to know the label vocabulary; read-only, because the declaration owns it. */
             group?: string;
