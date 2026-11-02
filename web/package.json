@@ -65,5 +65,10 @@
     "vue-demi": false,
     "esbuild": false,
     "fsevents": false
+  },
+  "overrides": {
+    "@intlify/unplugin-vue-i18n": {
+      "@intlify/vue-i18n-extensions": "9.0.0"
+    }
   }
 }
