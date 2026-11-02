@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import SearchInput from './SearchInput.vue'
 import searchInputSource from './SearchInput.vue?raw'
 import { mountWithI18n } from '@/test/mount'
@@ -85,5 +85,49 @@ describe('SearchInput', () => {
 
     expect(wrapper.get('.search-input').classes()).toContain(expected)
     expect(wrapper.get('.search-input').attributes('style')).toBeUndefined()
+  })
+})
+
+// QA-108: Esc in the field takes two steps. The first clears the search and keeps the caret; the
+// second leaves the field, so the list's shortcuts work again. Neither reaches the window Esc
+// handler, which would otherwise also give up the list's focused row.
+describe('SearchInput / Esc', () => {
+  function mountAttached(modelValue: string) {
+    return mountWithI18n(SearchInput, {
+      props: { modelValue, placeholder: 'Filter', 'onUpdate:modelValue': () => {} },
+      attach: true,
+    })
+  }
+
+  it('clears a non-empty search and keeps focus', () => {
+    const wrapper = mountAttached('api')
+    const windowEsc = vi.fn()
+    window.addEventListener('keydown', windowEsc)
+    const input = wrapper.get('input')
+    ;(input.element as HTMLInputElement).focus()
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input.element.dispatchEvent(event)
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+    expect(event.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(input.element)
+    expect(windowEsc).not.toHaveBeenCalled()
+    window.removeEventListener('keydown', windowEsc)
+  })
+
+  it('leaves an empty field, emitting nothing', () => {
+    const wrapper = mountAttached('')
+    const windowEsc = vi.fn()
+    window.addEventListener('keydown', windowEsc)
+    const input = wrapper.get('input')
+    ;(input.element as HTMLInputElement).focus()
+
+    input.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(document.activeElement).not.toBe(input.element)
+    expect(windowEsc).not.toHaveBeenCalled()
+    window.removeEventListener('keydown', windowEsc)
   })
 })

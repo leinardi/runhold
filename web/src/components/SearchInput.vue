@@ -49,6 +49,19 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// Esc in the field takes two steps (keyboard-shortcuts.md): the first clears a search and keeps the
+// caret, the second leaves the field so j/k and the action letters reach the list again. Both stop
+// here. preventDefault keeps the browser's own type="search" clear from emitting a second, empty
+// input event, and stopPropagation keeps the window Esc handler from also giving up the list's
+// focused row on the press that only meant to leave the field.
+function onEscape(event: KeyboardEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+  const field = event.target as HTMLInputElement
+  if (field.value) emit('update:modelValue', '')
+  else field.blur()
+}
 </script>
 
 <template>
@@ -70,6 +83,7 @@ const { t } = useI18n()
       :maxlength="maxlength"
       type="search"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+      @keydown.esc="onEscape"
     >
     <button
       v-if="modelValue"

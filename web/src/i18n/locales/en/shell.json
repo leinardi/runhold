@@ -214,6 +214,7 @@
         "nextRow": "Next row",
         "prevRow": "Previous row",
         "openRow": "Open the focused row",
+        "expandRow": "Expand the focused row",
         "clearFocus": "Leave the focused row",
         "toggleFullScreen": "Expand the panel to full screen",
         "logs": "Logs",

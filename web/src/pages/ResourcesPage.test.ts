@@ -1306,6 +1306,24 @@ describe('ResourcesPage keyboard list navigation', () => {
     wrapper.unmount()
   })
 
+  // QA-115: the ? overlay lists Enter only where it does something. Volumes opens nothing; Images
+  // expands the focused row, and says so.
+  it('describes Enter to the overlay by tab', async () => {
+    startTab = 'volumes'
+    queryItems.volumes = resourceFixtures.volumes
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    expect(useShortcutContext().activeContext()).toMatchObject({ hasListNav: true, openLabel: null })
+
+    await router.push('/resources/images')
+    await flushPromises()
+
+    expect(useShortcutContext().activeContext().openLabel).toBe('expand')
+
+    wrapper.unmount()
+  })
+
   it('declines Enter on a tab whose rows open nothing, and expands an image row', async () => {
     startTab = 'volumes'
     queryItems.volumes = resourceFixtures.volumes

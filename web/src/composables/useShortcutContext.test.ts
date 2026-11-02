@@ -57,6 +57,7 @@ describe('useShortcutContext', () => {
       hasSearch: false,
       entityType: null,
       actionKeys: [],
+      openLabel: null,
     })
 
     // Every dispatch reports "not handled", which is what lets the keyboard map leave the key alone
