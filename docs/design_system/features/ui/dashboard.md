@@ -114,7 +114,8 @@ they render inside a single `.card` as clickable `.prob-row` rows. Each row cont
 - A categorical tag pill (e.g., "Swarm service", "Node", "Image refresh").
 - A right chevron (`›`).
 
-Clicking a row navigates directly to the affected workload, container, node, or job. For offline-
+Clicking a row navigates directly to the affected workload, container, node, or job. An image row
+opens Resources → Images filtered to that image (`?q=<image ref>`). For offline-
 and degraded-agent rows, the link targets the affected node detail, or Settings → Agents when the
 agent is bound to no node (Docker unreachable since its first start). For a viewer such a nodeless
 row has no destination, since Settings is admin-only: it renders as plain text, with no chevron and

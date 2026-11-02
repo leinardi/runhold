@@ -46,6 +46,7 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import { navigationCandidates } from './commandNavigation'
+import { swarmWorkloadCandidate, useCommandWorkloads } from './commandWorkloads'
 import { isAgentUnreachable } from './useAgentReachability'
 import {
   actionReasonText,
@@ -95,19 +96,6 @@ function truthy(value: string | null | undefined): value is string {
 
 function itemsOrEmpty<T>(list: { items: T[] } | undefined): T[] {
   return list?.items ?? []
-}
-
-// From the sidebar's own navigation, never a hand-written copy that drifts (command-search.md).
-function workloadCandidate(svc: Service): CommandCandidate {
-  return {
-    id: `workload-${svc.serviceId}`,
-    group: 'workloads',
-    label: svc.name,
-    hint: svc.imageRef,
-    keywords: [svc.imageDigest, svc.stackName].filter(truthy),
-    icon: Box,
-    route: `/workloads/${svc.serviceId}`,
-  }
 }
 
 function containerCandidate(c: { containerId: string; name: string; imageRef: string; composeProject?: string | null; composeService?: string | null; nodeId?: string | null }): CommandCandidate {
@@ -376,7 +364,11 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
 
   const gotoCandidates = computed<CommandCandidate[]>(() => navigationCandidates(t))
 
-  const workloadCandidates = computed<CommandCandidate[]>(() => itemsOrEmpty(servicesData.value).map(workloadCandidate))
+  const commandWorkloads = useCommandWorkloads(active, t)
+  const workloadCandidates = computed<CommandCandidate[]>(() => [
+    ...itemsOrEmpty(servicesData.value).map(swarmWorkloadCandidate),
+    ...commandWorkloads.workloadCandidates.value,
+  ])
 
   const containerCandidates = computed<CommandCandidate[]>(() => itemsOrEmpty(containersData.value).map(containerCandidate))
 
@@ -439,7 +431,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
 
     const serviceNames = new Map(itemsOrEmpty(servicesData.value).map((s) => [s.serviceId, s.name]))
     const opportunities = refreshOpportunityCandidates(itemsOrEmpty(imagesData.value), serviceNames, offlineReason, t)
-    return [...jobItems, ...opportunities]
+    return [...jobItems, ...opportunities, ...commandWorkloads.composeRefreshCandidates(offlineReason)]
   })
 
   // The spec's group order (command-search.md): entities before the actions on them.

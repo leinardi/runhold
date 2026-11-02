@@ -45,8 +45,10 @@ current navigation model, loaded runtime inventory, user permissions, and featur
 Candidate groups:
 
 - `Go to` — generated from the canonical navigation items, not duplicated by hand.
-- `Workloads` — services, standalone containers, and later Compose workloads; labels include the
-  workload name, with image or status context as a hint when available.
+- `Workloads` — every kind: Swarm services, Compose services and standalone containers. Labels
+  are the workload name, with image context as a hint; a Compose service's hint leads with its
+  project, which is also a keyword, so `media web` finds that project's `web`. Palette actions on
+  a workload stay Swarm only.
 - `Containers` — concrete container/task instances when instance-level logs, inspect, terminal, or
   remove actions are available.
 - `Nodes` — nodes with address, role, availability, and agent-state hints.
@@ -56,7 +58,8 @@ Candidate groups:
   card, and detail-page action bars.
 - `Recent events` — audit and runtime events once event data is loaded.
 - `Maintenance` — configured jobs, manual triggers, prune previews, and digest-refresh opportunities
-  once scheduler and maintenance reports exist.
+  once scheduler and maintenance reports exist. A refresh opportunity is a Swarm service or a
+  Compose service with an available update; it opens that workload's refresh confirmation.
 
 Candidate rules:
 
