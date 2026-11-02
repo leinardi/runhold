@@ -172,7 +172,12 @@ func run() error {
 		return err
 	}
 
-	<-errCh
+	// errCh closes once ListenAndServe returns; a serve failure that raced the shutdown is still a
+	// failure to report, not a clean stop.
+	serveErr := <-errCh
+	if serveErr != nil {
+		return fmt.Errorf("server: %w", serveErr)
+	}
 
 	log.Info("controller stopped")
 

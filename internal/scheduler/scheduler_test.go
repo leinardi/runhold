@@ -327,8 +327,8 @@ func TestScheduler_Stop_WaitsForInFlightRun(t *testing.T) {
 	}()
 
 	select {
-	case <-stopDone:
-		t.Fatal("Stop returned before the in-flight job finished")
+	case stopErr := <-stopDone:
+		t.Fatalf("Stop returned (%v) before the in-flight job finished", stopErr)
 	case <-time.After(50 * time.Millisecond):
 	}
 
